@@ -80,8 +80,9 @@ async function background(engine: SearchEngine, directory: string, readable: num
   return broad;
 }
 
-async function measure(read: () => Promise<string[]>, expected: string[], concurrency: number, info: object) {
+async function measure(read: () => Promise<string[]>, expected: string[], concurrency: number, info: object, threadReads?: () => number) {
   assert.deepEqual(await read(), expected);
+  const before = threadReads?.() ?? 0;
   const durations: number[] = [];
   const start = performance.now();
   let sent = 0;
@@ -97,19 +98,20 @@ async function measure(read: () => Promise<string[]>, expected: string[], concur
   assert.equal(durations.length, samples);
   durations.sort((a, b) => a - b);
   log("cell", { ...info, concurrency, samples, hits: expected.length,
+    ...(threadReads && { threadReadsPerPage: (threadReads() - before) / samples }),
     p95Ms: round(durations[Math.ceil(samples * 0.95) - 1]), qps: round(1000 * samples / elapsed) });
 }
 
 test("KNO-050: compare product searches with a mixed private index", async t => {
   assert.ok(Number.isSafeInteger(target) && target >= 10_000 && target <= 50_000_000);
   assert.ok(Number.isSafeInteger(samples) && samples >= 8 && samples <= 1000);
-  const { api, ada, bob, ok, grant, tokens, store } = await fixture(t);
+  const { api, ada, bob, mailReader, threadReads, ok, grant, tokens, store } = await fixture(t);
   const directory = join(api.data, "search-index");
   const engine = createSearchEngine({ directory, writerHeapBytes: 128 * 1024 * 1024 });
   assert.ok(engine, "Build the native search engine first.");
   t.after(() => engine.close());
   const address = await api.server.app.listen({ host: "127.0.0.1", port: 0 });
-  const http = async (p: Product, query: string, who = ada) => {
+  const http = async (p: Product, query: string, who = p === mail ? mailReader : ada) => {
     const response = await fetch(address + "/workspace-api/capabilities/knowledge.search", { method: "POST",
       headers: { ...who, "content-type": "application/json" },
       body: JSON.stringify({ query, module: p.module, type: p.type, ranking: "keyword", limit: 20 }) });
@@ -158,7 +160,8 @@ test("KNO-050: compare product searches with a mixed private index", async t => 
         await measure(native, expected, concurrency, { ...info, path: "native" });
         await measure(groupSearch, broad[p.product].ids[term], concurrency, { ...info, path: "native-group" });
       }
-      await measure(() => http(p, query), expected, concurrency, { ...info, path: p === mail ? "live-http" : "http" });
+      await measure(() => http(p, query), expected, concurrency, { ...info, path: p === mail ? "live-http" : "http" },
+        p === mail ? threadReads : undefined);
       if (sql.mock.callCount()) log("fallback", { ...info, concurrency, status: await status(),
         hydration: hydration.mock.callCount(), calls: sql.mock.callCount(), checkpoint: await engine.checkpoint(workspace) });
       assert.equal(sql.mock.callCount(), 0, "Unexpected database ranking fallback");
@@ -173,6 +176,9 @@ test("KNO-050: compare product searches with a mixed private index", async t => 
   assert.deepEqual(await http(office, office.rare, bob), []);
   assert.equal((await api.capability("knowledge.passage.get", { id: shared }, bob)).status, 404);
   assert.deepEqual(await http(office, office.rare), [shared]);
+  assert.ok(threadReads() > 0, "Mail search must read the original conversation.");
   assert.deepEqual(await http(mail, mail.rare, bob), []);
+  const [letter] = baseline.get(key(mail, "rare"))!;
+  assert.equal((await api.capability("knowledge.passage.get", { id: letter }, bob)).status, 404);
   log("complete", { target, indexedProducts: products.length, liveProducts: 1, revocationVerified: true, peakRssKiB: process.resourceUsage().maxRSS });
 });

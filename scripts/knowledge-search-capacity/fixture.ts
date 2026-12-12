@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { installed } from "../../apps/api/src/modules.ts";
 import { KNOWLEDGE_REPOSITORY, type KnowledgeRepository } from "../../modules/knowledge/server/repository.ts";
 import { AUTHORIZATION, type Authorization } from "../../platform/server-core/src/authorization.ts";
+import { CAPABILITIES } from "../../platform/server-core/src/capabilities.ts";
 import { PLATFORM_API, type ServerModule } from "../../platform/server-core/src/module.ts";
 import { configureMinutes } from "../../apps/api/src/minutes.testing.ts";
 import { accountsServer, type Headers } from "../../apps/api/src/testing.ts";
@@ -51,11 +52,20 @@ export async function fixture(t: TestContext) {
   const endpoint = /http:\/\/\S+/.exec(line)![0];
   const pg = process.env.WORKSPACE_TEST_DATABASE_URL ? await startTestPostgres() : undefined;
   let store!: KnowledgeRepository, authorization!: Authorization;
+  let threadReads = 0;
   const observer: ServerModule = {
-    manifest: { id: "searchobserver", platform: PLATFORM_API, version: "1.0.0", requires: [KNOWLEDGE_REPOSITORY, AUTHORIZATION] },
+    manifest: { id: "searchobserver", platform: PLATFORM_API, version: "1.0.0", requires: [KNOWLEDGE_REPOSITORY, AUTHORIZATION, CAPABILITIES] },
     start(_host, services) {
       store = services.get(KNOWLEDGE_REPOSITORY);
       authorization = services.get(AUTHORIZATION);
+      // Count full conversation reads without retaining their inputs or replies.
+      const registry = services.get(CAPABILITIES);
+      const execute = registry.execute;
+      registry.execute = function (...args) {
+        if (args[0] === "mail.thread.get" && args[2].actor.id === "reader") threadReads++;
+        return execute.apply(this, args);
+      };
+      t.after(() => { registry.execute = execute; });
       return {};
     },
   };
@@ -77,8 +87,10 @@ export async function fixture(t: TestContext) {
   for (const [key, value] of [["mail.native.mode", "test"], ["mail.native.url", endpoint], ["mail.native.secret", secret]]) {
     await ok("admin.setting.change", { key, value, expectedVersion: 0 });
   }
+  // Test-mode administrators enumerate every fixture mailbox on each provider read.
+  const mailReader = await api.person("reader", "member", workspace, 21_600_000);
   const mailbox = "alice@openworkspace.test";
-  await ok("mail.admin.binding.set", { user: "ada", address: mailbox, bound: true });
+  await ok("mail.admin.binding.set", { user: "reader", address: mailbox, bound: true });
   await ok("admin.featureSuites.set", { suiteId: "policies", enabled: true });
   const connection = await ok("automation.admin.connection.create", {
     name: "Fixture CRM", address: "http://127.0.0.1:9", proof: { kind: "signed" },
@@ -109,7 +121,7 @@ export async function fixture(t: TestContext) {
     await ok("decisions.policy.approveAndLock", { policyId: policy.id, effectiveFrom });
     await ok("automation.externalRef.upsert", { connectionId: connection.id, systemName: "Fixture CRM", recordType: "opportunity",
       recordId: "OPP-" + i, displayLabel: words("automation"), lastSeenStatus: "Pending", lastSeenAt: "2026-12-09T09:00:00.000Z" });
-    await ok("mail.message.send", { mailbox, to: [mailbox], subject: "Purchase order " + i, text: words("mail") });
+    await ok("mail.message.send", { mailbox, to: [mailbox], subject: "Purchase order " + i, text: words("mail") }, mailReader);
   }
   await ok("sites.draft.update", { site: site.id, baseVersion: 1, put: pages });
   await ok("sites.release.publish", { site: site.id });
@@ -128,5 +140,5 @@ export async function fixture(t: TestContext) {
   await t.waitFor(async () => assert.equal((await ok("minutes.summary.get", { summary })).state, "ready"), { timeout: 30_000 });
   const tokens = await authorization.callerTokensFor!({ workspace, actor: { kind: "person", id: "ada", name: "ada" },
     role: "owner", scopes: ["read", "write"], channel: "http", requestId: "capacity" });
-  return { api, ada, bob, ok, grant, tokens, store };
+  return { api, ada, bob, mailReader, threadReads: () => threadReads, ok, grant, tokens, store };
 }
