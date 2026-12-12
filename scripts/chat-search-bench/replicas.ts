@@ -14,12 +14,15 @@ import type { ChatMessage } from "../../modules/chat/contracts/index.ts";
 import type { ChatRepository } from "../../modules/chat/server/repository.ts";
 import { HEARTBEAT_MS, type ClusterView } from "../../platform/core/src/cluster.ts";
 import { readConfig } from "../../platform/server-core/src/config.ts";
-import { writeLoad } from "./metrics.ts";
+import { writeLoad, type ApiBatch, type Observer } from "./metrics.ts";
 import { expectedIds, searchTerms, type ChatFixture } from "./fixture.ts";
 
 type Call = <T>(name: string, input: object) => Promise<T>;
 type Api = Awaited<ReturnType<typeof accountsServer>>;
 const report = (record: object) => console.log(JSON.stringify(record));
+const apiPair = process.env.CHAT_BENCH_API_PAIR === "1";
+export const replicaBackends = apiPair ? ["api-1", "api-2"] as const : ["search-1", "search-2"] as const;
+type ServingApi = Observer & { address: string };
 const main = fileURLToPath(new URL("../../apps/api/src/main.ts", import.meta.url));
 const elapsed = (start: number) => Math.round(performance.now() - start);
 
@@ -55,11 +58,11 @@ export async function prepareCluster(t: TestContext, data: string, url: string, 
   }
   const terminal = { out: () => {}, err: () => {}, fetch };
   assert.equal(await runCluster(["init", "--address", "127.0.0.1:" + await freePort(), "--name", "api"], env, terminal), 0);
-  return { settings, run };
+  return { settings, run, backends: replicaBackends };
 }
 
 async function run(api: Api, address: string, repository: ChatRepository, owner: Call, reader: Call, fixture: ChatFixture,
-  measure: (backend: "search-1" | "search-2") => Promise<void>, distribution: Parameters<typeof writeLoad>[0]["distribution"]) {
+  measure: (backend: typeof replicaBackends[number], apis?: ServingApi[]) => Promise<void>, distribution: Parameters<typeof writeLoad>[0]["distribution"]) {
   await api.database.accounts.addAdministrator("operator@example.com", Date.now());
   const admin = await api.person("operator", "admin", "default", 7 * 86400_000);
   await api.database.accounts.claimAdministrator("operator@example.com", "operator");
@@ -76,10 +79,44 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
     child.kill("SIGKILL");
     await done;
   }
-  async function enroll(name: string) {
+  async function register(name: string, role: "search" | "api") {
     const data = join(api.data, name);
-    const { token } = await capability<{ token: string }>("workspace.cluster.token.create", { roles: ["search"] });
-    const { node } = await joinCluster({ name, url: address, token, roles: ["search"], address: "127.0.0.1:" + await freePort(), data, version, features });
+    const { token } = await capability<{ token: string }>("workspace.cluster.token.create", { roles: [role] });
+    const { node } = await joinCluster({ name, url: address, token, roles: [role], address: "127.0.0.1:" + await freePort(), data, version, features });
+    return { data, node };
+  }
+  async function launch(name: string, role: "search" | "api", data: string) {
+    const port = await freePort();
+    const entry = role === "api" ? fileURLToPath(new URL("./api.ts", import.meta.url)) : main;
+    const child = spawn(process.execPath, [entry], { env: {
+      PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, WORKSPACE_DATA: data, WORKSPACE_ROLES: role,
+      WORKSPACE_MODULES: "organization,authorization,admin,files,drive,chat", HOST: "127.0.0.1", PORT: String(port),
+    }, stdio: ["ignore", "ignore", "inherit", "ipc"] });
+    children.add(child);
+    child.once("exit", () => children.delete(child));
+    const ready = once(child, "message", { signal: AbortSignal.timeout(90_000) });
+    const exited = once(child, "exit").then(() => { throw new Error(name + " exited at startup"); });
+    assert.equal((await Promise.race([ready, exited]))[0], "ready");
+    return { child, port };
+  }
+  async function serve(name: string): Promise<ServingApi> {
+    const { data } = await register(name, "api");
+    const { child, port } = await launch(name, "api", data);
+    const command = async (action: "begin" | "finish") => {
+      assert.ok(children.has(child), name + " stopped");
+      const reply = once(child, "message", { signal: AbortSignal.timeout(15_000) });
+      child.send(action);
+      return (await reply)[0];
+    };
+    report({ event: "api_ready", name, pid: child.pid });
+    return {
+      address: "http://127.0.0.1:" + port,
+      async begin() { assert.equal(await command("begin"), "started"); },
+      async finish(): Promise<ApiBatch> { return command("finish"); },
+    };
+  }
+  async function enroll(name: string) {
+    const { data, node } = await register(name, "search");
     const record = () => api.database.cluster.node(node);
     async function fresh(since: number, child: ChildProcess) {
       let next = 30_000;
@@ -97,15 +134,7 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
     }
     return async () => {
       const since = Date.now();
-      const child = spawn(process.execPath, [main], { env: {
-        PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, WORKSPACE_DATA: data, WORKSPACE_ROLES: "search",
-        WORKSPACE_MODULES: "organization,authorization,admin,files,drive,chat", HOST: "127.0.0.1", PORT: String(await freePort()),
-      }, stdio: ["ignore", "ignore", "inherit", "ipc"] });
-      children.add(child);
-      child.once("exit", () => children.delete(child));
-      const ready = once(child, "message", { signal: AbortSignal.timeout(90_000) });
-      const exited = once(child, "exit").then(() => { throw new Error(name + " exited at startup"); });
-      assert.equal((await Promise.race([ready, exited]))[0], "ready");
+      const { child } = await launch(name, "search", data);
       const load = await fresh(since, child);
       report({ event: "replica_ready", name, elapsedMs: Date.now() - since, load });
       return { stop: () => stop(child), refresh: (at: number) => fresh(at, child) };
@@ -131,17 +160,32 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
   try {
     const launchA = await enroll("search-a");
     const a = await launchA();
-    await measure("search-1");
+    if (!apiPair) await measure("search-1");
     const before = await a.refresh(Date.now());
-    assert.ok(before.searchQueries && sql === 0, "single-node measurements must use the search node");
+    if (!apiPair) assert.ok(before.searchQueries && sql === 0, "single-node measurements must use the search node");
     const launchB = await enroll("search-b");
     const b = await launchB();
-    await measure("search-2");
-    const at = Date.now();
-    const [first, second] = await Promise.all([a.refresh(at), b.refresh(at)]);
-    const queries = [(first.searchQueries ?? 0) - before.searchQueries, second.searchQueries ?? 0];
-    report({ event: "routing", single: before.searchQueries, pair: queries, sql });
-    assert.ok(queries.every(n => n > 0) && sql === 0, "both nodes must serve queries with no database fallback");
+    let previous = [before.searchQueries ?? 0, 0];
+    async function verifyRouting(backend: string) {
+      const at = Date.now();
+      const loads = await Promise.all([a.refresh(at), b.refresh(at)]);
+      const totals = loads.map(load => load.searchQueries ?? 0);
+      const queries = totals.map((n, i) => n - previous[i]);
+      report({ event: "routing", backend, single: before.searchQueries, pair: queries, sql });
+      assert.ok(queries.every(n => n > 0) && sql === 0, "both nodes must serve queries with no database fallback");
+      previous = totals;
+    }
+    if (apiPair) {
+      const first = await serve("api-a");
+      await measure("api-1", [first]);
+      await verifyRouting("api-1");
+      const second = await serve("api-b");
+      await measure("api-2", [first, second]);
+      await verifyRouting("api-2");
+    } else {
+      await measure("search-2");
+      await verifyRouting("search-2");
+    }
 
     const { id: control } = await owner<{ id: string }>("chat.conversation.create", { kind: "space", name: "Failover probes", people: ["reader"] });
     if (process.env.CHAT_BENCH_REPLICA_WRITES === "1") {

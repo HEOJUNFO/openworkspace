@@ -4,6 +4,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { currentRequestId } from "../../apps/api/src/logs.ts";
+import type { Queryable } from "../../platform/database/src/postgres/database.ts";
 import type { ChatMessage } from "../../modules/chat/contracts/index.ts";
 import type { ChatRepository } from "../../modules/chat/server/repository.ts";
 import type { SearchReplicas } from "../../platform/server-core/src/search-replicas.ts";
@@ -36,6 +37,7 @@ type Phase = "scope" | "candidates" | "messageLookup" | "visibility";
 interface Sample {
   start: number;
   end?: number;
+  details: { threadDetails: number[]; providerEventsByIds: number[] };
   spans: { phase: Phase; start: number; end: number }[];
 }
 
@@ -60,23 +62,24 @@ function phases(sample: Sample) {
 }
 
 /** Observe the injected repository after selecting a backend. The HTTP logger supplies a distinct ID per request. */
-export function startMetrics(repository: ChatRepository, server: Server, distribution: Distribution, replicas?: SearchReplicas) {
+export function observeApi(repository: ChatRepository, server: Server, replicas?: SearchReplicas) {
   let active: Map<string, Sample> | undefined;
   function track(request: IncomingMessage, response: ServerResponse) {
     if (!active || request.url !== "/workspace-api/capabilities/chat.message.search") return;
     const id = currentRequestId();
     assert.ok(id);
-    const sample: Sample = { start: performance.now(), spans: [] };
+    const sample: Sample = { start: performance.now(), spans: [], details: { threadDetails: [], providerEventsByIds: [] } };
     active.set(id, sample);
     response.once("finish", () => { sample.end = performance.now(); });
   }
-  function measure<A extends unknown[], R>(phase: Phase, method: (...args: A) => Promise<R>) {
+  function measure<A extends unknown[], R>(phase: Phase | keyof Sample["details"], method: (...args: A) => Promise<R>) {
     return async (...args: A) => {
       const sample = active?.get(currentRequestId() ?? "");
       if (!sample) return method.apply(repository, args);
       const start = performance.now();
       const result = await method.apply(repository, args);
-      sample.spans.push({ phase, start, end: performance.now() });
+      if (phase === "threadDetails" || phase === "providerEventsByIds") sample.details[phase].push(performance.now() - start);
+      else sample.spans.push({ phase, start, end: performance.now() });
       return result;
     };
   }
@@ -90,35 +93,93 @@ export function startMetrics(repository: ChatRepository, server: Server, distrib
   repository.searchProviderEvents = measure("candidates", searchProviderEvents);
   repository.messagesByEvents = measure("messageLookup", messagesByEvents);
   repository.messagesById = measure("visibility", messagesById);
+  const { threadDetails, providerEventsByIds } = repository;
+  repository.threadDetails = measure("threadDetails", threadDetails);
+  repository.providerEventsByIds = measure("providerEventsByIds", providerEventsByIds);
+  let cpu: NodeJS.CpuUsage;
+  let start: number;
   server.prependListener("request", track);
   return {
-    async begin() {
+    begin() {
       assert.equal(active, undefined);
-      const start = await postgresCounters();
-      const samples = new Map<string, Sample>();
-      active = samples;
-      return {
-        discard() { active = undefined; },
-        async finish(times: number[]) {
-          active = undefined;
-          const postgres = await postgresDelta(start);
-          assert.equal(samples.size, times.length);
-          const rows = Array.from(samples.values(), phases);
-          const summary = (phase: keyof ReturnType<typeof phases>) => distribution(rows.map(row => row[phase]));
-          return { postgres, phases: {
-            scope: summary("scope"), candidates: summary("candidates"), messageLookup: summary("messageLookup"),
-            renderAndFilter: summary("renderAndFilter"), visibility: summary("visibility"), other: summary("other"), server: summary("server"),
-          } };
-        },
-      };
+      active = new Map();
+      start = performance.now();
+      cpu = process.cpuUsage();
+    },
+    finish() {
+      const { user, system } = process.cpuUsage(cpu);
+      const elapsedMs = performance.now() - start;
+      assert.ok(active);
+      const samples = [...active.values()];
+      active = undefined;
+      return { samples, api: { requests: samples.length, elapsedMs, cpuMs: (user + system) / 1000 } };
     },
     close() {
       active = undefined;
       server.off("request", track);
       if (replicas && query) replicas.query = query;
-      Object.assign(repository, { conversationMembership, activeConversationMemberships, messagesByEvents, messagesById, searchProviderEvents });
+      Object.assign(repository, { threadDetails, providerEventsByIds, conversationMembership, activeConversationMemberships, messagesByEvents, messagesById, searchProviderEvents });
     },
   };
+}
+
+export type ApiBatch = ReturnType<ReturnType<typeof observeApi>["finish"]>;
+export interface Observer {
+  begin(): void | Promise<void>;
+  finish(): ApiBatch | Promise<ApiBatch>;
+}
+
+// The isolated CI database includes both APIs, both Search workers and their heartbeats.
+// These are server execution counters, separate from repository time (including pool waits).
+async function statements(db: Queryable) {
+  const { rows: [row] } = await db.query(`SELECT sum(calls)::bigint AS calls, sum(total_exec_time) AS ms
+    FROM pg_stat_statements WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+      AND query NOT LIKE '%pg_stat_statements%'`);
+  return { calls: Number(row.calls), ms: Number(row.ms) };
+}
+
+export function collectMetrics(apis: Observer[], distribution: Distribution, db?: Queryable) {
+  return {
+    async begin() {
+      const baseline = db && await statements(db);
+      const start = await postgresCounters();
+      await Promise.all(apis.map(api => api.begin()));
+      const collect = () => Promise.all(apis.map(api => api.finish()));
+      return {
+        async discard() { await collect(); },
+        async finish(times: number[]) {
+          const batches = await collect();
+          const postgres = await postgresDelta(start);
+          const current = db && await statements(db);
+          const sql = baseline && current && {
+            callsPerPage: (current.calls - baseline.calls) / times.length, executionMsPerPage: (current.ms - baseline.ms) / times.length,
+          };
+          const samples = batches.flatMap(batch => batch.samples);
+          assert.equal(samples.length, times.length);
+          const counts = batches.map(batch => batch.api.requests);
+          assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, "requests must be balanced across APIs");
+          const rows = samples.map(phases);
+          const summary = (phase: keyof ReturnType<typeof phases>) => distribution(rows.map(row => row[phase]));
+          // Nested calls can overlap one another and belong to the renderAndFilter phase.
+          const detail = (key: keyof Sample["details"]) => ({
+            callsPerPage: samples.reduce((n, row) => n + row.details[key].length, 0) / samples.length,
+            ...distribution(samples.map(row => row.details[key].reduce((total, ms) => total + ms, 0))),
+          });
+          return { postgres, sql, apis: batches.map(batch => batch.api),
+            assembly: { threadDetails: detail("threadDetails"), providerEventsByIds: detail("providerEventsByIds") },
+            phases: {
+              scope: summary("scope"), candidates: summary("candidates"), messageLookup: summary("messageLookup"),
+              renderAndFilter: summary("renderAndFilter"), visibility: summary("visibility"), other: summary("other"), server: summary("server"),
+            } };
+        },
+      };
+    },
+  };
+}
+
+export function startMetrics(repository: ChatRepository, server: Server, distribution: Distribution, replicas?: SearchReplicas) {
+  const api = observeApi(repository, server, replicas);
+  return { ...collectMetrics([api], distribution), close: api.close };
 }
 
 /** Compare identical paced writes with and without sustained cross-room searches. Keep the native tailer active in both. */

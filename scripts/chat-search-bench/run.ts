@@ -16,7 +16,8 @@ import { removeTestDirectory } from "../../platform/database/src/testing/directo
 import { PLATFORM_API, type ServerModule } from "../../platform/server-core/src/module.ts";
 import { SEARCH_REPLICAS, type SearchReplicas } from "../../platform/server-core/src/search-replicas.ts";
 import { expectedIds, expectedImage, expectedText, explainSearchPlans, extendedSearchTerms, fixtureBytes, installTrigram, measureMessageLookup, readCandidateBatch, searchTerms, seedChatFixture } from "./fixture.ts";
-import { startMetrics, writeLoad } from "./metrics.ts";
+import type { replicaBackends } from "./replicas.ts";
+import { collectMetrics, startMetrics, writeLoad } from "./metrics.ts";
 import { createChatIndexStore } from "./chat-index.ts";
 import type { createTantivyCandidateStore } from "./tantivy.ts";
 
@@ -104,21 +105,23 @@ function expectedPage(fixture: Fixture, term: string, room: string | undefined, 
   };
 }
 
-async function matrix(backend: Backend | "search-1" | "search-2", fixture: Fixture, read: Call, metrics: ReturnType<typeof startMetrics>, timeouts = () => 0) {
+async function matrix(backend: Backend | typeof replicaBackends[number], fixture: Fixture, readers: Call[],
+  metrics: ReturnType<typeof collectMetrics>, timeouts = () => 0) {
   let completed = 0, censored = 0;
   for (const scope of scopes) {
     const room = scope === "room" ? fixture.conversations[0] : undefined;
     for (const [kind, term] of Object.entries(terms)) {
       const input = { conversation: room, query: term, limit: 20 };
-      const search = (cursor?: string) => read<Page>("chat.message.search", { ...input, cursor });
+      const search = (read: Call, cursor?: string) => read<Page>("chat.message.search", { ...input, cursor });
       const check = expectedPage(fixture, term, room, 0, 20);
       report({ event: "query_start", backend, scope, term: kind });
       // A two-character miss has no trigram. Attempt every concurrency, even if a full scan times out.
       const shortMiss = kind === "chineseTwoMiss";
-      if (!shortMiss) {
-        const first = await search();
+      // Warm every serving API. A Chat cursor is signed by the process that issued it.
+      if (!shortMiss) for (const read of readers) {
+        const first = await search(read);
         check(first);
-        if (first.cursor) expectedPage(fixture, term, room, 20, 20)(await search(first.cursor));
+        if (first.cursor) expectedPage(fixture, term, room, 20, 20)(await search(read, first.cursor));
       }
       if (!extended && kind === "chinese") continue;
       for (const concurrency of levels) {
@@ -130,10 +133,10 @@ async function matrix(backend: Backend | "search-1" | "search-2", fixture: Fixtu
         const start = performance.now();
         await Promise.all(Array.from({ length: Math.min(samples, concurrency) }, async () => {
           while (issued < samples && !failures.length) {
-            issued++;
+            const read = readers[issued++ % readers.length];
             const before = performance.now();
             try {
-              const result = await search();
+              const result = await search(read);
               const elapsed = performance.now() - before;
               check(result);
               times.push(elapsed);
@@ -143,7 +146,7 @@ async function matrix(backend: Backend | "search-1" | "search-2", fixture: Fixtu
         const elapsed = performance.now() - start;
         const dimensions = { event: "measurement", backend, scope, term: kind, query: term, concurrency, requests: times.length, issued };
         if (failures.length) {
-          cell.discard();
+          await cell.discard();
           const expired = timeouts() - initialTimeouts;
           report({ ...dimensions, event: "incomplete", elapsedMs: decimal(elapsed), failed: failures.length, expired, budgetMs });
           if (!shortMiss || expired !== failures.length) throw failures[0];
@@ -288,6 +291,7 @@ async function liveChecks(backend: Backend, repository: ChatRepository, writer: 
 test("compare authenticated Chat search against one PostgreSQL corpus", async t => {
   const save = process.env.CHAT_BENCH_SNAPSHOT_EXPORT, restore = process.env.CHAT_BENCH_SNAPSHOT_IMPORT;
   assert.ok(!(save && restore), "Choose a snapshot export or import");
+  if (process.env.CHAT_BENCH_API_PAIR === "1") assert.ok(replicas, "API comparisons require two Search nodes");
   if (replicas) assert.ok(!save && !extended && !selection && !scopeChoice, "Replica comparisons run both scopes with the original three query classes");
   const pg = await startTestPostgres();
   const url = await pg.database().catch(async error => { await pg.stop(); throw error; });
@@ -324,11 +328,12 @@ test("compare authenticated Chat search against one PostgreSQL corpus", async t 
   }
   const address = await api.server.app.listen({ host: "127.0.0.1", port: cluster ? api.config.port : 0 });
   const ownerSession = await api.person("owner", "owner", "default", 7 * 86400_000);
-  function signedIn(headers: Headers): Call {
-    return <T>(name: string, input: object) => requestJson<T>(name, new URL("/workspace-api/capabilities/" + name, address), "POST",
+  function signedIn(headers: Headers, base = address): Call {
+    return <T>(name: string, input: object) => requestJson<T>(name, new URL("/workspace-api/capabilities/" + name, base), "POST",
       { ...headers, "content-type": "application/json" }, JSON.stringify(input));
   }
-  const owner = signedIn(ownerSession), reader = signedIn(await api.person("reader", "member", "default", 7 * 86400_000));
+  const readerSession = await api.person("reader", "member", "default", 7 * 86400_000);
+  const owner = signedIn(ownerSession), reader = signedIn(readerSession);
   const database = await openPostgres(url, []);
   const original = repository.searchProviderEvents;
   let native: Native | undefined, afterSeq = 0;
@@ -352,7 +357,7 @@ test("compare authenticated Chat search against one PostgreSQL corpus", async t 
     if (submitted) await native.commit();
   }
   try {
-    report({ event: "configuration", rooms, perRoom, samples, timeoutMs, backends: replicas ? ["search-1", "search-2"] : backends, scopes, useEditIndex, extended, levels, budgetMs, node: process.version });
+    report({ event: "configuration", rooms, perRoom, samples, timeoutMs, backends: cluster?.backends ?? backends, scopes, useEditIndex, extended, levels, budgetMs, node: process.version });
     await owner("chat.policy.update", { messageTakeBack: "recall" });
     if (!fixture) {
       const imageId = await sharedImage(address, ownerSession, owner);
@@ -387,14 +392,18 @@ test("compare authenticated Chat search against one PostgreSQL corpus", async t 
     if (cluster) {
       const corpus = fixture;
       let cells = 0;
-      await cluster.run(api, address, repository, owner, reader, corpus, async backend => {
+      const stats = process.env.CHAT_BENCH_STATEMENTS === "1" ? database.pool : undefined;
+      if (stats) await stats.query("CREATE EXTENSION IF NOT EXISTS pg_stat_statements");
+      await cluster.run(api, address, repository, owner, reader, corpus, async (backend, apis) => {
         assert.ok(remote);
-        const metrics = startMetrics(repository, api.server.app.server, distribution, remote);
+        const readers = apis?.map(node => signedIn(readerSession, node.address)) ?? [reader];
+        const local = apis ? undefined : startMetrics(repository, api.server.app.server, distribution, remote);
         try {
-          const result = await matrix(backend, corpus, reader, metrics);
+          const metrics = local ?? collectMetrics(apis!, distribution, stats);
+          const result = await matrix(backend, corpus, readers, metrics);
           cells += result.completed;
           assert.equal(result.censored, 0);
-        } finally { metrics.close(); }
+        } finally { local?.close(); }
       }, distribution);
       const expected = 2 * scopes.length * 3 * levels.length;
       assert.equal(cells, expected);
@@ -433,7 +442,7 @@ test("compare authenticated Chat search against one PostgreSQL corpus", async t 
       if (!native) report({ event: "plans", backend, plans: await explainSearchPlans(database.pool, fixture) });
       const metrics = startMetrics(repository, api.server.app.server, distribution);
       try {
-        const results = await matrix(backend, fixture, reader, metrics, () => timeouts);
+        const results = await matrix(backend, fixture, [reader], metrics, () => timeouts);
         cells += results.completed;
         censored += results.censored;
       } finally { metrics.close(); }
