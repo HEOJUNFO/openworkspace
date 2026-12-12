@@ -481,6 +481,30 @@ for (const engine of ["sqlite", "postgres"] as const) {
     assert.equal(specialAda.files[0]?.state, "deleted");
     assert.equal(specialAda.files[0]?.card?.state, "deleted");
 
+    // A single page must observe current Drive grants, inherited protection and Trash on every read.
+    const folder = await createFile("folder", "Private folder", false);
+    const child = await call("POST", "/workspace-api/files", { kind: "doc", name: "Protected child", parentId: folder.id }, ada);
+    assert.equal(child.status, 201);
+    const subject = { kind: "user", id: "bob" };
+    for (const id of [folder.id, extra1.id, extra2.id]) {
+      await ok("drive.access.grant", { id, subject, role: "viewer" });
+    }
+    const input = { query: "batchvisibility", conversation: group.id };
+    await ok("chat.message.send", { conversation: group.id, text: input.query, files: [child.body.id, extra1.id, extra2.id] });
+    type Results = { results: ChatMessageView[] };
+    const before = await ok<Results>("chat.message.search", input, bob);
+    assert.deepEqual(before.results[0].files.map(file => file.state), ["ok", "ok", "ok"]);
+    await ok("authorization.protection.set", { resource: { type: "drive.file", id: folder.id }, reverifyHours: 1, approvers: "administrators" });
+    await ok("drive.access.revoke", { id: extra1.id, subject });
+    assert.equal((await call("PATCH", `/workspace-api/files/${extra2.id}`, { trashedAt: Date.now() }, ada)).status, 200);
+    const after = await mcpOk<Results>("chat.message.search", input, bob);
+    assert.deepEqual(after.results[0].files.map(file => file.state), ["restricted", "restricted", "trashed"]);
+    for (const file of after.results[0].files.slice(0, 2)) {
+      assert.equal(file.card?.state, "restricted");
+      assert.ok(!("name" in file) && !("preview" in file) && !("name" in file.card));
+    }
+    assert.deepEqual((await ok<Results>("chat.message.search", { ...input, type: "file" }, bob)).results, []);
+
     // --- Turning chat.linkCards.workspace off stops new link cards ---
     await ok("admin.setting.change", { key: "chat.linkCards.workspace", value: false, expectedVersion: 0 }, ada);
     const offMsg = await ok<ChatMessageView>("chat.message.send", {
