@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Action } from "@open-workspace/core/access";
-import { WorkspaceError } from "@open-workspace/core/errors";
+import { isWorkspaceError, WorkspaceError } from "@open-workspace/core/errors";
 import type { ContentUse } from "@open-workspace/core/protection";
 import { CatalogError, contentRevision, isTrashed, planCreate, planSave, planUpdate, type WorkspaceFile } from "@open-workspace/core/files";
 import type { AttachmentMetadata, Caller, Documents } from "@open-workspace/server-core/documents";
@@ -84,13 +84,17 @@ export function documentsOf(repository: FilesRepository, announce: Announce, acc
       const byId = new Map(catalog.map(file => [file.id, file]));
       // The same reach and inherited protections as a Drive listing, without personal marks or editor locks.
       const [reached, protectedIds] = await Promise.all([
-        access.reach(caller, catalog),
+        access.reach(caller, catalog).catch(error => {
+          // An agent without a product grant may see the message but none of its attachment metadata.
+          if (isWorkspaceError(error) && error.code === "forbidden") return undefined;
+          throw error;
+        }),
         access.protectedIds(caller.workspace, catalog),
       ]);
       for (const id of requested) {
         const file = byId.get(id);
         if (!file) { result.set(id, { id, state: "deleted" }); continue; }
-        const capabilities = reached.get(id)?.capabilities;
+        const capabilities = reached?.get(id)?.capabilities;
         const protectedFile = protectedIds.has(id) || file.protected;
         if (!capabilities?.canRead || (protectedFile && !await access.reaches(caller, id, "collaborate"))) {
           result.set(id, { id, state: "restricted" });
