@@ -3,7 +3,7 @@ import type { Action } from "@open-workspace/core/access";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import type { ContentUse } from "@open-workspace/core/protection";
 import { CatalogError, contentRevision, isTrashed, planCreate, planSave, planUpdate, type WorkspaceFile } from "@open-workspace/core/files";
-import type { Caller, Documents } from "@open-workspace/server-core/documents";
+import type { AttachmentMetadata, Caller, Documents } from "@open-workspace/server-core/documents";
 import type { BlobStorage } from "@open-workspace/server-core/storage";
 import { newBlobKey } from "./blobs.ts";
 import { driveIdOf, type FilesAccess } from "./access.ts";
@@ -76,6 +76,35 @@ export function documentsOf(repository: FilesRepository, announce: Announce, acc
   const documents: Documents = {
     find,
     permitsCover,
+    async attachmentMetadata(caller, ids) {
+      const result = new Map<string, AttachmentMetadata>();
+      if (!ids.length) return result;
+      const requested = [...new Set(ids)];
+      const catalog = await repository.catalog(caller.workspace, requested);
+      const byId = new Map(catalog.map(file => [file.id, file]));
+      // The same reach and inherited protections as a Drive listing, without personal marks or editor locks.
+      const [reached, protectedIds] = await Promise.all([
+        access.reach(caller, catalog),
+        access.protectedIds(caller.workspace, catalog),
+      ]);
+      for (const id of requested) {
+        const file = byId.get(id);
+        if (!file) { result.set(id, { id, state: "deleted" }); continue; }
+        const capabilities = reached.get(id)?.capabilities;
+        const protectedFile = protectedIds.has(id) || file.protected;
+        if (!capabilities?.canRead || (protectedFile && !await access.reaches(caller, id, "collaborate"))) {
+          result.set(id, { id, state: "restricted" });
+          continue;
+        }
+        if (isTrashed(catalog, file)) { result.set(id, { id, state: "trashed" }); continue; }
+        result.set(id, {
+          id, state: "ok", name: file.name, kind: file.kind, canShare: Boolean(capabilities.canShare),
+          ...(file.mediaType && { mediaType: file.mediaType }), ...(file.size !== undefined && { size: file.size }),
+          ...(!protectedFile && file.preview?.startsWith("data:image/") && { preview: file.preview }),
+        });
+      }
+      return result;
+    },
     async metadata(caller, id) {
       if (!await access.may(caller, id, "read")) return undefined;
       const view = await access.view(caller, id, true);
