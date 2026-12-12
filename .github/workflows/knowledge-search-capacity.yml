@@ -1,0 +1,80 @@
+name: Knowledge search capacity
+on:
+  workflow_dispatch:
+    inputs:
+      passages:
+        description: Total number of passages across indexed products
+        type: number
+        default: 50000000
+      samples:
+        description: Timed reads per product, term, path and concurrency
+        type: number
+        default: 32
+  workflow_call:
+    inputs:
+      passages:
+        type: number
+        default: 50000000
+      samples:
+        type: number
+        default: 32
+
+permissions:
+  contents: read
+
+jobs:
+  capacity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: workspace
+          POSTGRES_PASSWORD: workspace
+          POSTGRES_DB: workspace
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U workspace" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - run: node scripts/modules.mjs
+      - name: Restore the matching native search engine
+        id: native
+        uses: actions/cache@v4
+        with:
+          path: engines/search/search.node
+          key: chat-capacity-linux-x64-search-chat-v2-${{ hashFiles('engines/Cargo.lock', 'engines/Cargo.toml', 'engines/search/**') }}
+      - name: Build the native search engine
+        if: steps.native.outputs.cache-hit != 'true'
+        run: |
+          cargo build --manifest-path engines/Cargo.toml -p ow-engine-search --features chat-bench --release --locked --target-dir "$RUNNER_TEMP/search-build"
+          cp "$RUNNER_TEMP/search-build/release/libow_engine_search.so" engines/search/search.node
+      - name: Measure the mixed index and authenticated product searches
+        shell: bash
+        env:
+          WORKSPACE_TEST_DATABASE_URL: postgres://workspace:workspace@127.0.0.1:5432/postgres
+          KNO_PASSAGES: ${{ inputs.passages }}
+          KNO_SAMPLES: ${{ inputs.samples }}
+        run: |
+          df -hT /
+          free -h
+          lscpu
+          KNO_PASSAGES=10000 KNO_SAMPLES=8 timeout --kill-after=30s 8m node --test --test-reporter=spec scripts/knowledge-search-capacity/run.ts | tee "$RUNNER_TEMP/knowledge-smoke.log"
+          grep -Fq '"event":"complete"' "$RUNNER_TEMP/knowledge-smoke.log"
+          timeout --kill-after=30s 315m node --test --test-reporter=spec scripts/knowledge-search-capacity/run.ts | tee "$RUNNER_TEMP/knowledge-capacity.log"
+          grep -Fq '"event":"complete"' "$RUNNER_TEMP/knowledge-capacity.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: knowledge-search-capacity
+          path: |
+            ${{ runner.temp }}/knowledge-smoke.log
+            ${{ runner.temp }}/knowledge-capacity.log
+          retention-days: 7

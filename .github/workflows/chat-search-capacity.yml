@@ -18,6 +18,10 @@ on:
         description: With replicas enabled, compare one and two serving APIs against the same two Search nodes
         type: boolean
         default: false
+      products:
+        description: Run the separate mixed-product search workload on its own runner
+        type: boolean
+        default: false
       corpus_run:
         description: For replicas, reuse the synthetic corpus from a previous trusted capacity run in this repository
         type: string
@@ -30,8 +34,12 @@ env:
   WORKSPACE_TEST_DATABASE_URL: postgres://workspace:workspace@127.0.0.1:5432/postgres
 
 jobs:
+  products:
+    if: inputs.products
+    uses: ./.github/workflows/knowledge-search-capacity.yml
+
   corpus:
-    if: ${{ !inputs.replicas || !inputs.corpus_run }}
+    if: ${{ !inputs.products && (!inputs.replicas || !inputs.corpus_run) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     services: &services
@@ -199,7 +207,7 @@ jobs:
           if-no-files-found: error
 
   replicas:
-    if: ${{ !cancelled() && inputs.replicas && (inputs.corpus_run || needs.corpus.result == 'success') }}
+    if: ${{ !cancelled() && !inputs.products && inputs.replicas && (inputs.corpus_run || needs.corpus.result == 'success') }}
     needs: corpus
     permissions:
       actions: read
