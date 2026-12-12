@@ -136,6 +136,7 @@ export function chatSearch(chat: Chat, repository: ChatRepository, provider: Cha
       throw new WorkspaceError("invalid_input", `Unsupported search type: ${input.type}.`);
     }
     const limit = Math.min(Math.max(input.limit ?? 20, 1), 50);
+    const attachmentQuery = input.type === "image" || input.type === "video" || input.type === "file";
     const entries = input.conversation ? [await chat.within(context, input.conversation)] : await chat.searchConversations(context);
     const readable: ReadableByConv = new Map();
     const rooms = new Map<string, string>();
@@ -194,6 +195,9 @@ export function chatSearch(chat: Chat, repository: ChatRepository, provider: Cha
         if (input.sender && input.sender !== message.sender) return false;
         if (input.after !== undefined && message.sentAt < input.after) return false;
         if (input.before !== undefined && message.sentAt >= input.before) return false;
+        // Even before backfill, a live attachment match needs a file and text excludes files and voice.
+        if (input.type === "text" && (message.voice || message.files.length)) return false;
+        if (attachmentQuery && !message.files.length) return false;
         if (input.type && !storedMatchesType(message, input.type)) return false;
         seen.add(message.id);
         return true;

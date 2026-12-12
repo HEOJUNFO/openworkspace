@@ -108,6 +108,17 @@ describe("chat classified search & resumable backfill (CL3; CHAT-070, CHAT-153)"
     const refreshed = await search(ada, { query: "weekly" });
     const card = refreshed.results[1].files[0].card;
     assert.equal(card?.state === "ok" && card.cannotOpen, 1);
+    const requests: string[][] = [];
+    drive.documents.attachmentMetadata = async (caller, ids) => {
+      assert.equal(caller.user, "grace");
+      requests.push([...ids]);
+      return new Map(ids.map(id => [id, { id, state: "restricted" as const }]));
+    };
+    const restricted = await search(as("grace"), { query: "weekly" });
+    assert.deepEqual(requests, [["plan"]]);
+    assert.deepEqual(restricted.results.map(view => [view.id, view.files[0].state, view.files[0].name]), [[a.id, "restricted", undefined]]);
+    assert.equal(restricted.results[0].files[0].card?.state, "restricted");
+    assert.equal(reads.at(-1)!.mock.callCount(), 2, "batch metadata replaces individual capability reads");
   });
 
   it("drops a revoked room, a recalled hit and an expired hit while assembling the same search page", async () => {
@@ -139,7 +150,7 @@ describe("chat classified search & resumable backfill (CL3; CHAT-070, CHAT-153)"
     assert.equal(page.cursor, undefined);
   });
 
-  it("backfills unclassified rows in bounded resumable batches and falls back live before backfill", async () => {
+  it("backfills unclassified rows in bounded resumable batches and falls back live before backfill", async t => {
     const clock = 50_000;
     const repository = memoryChat();
     const provider = builtinChatProvider({ repository, now: () => clock });
@@ -202,7 +213,9 @@ describe("chat classified search & resumable backfill (CL3; CHAT-070, CHAT-153)"
     // while enforcing per-reader Drive access (Grace cannot match restricted img-1 / vid-1).
     const adaCombinedLink = await search(ctx("ada"), { query: "launch", type: "link" });
     assert.deepEqual(adaCombinedLink.results.map((r) => r.id), [mLink.id]);
+    const assembly = t.mock.method(repository, "threadDetails");
     const adaCombinedImg = await search(ctx("ada"), { query: "launch", type: "image" });
+    assert.deepEqual(assembly.mock.calls.flatMap(call => call.arguments[2].map(row => row.root)), [mPdf.id, mVid.id, mImg.id]);
     assert.deepEqual(adaCombinedImg.results.map((r) => r.id), [mImg.id]);
     const graceCombinedImg = await search(ctx("grace"), { query: "launch", type: "image" });
     assert.deepEqual(graceCombinedImg.results, [], "unauthorized reader must not see restricted image match");

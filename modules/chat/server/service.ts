@@ -802,6 +802,17 @@ export function createChat(deps: ChatDeps) {
     const disclosures = deps.aiDisclosure && uniqueIds.length
       ? await deps.aiDisclosure.summariesFor(context.workspace, "drive.file", uniqueIds).catch(() => new Map())
       : new Map();
+    if (documents?.attachmentMetadata && uniqueIds.length) {
+      const batch = await documents.attachmentMetadata(callerOf(context), uniqueIds);
+      for (const id of uniqueIds) {
+        const item = batch.get(id);
+        const aiDisclosure = disclosures.get(id);
+        if (!item) cards.set(id, { id, state: "restricted" });
+        else if (item.state === "ok" && aiDisclosure?.containsAiGenerated) cards.set(id, { ...item, aiDisclosure });
+        else cards.set(id, item);
+      }
+      return cards;
+    }
     for (const id of uniqueIds) {
       if (!documents) { cards.set(id, { id, state: "restricted" }); continue; }
       const caller = callerOf(context);
@@ -884,7 +895,6 @@ export function createChat(deps: ChatDeps) {
       const events = readable.flatMap(message => message.editEvent ? [message.eventId, message.editEvent] : [message.eventId]);
       rooms.set(conversation.room, events);
     }
-    const byRoom = await readProviderRooms(provider, workspace, rooms);
     const roots = pages.flatMap(({ conversation, member, stored }) => stored
       .filter(message => !message.thread && !message.notice)
       .map(message => ({ root: message.id, conversation: conversation.id, from: readableFloor(member) })));
@@ -894,7 +904,7 @@ export function createChat(deps: ChatDeps) {
     const answers = agentMessages.filter(message => message.id.startsWith("agent-answer-")).map(message => message.id);
     const reminderIds = agentMessages.filter(message => message.id.startsWith(TODO_REMINDER_MESSAGE_PREFIX)).map(message => message.id);
     const messageIds = stored.map(message => message.id);
-    const [feedback, details, reminderCards, proposals, pollCards, surveyCards, reactions, starredIds] = await Promise.all([
+    const [feedback, details, reminderCards, proposals, pollCards, surveyCards, reactions, starredIds, byRoom, origins] = await Promise.all([
       answers.length ? repository.feedback(workspace, answers) : [],
       repository.threadDetails(workspace, context.actor.id, roots, at),
       reminderIds.length && deps.todoReminders ? deps.todoReminders(context, reminderIds).catch(() => new Map<string, TodoReminderCard>()) : new Map<string, TodoReminderCard>(),
@@ -903,23 +913,38 @@ export function createChat(deps: ChatDeps) {
       deps.surveyCards ? deps.surveyCards(context, messageIds).catch(() => new Map<string, ChatSurveyView>()) : new Map<string, ChatSurveyView>(),
       repository.reactions(workspace, messageIds),
       repository.starredMessageIds(workspace, context.actor.id, messageIds),
+      readProviderRooms(provider, workspace, rooms),
+      originalForwardReceipts(repository, workspace, readable.map(message => message.id)),
     ]);
     const { threads, unread, follows, resolutions } = details;
+    const threadByRoot = new Map(threads.map(entry => [entry.root, entry]));
+    const unreadByRoot = new Map(unread.map(entry => [entry.root, entry]));
+    const followByRoot = new Map(follows.map(entry => [entry.thread, entry]));
+    const resolutionByRoot = new Map(resolutions.map(entry => [entry.thread, entry]));
+    const reactionsByMessage = new Map<string, Map<string, string[]>>();
+    for (const { message, emoji, user } of reactions) {
+      const grouped = reactionsByMessage.get(message) ?? new Map<string, string[]>();
+      const users = grouped.get(emoji) ?? [];
+      users.push(user);
+      grouped.set(emoji, users);
+      reactionsByMessage.set(message, grouped);
+    }
     const proposalByMessage = new Map(proposals.filter(entry => entry.pollMessageId).map(entry => [entry.pollMessageId!, meetingViewOf(entry)]));
     const starredSet = new Set(starredIds);
-    const [people, ownerDisplays] = await Promise.all([
+    const [people, ownerDisplays, cards, resources, organizations] = await Promise.all([
       peopleOf(workspace, [
         ...stored.filter((message) => !message.app).map((message) => message.sender), ...readable.flatMap((message) => message.mentions), ...threads.flatMap((thread) => thread.repliers),
         ...stored.flatMap((message) => message.app?.personalFace ? [message.app.requester] : []),
         ...stored.flatMap((message) => message.notice && "people" in message.notice ? message.notice.people : []),
       ]),
       ownerDisplaysOf(workspace, stored.flatMap((message) => message.app?.personalFace ? [message.app.requester] : [])),
+      cardsFor(context, readable.flatMap(message => message.files)),
+      messageResourceCards(context, deps.resourceLinks,
+        pages.filter(page => page.conversation.kind !== "ephemeral").map(page => ({ conversation: page.conversation.id, messages: page.readable })),
+        { repository, authorization, documents, rolesOf }),
+      organizationAuthors(workspace, stored),
     ]);
-    const cards = await cardsFor(context, readable.flatMap(message => message.files));
-    const { files: resolvedFiles, links: resolvedLinkCards } = await messageResourceCards(context, deps.resourceLinks,
-      pages.filter(page => page.conversation.kind !== "ephemeral").map(page => ({ conversation: page.conversation.id, messages: page.readable })),
-      { repository, authorization, documents, rolesOf });
-    const organizations = await organizationAuthors(workspace, stored);
+    const { files: resolvedFiles, links: resolvedLinkCards } = resources;
     const roomViews = new Map<string, {
       conversation: StoredConversation; contents: Map<string, ProviderEvent>; quotes: Map<string, MessageQuote>;
       names: Map<string, string>; approvalCards: Map<string, ChatApprovalCard>;
@@ -935,7 +960,6 @@ export function createChat(deps: ChatDeps) {
         : new Map<string, ChatApprovalCard>();
       roomViews.set(conversation.id, { conversation, contents, quotes, names, approvalCards });
     }
-    const origins = await originalForwardReceipts(repository, workspace, readable.map(message => message.id));
     const forwardSources = new Map(await Promise.all(origins.map(async ({ message, origin }) => {
       const { conversationName, authorName, sentAt } = origin;
       const link = { conversation: origin.conversation, message: origin.message };
@@ -949,19 +973,19 @@ export function createChat(deps: ChatDeps) {
       const preview = quoted && quotes.get(quoted);
       const quote: MessageQuote | undefined = !quoted ? undefined : preview && preview.state === "available" &&
         ((preview.thread ?? "") === message.thread || preview.message === message.thread) ? preview : { state: "unavailable" };
-      const thread = threads.find((entry) => entry.root === message.id);
-      const own = unread.find((entry) => entry.root === message.id);
-      const following = follows.find((entry) => entry.thread === message.id);
+      const thread = threadByRoot.get(message.id);
+      const own = unreadByRoot.get(message.id);
+      const following = followByRoot.get(message.id);
+      const resolution = resolutionByRoot.get(message.id);
       const replies: ThreadState | undefined = message.thread || message.notice ? undefined : {
         replies: thread?.replies ?? 0, unread: own?.unread ?? 0, mentions: own?.mentions ?? 0,
         repliers: (thread?.repliers ?? []).map((user) => personOf(people, user)), ...(thread ? { lastAt: thread.lastAt } : {}),
         following: Boolean(following?.following),
-        ...(resolutions.find((entry) => entry?.thread === message.id) && (({ at, by }) => ({ resolved: { at, by } }))(resolutions.find((entry) => entry?.thread === message.id)!)),
+        ...(resolution && { resolved: { at: resolution.at, by: resolution.by } }),
       };
-      const said = feedback.filter((entry) => entry.message === message.id);
-      const agentAnswer = answers.includes(message.id) ? answerState(said, context.actor.id) : undefined;
-      const grouped = new Map<string, string[]>();
-      for (const reaction of reactions.filter((entry) => entry.message === message.id)) grouped.set(reaction.emoji, [...grouped.get(reaction.emoji) ?? [], reaction.user]);
+      const agentAnswer = answers.includes(message.id)
+        ? answerState(feedback.filter(entry => entry.message === message.id), context.actor.id) : undefined;
+      const grouped = reactionsByMessage.get(message.id);
       const removed = message.removedAt ? {
         at: message.removedAt,
         by: message.removedBy ?? "author",
@@ -981,13 +1005,21 @@ export function createChat(deps: ChatDeps) {
         everyone: !removed && message.everyone, files: removed ? [] : message.files.map((id) => {
           const base = cards.get(id) ?? { id, state: "restricted" as const };
           const resolved = resolvedFiles.get(message.conversation)?.get(id);
-          const card: ResolvedCard | undefined = resolved
-            ? (base.state === "deleted" ? { ref: resolved.ref, state: "deleted" } : resolved)
-            : undefined;
+          // These two reads may straddle a revocation. Neither may restore metadata withheld by the other.
+          if (resolved && (base.state === "deleted" || resolved.state === "deleted")) {
+            return { id, state: "deleted" as const, card: { ref: resolved.ref, state: "deleted" as const } };
+          }
+          if (resolved && (base.state === "restricted" || resolved.state === "restricted")) {
+            const card = resolved.state === "restricted" ? resolved : { ref: resolved.ref, state: "restricted" as const };
+            return { id, state: "restricted" as const, card };
+          }
+          if (resolved && (base.state === "trashed" || resolved.state !== "ok")) {
+            return { id, state: "trashed" as const, card: resolved.state === "ok" ? undefined : resolved };
+          }
           // What its posting gave the conversation is said on the card, to whoever may open the file (the owner's answer of 2026-12-04, item 10).
           return {
             ...(base.state === "ok" && message.shared?.[id] ? { ...base, shared: message.shared[id] } : base),
-            ...(card ? { card } : {}),
+            ...(resolved ? { card: resolved } : {}),
           };
         }),
         ...(!removed && (resolvedLinkCards.get(message.id)?.length ?? 0) > 0 ? { links: resolvedLinkCards.get(message.id)! } : {}),
@@ -1005,7 +1037,7 @@ export function createChat(deps: ChatDeps) {
             expiresAt: message.expiresAt,
           },
         } : {}),
-        reactions: removed ? [] : [...grouped].map(([emoji, users]) => ({ emoji, count: users.length, mine: users.includes(context.actor.id), people: users })),
+        reactions: removed || !grouped ? [] : [...grouped].map(([emoji, users]) => ({ emoji, count: users.length, mine: users.includes(context.actor.id), people: users })),
         // Where the provider keeps the recording is the server's; a reader is given the bytes by chat.voice.get.
         ...(message.voice && !removed ? { voice: (({ media: _media, ...clip }) => clip)(message.voice) } : {}),
         ...(message.clip && !removed ? { clip: message.clip } : {}),
