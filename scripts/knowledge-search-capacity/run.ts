@@ -126,7 +126,11 @@ test("KNO-050: compare product searches with a mixed private index", async t => 
   const cases = [...products, mail].flatMap(p => Object.entries(terms(p)).map(([term, query]) => ({ p, term, query })));
   const baseline = new Map<string, string[]>();
   const key = (p: Product, term: string) => p.product + "/" + term;
+  const sql = t.mock.method(store, "search");
+  const hydration = t.mock.method(store, "searchPassages");
   await t.waitFor(async () => {
+    sql.mock.resetCalls();
+    const initial = await engine.checkpoint(workspace);
     assert.equal((await status()).state, "active");
     for (const { p, term, query } of cases) {
       const hits = await http(p, query);
@@ -135,9 +139,10 @@ test("KNO-050: compare product searches with a mixed private index", async t => 
       baseline.set(key(p, term), hits);
     }
     assert.equal((await status()).state, "active");
-  }, { timeout: 60_000 });
-  const sql = t.mock.method(store, "search");
-  const hydration = t.mock.method(store, "searchPassages");
+    assert.deepEqual(await engine.checkpoint(workspace), initial, "Wait for all product events to settle");
+    assert.equal(sql.mock.callCount(), 0, "Wait for all baseline searches to use the index");
+  }, { timeout: 120_000 });
+  hydration.mock.resetCalls();
   const readable = (await status()).docs;
   const broad = await background(engine, directory, readable);
   assert.equal((await status()).docs, target);
@@ -154,6 +159,8 @@ test("KNO-050: compare product searches with a mixed private index", async t => 
         await measure(groupSearch, broad[p.product].ids[term], concurrency, { ...info, path: "native-group" });
       }
       await measure(() => http(p, query), expected, concurrency, { ...info, path: p === mail ? "live-http" : "http" });
+      if (sql.mock.callCount()) log("fallback", { ...info, concurrency, status: await status(),
+        hydration: hydration.mock.callCount(), calls: sql.mock.callCount(), checkpoint: await engine.checkpoint(workspace) });
       assert.equal(sql.mock.callCount(), 0, "Unexpected database ranking fallback");
       if (p !== mail && expected.length) assert.ok(hydration.mock.callCount() >= samples, "Expected indexed candidate hydration");
       hydration.mock.resetCalls();
