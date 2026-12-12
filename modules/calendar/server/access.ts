@@ -46,6 +46,19 @@ export const DEFAULT_COLOR = "#039be5";
 /** A member of the organization, and not a guest: whom the organization's own setting reaches. */
 const member = (context: ExecutionContext) => context.role !== undefined && context.role !== "guest";
 
+function calendarPlacement(context: ExecutionContext, found: CalendarRecord): Placement {
+  // Read by every member, the calendar has a role for them as from a container; its owner keeps theirs.
+  const open = found.organization === "read" && member(context);
+  return open
+    ? { owner: found.owner, parents: [], boundary: { id: found.id, role: found.owner === context.actor.id ? "manager" : "viewer" } }
+    : { owner: found.owner, parents: [] };
+}
+
+function eventPlacement(context: ExecutionContext, event: EventRecord, role?: Role): Placement {
+  if (!role && inviteesOf(event).includes(context.actor.id)) role = "viewer";
+  return { owner: "", parents: [], boundary: { id: event.calendar, ...(role ? { role } : {}), actions: { delete: false, trash: false, move: false, share: false } } };
+}
+
 export interface CalendarAccess {
   /** The calendar as it is, or a person's own calendar not kept yet; `undefined` when there is none. */
   calendar(workspace: string, id: string): Promise<CalendarRecord | undefined>;
@@ -55,6 +68,8 @@ export interface CalendarAccess {
   require(context: ExecutionContext, id: string, needed: AccessLevel): Promise<{ calendar: CalendarRecord; level: AccessLevel }>;
   /** What the caller may do with an event: its calendar's level, or `read` as one it invites. */
   event(context: ExecutionContext, event: EventRecord): Promise<{ level?: AccessLevel; invited: boolean }>;
+  /** Current revisions of local series whose indexed occurrence the caller may read. */
+  readableSeries(context: ExecutionContext, ids: string[]): Promise<Map<string, string>>;
   /** The calendars shared with the caller, by grant. */
   sharedWith(context: ExecutionContext): Promise<string[]>;
   authorization?: Authorization;
@@ -90,12 +105,7 @@ export function calendarAccess(repository: CalendarRepository, authorization: Au
         const placed = new Map<string, Placement>();
         for (const id of ids) {
           const found = await calendar(workspace, id);
-          if (!found) continue;
-          // Read by every member, the calendar has a role for them as from a container; its owner keeps theirs.
-          const open = found.organization === "read" && member(context);
-          placed.set(id, open
-            ? { owner: found.owner, parents: [], boundary: { id, role: found.owner === context.actor.id ? "manager" : "viewer" } }
-            : { owner: found.owner, parents: [] });
+          if (found) placed.set(id, calendarPlacement(context, found));
         }
         return placed;
       },
@@ -122,9 +132,8 @@ export function calendarAccess(repository: CalendarRepository, authorization: Au
         for (const id of ids) {
           const event = await repository.event(workspace, id);
           if (!event) continue;
-          let role = context.actor.kind === "system" ? undefined : await roleOn(context, CALENDAR, event.calendar);
-          if (!role && inviteesOf(event).includes(context.actor.id)) role = "viewer";
-          placed.set(id, { owner: "", parents: [], boundary: { id: event.calendar, ...(role ? { role } : {}), actions: { delete: false, trash: false, move: false, share: false } } });
+          const role = context.actor.kind === "system" ? undefined : await roleOn(context, CALENDAR, event.calendar);
+          placed.set(id, eventPlacement(context, event, role));
         }
         return placed;
       },
@@ -169,6 +178,50 @@ export function calendarAccess(repository: CalendarRepository, authorization: Au
       const reached = found && await level(context, found);
       if (reached && atLeast(reached, "read")) return { level: reached, invited: false };
       return invited ? { level: "read", invited } : { invited };
+    },
+    async readableSeries(context, ids) {
+      const rows: EventRecord[] = [];
+      const calendars = new Map<string, CalendarRecord | undefined>();
+      for (const id of new Set(ids)) {
+        const row = await repository.event(context.workspace, id);
+        if (!row) continue;
+        if (!calendars.has(row.calendar)) calendars.set(row.calendar, await calendar(context.workspace, row.calendar));
+        const found = calendars.get(row.calendar);
+        if (found && !found.googleSync) rows.push(row);
+      }
+      const revisions = new Map<string, string>();
+      if (!rows.length) return revisions;
+      // Resolve the same placements as the individual checks. A calendar role alone does
+      // not authorize an event, and an event grant does not reveal private details.
+      const parents = new Map<string, Placement>();
+      for (const [id, found] of calendars) if (found && !found.googleSync) parents.set(id, calendarPlacement(context, found));
+      const roles = new Map<string, Role>();
+      if (authorization) {
+        for (const [id, reach] of await authorization.reach(context, CALENDAR, parents)) {
+          if (reach.capabilities.canRead) roles.set(id, reach.role);
+        }
+      } else {
+        for (const id of parents.keys()) {
+          const access = await level(context, calendars.get(id)!);
+          if (access && access !== "freeBusy") roles.set(id, roleOfLevel[access]);
+        }
+      }
+      const placements = new Map<string, Placement>();
+      for (const row of rows) {
+        const role = context.actor.kind === "system" ? undefined : roles.get(row.calendar);
+        placements.set(row.id, eventPlacement(context, row, role));
+      }
+      const grants = await authorization?.reach(context, EVENT, placements);
+      for (const row of rows) {
+        const role = roles.get(row.calendar);
+        const invited = !role && inviteesOf(row).includes(context.actor.id);
+        if (authorization && !grants?.get(row.id)?.capabilities.canRead) continue;
+        if (!authorization && !role && !invited) continue;
+        if (invited && !row.attendees.includes(context.actor.id)) continue;
+        if (hidesDetails(row, { level: levelOfRole(role) ?? "read", invited }, context.actor.id)) continue;
+        revisions.set(row.id, String(row.version));
+      }
+      return revisions;
     },
     async sharedWith(context) {
       if (!authorization) return [];

@@ -235,16 +235,21 @@ export function calendarKnowledge(registry: CapabilityRegistry, repository: Cale
         at: Date.parse(occurrence.start), anchor, places: [{ type: CALENDAR, id: row.calendar }], prefix: occurrence.start,
         people: seriesPeople(row), fields: [["title", row.title], ["description", row.description], ["location", row.location]] }));
     },
-    readableRevisions: productRevisions(type, enabled, async (context, resource, mode) => {
-      if (resource.source) return;
-      const row = await repository.event(context.workspace, resource.id);
-      if (!row) return;
-      const calendar = await access.calendar(context.workspace, row.calendar);
-      if (!calendar || calendar.googleSync) return;
-      const reach = await access.event(context, row);
-      if (!reach.level || reach.level === "freeBusy" || reach.invited && !row.attendees.includes(context.actor.id) || hidesDetails(row, reach, context.actor.id)) return;
-      if (needsProductGrant(context) && !await registry.admitRead("calendar.event.get", { event: row.id }, context, mode)) return;
-      return String(row.version);
-    }),
+    async readableRevisions(context, resources, mode) {
+      // Candidate probes and final admissions each need a fresh batch. Only read it
+      // after the module and resource guards, and still admit each program grant in order.
+      let batch: Promise<Map<string, string>> | undefined;
+      const check = productRevisions(type, enabled, async (reader, resource, phase) => {
+        if (resource.source) return;
+        batch ??= access.readableSeries(reader, resources
+          .filter(ref => ref.type === type && ref.workspace === reader.workspace && !ref.source)
+          .map(ref => ref.id));
+        const revision = (await batch).get(resource.id);
+        if (!revision) return;
+        if (needsProductGrant(reader) && !await registry.admitRead("calendar.event.get", { event: resource.id }, reader, phase)) return;
+        return revision;
+      });
+      return check(context, resources, mode);
+    },
   };
 }
