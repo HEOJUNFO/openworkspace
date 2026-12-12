@@ -24,7 +24,14 @@ export interface Caller { workspace: string; user: string; context?: ExecutionCo
 /** The caller a capability's context names. */
 export const callerOf = (context: ExecutionContext): Caller => ({ workspace: context.workspace, user: context.actor.id, context });
 
+/** Only a readable, live attachment may carry file metadata. Protected files never carry a preview. */
+export type AttachmentMetadata =
+  | { id: string; state: "deleted" | "restricted" | "trashed" }
+  | (Pick<WorkspaceFile, "id" | "name" | "kind" | "mediaType" | "size" | "preview"> & { state: "ok"; canShare: boolean });
+
 export interface Documents {
+  /** Resolve one page of attachments with the reader's current permissions. */
+  attachmentMetadata?(caller: Caller, ids: readonly string[]): Promise<Map<string, AttachmentMetadata>>;
   /** One person's file in their organization. A file in Trash, someone else's, or another organization's is not found. */
   find(caller: Caller, id: string): Promise<WorkspaceFile | undefined>;
   /** Current listing metadata for one file the caller may read outside Trash. Includes their personal star and effective ownership, without any content or preview. */
