@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { readdir, readFile } from "node:fs/promises";
+import { copyFile, readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
@@ -22,7 +22,7 @@ type Api = Awaited<ReturnType<typeof accountsServer>>;
 const report = (record: object) => console.log(JSON.stringify(record));
 const apiPair = process.env.CHAT_BENCH_API_PAIR === "1";
 export const replicaBackends = apiPair ? ["api-1", "api-2"] as const : ["search-1", "search-2"] as const;
-type ServingApi = Observer & { read: Call };
+type ServingApi = Observer & { read: Call; stop(): Promise<void> };
 const main = fileURLToPath(new URL("../../apps/api/src/main.ts", import.meta.url));
 const elapsed = (start: number) => Math.round(performance.now() - start);
 
@@ -113,6 +113,7 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
     report({ event: "api_ready", name, pid: child.pid });
     return {
       read: readerAt("http://127.0.0.1:" + port),
+      stop: () => stop(child),
       async begin() { assert.equal(await command("begin"), "started"); },
       async finish(): Promise<ApiBatch> { return command("finish"); },
     };
@@ -181,13 +182,23 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
       previous = totals;
     }
     if (apiPair) {
-      const first = await serve("api-a");
-      await measure("api-1", [first]);
-      await verifyRouting("api-1");
-      const second = await serve("api-b");
-      await measure("api-2", [first, second]);
-      await verifyRouting("api-2");
-      servingReaders.push(first.read, second.read);
+      assert.equal(process.env.GITHUB_ACTIONS, "true");
+      for (const [round, version] of ["before", "after", "before", "after"].entries()) {
+        // Only switch in the disposable runner while both serving processes are stopped.
+        // The database, native bindings, Search processes and driver stay up throughout.
+        for (const path of ["modules/chat/server/search.ts", "modules/chat/server/service.ts", "modules/drive/server/documents.ts"]) {
+          await copyFile(path + "." + version, path);
+        }
+        report({ event: "paired", version, round });
+        const first = await serve("api-a-" + round);
+        await measure("api-1", [first]);
+        await verifyRouting("api-1");
+        const second = await serve("api-b-" + round);
+        await measure("api-2", [first, second]);
+        await verifyRouting("api-2");
+        if (round === 3) servingReaders.push(first.read, second.read);
+        else await Promise.all([first.stop(), second.stop()]);
+      }
     } else {
       await measure("search-2");
       await verifyRouting("search-2");
