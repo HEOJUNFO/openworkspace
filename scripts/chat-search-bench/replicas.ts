@@ -22,7 +22,7 @@ type Api = Awaited<ReturnType<typeof accountsServer>>;
 const report = (record: object) => console.log(JSON.stringify(record));
 const apiPair = process.env.CHAT_BENCH_API_PAIR === "1";
 export const replicaBackends = apiPair ? ["api-1", "api-2"] as const : ["search-1", "search-2"] as const;
-type ServingApi = Observer & { address: string };
+type ServingApi = Observer & { read: Call };
 const main = fileURLToPath(new URL("../../apps/api/src/main.ts", import.meta.url));
 const elapsed = (start: number) => Math.round(performance.now() - start);
 
@@ -61,8 +61,10 @@ export async function prepareCluster(t: TestContext, data: string, url: string, 
   return { settings, run, backends: replicaBackends };
 }
 
-async function run(api: Api, address: string, repository: ChatRepository, owner: Call, reader: Call, fixture: ChatFixture,
+async function run(api: Api, address: string, repository: ChatRepository, owner: Call, readerAt: (address: string) => Call, fixture: ChatFixture,
   measure: (backend: typeof replicaBackends[number], apis?: ServingApi[]) => Promise<void>, distribution: Parameters<typeof writeLoad>[0]["distribution"]) {
+  const reader = readerAt(address);
+  const servingReaders: Call[] = [];
   await api.database.accounts.addAdministrator("operator@example.com", Date.now());
   const admin = await api.person("operator", "admin", "default", 7 * 86400_000);
   await api.database.accounts.claimAdministrator("operator@example.com", "operator");
@@ -110,7 +112,7 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
     };
     report({ event: "api_ready", name, pid: child.pid });
     return {
-      address: "http://127.0.0.1:" + port,
+      read: readerAt("http://127.0.0.1:" + port),
       async begin() { assert.equal(await command("begin"), "started"); },
       async finish(): Promise<ApiBatch> { return command("finish"); },
     };
@@ -143,8 +145,11 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
   let sql = 0;
   const original = repository.searchProviderEvents;
   repository.searchProviderEvents = (...args) => { sql++; return original.apply(repository, args); };
-  const search = async (query: string, conversation?: string) =>
-    (await reader<{ results: ChatMessage[] }>("chat.message.search", { query, conversation, limit: 20 })).results.map(row => row.id);
+  const search = async (query: string, read = reader) =>
+    (await read<{ results: ChatMessage[] }>("chat.message.search", { query, limit: 20 })).results.map(row => row.id);
+  async function verifyVisibility(query: string, expected: string[]) {
+    for (const read of [reader, ...servingReaders]) assert.deepEqual(await search(query, read), expected);
+  }
   const common = expectedIds(fixture, searchTerms.common);
   // A very fast restart may finish before the API's failed-peer cooldown expires.
   async function untilRemote() {
@@ -182,6 +187,7 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
       const second = await serve("api-b");
       await measure("api-2", [first, second]);
       await verifyRouting("api-2");
+      servingReaders.push(first.read, second.read);
     } else {
       await measure("search-2");
       await verifyRouting("search-2");
@@ -201,8 +207,8 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
     const recalled = await send("recallsearchprobe"), revoked = await send("revokesearchprobe");
     const written = Date.now();
     await Promise.all([a.refresh(written), b.refresh(written)]);
-    assert.deepEqual(await search(recalled.text), [recalled.id]);
-    assert.deepEqual(await search(revoked.text), [revoked.id]);
+    await verifyVisibility(recalled.text, [recalled.id]);
+    await verifyVisibility(revoked.text, [revoked.id]);
     const killed = performance.now();
     const initial = sql;
     await a.stop();
@@ -214,9 +220,9 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
     assert.equal(sql, initial, "the remaining replica must answer after SIGKILL");
 
     await owner("chat.message.remove", { conversation: control, message: recalled.id });
-    assert.deepEqual(await search(recalled.text), []);
+    await verifyVisibility(recalled.text, []);
     await owner("chat.member.remove", { conversation: control, user: "reader" });
-    assert.deepEqual(await search(revoked.text), []);
+    await verifyVisibility(revoked.text, []);
     const added = await owner<ChatMessage>("chat.message.send", { conversation: fixture.conversations[0], text: "searchcatchupprobe" });
     const restart = performance.now();
     const recovered = await launchA();
@@ -224,10 +230,10 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
     await untilRemote();
     const after = sql;
     assert.deepEqual(await search(added.text), [added.id]);
-    assert.deepEqual(await search(recalled.text), []);
-    assert.deepEqual(await search(revoked.text), []);
+    await verifyVisibility(recalled.text, []);
+    await verifyVisibility(revoked.text, []);
     assert.equal(sql, after, "the recovered node must serve the missed writes itself");
-    report({ event: "recovered", restartToVerifiedMs: elapsed(restart), catchup: true, recalled: "hidden", revoked: "hidden" });
+    report({ event: "recovered", checkedApis: servingReaders.length || 1, restartToVerifiedMs: elapsed(restart), catchup: true, recalled: "hidden", revoked: "hidden" });
 
     await recovered.stop();
     const outage = performance.now();

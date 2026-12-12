@@ -394,9 +394,9 @@ test("compare authenticated Chat search against one PostgreSQL corpus", async t 
       let cells = 0;
       const stats = process.env.CHAT_BENCH_STATEMENTS === "1" ? database.pool : undefined;
       if (stats) await stats.query("CREATE EXTENSION IF NOT EXISTS pg_stat_statements");
-      await cluster.run(api, address, repository, owner, reader, corpus, async (backend, apis) => {
+      await cluster.run(api, address, repository, owner, base => signedIn(readerSession, base), corpus, async (backend, apis) => {
         assert.ok(remote);
-        const readers = apis?.map(node => signedIn(readerSession, node.address)) ?? [reader];
+        const readers = apis?.map(node => node.read) ?? [reader];
         const local = apis ? undefined : startMetrics(repository, api.server.app.server, distribution, remote);
         try {
           const metrics = local ?? collectMetrics(apis!, distribution, stats);
