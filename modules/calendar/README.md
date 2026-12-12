@@ -40,7 +40,7 @@ Availability and reservation also use the registry for authenticated programs as
 
 ## Offers to others
 
-Workspace search indexes local event titles, descriptions and locations (SRC-002a). Calendar rechecks the reader's access to event details. Google coexistence calendars and searches for specific occurrences use the live calendar reader.
+Workspace search indexes local event titles, descriptions and locations (SRC-002a). Calendar batches current calendar and event access checks for each result page. It still checks private details, series invitations and program grants per event. Google coexistence calendars and searches for specific occurrences use the live calendar reader.
 
 - `calendar.*` capabilities and events for flows. Grants distinguish free/busy lookup from reading event details. The event grant distinguishes editing from changing attendees, sending invitations and cancelling them. Exporting iCalendar requires `export` (AGP-024, AGP-025).
 - Time for programs and business calendars at a version, read by automation's schedules through `calendar.businesscalendar.get`
