@@ -75,6 +75,7 @@ Needs: M1.2.
 3. The Admin page: whether the homeserver runs, its version and how much it stores; conversations and their members without their messages; the policy for encryption, federation and retention; when the last backup was made
 4. The meeting card, which starts or joins a meeting when `modules/meet` provides that ability
 5. Route built-in keyword candidates through the optional search replicas. Verify [recent events and SQL fallback on large gaps](server/search-replica.test.ts) and [provider changes and current edits](server/testing.ts) on both databases (CHAT-070, CHAT-153).
+6. Batch [result assembly](server/search-controls.test.ts) and verify [attachment access](../../apps/api/src/chat-file-cards-lk3.test.ts) on both databases. Compare one and two serving APIs on the same two replicas (CHAT-070, CHAT-153).
 
 ## V3: Voice input and voice messages
 
