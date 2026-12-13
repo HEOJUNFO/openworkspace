@@ -53,15 +53,31 @@ export function workspaceSearch(index: Index, queries: ReadonlyMap<string, Nativ
     return async (module, place) => (!place || place.workspace === workspace) && await enabled(workspace, module, place ? [place] : []);
   }
   type Reopen = (type: string) => Promise<ReadonlyMap<string, NativeKnowledgeHit> | undefined>;
-  async function native(id: string, context: ExecutionContext, reopen?: Reopen) {
+  // During the final pass, a group of concurrent hits may have the exact same
+  // access scope. Run each phase once per scope. A new group gets fresh checks.
+  function visibility(workspace: string) {
+    const before = new Map<string, Promise<boolean>>();
+    const after = new Map<string, Promise<boolean>>();
+    return {
+      module(id: string) {
+        if (!before.has(id)) before.set(id, disabled(workspace).then(off => !off.has(id) && enabled(workspace, id, [])));
+        return before.get(id)!;
+      },
+      places(id: string, places: readonly ResourceRef[]) {
+        const scope = JSON.stringify([id, places]);
+        if (!after.has(scope)) after.set(scope, enabled(workspace, id, places));
+        return after.get(scope)!;
+      },
+    };
+  }
+  async function native(id: string, context: ExecutionContext, reopen?: Reopen, scope = visibility(context.workspace)) {
     const [resource, key] = unpack("knowledge.source", id.slice(7), missing) as [ResourceRef, string];
     const provider = queries.get(resource.type);
-    if (resource.workspace !== context.workspace || !provider || (await disabled(context.workspace)).has(provider.module) ||
-      !await enabled(context.workspace, provider.module, [])) throw missing();
+    if (resource.workspace !== context.workspace || !provider || !await scope.module(provider.module)) throw missing();
     const page = await reopen?.(resource.type);
     const hit = page ? page.get(id) : await provider.get(context, resource, key, allowed(context.workspace));
     if (!hit || !valid(hit, context.workspace, resource.type) || hit.key !== key || !samePlace(hit.resource, resource) ||
-      !await enabled(context.workspace, provider.module, hit.places ?? [])) throw missing();
+      !await (page ? scope : visibility(context.workspace)).places(provider.module, hit.places ?? [])) throw missing();
     return { hit, provider };
   }
   async function get(id: string, context: ExecutionContext) {
@@ -190,13 +206,14 @@ export function workspaceSearch(index: Index, queries: ReadonlyMap<string, Nativ
     };
     const reopened: KnowledgePassage[] = [];
     for (let i = 0; i < passages.length; i += 4) {
+      const scope = visibility(workspace);
       const batch = await Promise.all(passages.slice(i, i + 4).map(async hit => {
         try {
           if (!hit.id.startsWith("source.")) {
             const fresh = currentLocal.get(hit.id);
             return fresh?.revision === hit.revision ? fresh : undefined;
           }
-          const { hit: fresh, provider } = await native(hit.id, context, reopen);
+          const { hit: fresh, provider } = await native(hit.id, context, reopen, scope);
           if (fresh.revision !== hit.revision || !inScope(fresh, provider.module, input)) return;
           // An occurrence-specific search can find the very same indexed passage. Keep its stable citation only
           // after both readers authorize it, and preserve the live citation for a different segment time.

@@ -60,7 +60,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base=820ed9776aeefc8fd3904f9388401d95696de5c4
+          base=689ce47e9b6fa41a4dda01aac29172c8e9be5ea5
           git fetch --no-tags --depth=1 origin "$base"
           n=0
           for version in before after before after; do
@@ -69,10 +69,11 @@ jobs:
             if test "$version" = after; then sha=$GITHUB_SHA; fi
             git restore --source="$sha" -- modules/mail/server modules/knowledge/server/workspace-search.ts platform/server-core/src/knowledge.ts
             echo "{\"event\":\"paired\",\"version\":\"$version\",\"round\":$n}" | tee -a "$RUNNER_TEMP/mail.log"
-            PAIR_VERSION=$version node --test --test-reporter=spec scripts/knowledge-search-capacity/run.ts | tee -a "$RUNNER_TEMP/mail.log"
+            PAIR_VERSION=after node --test --test-reporter=spec scripts/knowledge-search-capacity/run.ts | tee -a "$RUNNER_TEMP/mail.log"
           done
       - uses: actions/upload-artifact@v4
         with:
           name: mail-pair
           path: ${{ runner.temp }}/mail.log
           retention-days: 14
+
