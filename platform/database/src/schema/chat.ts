@@ -7,7 +7,7 @@ import type {
   StoredPoll, StoredPollVote, StoredPollAnonVote, StoredSurvey, StoredSurveyAnswer, StoredSurveyResponse,
   StoredStandupConfig, StoredStandupRound, StoredStandupPrompt, StoredChatInvitation,
   ProviderEventType, StoredProviderEvent, StoredProviderMedia, StoredLinkPreviewCache, StoredStarredMessage,
-  StoredChatSection, StoredChatSectionItem,
+  StoredChatSection, StoredChatSectionItem, MessageDetails,
 } from "@open-workspace/chat-server/repository";
 import type { Migration } from "./migration.ts";
 
@@ -1879,6 +1879,35 @@ export const chatStatements: ChatStatements = {
     const rows = yield q(`DELETE FROM chat_starred_messages WHERE workspace_id = ? AND person_id = ? AND message_id = ? RETURNING message_id`,
     workspace, personId, messageId);
     return rows.length > 0;
+  },
+  *messageDetails(workspace, user, ids) {
+    const details: MessageDetails = { reactions: [], starredIds: [], proposals: [], polls: [], surveys: [], forwards: [] };
+    if (!ids.length) return details;
+    // Each table is indexed by workspace and message (and reader for stars). A sparse
+    // union uses one round trip without multiplying votes, forwards or reactions.
+    const rows = yield q(`WITH page(id) AS (VALUES ${ids.map(() => "(CAST(? AS TEXT))").join(", ")}),
+      cards(kind, message_id, payload) AS (
+        SELECT 'meeting', poll_message_id, record FROM chat_agent_meetings WHERE workspace_id = ? AND poll_message_id IN (SELECT id FROM page)
+        UNION ALL SELECT 'poll', message_id, record FROM chat_polls WHERE workspace_id = ? AND message_id IN (SELECT id FROM page)
+        UNION ALL SELECT 'survey', message_id, record FROM chat_surveys WHERE workspace_id = ? AND message_id IN (SELECT id FROM page)
+        UNION ALL SELECT 'forward', message_id, origin_json FROM chat_forward_deliveries WHERE workspace_id = ? AND message_id IN (SELECT id FROM page)
+        UNION ALL SELECT 'star', message_id, NULL FROM chat_starred_messages WHERE workspace_id = ? AND person_id = ? AND message_id IN (SELECT id FROM page)
+      )
+      SELECT 'reaction' AS kind, message_id, NULL AS payload, workspace_id, conversation_id, user_id, emoji, event_id, at
+        FROM chat_reactions WHERE workspace_id = ? AND message_id IN (SELECT id FROM page)
+      UNION ALL SELECT kind, message_id, payload, NULL, NULL, NULL, NULL, NULL, NULL FROM cards
+      ORDER BY at, event_id`, ...ids, workspace, workspace, workspace, workspace, workspace, user, workspace);
+    for (const row of rows) {
+      switch (row.kind) {
+        case "reaction": details.reactions.push(reactionRow(row)); break;
+        case "star": details.starredIds.push(String(row.message_id)); break;
+        case "meeting": details.proposals.push(JSON.parse(String(row.payload))); break;
+        case "poll": details.polls.push(JSON.parse(String(row.payload))); break;
+        case "survey": details.surveys.push(JSON.parse(String(row.payload))); break;
+        case "forward": details.forwards.push({ message: String(row.message_id), origin: JSON.parse(String(row.payload)) }); break;
+      }
+    }
+    return details;
   },
   *starredMessageIds(workspace, personId, messageIds) {
     if (!messageIds.length) return [];
