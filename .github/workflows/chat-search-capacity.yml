@@ -11,33 +11,36 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/cache@v4
-        id: native
-        with:
-          path: engines/search/search.node
-          key: lab-820ed9-${{ hashFiles('engines/Cargo.lock', 'engines/Cargo.toml', 'engines/search/**') }}
-      - if: steps.native.outputs.cache-hit != 'true'
-        run: |
-          cargo build --manifest-path engines/Cargo.toml -p ow-engine-search --features chat-bench --release --locked --target-dir "$RUNNER_TEMP/search-build"
-          cp "$RUNNER_TEMP/search-build/release/libow_engine_search.so" engines/search/search.node
+      - run: git archive --format=tar.gz -o "$RUNNER_TEMP/source.tar.gz" HEAD
       - uses: actions/upload-artifact@v4
         with:
-          name: engine
-          path: engines/search/search.node
+          name: pinned
+          path: ${{ runner.temp }}/source.tar.gz
           retention-days: 1
+          compression-level: 0
   capacity:
+    needs: native
     if: github.repository == 'dream-num/open-workspace' && github.ref_name == 'wp/sr-scale-lab-820ed9776' && github.actor == 'DR-Univer' && github.triggering_actor == 'DR-Univer'
     strategy:
       fail-fast: true
       matrix:
         runner: [ow-mac, ow-meet-win-univer]
     runs-on: [self-hosted, "${{ matrix.runner }}"]
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          persist-credentials: false
+          name: pinned
+          path: ${{ runner.temp }}/source
+      - name: Unpack this commit in a fresh directory
+        run: |
+          dir=$(mktemp -d "$RUNNER_TEMP/ows-bench.XXXXXXXX")
+          echo "LAB=$dir" >> "$GITHUB_ENV"
+          mkdir "$dir/repo"
+          tar -xzf "$RUNNER_TEMP/source/source.tar.gz" -C "$dir/repo"
       - uses: pnpm/action-setup@v6
+        with:
+          version: 12.29.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -45,8 +48,8 @@ jobs:
         shell: bash
         run: |
           set -eu
-          state=$(mktemp -d "$RUNNER_TEMP/ows-bench.XXXXXXXX")
-          echo "LAB=$state" >> "$GITHUB_ENV"
+          state="$LAB"
+          cd "$LAB/repo"
           echo "pnpm_config_store_dir=$RUNNER_TOOL_CACHE/open-workspace-pnpm-store" >> "$GITHUB_ENV"
           cp scripts/chat-search-bench/lan.ts "$state"
           node -v
@@ -89,7 +92,7 @@ jobs:
           AllowStreamLocalForwarding no
           AllowTcpForwarding yes
           PermitOpen 127.0.0.1:27144 127.0.0.1:27145 127.0.0.1:27146
-          PermitListen 127.0.0.1:27141 127.0.0.1:27142 127.0.0.1:27143
+          PermitListen 127.0.0.1:27141 127.0.0.1:27142 127.0.0.1:27143 127.0.0.1:27147
           MaxSessions 0
           CONF
           /usr/sbin/sshd -D -e -f "$LAB/config" </dev/null >"$LAB/server.log" 2>&1 &
@@ -112,21 +115,105 @@ jobs:
           node lan.ts accept
           ssh -F /dev/null -NT -i "$LAB/client" -o IdentitiesOnly=yes -o ServerAliveInterval=10 -o ServerAliveCountMax=6 -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$LAB/known_hosts" -o ConnectTimeout=20 -o ExitOnForwardFailure=yes -p "$(cat port)" \
             -L 127.0.0.1:27144:127.0.0.1:27144 -L 127.0.0.1:27145:127.0.0.1:27145 -L 127.0.0.1:27146:127.0.0.1:27146 \
-            -R 127.0.0.1:27141:127.0.0.1:27141 -R 127.0.0.1:27142:127.0.0.1:27142 -R 127.0.0.1:27143:127.0.0.1:27143 \
+            -R 127.0.0.1:27141:127.0.0.1:27141 -R 127.0.0.1:27142:127.0.0.1:27142 -R 127.0.0.1:27143:127.0.0.1:27143 -R 127.0.0.1:27147:127.0.0.1:27147 \
             "$(cat owner)@$(cat address)" </dev/null >client.log 2>&1 &
           echo $! > service
           sleep 8
           kill -0 "$(cat service)" || { grep -Eo 'Permission denied|Connection refused|timed out|forwarding failed|No route to host|Host key verification failed' client.log || true; exit 1; }
           echo "ready encrypted transport"
-      - run: pnpm install --frozen-lockfile --prefer-offline > "$LAB/install.log" 2>&1 || { tail -15 "$LAB/install.log"; exit 1; }
-      - run: node scripts/modules.mjs
+      - run: cd "$LAB/repo" && pnpm install --frozen-lockfile --prefer-offline > "$LAB/install.log" 2>&1 || { tail -15 "$LAB/install.log"; exit 1; }
+      - run: cd "$LAB/repo" && node scripts/modules.mjs
       - name: Build Mac engine
         if: runner.os == 'macOS'
         run: |
+          cd "$LAB/repo"
           target="$RUNNER_TOOL_CACHE/ows-search-820ed9"
           cargo build -j 3 --manifest-path engines/Cargo.toml -p ow-engine-search --features chat-bench --release --locked --target-dir "$target" > "$LAB/build.log" 2>&1 || { tail -14 "$LAB/build.log"; exit 1; }
           cp "$target/release/libow_engine_search.dylib" engines/search/search.node
+          cd "$LAB/repo"
           node -e 'require("./engines/search/search.node")'
+      - name: Start the second host
+        if: runner.os == 'macOS'
+        run: |
+          cd "$LAB/repo"
+          node scripts/chat-search-bench/peer.ts 2>"$LAB/peer.log" || { sed -E 's/(postgres[^ ]*|[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+[^ ]*)/[redacted]/g' "$LAB/peer.log" | grep -E '^([A-Za-z]*Error|Peer request failed|    at )' | tail -12; exit 1; }
+      - uses: actions/download-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: engine
+          github-token: ${{ github.token }}
+          run-id: 49047418545
+          path: ${{ env.LAB }}/repo/engines/search
+      - name: Start a private PostgreSQL test container
+        if: runner.os == 'Linux'
+        run: |
+          set -eu
+          cd "$LAB/repo"
+          node -e 'require("./engines/search/search.node")'
+          export POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          docker run -d --rm --shm-size=1g -p 127.0.0.1:27141:5432 -e POSTGRES_USER=workspace -e POSTGRES_PASSWORD -e POSTGRES_DB=workspace postgres:15 postgres -c shared_buffers=1GB -c maintenance_work_mem=512MB -c shared_preload_libraries=pg_stat_statements >"$LAB/pgid"
+          echo "WORKSPACE_TEST_DATABASE_URL=postgres://workspace:$POSTGRES_PASSWORD@127.0.0.1:27141/postgres" >> "$GITHUB_ENV"
+          cat > "$LAB/pg_restore" <<'SH'
+          #!/usr/bin/env bash
+          exec docker run --rm -i --network host --user "$(id -u):$(id -g)" -v "$LAB:$LAB:ro" -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE postgres:15 pg_restore "$@"
+          SH
+          chmod +x "$LAB/pg_restore"
+          echo "$LAB" >> "$GITHUB_PATH"
+          pid=$(docker inspect --format '{{.State.Pid}}' "$(cat "$LAB/pgid")")
+          group=$(awk -F: '$1 == "0" { print $3 }' "/proc/$pid/cgroup")
+          if [[ -n "$group" && "$group" != / && -r "/sys/fs/cgroup$group/cpu.stat" ]]; then echo "CHAT_BENCH_PG_CGROUP=/sys/fs/cgroup$group" >> "$GITHUB_ENV"; fi
+          for i in {1..180}; do
+            if curl -sf --max-time 3 -H "Authorization: $(cat "$LAB/secret")" -d '{"op":"ping"}' http://127.0.0.1:27144/ | grep -q ready; then echo "ready RPC"; exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - name: Exercise role joins, result checks and failover
+        if: runner.os == 'Linux'
+        env:
+          CHAT_BENCH_ROOMS: '4'
+          CHAT_BENCH_PER_ROOM: '1000'
+          CHAT_BENCH_REPLICAS: '1'
+          CHAT_BENCH_API_PAIR: '1'
+          CHAT_BENCH_STATEMENTS: '1'
+          CHAT_BENCH_REPLICA_WRITES: '1'
+          CHAT_BENCH_SAMPLES: '8'
+        shell: bash
+        run: |
+          cd "$LAB/repo"
+          node --test --test-reporter=spec scripts/chat-search-bench/run.ts | tee "$LAB/smoke.log"
+          grep -Fq '"event":"complete","cells":108,"censored":0' "$LAB/smoke.log"
+      - uses: actions/download-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: chat-search-corpus
+          github-token: ${{ github.token }}
+          run-id: 48929059354
+          path: ${{ env.LAB }}/corpus
+      - name: Compare six placements on 20 million messages
+        if: runner.os == 'Linux'
+        env:
+          CHAT_BENCH_REPLICAS: '1'
+          CHAT_BENCH_API_PAIR: '1'
+          CHAT_BENCH_STATEMENTS: '1'
+          CHAT_BENCH_REPLICA_WRITES: '1'
+          CHAT_BENCH_SNAPSHOT_IMPORT: ${{ env.LAB }}/corpus
+          CHAT_BENCH_SAMPLES: '128'
+        shell: bash
+        run: |
+          cd "$LAB/repo"
+          node --test --test-reporter=spec scripts/chat-search-bench/run.ts | tee "$LAB/results.log"
+          grep -Fq '"event":"complete","cells":180,"censored":0' "$LAB/results.log"
+      - if: always() && runner.os == 'Linux' && env.LAB != ''
+        run: |
+          curl -sf --max-time 10 -H "Authorization: $(cat "$LAB/secret")" -d '{"op":"end"}' http://127.0.0.1:27144/ || true
+          grep '^{"event"' "$LAB/results.log" > "$LAB/cells.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Linux' && env.LAB != ''
+        with:
+          name: measurements
+          path: ${{ env.LAB }}/cells.log
+          retention-days: 14
       - name: End private session
         if: always() && env.LAB != ''
         run: |

@@ -36,7 +36,7 @@ if(mode==='init'){
 if(mode==='reply'){
   const {pub,ssh}=await fromPeer('identity');
   assert.match(ssh,/^ssh-ed25519 [A-Za-z0-9+/=]+$/);
-  save('authorized_keys','restrict,port-forwarding,permitopen="127.0.0.1:27144",permitopen="127.0.0.1:27145",permitopen="127.0.0.1:27146",permitlisten="127.0.0.1:27141",permitlisten="127.0.0.1:27142",permitlisten="127.0.0.1:27143" '+ssh+'\n');
+  save('authorized_keys','restrict,port-forwarding,permitopen="127.0.0.1:27144",permitopen="127.0.0.1:27145",permitopen="127.0.0.1:27146",permitlisten="127.0.0.1:27141",permitlisten="127.0.0.1:27142",permitlisten="127.0.0.1:27143",permitlisten="127.0.0.1:27147" '+ssh+'\n');
   const ip=execFileSync('ipconfig',['getifaddr','en0'],{encoding:'utf8'}).trim();
   assert.ok(net.isIPv4(ip)&&/^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(ip));
   const owner=execFileSync('id',['-un'],{encoding:'utf8'}).trim();

@@ -1,3 +1,4 @@
+import { readNodeFile } from "../../platform/server-core/src/cluster/node-file.ts";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
@@ -20,6 +21,11 @@ import { expectedIds, searchTerms, type ChatFixture } from "./fixture.ts";
 type Call = <T>(name: string, input: object) => Promise<T>;
 type Api = Awaited<ReturnType<typeof accountsServer>>;
 const report = (record: object) => console.log(JSON.stringify(record));
+const rpc = async (op: string, name?: string, data?: string) => {
+  const result = await fetch("http://127.0.0.1:27144/", {method:"POST", headers:{authorization:await readFile(join(process.env.LAB!, "secret"),"utf8")}, body:JSON.stringify({op,name,node:data&&readNodeFile(data)}), signal:AbortSignal.timeout(110_000)});
+  assert.ok(result.ok,"remote operation failed "+op);
+  return result.json();
+};
 const apiPair = process.env.CHAT_BENCH_API_PAIR === "1";
 export const replicaBackends = apiPair ? ["api-1", "api-2"] as const : ["search-1", "search-2"] as const;
 type ServingApi = Observer & { read: Call };
@@ -38,7 +44,7 @@ function freePort() {
 // The cluster requires a shared object store. Copy the snapshot's one validated PNG into the usual test store.
 export async function prepareCluster(t: TestContext, data: string, url: string, restored: boolean) {
   const { startS3StandIn, STAND_IN_KEY } = await import(new URL("../../tests/support/s3-server.mjs", import.meta.url).href);
-  const objects = await startS3StandIn();
+  const objects = await startS3StandIn({ port: 27142 });
   t.after(() => objects.close());
   const settings = {
     WORKSPACE_STORAGE: "s3", WORKSPACE_S3_FORCE_PATH_STYLE: "true", WORKSPACE_S3_ENDPOINT: String(objects.url), WORKSPACE_S3_BUCKET: "workspace",
@@ -57,7 +63,7 @@ export async function prepareCluster(t: TestContext, data: string, url: string, 
     } finally { await stores.close(); }
   }
   const terminal = { out: () => {}, err: () => {}, fetch };
-  assert.equal(await runCluster(["init", "--address", "127.0.0.1:" + await freePort(), "--name", "api"], env, terminal), 0);
+  assert.equal(await runCluster(["init", "--address", "127.0.0.1:27147", "--name", "api"], env, terminal), 0);
   return { settings, run, backends: replicaBackends };
 }
 
@@ -84,7 +90,7 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
   async function register(name: string, role: "search" | "api") {
     const data = join(api.data, name);
     const { token } = await capability<{ token: string }>("workspace.cluster.token.create", { roles: [role] });
-    const { node } = await joinCluster({ name, url: address, token, roles: [role], address: "127.0.0.1:" + await freePort(), data, version, features });
+    const { node } = await joinCluster({ name, url: address, token, roles: [role], address: "127.0.0.1:" + (name==="search-a"?27143:name==="search-b"?27145:await freePort()), data, version, features });
     return { data, node };
   }
   async function launch(name: string, role: "search" | "api", data: string) {
@@ -103,6 +109,14 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
   }
   async function serve(name: string): Promise<ServingApi> {
     const { data } = await register(name, "api");
+    if(name==="api-b"){
+      assert.equal(await rpc("start",name,data),"ready");
+      return {
+        read: readerAt("http://127.0.0.1:27146"),
+        async begin(){assert.equal(await rpc("begin",name),"started")},
+        async finish(){return rpc("finish",name)}
+      };
+    }
     const { child, port } = await launch(name, "api", data);
     const command = async (action: "begin" | "finish") => {
       assert.ok(children.has(child), name + " stopped");
@@ -120,11 +134,11 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
   async function enroll(name: string) {
     const { data, node } = await register(name, "search");
     const record = () => api.database.cluster.node(node);
-    async function fresh(since: number, child: ChildProcess) {
+    async function fresh(since: number, child?: ChildProcess) {
       let next = 30_000;
       for (;;) {
         const row = await record();
-        assert.ok(row && row.state === "active" && children.has(child), name + " stopped");
+        assert.ok(row && row.state === "active" && (!child || children.has(child)), name + " stopped");
         const { chatReady, chatIndexed, chatPending } = row.load;
         if ((row.heartbeatAt ?? 0) > since && row.load.searchQueries != null) assert.ok(chatIndexed != null, "Chat indexing metrics must be published");
         if ((row.heartbeatAt ?? 0) > since && chatReady && chatPending === 0 && (chatIndexed ?? 0) >= fixture.perRoom * fixture.conversations.length) return row.load;
@@ -136,10 +150,11 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
     }
     return async () => {
       const since = Date.now();
-      const { child } = await launch(name, "search", data);
+      const child = name==="search-b" ? undefined : (await launch(name,"search",data)).child;
+      if(!child) assert.equal(await rpc("start",name,data),"ready");
       const load = await fresh(since, child);
       report({ event: "replica_ready", name, elapsedMs: Date.now() - since, load });
-      return { stop: () => stop(child), refresh: (at: number) => fresh(at, child) };
+      return { stop: () => child ? stop(child) : rpc("stop",name), refresh: (at: number) => fresh(at, child) };
     };
   }
   let sql = 0;
@@ -165,9 +180,18 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
   try {
     const launchA = await enroll("search-a");
     const a = await launchA();
-    if (!apiPair) await measure("search-1");
+    const first = await serve("api-a");
+    const local = await serve("api-c");
+    const second = await serve("api-b");
+    const stage=async (id:string,apis:ServingApi[]) => {
+      report({event:"placement", id});
+      await measure(apis.length===1?"api-1":"api-2",apis);
+    };
+    await stage("local-1x1",[first]);
+    await stage("local-2x1",[first,local]);
+    await stage("lan-2x1",[first,second]);
     const before = await a.refresh(Date.now());
-    if (!apiPair) assert.ok(before.searchQueries && sql === 0, "single-node measurements must use the search node");
+    assert.ok(before.searchQueries && sql === 0, "single-node measurements must use the search node");
     const launchB = await enroll("search-b");
     const b = await launchB();
     let previous = [before.searchQueries ?? 0, 0];
@@ -180,19 +204,13 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
       assert.ok(queries.every(n => n > 0) && sql === 0, "both nodes must serve queries with no database fallback");
       previous = totals;
     }
-    if (apiPair) {
-      const first = await serve("api-a");
-      await measure("api-1", [first]);
-      await verifyRouting("api-1");
-      const second = await serve("api-b");
-      await measure("api-2", [first, second]);
-      await verifyRouting("api-2");
-      servingReaders.push(first.read, second.read);
-    } else {
-      await measure("search-2");
-      await verifyRouting("search-2");
-    }
-
+    await stage("lan-1x2",[first]);
+    await verifyRouting("lan-1x2");
+    await stage("lan-2x2",[first,second]);
+    await verifyRouting("lan-2x2");
+    await stage("localAPI-2x2",[first,local]);
+    await verifyRouting("localAPI-2x2");
+    servingReaders.push(first.read, second.read);
     const { id: control } = await owner<{ id: string }>("chat.conversation.create", { kind: "space", name: "Failover probes", people: ["reader"] });
     if (process.env.CHAT_BENCH_REPLICA_WRITES === "1") {
       // Measure the cost of the freshness check separately from the read-only matrix.
@@ -247,5 +265,6 @@ async function run(api: Api, address: string, repository: ChatRepository, owner:
   } finally {
     repository.searchProviderEvents = original;
     await Promise.all(Array.from(children, stop));
+    await rpc("reset");
   }
 }
