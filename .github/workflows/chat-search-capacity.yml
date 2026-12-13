@@ -4,28 +4,138 @@ permissions:
   contents: read
   actions: read
 jobs:
+  native:
+    if: github.repository == 'dream-num/open-workspace' && github.ref_name == 'wp/sr-scale-lab-820ed9776' && github.actor == 'DR-Univer' && github.triggering_actor == 'DR-Univer'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        id: native
+        with:
+          path: engines/search/search.node
+          key: lab-820ed9-${{ hashFiles('engines/Cargo.lock', 'engines/Cargo.toml', 'engines/search/**') }}
+      - if: steps.native.outputs.cache-hit != 'true'
+        run: |
+          cargo build --manifest-path engines/Cargo.toml -p ow-engine-search --features chat-bench --release --locked --target-dir "$RUNNER_TEMP/search-build"
+          cp "$RUNNER_TEMP/search-build/release/libow_engine_search.so" engines/search/search.node
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine
+          path: engines/search/search.node
+          retention-days: 1
   capacity:
     if: github.repository == 'dream-num/open-workspace' && github.ref_name == 'wp/sr-scale-lab-820ed9776' && github.actor == 'DR-Univer' && github.triggering_actor == 'DR-Univer'
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
-        runner: [ow-mac, ow-meet-win1, ow-meet-win-univer]
+        runner: [ow-mac, ow-meet-win-univer]
     runs-on: [self-hosted, "${{ matrix.runner }}"]
-    timeout-minutes: 5
+    timeout-minutes: 120
     steps:
-      - name: Verify deployment capacity
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Isolate run
         shell: bash
         run: |
-          set -e
-          echo "$RUNNER_OS $RUNNER_ARCH"
-          df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print "Free GiB",int($4/1024/1024)}'
-          for tool in node docker pnpm psql pg_restore cargo rustc openssl gh unzip; do
-            if command -v "$tool" >/dev/null; then "$tool" --version | head -1 || true; else echo "missing $tool"; fi
-          done
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            nproc; free -h | head -2; cat /sys/fs/cgroup/cpu.max || true
-            docker info --format '{{.NCPU}} {{.MemTotal}}' || true
-          else
-            sysctl -n hw.memsize hw.ncpu
-            if ipconfig getifaddr en0 >/dev/null; then echo "en0 available"; fi
+          set -eu
+          state=$(mktemp -d "$RUNNER_TEMP/ows-bench.XXXXXXXX")
+          echo "LAB=$state" >> "$GITHUB_ENV"
+          echo "pnpm_config_store_dir=$RUNNER_TOOL_CACHE/open-workspace-pnpm-store" >> "$GITHUB_ENV"
+          cp scripts/chat-search-bench/lan.ts "$state"
+          node -v
+      - name: Create ephemeral identity
+        if: runner.os == 'Linux'
+        run: |
+          cd "$LAB"
+          command -v ssh
+          ssh-keygen -qt ed25519 -N '' -C capacity -f client
+          node lan.ts init
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: identity-${{ github.run_attempt }}
+          path: ${{ env.LAB }}/public.json
+          retention-days: 1
+      - name: Bind private benchmark ports only
+        if: runner.os == 'macOS'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd "$LAB"
+          ssh-keygen -qt ed25519 -N '' -C capacity -f host
+          node lan.ts reply
+          cat > config <<CONF
+          ListenAddress $(cat address)
+          Port $(cat port)
+          HostKey $LAB/host
+          PidFile $LAB/sshd.pid
+          AuthorizedKeysFile $LAB/authorized_keys
+          AllowUsers $(id -un)
+          AuthenticationMethods publickey
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          PermitRootLogin no
+          PermitTTY no
+          X11Forwarding no
+          AllowAgentForwarding no
+          AllowStreamLocalForwarding no
+          AllowTcpForwarding yes
+          PermitOpen 127.0.0.1:27144 127.0.0.1:27145 127.0.0.1:27146
+          PermitListen 127.0.0.1:27141 127.0.0.1:27142 127.0.0.1:27143
+          MaxSessions 0
+          CONF
+          /usr/sbin/sshd -D -e -f "$LAB/config" </dev/null >"$LAB/server.log" 2>&1 &
+          echo $! > service
+          sleep 2
+          kill -0 "$(cat service)"
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: offer-${{ github.run_attempt }}
+          path: ${{ env.LAB }}/public.json
+          retention-days: 1
+      - name: Connect the assigned peers
+        if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd "$LAB"
+          node lan.ts accept
+          ssh -F /dev/null -NT -i "$LAB/client" -o IdentitiesOnly=yes -o ServerAliveInterval=10 -o ServerAliveCountMax=6 -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$LAB/known_hosts" -o ConnectTimeout=20 -o ExitOnForwardFailure=yes -p "$(cat port)" \
+            -L 127.0.0.1:27144:127.0.0.1:27144 -L 127.0.0.1:27145:127.0.0.1:27145 -L 127.0.0.1:27146:127.0.0.1:27146 \
+            -R 127.0.0.1:27141:127.0.0.1:27141 -R 127.0.0.1:27142:127.0.0.1:27142 -R 127.0.0.1:27143:127.0.0.1:27143 \
+            "$(cat owner)@$(cat address)" </dev/null >client.log 2>&1 &
+          echo $! > service
+          sleep 8
+          kill -0 "$(cat service)" || { grep -Eo 'Permission denied|Connection refused|timed out|forwarding failed|No route to host|Host key verification failed' client.log || true; exit 1; }
+          echo "ready encrypted transport"
+      - run: pnpm install --frozen-lockfile --prefer-offline > "$LAB/install.log" 2>&1 || { tail -15 "$LAB/install.log"; exit 1; }
+      - run: node scripts/modules.mjs
+      - name: Build Mac engine
+        if: runner.os == 'macOS'
+        run: |
+          target="$RUNNER_TOOL_CACHE/ows-search-820ed9"
+          cargo build -j 3 --manifest-path engines/Cargo.toml -p ow-engine-search --features chat-bench --release --locked --target-dir "$target" > "$LAB/build.log" 2>&1 || { tail -14 "$LAB/build.log"; exit 1; }
+          cp "$target/release/libow_engine_search.dylib" engines/search/search.node
+          node -e 'require("./engines/search/search.node")'
+      - name: End private session
+        if: always() && env.LAB != ''
+        run: |
+          set -eu
+          if [[ "$LAB" == "$RUNNER_TEMP"/ows-bench.???????? ]]; then
+            if [[ -f "$LAB/service" ]]; then
+              pid=$(cat "$LAB/service")
+              if ps -p "$pid" -o command= | grep -Fq "$LAB/"; then kill "$pid" || true; fi
+            fi
+            if [[ -f "$LAB/pgid" ]]; then docker rm -f "$(cat "$LAB/pgid")" >/dev/null || true; fi
+            rm -rf -- "$LAB"
           fi
