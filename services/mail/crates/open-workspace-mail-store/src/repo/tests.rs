@@ -565,6 +565,27 @@ async fn run_full_store_suite(store: &MailStore) {
         .unwrap();
     assert_eq!(m_subj.thread_id, m_root.thread_id);
 
+    // Search reads selected originals only, even when four messages share one thread.
+    let selected = [m_root.message_id.clone(), m_subj.message_id.clone()];
+    let details = store
+        .search_messages_by_id("ws-1", &alice_new.id, &selected)
+        .await
+        .unwrap();
+    assert_eq!(details.len(), 2);
+    let messages = serde_json::to_value(details).unwrap();
+    assert!(messages.as_array().unwrap().iter().any(|message| {
+        message["id"] == m_root.message_id && message["html"] == "<p>Root HTML</p>"
+    }));
+    assert!(store
+        .search_messages_by_id("other", &alice_new.id, &selected)
+        .await
+        .unwrap()
+        .is_empty());
+    assert!(store
+        .search_messages_by_id("ws-1", &alice_new.id, &vec![m_root.message_id.clone(); 21])
+        .await
+        .is_err());
+
     let thread = store
         .get_thread("ws-1", &alice_new.id, &m_root.thread_id, true)
         .await
