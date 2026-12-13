@@ -40,7 +40,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/source/source.tar.gz" -C "$dir/repo"
       - uses: pnpm/action-setup@v6
         with:
-          version: 12.29.0
+          package_json_file: ${{ env.LAB }}/repo/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 24
