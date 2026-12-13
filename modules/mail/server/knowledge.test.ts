@@ -105,6 +105,57 @@ test("productPassages preserves default source anchor and accepts static or per-
   });
 });
 
+test("live Mail authorizes each original, preserves source order and reads again before returning a page", async () => {
+  const mailbox = "alice@openworkspace.test";
+  const first = sampleMessage({ id: "first", text: "Alpha delivery" });
+  const second = sampleMessage({ id: "second", text: "Beta delivery" });
+  const hidden = sampleMessage({ id: "hidden", text: "Private delivery" });
+  const messages = [first, hidden, second];
+  const reads: string[][] = [];
+  let legacy = 0, revoked = false;
+  const registry = {
+    async check(id: string, input: Record<string, unknown>) {
+      assert.equal(id, "mail.thread.get");
+      return input.message === hidden.id ? { refusal: { code: "forbidden" } } : { findings: [] };
+    },
+    async execute(id: string, input: Record<string, unknown>) {
+      if (id === "mail.mailbox.list") return { mailboxes: [{ address: mailbox, rights: { read: true }, provider: "native" }] };
+      if (id === "mail.message.search") return { messages, total: messages.length };
+      assert.equal(id, "mail.thread.get");
+      legacy++;
+      if (input.message === hidden.id) throw new WorkspaceError("forbidden", "Restricted message");
+      return { messages };
+    },
+  } as unknown as CapabilityRegistry;
+  const source = mailKnowledge(registry, memoryMail(), undefined, undefined, async (reader, address, ids) => {
+    assert.equal(reader, context);
+    assert.equal(address, mailbox);
+    reads.push(ids);
+    return revoked ? [] : [second, hidden, first];
+  });
+  const input = { query: "delivery" };
+  const { hits } = await source.search(context, input);
+  assert.deepEqual(hits.map(p => p.text), [first.text, second.text]);
+  assert.deepEqual(reads, [["first", "second"]]);
+  assert.equal(legacy, 0);
+  const refs = hits.map(({ resource, key }, i) => ({ resource, key, id: String(i) }));
+  const fresh = await source.getMany!(context, [...refs, { ...refs[1], id: "copy" }], async () => true);
+  assert.equal(fresh?.get("copy")?.revision, hits[1].revision);
+  assert.deepEqual(reads[1], ["first", "second"]);
+  assert.equal((await source.getMany!(context, refs, async () => false))?.size, 0);
+  assert.equal(reads.length, 2);
+  revoked = true;
+  assert.equal((await source.getMany!(context, refs, async () => true))?.size, 0);
+  assert.equal(reads.length, 3);
+  const oldProvider = mailKnowledge(registry, memoryMail(), undefined, undefined, async () => undefined);
+  assert.deepEqual((await oldProvider.search(context, input)).hits, hits);
+  assert.equal(legacy, 3);
+  const agent = { ...context, actor: { ...context.actor, kind: "service" as const } };
+  assert.deepEqual((await source.search(agent, input)).hits, hits);
+  assert.equal(legacy, 6);
+  assert.equal(reads.length, 3, "A program must keep its per-message grants");
+});
+
 test("live Mail keeps excluded mailbox queries and citation reads away from their provider", async () => {
   const mailbox = "alice@openworkspace.test";
   const repository = memoryMail();
