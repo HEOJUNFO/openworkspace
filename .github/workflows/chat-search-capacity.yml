@@ -38,9 +38,11 @@ jobs:
           echo "LAB=$dir" >> "$GITHUB_ENV"
           mkdir "$dir/repo"
           tar -xzf "$RUNNER_TEMP/source/source.tar.gz" -C "$dir/repo"
+          mkdir "pinned-$GITHUB_RUN_ID"
+          cp "$dir/repo/package.json" "pinned-$GITHUB_RUN_ID/package.json"
       - uses: pnpm/action-setup@v6
         with:
-          package_json_file: ${{ env.LAB }}/repo/package.json
+          package_json_file: pinned-${{ github.run_id }}/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -225,4 +227,6 @@ jobs:
             fi
             if [[ -f "$LAB/pgid" ]]; then docker rm -f "$(cat "$LAB/pgid")" >/dev/null || true; fi
             rm -rf -- "$LAB"
+            rm -f -- "pinned-$GITHUB_RUN_ID/package.json"
+            rmdir "pinned-$GITHUB_RUN_ID" || true
           fi
