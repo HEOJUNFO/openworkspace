@@ -40,7 +40,7 @@ export function mailKnowledge(registry: CapabilityRegistry, repository: MailRepo
   async function originals(context: ExecutionContext, mailbox: string, ids: string[], allowed?: LinkedSourceAllowed) {
     // A program must still spend the exact grants for its individual reads.
     if (!details || context.actor.kind !== "person" || needsProductGrant(context)) return;
-    const rows = new Map<string, SearchMessage>();
+    const rows = new Map<string, () => Promise<NativeKnowledgeHit[]>>();
     const unique = [...new Set(ids)];
     for (let i = 0; i < unique.length; i += 20) {
       const admitted: string[] = [];
@@ -49,13 +49,24 @@ export function mailKnowledge(registry: CapabilityRegistry, repository: MailRepo
         if (!result.refusal) admitted.push(message);
       }
       if (!admitted.length) continue;
-      if (allowed && !await allowed("mail", { workspace: context.workspace, type: "mail.mailbox", id: mailbox })) return new Map<string, SearchMessage>();
+      if (allowed && !await allowed("mail", { workspace: context.workspace, type: "mail.mailbox", id: mailbox })) {
+        rows.clear();
+        return rows;
+      }
       try {
         const batch = await details(context, mailbox, admitted);
         if (!batch) return;
-        for (const row of batch) if (admitted.includes(row.id)) rows.set(row.id, row);
+        // Keep verified identities local to these originals. The final check reads
+        // membership again, even when all messages have the same participants.
+        const participants = new Map<string, string[]>();
+        for (const row of batch) {
+          if (admitted.includes(row.id)) rows.set(row.id, () => passages(context, mailbox, row, participants));
+        }
       } catch (error) {
-        if (isWorkspaceError(error) && ["forbidden", "unauthenticated", "not_found", "not_enabled", "not_configured"].includes(error.code)) return new Map<string, SearchMessage>();
+        if (isWorkspaceError(error) && ["forbidden", "unauthenticated", "not_found", "not_enabled", "not_configured"].includes(error.code)) {
+          rows.clear();
+          return rows;
+        }
         throw error;
       }
     }
@@ -66,12 +77,14 @@ export function mailKnowledge(registry: CapabilityRegistry, repository: MailRepo
     const thread = await productRead<{ messages: MailMessage[] }>(registry, context, "mail.thread.get", { mailbox, message });
     return passages(context, mailbox, thread?.messages.find(item => item.id === message));
   }
-  async function passages(context: ExecutionContext, mailbox: string, row?: SearchMessage) {
+  async function passages(context: ExecutionContext, mailbox: string, row?: SearchMessage, participants?: Map<string, string[]>) {
     if (!row || row.folders.some(folder => ["trash", "spam", "junk"].includes(folder))) return [];
     const message = row.id;
     const bcc = row.folders.includes("sent") ? row.bcc : [];
     const addresses = [...new Set([row.from, ...row.to, ...row.cc, ...bcc].map(input => (/<([^<>]+)>/.exec(input)?.[1] ?? input).trim().toLowerCase()))];
-    const people = await peopleAtAddresses(context.workspace, addresses, verified, members);
+    const key = JSON.stringify(addresses);
+    const people = participants?.get(key) ?? await peopleAtAddresses(context.workspace, addresses, verified, members);
+    participants?.set(key, people);
     const revision = mailMessageRevision(row);
     const { parts, paragraphs } = extractMailMessageParagraphs(row);
     const fields: ProductPassageField[] = [
@@ -128,16 +141,23 @@ export function mailKnowledge(registry: CapabilityRegistry, repository: MailRepo
       if (typeof box !== "string" || typeof position !== "number" || typeof fragment !== "number" || !Number.isSafeInteger(position) || !Number.isSafeInteger(fragment) || position < 0 || fragment < 0)
         throw new WorkspaceError("invalid_input", "Use the next cursor returned by this mail search.");
       const hits: NativeKnowledgeHit[] = [];
+      let probed = false;
       for (const mailbox of boxes.filter(address => address >= box)) {
+        const native = details && context.actor.kind === "person" && !needsProductGrant(context) &&
+          mail?.mailboxes.some(box => box.address === mailbox && box.provider === "native");
         let at = mailbox === box ? position : 0, skip = mailbox === box ? fragment : 0;
         for (;;) {
           if (allowed && !await allowed("mail", { workspace: context.workspace, type: "mail.mailbox", id: mailbox })) break;
+          // A full page needs only one more match to prove the cursor. Resume normal
+          // batches if that first candidate fails the live filters.
+          const lookahead = native && hits.length === limit && !probed;
+          if (lookahead) probed = true;
           const page = await productRead<MailPage>(registry, context, "mail.message.search", { mailbox, folder: "all", text: input.query.slice(0, 1000),
-            ...(input.from !== undefined && { after: input.from }), ...(input.to !== undefined && { before: input.to }), limit: 20, position: at });
+            ...(input.from !== undefined && { after: input.from }), ...(input.to !== undefined && { before: input.to }), limit: lookahead ? 1 : 20, position: at });
           if (!page?.messages.length) break;
-          const batch = await originals(context, mailbox, page.messages.map(message => message.id), allowed);
+          const batch = native ? await originals(context, mailbox, page.messages.map(message => message.id), allowed) : undefined;
           for (const message of page.messages) {
-            const found = batch ? await passages(context, mailbox, batch.get(message.id)) : await current(context, mailbox, message.id);
+            const found = batch ? await batch.get(message.id)?.() ?? [] : await current(context, mailbox, message.id);
             const parts = found.filter(matches);
             for (let i = skip; i < parts.length; i++) {
               if (hits.length === limit) return { hits, nextCursor: encodeCursor(order, [mailbox, at, i]) };
@@ -159,7 +179,7 @@ export function mailKnowledge(registry: CapabilityRegistry, repository: MailRepo
       if (!batch) return;
       const hits = new Map<string, NativeKnowledgeHit>();
       const messages = new Map<string, NativeKnowledgeHit[]>();
-      for (const [id, row] of batch) messages.set(id, await passages(context, mailbox, row));
+      for (const [id, read] of batch) messages.set(id, await read());
       refs.forEach(({ id, key }, i) => {
         const hit = messages.get(ids[i])?.find(hit => hit.key === key);
         if (hit) hits.set(id, hit);

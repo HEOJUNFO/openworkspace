@@ -11,6 +11,7 @@ import {
   type MailMessage,
 } from "@open-workspace/mail-contracts";
 import type { CapabilityRegistry } from "@open-workspace/server-core/capabilities";
+import type { Memberships } from "@open-workspace/server-core/memberships";
 import { productPassages } from "@open-workspace/server-core/knowledge-query";
 import { mailMessageRevision, resolveMailPartAnchor, type MailAnchorReader } from "./anchors.ts";
 import { mailKnowledge } from "./knowledge.ts";
@@ -154,6 +155,50 @@ test("live Mail authorizes each original, preserves source order and reads again
   assert.deepEqual((await source.search(agent, input)).hits, hits);
   assert.equal(legacy, 6);
   assert.equal(reads.length, 3, "A program must keep its per-message grants");
+});
+
+test("Mail shares identical participants only within one batch and probes a single next message", async () => {
+  const mailbox = "alice@openworkspace.test";
+  const messages = Array.from({ length: 22 }, (_, i) => sampleMessage({
+    id: String(i), text: "Dispatch " + i, to: [i === 19 ? "grace@example.test" : "bob@example.test"],
+  }));
+  const lookups: string[][] = [], sizes: number[] = [];
+  let member = true;
+  const members = { of: async () => member ? [{ id: context.workspace, name: "Fixture", role: "member" }] : [] } as unknown as Memberships;
+  const registry = {
+    async check() { return { findings: [] }; },
+    async execute(id: string, input: { position: number; limit: number }) {
+      if (id === "mail.mailbox.list") return { mailboxes: [{ address: mailbox, rights: { read: true }, provider: "native" }] };
+      assert.equal(id, "mail.message.search");
+      return { messages: messages.slice(input.position, input.position + input.limit), total: messages.length };
+    },
+  } as unknown as CapabilityRegistry;
+  const source = mailKnowledge(registry, memoryMail(), {
+    async accountsOf(addresses) {
+      lookups.push(addresses);
+      return new Map(addresses.map(address => [address, [address.split("@")[0]]]));
+    },
+  }, members, async (_reader, _mailbox, ids) => {
+    sizes.push(ids.length);
+    return ids.map(id => messages[Number(id)]);
+  });
+  const page = await source.search(context, { query: "dispatch", limit: 20 });
+  assert.deepEqual(sizes, [20, 1]);
+  assert.equal(lookups.length, 3, "Two recipient lists and a separate lookahead");
+  assert.equal(page.hits.length, 20);
+  assert.ok(page.hits[0].people?.includes("bob"));
+  assert.ok(!page.hits[0].people?.includes("grace"));
+  assert.ok(page.hits[19].people?.includes("grace"));
+  assert.ok(!page.hits[19].people?.includes("bob"));
+  member = false;
+  const refs = page.hits.map(({ resource, key }, i) => ({ resource, key, id: String(i) }));
+  const reopened = await source.getMany!(context, refs, async () => true);
+  assert.equal(reopened?.size, 20);
+  assert.ok(!reopened?.get("0")?.people?.includes("bob"));
+  assert.equal(lookups.length, 5, "Both participant lists were verified again");
+  assert.ok(page.nextCursor);
+  const next = await source.search(context, { query: "dispatch", limit: 20, cursor: page.nextCursor });
+  assert.deepEqual(next.hits.map(p => p.text), ["Dispatch 20", "Dispatch 21"]);
 });
 
 test("live Mail keeps excluded mailbox queries and citation reads away from their provider", async () => {
