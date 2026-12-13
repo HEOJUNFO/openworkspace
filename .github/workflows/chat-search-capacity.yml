@@ -225,6 +225,14 @@ jobs:
       - *native
       - *build
       - *counters
+      - name: Stage the two immutable implementations for a paired replay
+        run: |
+          base=820ed9776aeefc8fd3904f9388401d95696de5c4
+          git fetch --no-tags --depth=1 origin "$base"
+          for file in modules/chat/server/forward-origins.ts modules/chat/server/index.ts modules/chat/server/memory.ts modules/chat/server/polls.ts modules/chat/server/repository.ts modules/chat/server/service.ts modules/chat/server/surveys.ts modules/chat/server/testing.ts platform/database/src/postgres/chat.ts platform/database/src/schema/chat.ts; do
+            git show "$base:$file" > "$file.before"
+            cp "$file" "$file.after"
+          done
       - name: Verify independent processes and abrupt failover on a small corpus
         env:
           CHAT_BENCH_REPLICAS: '1'
@@ -252,6 +260,7 @@ jobs:
           path: ${{ runner.temp }}/chat-search-corpus
       - name: Replay the corpus on both topologies and force failures
         env:
+          CHAT_BENCH_SAMPLES: '128'
           CHAT_BENCH_REPLICAS: '1'
           CHAT_BENCH_API_PAIR: ${{ inputs.api_pair && '1' || '0' }}
           CHAT_BENCH_STATEMENTS: ${{ inputs.api_pair && '1' || '0' }}
@@ -260,7 +269,7 @@ jobs:
           CHAT_BENCH_EDIT_INDEX: ${{ inputs.edit_index && '1' || '0' }}
         run: |
           timeout --kill-after=30s 335m node --test --test-reporter=spec scripts/chat-search-bench/run.ts | tee "$RUNNER_TEMP/chat-replicas.log"
-          grep -Fq '"event":"complete","cells":60,"censored":0' "$RUNNER_TEMP/chat-replicas.log"
+          grep -Fq '"event":"complete","cells":240,"censored":0' "$RUNNER_TEMP/chat-replicas.log"
         shell: bash
       - uses: actions/upload-artifact@v4
         if: always()
