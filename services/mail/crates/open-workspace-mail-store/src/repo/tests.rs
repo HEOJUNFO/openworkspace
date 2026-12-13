@@ -479,7 +479,7 @@ async fn run_full_store_suite(store: &MailStore) {
 
     // 6. Out-of-order thread merging + 30-day subject fallback + dedup
     let r1 = b"From: bob@example.test\r\nTo: alice@example.test\r\nMessage-ID: <reply-1@example.test>\r\nIn-Reply-To: <root@example.test>\r\nReferences: <root@example.test>\r\nSubject: Re: Project X\r\n\r\nFirst reply";
-    let r2 = b"From: carol@example.test\r\nTo: alice@example.test\r\nMessage-ID: <reply-2@example.test>\r\nReferences: <root@example.test>\r\nSubject: Re: Project X\r\n\r\nSecond reply";
+    let r2 = b"From: carol@example.test\r\nTo: alice@example.test\r\nBcc: blind@example.test\r\nMessage-ID: <reply-2@example.test>\r\nReferences: <root@example.test>\r\nSubject: Re: Project X\r\n\r\nSecond reply";
     let root = b"From: alice@example.test\r\nTo: bob@example.test\r\nMessage-ID: <root@example.test>\r\nSubject: Project X\r\nContent-Type: text/html\r\n\r\n<p>Root HTML</p>";
 
     let m_r1 = store
@@ -685,6 +685,36 @@ async fn run_full_store_suite(store: &MailStore) {
         )
         .await
         .unwrap();
+    // A received copy with a real Bcc header must not disclose the blind recipient.
+    let ids = [m_r2.message_id.clone()];
+    let received = store
+        .search_messages_by_id("ws-1", &alice_new.id, &ids)
+        .await
+        .unwrap();
+    assert_eq!(received.len(), 1);
+    assert_eq!(
+        serde_json::to_value(received).unwrap()[0]["bcc"],
+        serde_json::json!([])
+    );
+    for role in [FolderRole::Spam, FolderRole::Trash] {
+        store
+            .move_messages(
+                "ws-1",
+                &alice_new.id,
+                &MoveRequest {
+                    message_ids: ids.to_vec(),
+                    to_folder_id: None,
+                    to_role: Some(role),
+                },
+            )
+            .await
+            .unwrap();
+        assert!(store
+            .search_messages_by_id("ws-1", &alice_new.id, &ids)
+            .await
+            .unwrap()
+            .is_empty());
+    }
     store
         .move_messages(
             "ws-1",
