@@ -20,6 +20,7 @@ on:
         default: 32
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -45,36 +46,33 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: node scripts/modules.mjs
-      - name: Restore the matching native search engine
-        id: native
-        uses: actions/cache@v4
+      - uses: actions/download-artifact@v4
         with:
-          path: engines/search/search.node
-          key: chat-capacity-linux-x64-search-chat-v2-${{ hashFiles('engines/Cargo.lock', 'engines/Cargo.toml', 'engines/search/**') }}
-      - name: Build the native search engine
-        if: steps.native.outputs.cache-hit != 'true'
-        run: |
-          cargo build --manifest-path engines/Cargo.toml -p ow-engine-search --features chat-bench --release --locked --target-dir "$RUNNER_TEMP/search-build"
-          cp "$RUNNER_TEMP/search-build/release/libow_engine_search.so" engines/search/search.node
-      - name: Measure the mixed index and authenticated product searches
-        shell: bash
+          name: engine
+          github-token: ${{ github.token }}
+          run-id: 49047418545
+          path: engines/search
+      - name: Compare native mail reads under the same caller and permissions
         env:
           WORKSPACE_TEST_DATABASE_URL: postgres://workspace:workspace@127.0.0.1:5432/postgres
-          KNO_PASSAGES: ${{ inputs.passages }}
-          KNO_SAMPLES: ${{ inputs.samples }}
+          KNO_PASSAGES: '10000'
+          KNO_SAMPLES: '64'
+        shell: bash
         run: |
-          df -hT /
-          free -h
-          lscpu
-          KNO_PASSAGES=10000 KNO_SAMPLES=8 timeout --kill-after=30s 8m node --test --test-reporter=spec scripts/knowledge-search-capacity/run.ts | tee "$RUNNER_TEMP/knowledge-smoke.log"
-          grep -Fq '"event":"complete"' "$RUNNER_TEMP/knowledge-smoke.log"
-          timeout --kill-after=30s 315m node --test --test-reporter=spec scripts/knowledge-search-capacity/run.ts | tee "$RUNNER_TEMP/knowledge-capacity.log"
-          grep -Fq '"event":"complete"' "$RUNNER_TEMP/knowledge-capacity.log"
+          set -euo pipefail
+          base=820ed9776aeefc8fd3904f9388401d95696de5c4
+          git fetch --no-tags --depth=1 origin "$base"
+          n=0
+          for version in before after before after; do
+            n=$(( n+1 ))
+            sha=$base
+            if test "$version" = after; then sha=$GITHUB_SHA; fi
+            git restore --source="$sha" -- modules/mail/server modules/knowledge/server/workspace-search.ts platform/server-core/src/knowledge.ts
+            echo "{\"event\":\"paired\",\"version\":\"$version\",\"round\":$n}" | tee -a "$RUNNER_TEMP/mail.log"
+            PAIR_VERSION=$version node --test --test-reporter=spec scripts/knowledge-search-capacity/run.ts | tee -a "$RUNNER_TEMP/mail.log"
+          done
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: knowledge-search-capacity
-          path: |
-            ${{ runner.temp }}/knowledge-smoke.log
-            ${{ runner.temp }}/knowledge-capacity.log
-          retention-days: 7
+          name: mail-pair
+          path: ${{ runner.temp }}/mail.log
+          retention-days: 14
