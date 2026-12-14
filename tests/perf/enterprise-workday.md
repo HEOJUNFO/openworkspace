@@ -14,6 +14,32 @@ This drill covers the discuss and review stages (RT1, W7, W14, DS1, KAT-01, GLB-
 - `groupsByNode` attributes each application driver call to one coarse group, including transaction control. A compound statement belongs to its first recognized group. The counters contain no parameter values or SQL. Report calls per successful post as a **whole workload** ratio alongside the absolute counts and the remaining work. A smaller ratio with a growing queue does not establish lower cost.
 - To isolate the write tier, `--liveApi 0` holds all Live sessions on the first API while the gateway continues distributing writes. Omit it to spread sockets across APIs. A physical driver can supply a separate worker or secondary API factory to `workdayTrial`. Keep the database connection budget fixed and distinguish a remote worker from a second writer. Record whether tunnels, storage substitutes, external inference and media traffic were involved.
 
+### Admission and projection checks on 2026-12-15
+
+The [commit and delivery experiment](../../docs/decisions/0118-chat-burst-admission-and-commit.md) used fresh copies of the 100,000-person fixture with 10,000 connected members, one observer and database search. Use the office mix, 48 ordinary operations/s, eight searches/s, six suite activities/s and no external agent. The single API had 24 connections. The two physical hosts had 12 each, two conversation writers, Live and the embedded worker on the first, Forms on the second and shared PostgreSQL, object storage and Redis. Remote traffic used SSH tunnels. The driver shared the first host. The control used production sources from `1552dea16`.
+
+Run 20, 50, 200 and 20 scheduled posts/s for 60, 60, 10 and 30 seconds with a 32-send window. Compare the quieter runs below. Counts exclude acknowledgements after the scheduled end. Latencies are milliseconds from scheduled arrival, including completions during drain. Driver calls include every workload through drain.
+
+| APIs | Scheduled/s | Confirmed/s before → after | Send p95 before → after | Push p95 before → after | Calls per final acknowledgement before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 50 | 49.48 → 49.53 | 533 → 468 | 672 → 370 | 71.94 → 73.23 |
+| 2 | 50 | 47.85 → 49.20 | 1147 → 757 | 761 → 548 | 111.71 → 92.32 |
+| 1 | 200 | 77.90 → 75.20 | 537 → 603 | 780 → 460 | 43.42 → 43.34 |
+| 2 | 200 | 48.50 → 54.40 | 1277 → 1036 | 1119 → 1149 | 94.58 → 77.05 |
+
+At 50/s, queued event tasks fell from 2682 to 1969 on one API and rose from 1342 to 1925 on two. The two-host push p95 at 20/s also rose from 353 to 542 ms. The burst started only 781 and 576 of 2000 sends on one and two optimized APIs. The completed pushes alone cannot establish capacity.
+
+In the separate 60-second 200/s trial with a 256-send window, every rejected send remained an error. The numbers below are one run per placement. Native means the optional local candidate selector. Each arm ran the same final session and permission checks. The accepted message mix and device fan-out varied.
+
+| APIs | Selector | Confirmed/s | Issued / rejected | Send p95 | Push p95 | Deliveries received / expected for admitted sends | API cores | RSS MiB | Calls per final acknowledgement |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | JS | 81.88 | 12000 / 7041 | 787 | 1375 | 63984 / 63984 | 1.03 | 2146 | 37.97 |
+| 1 | Native | 70.20 | 12000 / 7742 | 922 | 2916 | 72030 / 72030 | 1.02 | 2095 | 42.85 |
+| 2 | JS | 61.55 | 12000 / 8259 | 1606 | 2200 | 57648 / 57648 | 1.55 | 2449 | 63.43 |
+| 2 | Native | 66.28 | 11582 / 7556 | 2214 | 2185 | 64088 / 64088 | 1.52 | 2388 | 61.09 |
+
+With concurrent test jobs on the driver host, one single-API run reached only 20.07 confirmations/s. A separate two-host native trial exited before all sockets connected. Repeating after draining loopback connections did not establish the cause. Treat the measurements as host-specific observations. Scheduled sends, successful reads, queue recovery and search visibility did not jointly pass. No trial qualified for a 30-minute acceptance run.
+
 ### Dispatch and search checks on 2026-12-15
 
 The fixture had 100,000 employees, 110,201 conversations, 10,000 connected members and one observer. It included 200,000 private searchable calendar and to-do passages. The driver used the office distribution, the HTTP gateway, 48 ordinary operations/s, eight global queries/s where enabled and six suite activities/s. Those activities covered an Office sheet, Forms, Meet control operations, Calendar, Flows and Sites. The object store was a shared S3 stand-in. No media streams or full browser rendering were measured. One synthetic interactive agent run was isolated from the placement comparison.
