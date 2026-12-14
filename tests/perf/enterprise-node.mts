@@ -1,5 +1,7 @@
+import { createRequire } from "node:module";
 import { compose } from "../../apps/api/src/server.ts";
 import { readConfig } from "../../platform/server-core/src/config.ts";
+import type { LocalBinding } from "../../platform/server-core/src/events/live-router.ts";
 import { countPostgresCalls } from "./postgres-calls.mts";
 import type { SuiteNode } from "./enterprise-load.mts";
 import type { SearchMode } from "./enterprise-workday.mts";
@@ -9,11 +11,15 @@ type Startup = { url: string; directory: string; pool: number; metrics: boolean;
 
 process.once("message", async ({ url, directory, pool, metrics, pgCalls, workday }: Startup) => {
   const counter = pgCalls ? countPostgresCalls(false, !!workday) : undefined;
+  const artifact = process.env.WORKSPACE_TEST_LIVE_NATIVE;
+  const native: LocalBinding | undefined = artifact ? createRequire(import.meta.url)(artifact) : undefined;
+  let nativeSelections = 0;
   if (counter) process.on("message", message => {
     if (message === "pgCalls") process.send!(counter.read());
     if (message === "resources") {
       const { user, system } = process.cpuUsage();
-      process.send!({ calls: counter.read(), groups: counter.groups(), micros: user + system, rss: process.memoryUsage.rss(), peakKiB: process.resourceUsage().maxRSS });
+      process.send!({ calls: counter.read(), groups: counter.groups(), micros: user + system, rss: process.memoryUsage.rss(),
+        peakKiB: process.resourceUsage().maxRSS, nativeSelections: native && nativeSelections });
     }
   });
   const config = readConfig({
@@ -41,6 +47,14 @@ process.once("message", async ({ url, directory, pool, metrics, pgCalls, workday
     }),
   });
   const server = await compose(config, undefined, undefined, {
+    liveBinding: native && {
+      localIndex: () => native.localIndex(),
+      localSlots(index, keys) {
+        const slots = native.localSlots(index, keys);
+        nativeSelections++;
+        return slots;
+      },
+    },
     outsideTransport: async () => { throw new Error("Outside network disabled during benchmark."); },
   });
   process.once("disconnect", async () => {
