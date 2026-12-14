@@ -60,6 +60,8 @@ Proves: CL-05 and CL-09 in `src/upgrade.test.ts` (PostgreSQL with an object stor
 
 ## RT1 Live routing
 
+Exercise bounded admission, an aborted waiter, expiry, double release, FIFO wake-up and recovery. Compare steady and burst traffic on one API and two machines with the same aggregate pool. Treat refusals and incomplete deliveries as failed acceptance checks.
+
 Check gateway routing against malformed input, roster permutations, backup APIs and ordinary reads. Exercise subscription acknowledgement and final authorization on a split API and live deployment.
 
 Run the API, live and worker roles apart against the same database and bus. Check health probes, cross-process Chat delivery, HTTP refusal on the live process and draining.
