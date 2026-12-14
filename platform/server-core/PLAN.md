@@ -171,6 +171,8 @@ Proves: Drive's answer to both in `apps/api/src/file-sending.test.ts`, on SQLite
 
 ## RT1 Live delivery
 
+Block a projected commit and let another workspace progress. Join a device and revoke another before the commit. Verify the final audience, omission of rolled-back events, recovery on a lost reply and resumption of dispatch after database pressure falls.
+
 Exercise a full downstream queue past the parent's retry limit, release capacity and replay the same key. Verify one execution with the shared contracts in `src/tasks/testing.ts`. Keep cancellation, non-retryable failures and ordinary bounded retries covered.
 
 Verify that a cursor yields at most one private page and later envelopes still arrive. Test subscription selection across workspaces, dispatch boundaries and a revocation before delivery.
