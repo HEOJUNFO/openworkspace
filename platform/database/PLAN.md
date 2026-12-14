@@ -136,6 +136,8 @@ Exercise read groups with conflicting consent, a stale device and a failing outb
 
 Hold a group before commit, check visibility from another connection and verify contiguous positions after rollback and retry. Check duplicate provider keys within a group and across commits. Record effective group sizes as APIs scale out.
 
+Exercise a room with interleaved senders and out-of-order timestamps. Check the transaction ids, sender cursors, old and new notification read times, duplicate suppression and conditional outbox count. Compare overlapping role proofs with a subsequent read after revocation from a second pool.
+
 Check simultaneous room and message reads against the common repository contract. Isolate resource ids across types and workspaces, then revoke access and repeat. Exercise duplicate, out-of-order and deleted sessions in the same activity batch. Probe tasks before commit, at the run time and on both sides of lease expiry.
 
 For scoped writes, combine transaction start and the ordered lock list in one PostgreSQL round trip. Check standby handling, rollback, reader isolation and disjoint writers. Group simultaneous primary credential reads through the current poll cycle and discard the batch before SQL starts. Keep transactions and replicas isolated.

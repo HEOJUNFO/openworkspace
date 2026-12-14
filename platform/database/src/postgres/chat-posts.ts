@@ -11,7 +11,8 @@ type Request = {
 type Outcome = Awaited<ReturnType<NonNullable<ChatRepository["orderedPost"]>>>;
 
 // Allocate one contiguous range, visible only after the transaction commits.
-// Distinct rooms guarantee that sibling CTEs never update the same row.
+// Sibling CTEs share a snapshot. Fold each mutable row once and apply reads
+// of notifications created in this statement at insertion time.
 type Post = Pick<PreparedPost, "entry" | "at" | "alerts">;
 function postStatement(workspace: string, posts: Post[]) {
   const values: unknown[] = [workspace, posts.length];
@@ -25,7 +26,11 @@ function postStatement(workspace: string, posts: Post[]) {
       || alert.workspace !== workspace || alert.conversation !== entry.conversation || alert.message !== entry.id || alert.thread !== entry.thread)) {
       throw new Error("Invalid plain post recipients.");
     }
-    const parts = plainMessageWrites({ ...entry, position: allocatedPosition }, at);
+    const room = posts.filter(post => post.entry.conversation === entry.conversation);
+    const last = room.at(-1) === posts[i];
+    const fromSender = room.filter(post => post.entry.sender === entry.sender);
+    const sentAt = last ? Math.max(...room.map(post => post.entry.sentAt)) : entry.sentAt;
+    const parts = plainMessageWrites({ ...entry, position: allocatedPosition }, at, sentAt);
     const position = `(SELECT value - ${posts.length - 1 - i} FROM allocated)`;
     const add = (name: string, statement: typeof parts.message) => {
       let index = 0;
@@ -38,11 +43,19 @@ function postStatement(workspace: string, posts: Post[]) {
       writes.push(`${name}${i} AS (${sql})`);
     };
     add("posted", parts.message);
-    add("advanced", parts.activity);
-    add("seen", parts.read);
-    add("cleared", parts.notifications);
+    if (last) add("advanced", parts.activity);
+    if (fromSender.at(-1) === posts[i]) add("seen", parts.read);
+    if (fromSender[0] === posts[i]) add("cleared", parts.notifications);
     if (alerts.length) {
-      add("alerted", insertNotifications(workspace, alerts.map(alert => ({ ...alert, position: allocatedPosition }))));
+      const readAt = new Map<string, number>();
+      if (!last) {
+        const later = room.slice(room.indexOf(posts[i]) + 1);
+        for (const alert of alerts) {
+          const reply = later.find(post => post.entry.sender === alert.user);
+          if (reply) readAt.set(alert.id, reply.at);
+        }
+      }
+      add("alerted", insertNotifications(workspace, alerts.map(alert => ({ ...alert, position: allocatedPosition })), readAt.size ? readAt : undefined));
       ids.push(`SELECT id FROM alerted${i}`);
     }
   }
@@ -73,20 +86,24 @@ export const appendWithNotifications: (on: Queryable, ...args: Parameters<Append
 async function preparePosts(on: Queryable, workspace: string, items: Request[], limit: number) {
   // Under the same locks as the single writer, retrieve exactly the inputs
   // for a top-level post with no mentions. Never use a truncated audience.
-  const { rows } = await on.query(`SELECT c.*, asked.ordinal,
+  const rooms = [...new Set(items.map(item => item.scope.conversation))];
+  const { rows } = await on.query(`WITH snapshots AS MATERIALIZED (
+    SELECT c.*,
+      (SELECT json_agg(candidate) FROM (
+        SELECT user_id AS "user", notify, muted, paused_until FROM chat_members
+        WHERE workspace_id = $1 AND conversation_id = c.id AND state = 'active'
+          AND (c.kind <> 'space' OR (notify = 'all' AND muted = 0)) LIMIT 101
+      ) AS candidate) AS recipients,
+      CASE WHEN c.kind = 'space' THEN ARRAY(
+        SELECT user_id FROM chat_members WHERE workspace_id = $1 AND conversation_id = c.id AND state = 'active' LIMIT $5
+      ) END AS audience
+    FROM chat_conversations c WHERE c.workspace_id = $1 AND c.id = ANY($6::text[])
+  ) SELECT c.*, asked.ordinal,
     EXISTS (SELECT 1 FROM chat_messages WHERE workspace_id = $1 AND id = asked.message)
-      OR EXISTS (SELECT 1 FROM chat_messages WHERE workspace_id = $1 AND event_id = asked.event) AS duplicate,
-    (SELECT json_agg(candidate) FROM (
-      SELECT user_id AS "user", notify, muted, paused_until FROM chat_members
-      WHERE workspace_id = $1 AND conversation_id = c.id AND state = 'active'
-        AND (c.kind <> 'space' OR (notify = 'all' AND muted = 0)) LIMIT 101
-    ) AS candidate) AS recipients,
-    CASE WHEN c.kind = 'space' THEN ARRAY(
-      SELECT user_id FROM chat_members WHERE workspace_id = $1 AND conversation_id = c.id AND state = 'active' LIMIT $5
-    ) END AS audience
+      OR EXISTS (SELECT 1 FROM chat_messages WHERE workspace_id = $1 AND event_id = asked.event) AS duplicate
     FROM unnest($2::text[], $3::text[], $4::text[]) WITH ORDINALITY AS asked(room, message, event, ordinal)
-    JOIN chat_conversations c ON c.workspace_id = $1 AND c.id = asked.room ORDER BY asked.ordinal`,
-  [workspace, items.map(i => i.scope.conversation), items.map(i => i.scope.message), items.map(i => i.scope.event), limit + 1]);
+    JOIN snapshots c ON c.id = asked.room ORDER BY asked.ordinal`,
+  [workspace, items.map(i => i.scope.conversation), items.map(i => i.scope.message), items.map(i => i.scope.event), limit + 1, rooms]);
   const outcomes = new Map<Request, Outcome>();
   const staged = new Map<Request, PreparedPost>();
   for (const row of rows) {
@@ -206,8 +223,9 @@ export function orderedPosts(database: PostgresDatabase): NonNullable<ChatReposi
     const lane = publish.project && lanes ? (keyOf(scope.conversation) >>> 0) % lanes : undefined;
     const key = JSON.stringify([workspace, lane]);
     let batch = pending.get(key);
-    // Bound SQL size and keep repeated rooms or retry keys on separate commits.
-    const conflict = batch && keys.some(batch.resources.has, batch.resources);
+    // A conversation shares one lock and one range. Repeated ids must see
+    // the preceding commit before the duplicate check.
+    const conflict = batch && keys.slice(1).some(batch.resources.has, batch.resources);
     if (!batch || batch.items.length >= 8 || batch.publish !== publish || batch.limit !== limit || conflict) {
       batch = start(workspace, limit, publish, key, lane);
     }

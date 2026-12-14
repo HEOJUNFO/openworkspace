@@ -344,8 +344,10 @@ test("postgres: transactions of different stores do not wait for each other; tho
   assert.equal(await accounts.atomically((store) => store.countSignedIn()), 0);
   // A second transaction of Drive waits for the first, and then sees what it kept.
   const second = files.atomically(async (store) => (await store.list("default", "me")).map((file) => file.id));
-  assert.ok(await pending(second));
-  held.open();
+  try {
+    assert.ok(await pending(second));
+    assert.equal(database.pool.totalCount - database.pool.idleCount, 1, "a queued whole-store writer owns no connection");
+  } finally { held.open(); }
   await first;
   assert.deepEqual(await second, ["first"]);
 });
@@ -550,6 +552,48 @@ test("RT1: the ordinary writer accepts another room while waiting for pool admis
   assert.ok(waiting);
   assert.deepEqual((await Promise.all([first, second])).map(row => row?.message?.position), [1, 2]);
   assert.equal(calls, 1);
+});
+
+test("RT1: a single room shares a committed range without losing sender reads, alerts or the newest activity", { timeout: LIMIT }, async () => {
+  const { database } = await fresh();
+  const workspace = "default", conversation = "burst";
+  const chat = postgresChat(database);
+  await chat.putConversation(space(workspace, conversation));
+  const outbox = postgresOutbox(database);
+  const events = createEvents({ outbox, tasks: createTasks({ repository: postgresTasks(database) }) });
+  events.declare("chat", ["chat.message.created", "chat.notification.created"].map(type => ({
+    type, version: 1, description: "Burst", data: { type: "object" },
+  })));
+  const send = (id: string, sender: string, at: number, sentAt = at) => chat.orderedPost!(workspace,
+    { kind: "post", conversation, message: id, event: "$" + id }, 500, async () => {
+      const context: ExecutionContext = { workspace, actor: { id: sender, name: sender, kind: "person" },
+        requestId: id, role: "member", channel: "http", scopes: ["write"] };
+      const user = sender === "ada" ? "bob" : "ada";
+      return {
+        entry: { workspace, conversation, id, eventId: "$" + id, thread: "", sender, sentAt, mentions: [], everyone: false, files: [] },
+        at, alerts: [{ workspace, conversation, id: "alert-" + id, user, thread: "", message: id, reason: "direct", at }],
+        publications: added => [
+          { context, type: "chat.message.created", subject: conversation, data: { message: id } },
+          ...added.map(row => ({ context, type: "chat.notification.created", subject: user, data: { notification: row.id } })),
+        ],
+      };
+    }, events.publishOrdered!);
+  await send("old", "bob", 1);
+  const posted = await Promise.all([send("one", "ada", 2), send("two", "bob", 3, 99), send("three", "ada", 4)]);
+  assert.deepEqual(posted.map(result => result?.message?.position), [2, 3, 4]);
+  const rows = await database.pool.query("SELECT count(DISTINCT xmin::text) AS commits FROM chat_messages WHERE conversation_id = $1 AND position > 1", [conversation]);
+  assert.equal(Number(rows.rows[0].commits), 1);
+  const current = await chat.conversation(workspace, conversation);
+  assert.equal(current?.lastPosition, 4);
+  assert.equal(current?.lastActivityAt, 99);
+  assert.equal((await chat.message(workspace, "three"))?.sentAt, 4);
+  const reads = await database.pool.query("SELECT user_id, position FROM chat_reads WHERE conversation_id = $1 ORDER BY user_id", [conversation]);
+  assert.deepEqual(reads.rows.map(row => [row.user_id, Number(row.position)]), [["ada", 4], ["bob", 3]]);
+  const alerts = async (user: string) => (await chat.notifications(workspace, user, { limit: 5 })).map(row => [row.message, row.readAt]);
+  assert.deepEqual(await alerts("ada"), [["two", 4], ["old", 2]]);
+  assert.deepEqual(await alerts("bob"), [["three", undefined], ["one", 3]]);
+  assert.equal((await send("two", "bob", 5))?.message, undefined);
+  assert.equal((await outbox.undispatched(10)).length, 8);
 });
 
 test("RT1: a projected commit filters paused recipients, rolls back the outbox and fences competing APIs", { timeout: LIMIT }, async () => {
@@ -1003,6 +1047,10 @@ test("RT1: a uniform live audience stops matching on removal, suspension or role
   assert.deepEqual(await readers.readerRoles(workspace, room, subset), selected);
   assert.deepEqual(await active(subset), selected);
   assert.deepEqual(proofs.mock.calls.map(call => call.arguments[1]), [[workspace, room], [workspace, room], [workspace]]);
+  const parallel = await Promise.all([readers.readerRoles(workspace, room, subset), readers.readerRoles(workspace, room, users),
+    active(users), active(subset)]);
+  assert.deepEqual(parallel, [selected, all, all, selected]);
+  assert.equal(proofs.mock.calls.length, 5, "one fresh check per scope for concurrent readers");
   proofs.mock.restore();
   const versions = async () => (await database.pool.query(
     "SELECT kind, slot, revision FROM authorization_revisions WHERE workspace_id = $1 ORDER BY kind, slot", [workspace])).rows;

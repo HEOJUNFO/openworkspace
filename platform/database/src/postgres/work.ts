@@ -121,10 +121,13 @@ export function postgresTasks(database: PostgresDatabase): TaskRepository {
       return positionFromCounts(task.workspace, share, result.rows);
     },
     async dueQueues(on, queues, now) {
-      // One indexed probe per queue, including work left behind by a stopped worker.
+      // Seek tasks_due in index order for each state. An IN or an OR of
+      // EXISTS can scan historical rows again for every idle queue.
       const result = await on.query<{ name: string }>(`SELECT name FROM unnest($1::text[]) AS q(name)
-        WHERE EXISTS (SELECT 1 FROM tasks WHERE queue = q.name AND state IN (${WAITING}) AND run_after <= $2)
-          OR EXISTS (SELECT 1 FROM tasks WHERE queue = q.name AND state = 'running' AND lease_until < $2)`, [queues, now]);
+        WHERE (SELECT true FROM tasks WHERE queue = q.name AND state = 'queued' AND run_after <= $2 ORDER BY priority, created_at LIMIT 1)
+          OR (SELECT true FROM tasks WHERE queue = q.name AND state = 'waiting' AND run_after <= $2 ORDER BY priority, created_at LIMIT 1)
+          OR (SELECT true FROM tasks WHERE queue = q.name AND state = 'retrying' AND run_after <= $2 ORDER BY priority, created_at LIMIT 1)
+          OR (SELECT true FROM tasks WHERE queue = q.name AND state = 'running' AND lease_until < $2 ORDER BY priority, created_at LIMIT 1)`, [queues, now]);
       return new Set(result.rows.map(row => row.name));
     },
     // Use per-state UNION ALL branches so PostgreSQL seeks tasks_due (queue, state, priority, created_at)

@@ -1,4 +1,5 @@
 import type { Queryable } from "./database.ts";
+import { primaryBatch } from "./credential-reads.ts";
 
 type Source = "organization" | "conversation";
 type Audience<R> = { revision: string; roles: Map<string, R> };
@@ -15,6 +16,12 @@ export function roleInputs<R extends string>(primary: Queryable, source: Source)
   const revision = `SELECT revision::text FROM authorization_revisions
     WHERE workspace_id = $1 AND kind = '${source}' AND slot = ${organization ? "''" : "left(md5($2), 2)"}`;
   const ids = organization ? "$2::text[]" : "$3::text[]";
+  // Cache entries are only inputs. Share the proof among simultaneous
+  // readers of the same scope until (and never after) the primary query starts.
+  const proof = primaryBatch(primary, async (on, _key, scopes: string[][]) => {
+    const { rows } = await on.query<{ revision: string }>(revision, scopes[0]);
+    return rows[0]?.revision;
+  });
   // The primary keys guarantee at most one active row per requested user.
   // Only a complete, uniform group can omit the ids, including for duplicate input.
   const refresh = `SELECT (${revision}) AS revision, role,
@@ -31,8 +38,7 @@ export function roleInputs<R extends string>(primary: Queryable, source: Source)
     if (known && users.every(user => known.roles.has(user))) {
       // A hit sends only the scope. A lost broker notice or stale local
       // entry cannot authorize a reader without the matching primary proof.
-      const { rows } = await on.query<{ revision: string }>(revision, scope);
-      if (rows[0]?.revision === known.revision) {
+      if (await proof(on, key, scope) === known.revision) {
         const result = new Map<string, R>();
         for (const user of users) result.set(user, known.roles.get(user)!);
         return result;
