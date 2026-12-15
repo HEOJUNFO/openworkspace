@@ -36,6 +36,14 @@ export function gatewayAdmission() {
     };
   }
   return {
+    observed: (key: string) => owners.has(key),
+    pressure(key: string, route: string) {
+      const owner = owners.get(key);
+      if (!owner) return 0;
+      // Compare utilization, not counts. Work sent over a slower link
+      // occupies a slot for longer even with equally sized pools.
+      return Math.max(owner.active / 4, owner.routes.get(route) ?? 0) / owner.window;
+    },
     observe(key: string, window: number) {
       if (!Number.isSafeInteger(window) || window < 1) return;
       const owner = owners.get(key);

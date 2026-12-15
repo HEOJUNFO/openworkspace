@@ -15,12 +15,13 @@ import type { Endpoint, Routes } from "./service.ts";
  */
 
 /** A process standing in for api or collab: answers who it is, echoes a body, and upgrades to an echo. */
-async function backend(t: TestContext, name: string) {
+async function backend(t: TestContext, name: string, window?: number) {
   const seen: string[] = [];
   const connections = new Set<number>();
   const server: Server = createServer(async (incoming, response) => {
     seen.push(incoming.url ?? "");
     connections.add(incoming.socket.remotePort!);
+    if (window) response.setHeader("x-workspace-window", String(window));
     const chunks: Buffer[] = [];
     for await (const chunk of incoming) chunks.push(chunk as Buffer);
     response.writeHead(200, { "content-type": "application/json", "x-backend": name }).end(JSON.stringify({ name, url: incoming.url, body: Buffer.concat(chunks).toString(), forwarded: incoming.headers["x-forwarded-for"] }));
@@ -69,6 +70,8 @@ test("RT1: gateway credit follows the roster, shares waiting space and frees an 
   const first = await gate.acquire("a", "send", 1, socket);
   const second = await gate.acquire("b", "send", 1, socket);
   assert.ok(first && second);
+  assert.equal(gate.pressure("a", "send"), 1);
+  assert.equal(gate.pressure("a", "read"), 0.25);
   const ahead = gate.acquire("a", "send", 1, socket);
   const ready = gate.acquire("b", "send", 1, socket);
   assert.equal(await gate.acquire("a", "send", 1, socket), false);
@@ -102,8 +105,10 @@ test("RT1: gateway credit follows the roster, shares waiting space and frees an 
   const removed = gate.acquire("b", "send", 1, socket);
   gate.retain(new Set(["a"]));
   assert.equal(await removed, false);
+  assert.equal(gate.pressure("b", "send"), 0);
   const more = gate.acquire("a", "send", 1, socket);
   gate.observe("a", 2);
+  assert.equal(gate.pressure("a", "send"), 1);
   const turn = await more;
   assert.ok(turn);
   turn();
@@ -138,6 +143,38 @@ test("RT1: a queued write keeps its original body and cannot block a read", asyn
   assert.equal((await first).body, "first");
   assert.equal((await next).body, "second");
   assert.deepEqual(seen, ["probe", "first", "lookup", "second"]);
+});
+
+test("RT1: an unpinned read can use an idle peer without changing a write owner", async t => {
+  let resume!: () => void;
+  const hold = new Promise<void>(resolve => { resume = resolve; });
+  let started = false;
+  const first = createServer(async (incoming, response) => {
+    incoming.resume();
+    if (incoming.url?.endsWith("/write")) { started = true; await hold; }
+    response.writeHead(200, { "x-workspace-window": "1" }).end("primary");
+  });
+  const port = await new Promise<number>(resolve => first.listen(0, "127.0.0.1", () => resolve((first.address() as { port: number }).port)));
+  t.after(() => { resume(); first.closeAllConnections(); first.close(); });
+  const peer = await backend(t, "other", 1);
+  const primary = { node: "primary", name: "api", address: "127.0.0.1:" + port };
+  const gateway = await startGateway({
+    routes: async () => ({ api: [primary, peer.endpoint], collab: [] }),
+    apiAffinity: request => request.url?.endsWith("/read") ? undefined : "room",
+    affinityNode: primary.node, affinityLimit: 1,
+  });
+  t.after(() => gateway.close(1000));
+  const entry = await gateway.listen(0);
+  const post = (name: string) => call(entry, "/workspace-api/capabilities/" + name, { method: "POST", body: "{}" });
+  await post("probe");
+  await post("read");
+  const write = post("write");
+  await t.waitFor(() => assert.ok(started));
+  assert.equal((await post("read")).body.name, "other");
+  assert.equal((await post("read")).body.name, "other");
+  assert.equal((await post("probe")).body, "primary");
+  resume();
+  assert.equal((await write).body, "primary");
 });
 
 test("RT1: one refused capability does not send another write or displace its owner", async t => {

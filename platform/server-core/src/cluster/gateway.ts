@@ -243,7 +243,7 @@ export async function startGateway(options: GatewayOptions): Promise<Gateway> {
   }
 
   /** The processes a request tries, in order, those passed over last. */
-  function candidates(request: IncomingMessage, body?: Buffer): Endpoint[] {
+  function candidates(request: IncomingMessage, body?: Buffer, route?: string): Endpoint[] {
     const collaboration = collaborationOf(request.url ?? "/");
     let ordered: Endpoint[];
     const role = roleOf(request);
@@ -263,6 +263,11 @@ export async function startGateway(options: GatewayOptions): Promise<Gateway> {
     } else {
       const key = body && routes.api.length > 1 && options.apiAffinity?.(request, body);
       ordered = key ? apiRing.order(key) : rotate(routes.api);
+      // Choose before forwarding. Never move an affinity owner or replay
+      // an executed request. Equal pressure preserves round robin.
+      if (!key && route && ordered.length > 1 && ordered.every(endpoint => admission.observed(keyOf(endpoint)))) {
+        ordered.sort((a, b) => admission.pressure(keyOf(a), route) - admission.pressure(keyOf(b), route));
+      }
     }
     const now = Date.now();
     const healthy = ordered.filter((endpoint) => (passedOver.get(keyOf(endpoint)) ?? 0) <= now);
@@ -312,11 +317,11 @@ export async function startGateway(options: GatewayOptions): Promise<Gateway> {
       for await (const chunk of request) chunks.push(chunk as Buffer);
       body = Buffer.concat(chunks);
     }
-    const tried = candidates(request, body);
-    if (!tried.length) return unavailable(response, "No machine of the cluster can answer this now. Try again in a moment.");
-    const headers = forwardedHeaders(request, (name) => !hopByHop.has(name));
     const route = path.split("?", 1)[0];
     const limited = request.method === "POST" && replayable && route.startsWith(`${API}/capabilities/`);
+    const tried = candidates(request, body, limited ? route : undefined);
+    if (!tried.length) return unavailable(response, "No machine of the cluster can answer this now. Try again in a moment.");
+    const headers = forwardedHeaders(request, (name) => !hopByHop.has(name));
     for (const [index, endpoint] of tried.entries()) {
       const last = !replayable || index === tried.length - 1;
       const release = limited ? await admission.acquire(keyOf(endpoint), route, length, response) : undefined;
