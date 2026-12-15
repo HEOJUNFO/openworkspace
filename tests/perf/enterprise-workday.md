@@ -14,6 +14,54 @@ This drill covers the discuss and review stages (RT1, W7, W14, DS1, KAT-01, GLB-
 - `groupsByNode` attributes each application driver call to one coarse group, including transaction control. A compound statement belongs to its first recognized group. The counters contain no parameter values or SQL. Report calls per successful post as a **whole workload** ratio alongside the absolute counts and the remaining work. A smaller ratio with a growing queue does not establish lower cost.
 - To isolate the write tier, `--liveApi 0` holds all Live sessions on the first API while the gateway continues distributing writes. Omit it to spread sockets across APIs. A physical driver can supply a separate worker or secondary API factory to `workdayTrial`. Keep the database connection budget fixed and distinguish a remote worker from a second writer. Record whether tunnels, storage substitutes, external inference and media traffic were involved.
 
+### Gateway and Live placement on 2026-12-15
+
+Repeat the admission drill below on fresh copies of the same enterprise fixture. The control uses production sources from `a4ba72dde`. Keep the 24 application connections, database keyword search and the six suite operations per second. The database, driver and HTTP gateway share the first host. Remote traffic crosses SSH tunnels. The separate Live tunnel multiplexes the remote sockets. The driver connects WebSockets directly to the selected API so it can control placement. Check gateway balancing and failover independently with the gateway tests.
+
+Keep Live on the first host (pinned) or split the 10,001 connections into 5,001 and 5,000, including one outside observer. Both two-host configurations have two conversation writers and a shared Redis bus. The single host uses the built-in bus. Keep every final visibility check. Use 200 scheduled posts/s for 60 seconds and a 256-send window. Each acknowledged post should lead to a list and a read mark. A refusal means an explicit response before execution. Record other missing responses separately. Count acknowledgements by the deadline, successful latencies from scheduled arrival, process RSS at the deadline and all driver calls through drain. The CPU column covers the APIs and embedded worker.
+
+The first queue shared one waiting budget across all routes. The reserved queue limited each route's share. The wider version allowed other operations to overlap a write, a read and a mark while keeping the route and waiting limits. The final version also used occupancy for unpinned requests across multiple APIs.
+
+| APIs / Live | Confirmed/s | Issued / refused / unknown | Send / push p95 (ms) | Read / marked | Search errors | Calls per ack | API cores / MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 / prior | 69.55 | 12000 / 7779 / 0 | 1037 / 1279 | 4157 / 4142 | 24 | 39.80 | 0.88 / 1576 |
+| 2 / prior, pinned | 86.27 | 12000 / 6776 / 0 | 1372 / 1305 | 5207 / 5191 | 0 | 52.97 | 1.55 / 2493 |
+| 2 / prior, split | 70.98 | 12000 / 7693 / 0 | 2222 / 2018 | 4205 / 4138 | 0 | 64.72 | 1.62 / 3003 |
+| 1 / first queue | 131.53 | 12000 / 4020 / 0 | 1038 / 1332 | 6000 / 5699 | 70 | 25.29 | 1.04 / 1993 |
+| 2 / first queue, pinned | 105.80 | 12000 / 5600 / 0 | 1639 / 1507 | 4544 / 3643 | 117 | 40.96 | 1.51 / 2951 |
+| 2 / first queue, split | 99.13 | 11845 / 5813 / 9 | 1937 / 1802 | 4091 / 3265 | 146 | 53.83 | 1.57 / 3218 |
+| 1 / reserved queue | 133.82 | 12000 / 3880 / 0 | 892 / 989 | 6479 / 6220 | 51 | 25.87 | 1.04 / 2037 |
+| 1 / final | 111.05 | 12000 / 5246 / 0 | 1180 / 1380 | 6699 / 6658 | 5 | 29.79 | 1.03 / 1922 |
+| 2 / wider, pinned | 96.20 | 12000 / 6148 / 0 | 2159 / 2081 | 4643 / 4560 | 14 | 48.49 | 1.48 / 2249 |
+| 2 / wider, split | 90.38 | 12000 / 6512 / 0 | 2669 / 2537 | 3830 / 3662 | 42 | 45.81 | 1.43 / 3370 |
+| 2 / final, pinned | 82.07 | 11999 / 6994 / 0 | 1929 / 1940 | 4945 / 4889 | 4 | 50.27 | 1.43 / 2251 |
+| 2 / final, split | 88.20 | 12000 / 6616 / 0 | 2126 / 1948 | 5300 / 5212 | 7 | 53.29 | 1.48 / 2721 |
+
+The final split hosts confirmed 7.5% more per second than the final pinned hosts. Both trailed one API. The pinned result regressed from 86.27/s to 82.07/s and its push p95 rose from 1305 to 1940 ms. The single API's push p95 rose from 1279 to 1380 ms. After drain the single, pinned and split trials confirmed 6754, 5005 and 5384 sends. All 103474, 77924 and 76600 expected Live deliveries arrived, with no duplicate, wrong recipient or socket reset observed. The slower read and mark paths still lost requests. A successful Live delivery does not establish that a later read succeeded.
+
+On the split hosts, using occupancy instead of round robin for unpinned work reduced list failures from 1658 to 84 and global search errors from 42 to seven. Confirmations fell from 90.38/s to 88.20/s. Compare this with the prior split run at 70.98/s. Counting sends and read marks through the entire trial, the gateway forwarded 10598 requests compared with 26903 before the changes. Database calls during the mixed stage increased from 278770 to 286893 while calls per final acknowledgement dropped from 64.72 to 53.29. Lower work per acknowledgement did not eliminate the second host's overhead. The split trial had 4248 pending event tasks and 998 index tasks after drain. The single host left 15514 undispatched events. Both missed the first recovery search for the latest message.
+
+The first shared queue on two Live hosts had nine unresolved sends and 90070 of 90586 expected deliveries at the 30-second drain cutoff. A separate two-host trial with reserved waiting space failed during the handshake ramp and produced no mixed samples. On one API that reservation admitted 8120 posts but only 6479 list calls succeeded. Allowing more independent routes to overlap brought successful lists to 6699 of 6754 and reduced search errors from 51 to five. Prioritize successful reads over a larger acknowledgement count.
+
+Repeat with the 32-send window and 20, 50, 200 and 20 posts/s for 60, 60, 10 and 30 seconds respectively. Compare scheduled arrivals against 1200, 3000, 2000 and 600 for each row group.
+
+| APIs | Offered/s | Issued / refused | Confirmed/s | Send / push p95 (ms) | Read / marked | Pending outbox / events / index |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 20 | 1200 / 0 | 19.95 | 234 / 169 | 1200 / 1200 | 5 / 6 / 134 |
+| 1 | 50 | 2997 / 0 | 49.80 | 394 / 315 | 2997 / 2997 | 78 / 1915 / 994 |
+| 1 | 200 | 880 / 0 | 84.80 | 499 / 365 | 880 / 880 | 1573 / 2414 / 986 |
+| 1 | 20 | 600 / 0 | 19.90 | 310 / 194 | 600 / 600 | 4 / 3010 / 1000 |
+| 2 / split | 20 | 1200 / 0 | 19.90 | 492 / 336 | 1200 / 1200 | 0 / 4 / 135 |
+| 2 / split | 50 | 2996 / 0 | 49.73 | 673 / 539 | 2996 / 2996 | 2 / 1510 / 999 |
+| 2 / split | 200 | 506 / 0 | 47.40 | 1374 / 1290 | 506 / 506 | 1 / 1871 / 1000 |
+| 2 / split | 20 | 600 / 0 | 19.83 | 631 / 459 | 600 / 600 | 1 / 2170 / 1000 |
+
+All issued sends in these two ramps were confirmed, delivered to the expected audience and read and marked once by the selected reader. At 50/s, the single and split drivers skipped three and four scheduled sends. At 200/s, 1120 and 1494 were never issued. The office schedule also skipped operations when an editor was still busy. The absence of refusals in these ramps does not establish capacity.
+
+At 50/s, the two hosts used 292785 calls through drain against 215195 for one. Configuration added 18065 calls, transaction control 11541 and tasks 10342. Forms submission p99 reached 16695 ms on two hosts. Allow for the longer drain of 11421 ms against 259 ms on one. The final message became searchable after 10670 and 16223 ms from scheduled arrival, with zero matches for the outsider. The recovery snapshots still showed 2101 and 1696 event tasks and 801 and 999 index tasks, respectively. The recovery check is a single message probe.
+
+These are individual observations on shared hardware. The physical comparison isolates neither the network nor PostgreSQL. No configuration met the 200/s delivery, read, backlog and recovery gates together. A 30-minute run at that rate remains unqualified.
+
 ### Admission and projection checks on 2026-12-15
 
 The [commit and delivery experiment](../../docs/decisions/0118-chat-burst-admission-and-commit.md) used fresh copies of the 100,000-person fixture with 10,000 connected members, one observer and database search. Use the office mix, 48 ordinary operations/s, eight searches/s, six suite activities/s and no external agent. The single API had 24 connections. The two physical hosts had 12 each, two conversation writers, Live and the embedded worker on the first, Forms on the second and shared PostgreSQL, object storage and Redis. Remote traffic used SSH tunnels. The driver shared the first host. The control used production sources from `1552dea16`.
