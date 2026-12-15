@@ -140,7 +140,7 @@ function FormsHome({ app }: { app: AppPageProps["app"] }) {
         title: t("forms.home.untitledTitle"),
         postSubmit: { confirmationMessage: t("forms.home.defaultConfirmation") },
         theme: { accentColor, backgroundColor },
-        sections: [{ id: "sec-1", title: "", order: 0, nextAction: { kind: "submit" } }],
+        sections: [{ id: "sec-1", title: t("forms.builder.defaultSectionTitle", { num: "1" }), order: 0, nextAction: { kind: "submit" } }],
         questions: [blankQuestion("sec-1", t("forms.builder.defaultQuestionTitle"), t("forms.builder.optionDefault", { num: "1" }))],
       });
       window.location.hash = `#/forms/${encodeURIComponent(created.id)}`;
