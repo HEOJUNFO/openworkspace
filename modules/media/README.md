@@ -1,6 +1,6 @@
 # Media editors
 
-Image editing in Drive, with a shared crop and rotation step for applications that insert pictures.
+The image editor opens from Drive without a separate Images tile in the app launcher. Existing links to image files still open the editor. Applications that insert pictures share a crop and rotation step.
 
 Technical design: [DESIGN.md](DESIGN.md). Implementation plan: [PLAN.md](PLAN.md).
 

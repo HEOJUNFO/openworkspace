@@ -542,7 +542,7 @@ function AccessPanel({ file, files, onParts, publication, access: policy, initia
                 moduleId: "drive", surfaceId: `/file/${encodeURIComponent(file.id)}`, providerId: FILE_RESOURCE_TYPE,
                 resources: [fileRef(workspace, file.id)],
               },
-              prompt: t("workspace.share.askPrompt"),
+              prompt: t("workspace.share.askPrompt"), preserveDraft: true,
             });
           }}><Sparkles size={17}/>{t("workspace.share.ask")}</button>}
         {(!checkAssistant || canAsk === false) &&

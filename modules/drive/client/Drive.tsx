@@ -44,7 +44,7 @@ import { arrangeNavigation, NAVIGATION_SEPARATOR, navigationGroups, type Navigat
 import { composing, limited, limitedInput, NAME_LENGTH, UserText } from "@open-workspace/client-core/text";
 import { appPath, download, errorText, FileDialog, filePath, ProductIcon, type Action, NewMark } from "@open-workspace/client-core/shell";
 import { ShareButton, useSharing } from "@open-workspace/client-core/sharing";
-import { createFile, deleteFile, duplicateFile, filesChanged, filesPlace, readContent, sharingHere, updateFile } from "@open-workspace/client-core/storage";
+import { createFile, deleteFile, duplicateFile, filesChanged, filesPlace, markFreshFile, readContent, sharingHere, updateFile } from "@open-workspace/client-core/storage";
 import { convertsOnUpload, editorsFor, uploadIcon, uploadTone, viewerFor } from "@open-workspace/client-core/uploads";
 import { editUpload } from "./edit-upload";
 import { RESUMABLE_ABOVE } from "@open-workspace/drive-contracts/uploads";
@@ -531,7 +531,11 @@ export function Drive({ app, route, files }: AppPageProps) {
 
   /* ---- operations ---- */
   function create(kind: Kind) {
-    return perform(async () => open(await createFile(kind, parentId, { name: t(describe(kind).title) })));
+    return perform(async () => {
+      const file = await createFile(kind, parentId, { name: t(describe(kind).title) });
+      markFreshFile(file.id);
+      open(file);
+    });
   }
   async function upload(uploads: File[], paths?: Map<File, string[]>): Promise<WorkspaceFile[]> {
     // Converting needs the workspace server when the file opens, so without it the files are kept as they are.

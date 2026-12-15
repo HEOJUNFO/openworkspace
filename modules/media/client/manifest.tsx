@@ -14,13 +14,13 @@ registerMessages("images", { "en-US": () => import("./messages"), "zh-CN": () =>
  */
 export const media: AppManifest = {
   id: "media",
-  // Drive opens image files and offers editing directly in its picker.
-  offered: async () => false,
   // Meet names its call permissions "media.…" in the page, so the texts live under a namespace of their own.
   messages: "images",
   name: "Images",
   color: "#d93025",
   icon: FileImage,
+  // Pictures open from Drive. Keep the file editor and existing links without a separate app tile.
+  offered: async () => false,
   Page: FileAppHome,
   kinds: [{
     // Written into every image file; the contract names it IMAGE_KIND. Spelled out here so the first script stays small.
