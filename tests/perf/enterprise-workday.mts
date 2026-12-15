@@ -66,6 +66,8 @@ export function workdayApi(index: number, nodes: number, operation: string, prim
 }
 interface Node {
   address: string;
+  /** A remote host can forward its long-lived sockets separately from HTTP. */
+  liveAddress?: string;
   resources(): Promise<{ groups?: QueryGroups; calls: number; micros: number; rss: number; peakKiB: number; nativeSelections?: number }>;
 }
 interface Reader { person: string; cookie: string }
@@ -209,6 +211,7 @@ export async function runWorkday(options: WorkdayOptions, nodes: Node[], session
     console.log(JSON.stringify({ suiteSetupMs: Math.round(performance.now() - setup) }));
   }
   const sockets: WebSocket[] = [];
+  const liveByNode = nodes.map(() => 0);
   const pending = new Map<string, Broadcast>();
   let latest: { id: string; text: string; reader: number; due: number } | undefined;
   let closed = 0, wrong = 0, resets = 0, duplicate = 0, failures = 0;
@@ -216,8 +219,9 @@ export async function runWorkday(options: WorkdayOptions, nodes: Node[], session
   const resetReasons: Record<string, number> = {};
   const closeCodes: Record<number, number> = {};
   const connect = async (i: number) => {
-    const node = nodes[options.liveApi ?? i % nodes.length];
-    const ws = new WebSocket(node.address.replace("http:", "ws:") + LIVE_ROUTE, {
+    const shard = options.liveApi ?? i % nodes.length;
+    const node = nodes[shard];
+    const ws = new WebSocket((node.liveAddress ?? node.address).replace("http:", "ws:") + LIVE_ROUTE, {
       protocols: [LIVE_PROTOCOL], headers: { cookie: sessions[i].cookie, origin: "http://127.0.0.1:4999" },
     });
     sockets.push(ws);
@@ -258,6 +262,7 @@ export async function runWorkday(options: WorkdayOptions, nodes: Node[], session
       ws.onopen = () => { clearTimeout(timer); resolve(); };
       ws.onerror = () => { clearTimeout(timer); reject(Error("Live handshake failed")); };
     });
+    liveByNode[shard]++;
     ws.send(JSON.stringify({ type: "subscribe", types: ["chat.*"] }));
   };
   const processes = work.worker ? [...nodes, work.worker] : nodes;
@@ -493,7 +498,7 @@ export async function runWorkday(options: WorkdayOptions, nodes: Node[], session
     for (let i = 0; i < sessions.length; i += 32) {
       await Promise.all(sessions.slice(i, i + 32).map((_, j) => connect(i + j)));
     }
-    console.log(JSON.stringify({ connected: sockets.length, connectMs: Math.round(performance.now() - began) }));
+    console.log(JSON.stringify({ connected: sockets.length, liveByNode, connectMs: Math.round(performance.now() - began) }));
     if (searchMode !== "off") {
       await search(work, sessions, 0, true);
       await search(work, sessions, 1, false);
