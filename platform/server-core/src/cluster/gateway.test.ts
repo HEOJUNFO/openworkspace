@@ -74,6 +74,9 @@ test("RT1: gateway credit follows the roster, shares waiting space and frees an 
   assert.equal(await gate.acquire("a", "send", 1, socket), false);
   const reader = await gate.acquire("a", "read", 1, socket);
   assert.ok(reader);
+  const marking = await gate.acquire("a", "mark", 1, socket);
+  const searching = await gate.acquire("a", "search", 1, socket);
+  assert.ok(marking && searching);
   const nextRead = gate.acquire("a", "read", 1, socket);
   const mark = gate.acquire("a", "mark", 1, socket);
   assert.equal(await gate.acquire("a", "search", 1, socket), false);
@@ -81,9 +84,11 @@ test("RT1: gateway credit follows the roster, shares waiting space and frees an 
   const readTurn = await nextRead;
   assert.ok(readTurn);
   readTurn();
+  marking();
   const markTurn = await mark;
   assert.ok(markTurn);
   markTurn();
+  searching();
   second();
   second();
   const resumed = await ready;

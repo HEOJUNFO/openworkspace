@@ -14,7 +14,9 @@ export function gatewayAdmission() {
     else counts.delete(route);
   }
   function available(owner: Owner, route: string) {
-    return owner.active < owner.window * 2 && (owner.routes.get(route) ?? 0) < owner.window;
+    // One write can trigger both a read and a read mark. Leave a fourth
+    // window for unrelated capabilities. The API owns the checkout limit.
+    return owner.active < owner.window * 4 && (owner.routes.get(route) ?? 0) < owner.window;
   }
   function drain() {
     for (const item of waiting) {
@@ -56,8 +58,7 @@ export function gatewayAdmission() {
       // Older APIs and SQLite have no advertised window.
       if (!owner) return;
       if (available(owner, route)) return take(owner, route);
-      // Match the active budget. One saturated write route can fill only
-      // half of it, leaving space for reads and follow-up work.
+      // One saturated write route can fill only half the waiting budget.
       const queued = owner.queued.get(route) ?? 0;
       if (queued >= owner.window || waiting.size >= capacity * 2 || buffered + bytes > 8 * 1024 * 1024) return false;
       return new Promise<false | (() => void)>(resolve => {
