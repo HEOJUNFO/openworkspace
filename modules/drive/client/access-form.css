@@ -1,5 +1,5 @@
 .dr-ask { width: min(400px, 100%); min-width: 0; }
-.dr-ask > p { margin: 0 0 var(--ow-control-gap-section); line-height: 1.5; }
+.dr-ask > p { margin: 0 0 var(--ow-control-gap-section); line-height: 1.5; text-wrap: balance; }
 .dr-ask [role="alert"] { margin-block: var(--ow-control-gap-field) 0; color: var(--ow-color-error); }
 .dr-access-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ow-control-gap-section); text-align: start; }
 .dr-access-form :is(input, select, button[type="submit"]) { box-sizing: border-box; width: 100%; height: var(--ow-control-height-default); }

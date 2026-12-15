@@ -143,6 +143,7 @@ test("AGP-AT-05 access fields and submit action share both edges in each pack", 
         }));
         expect(fields).toHaveLength(3);
         const [first, second, submit] = fields;
+        expect(first.height).toBe(pack === "google" ? 40 : 36);
         expect(second).toEqual(first);
         expect(submit).toEqual(first);
         expect(first.x).toBeGreaterThan(0);
