@@ -37,6 +37,8 @@ The speaker-link integration tests inject the clock and a recorder for private r
 
 ## Live routing (RT1)
 
+Respond to capability POSTs on PostgreSQL with a per-route concurrency hint in `x-workspace-window`. Advertise twice the configured pool size, reduced to one turn per connection when a full pool is waiting. An explicit `x-workspace-admission: refused` identifies an overload response before execution. The built-in gateway consumes both headers and never interprets this refusal as a machine failure. The caller receives the existing 503 with `admitted: false` and a retry delay. Other upstream failures retain the ordinary failover path.
+
 PostgreSQL APIs share one FIFO across capability POST requests within each process. Allow four active requests per pool slot while healthy to overlap non-SQL work. Halve the active window when as many checkouts are waiting as there are pool slots. Allow at most eight waiting requests per slot for the overlapping sends, message reads and read marks. A waiting request owns no connection. Expire it at ten seconds and release disconnected callers. Overflow and expiry return HTTP 503 with `Retry-After` and `admitted: false` before running a capability. Other errors give no such assurance. Health, upgrades and control routes bypass the FIFO.
 
 Count running and waiting calls together for each registered capability route. One route can hold at most two calls per pool slot. A burst of sends then leaves space for message reads, read marks and other work. Query strings cannot create another allowance.

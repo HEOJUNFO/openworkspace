@@ -76,6 +76,10 @@ export function admitCapabilities(pool: PoolStatus) {
   const admission = capabilityAdmission(pool);
   return async (request: FastifyRequest, reply: FastifyReply) => {
     if (request.method !== "POST" || !request.routeOptions.url?.startsWith(`${API}/capabilities/`)) return;
+    const status = pool();
+    if (!status) return;
+    // Feed the gateway without a separate database probe or a permit round trip.
+    reply.header("x-workspace-window", String(status.max * (status.waiting >= status.max ? 1 : 2)));
     const turn = admission.acquire(request.routeOptions.url);
     if (turn === undefined) return;
     if (turn) {
@@ -84,7 +88,7 @@ export function admitCapabilities(pool: PoolStatus) {
       if (await turn.ready && !reply.raw.destroyed) return;
       if (reply.raw.destroyed) return reply;
     }
-    return reply.code(503).header("Retry-After", "1").header("Cache-Control", "no-store")
+    return reply.code(503).header("x-workspace-admission", "refused").header("Retry-After", "1").header("Cache-Control", "no-store")
       .send({ code: "unavailable", message: "The server is busy. Try again shortly.", retryable: true, retryAfter: 1, admitted: false });
   };
 }

@@ -59,6 +59,8 @@ test("RT1: overload refuses before a capability runs and leaves the health endpo
     const refused = await app.inject({ method: "POST", url: url + "?another=1" });
     assert.equal(refused.statusCode, 503);
     assert.equal(refused.headers["retry-after"], "1");
+    assert.equal(refused.headers["x-workspace-window"], "2");
+    assert.equal(refused.headers["x-workspace-admission"], "refused");
     assert.equal(refused.json().admitted, false);
     assert.equal((await app.inject("/health")).statusCode, 200);
     assert.equal((await app.inject({ method: "POST", url: routes.capability("test.read") })).statusCode, 200);

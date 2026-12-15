@@ -60,6 +60,8 @@ Proves: CL-05 and CL-09 in `src/upgrade.test.ts` (PostgreSQL with an object stor
 
 ## RT1 Live routing
 
+Compare one API, two writers with one Live host, and two writers with separate Live audiences. Record the delivered and refused totals, upstream forwards and the per-node connection distribution. Check that pressure on one capability does not displace a healthy writer.
+
 Exercise bounded admission, an aborted waiter, expiry, double release, FIFO wake-up and recovery. Compare steady and burst traffic on one API and two machines with the same aggregate pool. Treat refusals and incomplete deliveries as failed acceptance checks.
 
 Check gateway routing against malformed input, roster permutations, backup APIs and ordinary reads. Exercise subscription acknowledgement and final authorization on a split API and live deployment.
