@@ -517,7 +517,8 @@ export function Conversation({ wide = false, onAgent: _onAgent, setupStore, priv
     const take = () => {
       const prompt = consumeSecretaryPrompt();
       if (prompt !== undefined) {
-        if (prompt) setDraft(prompt);
+        // Opening help from another panel must preserve an unsent message.
+        if (prompt) setDraft((current) => current.trim() ? current : prompt);
         requestAnimationFrame(() => field.current?.focus());
       }
     };
