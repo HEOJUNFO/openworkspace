@@ -69,7 +69,7 @@ function translated(error: unknown): unknown {
 }
 
 /** What a statement is run on: a pool for a call of its own, a transaction's own connection inside it. */
-export type Queryable = Pick<pg.Pool, "query">;
+export type Queryable = Pick<pg.Pool, "query"> & { congested?(): boolean };
 
 export interface PostgresOptions {
   /** An offline import checks the destination under the migration lock before creating or upgrading any schema. */
@@ -144,6 +144,8 @@ const unsent = (error: unknown) => {
  */
 function waiting(pool: pg.Pool, failoverWait: number): Queryable {
   return {
+    // Writers and the SDK share this pool with primary read collectors.
+    congested: () => pool.waitingCount > 0,
     async query(text: string, values?: unknown[]) {
       const deadline = performance.now() + failoverWait;
       const read = /^\s*SELECT\b/i.test(text) && !/\bFOR\s+(UPDATE|SHARE|NO KEY|KEY)\b/i.test(text);

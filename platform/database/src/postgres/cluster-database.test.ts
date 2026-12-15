@@ -427,6 +427,15 @@ test("RT1: batched config lookups keep scope, id and key together", { timeout: L
   assert.deepEqual(yours.map(entry => entry.value).sort(), ["on", "personal"]);
   assert.deepEqual(missing, []);
   assert.notEqual(mine.find(entry => entry.value === "on"), yours.find(entry => entry.value === "on"));
+  const [page, overlap, extra, absent] = await Promise.all([
+    store.listAt({ organization: "default", user: "default" }),
+    store.get("user", "default", common.key), store.get("user", "grace", common.key),
+    store.get("user", "default", "another"),
+  ]);
+  assert.deepEqual(page.map(entry => entry.value).sort(), ["off", "on"]);
+  assert.equal(overlap?.value, "off");
+  assert.equal(extra?.value, "personal");
+  assert.equal(absent, undefined);
   await store.remove("user", "default", common.key);
   assert.equal(await store.get("user", "default", common.key), undefined);
   assert.deepEqual(await store.listAt({ user: "default" }), []);
