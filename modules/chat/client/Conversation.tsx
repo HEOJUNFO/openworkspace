@@ -560,11 +560,16 @@ export function Conversation({ storage, id, thread, message, ask, me, catalog, t
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
+    let width = element.clientWidth;
     const onScroll = () => {
-      pinnedBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 120;
+      // Reflow can fire a scroll event before ResizeObserver when switching to a phone layout.
+      if (element.clientWidth === width) {
+        pinnedBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 120;
+      }
     };
     element.addEventListener("scroll", onScroll, { passive: true });
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => {
+      width = element.clientWidth;
       if (pinnedBottom.current && element.isConnected) element.scrollTop = element.scrollHeight;
     }) : undefined;
     observer?.observe(element);
@@ -575,7 +580,12 @@ export function Conversation({ storage, id, thread, message, ask, me, catalog, t
   }, [id, loading, unavailable]);
   useEffect(() => {
     const element = scroller.current;
-    if (!element || !messages.length || !firstScroll.current) return;
+    if (!element || !messages.length) return;
+    if (!firstScroll.current) {
+      // A live card can arrive after the animation frame scheduled by the stream.
+      if (pinnedBottom.current && !openThread && !message) element.scrollTop = element.scrollHeight;
+      return;
+    }
     firstScroll.current = false;
     const anchor = openThread ?? message;
     const target = anchor ? document.getElementById(`message-${anchor}`) : undefined;

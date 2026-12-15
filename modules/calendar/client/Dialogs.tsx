@@ -14,7 +14,7 @@ import { MeetingAttachment } from "./MeetingAttachment";
 import type { Instant, PlainDate, TimeZoneId } from "@open-workspace/core/localization";
 import type { OccurrenceTimeConflict } from "@open-workspace/calendar-contracts/coexistence";
 import { TARGET_AUDIENCE_SUBJECT } from "@open-workspace/core/groups";
-import { calendarApi, members, shareAudiences, shareGroups, type AccessLevel, type AccessList, type CalendarKind, type CalendarView, type EventView, type Member, type Occurrence, type Response, type Scope, type ShareAudience, type ShareGroup } from "./api";
+import { calendarApi, members, shareAudiences, shareGroups, type AccessLevel, type AccessList, type CalendarShareSubject, type CalendarKind, type CalendarView, type EventView, type Member, type Occurrence, type Response, type Scope, type ShareAudience, type ShareGroup } from "./api";
 import { ReminderField, ScopeDialog } from "./EventDialog";
 import { appointmentTime, ownTimeText, whenText } from "./format";
 import { anchoredPopoverPosition } from "./layout";
@@ -411,25 +411,52 @@ export function SharingDialog({ calendar, onClose, onChanged }: { calendar: Cale
     setProblem(undefined);
     try { await work(); onChanged(); } catch (failure) { setProblem(failure instanceof Error ? failure.message : String(failure)); }
   };
-  const add = (formEvent: FormEvent) => {
-    formEvent.preventDefault();
+  type Target = { subject: CalendarShareSubject; name: string; email?: string };
+  const [targets, setTargets] = useState<Target[]>([]);
+  const [saving, setSaving] = useState(false);
+  const candidates: Target[] = [
+    ...directory.map((member): Target => ({ subject: { kind: "user", id: member.userId }, name: member.name, email: member.email })),
+    ...groupsList.map((group): Target => ({ subject: { kind: "group", id: group.id }, name: group.name, email: group.email })),
+    ...audiencesList.map((audience): Target => ({ subject: { kind: TARGET_AUDIENCE_SUBJECT, id: audience.id }, name: audience.name })),
+  ];
+  function collect() {
+    if (!person.trim()) return targets;
     const text = person.trim().toLowerCase();
-    const foundPerson = directory.find((member) => member.name.toLowerCase() === text || member.email?.toLowerCase() === text || member.userId.toLowerCase() === text);
-    if (foundPerson) {
-      void act(async () => { setList(await calendarApi.share(calendar.id, { kind: "user", id: foundPerson.userId }, level)); setPerson(""); });
+    const found = candidates.filter(({ name, email, subject }) => [name, email, subject.id].some((value) => value?.toLowerCase() === text));
+    if (found.length !== 1) {
+      setProblem(t(found.length ? "calendar.ambiguousRecipient" : "calendar.noSuchPerson"));
       return;
     }
-    const foundGroup = groupsList.find((g) => g.name.toLowerCase() === text || g.email?.toLowerCase() === text || g.id.toLowerCase() === text);
-    if (foundGroup) {
-      void act(async () => { setList(await calendarApi.share(calendar.id, { kind: "group", id: foundGroup.id }, level)); setPerson(""); });
+    const [next] = found;
+    const same = ({ subject }: { subject: CalendarShareSubject }) => subject.kind === next.subject.kind && subject.id === next.subject.id;
+    if (list?.entries.some(same)) {
+      setProblem(t("calendar.alreadyShared"));
       return;
     }
-    const foundAudience = audiencesList.find((a) => a.name.toLowerCase() === text || a.id.toLowerCase() === text);
-    if (foundAudience) {
-      void act(async () => { setList(await calendarApi.share(calendar.id, { kind: TARGET_AUDIENCE_SUBJECT, id: foundAudience.id }, level)); setPerson(""); });
-      return;
+    setProblem(undefined);
+    setPerson("");
+    const batch = targets.some(same) ? targets : [...targets, next];
+    setTargets(batch);
+    return batch;
+  }
+  const add = async (formEvent: FormEvent) => {
+    formEvent.preventDefault();
+    if (!list || saving) return;
+    const batch = collect();
+    if (!batch?.length) return;
+    setSaving(true);
+    setProblem(undefined);
+    try {
+      for (const target of batch) {
+        setList(await calendarApi.share(calendar.id, target.subject, level));
+        setTargets((pending) => pending.filter((entry) => entry !== target));
+      }
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setSaving(false);
+      onChanged();
     }
-    setProblem(t("calendar.noSuchPerson"));
   };
   const labelOf = (entry: AccessList["entries"][number]) => {
     if (entry.subject.kind === "group") {
@@ -442,10 +469,10 @@ export function SharingDialog({ calendar, onClose, onChanged }: { calendar: Cale
     }
     return entry.name ?? entry.subject.id;
   };
-  return <Modal className="cal-sharing" labelledBy={heading} onClose={onClose}>
+  return <Modal className="cal-sharing" labelledBy={heading} onClose={() => { if (!saving) onClose(); }}>
     <h2 id={heading}>{t("calendar.sharingOf", { name: calendar.name })}</h2>
     <label className="cal-setting">{t("calendar.organizationAccess")}
-      <SelectControl value={current.organization} onChange={(change) => void act(async () => setCurrent(await calendarApi.updateCalendar({
+      <SelectControl disabled={saving} value={current.organization} onChange={(change) => void act(async () => setCurrent(await calendarApi.updateCalendar({
         calendar: calendar.id, expectedVersion: current.version, organization: change.target.value as CalendarView["organization"],
       })))}>
         {(["none", "freeBusy", "read"] as const).map((entry) => <option key={entry} value={entry}>{t(`calendar.organization.${entry}`)}</option>)}
@@ -455,28 +482,34 @@ export function SharingDialog({ calendar, onClose, onChanged }: { calendar: Cale
     <ul className="cal-shared" aria-label={t("calendar.sharedWith")}>
       {list?.entries.map((entry) => <li key={`${entry.subject.kind}:${entry.subject.id}`}>
         <span>{labelOf(entry)}</span>
-        <SelectControl aria-label={t("calendar.levelFor", { name: labelOf(entry) })} value={entry.level}
+        <SelectControl disabled={saving} aria-label={t("calendar.levelFor", { name: labelOf(entry) })} value={entry.level}
           onChange={(change) => void act(async () => setList(await calendarApi.share(calendar.id, entry.subject, change.target.value as AccessLevel)))}>
           {levels.map((choice) => <option key={choice} value={choice}>{t(`calendar.level.${choice}`)}</option>)}
         </SelectControl>
-        <button type="button" className="cal-round small" aria-label={t("calendar.stopSharing", { name: labelOf(entry) })}
+        <button type="button" disabled={saving} className="cal-round small" aria-label={t("calendar.stopSharing", { name: labelOf(entry) })}
           onClick={() => void act(async () => setList(await calendarApi.unshare(calendar.id, entry.subject)))}><X size={16}/></button>
       </li>)}
     </ul>
     <form className="cal-share-add" onSubmit={add}>
-      <input list={`${heading}-people`} aria-label={t("calendar.addPeople")} placeholder={t("calendar.addPeopleOrGroups")} value={person} onChange={(change) => setPerson(change.target.value)}/>
+      {targets.length > 0 && <div className="cal-share-targets">
+        {targets.map((target) => <button type="button" key={target.subject.kind + ":" + target.subject.id}
+          aria-label={t("calendar.removeGuest", { name: target.name })} disabled={saving}
+          onClick={() => setTargets(targets.filter((entry) => entry !== target))}>{target.name}<X size={14}/></button>)}
+      </div>}
+      <input disabled={saving} list={`${heading}-people`} aria-label={t("calendar.addPeople")} placeholder={t("calendar.addPeopleOrGroups")} value={person} onChange={(change) => setPerson(change.target.value)}/>
       <datalist id={`${heading}-people`}>
         {directory.map((member) => <option key={`u:${member.userId}`} value={member.name}>{member.email}</option>)}
         {groupsList.map((g) => <option key={`g:${g.id}`} value={g.name}>{g.email ?? t("calendar.team.groupTag")}</option>)}
         {audiencesList.map((a) => <option key={`a:${a.id}`} value={a.name}>{a.description}</option>)}
       </datalist>
-      <SelectControl aria-label={t("calendar.permission")} value={level} onChange={(change) => setLevel(change.target.value as AccessLevel)}>
+      <Button type="button" className="cal-text-button" disabled={!list || saving || !person.trim()} onClick={collect}>{t("calendar.addRecipient")}</Button>
+      <SelectControl disabled={saving} aria-label={t("calendar.permission")} value={level} onChange={(change) => setLevel(change.target.value as AccessLevel)}>
         {levels.map((choice) => <option key={choice} value={choice}>{t(`calendar.level.${choice}`)}</option>)}
       </SelectControl>
-      <button type="submit" className="cal-filled">{t("calendar.share")}</button>
+      <Button type="submit" variant="filled" disabled={!list || saving || (!targets.length && !person.trim())} className="cal-filled">{t("calendar.share")}</Button>
     </form>
     {problem && <p className="cal-problem" role="alert">{problem}</p>}
-    <div className="cal-dialog-actions"><button type="button" className="cal-text-button" onClick={onClose}>{t("calendar.done")}</button></div>
+    <div className="cal-dialog-actions"><button type="button" className="cal-text-button" disabled={saving} onClick={onClose}>{t("calendar.done")}</button></div>
   </Modal>;
 }
 

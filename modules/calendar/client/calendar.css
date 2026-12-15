@@ -292,11 +292,26 @@
 .app-dialog.cal-sharing { width: min(560px, calc(100vw - 32px)); }
 .cal-sharing h3 { margin: 16px 0 8px; font: var(--ow-font-weight-medium) var(--ow-font-size-14)/var(--ow-font-line-20) var(--ow-font-family-display); }
 .cal-setting { display: flex; flex-direction: column; gap: 6px; }
-.cal-shared { margin: 0; padding: 0; list-style: none; }
+.cal-shared { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .cal-shared li { display: flex; align-items: center; gap: 8px; min-height: var(--ow-control-height-48); }
 .cal-shared li span { flex: 1; }
-.cal-share-add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.cal-share-add input { flex: 1; min-width: 160px; }
+.cal-share-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: 8px; }
+.cal-share-add input, .cal-share-add select { min-width: 0; width: 100%; }
+.app-dialog.cal-sharing :is(input, select, .cal-filled, .cal-text-button) {
+  box-sizing: border-box; height: var(--ow-control-height-default); min-height: var(--ow-control-height-default); padding-block: 0;
+}
+.cal-shared li span { overflow-wrap: anywhere; min-width: 0; }
+.cal-shared li select { max-width: 62%; }
+.cal-share-targets { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.cal-share-targets button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--ow-color-outline); border-radius: var(--ow-radius-20); background: transparent; color: inherit; overflow-wrap: anywhere; }
+.cal-share-targets button:hover { background: var(--ow-color-primary-container); color: var(--ow-color-on-primary-container); }
+@media (max-width: 540px) {
+  .cal-share-add select, .cal-share-add .cal-filled { grid-column: 1 / -1; }
+  .cal-shared { gap: 12px; }
+  .cal-shared li { flex-wrap: wrap; }
+  .cal-shared li span { flex-basis: 100%; }
+  .cal-shared li select { flex: 1; max-width: calc(100% - 44px); }
+}
 .cal-new-calendar input { width: 100%; }
 
 /* To-dos (L2), after Google Calendar's tasks and Google Tasks as Calendar shows them (docs/ui/calendar.md). */
