@@ -1330,6 +1330,24 @@ test("postgres: fresh index pages fence duplicate reservations and scope changes
   assert.equal((await index.passage("default", "c"))?.text, "c");
 });
 
+test("RT1: the last slot skips a saturated workspace and fences an expired owner", { timeout: LIMIT }, async () => {
+  const { database } = await fresh();
+  await withOther(database);
+  const tasks = postgresTasks(database);
+  await tasks.add(task("due", { state: "queued", runAfter: 500 }));
+  await tasks.add(task("expired", { state: "running", workspace: "other", leaseOwner: "old", leaseUntil: 500 }));
+  await tasks.inQueue!("test", async store => {
+    await store.running("test", 501);
+    const claimed = await store.takeNext!("test", 501, ["default"], "next", 900);
+    assert.equal(claimed?.id, "expired");
+    assert.equal(claimed?.leaseOwner, "next");
+    assert.equal(claimed?.state, "running");
+    assert.equal(await store.takeNext!("test", 501, ["default"], "another", 900), undefined);
+  });
+  assert.equal((await tasks.renew("expired", "old", 1000)).held, false);
+  assert.deepEqual((await tasks.due("test", 502, 2)).map(item => item.id), ["due"]);
+});
+
 test("postgres: expired leases stay available from the share count through takeover (CL-04)", { timeout: LIMIT }, async () => {
   const { database } = await fresh();
   const tasks = postgresTasks(database);

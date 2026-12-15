@@ -84,6 +84,10 @@ Tasks join the publishing transaction. Publishers from different stores or organ
 
 ## Writer admission (RT1)
 
+Concurrent primary configuration snapshots and point reads share a bounded query. Complete places cover matching points and the remaining exact triples are disjoint. Each caller receives only its requested rows. A transaction keeps its own snapshot. Busy primary pools use the same short collection window for Live credential reads as for HTTP requests. Neither collector retains a result across queries.
+
+For a single remaining scheduler slot, select the first due task and update its lease in one statement under the named queue lock. Keep the preceding running count and its expired lease locks in the same transaction. Reuse the full candidate ordering and saturated workspace exclusions.
+
 When a writer takes an exclusive lock on an unpartitioned store, admit one such writer per local pool and store before checkout. Leave concurrent reads and partitioned writers on their existing paths. Keep the same PostgreSQL lock plan across nodes. The local queue protects pool slots and cannot declare success for a transaction.
 
 The ordinary Chat projector collects up to eight posts. Posts to one room share a membership snapshot under the ordered resource locks. Repeated message or provider event ids take separate turns. A single counter update assigns the committed range in input order. Keep the organization counter through commit so that synchronization cannot advance past an unseen post on a different connection.
