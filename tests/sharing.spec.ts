@@ -255,13 +255,14 @@ test("one role covers a person and a department, and follows the primary departm
     const search = dialog.getByRole("combobox", { name: "Add people and groups" });
     await search.fill(name);
     // The directory also offers a direct-only group for this department.
-    await dialog.getByRole("option").filter({ has: dialog.page().getByText(name, { exact: true }) })
+    await dialog.getByRole("option").filter({ has: owner.getByText(`/${name}`, { exact: true }) })
       .filter({ hasText: "Primary department and its subdepartments" }).click();
     await search.fill("Ada Lovelace");
     await dialog.getByRole("option", { name: /Ada Lovelace.*ada@example\.com/ }).click();
     await dialog.getByRole("combobox", { name: "Role for the people you add" }).selectOption("commenter");
     await dialog.getByRole("button", { name: "Share", exact: true }).click();
     await expect(dialog.getByRole("combobox", { name: "Role of Ada Lovelace" })).toHaveValue("commenter");
+    await expect(dialog.getByRole("combobox", { name: `Role of /${name}`, exact: true })).toHaveValue("commenter");
     for (const page of [ada, grace]) {
       expect((await (await page.request.get(api(`files/${id}`))).json()).capabilities).toMatchObject({ canComment: true, canEdit: false });
     }
