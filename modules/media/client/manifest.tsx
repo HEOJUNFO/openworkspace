@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import type { AppManifest } from "@open-workspace/client-core/apps";
 import { FileAppHome } from "@open-workspace/client-core/home";
 import { registerMessages } from "@open-workspace/client-core/i18n";
@@ -13,6 +14,8 @@ registerMessages("images", { "en-US": () => import("./messages"), "zh-CN": () =>
  */
 export const media: AppManifest = {
   id: "media",
+  // Drive opens image files and offers editing directly in its picker.
+  offered: async () => false,
   // Meet names its call permissions "media.…" in the page, so the texts live under a namespace of their own.
   messages: "images",
   name: "Images",
@@ -31,6 +34,7 @@ export const media: AppManifest = {
     // The same list as IMPORTS in ./editor, which loads only when a file opens, and TIFF and HEIC, which the server converts or refuses.
     converts: ["png", "jpg", "jpeg", "webp", "bmp", "avif", "svg", "tif", "tiff", "heic", "heif"],
     fromUpload: async (upload, name) => (await import("./make")).fromUpload(upload, name),
+    PictureEditor: lazy(() => import("./PictureEditor")),
     picture: async (file) => (await import("./picture")).picture(file),
     editor: async () => (await import("./editor")).editor,
   }],
