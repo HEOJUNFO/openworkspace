@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { putFilePart, readFilePart } from "@open-workspace/client-core/storage";
 import { useT } from "@open-workspace/client-core/i18n";
 import { Modal } from "@open-workspace/client-core/shell";
+import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import type { FormQuestion } from "@open-workspace/forms-contracts";
 import { formsApi } from "./api";
 import { useFormList } from "./use-form-list";
@@ -59,7 +60,7 @@ export function ImportQuestions({ formId, fileId, onImport, onClose }: ImportQue
           <h2 id={titleId}>{t("forms.builder.import")}</h2>
         </div>
         <div className="fm-dialog-body">
-          <select
+          <SelectControl
             ref={source}
             className="fm-select"
             aria-label={t("forms.builder.chooseForm")}
@@ -73,7 +74,7 @@ export function ImportQuestions({ formId, fileId, onImport, onClose }: ImportQue
           >
             <option value="">{t("forms.builder.chooseForm")}</option>
             {sources.map((form) => <option key={form.id} value={form.id}>{form.title}</option>)}
-          </select>
+          </SelectControl>
           {(error || loadError) ? <div role="alert">{error || loadError}</div> : (
             <>
               {!sources.length && <div role="status">{t("forms.builder.noSources")}</div>}
