@@ -59,6 +59,7 @@ import type { RetentionPort } from "@open-workspace/server-core/retention";
 import type { AiDisclosurePort } from "@open-workspace/server-core/ai-disclosure";
 import type { FileAiDisclosureSummary } from "@open-workspace/core/ai-disclosure";
 import { agentCall } from "@open-workspace/server-core/agents";
+import { localizeStarter, starterDefaults } from "./starters.ts";
 import { draftFormWithModel, suggestQuestionsWithModel, summarizeResponsesWithModel } from "./ai.ts";
 import { FormsPublicRateLimiter, generateLocalChallenge, hashClientIp, verifyChallengeToken } from "./challenge.ts";
 import type { FormsRepository, StoredForm, StoredFormResponse } from "./repository.ts";
@@ -261,10 +262,10 @@ function sanitizeFormForReader(form: StoredForm): FormDefinition {
   };
 }
 
-function defaultSectionsAndQuestions(): { sections: FormSection[]; questions: FormQuestion[] } {
+function defaultSectionsAndQuestions(words: ReturnType<typeof starterDefaults>): { sections: FormSection[]; questions: FormQuestion[] } {
   return {
-    sections: [{ id: "sec-1", title: "Section 1", description: "", order: 0, nextAction: { kind: "submit" } }],
-    questions: [{ id: "q-1", sectionId: "sec-1", order: 0, type: "short_answer", title: "Untitled question", required: false }],
+    sections: [{ id: "sec-1", title: words.section, description: "", order: 0, nextAction: { kind: "submit" } }],
+    questions: [{ id: "q-1", sectionId: "sec-1", order: 0, type: "short_answer", title: words.question, required: false }],
   };
 }
 
@@ -747,7 +748,7 @@ export function createFormsService(options: FormsServiceOptions) {
     },
     listTemplates(context?: ExecutionContext) {
       if (context) requireMemberOrAdminService(context, "list form templates");
-      return [...formTemplates];
+      return formTemplates.map((template) => localizeStarter(template, context?.localization?.uiLocale));
     },
 
     async createForm(
@@ -768,24 +769,25 @@ export function createFormsService(options: FormsServiceOptions) {
       },
     ): Promise<FormDefinition> {
       requireMemberOrAdminService(context, "create forms");
+      const locale = context.localization?.uiLocale;
+      const words = starterDefaults(locale);
       const title = input.title?.trim();
-      if (!title) throw new WorkspaceError("invalid_input", "A form title is required.");
-      const tpl = input.templateId ? templateById(input.templateId) : undefined;
-      if (input.templateId && !tpl) {
+      if (!title) throw new WorkspaceError("invalid_input", words.titleRequired);
+      const source = input.templateId ? templateById(input.templateId) : undefined;
+      if (input.templateId && !source) {
         throw new WorkspaceError("not_found", `Unknown form template "${input.templateId}".`);
       }
 
-      const defaults = defaultSectionsAndQuestions();
+      const tpl = source && localizeStarter(source, locale);
+      const defaults = defaultSectionsAndQuestions(words);
       const sections: FormSection[] = input.sections?.length
         ? input.sections
-        : tpl ? structuredClone(tpl.sections) : defaults.sections;
-      const questions: FormQuestion[] = input.questions
-        ? input.questions
-        : tpl ? structuredClone(tpl.questions) : defaults.questions;
+        : tpl?.sections ?? defaults.sections;
+      const questions = input.questions ?? tpl?.questions ?? defaults.questions;
       const theme: FormTheme = { ...defaultTheme(), ...(tpl?.theme ?? {}), ...(input.theme ?? {}) };
       const quizConfig: FormQuizConfig = { ...defaultQuizConfig(), ...(tpl?.quizConfig ?? {}), ...(input.quizConfig ?? {}) };
       const publishing: FormPublishing = { ...defaultPublishing(), ...(tpl?.publishing ?? {}), ...(input.publishing ?? {}) };
-      const postSubmit: FormPostSubmit = { ...defaultPostSubmit(), ...(tpl?.postSubmit ?? {}), ...(input.postSubmit ?? {}) };
+      const postSubmit: FormPostSubmit = { ...defaultPostSubmit(), confirmationMessage: words.confirmation, ...(tpl?.postSubmit ?? {}), ...(input.postSubmit ?? {}) };
 
       const structureIssues = validateFormStructure({ sections, questions, theme });
       if (structureIssues.length) {
@@ -818,7 +820,7 @@ export function createFormsService(options: FormsServiceOptions) {
         const baseFile = await documents.create(caller, {
           id: randomUUID(),
           kind: "base",
-          name: `${title} (Responses)`,
+          name: words.responses(title),
           parentId,
         });
         baseFileId = baseFile.id;
@@ -2320,6 +2322,7 @@ export function createFormsService(options: FormsServiceOptions) {
           folder: input.folder,
           sections: drafted.sections,
           questions: drafted.questions,
+          postSubmit: { confirmationMessage: starterDefaults(input.language ?? context.localization?.uiLocale).confirmation },
           ...(drafted.isQuiz ? { quizConfig: { enabled: true, releaseMode: "after_review" } } : {}),
         });
         await options.aiDisclosure?.()?.recordDisclosure({

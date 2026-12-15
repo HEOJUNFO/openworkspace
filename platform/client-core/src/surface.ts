@@ -111,7 +111,7 @@ export function provideAdminSurface(
 }
 
 let secretaryFocusRelease: (() => void) | undefined;
-interface SecretaryPrompt { text: string; preserveDraft: boolean }
+type SecretaryPrompt = string | { starter: string };
 let secretaryPrompt: SecretaryPrompt | undefined;
 let panelOpener: ((id: string) => void) | undefined;
 const secretaryListeners = new Set<() => void>();
@@ -138,7 +138,7 @@ export function clearSecretaryFocus(): void {
 export function askSecretary(options: (
   | { adminContext: AdminSurfaceContext; surfaceId?: string }
   | { surface: SurfaceDescription }
-) & { prompt?: string; preserveDraft?: boolean }): void {
+) & { prompt?: SecretaryPrompt }): void {
   if (!hashListenerBound && typeof window !== "undefined") {
     hashListenerBound = true;
     window.addEventListener("hashchange", clearSecretaryFocus);
@@ -147,12 +147,12 @@ export function askSecretary(options: (
   secretaryFocusRelease = "adminContext" in options
     ? provideAdminSurface(options.adminContext, options.surfaceId, "focus")
     : provideSurface(() => options.surface, "focus");
-  focusSecretaryComposer(options.prompt, options.preserveDraft);
+  focusSecretaryComposer(options.prompt);
 }
 
-/** Brings the conversation to its composer while keeping any unfinished message. */
-export function focusSecretaryComposer(prompt = "", preserveDraft = false): void {
-  secretaryPrompt = { text: prompt, preserveDraft };
+/** A starter fills an empty draft. Explicit questions from askSecretary replace the draft. */
+export function focusSecretaryComposer(prompt: SecretaryPrompt = ""): void {
+  secretaryPrompt = prompt;
   for (const listener of secretaryListeners) listener();
   panelOpener?.("copilot");
 }

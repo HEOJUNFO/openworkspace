@@ -39,11 +39,18 @@ test("Ada shares a file and a folder with Grace, who may do what her role says a
 
   // From the Share dialog, Ada gives Grace a viewer's access to the budget.
   await visit(ada, `#/folder/${folder}`);
+  const fullLists: string[] = [];
+  ada.on("request", request => {
+    if (/capabilities\/organization\.(member|group)\.list$/.test(request.url())) fullLists.push(request.url());
+  });
   const dialog = await shareDialog(ada, `Budget ${stamp}`);
   await expect(dialog.getByRole("heading", { name: "People with access" })).toBeVisible();
   await expect(dialog.getByRole("combobox", { name: "General access" })).toHaveValue("restricted");
   await dialog.getByRole("combobox", { name: "Add people and groups" }).fill("grace@example.com");
-  await dialog.getByRole("option", { name: /\bgrace@example\.com$/ }).click();
+  const graceOption = dialog.getByRole("option", { name: /\bgrace@example\.com$/ });
+  await expect(graceOption.locator(".sh-avatar")).toBeVisible();
+  await graceOption.click();
+  expect(fullLists).toEqual([]);
   await dialog.getByRole("combobox", { name: "Role for the people you add" }).selectOption("viewer");
   await expect(dialog.getByText(/This only changes access/)).toBeVisible();
   await dialog.getByRole("button", { name: "Share", exact: true }).click();
@@ -245,10 +252,13 @@ test("one role covers a person and a department, and follows the primary departm
     await call(owner, "organization.member.departments.set", { userId, primaryDepartmentId: child.id });
     await visit(owner, "#/files");
     const dialog = await shareDialog(owner, name);
-    for (const label of [name, "Ada Lovelace"]) {
-      await dialog.getByRole("combobox", { name: "Add people and groups" }).fill(label);
-      await dialog.getByRole("option").filter({ hasText: label }).first().click();
-    }
+    const search = dialog.getByRole("combobox", { name: "Add people and groups" });
+    await search.fill(name);
+    // The directory also offers a direct-only group for this department.
+    await dialog.getByRole("option").filter({ has: dialog.page().getByText(name, { exact: true }) })
+      .filter({ hasText: "Primary department and its subdepartments" }).click();
+    await search.fill("Ada Lovelace");
+    await dialog.getByRole("option", { name: /Ada Lovelace.*ada@example\.com/ }).click();
     await dialog.getByRole("combobox", { name: "Role for the people you add" }).selectOption("commenter");
     await dialog.getByRole("button", { name: "Share", exact: true }).click();
     await expect(dialog.getByRole("combobox", { name: "Role of Ada Lovelace" })).toHaveValue("commenter");
