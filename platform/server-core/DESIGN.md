@@ -145,6 +145,12 @@ A subscriber can opt an idempotent enqueue into `waitForCapacity`. If admission 
 
 ## Live delivery (RT1)
 
+The built-in gateway counts outstanding upgrades and open Live sockets per endpoint. Rotate ties independently of ordinary HTTP, filling dedicated Live endpoints first and balancing API endpoints when Live runs there. Reloads retain counts by node and address. A failed handshake gives its place back before failover.
+
+APIs advertise a per-route window in their response to a capability POST. The gateway counts work by destination and route. It admits up to two windows per destination and keeps the same aggregate budget for waiting requests, subject to a separate byte limit. A route can use one waiting window per destination so that a flood of writes leaves room for reads. A release can wake any eligible destination in FIFO order. A withdrawn owner, closed response or expired wait cannot start a write. Each gateway holds its own short queue. The API limit still applies across gateways. No authorization decision travels with these hints.
+
+Under database pressure a plain task queue often has one free slot. A repository can combine selection and takeover after counting live leases and excluding saturated organizations. Serial keys, separate background shares and dynamic organization quotas retain the scheduler's full candidate inspection.
+
 Keep confirmation order within a workspace. Separate workspaces can progress while an earlier commit is outstanding. During the final projected statement a local hub may resolve candidate ids to device slots and a broker publisher may encode its envelope. The selection belongs to the exact hint array and the current device generation. A join, disconnect or identity change forces another selection. No publication, credential result or permission travels through that preparation step. Check commit results, reconcile uncertain ids against the durable outbox and authorize every actual delivery.
 
 When a foreground checkout is waiting, the embedded worker stops after its current dispatch page. Its independent lease timer continues to run. A standalone worker keeps its own budget. Both use the same durable queues and leases.
