@@ -18,6 +18,7 @@ import { api, finished, useAutomationAdminPrivileges, useLoaded, usePolling } fr
 import { diagnostic, inputChoices, inputOption, inputText, type InputSchema } from "./labels";
 import { driveLabel, driveTarget } from "./drive-fields";
 import { CapabilityPicker } from "./CapabilityPicker";
+import { suggestedSteps } from "./suggestions";
 import { taskFor, type Choice } from "./discovery";
 import { Chart, STARTER, stepName } from "./Chart";
 import { RunSummary, StepDetail, stepsByPointer } from "./Run";
@@ -368,7 +369,8 @@ export function FlowEditor({ id, back, me }: { id: string; back: string; me?: st
         </div>
       </div>
       <aside className="fl-side" aria-label={t(adding ? "flows.add.title" : side === "activity" ? "flows.nav.activity" : `flows.editor.side.${side}`)}>
-        {adding ? <AddStep key={adding.sequence + adding.index} functions={loaded.value?.[1] ?? []} onClose={closePicker} onChoose={choose}/> : <>
+        {adding ? <AddStep key={adding.sequence + adding.index} definition={definition} slot={adding} functions={functions} starters={starters}
+          onClose={closePicker} onChoose={choose}/> : <>
           {side === "step" && <StepPanel file={id} definition={definition} node={node} selected={selected} functions={functions} starters={starters} findings={findings ?? []} editable={editable} activeSchedule={flow.enabled ? flow.schedule : undefined}
             onChange={change} onRemove={remove} onMove={shift} onPlace={move}/>}
           {side === "step" && selected === STARTER && startsOnAgent(definition) && <Judgments id={id} locale={locale}/>}
@@ -487,11 +489,13 @@ function Versions({ id, flow, revision, locale }: { id: string; flow: FlowView; 
 }
 
 /** Chooses what is added at a + point: a Check if, a loop, a wait, a failure path, an approval, or any step a module offers to flows. */
-function AddStep({ functions, onClose, onChoose }: {
-  functions: FlowFunction[]; onClose(): void;
+function AddStep({ definition, slot, functions, starters, onClose, onChoose }: {
+  definition: FlowDocument; slot: Slot; functions: Map<string, FlowFunction>; starters: FlowStarter[]; onClose(): void;
   onChoose(choice: Choice): void;
 }) {
   const t = useT();
+  const choices = useMemo(() => [...functions.values()], [functions]);
+  const suggestions = useMemo(() => suggestedSteps(definition, slot, functions, starters, t), [definition, slot, functions, starters, t]);
   return <div className="fl-add" role="dialog" aria-labelledby="fl-add-title" onKeyDown={(event) => {
     if (event.key === "Escape") { event.stopPropagation(); onClose(); }
   }}>
@@ -499,7 +503,7 @@ function AddStep({ functions, onClose, onChoose }: {
       <h2 id="fl-add-title">{t("flows.add.title")}</h2>
       <button type="button" className="fl-icon-button" aria-label={t("flows.add.close")} onClick={onClose}><X size={20}/></button>
     </div>
-    <CapabilityPicker functions={functions} onChoose={({ choice }) => { if (choice.kind !== "event") onChoose(choice); }}/>
+    <CapabilityPicker functions={choices} suggestions={suggestions} onChoose={({ choice }) => { if (choice.kind !== "event") onChoose(choice); }}/>
   </div>;
 }
 

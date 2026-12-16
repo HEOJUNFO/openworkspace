@@ -5,7 +5,7 @@ import { FLOW_SCHEDULE_METADATA, type FlowDocument, type FlowFinding, type FlowF
 import type { DstPolicy } from "@open-workspace/core/localization";
 import { expressionBody, isExpression, parse, pathOf, piecesOf, valueOf, writePath, type Piece, type Reference } from "@open-workspace/automation-contracts/expression";
 import {
-  addPath, listFilterOf, readFlow, removePath, replaceTask, schemaOfValue, setPathCondition, slotOf, taskAt, variablesAt, withListFilter, type FlowNode, type FunctionShape, type ListFilter, type Slot, type Variable,
+  addPath, listFilterOf, readFlow, removePath, replaceTask, schemaOfValue, setPathCondition, slotOf, taskAt, withListFilter, type FlowNode, type ListFilter, type Slot, type Variable,
 } from "@open-workspace/automation-contracts/tree";
 import { connectorCalls } from "@open-workspace/automation-contracts/connectors";
 import { connectionStepIds } from "@open-workspace/automation-contracts/connections";
@@ -43,7 +43,7 @@ import { driveAttachments, driveLabel, driveTarget } from "./drive-fields";
 import { SheetFields } from "./SheetFields";
 import { officeJobCapabilities } from "@open-workspace/core/office-jobs";
 import { isQueuedOfficeTool, sheetFields, withDriveValue, withFields, type StepInput } from "@open-workspace/automation-contracts/action-inputs";
-import { Chip, typesOf, VariablePicker } from "./Variables";
+import { Chip, typesOf, VariablePicker, variablesForSlot } from "./Variables";
 import { durationText, isTimed, scheduleLine, stepName, STARTER } from "./Chart";
 
 /*
@@ -778,11 +778,6 @@ export interface PanelProps {
   onPlace(pointer: string, destination: Slot): void;
 }
 
-const shapeOf = (functions: Map<string, FlowFunction>, t: ReturnType<typeof useT>) => (name: string): FunctionShape | undefined => {
-  const fn = functions.get(name);
-  return fn && { name, input: fn.input as Schema, output: fn.output as Schema, title: stepName(fn.name, t) };
-};
-
 /** Every insertion point reachable by dragging, also reachable from a keyboard. */
 function MoveTo({ definition, pointer, onPlace }: { definition: FlowDocument; pointer: string; onPlace(slot: Slot): void }) {
   const t = useT();
@@ -916,10 +911,9 @@ export function StepPanel(props: PanelProps) {
   const t = useT();
   const { definition, node, functions, starters, editable, onChange } = props;
   const eventType = (definition.schedule as { on?: { one?: { with?: { type?: string } } } } | undefined)?.on?.one?.with?.type;
-  const eventData = starters.find((starter) => starter.type === eventType)?.data as Schema | undefined;
   if (props.selected === STARTER) return <StarterPanel {...props}/>;
   if (!node) return <p className="fl-panel-empty">{t("flows.panel.choose")}</p>;
-  const variables = variablesAt(definition, slotOf(node.pointer), shapeOf(functions, t), eventData);
+  const variables = variablesForSlot(definition, slotOf(node.pointer), functions, starters, t);
   const replace = (task: FlowTask) => onChange(replaceTask(definition, node.pointer, task));
   // A warning about the whole action already appears in its effect note and in Checks.
   const problemAt = (path: string) => props.findings.find(finding =>

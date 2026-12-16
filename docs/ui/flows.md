@@ -328,8 +328,10 @@ On 2026-12-16 the Google Workspace Studio comparison showed task-based categorie
 | --- | --- | --- |
 | Discover | One category per template | One card in All, searchable under each relevant topic. Approval starters open the template editor in the Approval Center. |
 | Starter | Four starting modes and every event in a single select | App event opens a searchable picker. Cancel preserves the selected starter and its filters. |
-| Add a step | Full list grouped by module | Search across all entries, narrow by app and type, show 36 results at a time. Common, recent and favorite choices use the same catalog. |
+| Add a step | Full list grouped by module | Search across all entries, narrow by app and type, show 36 results at a time. Common, recent and favorite choices use the same catalog. The unfiltered picker can suggest up to three next steps with reasons. |
 | Flows | Status | Combine status, starter, app, step type, personal views and text. The search includes calls in nested branches. |
 | Capability library | No separate page | Browse app counts and inspect schemas, scopes, template examples and visible flows. Creating a draft neither enables nor runs it. |
 
-The last page and the extra filters are local extensions. The comparison does not imply that Google provides them. The browser tests in `tests/flows.spec.ts` cover both locales, direct event selection, aliases, phone layout and compound filters.
+Suggested next steps is a local extension. For example, an incoming message can lead to a condition or a table record. When the workspace makes AI steps available, the same picker can offer Summarize and Extract. A list in scope suggests For each and Filter a list. A condition can use a previous decision. Each suggestion occupies one place in the results. Searching or filtering restores the usual grouping and order.
+
+The Capability library and the extra filters are also local extensions. The comparison does not imply that Google provides them. The browser tests in `tests/flows.spec.ts` cover both locales, direct event selection, aliases, phone layout and compound filters.

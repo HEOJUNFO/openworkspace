@@ -47,9 +47,11 @@ export function taskFor(definition: FlowDocument, choice: Choice, t: Translate) 
   }
 }
 
+export const isIncomingMail = (capability?: string) => capability === "mail.message.arrived";
+
 function aliasKey(capability: string) {
   if (capability === "mail.message.send") return "flows.catalog.sendMail";
-  if (capability === "mail.message.arrived") return "flows.catalog.receiveMail";
+  if (isIncomingMail(capability)) return "flows.catalog.receiveMail";
   if (capability === chatFlowSend) return "flows.catalog.sendChat";
   if (capability === chatMessageCreated) return "flows.catalog.receiveChat";
 }

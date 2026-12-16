@@ -231,6 +231,27 @@ test("a template becomes a flow that is off, opened as its flowchart", async ({ 
   expect(flow.enabled).toBe(false);
 });
 
+test("Studio suggests available AI steps without calling a model and respects the administrator's switch", async ({ page, request }) => {
+  const flow = await capability<Flow>(request, "automation.flow.create", { definition: {
+    document: head("mail", "Incoming mail"), schedule: { on: { one: { with: { type: "mail.message.arrived" } } } }, do: [],
+  } });
+  await page.goto(`/#/flows/f/${flow.id}`);
+  const choose = page.getByRole("button", { name: "Choose a step" });
+  const suggested = page.getByRole("region", { name: "Suggested next steps" });
+  await choose.click();
+  await expect(suggested.locator(".fl-option-title")).toHaveText(["Summarize", "Extract", "Check if"]);
+  await expect(page.getByRole("dialog").getByRole("button", { name: /^Summarize/ })).toHaveCount(1);
+  await use(request, "automation.step", false);
+  try {
+    await page.reload();
+    await choose.click();
+    await expect(suggested.locator(".fl-option-title")).toHaveText(["Check if", "Add a record"]);
+    expect(await (await fetch(`http://127.0.0.1:${stub.port}/stub/requests`)).json()).toEqual([]);
+  } finally {
+    await use(request, "automation.step", true);
+  }
+});
+
 test("FAT-15: the picker offers the AI steps by name, and not the one whose feature an administrator turned off", async ({ page, request }) => {
   const flow = await capability<Flow>(request, "automation.flow.create", { definition: { document: head("picker", "Picker"), do: [] } });
   await page.goto(`/#/flows/f/${flow.id}`);

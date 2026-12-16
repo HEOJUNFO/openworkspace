@@ -54,8 +54,8 @@ export function Filter({ label, value, options, onChange }: {
 
 const noEvents: FlowStarter[] = [];
 
-export function CapabilityPicker({ functions, starters = noEvents, library, onChoose }: {
-  functions?: FlowFunction[]; starters?: FlowStarter[]; library?: boolean; onChoose(entry: Entry): void;
+export function CapabilityPicker({ functions, starters = noEvents, library, suggestions, onChoose }: {
+  functions?: FlowFunction[]; starters?: FlowStarter[]; library?: boolean; suggestions?: Map<string, string>; onChoose(entry: Entry): void;
 }) {
   const t = useT();
   const entries = useMemo(() => catalog(functions, starters, t), [functions, starters, t]);
@@ -83,6 +83,11 @@ export function CapabilityPicker({ functions, starters = noEvents, library, onCh
     return [...counts].sort(([, a], [, b]) => b.events + b.steps - a.events - a.steps);
   }, [entries]);
   const [expanded, setExpanded] = useState(false);
+  const promoted = useMemo(() => {
+    if (!suggestions?.size || words || app || type || view) return [];
+    const ready = new Set(entries.filter(({ choice }) => choice.kind !== "call" || choice.fn.availability.state === "ready").map(entry => entry.id));
+    return [...suggestions.keys()].filter(id => ready.has(id)).slice(0, 3);
+  }, [suggestions, entries, words, app, type, view]);
   const results = useMemo(() => {
     const matches: { entry: Entry; score: number }[] = [];
     const logic = t(types.logic);
@@ -97,18 +102,20 @@ export function CapabilityPicker({ functions, starters = noEvents, library, onCh
       if (score < 0) continue;
       let order = score;
       if (!words) {
-        if (view === "recent") order = position;
+        const suggested = promoted.indexOf(entry.id);
+        if (suggested >= 0) order = suggested - promoted.length;
+        else if (view === "recent") order = position;
         else if (entry.type === "ai" || entry.group === logic) order = 0;
         else order = entry.common ? 1 : 2;
       }
       matches.push({ entry, score: order });
     }
     return matches.sort((a, b) => a.score - b.score);
-  }, [entries, words, type, app, view, favorites.ids, recent.ids, t]);
+  }, [entries, words, type, app, view, favorites.ids, recent.ids, promoted, t]);
   const groups = new Map<string, Entry[]>();
   const flat = Boolean(words) || view === "recent";
   for (const { entry } of results.slice(0, limit)) {
-    const group = flat ? "" : entry.group;
+    const group = promoted.includes(entry.id) ? t("flows.suggest.title") : flat ? "" : entry.group;
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group)!.push(entry);
   }
@@ -142,16 +149,18 @@ export function CapabilityPicker({ functions, starters = noEvents, library, onCh
         {items.map(entry => {
           const { choice, id, label, hint } = entry;
           const fn = choice.kind === "call" ? choice.fn : undefined;
+          const reason = promoted.includes(id) ? suggestions?.get(id) : undefined;
           const line = fn ? availabilityHint(fn, t, hint) : hint;
           const Icon = choice.kind !== "call" ? icons[choice.kind] : entry.type === "ai" ? AgentEntryMark
             : entry.type === "human" ? Hand : entry.type === "wait" ? Clock3 : Bolt;
           const marked = favorites.ids.includes(id);
-          const meta = [flat && entry.app, fn && entry.group !== t(types[entry.type]) && t(types[entry.type])].filter(Boolean).join(" · ");
+          const category = t(types[entry.type]);
+          const meta = [(flat || reason) && entry.app, fn && (reason || entry.group !== category) && category].filter(Boolean).join(" · ");
           return <div className="fl-choice" key={id}>
             <button type="button" className="fl-option" title={line} disabled={!library && fn && fn.availability.state !== "ready"}
               onClick={() => { if (!library) recent.update(id); onChoose(entry); }}>
               <span className="fl-option-title"><Icon size={18}/>{label}</span>
-              <span className="fl-option-line">{line.split(". ")[0]}</span>
+              <span className="fl-option-line">{reason ?? line.split(". ")[0]}</span>
               {meta && <span className="fl-option-meta">{meta}</span>}
             </button>
             <IconButton size="sm" icon={Star} active={marked} aria-pressed={marked} label={t("flows.catalog.favorite", { name: label })} onClick={() => favorites.update(id)}/>

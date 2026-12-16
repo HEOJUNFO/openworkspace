@@ -116,6 +116,7 @@ test.describe("Flows in a workspace of one's own", () => {
       await expect(page.locator(".fl-starter")).not.toContainText("calendar.occurrence.due");
       await page.getByRole("button", { name: "选择步骤" }).click();
       const search = page.getByRole("searchbox", { name: "搜索步骤" });
+      await expect(page.getByRole("region", { name: "推荐下一步" })).toContainText("根据会议信息决定是否继续");
       await search.fill("发邮件");
       await expect(page.locator(".fl-option-title").first()).toHaveText("发送邮件");
       for (const [id, label] of [["workspace.startpage.get", "查看起始页"], ["workspace.request.list", "列出工作区请求"], ["office.doc.image.place", "在文档中插入图片"]]) {
@@ -618,6 +619,53 @@ test.describe("Flows in a workspace of one's own", () => {
       await page.getByRole("button", { name: "Start test run" }).click();
       await expect(page.locator(".fl-card.run.done").filter({ hasText: "List chat message" })).toBeVisible();
     }
+  });
+
+  test("Studio suggests useful steps without a model and keeps search and filters exact", async ({ page, request }, info) => {
+    const flow = await capability<Flow>(request, "automation.flow.create", { definition: {
+      document: head("messages", "Incoming mail"), schedule: { on: { one: { with: { type: "mail.message.arrived" } } } }, do: [],
+    } });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/#/flows/f/${flow.id}`);
+    await page.getByRole("button", { name: "Choose a step" }).click();
+    const picker = page.getByRole("dialog", { name: "Add a step" });
+    const suggested = picker.getByRole("region", { name: "Suggested next steps" });
+    await expect(suggested.locator(".fl-option-title")).toHaveText(["Check if", "Add a record"]);
+    await expect(picker.getByRole("button", { name: /^Check if/ })).toHaveCount(1);
+    await expect(suggested.locator(".fl-option:disabled")).toHaveCount(0);
+    await info.attach("suggestions-on-phone", { body: await picker.screenshot(), contentType: "image/png" });
+    await picker.getByRole("searchbox").fill("timezone");
+    await expect(suggested).toHaveCount(0);
+    await picker.getByRole("searchbox").clear();
+    await picker.getByRole("combobox", { name: "All types" }).selectOption("action");
+    await expect(suggested).toHaveCount(0);
+    await picker.getByRole("button", { name: "Clear filters" }).click();
+    await suggested.getByRole("button", { name: /^Check if/ }).click();
+    await expect(page.locator(".fl-branch-head")).toHaveCount(1);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
+  });
+
+  test("Studio only suggests list operations where the output is in scope", async ({ page, request }) => {
+    const flow = await capability<Flow>(request, "automation.flow.create", { definition: {
+      document: head("paths", "Scoped suggestions"),
+      do: [checkIf("condition", "${ true }", [
+        { lookup: { call: "calendar.timezone.list:1@default", with: {}, export: exported("lookup") } },
+      ], ["Look up", "Skip"])],
+    } });
+    await page.goto(`/#/flows/f/${flow.id}`);
+    const picker = page.getByRole("dialog", { name: "Add a step" });
+    const suggested = picker.getByRole("region", { name: "Suggested next steps" });
+    const add = (name: string) => page.getByRole("region", { name, exact: true }).getByRole("button", { name: "Add a step here" });
+    for (const slot of [add("Look up").first(), add("Skip").first(), page.getByRole("button", { name: "Add a step here" }).last()]) {
+      await slot.click();
+      await expect(picker).toBeVisible();
+      await expect(suggested).toHaveCount(0);
+      await picker.getByRole("searchbox").press("Escape");
+    }
+    await add("Look up").last().click();
+    await expect(suggested.locator(".fl-option-title")).toHaveText(["For each", "Filter a list", "Check if"]);
+    await expect(suggested.getByRole("button", { name: /^For each/ })).toContainText("lookup › zones");
+    await expect(suggested.getByRole("button", { name: /^Check if/ })).toContainText("lookup › authoritative");
   });
 
   test("the step picker restores keyboard focus and step menu edits persist through undo and redo", async ({ page, request }) => {
