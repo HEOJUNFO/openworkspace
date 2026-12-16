@@ -19,6 +19,7 @@ import { diagnostic, inputChoices, inputOption, inputText, type InputSchema } fr
 import { driveLabel, driveTarget } from "./drive-fields";
 import { CapabilityPicker } from "./CapabilityPicker";
 import { suggestedSteps } from "./suggestions";
+import { AiStepPicker } from "./AiStepPicker";
 import { taskFor, type Choice } from "./discovery";
 import { Chart, STARTER, stepName } from "./Chart";
 import { RunSummary, StepDetail, stepsByPointer } from "./Run";
@@ -494,6 +495,8 @@ function AddStep({ definition, slot, functions, starters, onClose, onChoose }: {
   onChoose(choice: Choice): void;
 }) {
   const t = useT();
+  const available = useLoaded(api.suggestionAvailability, []);
+  const [ask, setAsk] = useState(false);
   const choices = useMemo(() => [...functions.values()], [functions]);
   const suggestions = useMemo(() => suggestedSteps(definition, slot, functions, starters, t), [definition, slot, functions, starters, t]);
   return <div className="fl-add" role="dialog" aria-labelledby="fl-add-title" onKeyDown={(event) => {
@@ -501,9 +504,14 @@ function AddStep({ definition, slot, functions, starters, onClose, onChoose }: {
   }}>
     <div className="fl-add-head">
       <h2 id="fl-add-title">{t("flows.add.title")}</h2>
+      {available.value?.state === "ready" && <button type="button" className="fl-text-button" aria-pressed={ask} onClick={() => setAsk(!ask)}>
+        {t(ask ? "flows.suggest.browse" : "flows.suggest.ask")}
+      </button>}
       <button type="button" className="fl-icon-button" aria-label={t("flows.add.close")} onClick={onClose}><X size={20}/></button>
     </div>
-    <CapabilityPicker functions={choices} suggestions={suggestions} onChoose={({ choice }) => { if (choice.kind !== "event") onChoose(choice); }}/>
+    {ask ? <AiStepPicker definition={definition} slot={slot} functions={functions} starters={starters} choices={choices} onChoose={onChoose}
+      fallback={suggestions}/> : <CapabilityPicker functions={choices} suggestions={suggestions}
+      onChoose={({ choice }) => { if (choice.kind !== "event") onChoose(choice); }}/>}
   </div>;
 }
 

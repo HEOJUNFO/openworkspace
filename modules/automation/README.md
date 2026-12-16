@@ -4,7 +4,7 @@ Flows across modules, and later Workspace Script.
 
 Studio's [Capability library](../../docs/ui/flows.md#finding-a-flow-an-event-or-a-step-flw-001-flw-010-to-flw-014) at `#/flows/catalog` shares the editor's event and step picker (F1, carry out). Programs use `automation.starter.list`, `automation.function.list`, `automation.template.list`, `automation.flow.list` with `format: "document"` and `automation.flow.create`. Recent choices and favorites are local to this browser, workspace and user.
 
-Add a step suggests up to three ready choices based on the starter and the outputs in scope. Suggestions require no model. AI steps can appear when their own model use is enabled and available. Opening the picker sends no prompt, changes no input and runs no step.
+Add a step suggests up to three ready choices based on the starter and the outputs in scope. Suggestions require no model. AI steps can appear when their own model use is enabled and available. Opening the picker sends no prompt, changes no input and runs no step. When Flows from words is enabled with a structured-output model, choose **Suggest with AI** and submit a goal to rank steps for that goal. Browse steps returns to search and local suggestions.
 
 An Office range starter observes committed edits (`office.sheet.range.edited`) or changes in cell values (`office.sheet.range.changed`). Set `schedule.on.one.with.subject` to the file ID and `data.sheetId` to the stable worksheet ID. Set `document.metadata.sheetRange` to `{"address":"B2:D9"}`, a whole row or column such as `{"address":"C:C"}`, or `{"name":"<defined-name-id>"}` from `office.range.list`. A matching revision starts one run with coordinates and source IDs. The run checks worksheet access again before each step.
 

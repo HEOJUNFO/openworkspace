@@ -231,6 +231,33 @@ test("a template becomes a flow that is off, opened as its flowchart", async ({ 
   expect(flow.enabled).toBe(false);
 });
 
+test("Studio suggests a step only on request, keeps private inputs local and falls back on an unknown answer", async ({ page, request }) => {
+  const flow = await capability<Flow>(request, "automation.flow.create", { definition: {
+    document: head("local", "Private title"), schedule: { on: { one: { with: { type: "mail.message.arrived" } } } }, do: [],
+  } });
+  const goal = "Split into two paths";
+  await script([{ suggestions: [{ id: "unknown", reason: "Missing" }] }, { suggestions: [{ id: "checkIf", reason: "Choose a path." }] }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/#/flows/f/${flow.id}`);
+  await page.getByRole("button", { name: "Choose a step" }).click();
+  const picker = page.getByRole("dialog", { name: "Add a step" });
+  await picker.getByRole("button", { name: "Suggest with AI" }).click();
+  await picker.getByRole("textbox", { name: "What should the next step do?" }).fill(goal);
+  expect(await (await fetch(`http://127.0.0.1:${stub.port}/stub/requests`)).json()).toEqual([]);
+  const submitted = page.waitForRequest(item => item.url().endsWith("/automation.step.suggest"));
+  const submit = picker.getByRole("button", { name: "Suggest", exact: true });
+  await submit.click();
+  expect((await submitted).postDataJSON()).toEqual({ goal, starter: "mail.message.arrived", previous: [] });
+  await expect(picker.getByRole("status").filter({ hasText: "No AI match" })).toBeVisible();
+  await expect(picker.getByRole("region", { name: "Suggested next steps" })).toBeVisible();
+  await submit.click();
+  const result = picker.getByRole("region", { name: "AI suggestions" });
+  await expect(result).toContainText("Choose a path.");
+  await expect(result.locator(".fl-option-title")).toHaveText(["Check if"]);
+  await result.getByRole("button", { name: /^Check if/ }).click();
+  await expect(picker).toHaveCount(0);
+});
+
 test("Studio suggests available AI steps without calling a model and respects the administrator's switch", async ({ page, request }) => {
   const flow = await capability<Flow>(request, "automation.flow.create", { definition: {
     document: head("mail", "Incoming mail"), schedule: { on: { one: { with: { type: "mail.message.arrived" } } } }, do: [],

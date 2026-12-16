@@ -20,7 +20,7 @@ export const types = {
 };
 export type StepType = keyof typeof types;
 
-const controls = {
+export const controls = {
   checkIf: ["logic", "flows.step.checkIf", "flows.add.checkIfLine"],
   loop: ["logic", "flows.step.forEach", "flows.add.loopLine"],
   filter: ["data", "flows.step.filter", "flows.add.filterLine"],

@@ -633,6 +633,7 @@ test.describe("Flows in a workspace of one's own", () => {
     await expect(suggested.locator(".fl-option-title")).toHaveText(["Check if", "Add a record"]);
     await expect(picker.getByRole("button", { name: /^Check if/ })).toHaveCount(1);
     await expect(suggested.locator(".fl-option:disabled")).toHaveCount(0);
+    await expect(picker.getByRole("button", { name: "Suggest with AI" })).toHaveCount(0);
     await info.attach("suggestions-on-phone", { body: await picker.screenshot(), contentType: "image/png" });
     await picker.getByRole("searchbox").fill("timezone");
     await expect(suggested).toHaveCount(0);

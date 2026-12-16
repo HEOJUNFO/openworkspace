@@ -334,4 +334,6 @@ On 2026-12-16 the Google Workspace Studio comparison showed task-based categorie
 
 Suggested next steps is a local extension. For example, an incoming message can lead to a condition or a table record. When the workspace makes AI steps available, the same picker can offer Summarize and Extract. A list in scope suggests For each and Filter a list. A condition can use a previous decision. Each suggestion occupies one place in the results. Searching or filtering restores the usual grouping and order.
 
+**Suggest with AI** appears when Flows from words is ready. It opens a goal field with a disclosure of what the model receives. Submitting a goal requests a short list and reasons. An empty response or an unavailable model leaves the rule-based choices visible. **Browse steps** returns to the regular search and filters. A recommendation inserts nothing until the person chooses it. This optional interaction extends the comparison above.
+
 The Capability library and the extra filters are also local extensions. The comparison does not imply that Google provides them. The browser tests in `tests/flows.spec.ts` cover both locales, direct event selection, aliases, phone layout and compound filters.

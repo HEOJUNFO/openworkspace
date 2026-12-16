@@ -54,8 +54,8 @@ export function Filter({ label, value, options, onChange }: {
 
 const noEvents: FlowStarter[] = [];
 
-export function CapabilityPicker({ functions, starters = noEvents, library, suggestions, onChoose }: {
-  functions?: FlowFunction[]; starters?: FlowStarter[]; library?: boolean; suggestions?: Map<string, string>; onChoose(entry: Entry): void;
+export function CapabilityPicker({ functions, starters = noEvents, library, suggestions, mode, onChoose }: {
+  functions?: FlowFunction[]; starters?: FlowStarter[]; library?: boolean; suggestions?: Map<string, string>; mode?: "goal" | "results"; onChoose(entry: Entry): void;
 }) {
   const t = useT();
   const entries = useMemo(() => catalog(functions, starters, t), [functions, starters, t]);
@@ -115,20 +115,22 @@ export function CapabilityPicker({ functions, starters = noEvents, library, sugg
   const groups = new Map<string, Entry[]>();
   const flat = Boolean(words) || view === "recent";
   for (const { entry } of results.slice(0, limit)) {
-    const group = promoted.includes(entry.id) ? t("flows.suggest.title") : flat ? "" : entry.group;
+    const group = promoted.includes(entry.id) ? t(mode === "results" ? "flows.suggest.results" : "flows.suggest.title") : flat ? "" : entry.group;
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group)!.push(entry);
   }
   const search = library ? "flows.catalog.search" : functions ? "flows.add.search" : "flows.catalog.searchEvents";
   return <>
-    <SearchField label={t(search)} value={query} onChange={value => { setQuery(value); setLimit(pageSize); }} focus={!library}/>
-    <div className="fl-filters fl-catalog-filters">
-      <Filter label={t("flows.catalog.apps")} value={app} options={apps.map(([name]) => [name, name])} onChange={value => { setApp(value); setLimit(pageSize); }}/>
-      {functions && <Filter label={t("flows.catalog.types")} value={type} options={Object.entries(types)
-        .filter(([key]) => library || key !== "event").map(([key, label]) => [key, t(label)])} onChange={value => { setType(value); setLimit(pageSize); }}/>}
-      <Filter label={t("flows.catalog.all")} value={view} options={[["common", t("flows.catalog.common")], ["recent", t("flows.catalog.recent")], ["favorites", t("flows.catalog.favorites")]]}
-        onChange={value => { setView(value); setLimit(pageSize); }}/>
-    </div>
+    {!mode && <>
+      <SearchField label={t(search)} value={query} onChange={value => { setQuery(value); setLimit(pageSize); }} focus={!library}/>
+      <div className="fl-filters fl-catalog-filters">
+        <Filter label={t("flows.catalog.apps")} value={app} options={apps.map(([name]) => [name, name])} onChange={value => { setApp(value); setLimit(pageSize); }}/>
+        {functions && <Filter label={t("flows.catalog.types")} value={type} options={Object.entries(types)
+          .filter(([key]) => library || key !== "event").map(([key, label]) => [key, t(label)])} onChange={value => { setType(value); setLimit(pageSize); }}/>}
+        <Filter label={t("flows.catalog.all")} value={view} options={[["common", t("flows.catalog.common")], ["recent", t("flows.catalog.recent")], ["favorites", t("flows.catalog.favorites")]]}
+          onChange={value => { setView(value); setLimit(pageSize); }}/>
+      </div>
+    </>}
     {library && !words && !app && !type && !view && <section className="fl-catalog-apps" aria-label={t("flows.catalog.apps")}>
       {apps.slice(0, expanded ? apps.length : 6).map(([name, { product, events, steps }]) =>
         <button key={name} type="button" className="fl-app-choice" onClick={() => { setApp(name); setLimit(pageSize); }}>
@@ -143,7 +145,7 @@ export function CapabilityPicker({ functions, starters = noEvents, library, sugg
       <span role="status">{results.length ? t("flows.catalog.results", { count: results.length }) : t(search === "flows.add.search" ? "flows.add.noMatches" : "flows.catalog.empty")}</span>
       {(app || type || view || query) && <button type="button" className="fl-text-button" onClick={reset}>{t("flows.activity.clearFilters")}</button>}
     </div>
-    <div className="fl-add-list" key={JSON.stringify([app, type, words, view])}>
+    <div className="fl-add-list" key={JSON.stringify([app, type, words, view, mode])}>
       {[...groups].map(([group, items]) => <section key={group} aria-label={group || undefined}>
         {group && <h3>{group}</h3>}
         {items.map(entry => {

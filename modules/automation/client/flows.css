@@ -252,6 +252,8 @@
 /* Adding a step */
 .fl-add { width: min(560px, calc(100vw - 32px)); max-height: min(720px, calc(100dvh - 64px)); display: flex; flex-direction: column; }
 .fl-add-head { display: flex; align-items: center; justify-content: space-between; }
+.fl-add-head .fl-text-button { margin-inline-start: auto; }
+.fl-suggest-form .fl-add-search { margin-bottom: 4px; }
 .fl-add-head h2 { margin: 0; font: var(--ow-font-weight-regular) var(--ow-font-size-22)/var(--ow-font-line-28) var(--ow-font-family-display); }
 .fl-add-search { display: flex; align-items: center; gap: 8px; margin: 12px 0; padding: 0 12px; border-radius: var(--ow-radius-pill); background: var(--ow-color-surface-tonal); }
 .fl-add-search input { flex: 1; height: var(--ow-control-height-40); border: 0; background: transparent; font-size: var(--ow-font-size-14); }

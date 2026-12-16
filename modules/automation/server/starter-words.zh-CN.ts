@@ -7,6 +7,9 @@ export const draftActionNames = {
 
 /** Vocabulary for matching a description against the English capability and event catalog. */
 export const draftKeywords: Record<string, string> = {
+  过目: "approval decision", 同意: "approval decision", 字段: "extract fields", 正文: "body thread", 聊天空间: "chat message send",
+  新建: "created", 云端硬盘: "file", 电子表格: "spreadsheet", 工作日: "weekdays", 参会人: "calendar event attendees",
+  日历事件: "calendar event", 列出: "list", 会议开始: "calendar occurrence due", 会议结束: "calendar occurrence due",
   审批: "decision ask", 审核: "decision ask", 批准: "decision ask", 提问: "ai ask", 润色: "ai write", 总结: "ai summarize", 摘要: "ai summarize",
   提取: "ai extract", 分类: "ai classify", 判断: "ai decide", 翻译: "translate", 技能: "skills", 邮件: "mail message", 邮箱: "mail",
   发送: "send", 收到: "received", 回复: "reply", 附件: "attachment", 通知: "notify", 消息: "message", 群聊: "chat", 聊天: "chat",
@@ -28,3 +31,13 @@ export const chineseStarterWords: typeof englishStarterWords = {
   brief: "简报：",
   spreadsheet: "新建了一个电子表格：",
 };
+
+/** Only the trigger clause is evidence for an automatic start. */
+export const automaticStart = /^(?:请|帮我|自动|在|当|每当|每次|一旦)*(?:收到|接收|有新).{0,12}(?:邮件|来信)|^(?:请|帮我)?(?:每当|当|每次|一旦)[^，。]{0,12}(?:新建|创建)/u;
+export const meetingStart = /^(?:请|帮我|在|每当|当|每次)*[^，。]{0,18}会议(?:开始|结束)(?:前|后)/u;
+export const manualStart = /^(?:请|帮我|由我|我|当我|在)?手动/u;
+export const recurringStart = /^(?:请|帮我|在|于)*(?:每个?工作日|每天|每日|每周|每月|每隔)/u;
+
+export const deferredChat = /(?:聊天空间|群聊|会话|收件人|接收人|发送目标|空间)[^，。]{0,12}(?:稍后|之后|后续|待选|待填|留空)|(?:稍后|之后|后续)[^，。]{0,6}(?:选择|指定)(?:聊天空间|群聊|会话|收件人)/u;
+export const numericCondition = /(?:大于|小于|超过|低于|不少于|不超过)\s*\d/u;
+export const requiredInput = /(?:输入|填写)(?:一个)?必填(?:的)?(?:文本|数字|字段|参数)/u;

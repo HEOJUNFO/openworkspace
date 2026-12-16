@@ -236,3 +236,62 @@ test("localized starter inputs keep editable variable chips in the flow editor",
     assert.deepEqual(piecesOf(input("new-file").text), [alert, { variable: "workflow", path: ["input", 0, "data", "name"] }]);
   }
 });
+
+test("next steps use only visible catalog context and accept distinct ready candidates", async () => {
+  const choice = { id: "chat.message.send", reason: "Notify the space." };
+  const { suggest, asked, verified } = drafts([
+    { suggestions: [choice, choice, { id: "automation.approvals.step", reason: "Reserved" }] },
+    { suggestions: [{ id: "secret.vault.read", reason: "Blocked" }, { id: "automation.ai.research", reason: "Disabled" }] },
+    { suggestions: [{ id: "checkIf", reason: " " }] }, { invalid: true },
+  ], { entries: [...entries, entry("automation.approvals.step"), entry("demo.erase", { effect: "destructive" }),
+    entry("demo.access.remove", { acts: [{ act: "manage_access", resource: "demo.item" }] })] });
+  const input = { goal: "Notify a chat space", starter: "secret.vault.opened", previous: ["sheets.row.add", "secret.vault.read", "unknown"] };
+  assert.deepEqual(await suggest(input, ada), { suggestions: [choice] });
+  assert.equal(asked[0].use, aiUses.draft);
+  assert.equal(asked[0].tools, undefined);
+  const prompt = String(asked[0].messages[1].content);
+  assert.doesNotMatch(prompt, /secret\.vault|approvals\.step|demo\.erase|demo\.access|ai\.research|unknown/);
+  assert.deepEqual(JSON.parse(prompt).previous, [{ id: "sheets.row.add", outputs: ["id"] }]);
+  for (let index = 0; index < 3; index++) assert.deepEqual(await suggest(input, ada), { suggestions: [] });
+  assert.deepEqual(verified, []);
+  const disabled = drafts([], { allowed: false });
+  await assert.rejects(disabled.suggest(input, ada), { code: "forbidden" });
+  assert.deepEqual(disabled.asked, []);
+});
+
+test("a manual review keeps the incoming event and never fills a deferred chat destination on a branch", async () => {
+  const plan = structuredClone(invoices);
+  const branch = plan.steps[2];
+  assert.ok(branch.kind === "checkIf");
+  const tell = branch.yes.steps[0];
+  assert.ok(tell.kind === "step");
+  tell.input = { conversation: "${ $workflow.input[0].data.id }", text: "Invoice: ${ $workflow.input[0].data.id }" };
+  const { draft, asked } = drafts([{ ...plan, starter: { kind: "manual" } }, plan]);
+  const { definition } = await draft("When an email arrives, request manual approval and notify a space chosen later", ada);
+  assert.equal(asked.length, 2);
+  assert.equal(definition.schedule?.on?.one?.with?.type, "mail.message.received");
+  const call = [...walk(readFlow(definition))].find(step => step.name === "tell");
+  assert.ok(call?.kind === "call" && "with" in call.task);
+  assert.deepEqual(call.task.with, { text: '${ "Invoice: \\($workflow.input[0].data.id)" }' });
+});
+
+test("numeric manual values become text when used directly as an approval message", async () => {
+  const { draft } = drafts([{ name: "Cost", starter: { kind: "manual", values: [{ name: "amount", type: "number" }] }, steps: [
+    { kind: "step", name: "review", function: "automation.decision.ask", input: { message: "${ $workflow.input.amount }" } },
+  ] }], { entries: [entry("automation.decision.ask")] });
+  const { definition } = await draft("手动输入金额并让我审批", ada);
+  const review = definition.do[0].review;
+  assert.ok("with" in review);
+  assert.deepEqual(review.with, { message: "${ $workflow.input.amount | tostring }" });
+});
+
+test("a single required manual input remains a live value in the Ask prompt and material", async () => {
+  const { draft } = drafts([{ name: "Questions", starter: { kind: "manual", values: [{ name: "topic", type: "string" }] }, steps: [
+    { kind: "step", name: "prepare", function: aiSteps.ask.id, input: { prompt: "Ask about ${ $workflow.input.topic }.", material: "${ $workflow.input.topic }" } },
+  ] }], { entries: [entry(aiSteps.ask.id)] });
+  const { definition } = await draft("Start manually, ask about a required text input topic", ada);
+  assert.deepEqual(definition.input?.schema?.document?.required, ["topic"]);
+  const prepare = definition.do[0].prepare;
+  assert.ok("with" in prepare);
+  assert.deepEqual(prepare.with, { prompt: '${ "Ask about \\($workflow.input.topic)." }', material: "${ $workflow.input.topic }" });
+});

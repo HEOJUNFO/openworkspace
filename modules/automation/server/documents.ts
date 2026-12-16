@@ -1,3 +1,4 @@
+import { offeredFunction, offeredStarter } from "./flow-catalog.ts";
 import { onCalendarOffset } from "@open-workspace/automation-contracts/calendar";
 import type { TaskOwners } from "./task-owners.ts";
 import { sheetWatch } from "@open-workspace/automation-contracts/sheet-ranges";
@@ -8,7 +9,6 @@ import { DATA_NODE_READ_STEP, DATA_NODE_WRITE_STEP, DATA_SYNC_STEP } from "@open
 import { findFlowNodeUpgrades, inspectSyncNowFlow } from "./data-sync.ts";
 import { isReportDelivery } from "./draft.ts";
 import { startsOnGoal, type AddressedGoals } from "./addressed-goals.ts";
-import { chatPlatformEvents } from "@open-workspace/core/chat-platform-installations";
 import { needsPersonalActivation } from "@open-workspace/automation-contracts/chat";
 import { inputValidators, workflowSchemaError } from "./schema.ts";
 import { randomUUID } from "node:crypto";
@@ -17,7 +17,6 @@ import {
   checkFlowRun, flowDslVersion, flowEvents, flowFunctionName, flowOperations, type AdminFlow, type FlowDocument, type FlowExportView, type FlowFinding, type FlowFunction,
   type FlowCallFilter, type FlowImportResult, type FlowRevisionEntry, type FlowRunStep, type FlowRunSummary, type FlowRunView, type FlowView,
 } from "@open-workspace/automation-contracts";
-import { TABLE_RECORD_ADDED } from "@open-workspace/automation-contracts/tables";
 import { startsOnIncomingWebhook } from "@open-workspace/automation-contracts/incoming-webhooks";
 import { readFlow, requiresOrganizationReview, stepCount, walk } from "@open-workspace/automation-contracts/tree";
 import { isExpression } from "@open-workspace/automation-contracts/expression";
@@ -478,7 +477,7 @@ export function documentCapabilities(options: DocumentOptions) {
   async function functions(context: ExecutionContext): Promise<FlowFunction[]> {
     const blocked = new Set(await settings.blocked(context.workspace));
     return (await registry.catalog({ ...context, channel: "automation" }))
-      .filter((entry) => entry.channels.includes("automation") && !blocked.has(entry.module) && entry.id !== "automation.approvals.step")
+      .filter((entry) => offeredFunction(entry, blocked))
       .map((entry) => ({
         name: flowFunctionName(entry), id: entry.id, version: entry.version, description: entry.description, input: entry.input, output: entry.output as Record<string, unknown>,
         effect: entry.effect, ...(entry.preview ? { preview: true as const } : {}), availability: entry.availability,
@@ -859,7 +858,7 @@ export function flowCapabilities(flows: DocumentFlows, options: Pick<DocumentOpt
     }, async (_input, context) => {
       const blocked = new Set(await options.settings.blocked(context.workspace));
       // Automation's own events are of flows, not starters, apart from a record added to a table (F4).
-      return options.events.definitions().filter((event) => event.type !== chatPlatformEvents.mention.type && !event.type.startsWith("workspace.") && (!event.type.startsWith("automation.") || event.type === TABLE_RECORD_ADDED) && !blocked.has(event.type.split(".")[0]))
+      return options.events.definitions().filter((event) => offeredStarter(event.type, blocked))
         .map((event) => ({ type: event.type, module: event.type.split(".")[0], description: event.description, ...(event.resource ? { resource: event.resource } : {}), data: event.data }));
     }),
     capability<{ id: string; revision?: number; format?: "yaml" | "json" }>({

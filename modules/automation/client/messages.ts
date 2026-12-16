@@ -3,6 +3,14 @@ import events from "./events/messages.ts";
 
 export default {
   ...events,
+  "flows.suggest.ask": "Suggest with AI",
+  "flows.suggest.browse": "Browse steps",
+  "flows.suggest.goal": "What should the next step do?",
+  "flows.suggest.send": "Suggest",
+  "flows.suggest.pending": "Finding a step…",
+  "flows.suggest.results": "AI suggestions",
+  "flows.suggest.notice": "The model receives your goal, starter and step identifiers, and catalog descriptions. It does not receive your step inputs or run data.",
+  "flows.suggest.fallback": "No AI match is available. You can still choose a step below.",
   "flows.suggest.title": "Suggested next steps",
   "flows.suggest.loop": "Repeat steps for each item in {source}.",
   "flows.suggest.filter": "Keep matching items from {source}.",
