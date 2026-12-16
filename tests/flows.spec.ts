@@ -106,12 +106,18 @@ test.describe("Flows in a workspace of one's own", () => {
       await page.goto(`/#/flows/f/${flow.id}`);
       await page.locator('[data-pointer="starter"]').click();
       const starts = page.getByRole("combobox", { name: "触发方式" });
-      await expect(starts.locator('option[value="copilot.skill.created"]')).toHaveText("技能已创建");
-      await starts.selectOption("calendar.occurrence.due");
+      await starts.selectOption({ label: "应用事件" });
+      const events = page.getByRole("dialog", { name: "应用事件" });
+      await events.getByRole("searchbox").fill("copilot.skill.created");
+      await expect(events.locator(".fl-option")).toContainText("技能已创建");
+      await events.getByRole("searchbox").fill("calendar.occurrence.due");
+      await events.getByRole("button", { name: /^会议到达设定的触发时间/ }).click();
       await expect(starts.locator("option:checked")).toHaveText("会议到达设定的触发时间");
       await expect(page.locator(".fl-starter")).not.toContainText("calendar.occurrence.due");
       await page.getByRole("button", { name: "选择步骤" }).click();
       const search = page.getByRole("searchbox", { name: "搜索步骤" });
+      await search.fill("发邮件");
+      await expect(page.locator(".fl-option-title").first()).toHaveText("发送邮件");
       for (const [id, label] of [["workspace.startpage.get", "查看起始页"], ["workspace.request.list", "列出工作区请求"], ["office.doc.image.place", "在文档中插入图片"]]) {
         await search.fill(id);
         const option = page.locator(".fl-option").filter({ hasText: label });
@@ -273,6 +279,81 @@ test.describe("Flows in a workspace of one's own", () => {
     await expect(page.locator(`a[href="#/flows/r/${run.run}"]`)).toHaveText("Refresh fixture");
     await flowFilter.selectOption(flow.id);
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
+  });
+
+  test("Studio finds a meeting template by either topic and narrows approval templates", async ({ page }) => {
+    await page.goto("/#/flows");
+    const categories = page.getByRole("group", { name: "Template categories" });
+    const search = page.getByRole("searchbox", { name: "Search templates" });
+    await search.fill("follow-up email");
+    for (const name of ["Meetings", "Email follow-up"]) {
+      await categories.getByRole("button", { name }).click();
+      await expect(page.locator(".fl-template h3")).toHaveText(["Review a follow-up email from my meeting"]);
+    }
+    await categories.getByRole("button", { name: "Approval workflows" }).click();
+    await expect(page.locator(".fl-template")).toHaveCount(0);
+    await search.fill("expense claim");
+    await expect(page.locator(".fl-template h3")).toHaveText([/expense claim/i]);
+  });
+
+  test("Studio browses app events, opens a draft and reuses a favorite step on a phone", async ({ page, request }) => {
+    await page.goto("/#/flows");
+    await page.getByRole("link", { name: "Capability library" }).click();
+    const main = page.getByRole("main");
+    await expect(main.locator(".fl-option").first()).toBeVisible();
+    expect(await main.locator(".fl-option").count()).toBeLessThan(100);
+    await main.getByRole("combobox", { name: "All types" }).selectOption("event");
+    await main.getByRole("combobox", { name: "All apps" }).selectOption({ label: "Calendar" });
+    await main.getByRole("searchbox").fill("calendar.occurrence.due");
+    await main.locator(".fl-option").click();
+    await page.getByRole("button", { name: "Create a flow with this" }).click();
+    await expect(page).toHaveURL(/#\/flows\/f\//);
+    const [flow] = await capability<Flow[]>(request, "automation.flow.list", { format: "document" });
+    expect(flow.enabled).toBe(false);
+    expect(flow.definition.schedule).toMatchObject({ on: { one: { with: { type: "calendar.occurrence.due" } } } });
+    await page.locator('[data-pointer="starter"]').click();
+    await page.getByRole("button", { name: "Change event" }).click();
+    await page.getByRole("searchbox", { name: "Search events" }).press("Escape");
+    await expect(page.locator("#fl-starter")).toHaveValue("calendar.occurrence.due");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Choose a step" }).click();
+    const picker = page.getByRole("dialog", { name: "Add a step" });
+    await picker.getByRole("combobox", { name: "All types" }).selectOption("query");
+    await picker.getByRole("searchbox").fill("calendar.timezone.list");
+    await picker.getByRole("button", { name: /^Favorite / }).click();
+    await picker.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Choose a step" }).click();
+    await picker.getByRole("combobox", { name: "All items" }).selectOption("favorites");
+    await expect(picker.locator(".fl-option")).toHaveCount(1);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
+    await picker.locator(".fl-option").click();
+    await expect.poll(async () => (await capability<Flow>(request, "automation.flow.get", { id: flow.id })).definition.do.length).toBe(1);
+    await page.goto("/#/flows/catalog");
+    await main.getByRole("combobox", { name: "All items" }).selectOption("recent");
+    await main.locator(".fl-option").first().click();
+    await expect(page.getByRole("dialog").getByRole("link")).toHaveAttribute("href", `#/flows/f/${flow.id}`);
+  });
+
+  test("Studio combines starter, app, status and nested step filters without matching unrelated flows", async ({ page, request }) => {
+    await capability(request, "automation.flow.create", { definition: {
+      document: head("nested", "Nested lookup"),
+      do: [checkIf("condition", "${ true }", [{ zones: { call: "calendar.timezone.list:1@default", with: {} } }])],
+    } });
+    await capability(request, "automation.flow.create", { definition: { document: head("other", "Other"), do: [] } });
+    await page.goto("/#/flows/mine");
+    await page.getByRole("combobox", { name: "All starters" }).selectOption("manual");
+    await page.getByRole("combobox", { name: "All apps" }).selectOption({ label: "Calendar" });
+    await page.getByRole("combobox", { name: "All step types" }).selectOption("query");
+    await page.getByRole("combobox", { name: "Filter by" }).selectOption("draft");
+    await page.getByRole("searchbox").fill("nested timezone");
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await page.getByRole("button", { name: "Favorite Nested lookup" }).click();
+    await page.getByRole("combobox", { name: "All step types" }).selectOption("action");
+    await expect(page.locator("tbody tr")).toHaveCount(0);
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page.locator("tbody tr")).toHaveCount(2);
+    await page.getByRole("combobox", { name: "All flows" }).selectOption("favorites");
+    await expect(page.locator("tbody tr")).toHaveCount(1);
   });
 
   test("Studio filters drafts separately from enabled and turned-off flows", async ({ page, request }) => {

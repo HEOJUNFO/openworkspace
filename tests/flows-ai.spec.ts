@@ -123,7 +123,7 @@ test("Studio keeps the same rail across Flows, Skills, Approvals, Connections an
   await page.goto("/#/flows/mine");
   const rail = page.getByRole("navigation", { name: "Studio", exact: true });
   const link = (name: string) => rail.getByRole("link", { name, exact: true });
-  await expect(rail.getByRole("link")).toHaveText(["Discover", "Flows", "Skills", "Awaiting me", "Connections"]);
+  await expect(rail.getByRole("link")).toHaveText(["Discover", "Flows", "Capability library", "Skills", "Awaiting me", "Connections"]);
   await page.getByRole("navigation", { name: "Flows" }).getByRole("link", { name: "Activity" }).click();
   await expect(link("Flows")).toHaveAttribute("aria-current", "page");
   await link("Skills").click();

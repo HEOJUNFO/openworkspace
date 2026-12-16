@@ -319,3 +319,17 @@ Connections is a fifth Studio destination for the carry out stage. It extends th
 My connections supports personal account sign-in, testing, credential replacement and removal. Shared with me shows organization accounts, approved service definitions and granted nodes. Available connectors lists offered services. Data nodes shows the public names, versions and parameter labels. Administrators publish and grant nodes from Admin › Connections › Data connections & nodes. A grant exposes the named operation without its SQL, host or credentials.
 
 In a step, adding an available connection selects it in the same editor. OAuth sign-in opens a separate provider window. Test connection checks the selected endpoint or MCP catalog. Check access verifies permissions without sending a business operation. Run a test read executes a published read with concrete input. Writes retain their confirmation and approval requirements. Ad-hoc SQL offers personal databases and the published names of shared databases with explicit query access. The test issues a single probe, leaving the author’s query untouched. Changing the sync destination clears the previous sheet, cell and table.
+
+## Finding a flow, an event or a step (FLW-001, FLW-010 to FLW-014)
+
+On 2026-12-16 the Google Workspace Studio comparison showed task-based categories on Discover, status on Flows, and a Starter followed by Actions. Its Add step panel grouped 65 choices under AI actions, Tools, products and connectors. Counts depend on the account. The Open Workspace test workspace had 626 events and 1,098 step choices. The panel keeps the measured 576px desktop width, 24px inset and two columns of tiles at least 72px tall. Search and filters use 40px controls. On a phone the tiles stack and the filters wrap.
+
+| Surface | Previous behavior | Open Workspace extension |
+| --- | --- | --- |
+| Discover | One category per template | One card in All, searchable under each relevant topic. Approval starters still open Approvals. |
+| Starter | Four starting modes and every event in a single select | App event opens a searchable picker. Cancel preserves the selected starter and its filters. |
+| Add a step | Full list grouped by module | Search across all entries, narrow by app and type, show 36 results at a time. Common, recent and favorite choices use the same catalog. |
+| Flows | Status | Combine status, starter, app, step type, personal views and text. The search includes calls in nested branches. |
+| Capability library | No separate page | Browse app counts and inspect schemas, scopes, template examples and visible flows. Creating a draft neither enables nor runs it. |
+
+The last page and the extra filters are local extensions. The comparison does not imply that Google provides them. The browser tests in `tests/flows.spec.ts` cover both locales, direct event selection, aliases, phone layout and compound filters.

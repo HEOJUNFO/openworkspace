@@ -250,6 +250,8 @@ Built with WA4 ([decision 0033](../../docs/decisions/0033-flows-and-the-agent.md
 
 ## Interface
 
+A shared client catalog joins the available starter and function lists with the editor's built-in controls. Types, aliases and topics are display metadata. Saved flows keep the published event types and versioned calls. Only a selected item becomes a draft or changes a step. Search ranks exact labels, aliases and identifiers ahead of partial names and descriptions. Flows uses the same tree walk as the editor and fetches effect metadata only for filters that need it. A filter describes the displayed definition, which may have edits since activation.
+
 For FLW-012, the editor matches a Drive field by capability and parameter. The shared picker and same-origin link lookup use the current member's Drive access. A choice stores the existing capability input, preserving expressions and versioned attachments. Choosing a different workbook clears dependent worksheet and range selections. The editor reads metadata through `office.range.list` only for fixed workbooks. A range action keeps stable identifiers, while an address field gets A1 text. Execution still checks the runner's permissions.
 
 Studio (FLW-001) keeps Discover, Flows, Skills, Approvals and Connections under the same product bar and navigation rail. The automation client owns the host and the Flows library, including Activity and Traces. Copilot and Approvals supply lazy pages through their app manifests. Each page gets the host route and a base path for its own links, retaining its module's permissions and data. Existing flow URLs and standalone app routes still work.
