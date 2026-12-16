@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FlowDocument } from "@open-workspace/automation-contracts";
 import { aiSteps, aiUses, type FlowPlan } from "@open-workspace/automation-contracts/ai";
-import { piecesOf } from "@open-workspace/automation-contracts/expression";
+import { calendarOffsetOf } from "@open-workspace/automation-contracts/calendar";
+import { calendarOccurrenceDue } from "@open-workspace/core/calendar-occurrence";
+import { piecesOf, resolve } from "@open-workspace/automation-contracts/expression";
 import { readFlow, walk } from "@open-workspace/automation-contracts/tree";
 import type { CatalogEntry } from "@open-workspace/core/capability";
 import type { ExecutionContext } from "@open-workspace/core/context";
@@ -82,16 +84,23 @@ test("a manual plan asks for its values, a schedule keeps its zone, and two step
   assert.deepEqual([timed.schedule, timed.document.metadata], [{ cron: "0 9 * * 1" }, { schedule: { timeZone: "Europe/Berlin" } }]);
 });
 
-function drafts(answers: unknown[], more: { allowed?: boolean; blocked?: string[]; entries?: CatalogEntry[] } = {}) {
+function drafts(answers: unknown[], more: { allowed?: boolean; blocked?: string[]; entries?: CatalogEntry[]; events?: EventDefinition[]; calendars?: object[] } = {}) {
   const asked: GenerateInput[] = [];
   const verified: FlowDocument[] = [];
   const models = {
     async generate(input: GenerateInput) { asked.push(input); return { text: "", output: answers.shift(), toolCalls: [], finish: "stop" as const, usage: {} }; },
     available: async () => ({ state: "ready" as const }),
   } as unknown as ModelService;
-  const registry = { catalog: async (context: ExecutionContext) => { assert.equal(context.channel, "automation"); return more.entries ?? entries; } } as unknown as CapabilityRegistry;
+  const registry = {
+    catalog: async (context: ExecutionContext) => { assert.equal(context.channel, "automation"); return more.entries ?? entries; },
+    execute: async (id: string, _input: object, context: ExecutionContext) => {
+      assert.equal(context.actor.id, ada.actor.id);
+      assert.equal(id, "calendar.calendar.list");
+      return more.calendars ?? [];
+    },
+  } as unknown as CapabilityRegistry;
   const made = startDrafts({
-    models, registry, events: () => events, blocked: async () => more.blocked ?? ["secret"], allowed: async () => more.allowed ?? true, limits: async () => ({ steps: 500 }),
+    models, registry, events: () => more.events ?? events, blocked: async () => more.blocked ?? ["secret"], allowed: async () => more.allowed ?? true, limits: async () => ({ steps: 500 }),
     verify: async (_context, definition) => { verified.push(definition); return { findings: [{ severity: "error", code: "input_missing", message: "Add row needs table.", fix: "Fill in table.", pointer: "/do/1/addRow/with/table" }] }; },
   });
   return { ...made, asked, verified };
@@ -294,4 +303,59 @@ test("a required manual input stays in Ask material without becoming an instruct
   const prepare = definition.do[0].prepare;
   assert.ok("with" in prepare);
   assert.deepEqual(prepare.with, { prompt: "Ask about the supplied material.", material: "${ $workflow.input.topic }" });
+});
+
+test("a scheduled calendar lookup uses live bounds and keeps explicit time zones and date ranges", async () => {
+  const ask = async (description: string, timeZone: string) => {
+    const { draft } = drafts([{ name: "Agenda", starter: { kind: "schedule", cron: "0 9 * * *", timeZone }, steps: [
+      { kind: "step", name: "events", function: "calendar.event.list", input: { from: "a", to: "b" } },
+    ] }], { entries: [entry("calendar.event.list")] });
+    const { definition } = await draft(description, ada);
+    const list = definition.do[0].events;
+    assert.ok("with" in list);
+    return [definition.document.metadata?.schedule, list.with];
+  };
+  assert.deepEqual(await ask("每天上午九点列出今天的日程", "UTC"), [undefined,
+    { from: "${ $workflow.input.schedule.today.start }", to: "${ $workflow.input.schedule.today.end }" }]);
+  assert.deepEqual(await ask("Daily at nine UTC list tomorrow's events", "UTC"), [{ timeZone: "UTC" },
+    { from: "${ $workflow.input.schedule.tomorrow.start }", to: "${ $workflow.input.schedule.tomorrow.end }" }]);
+  assert.deepEqual(await ask("Daily at nine list events from yesterday to tomorrow", "UTC"), [undefined, { from: "a", to: "b" }]);
+});
+
+test("meeting drafts resolve the caller's readable primary calendar and preserve the signed deadline", async () => {
+  const shared = { id: "other", name: "primary", primary: true, owner: { id: "other" }, access: "read" };
+  const own = { ...shared, id: "own", owner: ada.actor };
+  const propose = async (description: string, calendars: object[]) => {
+    const { draft } = drafts([{ name: "Meeting", starter: { kind: "event", event: calendarOccurrenceDue.type, calendarOffset: { calendar: "primary" } },
+      steps: [{ kind: "step", name: "details", function: "calendar.event.get" }] }],
+    { events: [calendarOccurrenceDue], entries: [entry("calendar.event.get")], calendars });
+    return (await draft(description, ada)).definition;
+  };
+  const before = await propose("在主日历每场会议开始前15分钟，读取日程", [shared, own]);
+  assert.deepEqual(calendarOffsetOf(before), { calendar: "own", anchor: "start", minutes: -15 });
+  assert.equal(before.schedule?.on?.one?.with.subject, undefined);
+  const after = await propose("2 hours after every meeting ends on my primary calendar, read the event", [own]);
+  assert.deepEqual(calendarOffsetOf(after), { calendar: "own", anchor: "end", minutes: 120 });
+  const unavailable = await propose("在主日历每场会议开始前15分钟，读取日程", [shared, { ...own, access: "freeBusy" }]);
+  assert.equal(calendarOffsetOf(unavailable), undefined);
+});
+
+test("a nested approval reads the incoming message's own subject unless the thread was requested", async () => {
+  const propose = async (subject: string) => {
+    const { draft } = drafts([{ name: "Approve", starter: { kind: "event", event: "mail.message.arrived" }, steps: [
+      { kind: "forEach", in: "${ $workflow.input[0].data.messages }", steps: [
+        { kind: "step", name: "thread", function: "mail.thread.get", input: { message: "${ $item }" } },
+        { kind: "checkIf", when: "${ true }", yes: { steps: [
+          { kind: "step", name: "review", function: "automation.decision.ask", input: { message: "${ $context.thread.subject }" } },
+        ] }, otherwise: { steps: [] } },
+      ] },
+    ] }], { events: [{ ...events[0], type: "mail.message.arrived" }], entries: [entry("mail.thread.get"), entry("automation.decision.ask")] });
+    const { definition } = await draft("When mail arrives, approve its " + subject, ada);
+    const review = [...walk(readFlow(definition))].find(step => step.name === "review");
+    assert.ok(review?.kind === "call" && "with" in review.task);
+    const thread = { subject: "Old", messages: [{ id: "a", subject: "Old" }, { id: "b", subject: "New" }] };
+    return resolve(review.task.with, { input: null, variables: { item: "b", context: { thread } } });
+  };
+  assert.deepEqual(await propose("subject"), { message: "New" });
+  assert.deepEqual(await propose("thread subject"), { message: "Old" });
 });

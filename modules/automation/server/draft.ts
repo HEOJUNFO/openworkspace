@@ -16,6 +16,7 @@ import { isSheetRangeEvent, withSheetWatch } from "@open-workspace/automation-co
 import { withCalendarOffset } from "@open-workspace/automation-contracts/calendar";
 import { chatFlowSend } from "@open-workspace/core/recipient";
 import { calendarOccurrenceDue } from "@open-workspace/core/calendar-occurrence";
+import { bindDraft, calendarDay, dayInputs, meetingRequest } from "./draft-bindings.ts";
 import { resolveDraftScope } from "./draft-scope.ts";
 import { exportAs, uniqueName } from "@open-workspace/automation-contracts/tree";
 import { selectCapabilityActs, type Availability, type CapabilityDefinition, type CatalogEntry } from "@open-workspace/core/capability";
@@ -268,9 +269,11 @@ function keepNamedAsk(plan: FlowPlan) {
 }
 
 /** Apply explicit user constraints to the whole plan, including nested branches. */
-function prepareSteps(plan: FlowPlan, deferDestination: boolean) {
+function prepareSteps(plan: FlowPlan, deferDestination: boolean, description: string) {
   const values = plan.starter.kind === "manual" ? plan.starter.values ?? [] : [];
-  for (const step of walkPlan(plan.steps)) {
+  const steps = walkPlan(plan.steps);
+  bindDraft(plan, description, steps);
+  for (const step of steps) {
     if (step.kind !== "step" || !step.input) continue;
     const id = step.function.split(":")[0];
     if (deferDestination && id === "chat.message.send") delete step.input.conversation;
@@ -382,8 +385,10 @@ export function startDrafts(options: DraftOptions) {
     const { entries, events, catalog } = await catalogFor(context);
     const lead = description.trim();
     const manual = manualStart.test(lead) || /^(?:please )?(?:(?:run|start|trigger)(?: (?:this|the) flow)? )?manual(?:ly)?\b/i.test(lead);
-    const recurring = recurringStart.test(lead) || /^(every (weekday|day|week|month)|daily|weekly)\b/i.test(lead);
-    const meeting = meetingStart.test(lead) || /^(?:please )?(?:\d+ (?:minutes?|hours?|days?) )?(?:before|after)\b.{0,32}\b(?:meetings?|events?)\b/i.test(lead);
+    const recurring = recurringStart.test(lead) || /^(every (weekday|day|week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|daily|weekly)\b/i.test(lead);
+    const request = meetingRequest(lead);
+    const day = recurring ? calendarDay(lead) : undefined;
+    const meeting = Boolean(request.offset) || meetingStart.test(lead) || /^(?:please )?(?:\d+ (?:minutes?|hours?|days?) )?(?:before|after)\b.{0,32}\b(?:meetings?|events?)\b/i.test(lead);
     const automatic = automaticStart.test(lead) || /^(when|whenever|each time)\b.{0,64}\b(arrives?|received|created|updated|edited|changes?)\b/i.test(lead);
     const expected = manual ? "manual" : recurring ? "schedule" : meeting || automatic ? "event" : undefined;
     // Some providers always choose the first branch of anyOf. Narrow only for explicit triggers.
@@ -391,9 +396,10 @@ export function startDrafts(options: DraftOptions) {
     let output: Record<string, unknown> = modelPlan;
     if (starterSchema) {
       let starter: Record<string, unknown> = starterSchema;
-      if (expected === "event" && meeting && catalog.events.has(calendarOccurrenceDue.type)) {
+      if (expected === "event" && meeting && catalog.events.has(calendarOccurrenceDue.type) && "calendarOffset" in starterSchema.properties) {
         starter = { ...starterSchema, required: ["kind", "event", "calendarOffset"], properties: {
-          ...starterSchema.properties, event: { const: calendarOccurrenceDue.type },
+          kind: { const: "event" }, event: { const: calendarOccurrenceDue.type },
+          calendarOffset: starterSchema.properties.calendarOffset, onlyRunnerEvents: starterSchema.properties.onlyRunnerEvents,
         } };
       }
       output = { ...modelPlan, properties: { ...modelPlan.properties, starter } };
@@ -417,8 +423,9 @@ export function startDrafts(options: DraftOptions) {
       expected && `The requested starter kind is ${expected}. Preserve it even if an input is missing.`,
       '- Preserve negative constraints. Do not invent IDs, dates, manual inputs, expressions or additional effects. Use double quotes for string comparisons. JavaScript and new Date() are invalid. Omit unsupported dynamic date bounds and unknown destinations for the editor.',
       manual && '- A manual value is {"name":"topic","type":"string","required":true}. Preserve all required flags. For Ask AI put only instructions in prompt and pass the actual variable separately as material.',
-      recurring && '- A schedule uses {"kind":"schedule","cron":"0 9 * * 1-5"} for weekdays at 09:00. Exactly five fields, no seconds. Adapt to the requested time. For relative dates like today omit from and to entirely. Iterate over ${ $context.lookup.occurrences } if the step is named lookup. Never invent time functions.',
-      expected === "event" && '- Event format: {"kind":"event","event":"listed.event.id","where":{}}.',
+      recurring && '- A schedule uses {"kind":"schedule","cron":"0 9 * * 1-5"} for weekdays at 09:00. Exactly five fields, no seconds. Adapt to the requested time. Only set timeZone if explicitly requested. Otherwise omit timeZone to use the owner’s zone. Never invent time functions.',
+      day && offered.has("calendar.event.list") && `- For ${day} use calendar.event.list with input ${JSON.stringify(dayInputs(day))}. The output list is occurrences. For each title use {"kind":"forEach","in":"\${ $context.lookup.occurrences }","steps":[]} after naming the list step lookup. Read each title from \${ $item.title } inside the loop. Do not invent calendar IDs.`,
+      expected === "event" && !meeting && '- Event format: {"kind":"event","event":"listed.event.id","where":{}}.',
       listed.events.some(item => item.type === "mail.message.arrived") && offered.has("mail.thread.get") && '- New mail supplies mailbox and messages (an array of string IDs), never a body. For each ID in ${ $workflow.input[0].data.messages } call mail.thread.get with mailbox ${ $workflow.input[0].data.mailbox } and message ${ $item }. Call the result thread. Use ${ $context.thread.messages | map(select(.id == $item)) | .[0].text } for its body. Never assume the first message is the new one. For the message subject use ${ $context.thread.messages | map(select(.id == $item)) | .[0].subject }. The subject of the whole thread may differ. Keep all dependent steps and conditions inside this loop. Do not poll or use raw MIME.',
       meeting && offered.has("calendar.event.get") && '- A calendar occurrence has event (ID), no title. Use calendar.event.get with event ${ $workflow.input[0].data.event } before reading its title. A calendar.event.list result contains occurrences, each with title.',
       offered.has("chat.message.send") && '- For a chat space, use chat.message.send with text. Omit conversation when unspecified. Never invent a recipient.',
@@ -427,7 +434,11 @@ export function startDrafts(options: DraftOptions) {
       listed.events.some(item => item.type === "files.file.created") && '- New spreadsheets use files.file.created with where {"kind":"sheet"}. The file name is ${ $workflow.input[0].data.name }.',
       deferDestination && '- The user will select a destination later. Omit the chat conversation field entirely. A file, message or event identifier is never a chat conversation.',
       manual && offered.has("automation.decision.ask") && (numericCondition.test(description) || /[<>]|\b(if|above|below)\b/i.test(description)) && '- For a conditional numeric approval the steps can be [{"kind":"checkIf","when":"${ $workflow.input.amount > 500 }","yes":{"steps":[{"kind":"step","name":"review","function":"automation.decision.ask","input":{"message":"${ $workflow.input.amount | tostring }","requirePerson":true}}]},"otherwise":{"steps":[]}}]. Only use a condition if requested, with the requested threshold.',
-      meeting && listed.events.some(item => item.type === calendarOccurrenceDue.type) && '- Calendar offset example: {"kind":"event","event":"calendar.occurrence.due","calendarOffset":{"calendar":"Work","event":null,"anchor":"start","minutes":-10}}. Keep anchor and signed minutes together. Adapt all values. Never nest calendarOffset in where.',
+      meeting && listed.events.some(item => item.type === calendarOccurrenceDue.type) &&
+        "- Use this starter shape, without where. Keep the requested anchor and signed minutes. Replace the calendar and event with the exact references supplied. Omit unknown references. Use null only for all events. " +
+        JSON.stringify({ kind: "event", event: calendarOccurrenceDue.type, calendarOffset: {
+          ...(request.primary && { calendar: "primary" }), ...(request.every && { event: null }), ...request.offset,
+        } }),
       explicit.length && `The person explicitly selected these actions. Use their exact function IDs: ${explicit.join(", ")}.`,
       offered.has(aiSteps.ask.id) && '- When the person names Ask AI, use automation.ai.ask with prompt and material. Its answer is the text field.',
       offered.has("automation.decision.ask") && '- For personal approval omit approvers, set requirePerson to true, and pass the actual result as a string message. Convert numbers with | tostring. Never invent a person ID or an event.',
@@ -460,7 +471,7 @@ export function startDrafts(options: DraftOptions) {
         candidate.starter = { kind: "manual" };
       }
       const due = candidate.starter.kind === "event" && candidate.starter.event === calendarOccurrenceDue.type ? candidate.starter : undefined;
-      if ((due || (meeting && expected === "event")) && !due?.calendarOffset) {
+      if ((meeting && expected === "event" && !due) || (due && !due.calendarOffset && !request.offset)) {
         problems = ["Use calendar.occurrence.due with calendarOffset directly on the starter. Do not use where as a substitute for an offset."];
         continue;
       }
@@ -473,11 +484,11 @@ export function startDrafts(options: DraftOptions) {
       if (values.length === 1 && (requiredInput.test(lead) || /\b(?:a |one )?required (?:text|number|boolean|input|field)\b/i.test(lead))) {
         values[0].required = true;
       }
-      prepareSteps(candidate, deferDestination);
+      prepareSteps(candidate, deferDestination, description);
       const built = buildPlan(candidate, catalog, context.workspace);
       if (!built.definition) { problems = built.problems; continue; }
       // The checks of every flow, as the person: the proposal says what is still to fill in before it may be turned on.
-      const definition = await resolveDraftScope(registry, context, built.definition);
+      const definition = await resolveDraftScope(registry, context, built.definition, request.primary);
       const { findings } = await options.verify(context, definition);
       // Missing user input is editable. A reference to a nonexistent result needs a corrected plan.
       const invalid = findings.filter(finding => finding.severity === "error" && (

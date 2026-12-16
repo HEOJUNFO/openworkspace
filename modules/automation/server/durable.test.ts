@@ -556,3 +556,32 @@ test("a future event target is checked at runtime while a missing literal or a d
   denied = true;
   assert.ok((await check("${ $workflow.input[0].data.id }")).some(finding => finding.code === "step_forbidden" && finding.severity === "error"));
 });
+
+test("scheduled steps use the planned local day on late delivery across both daylight saving changes", async () => {
+  const at = world("2026-11-04T00:00:00.000Z");
+  const server = at.server();
+  const flow = { id: "dates", workspace: "default", name: "Dates", owner: ada, enabledBy: ada, activeRevision: 1, enabled: true, createdAt: 0 };
+  const definition: FlowDocument = {
+    document: { dsl: flowDslVersion, namespace: "default", name: "dates", version: "1.0.0" },
+    schedule: { cron: "0 9 * * *" },
+    do: [
+      { first: note("${ $workflow.input.schedule.yesterday.end }") },
+      { start: note("${ $workflow.input.schedule.today.start }") },
+      { end: note("${ $workflow.input.schedule.today.end }") },
+      { next: note("${ $workflow.input.schedule.tomorrow.start }") },
+    ],
+  };
+  const checked = await verifyFlow(definition, person(ada), { registry: server.registry, events: () => [], limits: { steps: 50, loop: 20, aiSteps: 0 }, waitDays: 30, time: server.time });
+  assert.deepEqual(checked.findings.filter(finding => finding.severity === "error"), []);
+  await at.repository.putDocumentFlow(flow);
+  await at.repository.putRevision({ flow: flow.id, workspace: "default", revision: 1, definition, savedAt: 0, verified: true });
+  for (const [day, hour, start, end] of [
+    ["2026-03-08", "13", "2026-03-08T05:00:00.000Z", "2026-03-09T04:00:00.000Z"],
+    ["2026-11-01", "14", "2026-11-01T04:00:00.000Z", "2026-11-02T05:00:00.000Z"],
+  ]) {
+    const planned = { occurrence: day + "T09:00:00", at: day + "T" + hour + ":00:00.000Z", timeZone: "America/New_York" };
+    assert.equal(await server.runner.scheduled(at.repository, flow, planned, 6000), "started");
+    await server.work();
+    assert.deepEqual(at.calls.splice(0), [start, start, end, end]);
+  }
+});

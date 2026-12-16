@@ -15,7 +15,7 @@ function uniqueId(entries: Named[], reference: string) {
 }
 
 /** Resolve only the references in this proposal. Product lookups use the employee's current identity. */
-export async function resolveDraftScope(registry: Pick<CapabilityRegistry, "execute">, context: ExecutionContext, definition: FlowDocument) {
+export async function resolveDraftScope(registry: Pick<CapabilityRegistry, "execute">, context: ExecutionContext, definition: FlowDocument, ownCalendar = false) {
   async function read<T>(id: string, input: object): Promise<T | undefined> {
     try { return await registry.execute(id, input, { ...context, idempotencyKey: undefined }) as T; }
     catch (error) {
@@ -40,9 +40,17 @@ export async function resolveDraftScope(registry: Pick<CapabilityRegistry, "exec
   }
   if (filter && onCalendarOffset(definition)) {
     const offset = definition.document.metadata?.calendarOffset as Partial<CalendarOffset> | undefined;
-    if (offset?.calendar && (filter.subject === undefined || typeof filter.subject === "string")) {
-      const calendars = await read<(Named & { access: string })[]>("calendar.calendar.list", {});
-      const calendar = uniqueId(calendars?.filter(entry => entry.access !== "freeBusy") ?? [], offset.calendar) ?? "";
+    if (offset && (ownCalendar || offset.calendar) && (filter.subject === undefined || typeof filter.subject === "string")) {
+      const calendars = await read<(Named & { access: string; primary: boolean; owner: { id: string } })[]>("calendar.calendar.list", {});
+      const readable = calendars?.filter(entry => entry.access !== "freeBusy") ?? [];
+      // Shared primary calendars belong to their owners. Never fall back to the first calendar or a name match.
+      let calendar = "";
+      if (ownCalendar) {
+        const own = readable.filter(entry => entry.primary && entry.owner.id === context.actor.id);
+        if (own.length === 1) calendar = own[0].id;
+      } else if (offset.calendar) {
+        calendar = uniqueId(readable, offset.calendar) ?? "";
+      }
       return withCalendarOffset(definition, { ...offset, calendar }, filter.subject);
     }
   }

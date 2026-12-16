@@ -19,7 +19,7 @@ import { startsOnTable } from "@open-workspace/automation-contracts/tables";
 import { isOfficeSource, isSheetRangeEvent, matchesSheet, sheetWatch, type SheetChange } from "@open-workspace/automation-contracts/sheet-ranges";
 import { sheetSubscriptions } from "./sheet-ranges.ts";
 import { startsOnAgent } from "@open-workspace/automation-contracts/judgment";
-import { createTimeService, instant, type ITimeService } from "@open-workspace/intl/time";
+import { addDays, createTimeService, dateOf, instant, type ITimeService } from "@open-workspace/intl/time";
 import type { StageTimeClass } from "@open-workspace/core/outcomes-stages";
 import { parseTraceparent } from "@open-workspace/core/trace-propagation";
 import { recordCrossSystemSpan, resolveOutboundTrace, type CrossSystemTracesRepository } from "@open-workspace/server-core/trace-propagation";
@@ -538,11 +538,24 @@ export function startRunner(options: RunnerOptions) {
       const waitDays = (await options.waitDays?.(run.workspace)) ?? DAY_LIMIT;
       const zone = await zoneOf(run, definition);
 
+      // Derive calendar bounds once per run attempt from the planned instant, even on late delivery or resume.
+      // Keep the saved input unchanged. A test run has no occurrence and uses its own start time.
+      let expressionInput = workflowInput;
+      if (definition.schedule && ("cron" in definition.schedule || "every" in definition.schedule || "after" in definition.schedule)) {
+        const input = workflowInput as { schedule?: { timeZone?: string } };
+        const plannedZone = occurrence && input.schedule?.timeZone;
+        const localZone = plannedZone && time.isZone(plannedZone) ? plannedZone : zone;
+        const today = dateOf(time.toLocal(occurrence ?? instant(run.at), localZone));
+        expressionInput = { ...input, schedule: { ...input.schedule,
+          yesterday: time.dayBounds(addDays(today, -1), localZone), today: time.dayBounds(today, localZone),
+          tomorrow: time.dayBounds(addDays(today, 1), localZone),
+        } };
+      }
       const scopeOf = (variables: Record<string, unknown>, input: unknown): Scope => ({
         input,
         variables: {
           context: state.context, input,
-          workflow: { id: run.id, input: workflowInput, definition: { document: definition.document }, startedAt: { epoch: { ms: run.at } } },
+          workflow: { id: run.id, input: expressionInput, definition: { document: definition.document }, startedAt: { epoch: { ms: run.at } } },
           runtime: { name: "Open Workspace", version: "1.0.0" }, secrets: {},
           ...variables,
         },

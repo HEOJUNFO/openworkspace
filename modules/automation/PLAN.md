@@ -85,6 +85,7 @@ Needs: F1, G1, G2.
 2. Turning on fixes the schedule; one waiting task per flow starts one run per planned occurrence; missed occurrences by policy; new time zone rules worked out again at start. Done in `server/schedule.ts`, on both databases (migration 166)
 3. `automation.schedule.preview` and the schedule in a flow's view, over HTTP, MCP and the command line. Done
 4. The page shows a schedule as the starter. Done; the form that edits it is open in the design
+5. The runner and variable picker expose local day boundaries for scheduled lookups. The scheduled-run scenario in `server/durable.test.ts` checks late delivery across the 23-hour and 25-hour days. Draft scenarios cover calendar access and the subject of an individual message.
 
 Proves: GAT-15 and GAT-16 for automation, GAT-17 for a schedule's calendar version, GAT-18 for schedules.
 

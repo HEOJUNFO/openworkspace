@@ -42,3 +42,20 @@ export const deferredChat = /(?:聊天空间|群聊|会话|收件人|接收人|�
 export const numericCondition = /(?:大于|小于|超过|低于|不少于|不超过)\s*\d/u;
 export const requiredInput = /(?:输入|填写)(?:一个)?必填(?:的)?(?:文本|数字|字段|参数)/u;
 export const suppliedMaterial = "所提供的材料";
+
+export const calendarDays = {
+  yesterday: /昨天|昨日/u, today: /今天|今日|当天/u, tomorrow: /明天|明日/u,
+};
+export const dayRange = /从.+到|到(?:明天|明日)|(?:今天|明天|昨天|当日|今日|明日|昨日)(?:的)?(?:早上|上午|下午|晚上|中午|\d+点)|未来|过去/u;
+export const primaryCalendar = /主日历|我的默认日历/u;
+export const allMeetings = /(?:每场|每个|所有|全部)(?:的)?(?:会议|日程|活动)/u;
+export const threadSubject = /(?:会话|邮件串)(?:的)?主题/u;
+const meetingOffset = /(?:会议|日程|活动)(?<anchor>开始|结束)(?<direction>前|后)\s*(?<value>\d+)\s*(?<unit>分钟|小时)/u;
+export function chineseMeetingOffset(text: string) {
+  const match = meetingOffset.exec(text)?.groups;
+  if (!match) return;
+  return {
+    anchor: match.anchor === "结束" ? "end" as const : "start" as const,
+    minutes: Number(match.value) * (match.unit === "小时" ? 60 : 1) * (match.direction === "前" ? -1 : 1),
+  };
+}
