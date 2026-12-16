@@ -3,7 +3,7 @@ import { DATA_SYNC_STEP } from "@open-workspace/automation-contracts/data-sync";
 import { addressedGoalPlan } from "./addressed-goals.ts";
 import { chineseMeetingPlans, meetingTemplates } from "./meeting-templates.ts";
 import { englishStarterWords } from "./starter-words.ts";
-import { allRequired, automaticStart, chineseStarterWords, deferredChat, draftActionNames, draftKeywords, manualStart, meetingStart, numericCondition, recurringStart, requiredInput, suppliedMaterial } from "./starter-words.zh-CN.ts";
+import { allRequired, automaticStart, chineseStarterWords, deferredChat, draftActionNames, draftKeywords, manualStart, meetingStart, numericCondition, recurringStart, requiredInput } from "./starter-words.zh-CN.ts";
 import { secretaryTemplates } from "./secretary-templates.ts";
 import { Ajv } from "ajv";
 import { isDeepStrictEqual } from "node:util";
@@ -19,7 +19,9 @@ import { calendarOccurrenceDue } from "@open-workspace/core/calendar-occurrence"
 import { bindDraft, calendarDay, conditionText, dayInputs, meetingRequest } from "./draft-bindings.ts";
 import { draftFunctionLimit, draftIntent } from "./draft-intent.ts";
 import { validateDraft } from "./draft-validation.ts";
-import { resolveDraftScope } from "./draft-scope.ts";
+import { rankBusinessContext, type Proactive } from "./draft-context.ts";
+import { repairInputs } from "./draft-repair.ts";
+import { draftResources, resolveDraftScope } from "./draft-scope.ts";
 import { exportAs, uniqueName } from "@open-workspace/automation-contracts/tree";
 import { selectCapabilityActs, type Availability, type CapabilityDefinition, type CatalogEntry } from "@open-workspace/core/capability";
 import type { ExecutionContext } from "@open-workspace/core/context";
@@ -283,7 +285,7 @@ function keepNamedAsk(plan: FlowPlan) {
 }
 
 /** Apply explicit user constraints to the whole plan, including nested branches. */
-function prepareSteps(plan: FlowPlan, deferDestination: boolean, description: string) {
+function prepareSteps(plan: FlowPlan, deferDestination: boolean, description: string, entries: Map<string, CatalogEntry>) {
   const values = plan.starter.kind === "manual" ? plan.starter.values ?? [] : [];
   const steps = walkPlan(plan.steps);
   bindDraft(plan, description, steps);
@@ -291,23 +293,12 @@ function prepareSteps(plan: FlowPlan, deferDestination: boolean, description: st
     if (step.kind === "checkIf") step.when = conditionText(step.when);
     if (step.kind !== "step" || !step.input) continue;
     const id = step.function.split(":")[0];
+    repairInputs(step, entries.get(id));
     if (deferDestination && id === "chat.message.send") delete step.input.conversation;
     if (deferDestination && id === chatFlowSend) delete step.input.recipients;
     if (id === "automation.decision.ask" && typeof step.input.message === "string") {
       const field = /^\$\{\s*\$workflow\.input\.(\w+)\s*\}$/.exec(step.input.message)?.[1];
       if (values.some(value => value.name === field && value.type === "number")) step.input.message = `\${ $workflow.input.${field} | tostring }`;
-    }
-    // Keep a variable in material. Interpolating it into instructions would make user data part of the prompt.
-    if (id === aiSteps.ask.id && typeof step.input.prompt === "string") {
-      const part = /^([^$]*)\$\{\s*\$workflow\.input\.(\w+)\s*\}([^$]*)$/.exec(step.input.prompt);
-      if (part && values.some(value => value.name === part[2])) {
-        const reference = valueOf([{ variable: "workflow", path: ["input", part[2]] }]);
-        if (!step.input.material || step.input.material === reference) {
-          const label = /\p{Script=Han}/u.test(step.input.prompt) ? suppliedMaterial : "the supplied material";
-          step.input.prompt = part[1] + label + part[3];
-          step.input.material = reference;
-        }
-      }
     }
     if ((id === "chat.message.send" || id === chatFlowSend) && typeof step.input.text === "string") {
       const part = /^([^$]*)\$\{\s*\$workflow\.input\[0\]\.data\.(\w+)\s*\}([^$]*)$/.exec(step.input.text);
@@ -330,6 +321,7 @@ const PLAN_RULES = [
 ].join("\n");
 
 export interface DraftOptions {
+  proactive?: Proactive;
   models?: ModelService;
   registry: CapabilityRegistry;
   events(): EventDefinition[];
@@ -365,7 +357,9 @@ export function startDrafts(options: DraftOptions) {
       const entry = catalog.functions.get(id);
       return entry ? [{ id, outputs: Object.keys(fieldsOf(entry.output as Record<string, unknown>)) }] : [];
     });
-    const select = relevant(input.goal, starter?.type);
+    const priority = new Map<string, number>();
+    await rankBusinessContext(registry, options.proactive, context, entries, input.goal, priority, starter?.type);
+    const select = relevant(input.goal, starter?.type, priority);
     const safe = entries.filter(entry => entry.effect !== "destructive" &&
       !selectCapabilityActs(entry.acts, {}).some(({ act }) => ["share", "revoke", "manage_access"].includes(act)));
     const choices = select(safe, (entry, rank) => rank(entry.id, entry.description),
@@ -407,6 +401,8 @@ export function startDrafts(options: DraftOptions) {
     const incomingMail = catalog.events.has("mail.message.arrived") && /^(?:when|whenever|each time)\s+(?:(?:an?|new|incoming)\s+)*(?:emails?|mail)\s+(?:arrives?|is received|are received)\b/i.test(lead);
     const automatic = incomingMail || automaticStart.test(lead) || /^(when|whenever|each time)\b.{0,64}\b(arrives?|received|created|updated|edited|changes?)\b/i.test(lead);
     const intent = draftIntent(description, entries, events, meeting || automatic);
+    await rankBusinessContext(registry, options.proactive, context, entries, description, intent.priority);
+    const resolveResources = draftResources(registry, context, catalog.functions);
     const expected = manual ? "manual" : recurring ? "schedule" : intent.triggered ? "event" : undefined;
     // Some providers always choose the first branch of anyOf. Narrow only for explicit triggers.
     const starterSchema = flowPlanSchema.properties.starter.anyOf.find(schema => schema.properties.kind.const === expected);
@@ -430,8 +426,9 @@ export function startDrafts(options: DraftOptions) {
       compact.includes("ai" + label) || compact.includes("automation.ai." + key) || (key === "ask" && /\bask ai\b/i.test(description))
     ).map(([key]) => "automation.ai." + key).filter(id => catalog.functions.has(id));
     const select = relevant(description + " " + explicit.join(" "), undefined, intent.priority);
+    const selectEvents = intent.trigger ? relevant(intent.trigger, undefined, intent.priority) : select;
     const listed = {
-      events: manual || recurring ? [] : select(events, (event, rank) => rank(event.type, event.description), event => ({ type: event.type, when: firstSentence(event.description), data: fieldsOf(event.data as Record<string, unknown>) }), 6, 2600),
+      events: manual || recurring ? [] : selectEvents(events, (event, rank) => rank(event.type, event.description), event => ({ type: event.type, when: firstSentence(event.description), data: fieldsOf(event.data as Record<string, unknown>) }), 6, 2600),
       functions: select(entries.filter(entry => !intent.forbidden.has(entry.id) && (!intent.readOnly || entry.effect === "none")), (entry, rank) => rank(entry.id, entry.description), (entry: CatalogEntry) => ({
         id: entry.id, does: firstSentence(entry.description), input: fieldsOf(entry.input), output: outputOf(entry.output as Record<string, unknown>),
         ...(entry.effect === "external" ? { reachesOutside: true } : {}), ...(entry.effect === "destructive" ? { cannotBeUndone: true } : {}),
@@ -439,6 +436,8 @@ export function startDrafts(options: DraftOptions) {
     };
     const offered = new Set(listed.functions.map(entry => entry.id));
     const guidance = [
+      expected === "event" && "- Observe the triggering change, do not repeat it as an action. Read details using the event identifiers.",
+      "- Resource IDs must come from declared variables or the exact resource name or ID supplied by the user. Omit optional targets when unspecified. Never turn a default display name into an ID. Do not request any additional manual parameters.",
       "- Plan in order: identify the trigger, then each requested operation and its target. Include necessary reads. Preserve conditions and per-item scope. Never replace a missing operation with a different write, a document, or an AI answer. Only perform requested writes.",
       "- Read array outputs directly. Use a named field only on an object. For combined text use one whole expression with jq string interpolation. Mark every explicitly mandatory manual input required.",
       intent.readOnly && "This request is read-only. Do not add any writes.",
@@ -520,10 +519,12 @@ export function startDrafts(options: DraftOptions) {
       if (allRequired.test(lead) || /\b(?:both|all)(?: inputs| fields)? (?:are )?required\b/i.test(lead)) {
         for (const value of values) value.required = true;
       }
-      prepareSteps(candidate, deferDestination, description);
+      prepareSteps(candidate, deferDestination, description, catalog.functions);
       const built = buildPlan(candidate, catalog, context.workspace);
       if (!built.definition) { problems = built.problems; continue; }
       problems = validateDraft(built.definition, intent, catalog.functions, catalog.events, offered);
+      if (problems.length) continue;
+      problems = await resolveResources(built.definition, description);
       if (problems.length) continue;
       // The checks of every flow, as the person: the proposal says what is still to fill in before it may be turned on.
       const definition = await resolveDraftScope(registry, context, built.definition, request.primary);
@@ -534,7 +535,9 @@ export function startDrafts(options: DraftOptions) {
         ["input_unknown", "type_mismatch", "schedule_cron", "field_name"].includes(finding.code)
       ));
       if (invalid.length) {
-        problems = invalid.slice(0, 3).map(finding => finding.message.slice(0, 250));
+        problems = invalid.slice(0, 3).map(finding => JSON.stringify({
+          code: finding.code, path: finding.pointer, issue: finding.message.slice(0, 140), fix: finding.fix.slice(0, 90),
+        }));
         if (invalid.some(finding => finding.code === "expression_invalid")) problems.push('Use jq, e.g. ${ $item.title | contains("word") }. Escape double quotes inside JSON. No single-quoted strings.');
         if (invalid.some(finding => finding.code === "field_name")) problems.push("Use ASCII identifiers for fields and update their references. Keep the original labels in the field descriptions.");
         if (invalid.some(finding => finding.code === "schedule_cron")) problems.push("Cron must have five fields. Drop the initial seconds field from a six-field expression.");

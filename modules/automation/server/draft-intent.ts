@@ -1,6 +1,6 @@
 import type { CatalogEntry } from "@open-workspace/core/capability";
 import type { EventDefinition } from "@open-workspace/core/event";
-import { clauseBreak, createObject, draftKeywords, eventClause, negativeAction, quotedMaterial, readOnlyRequest } from "./starter-words.zh-CN.ts";
+import { clauseBreak, createObject, draftKeywords, eventBoundary, eventClause, negativeAction, quotedMaterial, readOnlyRequest } from "./starter-words.zh-CN.ts";
 
 export const draftFunctionLimit = 12;
 
@@ -8,7 +8,7 @@ const words = (text: string) => text.replace(/([a-z])([A-Z])/g, "$1 $2").toLower
 const canonical = (word: string) => word.replace(/ies$/, "y").replace(/([^s])s$/, "$1");
 const aliases: Record<string, string> = {
   task: "todo", email: "mail", lookup: "get", fetch: "get", read: "get", detail: "get", find: "search",
-  new: "created", notify: "notification", summary: "summarize",
+  assign: "assigned", complete: "completed", submit: "submitted", create: "created", new: "created", notify: "notification", summary: "summarize",
   tell: "send", inform: "send", post: "send", chat: "message", compose: "write", approval: "decision", approve: "decision", translate: "translation",
 };
 
@@ -48,20 +48,28 @@ function candidate(id: string, detail: string, fields: string[] = []) {
 export function draftIntent(description: string, entries: CatalogEntry[], events: EventDefinition[], automatic: boolean) {
   // Quoted data can contain an imperative. It is never evidence of permission to change another resource.
   const text = description.replace(quotedMaterial, " ");
-  const clauses = text.split(clauseBreak).flatMap(part => part.split(/[,;\n]|\.\s+|\b(?:and then|then)\b/i)).map(part => part.trim()).filter(Boolean);
-  const lead = clauses[0] ?? "";
-  const triggered = automatic || eventClause.test(lead) || /^(?:whenever|each time|once)\b(?! (?:I|we) (?:run|start|trigger)\b)/i.test(lead);
-  const triggers = concepts(lead);
+  const clauses = text.split(eventBoundary).flatMap(part => part.split(clauseBreak)).flatMap(part => part.split(/[,;\n]|\.\s+|\b(?:and then|then)\b/i)).map(part => part.trim()).filter(Boolean);
+  const eventAt = clauses.findIndex(part => eventClause.test(part) ||
+    /^(?:when|whenever|each time|once|upon|after)\b(?! (?:I|we|you) (?:run|start|trigger)\b)/i.test(part));
+  const triggered = automatic || eventAt >= 0;
+  const triggerIndex = automatic ? 0 : eventAt;
+  const triggers = concepts(clauses[triggerIndex] ?? "");
   const priority = new Map<string, number>();
   const prefer = (id: string, weight: number) => priority.set(id, Math.max(priority.get(id) ?? 0, weight));
   if (triggered) {
-    for (const event of events) prefer(event.type, candidate(event.type, event.description).score(triggers) * 4);
+    for (const event of events) {
+      const rank = candidate(event.type, event.description).score(triggers);
+      prefer(event.type, rank * 4);
+    }
   }
-  const actions = clauses.filter(part => !negative(part));
+  // An event supplies the subject for lookups. Its verb must never become a required mutation.
+  const actions = clauses.filter((part, index) => index !== triggerIndex && !negative(part));
   const all = concepts(actions.join(" "));
+  const subject = new Set([...triggers].filter(word => !["create", "delete", "update", "send", "add"].includes(word)));
+  const evidence = new Set([...all, ...subject]);
   const functions = entries.map(entry => {
     const fn = candidate(entry.id, entry.description, Object.keys(entry.input.properties ?? {}));
-    return { ...fn, overall: fn.score(all) };
+    return { ...fn, overall: fn.score(evidence) };
   });
   const forbidden = new Set<string>();
   const excluded = concepts(clauses.filter(negative).join(" "));
@@ -84,7 +92,6 @@ export function draftIntent(description: string, entries: CatalogEntry[], events
     }
     // Reserve room for the highest scoring operation of each clause before expanding any schemas.
     if (matches.length === 1) prefer(matches[0], 120 + best);
-    if (part === lead && triggered) continue;
     const object = creation(part);
     if (object === part) continue;
     const target = concepts(object);
@@ -95,6 +102,15 @@ export function draftIntent(description: string, entries: CatalogEntry[], events
     if (choices.length === 1) required.add(choices[0].id);
   }
   for (const id of required) prefer(id, 400);
+  if (triggered) {
+    for (const entry of entries) {
+      const resource = entry.id.split(".").slice(0, -1).map(canonical);
+      const related = resource.length && resource.every(word => subject.has(word) || word === "item");
+      if (!related) continue;
+      if (entry.effect === "none" && entry.id.endsWith(".get")) prefer(entry.id, 130);
+      if (entry.id.endsWith(".create") && triggers.has("created") && !all.has("create") && !all.has("created")) forbidden.add(entry.id);
+    }
+  }
   const readOnly = readOnlyRequest.test(text) || /\bread[- ]only\b/i.test(text);
-  return { priority, required, forbidden, readOnly, triggered };
+  return { priority, required, forbidden, readOnly, triggered, trigger: clauses[triggerIndex] };
 }

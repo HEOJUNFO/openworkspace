@@ -84,7 +84,7 @@ test("a manual plan asks for its values, a schedule keeps its zone, and two step
   assert.deepEqual([timed.schedule, timed.document.metadata], [{ cron: "0 9 * * 1" }, { schedule: { timeZone: "Europe/Berlin" } }]);
 });
 
-function drafts(answers: unknown[], more: { allowed?: boolean; blocked?: string[]; entries?: CatalogEntry[]; events?: EventDefinition[]; calendars?: object[] } = {}) {
+function drafts(answers: unknown[], more: { allowed?: boolean; blocked?: string[]; entries?: CatalogEntry[]; events?: EventDefinition[]; calendars?: object[]; proactive?: boolean; lookup?(id: string): unknown } = {}) {
   const asked: GenerateInput[] = [];
   const verified: FlowDocument[] = [];
   const models = {
@@ -95,11 +95,13 @@ function drafts(answers: unknown[], more: { allowed?: boolean; blocked?: string[
     catalog: async (context: ExecutionContext) => { assert.equal(context.channel, "automation"); return more.entries ?? entries; },
     execute: async (id: string, _input: object, context: ExecutionContext) => {
       assert.equal(context.actor.id, ada.actor.id);
+      if (more.lookup) return more.lookup(id);
       assert.equal(id, "calendar.calendar.list");
       return more.calendars ?? [];
     },
   } as unknown as CapabilityRegistry;
   const made = startDrafts({
+    proactive: async () => more.proactive === true,
     models, registry, events: () => more.events ?? events, blocked: async () => more.blocked ?? ["secret"], allowed: async () => more.allowed ?? true, limits: async () => ({ steps: 500 }),
     verify: async (_context, definition) => { verified.push(definition); return { findings: [{ severity: "error", code: "input_missing", message: "Add row needs table.", fix: "Fill in table.", pointer: "/do/1/addRow/with/table" }] }; },
   });
@@ -487,4 +489,67 @@ test("an excluded operation cannot reappear inside an otherwise valid plan", asy
   const { draft, verified } = drafts([plan, plan], { entries });
   await assert.rejects(draft("Get an archive record. Never delete it.", ada), /explicitly excludes/);
   assert.equal(verified.length, 0);
+});
+
+test("an observed creation is never a required action, even with the trigger after the action", async () => {
+  const entries = [entry("lab.sample.create"), entry("depot.package.create")];
+  const triggers = [{ ...events[0], type: "lab.sample.created" }];
+  const response = { name: "Ship", starter: { kind: "event", event: "lab.sample.created" },
+    steps: [{ kind: "step", name: "ship", function: "depot.package.create" }] };
+  for (const goal of ["Create a depot package, whenever staff create a lab sample", "Once staff create a lab sample, create a depot package"]) {
+    const { draft, asked } = drafts([structuredClone(response)], { entries, events: triggers });
+    await draft(goal, ada);
+    assert.match(String(asked[0].messages[0].content), /Required creation actions: depot.package.create\./);
+  }
+});
+
+test("resource names resolve once as the caller, duplicate names never pick a destination", async () => {
+  const entries = [entry("contacts.contact.list", { effect: "none", input: { type: "object", properties: { labelId: { type: "string" } } } }), entry("contacts.label.list", { effect: "none" })];
+  const plan = { name: "Read", starter: { kind: "manual" }, steps: ["east", "west"].map(name =>
+    ({ kind: "step", name, function: "contacts.contact.list", input: { labelId: "Staff" } })) };
+  for (const count of [1, 2]) {
+    let reads = 0;
+    const { draft, asked } = drafts([structuredClone(plan), structuredClone(plan)], { entries, lookup(id) {
+      assert.equal(id, "contacts.label.list");
+      reads++;
+      return { labels: Array.from({ length: count }, (_, index) => ({ name: "Staff", id: `private-${index}` })) };
+    } });
+    const result = draft("Manually list contacts labelled Staff", ada);
+    if (count === 1) {
+      const first = (await result).definition.do[0].east;
+      assert.ok("with" in first);
+      assert.equal(first.with?.labelId, "private-0");
+    } else await assert.rejects(result, /accessible resource/);
+    assert.equal(reads, 1);
+    assert.doesNotMatch(JSON.stringify(asked), /private-0/);
+  }
+});
+
+test("the planner separates a variable from AI instructions and repairs only unambiguous schema inputs", async () => {
+  const plan = { name: "Edit", starter: { kind: "manual", values: [{ name: "notes" }] }, steps: [
+    { kind: "step", name: "edit", function: aiSteps.write.id, input: { instructions: "Polish ${ $workflow.input.notes }", text: "${ $workflow.input.notes }" } },
+  ] };
+  const { draft, asked } = drafts([plan], { entries: [entry(aiSteps.write.id, { input: aiSteps.write.input })] });
+  const first = (await draft("Manually edit my notes", ada)).definition.do[0].edit;
+  assert.ok("with" in first);
+  assert.deepEqual(first.with, { instructions: "Polish the supplied material", material: "${ $workflow.input.notes }" });
+  assert.equal(asked.length, 1);
+});
+
+test("a published type can rank a ready read locally, with no graph text or records in the prompt", async () => {
+  const entries = [...Array.from({ length: 40 }, (_, i) => entry(`sample.index${i}.list`)),
+    entry("knowledge.ontology.describe", { effect: "none" }),
+    entry("lab.sample.get", { effect: "none", acts: [{ act: "read", resource: "lab.sample" }] })];
+  for (const enabled of [true, false]) {
+    let reads = 0;
+    const { suggest, asked } = drafts([{ suggestions: [] }], { entries, proactive: enabled, lookup(id) {
+      assert.equal(id, "knowledge.ontology.describe");
+      reads++;
+      return { types: [{ id: "org.specimen", resources: ["lab.sample"], description: "never-include-this" }], relations: [] };
+    } });
+    await suggest({ starter: "manual", goal: "list org.specimen" }, ada);
+    assert.equal(reads, Number(enabled));
+    assert.equal(JSON.stringify(asked).includes("lab.sample.get"), enabled);
+    assert.doesNotMatch(JSON.stringify(asked), /never-include-this/);
+  }
 });

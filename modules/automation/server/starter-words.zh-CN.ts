@@ -48,7 +48,8 @@ export const negativeAction = /^(?:请)?(?:无需|不用|别|不要|不需要|�
 export const readOnlyRequest = /只读|仅读取|仅查看/u;
 export const createObject = /(?:创建|新建|建)(?!议|筑|设|立)/u;
 export const allRequired = /(?:均|都|全部|两项|所有字段)(?:为|是)?必填/u;
-export const eventClause = /^(?:请)?(?:每当|一旦|每次|当(?!我|天|前)|有新)|(?:时|之后|后)$/u;
+export const eventClause = /^(?:请)?(?:每当|一旦|每次|只要|当(?!我|天|前)|有新|在.+时)|(?:时|之后|后)$/u;
+export const eventBoundary = /(?<=时|之后|以后)(?=就|请|自动|立即|再|将|把)/u;
 export const automaticStart = /^(?:请|帮我|自动|在|当|每当|每次|一旦)*(?:收到|接收|有新).{0,12}(?:邮件|来信)|^(?:请|帮我)?(?:每当|当|每次|一旦)[^，。]{0,12}(?:新建|创建)/u;
 export const meetingStart = /^(?:请|帮我|在|每当|当|每次)*[^，。]{0,18}会议(?:开始|结束)(?:前|后)/u;
 export const manualStart = /^(?:请|帮我|由我|我|当我|在)?手动/u;

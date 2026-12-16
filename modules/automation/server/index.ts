@@ -64,7 +64,7 @@ import { PRIVATE_DATA_SETTING } from "@open-workspace/server-core/data-policy";
 import { REGION_POLICY } from "@open-workspace/server-core/region";
 import { SECRETS } from "@open-workspace/server-core/config/secrets";
 import { BoundedRateLimiter, clientIpAddress, parseTrustedProxies } from "@open-workspace/server-core/transport";
-import { CONFIGURATION } from "@open-workspace/server-core/config/service";
+import { CONFIGURATION, placesOf } from "@open-workspace/server-core/config/service";
 import type { ServerConfigDefinition } from "@open-workspace/server-core/config/values";
 import { DOCUMENTS } from "@open-workspace/server-core/documents";
 import { HANDOVERS } from "@open-workspace/server-core/handovers";
@@ -538,7 +538,12 @@ export const automationModule = (transport?: OutsideTransport): ServerModule => 
     // A leaver's flows go to their successor in the step Drive's owner transfer runs (ENT-014).
     services.find(HANDOVERS)?.register(flowHandover({ repository, events, turnOff: (id, asked, paused) => flows.turnOff(id, asked, paused) }));
     // A flow drafted from words is checked by the same checks as one made by hand, as the person asking.
-    const drafts = startDrafts({ models: services.find(MODELS), registry, events: () => events.definitions(), blocked: settings.blocked, allowed: settings.allowed, limits: settings.limits, verify: (asking, definition) => flows.verify(asking, definition) });
+    const drafts = startDrafts({
+      models: services.find(MODELS), registry, events: () => events.definitions(), blocked: settings.blocked, allowed: settings.allowed,
+      limits: settings.limits, verify: (asking, definition) => flows.verify(asking, definition),
+      proactive: async asking => Boolean(services.find(FLOW_AGENTS)) &&
+        await configuration?.value<boolean>("copilot.agentProactive", placesOf(asking.workspace, asking.actor.id)) === true,
+    });
 
     // Where an outside service calls a waiting step back (AGF-014). No session and no token can be asked of it: who
     // calls is asked by the address, which only the service was given, and by the connection's signature over the
