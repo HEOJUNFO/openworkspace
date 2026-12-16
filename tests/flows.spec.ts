@@ -296,14 +296,20 @@ test.describe("Flows in a workspace of one's own", () => {
     await expect(page.locator(".fl-template h3")).toHaveText([/expense claim/i]);
   });
 
-  test("Studio browses app events, opens a draft and reuses a favorite step on a phone", async ({ page, request }) => {
+  test("Studio browses app events, opens a draft and reuses a favorite step on a phone", async ({ page, request }, info) => {
     await page.goto("/#/flows");
     await page.getByRole("link", { name: "Capability library" }).click();
     const main = page.getByRole("main");
     await expect(main.locator(".fl-option").first()).toBeVisible();
-    expect(await main.locator(".fl-option").count()).toBeLessThan(100);
+    await info.attach("studio-capability-library", { body: await page.locator(".fl-main").screenshot(), contentType: "image/png" });
+    const firstBatch = await main.locator(".fl-option").count();
+    expect(firstBatch).toBeLessThan(100);
+    await main.getByRole("button", { name: "Show more", exact: true }).click();
+    expect(await main.locator(".fl-option").count()).toBeGreaterThan(firstBatch);
+    await main.getByRole("button", { name: "Show all apps" }).click();
+    await main.getByRole("button", { name: /^Calendar .*events/ }).click();
+    await expect(main.getByRole("combobox", { name: "All apps" })).toHaveValue("Calendar");
     await main.getByRole("combobox", { name: "All types" }).selectOption("event");
-    await main.getByRole("combobox", { name: "All apps" }).selectOption({ label: "Calendar" });
     await main.getByRole("searchbox").fill("calendar.occurrence.due");
     await main.locator(".fl-option").click();
     await page.getByRole("button", { name: "Create a flow with this" }).click();
@@ -313,6 +319,7 @@ test.describe("Flows in a workspace of one's own", () => {
     expect(flow.definition.schedule).toMatchObject({ on: { one: { with: { type: "calendar.occurrence.due" } } } });
     await page.locator('[data-pointer="starter"]').click();
     await page.getByRole("button", { name: "Change event" }).click();
+    await info.attach("studio-event-picker", { body: await page.getByRole("dialog", { name: "App event" }).screenshot(), contentType: "image/png" });
     await page.getByRole("searchbox", { name: "Search events" }).press("Escape");
     await expect(page.locator("#fl-starter")).toHaveValue("calendar.occurrence.due");
     await page.setViewportSize({ width: 390, height: 844 });
@@ -321,6 +328,7 @@ test.describe("Flows in a workspace of one's own", () => {
     await picker.getByRole("combobox", { name: "All types" }).selectOption("query");
     await picker.getByRole("searchbox").fill("calendar.timezone.list");
     await picker.getByRole("button", { name: /^Favorite / }).click();
+    await info.attach("studio-phone-steps", { body: await picker.screenshot(), contentType: "image/png" });
     await picker.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Choose a step" }).click();
     await picker.getByRole("combobox", { name: "All items" }).selectOption("favorites");
@@ -332,6 +340,12 @@ test.describe("Flows in a workspace of one's own", () => {
     await main.getByRole("combobox", { name: "All items" }).selectOption("recent");
     await main.locator(".fl-option").first().click();
     await expect(page.getByRole("dialog").getByRole("link")).toHaveAttribute("href", `#/flows/f/${flow.id}`);
+    await page.getByRole("button", { name: "Create a flow with this" }).click();
+    await expect(page).toHaveURL(/#\/flows\/f\//);
+    const drafts = await capability<Flow[]>(request, "automation.flow.list", { format: "document" });
+    const copy = drafts.find(item => item.id !== flow.id)!;
+    expect(copy.enabled).toBe(false);
+    expect(JSON.stringify(copy.definition.do)).toContain("calendar.timezone.list:1@default");
   });
 
   test("Studio combines starter, app, status and nested step filters without matching unrelated flows", async ({ page, request }) => {

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { FlowDocument } from "@open-workspace/automation-contracts";
 import { insertTask } from "@open-workspace/automation-contracts/tree";
 import { capabilityCatalog } from "@open-workspace/client-core/capabilities";
 import { translateText, useT } from "@open-workspace/client-core/i18n";
@@ -36,7 +37,7 @@ function Details({ entry, onClose }: { entry: Entry; onClose(): void }) {
     return { flows, templates: templates.templates };
   }, []);
   const related = useMemo(() => {
-    const matches = (definition: Parameters<typeof describeFlow>[0]) => {
+    const matches = (definition: FlowDocument) => {
       const summary = describeFlow(definition, t);
       if (fn) return summary.calls.has(id);
       if (event) return summary.events.has(id);

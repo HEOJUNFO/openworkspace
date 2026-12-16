@@ -107,7 +107,7 @@ test("WAT-29: Ada describes a skill, reads the draft, names it and turns it on; 
   await expect(page.getByRole("listbox", { name: "Skills" })).toHaveCount(0);
 });
 
-test("Studio localizes all five sections and the skill flow picker in both packs on a phone", async ({ page, request }) => {
+test("Studio localizes all six sections and the skill flow picker in both packs on a phone", async ({ page, request }) => {
   const flow = await capability<{ id: string; draftRevision: number }>(request, "automation.flow.create", { definition: {
     document: { dsl: "1.0.0", namespace: "default", name: "daily", version: "1.0.0", title: "每日摘要" },
     input: { schema: { format: "json", document: { type: "object", properties: { topic: { type: "string" } } } } },

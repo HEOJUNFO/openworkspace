@@ -1,4 +1,7 @@
 import type { FlowDocument, FlowFunction, FlowStarter } from "@open-workspace/automation-contracts";
+import { chatMessageCreated } from "@open-workspace/automation-contracts/chat";
+import { chatFlowSend } from "@open-workspace/core/recipient";
+import { calendarOccurrenceDue } from "@open-workspace/core/calendar-occurrence";
 import { isAiStep } from "@open-workspace/automation-contracts/ai";
 import { decisionSteps, waitUntilStep } from "@open-workspace/automation-contracts/durable";
 import { AGENT_STEP, startsOnAgent, watchedFilters } from "@open-workspace/automation-contracts/judgment";
@@ -44,15 +47,21 @@ export function taskFor(definition: FlowDocument, choice: Choice, t: Translate) 
   }
 }
 
-const aliases: Record<string, string> = {
-  "mail.message.send": "flows.catalog.sendMail",
-  "mail.message.arrived": "flows.catalog.receiveMail",
-  "chat.flowmessage.send": "flows.catalog.sendChat",
-  "chat.message.created": "flows.catalog.receiveChat",
-};
+function aliasKey(capability: string) {
+  if (capability === "mail.message.send") return "flows.catalog.sendMail";
+  if (capability === "mail.message.arrived") return "flows.catalog.receiveMail";
+  if (capability === chatFlowSend) return "flows.catalog.sendChat";
+  if (capability === chatMessageCreated) return "flows.catalog.receiveChat";
+}
 
-export function searchAliases(id: string, t: Translate) {
-  return aliases[id] ? t(aliases[id]).toLowerCase().split("|") : [];
+function searchAliases(id: string, t: Translate) {
+  const key = aliasKey(id);
+  return key ? t(key).toLowerCase().split("|") : [];
+}
+
+function commonChoice(capability: string) {
+  return Boolean(aliasKey(capability)) || capability === "files.file.created" || capability === calendarOccurrenceDue.type ||
+    capability === "office.document.create" || capability === "calendar.event.create";
 }
 
 export function callType(id: string, effect?: FlowFunction["effect"]): StepType {
@@ -70,6 +79,7 @@ export interface Entry {
   group: string;
   label: string;
   hint: string;
+  common: boolean;
   names: string[];
   terms: string;
 }
@@ -80,7 +90,8 @@ export function catalog(functions: FlowFunction[] | undefined, starters: FlowSta
   function add(choice: Capability, id: string, type: StepType, app: string, group: string, label: string, hint: string, extra = "") {
     const names = [label.toLowerCase(), id.toLowerCase(), ...searchAliases(id, t)];
     const terms = [...names, app, t(types[type]), hint, extra].join(" ").toLowerCase();
-    entries.push({ choice, id, type, app, group, label, hint, names, terms });
+    const common = group === logic || type === "ai" || commonChoice(id);
+    entries.push({ choice, id, type, app, group, label, hint, common, names, terms });
   }
   if (functions) {
     for (const kind of Object.keys(controls) as (keyof typeof controls)[]) {

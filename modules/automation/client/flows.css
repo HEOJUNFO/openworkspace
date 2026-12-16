@@ -807,5 +807,6 @@
 .fl-capability a { display: block; padding-block: 4px; color: var(--ow-color-primary); }
 .fl-capability pre { white-space: pre-wrap; }
 .fl-catalog-apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px; margin-block: 16px; }
-.fl-catalog-apps .fl-option { border: 1px solid var(--ow-color-outline-variant); padding: 12px 16px; gap: 6px; }
+.fl-app-choice { display: grid; justify-items: start; text-align: start; gap: 6px; padding: 12px 16px; border: 1px solid var(--ow-color-outline-variant); border-radius: var(--ow-radius-12); background: var(--ow-color-surface); color: var(--ow-color-on-surface); cursor: pointer; }
+.fl-app-choice:hover { background: var(--ow-color-state-hover); }
 .fl-catalog-apps .fl-text-button { grid-column: 1 / -1; justify-self: start; }

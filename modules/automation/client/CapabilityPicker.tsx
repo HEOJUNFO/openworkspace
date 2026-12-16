@@ -12,8 +12,6 @@ import { catalog, rank, types, type Entry } from "./discovery";
 import { availabilityHint } from "./labels";
 
 const icons = { checkIf: GitBranch, loop: Repeat, filter: GitBranch, wait: Clock3, listen: Bell, try: ShieldCheck, event: Bell };
-const common = ["mail.message.arrived", "chat.message.created", "files.file.created", "calendar.occurrence.due",
-  "mail.message.send", "chat.flowmessage.send", "office.document.create", "calendar.event.create"];
 const pageSize = 36;
 
 /** Personal shortcuts only store opaque IDs. Always intersect with the current caller's catalog. */
@@ -88,8 +86,9 @@ export function CapabilityPicker({ functions, starters = noEvents, library, onCh
   const results = useMemo(() => {
     const matches: { entry: Entry; score: number }[] = [];
     for (const entry of entries) {
-      if (app && entry.app !== app || type && entry.type !== type) continue;
-      if (view === "common" && !common.includes(entry.id) && entry.group !== t(types.logic) && entry.type !== "ai") continue;
+      if (app && entry.app !== app) continue;
+      if (type && entry.type !== type) continue;
+      if (view === "common" && !entry.common) continue;
       if (view === "favorites" && !favorites.ids.includes(entry.id)) continue;
       const position = recent.ids.indexOf(entry.id);
       if (view === "recent" && position < 0) continue;
@@ -99,14 +98,14 @@ export function CapabilityPicker({ functions, starters = noEvents, library, onCh
       if (!words) {
         if (view === "recent") order = position;
         else if (entry.type === "ai" || entry.group === t(types.logic)) order = 0;
-        else order = common.includes(entry.id) ? 1 : 2;
+        else order = entry.common ? 1 : 2;
       }
       matches.push({ entry, score: order });
     }
     return matches.sort((a, b) => a.score - b.score);
   }, [entries, words, type, app, view, favorites.ids, recent.ids, t]);
   const groups = new Map<string, Entry[]>();
-  const flat = words || view === "recent";
+  const flat = Boolean(words) || view === "recent";
   for (const { entry } of results.slice(0, limit)) {
     const group = flat ? "" : entry.group;
     if (!groups.has(group)) groups.set(group, []);
@@ -124,7 +123,7 @@ export function CapabilityPicker({ functions, starters = noEvents, library, onCh
     </div>
     {library && !words && !app && !type && !view && <section className="fl-catalog-apps" aria-label={t("flows.catalog.apps")}>
       {apps.slice(0, expanded ? apps.length : 6).map(([name, { product, events, steps }]) =>
-        <button key={name} type="button" className="fl-option" onClick={() => { setApp(name); setLimit(pageSize); }}>
+        <button key={name} type="button" className="fl-app-choice" onClick={() => { setApp(name); setLimit(pageSize); }}>
           <span className="fl-option-title">{product && <ProductIcon kind={product} size={20}/>}{name}</span>
           <span className="fl-option-line">{t("flows.catalog.counts", { events, steps })}</span>
         </button>)}
@@ -146,12 +145,13 @@ export function CapabilityPicker({ functions, starters = noEvents, library, onCh
           const Icon = choice.kind !== "call" ? icons[choice.kind] : entry.type === "ai" ? AgentEntryMark
             : entry.type === "human" ? Hand : entry.type === "wait" ? Clock3 : Bolt;
           const marked = favorites.ids.includes(id);
+          const meta = [flat && entry.app, fn && entry.group !== t(types[entry.type]) && t(types[entry.type])].filter(Boolean).join(" · ");
           return <div className="fl-choice" key={id}>
             <button type="button" className="fl-option" title={line} disabled={!library && fn && fn.availability.state !== "ready"}
               onClick={() => { if (!library) recent.update(id); onChoose(entry); }}>
               <span className="fl-option-title"><Icon size={18}/>{label}</span>
               <span className="fl-option-line">{line.split(". ")[0]}</span>
-              {(flat || library && fn) && <span className="fl-option-meta">{[flat && entry.app, fn && t(types[entry.type])].filter(Boolean).join(" · ")}</span>}
+              {meta && <span className="fl-option-meta">{meta}</span>}
             </button>
             <IconButton size="sm" icon={Star} active={marked} aria-pressed={marked} label={t("flows.catalog.favorite", { name: label })} onClick={() => favorites.update(id)}/>
           </div>;

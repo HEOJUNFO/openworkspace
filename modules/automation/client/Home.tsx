@@ -6,7 +6,6 @@ import { approvalStarterTemplates } from "@open-workspace/core/approvals";
 import { useId, useMemo, useRef, useState } from "react";
 import { type FlowDocument, type FlowRunSummary, type FlowView } from "@open-workspace/automation-contracts";
 import type { FlowTemplate } from "@open-workspace/automation-contracts/ai";
-import { agentStarterOf } from "@open-workspace/automation-contracts/judgment";
 import { startsOnIncomingWebhook } from "@open-workspace/automation-contracts/incoming-webhooks";
 import { requiresOrganizationReview } from "@open-workspace/automation-contracts/tree";
 import { flowDslVersion } from "@open-workspace/automation-contracts";
@@ -18,11 +17,11 @@ import { Check, CircleAlert, CirclePause, ChevronLeft, ChevronRight, Play, Star,
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import { api, finished, useAutomationAdminPrivileges, useLoaded, usePolling } from "./api";
 import { Filter, SearchField, useShortcuts } from "./CapabilityPicker";
-import { describeFlow, starterKinds, types, type StepType } from "./discovery";
+import { describeFlow, starterKind, starterKinds, types, type StepType } from "./discovery";
 import { IconButton } from "@open-workspace/client-core/ui/IconButton";
 import { FlowMarks } from "./FlowMarks";
 import { eventName, failureMessage } from "./labels";
-import { isTimed, scheduleLine } from "./Chart";
+import { scheduleLine } from "./Chart";
 import { ShareReport } from "./ShareReport";
 
 /*
@@ -67,7 +66,7 @@ const topics: Record<string, string[]> = {
   "personal-mail-followups": ["mail", "tasks"], "watch-sources-weekly": ["reports", "ai"],
   "org-database-sync": ["sync"], "org-api-sync": ["sync"],
 };
-const topicsOf = (template: FlowTemplate) => topics[template.id] ?? ["other"];
+const topicsOf = (template: FlowTemplate) => topics[template.id] ?? [template.category === "ai" || template.category === "files" ? template.category : "other"];
 
 /**
  * Discover (FLW-010), after Workspace Studio's: a box to describe a flow in words, the way to start from scratch, and
@@ -86,6 +85,7 @@ export function Discover({ compact, approvals }: { compact?: boolean; approvals?
   const [words, setWords] = useState("");
   const [drafting, setDrafting] = useState(false);
   const [starting, setStarting] = useState("");
+  const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string>();
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const prompt = useRef<HTMLTextAreaElement>(null);
@@ -124,7 +124,6 @@ export function Discover({ compact, approvals }: { compact?: boolean; approvals?
     }
   };
   const templates = offered.value?.templates ?? [];
-  const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const categories = [...new Set(templates.flatMap(topicsOf))];
   const categoryName = (key: string) => t(`flows.templates.${key}`);
@@ -135,6 +134,12 @@ export function Discover({ compact, approvals }: { compact?: boolean; approvals?
   const approvalCards = approvals && (!category || category === "approvals") ? approvalStarterTemplates
     .map(starter => ({ slug: starter.slug, ...starterSummary(starter, locale) }))
     .filter(({ name, description }) => !query || [name, description, categoryName("approvals")].join(" ").toLowerCase().includes(query)) : [];
+  const groups = new Map<string, FlowTemplate[]>();
+  for (const template of displayed) {
+    const topic = category ?? topicsOf(template)[0];
+    if (!groups.has(topic)) groups.set(topic, []);
+    groups.get(topic)!.push(template);
+  }
   const featured = templates.filter((template) => template.definition);
   const suggestions = featured.length ? featured : templates;
   const currentIndex = suggestions.length ? featuredIndex % suggestions.length : 0;
@@ -196,9 +201,9 @@ export function Discover({ compact, approvals }: { compact?: boolean; approvals?
         onClick={() => setCategory(key)}>{key ? categoryName(key) : t("flows.studio.all")}</button>)}
     </div>}
     {!compact && offered.value && !displayed.length && !approvalCards.length && <p className="fl-empty" role="status">{t("flows.catalog.empty")}</p>}
-    {!compact && [...new Set(displayed.map(template => category ?? topicsOf(template)[0]))].map(key => <section key={key} className="fl-templates" aria-label={categoryName(key)}>
+    {!compact && [...groups].map(([key, cards]) => <section key={key} className="fl-templates" aria-label={categoryName(key)}>
       <h2>{categoryName(key)}</h2>
-      <ul>{displayed.filter(template => category || topicsOf(template)[0] === key).map((template) => <li key={template.id} className="fl-template">
+      <ul>{cards.map((template) => <li key={template.id} className="fl-template">
         <h3>{templateText(template, "name", template.name)}</h3>
         <p>{templateText(template, "description", template.description)}</p>
         {template.definition && <FlowMarks definition={template.definition} strip/>}
@@ -223,12 +228,11 @@ export function Discover({ compact, approvals }: { compact?: boolean; approvals?
 
 /** What a flow's starter is, in a few words. */
 export function starterLine(flow: FlowView, t: (id: string, params?: Record<string, string>) => string) {
-  const schedule = flow.definition.schedule as { cron?: string; on?: { one?: { with?: { type?: string } } } } | undefined;
-  if (agentStarterOf(flow.definition)) return t("flows.starter.agent");
-  if (startsOnIncomingWebhook(flow.definition)) return t("flows.starter.incomingWebhook");
-  if (isTimed(flow.definition)) return `${t("flows.starter.schedule")} · ${scheduleLine(flow.definition, t)}`;
-  const type = schedule?.on?.one?.with?.type;
-  return type ? eventName(type, t) : t("flows.starter.manual");
+  const kind = starterKind(flow.definition);
+  const label = t(starterKinds[kind]);
+  if (kind === "schedule") return `${label} · ${scheduleLine(flow.definition, t)}`;
+  const type = flow.definition.schedule?.on?.one?.with?.type;
+  return kind === "event" && type ? eventName(type, t) : label;
 }
 
 function flowStatus(flow: FlowView) {
@@ -282,7 +286,8 @@ export function MyFlows({ compact, me, onRan }: { compact?: boolean; me?: string
     if (view === "favorites" && !favorites.ids.includes(flow.id)) return false;
     if (view === "attention" && !flow.paused && !flow.failing && flow.lastRun?.state !== "failed") return false;
     const entry = index.entries.get(flow.id)!;
-    if (starter && entry.starter !== starter || app && !entry.apps.has(app)) return false;
+    if (starter && entry.starter !== starter) return false;
+    if (app && !entry.apps.has(app)) return false;
     if (needEffects && !effects.value) return false;
     if (step === "external") {
       if (![...entry.calls].some(id => effects.value?.get(id) === "external")) return false;
