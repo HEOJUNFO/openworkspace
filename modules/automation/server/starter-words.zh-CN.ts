@@ -12,10 +12,19 @@ export const draftKeywords: Record<string, string> = {
   日历事件: "calendar event", 列出: "list", 会议开始: "calendar occurrence due", 会议结束: "calendar occurrence due",
   审批: "decision ask", 审核: "decision ask", 批准: "decision ask", 提问: "ai ask", 润色: "ai write", 总结: "ai summarize", 摘要: "ai summarize",
   提取: "ai extract", 分类: "ai classify", 判断: "ai decide", 翻译: "translate", 技能: "skills", 邮件: "mail message", 邮箱: "mail",
-  发送: "send", 收到: "received", 回复: "reply", 附件: "attachment", 通知: "notify", 消息: "message", 群聊: "chat", 聊天: "chat",
+  发送: "send", 收到: "received", 回复: "reply", 附件: "attachment", 消息: "message", 群聊: "chat", 聊天: "chat",
   表格: "sheet", 单元格: "sheet range", 新增行: "row add", 编辑: "edited", 更新: "update", 更改: "changed", 添加: "add", 移动: "move",
   文件: "file", 文件夹: "folder", 文档: "doc", 表单: "form", 提交: "submitted", 日历: "calendar", 日程: "calendar event",
-  会议: "meeting", 纪要: "minutes", 任务: "task", 创建: "create", 联系人: "contact", 提醒: "reminder", 搜索: "search",
+  会议: "meeting", 纪要: "minutes", 任务: "task todo", 创建: "create", 联系人: "contact", 提醒: "reminder", 搜索: "search",
+  待办: "todo task", 清单: "list", 列表: "list", 项目: "project", 标签: "label", 笔记: "note", 笔记本: "notebook",
+  知识库: "knowledge", 云盘: "drive file", 网盘: "drive file", 通讯录: "contact", 群组: "group", 频道: "channel",
+  答卷: "response", 答复: "response", 回答: "answer", 问卷: "form", 记录: "record", 申请: "request", 站点: "site",
+  录音: "recording", 转录: "transcript", 评论: "comment", 链接: "link", 空间: "space", 会话: "conversation",
+  数量: "count", 统计: "count", 未读: "unread count", 通知: "notification notify", 版本: "version", 历史: "history",
+  加星: "star starred", 星标: "starred", 重复: "duplicate", 查重: "duplicate", 筛选: "filter search", 筛出: "search",
+  查找: "find search", 检索: "search", 查询: "get list", 读取: "get read", 详情: "get", 详细: "get", 查看: "get",
+  完成: "completed complete", 就绪: "ready", 发布: "publish published", 归档: "archive", 删除: "delete", 分享: "share",
+  保存: "save", 生成: "generate", 建: "create", 撰写: "write", 写: "write", 来信: "mail message", 转成: "to",
 };
 
 export const chineseStarterWords: typeof englishStarterWords = {
@@ -33,6 +42,13 @@ export const chineseStarterWords: typeof englishStarterWords = {
 };
 
 /** Only the trigger clause is evidence for an automatic start. */
+export const quotedMaterial = /"[^"]*"|“[^”]*”|「[^」]*」|『[^』]*』/gu;
+export const clauseBreak = /[，。；、]|然后|接着|随后|并且/u;
+export const negativeAction = /^(?:请)?(?:无需|不用|别|不要|不需要|禁止|不得|不再|不允许)/u;
+export const readOnlyRequest = /只读|仅读取|仅查看/u;
+export const createObject = /(?:创建|新建|建)(?!议|筑|设|立)/u;
+export const allRequired = /(?:均|都|全部|两项|所有字段)(?:为|是)?必填/u;
+export const eventClause = /^(?:请)?(?:每当|一旦|每次|当(?!我|天|前)|有新)|(?:时|之后|后)$/u;
 export const automaticStart = /^(?:请|帮我|自动|在|当|每当|每次|一旦)*(?:收到|接收|有新).{0,12}(?:邮件|来信)|^(?:请|帮我)?(?:每当|当|每次|一旦)[^，。]{0,12}(?:新建|创建)/u;
 export const meetingStart = /^(?:请|帮我|在|每当|当|每次)*[^，。]{0,18}会议(?:开始|结束)(?:前|后)/u;
 export const manualStart = /^(?:请|帮我|由我|我|当我|在)?手动/u;

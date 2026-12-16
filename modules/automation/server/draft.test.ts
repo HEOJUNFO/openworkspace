@@ -136,7 +136,9 @@ test("manual drafts keep relevant actions in a bounded catalog, even past thousa
   const { draft, asked } = drafts([{ name: "Report", starter: { kind: "event", event: "manual" }, steps: [
     { kind: "step", name: "write", function: "automation.ai.ask", input: { prompt: "Write." } },
     { kind: "step", name: "approve", function: "automation.decision.ask", input: { message: "${ $context.write.text }" } },
-  ] }, invoices], { entries: [...large, ...entries] });
+  ] }, { name: "Locate", starter: { kind: "manual" }, steps: [
+    { kind: "step", name: "locate", function: "rare.telescope.locate" },
+  ] }], { entries: [...large, ...entries] });
   const result = await draft("手动启动，用 AI 提问润色简报，然后请求我本人审批", ada);
   assert.equal(result.definition.schedule, undefined);
   const system = String(asked[0].messages[0].content);
@@ -412,4 +414,77 @@ test("a standalone extraction preserves quoted text without inventing a paramete
   assert.deepEqual(extract.with, { text: "周三交付", fields: { due: { type: "string" } } });
   const variable = await draft("Start manually and extract a date from the input text", ada);
   assert.ok(variable.definition.input);
+});
+
+test("separate resource verbs survive competing actions and reject a substituted write inside a branch", async () => {
+  const entries = [
+    ...Array.from({ length: 100 }, (_, index) => entry(`warehouse.bin${index}.create`)),
+    entry("warehouse.parcel.create"), entry("warehouse.label.create"), entry("fleet.truck.get", { effect: "none" }),
+  ];
+  const plan = (id: string) => ({
+    name: "Dispatch", starter: { kind: "manual" }, steps: [
+      { kind: "step", name: "truck", function: "fleet.truck.get" },
+      { kind: "checkIf", when: "true", yes: { steps: [{ kind: "step", name: "parcel", function: id }] }, otherwise: { steps: [] } },
+    ],
+  });
+  const { draft, asked, verified } = drafts([plan("warehouse.label.create"), plan("warehouse.parcel.create")], { entries });
+  await draft("Manually get a fleet truck, then create a warehouse parcel", ada);
+  assert.equal(verified.length, 1);
+  assert.match(String(asked[0].messages[0].content), /"id":"fleet.truck.get"/);
+  assert.match(String(asked[0].messages[0].content), /"id":"warehouse.parcel.create"/);
+  assert.match(String(asked[1].messages[1].content), /Use warehouse.parcel.create/);
+});
+
+test("read-only plans reject nested effects and ignore commands quoted as data", async () => {
+  const plan = { name: "Lookup", starter: { kind: "manual" }, steps: [
+    { kind: "forEach", in: "[]", steps: [{ kind: "step", name: "post", function: "journal.note.create" }] },
+  ] };
+  const entries = [entry("journal.note.create"), entry("journal.note.list", { effect: "none" })];
+  const { draft, asked, verified } = drafts([plan, plan], { entries });
+  await assert.rejects(draft('Read-only lookup of "create a journal note"', ada), /side effects/);
+  assert.doesNotMatch(String(asked[0].messages[0].content), /journal.note.create/);
+  assert.equal(verified.length, 0);
+});
+
+test("event paths bind to the declared envelope and array roots do not grow a wrapper", async () => {
+  const entries = [entry("lab.batch.scan", { effect: "none", output: { type: "array", items: {
+    type: "object", properties: { code: { type: "string" } }, additionalProperties: false,
+  } } }), entry("lab.result.get", { effect: "none" })];
+  const labEvents = [{ ...events[0], type: "lab.batch.ready" }];
+  const plan = (list: string) => ({ name: "Lab", starter: { kind: "event", event: "lab.batch.ready" }, steps: [
+    { kind: "step", name: "scan", function: "lab.batch.scan", input: { text: "${ $workflow.input.id }" } },
+    { kind: "forEach", in: list, steps: [{ kind: "step", name: "read", function: "lab.result.get", input: { text: "${ $item.code }" } }] },
+  ] });
+  const { draft, asked } = drafts([plan("$context.scan.rows"), plan("$context.scan")], { entries, events: labEvents });
+  const { definition } = await draft("Whenever a lab batch is ready, scan it and get each result", ada);
+  assert.match(String(asked[1].messages[1].content), /Loop over the array itself/);
+  const scan = definition.do[0].scan;
+  assert.ok("with" in scan);
+  assert.deepEqual(scan.with, { text: "${ $workflow.input[0].data.id }" });
+});
+
+test("several mandatory inputs compose into a single evaluated value without executable fragments", async () => {
+  const plan = (text: string) => ({
+    name: "Lookup", starter: { kind: "manual", values: [{ name: "first" }, { name: "last" }] },
+    steps: [{ kind: "step", name: "lookup", function: "directory.member.get", input: { text } }],
+  });
+  const { draft, asked } = drafts([plan("Member ${ $workflow.input.first | tostring }"), plan("${ $workflow.input.last }, ${ $workflow.input.first }")],
+    { entries: [entry("directory.member.get", { effect: "none" })] });
+  const { definition } = await draft("Manually look up a directory member by first and last name, both required", ada);
+  assert.equal(asked.length, 2);
+  assert.deepEqual(definition.input?.schema?.document?.required, ["first", "last"]);
+  const lookup = definition.do[0].lookup;
+  assert.ok("with" in lookup);
+  assert.deepEqual(resolve(lookup.with, { input: null, variables: { workflow: { input: { first: "Ada", last: "A" } } } }), { text: "A, Ada" });
+});
+
+test("an excluded operation cannot reappear inside an otherwise valid plan", async () => {
+  const entries = [entry("archive.record.get", { effect: "none" }), entry("archive.record.delete", { effect: "destructive" })];
+  const plan = { name: "Review", starter: { kind: "manual" }, steps: [
+    { kind: "step", name: "read", function: "archive.record.get" },
+    { kind: "step", name: "remove", function: "archive.record.delete" },
+  ] };
+  const { draft, verified } = drafts([plan, plan], { entries });
+  await assert.rejects(draft("Get an archive record. Never delete it.", ada), /explicitly excludes/);
+  assert.equal(verified.length, 0);
 });

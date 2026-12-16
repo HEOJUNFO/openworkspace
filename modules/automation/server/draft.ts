@@ -3,7 +3,7 @@ import { DATA_SYNC_STEP } from "@open-workspace/automation-contracts/data-sync";
 import { addressedGoalPlan } from "./addressed-goals.ts";
 import { chineseMeetingPlans, meetingTemplates } from "./meeting-templates.ts";
 import { englishStarterWords } from "./starter-words.ts";
-import { automaticStart, chineseStarterWords, deferredChat, draftActionNames, draftKeywords, manualStart, meetingStart, numericCondition, recurringStart, requiredInput, suppliedMaterial } from "./starter-words.zh-CN.ts";
+import { allRequired, automaticStart, chineseStarterWords, deferredChat, draftActionNames, draftKeywords, manualStart, meetingStart, numericCondition, recurringStart, requiredInput, suppliedMaterial } from "./starter-words.zh-CN.ts";
 import { secretaryTemplates } from "./secretary-templates.ts";
 import { Ajv } from "ajv";
 import { isDeepStrictEqual } from "node:util";
@@ -17,6 +17,8 @@ import { withCalendarOffset } from "@open-workspace/automation-contracts/calenda
 import { chatFlowSend } from "@open-workspace/core/recipient";
 import { calendarOccurrenceDue } from "@open-workspace/core/calendar-occurrence";
 import { bindDraft, calendarDay, conditionText, dayInputs, meetingRequest } from "./draft-bindings.ts";
+import { draftFunctionLimit, draftIntent } from "./draft-intent.ts";
+import { validateDraft } from "./draft-validation.ts";
 import { resolveDraftScope } from "./draft-scope.ts";
 import { exportAs, uniqueName } from "@open-workspace/automation-contracts/tree";
 import { selectCapabilityActs, type Availability, type CapabilityDefinition, type CatalogEntry } from "@open-workspace/core/capability";
@@ -184,14 +186,22 @@ function fieldsOf(schema: Record<string, unknown> | undefined): Record<string, s
   return Object.fromEntries(fields.slice(0, 12).map(([name, field]) => {
     const type = Array.isArray(field.enum) && JSON.stringify(field.enum).length < 160 ? `one of ${field.enum.map((value) => JSON.stringify(value)).join(", ")}` : [field.type].flat().filter(Boolean).join(" or ") || "any";
     const says = typeof field.description === "string" ? `: ${field.description.slice(0, 90)}` : "";
-    return [name, `${type}${required.has(name) ? ", required" : ""}${says}`];
+    const items = field.items as Record<string, unknown> | undefined;
+    const itemFields = Object.keys(items?.properties ?? {}).slice(0, 10);
+    const shape = itemFields.length ? ` of objects with ${itemFields.join(", ")}` : "";
+    return [name, `${type}${shape}${required.has(name) ? ", required" : ""}${says}`];
   }));
+}
+
+function outputOf(schema: Record<string, unknown>) {
+  if (schema?.type === "array") return { root: "array, iterate the result directly without a field", items: fieldsOf(schema.items as Record<string, unknown>) };
+  return fieldsOf(schema);
 }
 
 const firstSentence = (text: string) => (/^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text).slice(0, 240);
 
 // Rank before expanding schemas. Only the prompt is bounded, the full authorized catalog still validates the plan.
-function relevant(description: string, starter?: string) {
+function relevant(description: string, starter?: string, priority?: ReadonlyMap<string, number>) {
   const words = (text: string) => text.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().match(/[a-z0-9]+/g) ?? [];
   const terms = new Set(words(description).filter(term => term.length > 1 && !/^(the|and|this|that|when|then|from|with|into|in|on|for|of|to|an|it|is|me|my|if|flow)$/.test(term)));
   for (const [keyword, value] of Object.entries(draftKeywords)) {
@@ -216,7 +226,7 @@ function relevant(description: string, starter?: string) {
   if (has("chat", "conversation", "space")) preferred.add("chat.message.send");
   if (has("file", "spreadsheet", "sheet")) preferred.add("files.file.created");
   const matches = (value: string) => [...new Set(words(value))].filter(word => terms.has(word)).length;
-  const rank = (id: string, detail: string) => (description.includes(id) ? 1000 : 0) + (preferred.has(id) ? 100 : 0) + matches(id) * 10 + matches(firstSentence(detail))
+  const rank = (id: string, detail: string) => (priority?.get(id) ?? 0) + (description.includes(id) ? 1000 : 0) + (preferred.has(id) ? 100 : 0) + matches(id) * 10 + matches(firstSentence(detail))
     + (id === aiSteps.ask.id ? 2 : 0);
   return function select<T, U>(items: T[], score: (item: T, ranker: typeof rank) => number, show: (item: T) => U, limit: number, budget: number) {
     const ordered = items.map(item => ({ item, score: score(item, rank) }));
@@ -292,7 +302,7 @@ function prepareSteps(plan: FlowPlan, deferDestination: boolean, description: st
       const part = /^([^$]*)\$\{\s*\$workflow\.input\.(\w+)\s*\}([^$]*)$/.exec(step.input.prompt);
       if (part && values.some(value => value.name === part[2])) {
         const reference = valueOf([{ variable: "workflow", path: ["input", part[2]] }]);
-        if (step.input.material === undefined || step.input.material === reference) {
+        if (!step.input.material || step.input.material === reference) {
           const label = /\p{Script=Han}/u.test(step.input.prompt) ? suppliedMaterial : "the supplied material";
           step.input.prompt = part[1] + label + part[3];
           step.input.material = reference;
@@ -396,7 +406,8 @@ export function startDrafts(options: DraftOptions) {
     const meeting = Boolean(request.offset) || meetingStart.test(lead) || /^(?:please )?(?:\d+ (?:minutes?|hours?|days?) )?(?:before|after)\b.{0,32}\b(?:meetings?|events?)\b/i.test(lead);
     const incomingMail = catalog.events.has("mail.message.arrived") && /^(?:when|whenever|each time)\s+(?:(?:an?|new|incoming)\s+)*(?:emails?|mail)\s+(?:arrives?|is received|are received)\b/i.test(lead);
     const automatic = incomingMail || automaticStart.test(lead) || /^(when|whenever|each time)\b.{0,64}\b(arrives?|received|created|updated|edited|changes?)\b/i.test(lead);
-    const expected = manual ? "manual" : recurring ? "schedule" : meeting || automatic ? "event" : undefined;
+    const intent = draftIntent(description, entries, events, meeting || automatic);
+    const expected = manual ? "manual" : recurring ? "schedule" : intent.triggered ? "event" : undefined;
     // Some providers always choose the first branch of anyOf. Narrow only for explicit triggers.
     const starterSchema = flowPlanSchema.properties.starter.anyOf.find(schema => schema.properties.kind.const === expected);
     let output: Record<string, unknown> = modelPlan;
@@ -418,23 +429,30 @@ export function startDrafts(options: DraftOptions) {
     const explicit = Object.entries(draftActionNames).filter(([key, label]) =>
       compact.includes("ai" + label) || compact.includes("automation.ai." + key) || (key === "ask" && /\bask ai\b/i.test(description))
     ).map(([key]) => "automation.ai." + key).filter(id => catalog.functions.has(id));
-    const select = relevant(description + " " + explicit.join(" "));
+    const select = relevant(description + " " + explicit.join(" "), undefined, intent.priority);
     const listed = {
       events: manual || recurring ? [] : select(events, (event, rank) => rank(event.type, event.description), event => ({ type: event.type, when: firstSentence(event.description), data: fieldsOf(event.data as Record<string, unknown>) }), 6, 2600),
-      functions: select(entries, (entry, rank) => rank(entry.id, entry.description), (entry: CatalogEntry) => ({
-        id: entry.id, does: firstSentence(entry.description), input: fieldsOf(entry.input), output: fieldsOf(entry.output as Record<string, unknown>),
+      functions: select(entries.filter(entry => !intent.forbidden.has(entry.id) && (!intent.readOnly || entry.effect === "none")), (entry, rank) => rank(entry.id, entry.description), (entry: CatalogEntry) => ({
+        id: entry.id, does: firstSentence(entry.description), input: fieldsOf(entry.input), output: outputOf(entry.output as Record<string, unknown>),
         ...(entry.effect === "external" ? { reachesOutside: true } : {}), ...(entry.effect === "destructive" ? { cannotBeUndone: true } : {}),
-      }), 12, 8500),
+      }), draftFunctionLimit, 8500),
     };
     const offered = new Set(listed.functions.map(entry => entry.id));
     const guidance = [
+      "- Plan in order: identify the trigger, then each requested operation and its target. Include necessary reads. Preserve conditions and per-item scope. Never replace a missing operation with a different write, a document, or an AI answer. Only perform requested writes.",
+      "- Read array outputs directly. Use a named field only on an object. For combined text use one whole expression with jq string interpolation. Mark every explicitly mandatory manual input required.",
+      intent.readOnly && "This request is read-only. Do not add any writes.",
+      intent.required.size && `Required creation actions: ${[...intent.required].join(", ")}. Keep their conditions and loop scope.`,
       "- Use simple, unique ASCII lowerCamelCase identifiers for step names and references. Write the flow title and user-facing text in the language of the request. Use only declared manual values for a manual starter. Keep literal material from the request as a literal. An expression must occupy the entire field, with no surrounding text.",
       expected && `The requested starter kind is ${expected}. Preserve it even if an input is missing.`,
       '- Preserve negative constraints. Do not invent IDs, dates, manual inputs, expressions or additional effects. Use double quotes for string comparisons. JavaScript and new Date() are invalid. Omit unsupported dynamic date bounds and unknown destinations for the editor.',
       manual && '- A manual value is {"name":"topic","type":"string","required":true}. Preserve all required flags. For Ask AI put only instructions in prompt and pass the actual variable separately as material.',
       recurring && '- A schedule uses {"kind":"schedule","cron":"0 9 * * 1-5"} for weekdays at 09:00. Exactly five fields, no seconds. Adapt to the requested time. Only set timeZone if explicitly requested. Otherwise omit timeZone to use the owner’s zone. Never invent time functions.',
       day && offered.has("calendar.event.list") && `- For ${day} use calendar.event.list with input ${JSON.stringify(dayInputs(day))}. The output list is occurrences. For each title use {"kind":"forEach","in":"\${ $context.lookup.occurrences }","steps":[]} after naming the list step lookup. Read each title from \${ $item.title } inside the loop. Do not invent calendar IDs.`,
-      expected === "event" && !meeting && '- Event format: {"kind":"event","event":"listed.event.id","where":{}}.',
+      expected === "event" && !meeting && '- Event format: {"kind":"event","event":"listed.event.id","where":{}}. Each data field is at ${ $workflow.input[0].data.FIELD }. Never invent a manual input for it. Use the ID of the affected object to read details.',
+      expected === "event" && listed.events.length && "Event bindings by type: " + JSON.stringify(listed.events.slice(0, 2).map(event => ({
+        type: event.type, fields: Object.keys(event.data).map(field => valueOf([{ variable: "workflow", path: ["input", 0, "data", field] }])),
+      }))),
       listed.events.some(item => item.type === "mail.message.arrived") && offered.has("mail.thread.get") && '- New mail supplies mailbox and messages (an array of string IDs), never a body. For each ID in ${ $workflow.input[0].data.messages } call mail.thread.get with mailbox ${ $workflow.input[0].data.mailbox } and message ${ $item }. Call the result thread. Use ${ $context.thread.messages | map(select(.id == $item)) | .[0].text } for its body. Never assume the first message is the new one. For the message subject use ${ $context.thread.messages | map(select(.id == $item)) | .[0].subject }. The subject of the whole thread may differ. Keep all dependent steps and conditions inside this loop. Do not poll or use raw MIME.',
       meeting && offered.has("calendar.event.get") && '- A calendar occurrence has event (ID), no title. Use calendar.event.get with event ${ $workflow.input[0].data.event } before reading its title. A calendar.event.list result contains occurrences, each with title.',
       offered.has("chat.message.send") && '- For a chat space, use chat.message.send with text. Omit conversation when unspecified. Never invent a recipient.',
@@ -499,16 +517,21 @@ export function startDrafts(options: DraftOptions) {
       if (values.length === 1 && (requiredInput.test(lead) || /\b(?:a |one )?required (?:text|number|boolean|input|field)\b/i.test(lead))) {
         values[0].required = true;
       }
+      if (allRequired.test(lead) || /\b(?:both|all)(?: inputs| fields)? (?:are )?required\b/i.test(lead)) {
+        for (const value of values) value.required = true;
+      }
       prepareSteps(candidate, deferDestination, description);
       const built = buildPlan(candidate, catalog, context.workspace);
       if (!built.definition) { problems = built.problems; continue; }
+      problems = validateDraft(built.definition, intent, catalog.functions, catalog.events, offered);
+      if (problems.length) continue;
       // The checks of every flow, as the person: the proposal says what is still to fill in before it may be turned on.
       const definition = await resolveDraftScope(registry, context, built.definition, request.primary);
       const { findings } = await options.verify(context, definition);
       // Missing user input is editable. A reference to a nonexistent result needs a corrected plan.
       const invalid = findings.filter(finding => finding.severity === "error" && (
         finding.code === "variable_unavailable" || finding.code === "expression_invalid" ||
-        (attempt + 1 < ATTEMPTS && ["input_unknown", "type_mismatch", "schedule_cron", "field_name"].includes(finding.code))
+        ["input_unknown", "type_mismatch", "schedule_cron", "field_name"].includes(finding.code)
       ));
       if (invalid.length) {
         problems = invalid.slice(0, 3).map(finding => finding.message.slice(0, 250));
