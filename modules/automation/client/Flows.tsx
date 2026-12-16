@@ -1,5 +1,5 @@
 import { Suspense, useMemo, useState } from "react";
-import { useSession } from "@open-workspace/client-core/account";
+import { sessionScope, useSession } from "@open-workspace/client-core/account";
 import { appById, turnedOff, type AppPageProps } from "@open-workspace/client-core/apps";
 import { Popover } from "@open-workspace/client-core/shell";
 import { PageSurface } from "@open-workspace/client-core/frames/PageSurface";
@@ -89,7 +89,7 @@ export default function Flows({ app, route }: AppPageProps) {
       <FlowEditor key={id} id={id} back="#/flows/mine" me={me}/></div> :
     <div key={library ? "library" : place} className={`fl-main ${library || contributed || place === "catalog" ? "fl-library" : ""} ${place === "skills" ? "fl-skills" : ""}`}>
       {problem && <p role="alert" className="fl-error">{problem}</p>}
-      {place === "catalog" ? <CapabilityLibrary/> : place === "connections" ? <StudioConnections tab={id}/> : contributed ? <Suspense fallback={<p role="status">{t("flows.loading")}</p>}>
+      {place === "catalog" ? <CapabilityLibrary key={sessionScope(session)}/> : place === "connections" ? <StudioConnections tab={id}/> : contributed ? <Suspense fallback={<p role="status">{t("flows.loading")}</p>}>
         {Content ? <Content base={`/flows/${place}`} route={route}/> : <p role="status">{t("flows.nav.unavailable")}</p>}
       </Suspense> : library ? <main>
         <h1>{t("flows.nav.label")}</h1>

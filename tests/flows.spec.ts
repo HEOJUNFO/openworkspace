@@ -281,7 +281,7 @@ test.describe("Flows in a workspace of one's own", () => {
     await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
   });
 
-  test("Studio finds a meeting template by either topic and narrows approval templates", async ({ page }) => {
+  test("Studio finds a meeting template by either topic and narrows approval templates", async ({ page, request }) => {
     await page.goto("/#/flows");
     const categories = page.getByRole("group", { name: "Template categories" });
     const search = page.getByRole("searchbox", { name: "Search templates" });
@@ -294,6 +294,47 @@ test.describe("Flows in a workspace of one's own", () => {
     await expect(page.locator(".fl-template")).toHaveCount(0);
     await search.fill("expense claim");
     await expect(page.locator(".fl-template h3")).toHaveText([/expense claim/i]);
+    await setLanguage(request, "zh-CN");
+    try {
+      await page.reload();
+      await page.getByRole("searchbox", { name: "搜索模板" }).fill("自动汇总");
+      await expect(page.locator(".fl-template h3")).toHaveText(["费用报销"]);
+    } finally { await resetPreferences({ request }); }
+  });
+
+  test("Studio reuses capability details across lookups and counts each matching flow once", async ({ page, request }) => {
+    const zones = { call: "calendar.timezone.list:1@default", with: {} };
+    const flow = await capability<Flow>(request, "automation.flow.create", { definition: {
+      document: head("zones", "Check time zones"),
+      do: [{ first: zones }, checkIf("condition", "${ true }", [{ nested: zones }])],
+    } });
+    await page.goto("/#/flows/catalog");
+    const main = page.getByRole("main");
+    await expect(main.locator(".fl-option").first()).toBeVisible();
+    const requests: string[] = [];
+    page.on("request", request => {
+      const endpoint = request.url().split("/").at(-1);
+      if (endpoint && ["automation.flow.list", "automation.template.list", "capabilities"].includes(endpoint)) requests.push(endpoint);
+    });
+    const details = page.getByRole("dialog");
+    for (const id of ["calendar.occurrence.due", "calendar.timezone.list", "office.document.create"]) {
+      await main.getByRole("searchbox").fill(id);
+      await main.locator(".fl-option").first().click();
+      const match = id === "calendar.timezone.list";
+      await expect(details.getByRole("heading", { name: match ? "Used in 1 flow" : "Used in 0 flows" })).toBeVisible();
+      await expect(details.getByRole("link", { name: "Check time zones" })).toHaveCount(match ? 1 : 0);
+      if (id === "calendar.occurrence.due") expect(requests).not.toContain("capabilities");
+      await details.getByRole("button", { name: "Close", exact: true }).click();
+    }
+    expect(requests.sort()).toEqual(["automation.flow.list", "automation.template.list", "capabilities"]);
+
+    await main.getByRole("searchbox").fill("calendar.timezone.list");
+    await main.locator(".fl-option").first().click();
+    await expect(details.getByRole("link", { name: "Check time zones" })).toBeVisible();
+    await capability(request, "automation.flow.update", {
+      id: flow.id, expectedRevision: flow.draftRevision, definition: { ...flow.definition, do: [] },
+    });
+    await expect(details.getByRole("heading", { name: "Used in 0 flows" })).toBeVisible();
   });
 
   test("Studio browses app events, opens a draft and reuses a favorite step on a phone", async ({ page, request }, info) => {

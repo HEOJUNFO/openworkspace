@@ -85,6 +85,7 @@ export function CapabilityPicker({ functions, starters = noEvents, library, onCh
   const [expanded, setExpanded] = useState(false);
   const results = useMemo(() => {
     const matches: { entry: Entry; score: number }[] = [];
+    const logic = t(types.logic);
     for (const entry of entries) {
       if (app && entry.app !== app) continue;
       if (type && entry.type !== type) continue;
@@ -97,7 +98,7 @@ export function CapabilityPicker({ functions, starters = noEvents, library, onCh
       let order = score;
       if (!words) {
         if (view === "recent") order = position;
-        else if (entry.type === "ai" || entry.group === t(types.logic)) order = 0;
+        else if (entry.type === "ai" || entry.group === logic) order = 0;
         else order = entry.common ? 1 : 2;
       }
       matches.push({ entry, score: order });
