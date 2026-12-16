@@ -41,3 +41,4 @@ export const recurringStart = /^(?:请|帮我|在|于)*(?:每个?工作日|每�
 export const deferredChat = /(?:聊天空间|群聊|会话|收件人|接收人|发送目标|空间)[^，。]{0,12}(?:稍后|之后|后续|待选|待填|留空)|(?:稍后|之后|后续)[^，。]{0,6}(?:选择|指定)(?:聊天空间|群聊|会话|收件人)/u;
 export const numericCondition = /(?:大于|小于|超过|低于|不少于|不超过)\s*\d/u;
 export const requiredInput = /(?:输入|填写)(?:一个)?必填(?:的)?(?:文本|数字|字段|参数)/u;
+export const suppliedMaterial = "所提供的材料";

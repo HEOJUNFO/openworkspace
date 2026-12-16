@@ -3,7 +3,7 @@ import { DATA_SYNC_STEP } from "@open-workspace/automation-contracts/data-sync";
 import { addressedGoalPlan } from "./addressed-goals.ts";
 import { chineseMeetingPlans, meetingTemplates } from "./meeting-templates.ts";
 import { englishStarterWords } from "./starter-words.ts";
-import { automaticStart, chineseStarterWords, deferredChat, draftActionNames, draftKeywords, manualStart, meetingStart, numericCondition, recurringStart, requiredInput } from "./starter-words.zh-CN.ts";
+import { automaticStart, chineseStarterWords, deferredChat, draftActionNames, draftKeywords, manualStart, meetingStart, numericCondition, recurringStart, requiredInput, suppliedMaterial } from "./starter-words.zh-CN.ts";
 import { secretaryTemplates } from "./secretary-templates.ts";
 import { Ajv } from "ajv";
 import { isDeepStrictEqual } from "node:util";
@@ -279,11 +279,16 @@ function prepareSteps(plan: FlowPlan, deferDestination: boolean) {
       const field = /^\$\{\s*\$workflow\.input\.(\w+)\s*\}$/.exec(step.input.message)?.[1];
       if (values.some(value => value.name === field && value.type === "number")) step.input.message = `\${ $workflow.input.${field} | tostring }`;
     }
-    // Mixed literals are otherwise sent verbatim. Bind only a single plain starter field as a chip.
+    // Keep a variable in material. Interpolating it into instructions would make user data part of the prompt.
     if (id === aiSteps.ask.id && typeof step.input.prompt === "string") {
       const part = /^([^$]*)\$\{\s*\$workflow\.input\.(\w+)\s*\}([^$]*)$/.exec(step.input.prompt);
       if (part && values.some(value => value.name === part[2])) {
-        step.input.prompt = valueOf([part[1], { variable: "workflow", path: ["input", part[2]] }, part[3]].filter(Boolean));
+        const reference = valueOf([{ variable: "workflow", path: ["input", part[2]] }]);
+        if (step.input.material === undefined || step.input.material === reference) {
+          const label = /\p{Script=Han}/u.test(step.input.prompt) ? suppliedMaterial : "the supplied material";
+          step.input.prompt = part[1] + label + part[3];
+          step.input.material = reference;
+        }
       }
     }
     if ((id === "chat.message.send" || id === chatFlowSend) && typeof step.input.text === "string") {

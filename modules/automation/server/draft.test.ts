@@ -285,7 +285,7 @@ test("numeric manual values become text when used directly as an approval messag
   assert.deepEqual(review.with, { message: "${ $workflow.input.amount | tostring }" });
 });
 
-test("a single required manual input remains a live value in the Ask prompt and material", async () => {
+test("a required manual input stays in Ask material without becoming an instruction", async () => {
   const { draft } = drafts([{ name: "Questions", starter: { kind: "manual", values: [{ name: "topic", type: "string" }] }, steps: [
     { kind: "step", name: "prepare", function: aiSteps.ask.id, input: { prompt: "Ask about ${ $workflow.input.topic }.", material: "${ $workflow.input.topic }" } },
   ] }], { entries: [entry(aiSteps.ask.id)] });
@@ -293,5 +293,5 @@ test("a single required manual input remains a live value in the Ask prompt and 
   assert.deepEqual(definition.input?.schema?.document?.required, ["topic"]);
   const prepare = definition.do[0].prepare;
   assert.ok("with" in prepare);
-  assert.deepEqual(prepare.with, { prompt: '${ "Ask about \\($workflow.input.topic)." }', material: "${ $workflow.input.topic }" });
+  assert.deepEqual(prepare.with, { prompt: "Ask about the supplied material.", material: "${ $workflow.input.topic }" });
 });
