@@ -1,7 +1,7 @@
-import type { FlowPlan, FlowPlanStep } from "@open-workspace/automation-contracts/ai";
-import { valueOf } from "@open-workspace/automation-contracts/expression";
+import { aiSteps, type FlowPlan, type FlowPlanStep } from "@open-workspace/automation-contracts/ai";
+import { expressionBody, isExpression, parse, references, valueOf, writePath } from "@open-workspace/automation-contracts/expression";
 import { calendarOccurrenceDue } from "@open-workspace/core/calendar-occurrence";
-import { allMeetings, calendarDays, chineseMeetingOffset, chineseSchedule, dayRange, primaryCalendar, threadSubject } from "./starter-words.zh-CN.ts";
+import { allMeetings, calendarDays, chineseMeetingOffset, chineseSchedule, dayRange, extractLiteral, primaryCalendar, threadSubject } from "./starter-words.zh-CN.ts";
 
 /** Only a single whole day can supply both bounds. Keep ranges and partial days for the planner. */
 export function calendarDay(description: string) {
@@ -36,12 +36,31 @@ export function meetingRequest(description: string) {
 function bindMessage(steps: FlowPlanStep[], threads: ReadonlySet<string>) {
   const visible = new Set(threads);
   function bind(value: string) {
-    return value.replace(/^(\s*(?:\$\{\s*)?)\$context\.(\w+)\.(?:messages\[0\]\.)?subject(?=\s*(?:\}|\||==|!=|$))/, (original, prefix, name) =>
-      visible.has(name) ? prefix + "($context." + name + ".messages | map(select(.id == $item)) | .[0].subject)" : original);
+    if (!visible.size || !value.includes(".subject")) return value;
+    // Check parsed references even inside concatenation or interpolation. Text can mention a path literally.
+    let paths: ReturnType<typeof references>;
+    try { paths = references(parse(isExpression(value) ? expressionBody(value) : value)); }
+    catch { return value; } // The verifier reports malformed expressions to the planner.
+    const reads = new Map<string, { thread: string; count: number }>();
+    for (const ref of paths) {
+      const [name, field, index, part] = ref.path;
+      if (ref.variable !== "context" || typeof name !== "string" || !visible.has(name)) continue;
+      const subject = field === "subject" && ref.path.length === 2;
+      const firstSubject = field === "messages" && index === 0 && part === "subject" && ref.path.length === 4;
+      if (!subject && !firstSubject) continue;
+      const path = writePath(ref);
+      const thread = writePath({ variable: "context", path: [name] });
+      reads.set(path, { thread, count: (reads.get(path)?.count ?? 0) + 1 });
+    }
+    for (const [path, { thread, count }] of reads) {
+      if (value.split(path).length !== count + 1) continue;
+      value = value.replaceAll(path, () => `(${thread}.messages | map(select(.id == $item)) | .[0].subject)`);
+    }
+    return value;
   }
   for (const step of steps) {
     if (step.kind === "checkIf") {
-      step.when = bind(step.when);
+      step.when = bind(conditionText(step.when));
       bindMessage(step.yes.steps, visible);
       bindMessage(step.otherwise.steps, visible);
     } else if (step.kind === "step") {
@@ -66,6 +85,17 @@ export function conditionText(source: string) {
 
 export function bindDraft(plan: FlowPlan, description: string, flat: FlowPlanStep[]) {
   const { starter } = plan;
+  // A standalone extraction from quoted material does not need an invented manual parameter.
+  const step = plan.steps[0];
+  if (starter.kind === "manual" && starter.values?.length === 1 && plan.steps.length === 1 &&
+      step?.kind === "step" && step.function.split(":")[0] === aiSteps.extract.id && step.input) {
+    const literal = extractLiteral.exec(description)?.[1] ?? /\bextract\b.*?\bfrom\s+["“]([^"”]+)["”]/i.exec(description)?.[1];
+    const reference = valueOf([{ variable: "workflow", path: ["input", starter.values[0].name] }]);
+    if (literal && !isExpression(literal) && step.input.text === reference) {
+      step.input.text = literal;
+      delete starter.values;
+    }
+  }
   if (starter.kind === "schedule") {
     starter.cron = chineseSchedule(description) ?? starter.cron;
     if (starter.timeZone === "UTC" && !/\b(?:UTC|GMT)\b/i.test(description)) delete starter.timeZone;

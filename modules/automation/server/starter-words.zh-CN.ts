@@ -75,3 +75,5 @@ export function chineseSchedule(text: string) {
   if (frequency.startsWith("每周")) weekday = String("日一二三四五六".indexOf(frequency[2].replace("天", "日")));
   return `${minute} ${hour} * * ${weekday}`;
 }
+
+export const extractLiteral = /从\s*[“"]([^”"]+)[”"]\s*(?:中)?提取/u;

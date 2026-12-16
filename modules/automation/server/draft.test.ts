@@ -341,12 +341,12 @@ test("meeting drafts resolve the caller's readable primary calendar and preserve
 });
 
 test("a nested approval reads the incoming message's own subject unless the thread was requested", async () => {
-  const propose = async (subject: string) => {
+  const propose = async (subject: string, message = "${ $context.thread.subject }") => {
     const { draft } = drafts([{ name: "Approve", starter: { kind: "event", event: "mail.message.arrived" }, steps: [
       { kind: "forEach", in: "${ $workflow.input[0].data.messages }", steps: [
         { kind: "step", name: "thread", function: "mail.thread.get", input: { message: "${ $item }" } },
         { kind: "checkIf", when: "${ true }", yes: { steps: [
-          { kind: "step", name: "review", function: "automation.decision.ask", input: { message: "${ $context.thread.subject }" } },
+          { kind: "step", name: "review", function: "automation.decision.ask", input: { message } },
         ] }, otherwise: { steps: [] } },
       ] },
     ] }], { events: [{ ...events[0], type: "mail.message.arrived" }], entries: [entry("mail.thread.get"), entry("automation.decision.ask")] });
@@ -358,6 +358,9 @@ test("a nested approval reads the incoming message's own subject unless the thre
   };
   assert.deepEqual(await propose("subject"), { message: "New" });
   assert.deepEqual(await propose("thread subject"), { message: "Old" });
+  assert.deepEqual(await propose("subject", '${ "Approve: " + $context.thread.subject }'), { message: "Approve: New" });
+  assert.deepEqual(await propose("subject", '${ "Approve: \\($context.thread.subject)" }'), { message: "Approve: New" });
+  assert.deepEqual(await propose("subject", '${ "Use $context.thread.subject" }'), { message: "Use $context.thread.subject" });
 });
 
 test("one unambiguous daily or weekly wall time wins over invented minutes and seconds", async () => {
@@ -395,4 +398,18 @@ test("plural incoming emails cannot silently become a notification trigger", asy
   const { definition } = await draft("When new emails arrive, read them", ada);
   assert.equal(asked.length, 2);
   assert.equal(definition.schedule?.on?.one?.with.type, "mail.message.arrived");
+});
+
+test("a standalone extraction preserves quoted text without inventing a parameter", async () => {
+  const plan = { name: "Dates", starter: { kind: "manual", values: [{ name: "text", type: "string" }] }, steps: [
+    { kind: "step", name: "extract", function: aiSteps.extract.id, input: { text: "${ $workflow.input.text }", fields: { due: { type: "string" } } } },
+  ] };
+  const { draft } = drafts([structuredClone(plan), structuredClone(plan)]);
+  const fixed = await draft("手动启动，从“周三交付”中提取时间", ada);
+  assert.equal(fixed.definition.input, undefined);
+  const extract = fixed.definition.do[0].extract;
+  assert.ok("with" in extract);
+  assert.deepEqual(extract.with, { text: "周三交付", fields: { due: { type: "string" } } });
+  const variable = await draft("Start manually and extract a date from the input text", ada);
+  assert.ok(variable.definition.input);
 });
