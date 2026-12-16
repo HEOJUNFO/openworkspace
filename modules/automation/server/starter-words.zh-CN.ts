@@ -59,3 +59,19 @@ export function chineseMeetingOffset(text: string) {
     minutes: Number(match.value) * (match.unit === "小时" ? 60 : 1) * (match.direction === "前" ? -1 : 1),
   };
 }
+
+/** One explicit daily or weekly wall time. Do not infer a cron from a range, a list or a second deadline. */
+export function chineseSchedule(text: string) {
+  const clause = text.split(/[,，。;；\n]/, 1)[0].trim();
+  const match = /^(?:请|帮我)?(?:在)?(每天|每日|每个?工作日|每周[一二三四五六日天])\s*(早上|上午|下午|晚上)?\s*(\d{1,2})点(?:(\d{1,2})分|整)?$/.exec(clause);
+  if (!match) return;
+  const [, frequency, period, hours, minutes] = match;
+  let hour = Number(hours);
+  const minute = Number(minutes ?? 0);
+  if (hour > 23 || minute > 59 || (period && (hour < 1 || hour >= 12))) return;
+  if (period === "下午" || period === "晚上") hour += 12;
+  let weekday = "*";
+  if (frequency.endsWith("工作日")) weekday = "1-5";
+  if (frequency.startsWith("每周")) weekday = String("日一二三四五六".indexOf(frequency[2].replace("天", "日")));
+  return `${minute} ${hour} * * ${weekday}`;
+}

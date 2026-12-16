@@ -16,7 +16,7 @@ import { isSheetRangeEvent, withSheetWatch } from "@open-workspace/automation-co
 import { withCalendarOffset } from "@open-workspace/automation-contracts/calendar";
 import { chatFlowSend } from "@open-workspace/core/recipient";
 import { calendarOccurrenceDue } from "@open-workspace/core/calendar-occurrence";
-import { bindDraft, calendarDay, dayInputs, meetingRequest } from "./draft-bindings.ts";
+import { bindDraft, calendarDay, conditionText, dayInputs, meetingRequest } from "./draft-bindings.ts";
 import { resolveDraftScope } from "./draft-scope.ts";
 import { exportAs, uniqueName } from "@open-workspace/automation-contracts/tree";
 import { selectCapabilityActs, type Availability, type CapabilityDefinition, type CatalogEntry } from "@open-workspace/core/capability";
@@ -204,7 +204,7 @@ function relevant(description: string, starter?: string) {
   if (has("summary", "summarize", "digest")) preferred.add(aiSteps.summarize.id);
   if (has("classify", "categorize")) preferred.add(aiSteps.classify.id);
   if (has("extract", "structured")) preferred.add(aiSteps.extract.id);
-  if (has("mail", "email") || starter === "mail.message.arrived") {
+  if (has("mail", "email", "emails") || starter === "mail.message.arrived") {
     preferred.add("mail.message.arrived");
     preferred.add("mail.thread.get");
   }
@@ -242,6 +242,10 @@ function approvalInput(input: Record<string, unknown>, names: Map<string, string
     problems.push("Do not use me or self as a person ID. Omit approvers for the person running the flow.");
   }
   if (typeof message !== "string") return input;
+  const item = /^([^$]*)\$\{\s*\$item\.(\w+)\s*\}([^$]*)$/.exec(message);
+  if (item) {
+    return { ...input, message: valueOf([item[1], { variable: "item", path: [item[2]] }, item[3]].filter(Boolean)) };
+  }
   const text = /^([^$]*)\$\{\s*\$context\.([\p{L}\p{N}_-]+)\.text\s*\}([^$]*)$/u.exec(message);
   const step = text && names.get(text[2]);
   if (text && step) {
@@ -274,6 +278,7 @@ function prepareSteps(plan: FlowPlan, deferDestination: boolean, description: st
   const steps = walkPlan(plan.steps);
   bindDraft(plan, description, steps);
   for (const step of steps) {
+    if (step.kind === "checkIf") step.when = conditionText(step.when);
     if (step.kind !== "step" || !step.input) continue;
     const id = step.function.split(":")[0];
     if (deferDestination && id === "chat.message.send") delete step.input.conversation;
@@ -389,7 +394,8 @@ export function startDrafts(options: DraftOptions) {
     const request = meetingRequest(lead);
     const day = recurring ? calendarDay(lead) : undefined;
     const meeting = Boolean(request.offset) || meetingStart.test(lead) || /^(?:please )?(?:\d+ (?:minutes?|hours?|days?) )?(?:before|after)\b.{0,32}\b(?:meetings?|events?)\b/i.test(lead);
-    const automatic = automaticStart.test(lead) || /^(when|whenever|each time)\b.{0,64}\b(arrives?|received|created|updated|edited|changes?)\b/i.test(lead);
+    const incomingMail = catalog.events.has("mail.message.arrived") && /^(?:when|whenever|each time)\s+(?:(?:an?|new|incoming)\s+)*(?:emails?|mail)\s+(?:arrives?|is received|are received)\b/i.test(lead);
+    const automatic = incomingMail || automaticStart.test(lead) || /^(when|whenever|each time)\b.{0,64}\b(arrives?|received|created|updated|edited|changes?)\b/i.test(lead);
     const expected = manual ? "manual" : recurring ? "schedule" : meeting || automatic ? "event" : undefined;
     // Some providers always choose the first branch of anyOf. Narrow only for explicit triggers.
     const starterSchema = flowPlanSchema.properties.starter.anyOf.find(schema => schema.properties.kind.const === expected);
@@ -401,6 +407,9 @@ export function startDrafts(options: DraftOptions) {
           kind: { const: "event" }, event: { const: calendarOccurrenceDue.type },
           calendarOffset: starterSchema.properties.calendarOffset, onlyRunnerEvents: starterSchema.properties.onlyRunnerEvents,
         } };
+      }
+      if (incomingMail) {
+        starter = { ...starterSchema, properties: { ...starterSchema.properties, event: { const: "mail.message.arrived" } } };
       }
       output = { ...modelPlan, properties: { ...modelPlan.properties, starter } };
     }
@@ -429,6 +438,8 @@ export function startDrafts(options: DraftOptions) {
       listed.events.some(item => item.type === "mail.message.arrived") && offered.has("mail.thread.get") && '- New mail supplies mailbox and messages (an array of string IDs), never a body. For each ID in ${ $workflow.input[0].data.messages } call mail.thread.get with mailbox ${ $workflow.input[0].data.mailbox } and message ${ $item }. Call the result thread. Use ${ $context.thread.messages | map(select(.id == $item)) | .[0].text } for its body. Never assume the first message is the new one. For the message subject use ${ $context.thread.messages | map(select(.id == $item)) | .[0].subject }. The subject of the whole thread may differ. Keep all dependent steps and conditions inside this loop. Do not poll or use raw MIME.',
       meeting && offered.has("calendar.event.get") && '- A calendar occurrence has event (ID), no title. Use calendar.event.get with event ${ $workflow.input[0].data.event } before reading its title. A calendar.event.list result contains occurrences, each with title.',
       offered.has("chat.message.send") && '- For a chat space, use chat.message.send with text. Omit conversation when unspecified. Never invent a recipient.',
+      '- For a substring condition pipe the string into contains with a double-quoted argument. Example when: ${ $workflow.input.label | contains("sample") }. Use the exact text and the actual variable. Never use .includes(), SQL or single quotes.',
+      offered.has(aiSteps.extract.id) && '- For extraction from a literal, put the exact supplied text in input.text. Do not replace it with a manual input. Use short ASCII lowerCamelCase keys for fields. Put localized field names in description. For example {"fields":{"dueDate":{"type":"string","description":"Requested due date"}}}.',
       offered.has(aiSteps.classify.id) && '- Classify with text and categories (an array of strings). Compare the category with a double-quoted string in checkIf. All steps using the loop variable belong within the same forEach.',
       offered.has(aiSteps.summarize.id) && '- Summarize returns summary, not text. Extract returns values. Classify returns category.',
       listed.events.some(item => item.type === "files.file.created") && '- New spreadsheets use files.file.created with where {"kind":"sheet"}. The file name is ${ $workflow.input[0].data.name }.',
@@ -475,6 +486,10 @@ export function startDrafts(options: DraftOptions) {
         problems = ["Use calendar.occurrence.due with calendarOffset directly on the starter. Do not use where as a substitute for an offset."];
         continue;
       }
+      if (incomingMail && (candidate.starter.kind !== "event" || candidate.starter.event !== "mail.message.arrived")) {
+        problems = ["New email must use the mail.message.arrived event. Keep the original trigger."];
+        continue;
+      }
       if (expected && candidate.starter.kind !== expected) {
         problems = [`Expected starter kind ${expected}, got ${candidate.starter.kind}. Do not substitute a different trigger.`];
         continue;
@@ -493,10 +508,12 @@ export function startDrafts(options: DraftOptions) {
       // Missing user input is editable. A reference to a nonexistent result needs a corrected plan.
       const invalid = findings.filter(finding => finding.severity === "error" && (
         finding.code === "variable_unavailable" || finding.code === "expression_invalid" ||
-        (attempt + 1 < ATTEMPTS && ["input_unknown", "type_mismatch", "schedule_cron"].includes(finding.code))
+        (attempt + 1 < ATTEMPTS && ["input_unknown", "type_mismatch", "schedule_cron", "field_name"].includes(finding.code))
       ));
       if (invalid.length) {
         problems = invalid.slice(0, 3).map(finding => finding.message.slice(0, 250));
+        if (invalid.some(finding => finding.code === "expression_invalid")) problems.push('Use jq, e.g. ${ $item.title | contains("word") }. Escape double quotes inside JSON. No single-quoted strings.');
+        if (invalid.some(finding => finding.code === "field_name")) problems.push("Use ASCII identifiers for fields and update their references. Keep the original labels in the field descriptions.");
         if (invalid.some(finding => finding.code === "schedule_cron")) problems.push("Cron must have five fields. Drop the initial seconds field from a six-field expression.");
         problems.push("Correct the field names and types using the catalog. Only reference outputs available on this path. Omit missing user choices.");
         continue;

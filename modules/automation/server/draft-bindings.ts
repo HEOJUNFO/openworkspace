@@ -1,7 +1,7 @@
 import type { FlowPlan, FlowPlanStep } from "@open-workspace/automation-contracts/ai";
 import { valueOf } from "@open-workspace/automation-contracts/expression";
 import { calendarOccurrenceDue } from "@open-workspace/core/calendar-occurrence";
-import { allMeetings, calendarDays, chineseMeetingOffset, dayRange, primaryCalendar, threadSubject } from "./starter-words.zh-CN.ts";
+import { allMeetings, calendarDays, chineseMeetingOffset, chineseSchedule, dayRange, primaryCalendar, threadSubject } from "./starter-words.zh-CN.ts";
 
 /** Only a single whole day can supply both bounds. Keep ranges and partial days for the planner. */
 export function calendarDay(description: string) {
@@ -57,9 +57,17 @@ function bindMessage(steps: FlowPlanStep[], threads: ReadonlySet<string>) {
   }
 }
 
+/** A single unescaped string in a model-written comparison may use SQL-style quotes. */
+export function conditionText(source: string) {
+  if (source.includes('"') || source.includes("\\")) return source;
+  return source.replace(/^(.*(?:==|!=|\bcontains\()\s*)'([^']*)'(\s*\)?\s*\}?\s*)$/, (_match, before, text, after) =>
+    before + JSON.stringify(text) + after);
+}
+
 export function bindDraft(plan: FlowPlan, description: string, flat: FlowPlanStep[]) {
   const { starter } = plan;
   if (starter.kind === "schedule") {
+    starter.cron = chineseSchedule(description) ?? starter.cron;
     if (starter.timeZone === "UTC" && !/\b(?:UTC|GMT)\b/i.test(description)) delete starter.timeZone;
     const day = calendarDay(description);
     const lists = flat.filter((step): step is Extract<FlowPlanStep, { kind: "step" }> => step.kind === "step" && step.function.split(":")[0] === "calendar.event.list");

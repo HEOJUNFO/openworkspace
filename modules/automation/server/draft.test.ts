@@ -359,3 +359,40 @@ test("a nested approval reads the incoming message's own subject unless the thre
   assert.deepEqual(await propose("subject"), { message: "New" });
   assert.deepEqual(await propose("thread subject"), { message: "Old" });
 });
+
+test("one unambiguous daily or weekly wall time wins over invented minutes and seconds", async () => {
+  const cronFor = async (description: string) => {
+    const { draft } = drafts([{ name: "Agenda", starter: { kind: "schedule", cron: "0 30 14 * * 5" },
+      steps: [{ kind: "step", name: "list", function: "calendar.calendar.list" }] }], { entries: [entry("calendar.calendar.list")] });
+    return (await draft(description, ada)).definition.schedule?.cron;
+  };
+  assert.equal(await cronFor("每周五下午2点，列出日历"), "0 14 * * 5");
+  assert.equal(await cronFor("每周日上午8点05分，列出日历"), "5 8 * * 0");
+  assert.equal(await cronFor("每个工作日早上9点，列出日历"), "0 9 * * 1-5");
+  assert.equal(await cronFor("每天上午8点和下午2点，列出日历"), "0 30 14 * * 5", "never turn multiple times into a single deadline");
+});
+
+test("a repeated approval evaluates the item title, and a quoted condition tests the current input", async () => {
+  const { draft } = drafts([{ name: "Review", starter: { kind: "manual", values: [{ name: "topic" }] }, steps: [
+    { kind: "checkIf", when: "${ $workflow.input.topic | contains('report') }", yes: { steps: [
+      { kind: "forEach", in: "${ [] }", steps: [{ kind: "step", name: "review", function: "automation.decision.ask",
+        input: { message: "Approve ${ $item.title }?" } }] },
+    ] }, otherwise: { steps: [] } },
+  ] }], { entries: [entry("automation.decision.ask")] });
+  const { definition } = await draft("Manually review each title for reports", ada);
+  const [branch, loop, review] = walk(readFlow(definition));
+  assert.ok(branch.kind === "branch" && loop.kind === "loop" && review.kind === "call" && "with" in review.task);
+  const scope = { input: null, variables: { workflow: { input: { topic: "Daily report" } }, item: { title: "A" } } };
+  assert.equal(resolve(branch.paths[0].when, scope), true);
+  assert.deepEqual(resolve(review.task.with, scope), { message: "Approve A?" });
+});
+
+test("plural incoming emails cannot silently become a notification trigger", async () => {
+  const plan = { name: "New mail", steps: [{ kind: "step", name: "read", function: "mail.thread.get" }] };
+  const { draft, asked } = drafts(["notifications.notification.read", "mail.message.arrived"].map(event => ({
+    ...plan, starter: { kind: "event", event },
+  })), { entries: [entry("mail.thread.get")], events: ["notifications.notification.read", "mail.message.arrived"].map(type => ({ ...events[0], type })) });
+  const { definition } = await draft("When new emails arrive, read them", ada);
+  assert.equal(asked.length, 2);
+  assert.equal(definition.schedule?.on?.one?.with.type, "mail.message.arrived");
+});
