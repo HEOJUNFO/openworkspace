@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { openAdminPage } from "./support/admin";
 import { resetPreferences, setLanguage } from "./support/localization";
 import { synthesizedMicrophone } from "./support/microphone";
 import { STUB_KEY, startModelStub } from "./support/model-stub.mjs";
@@ -56,7 +57,7 @@ async function cleanConversations(request: APIRequestContext) {
   }
 }
 
-async function enableSpeechModel(request: APIRequestContext) {
+async function connectSpeechModel(request: APIRequestContext) {
   speechStub = await startSpeechStub();
   const made = await capability(request, "models.connection.create", {
     preset: "openai",
@@ -67,6 +68,10 @@ async function enableSpeechModel(request: APIRequestContext) {
   expect(made.status, JSON.stringify(made.body)).toBe(200);
   speechConnection = made.body.id;
   expect((await capability(request, "models.connection.test", { id: speechConnection })).body.ok).toBe(true);
+}
+
+async function enableSpeechModel(request: APIRequestContext) {
+  await connectSpeechModel(request);
   expect((await capability(request, "models.default.set", { kind: "transcription", model: { connection: speechConnection, model: "gpt-realtime-whisper" } })).status).toBe(200);
   await turnOnWithDefaults(ok(request), ["copilot.dictation"]);
 }
@@ -308,4 +313,26 @@ test("Space locks a star hold and Escape cancels it without sending in Chinese",
   } finally {
     await resetPreferences({ request });
   }
+});
+
+test("Admin can enable and revoke the star shortcut while the workspace stays open", async ({ page, request }) => {
+  await connectSpeechModel(request);
+  await page.goto("/#/admin");
+  await openAdminPage(page, "Apps", "AI & knowledge", "AI models and policies");
+  await page.getByRole("button", { name: "Change Voice input", exact: true }).click();
+  const role = page.getByRole("dialog", { name: "Change Voice input" });
+  await role.getByLabel("Primary model").selectOption({ label: "gpt-realtime-whisper · Quick voice speech stand-in" });
+  await role.getByRole("button", { name: "Save immediately" }).click();
+  await expect(role).toBeHidden();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
+  const toggle = page.getByRole("switch", { name: /Voice input in Copilot/ });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  const dialog = page.getByRole("dialog", { name: "Turn on Voice input in Copilot" });
+  await dialog.getByRole("button", { name: "Turn on", exact: true }).click();
+  await expect(toggle).toBeChecked();
+  await expect(starButton(page)).toHaveAttribute("title", /long-press to speak/i);
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(starButton(page)).not.toHaveAttribute("title", /long-press to speak/i);
 });

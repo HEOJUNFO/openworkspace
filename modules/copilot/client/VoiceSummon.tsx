@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSession } from "@open-workspace/client-core/account";
+import { subscribeSession, useSession } from "@open-workspace/client-core/account";
 import { appById, appName } from "@open-workspace/client-core/apps";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { useT } from "@open-workspace/client-core/i18n";
@@ -100,6 +100,8 @@ export default function VoiceSummon() {
   useEffect(() => {
     void refresh();
     const onFocus = () => void refresh();
+    // Admin can change model roles or feature switches without changing the session identity.
+    const stopSession = subscribeSession(refresh);
     const stopConfig = onVoiceConfigChanged((updated) => {
       if (updated && updated.use === COPILOT_VOICE_USE) { refreshRevision.current++; setVoice(updated); }
       else void refresh();
@@ -108,6 +110,7 @@ export default function VoiceSummon() {
     return () => {
       refreshRevision.current++;
       stopConfig();
+      stopSession();
       window.removeEventListener("focus", onFocus);
     };
   }, [refresh, who?.principal?.workspace?.id]);

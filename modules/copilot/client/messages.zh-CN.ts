@@ -1496,7 +1496,7 @@ export default {
   "copilot.settings.voice.saved": "语音设置已保存。",
   "copilot.settings.voice.summonTitle": "全局语音直达秘书",
   "copilot.settings.voice.summonIntro": "在工作区任意页面按住快捷键，或长按右上角四角星按钮，即可直接语音下达指令，松手立即交给秘书开工。",
-  "copilot.settings.voice.summonNeedsModel": "全局语音直达需要先在「管理后台 › 应用 › AI 模型」中配置语音模型。",
+  "copilot.settings.voice.summonNeedsModel": "请在「管理控制台 › 应用 › AI 与知识 › AI 模型与策略」的「模型角色」中为「语音输入」选择模型，再到「功能」中开启「Copilot 语音输入」。",
   "copilot.settings.voice.shortcutLabel": "按住说话快捷键",
   "copilot.settings.voice.shortcutDefault": "{key}（默认）",
   "copilot.settings.voice.shortcutOff": "已关闭",

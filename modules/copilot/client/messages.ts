@@ -1489,7 +1489,7 @@ export default {
   "copilot.settings.voice.saved": "Voice settings saved.",
   "copilot.settings.voice.summonTitle": "Quick voice summon",
   "copilot.settings.voice.summonIntro": "Hold your shortcut anywhere in the workspace, or long-press the star button, to speak directly to your secretary and start working on release.",
-  "copilot.settings.voice.summonNeedsModel": "Quick voice summon requires a configured speech model in Admin › Apps › AI models.",
+  "copilot.settings.voice.summonNeedsModel": "Quick voice summon requires a configured speech model. In Admin › Apps › AI & knowledge › AI models and policies, assign the Voice input role and turn on Voice input in Copilot under Features.",
   "copilot.settings.voice.shortcutLabel": "Hold-to-talk shortcut",
   "copilot.settings.voice.shortcutDefault": "{key} (Default)",
   "copilot.settings.voice.shortcutOff": "Off",
