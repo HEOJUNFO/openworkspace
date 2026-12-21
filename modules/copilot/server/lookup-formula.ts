@@ -73,32 +73,13 @@ function evaluate(formula: string, inputs: Map<string, Cell>) {
   return { root, steps };
 }
 
-// Keep the model-facing plan structural. Only the server assigns intermediate
-// identities. The same evaluator checks every edge, unit and consumed leaf.
-const operand = { type: "string", pattern: "^[vcr][1-9][0-9]?$", maxLength: 3 };
-const schema = {
-  type: "object", additionalProperties: false, required: ["steps"], properties: {
-    steps: { type: "array", minItems: 1, maxItems: 16, items: {
-      type: "object", additionalProperties: false, required: ["left", "op", "right"],
-      properties: { left: operand, op: { type: "string", enum: ["+", "-", "*", "/", "%"] }, right: operand },
-    } },
-  },
-};
-const syntax = "Select binary steps. Operands are observation IDs or earlier step IDs (first r1, then r2, etc). Use each operand once. Use % for a ratio as a percentage. Multiplying by a percentage already scales by 100. ";
+const properties = { expression: { type: "string", maxLength: 320 } };
+const schema = { type: "object", additionalProperties: false, properties, required: ["expression"] };
+const syntax = "Independently compute the requested quantity. Output binary steps separated by semicolons. Each step is two IDs separated by + - * / or % (ratio expressed as a percentage). A percentage observation multiplied by a base already divides by 100. Step results are r1, r2, etc in order. Use each operand once. No literals, assignments, units, functions or prose. Leave empty if unsupported. ";
 
 function expression(data: unknown) {
-  if (!data || typeof data !== "object" || Object.keys(data).length !== 1) return;
-  if ("expression" in data && typeof data.expression === "string" && data.expression.length <= 320) return data.expression;
-  if (!("steps" in data) || !Array.isArray(data.steps) || !data.steps.length || data.steps.length > 16) return;
-  const parts: string[] = [];
-  for (const step of data.steps) {
-    if (!step || typeof step !== "object" || Object.keys(step).length !== 3 ||
-        typeof step.left !== "string" || typeof step.right !== "string" || typeof step.op !== "string" ||
-        !/^[vcr][1-9]\d?$/.test(step.left) || !/^[vcr][1-9]\d?$/.test(step.right) ||
-        !/^[+*/%-]$/.test(step.op)) return;
-    parts.push(step.left + step.op + step.right);
-  }
-  return parts.join(";");
+  if (!data || typeof data !== "object" || Object.keys(data).length !== 1 || !("expression" in data)) return;
+  if (typeof data.expression === "string" && data.expression.length <= 320) return data.expression;
 }
 
 const symbol = (op: string) => op === "*" ? "×" : op === "/" ? "÷" : op === "-" ? "−" : op;

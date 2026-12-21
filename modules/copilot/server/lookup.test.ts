@@ -1380,24 +1380,25 @@ test("independent steps check deducted populations, percentage points and all in
   const prompt = "Review the report.";
   const session = lookupSession(lookupIntent(prompt), [read("office.doc.read")], prompt);
   session.observe("office_doc_read", JSON.stringify("Of 85 orders 5 were voided. Of the rest, 16 had delays."));
-  const steps = [{ left: "v1", op: "-", right: "v2" }, { left: "v3", op: "%", right: "r1" }];
+  const expression = "v1-v2;v3%r1";
   assert.ok(session.calculationSchema("85 - 5 = 80. 16 / 80 = 20%."));
-  assert.ok(session.verify(session.resolve("", { steps })));
-  for (const right of ["v1", "r2", "r3", "80"]) {
-    assert.equal(session.resolve("", { steps: [steps[0], { ...steps[1], right }] }), "");
+  assert.ok(session.verify(session.resolve("", { expression })));
+  for (const right of ["v1", "r2", "r3", "80", "r1;v4+v5", "r1+v2"]) {
+    assert.equal(session.resolve("", { expression: "v1-v2;v3%" + right }), "");
   }
+  assert.equal(session.resolve("", { expression, answer: "unverified" }), "");
   const rates = lookupSession(lookupIntent(prompt), [read("office.doc.read")], prompt);
   rates.observe("office_doc_read", JSON.stringify("July 7.5%, August 6.3%."));
   assert.ok(rates.calculationSchema("From 7.5% to 6.3%, down 1.2 percentage points."));
-  assert.ok(rates.verify(rates.resolve("", { steps: [steps[0]] })));
+  assert.ok(rates.verify(rates.resolve("", { expression: "v1-v2" })));
   assert.ok(rates.calculationSchema("From 7.5% to 6.3%, up 1.2 percentage points."));
-  assert.equal(rates.resolve("", { steps: [steps[0]] }), "7.5% − 6.3% = 1.2 percentage points");
+  assert.equal(rates.resolve("", { expression: "v1-v2" }), "7.5% − 6.3% = 1.2 percentage points");
   const extra = lookupSession(lookupIntent(prompt), [read("office.doc.read")], prompt);
   extra.observe("office_doc_read", JSON.stringify("Of 85 orders 5 were voided. 16 had delays. 8 others were cancelled."));
   assert.ok(extra.calculationSchema("85 - 5 = 80. 16 / 80 = 20%."));
-  assert.equal(extra.resolve("", { steps }), "");
+  assert.equal(extra.resolve("", { expression }), "");
   assert.ok(rates.calculationSchema("From 7.5% to 6.3%, down 1.2%."));
-  assert.equal(rates.resolve("", { steps: [steps[0]] }), "");
+  assert.equal(rates.resolve("", { expression: "v1-v2" }), "");
 });
 
 test("an incomplete page cannot drive a dependent search", () => {
