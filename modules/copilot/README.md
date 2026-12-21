@@ -45,7 +45,7 @@ A member can submit a named request from their own published microphone in a Cha
 
 ### Searching from a conversation
 
-At review time, a lookup can use a single record code to connect two requested internal searches. An ambiguous code or a split result stops the dependent read. For a derived quantity, the correction pass can select observations or a table operation. The server computes the value before publishing it. Unsupported calculations may end without an answer.
+At review time, a lookup can use a single record code to connect two requested internal searches. An ambiguous code or a split result stops the dependent read. Follow-up comparisons can read a message again through the current tool catalog. A local time is resolved against the event zone before computing elapsed minutes. For a derived quantity, the correction pass can select observations or a table operation. Bounded arithmetic uses observation IDs and exact decimal checks. A row formula runs against every selected row and the server renders the resulting comparison. No expression is executed as code. Unsupported calculations may end without an answer.
 
 For evidence-backed questions (COP-03, COP-08, COP-10, COP-12, review), the model chooses a read from the admitted sources. If it stops without searching or proposes multiple directory decisions at once, a bounded second decision can select a literal topic or abstain. A previous file subject needs current access. For a calendar comparison a unique date in the requested records can supply the missing day. The runtime checks each expanded read separately. When a single point and slot can be compared, the agent reports start equality and interval coverage separately. The two clock checks describe local readings only.
 

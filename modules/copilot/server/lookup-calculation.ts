@@ -98,11 +98,55 @@ export function tablePlan(table: Table, required: Filter[], key?: number) {
 // sentence can refer to unrelated quantities.
 export function measureUnit(left: string, right: string) {
   const prefix = left.trimEnd().match(/(?:\b(?:USD|GBP|CNY|JPY|EUR|AUD|INR|CAD|RMB)|[$¥£€])$/iu);
-  const suffix = right.trimStart().match(/^(?:%|(?:USD|GBP|CNY|JPY|EUR|AUD|INR|CAD|RMB|kg|g|km|m|lb|ml|l|mg|cm|mm|ft|oz|hours?|minutes?)\b|\u4ef6|\u4eba|\u5143|\u5428|\u7c73|\u516c\u65a4)/iu);
+  const suffix = right.trimStart().match(/^(?:%|(?:USD|GBP|CNY|JPY|EUR|AUD|INR|CAD|RMB|t|tonnes?|kilograms?|milligrams?|grams?|kilometers?|meters?|kilometres?|metres?|kg|g|km|m|lb|ml|l|mg|cm|mm|ft|oz|hours?|minutes?)\b|\u4ef6|\u4eba|\u5143|\u5428|\u7c73|\u516c\u65a4)/iu);
   const unit = (prefix ?? suffix)?.[0].toLowerCase();
+  if (unit === "£") return "gbp";
+  if (unit === "€") return "eur";
+  if (unit === "\u5428" || unit?.startsWith("tonne")) return "t";
+  if (unit === "\u516c\u65a4" || unit?.startsWith("kilogram")) return "kg";
+  if (unit?.startsWith("milligram")) return "mg";
+  if (unit?.startsWith("gram")) return "g";
+  if (unit?.startsWith("kilomet")) return "km";
+  if (unit === "\u7c73" || unit?.startsWith("met")) return "m";
   if (unit === "$") return "usd";
   if (unit === "rmb" || unit === "\u5143") return "cny";
   return unit;
+}
+
+// Convert explicit display units back to the single ledger unit before
+// comparing equations. Moving the decimal point must round-trip exactly.
+const scales = [
+  new Map([["mg", -3], ["g", 0], ["kg", 3], ["t", 6]]),
+  new Map([["mm", -3], ["cm", -2], ["m", 0], ["km", 3]]),
+];
+
+export function ledgerDisplay(text: string, units: Set<string>, entries: number[], result: number) {
+  const [unit] = units;
+  const scale = scales.find(group => group.has(unit));
+  const converted: number[] = [];
+  let valid = true;
+  const normalized = !scale ? text : text.replace(/(?<![\w.])\d+(?:\.\d+)?(?!\w)/gu, (literal, at: number) => {
+    const shown = measureUnit(text.slice(0, at), text.slice(at + literal.length));
+    if (!shown || shown === unit) return literal;
+    const value = scale.get(shown);
+    if (value === undefined) { valid = false; return literal; }
+    const exponent = value - scale.get(unit)!;
+    const equivalent = Number(literal + "e" + exponent);
+    if (Number(equivalent + "e" + -exponent) !== Number(literal) ||
+        ![result, ...entries].some(n => Math.abs(n) === equivalent)) valid = false;
+    converted.push(Number(literal));
+    return String(equivalent);
+  });
+  if (!valid) return;
+  // A verified conversion licenses only explicitly unit-labelled values.
+  if (converted.length) {
+    for (const m of text.matchAll(/(?<![\w.])\d+(?:\.\d+)?(?!\w)/gu)) {
+      if (!converted.includes(Number(m[0]))) continue;
+      const shown = measureUnit(text.slice(0, m.index), text.slice(m.index + m[0].length));
+      if (!shown || shown === unit) return;
+    }
+  }
+  return { normalized, converted };
 }
 
 export type Measurement = { value: number; unit?: string; source: number };

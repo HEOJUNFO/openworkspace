@@ -1,4 +1,5 @@
-import { aggregate, calculationReview, matrix, measureUnit, scalarPlan, subset, sum, tablePlan, type Filter, type Measurement } from "./lookup-calculation.ts";
+import { aggregate, calculationReview, ledgerDisplay, matrix, measureUnit, scalarPlan, subset, sum, tablePlan, type Filter, type Measurement } from "./lookup-calculation.ts";
+import { rateReview, rowReview } from "./lookup-formula.ts";
 import { evidenceLinks } from "./search-evidence.ts";
 
 const urlPattern = /https?:\/\/[^\s<>"'\x60\\()[\]\u3002\uff0c\uff08\uff09\uff1b\u3010\u3011]+/giu;
@@ -45,7 +46,7 @@ export function tableFacts(values: unknown[], prompt: string) {
   const { header: head, rows } = data;
   const commitments = capacityCommitments(head, prompt);
   const words = prompt.toLowerCase();
-  const distinct = /\b(?:unique|distinct|deduplicate)\b|\u53bb\u91cd|\u4e0d\u91cd\u590d/iu.test(prompt);
+  const distinct = /\b(?:unique|distinct|deduplicate|only once)\b|\u53bb\u91cd|\u4e0d\u91cd\u590d|\u53ea[\u8ba1\u7b97]\u4e00\u6b21/iu.test(prompt);
   // A short categorical code must not match the middle of an unrelated word.
   function mention(value: string) {
     const term = value.toLowerCase();
@@ -59,6 +60,7 @@ export function tableFacts(values: unknown[], prompt: string) {
   }
   const shares: { part: number; total: number; binary?: { numerator: string; other: string } }[] = [];
   const keys: number[] = [];
+  const qualified: number[] = [];
   const filters: Filter[] = [];
   let ambiguous = false;
   for (const [index, title] of head.entries()) {
@@ -69,7 +71,14 @@ export function tableFacts(values: unknown[], prompt: string) {
       for (const cell of cells) counts.set(cell, (counts.get(cell) ?? 0) + 1);
       const named = [...counts.keys()].filter(value => mention(value) >= 0);
       const column = words.includes(title.toLowerCase());
-      if (distinct && column && !named.length) keys.push(index);
+      if (distinct && column && !named.length) {
+        keys.push(index);
+        const location = words.indexOf(title.toLowerCase());
+        const before = words.slice(0, location).trimEnd();
+        const after = words.slice(location + title.length).trimStart();
+        if (/(?:\b(?:unique|distinct|deduplicate(?: by)?)|\u53bb\u91cd|\u4e0d\u91cd\u590d)$/u.test(before) ||
+            /^(?:\u53bb\u91cd|\u4e0d\u91cd\u590d)/u.test(after)) qualified.push(index);
+      }
       const included = named.filter(value => {
         const at = mention(value);
         return !/(?:\b(?:not|except|exclude|excluding|without)\s+(?:the )?|\u6392\u9664|\u4e0d\u542b|\u4e0d\u8ba1)\s*$/u.test(words.slice(0, at)) &&
@@ -101,7 +110,7 @@ export function tableFacts(values: unknown[], prompt: string) {
   }
   // All predicates apply to the same row set. A marginal frequency cannot
   // establish a joint count or a count of distinct keys.
-  const key = keys.length === 1 ? keys[0] : undefined;
+  const key = qualified.length === 1 ? qualified[0] : keys.length === 1 ? keys[0] : undefined;
   if (!ambiguous && (distinct ? key !== undefined : filters.length)) {
     derived.clear();
     const count = aggregate(data, filters, "count", -1, key)?.result;
@@ -123,7 +132,7 @@ export function tableFacts(values: unknown[], prompt: string) {
     const label = /[(\uff08]\s*([^()\uff08\uff09]+?)\s*[)\uff09]$/u.exec(title.trim());
     return label ? [{ title, unit: label[1], values: new Set(rows.map(row => row[column])) }] : [];
   });
-  return { derived, deductions, plan, quantities, labels, shares: filters.length && ambiguous ? [] : shares };
+  return { derived, deductions, plan, quantities, labels, selected: plan && !distinct ? { header: head, rows: subset(data, filters) } : undefined, shares: filters.length && ambiguous ? [] : shares };
 }
 
 function provesDeductions(text: string, columns: number[][], inputs: Set<number>, derived: Set<number>) {
@@ -216,7 +225,7 @@ export function historicalDifference(answer: string, previous: string, records: 
 }
 
 /** Compare the actual answer to successful results, never to model-proposed queries or tool errors. */
-export function supportedClaims(answer: string, prompt: string, records: string[], external: boolean, tables: ReturnType<typeof tableFacts>[] = [], proof: { result?: number; column?: string; supplied?: number[]; subtotals?: number[]; calendar?: boolean; duration?: number; gap?: number } = {}) {
+export function supportedClaims(answer: string, prompt: string, records: string[], external: boolean, tables: ReturnType<typeof tableFacts>[] = [], proof: { result?: number; column?: string; supplied?: number[]; subtotals?: number[]; calendar?: boolean; duration?: number; gap?: number; titles?: string[] } = {}) {
   const { result: computed, column: computedColumn } = proof;
   // A provider may serialize an attempted call as text. It is neither a tool decision
   // nor a user-facing answer. Never execute it or publish it, even after a successful read.
@@ -236,12 +245,21 @@ export function supportedClaims(answer: string, prompt: string, records: string[
     // API identifiers are exact names. A real citation does not support a made-up method.
     const method = /\b[A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)+\b/g;
     const known = new Set(source.replaceAll(urlPattern, " ").match(method));
-    if (text.match(method)?.some(name => !known.has(name))) return false;
+    for (const match of text.matchAll(method)) {
+      // Dotted initials in prose have a trailing full stop. Names in
+      // code, qualified paths and calls always need exact support.
+      const after = text.slice(match.index + match[0].length);
+      if (/^[A-Za-z](?:\.[A-Za-z])+$/.test(match[0]) && /^\.(?:\s|,|$)/.test(after) &&
+          !text.slice(0, match.index).includes("\x60")) continue;
+      if (!known.has(match[0])) return false;
+    }
   }
   const ids = new Set(source.match(identifier));
   if (text.match(identifier)?.some(id => !ids.has(id))) return false;
   const units = (s: string) => s.replace(/(\d)\s*\*+\s*/g, "$1").match(currency)?.map(t => t.trim().toLowerCase()) ?? [];
   const known = new Set(units(source));
+  if (known.has("gbp")) known.add("£");
+  if (known.has("eur")) known.add("€");
   if (known.has("usd")) { known.add("$"); known.add("\u7f8e\u5143"); }
   if (known.has("cny") || known.has("rmb")) { known.add("\u5143"); known.add("\u4eba\u6c11\u5e01"); }
   // A currency in parentheses in a numeric header annotates only that
@@ -269,13 +287,24 @@ export function supportedClaims(answer: string, prompt: string, records: string[
   const shares = tables.flatMap(table => table.shares ?? []);
   const rates = (line: string) => [...line.replaceAll("*", "").matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*%/g)].map(match => Number(match[1]));
   const percentages = rates(text);
+  for (const match of text.replaceAll("**", "").matchAll(/(\d+(?:\.\d+)?)\s*[/\u00f7]\s*(\d+(?:\.\d+)?)\s*\)?\s*[\u00d7*]\s*100\s*=\s*(\d+(?:\.\d+)?)\s*%/gu)) {
+    const [, part, total, result] = match.map(Number);
+    if (!total || part * 100 !== total * result || ![part, total, result].every(n => inputs.has(n) || derived.has(n))) return false;
+    derived.add(100);
+  }
   for (const { part, total, binary } of shares) {
     const percent = 100 * part / total;
     if (percentages.includes(percent)) {
       if (binary) {
         // When both categories are requested, require the percentage and
         // the other count to be attributed in separate, unambiguous clauses.
-        const clauses = text.toLowerCase().split(/[\n;\uff1b\uff0c\u3002]|,\s+|\.\s+/u);
+        let detail = text;
+        // A document title may contain a category name. Only mask a
+        // verified heading, preserving every number and percentage.
+        for (const title of proof.titles ?? []) {
+          if (title.length >= 3 && !/[\d%]/u.test(title)) detail = detail.replaceAll(title, " ");
+        }
+        const clauses = detail.toLowerCase().split(/[\n;\uff1b\uff0c\u3002]|,\s+|\.\s+/u);
         const named = (name: string) => clauses.filter(line => line.includes(name.toLowerCase()));
         const main = named(binary.numerator), other = named(binary.other);
         const rateLines = main.filter(line => line.includes("%"));
@@ -381,7 +410,12 @@ export function supportedClaims(answer: string, prompt: string, records: string[
 function agreesWithLedger(text: string, entries: number[], result: number, units: Set<string>) {
   // Keep the sign attached to its value even when a currency symbol
   // intervenes. Only remove a repeated unit shared by the chosen inputs.
-  const plain = text.replaceAll("\u2212", "-").replaceAll("**", "").replaceAll(currency, "")
+  const plain = text.replaceAll("\u2212", "-").replaceAll("**", "")
+    .replace(/(\d)\s*[(\uff08][\p{L} ]{1,32}[)\uff09](?=\s*[+\-=])/gu, "$1")
+    .replace(/([+-])(?:[A-Z]{3}|[$¥£€])\s*(?=\d)/gu, (whole, sign, offset: number, line: string) => {
+      const n = Number(/^\d+(?:\.\d+)?/u.exec(line.slice(offset + whole.length))?.[0]);
+      return entries.includes(sign === "-" ? -n : n) ? sign : whole;
+    }).replaceAll(currency, "")
     .replace(/(\d)\s*([\p{L}]+)(?=\s*[+\-=])/gu, (all, digit, label) => {
       const unit = measureUnit("", label);
       return unit && units.has(unit) ? digit : all;
@@ -434,8 +468,15 @@ function agreesWithLedger(text: string, entries: number[], result: number, units
 export function reviewCalculation(draft: string, bodies: string[], prompt: string, tables: ReturnType<typeof tableFacts>[]) {
   if (!amounts(draft).length || reversedVerdict(draft, prompt) || tables.length === 0 && !bodies.length) return;
   if (tables.length && bodies.length && tables.some(t => !t.quantities?.length)) return;
+  if (draft.length > 4000) return;
   if (tables.length && !bodies.length) {
-    return tables.length === 1 ? calculationReview(tables[0].plan, draft) : undefined;
+    if (tables.length !== 1) return;
+    const table = tables[0];
+    // A single aggregate cannot attest to a product or quotient per row.
+    if (/\d\s*(?:[*/\u00d7\u00f7])\s*[$£€¥\d]/u.test(draft.replaceAll("**", ""))) {
+      return table.selected && rowReview(table.selected, amounts(prompt), draft, amounts(draft));
+    }
+    return calculationReview(table.plan, draft);
   }
   const observed: Measurement[] = [];
   // A message can occur in several folders or in overlapping search results.
@@ -462,7 +503,10 @@ export function reviewCalculation(draft: string, bodies: string[], prompt: strin
     }
   }
   const plan = scalarPlan(observed);
-  if (!plan || draft.length > 4000) return;
+  if (!plan) return;
+  if (!tables.length && /\d\s*%/u.test(draft)) {
+    return rateReview(observed, draft, amounts(draft));
+  }
   return {
     instruction: plan.instruction, schema: plan.schema,
     resolve(output: unknown) {
@@ -470,18 +514,20 @@ export function reviewCalculation(draft: string, bodies: string[], prompt: strin
       // inputs. Keep the first answer subject to the full claim checks.
       const proof = plan.evaluate(output);
       if (!proof || observed.some(term => term.value === proof.result)) return;
-      const subtotals = agreesWithLedger(normalizeNumbers(draft), proof.entries, proof.result, proof.units);
+      const display = ledgerDisplay(normalizeNumbers(draft), proof.units, proof.entries, proof.result);
+      if (!display) return;
+      const subtotals = agreesWithLedger(display.normalized, proof.entries, proof.result, proof.units);
       if (!subtotals) return;
-      const plain = normalizeNumbers(draft.replaceAll("*", ""));
+      const plain = display.normalized.replaceAll("*", "");
       let matched = false;
       for (const match of plain.matchAll(/(?<![\w.])[-\u2212]?\d+(?:\.\d+)?(?!\w)/gu)) {
         const value = Number(match[0].replace("\u2212", "-"));
         if (value !== proof.result && !subtotals.includes(Math.abs(value))) continue;
         const unit = measureUnit(plain.slice(0, match.index), plain.slice(match.index + match[0].length));
-        if (unit && !proof.units.has(unit) || unit === "%") return;
+        if (unit && !proof.units.has(unit) && !display.converted.length || unit === "%") return;
         if (value === proof.result) matched = true;
       }
-      if (matched) return { text: draft, result: proof.result, supplied: proof.supplied, subtotals };
+      if (matched) return { text: draft, result: proof.result, supplied: proof.supplied, subtotals: [...subtotals, ...display.converted] };
     },
   };
 }

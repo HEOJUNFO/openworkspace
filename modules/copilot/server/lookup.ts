@@ -167,7 +167,7 @@ const channels: [Source, RegExp][] = [
 ];
 const fresh = /\b(?:again|latest|recheck|refresh|updated|current|now|re-verify)\b|\u521a|\u91cd\u65b0|\u518d\u6b21|\u6700\u65b0|\u73b0\u5728|\u91cd\u67e5|\u590d\u6838|\u53d8\u52a8|\u64a4\u9500|\u6743\u9650\u6709\u53d8/iu;
 // Compound record names need not contain a standalone word for "file".
-const namedRecord = /\b(?:reports?|rosters?|ledgers?|worksheets?|checklists?|catalogues?)\b|\p{Script=Han}{2,}(?:\u8868|\u6e05\u5355|\u540d\u5355|\u540d\u518c|\u767b\u8bb0\u7c3f)(?=$|[\s\p{P}\u91cc\u4e2d\u7684\u4e0a])/iu;
+const namedRecord = /\b(?:reports?|rosters?|ledgers?|worksheets?|checklists?|catalogues?)\b|\p{Script=Han}{2,}(?:\u8868|\u5355|\u4e66|\u51fd|\u540d\u518c|\u767b\u8bb0\u7c3f)(?=$|[\s\p{P}\u91cc\u4e2d\u7684\u4e0a])/iu;
 const ownFile = /\b(?:documents?|sign-off|amendment|spreadsheet|handbook|register|invoice|quote|brief|files?)\b|\u91c7\u8d2d\u5355|\u9a8c\u6536\u8bb0\u5f55|\u786e\u8ba4\u51fd|\u5408\u540c|\u534f\u8bae|\u53f0\u8d26|\u8868\u683c|\u6587\u4ef6|\u6587\u6863/iu;
 
 const proposalRequest = /^(?:(?:please\s+)?propose\b|(?:\u8bf7)?\u63d0\u8bae)/iu;
@@ -326,11 +326,6 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
   const options = (Object.keys(operations) as Source[]).filter(k => admitted.has(operations[k]));
   const requested = new Set(intent.sources);
   const empty = new Set<string>();
-  // The object of an attribution or comparison can be a document even
-  // when the question also names a message. Match document forms, never
-  // individual document titles or the facts they contain.
-  const documentForm = /\p{Script=Han}{2,}(?:\u5355|\u4e66|\u51fd|\u516c\u544a|\u7ea6\u5b9a|\u5907\u5fd8\u5f55)(?=$|[\p{P}\s\u91cc\u4e2d\u7684\u4e0a\u590d\u6838])/u;
-  if (!intent.publicSources && intent.sources.length && documentForm.test(prompt)) requested.add("files");
   if (!intent.publicSources && (referencesFile(prompt) || namedRecord.test(prompt))) requested.add("files");
   const coordinates = /\b(?:sheets?|spreadsheets?|cells?|worksheet)\b|\u5355\u5143\u683c|\u8868\u683c|\u5de5\u4f5c\u8868|\u8868\u4e2d|\u8868\u91cc|\u8868\u7684|\u6570\u503c/iu.test(prompt) && !intent.publicSources && admitted.has("office_sheet_read")
     ? prompt.match(/\b[A-Z]{1,3}[1-9]\d{0,5}\b/g) : undefined;
@@ -339,6 +334,10 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
   const links = joins(requested, options);
   const facts = bindings();
   let link: typeof links[number] | undefined;
+  let retriedLink = false;
+  const mayJoin = () => !!link || !retriedLink && links.length > 0 && requested.size === 2;
+  const callKey = (name: string, input: Record<string, unknown>) =>
+    name + JSON.stringify(Object.keys(input).sort().map(k => [k, input[k]]));
   // A related file is still read through Pi. Issue it alongside the new
   // selection so that the prior result cannot preempt tool discovery.
   const repeat = intent.related && prior && !intent.publicSources && readers.has(prior.name) && admitted.has(prior.name) ? prior : undefined;
@@ -352,12 +351,19 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
   const durations: (number | undefined)[] = [];
   const starts: string[] = [];
   let deliverable: "answer" | "draft" | "identifier" = "answer";
+  // Ask the planner to account for record mentions that do not map to
+  // a known file type. It may add read requirements but cannot remove any
+  // or create new reference edges between sources.
+  const classify = !intent.publicSources && !requested.has("files") && options.includes("files") &&
+    (requested.has("mail") || requested.has("chat")) && requested.size === 1;
   const plan: ToolDefinition = {
     name: "search_workspace_sources",
     description: (requested.size ? "Requested sources: " + [...requested].join(", ") + ". " : "") +
       (cell ? "Locate the named spreadsheet in Drive even when closed. You can request the cell directly by address. " : "") +
       "Search accessible workspace records by one distinctive original project or client name. Select all relevant sources together. Files includes reading the matching documents and spreadsheets. For calendar include the local date if provided, otherwise select the record containing it too. Mail searches the personal inbox. Use a short fallback term if the first phrase is too specific.",
-    input: { type: "object", additionalProperties: false, required: ["query", "sources"], properties: {
+    input: { type: "object", additionalProperties: false, required: ["query", "sources", "deliverable", ...(classify ? ["documents"] : [])], properties: {
+      ...(classify && { documents: { type: "array", maxItems: 4, items: { type: "string", maxLength: 96 },
+        description: "Verbatim phrases from the user naming independent documents needed in addition to messages. Empty if all evidence is in the messages." } }),
       deliverable: { type: "string", enum: ["answer", "draft", "identifier"],
         description: "Choose draft if asked to compose an unsent text, identifier for a single code without commentary, otherwise answer." },
       query: { type: "string", minLength: 1, maxLength: 200 },
@@ -392,6 +398,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
   let reference: string | undefined;
   let waiting = false;
   let slot: { startDate: string; endDate: string; minutes?: number; date: string; point: string; start: string; end: string; zone: string; sameStart: boolean; withinSlot: boolean } | undefined;
+  let interval: number | undefined;
   let resolved: string | undefined;
   let occurrences = 0;
   const pages = new Map<string, string>();
@@ -437,6 +444,10 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     }
     if (input.cell !== undefined && (!cell || input.cell !== cell)) throw new Error("Invalid spreadsheet coordinate.");
     if (cell && input.cell === cell) range = cell + ":" + cell;
+    if (classify && Array.isArray(input.documents) && input.documents.length <= 4 &&
+        input.documents.some(span => typeof span === "string" && span.trim().length >= 2 && span.length <= 96 && prompt.includes(span))) {
+      requested.add("files");
+    }
     if (!planned && (input.deliverable === "draft" || input.deliverable === "identifier")) deliverable = input.deliverable;
     planned = true;
     const query = input.query.trim();
@@ -451,6 +462,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
         throw new Error("Invalid internal reference.");
       }
       link = chosen;
+      retriedLink = true;
     }
     const date = [...stated][0] ?? dateHint ?? (typeof input.date === "string" ? input.date.trim() : undefined);
     if (dependent && selection.delete("calendar")) {
@@ -462,7 +474,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       // A title can include a module or project suffix that is absent from the other source.
       const topic = subject && (shorterQuery(subject) ?? subject);
       const literal = fallback.length >= 2 && fallback !== query && prompt.includes(fallback) ? fallback : undefined;
-      const retry = topic && topic !== query ? topic : literal ?? shorterQuery(query);
+      const retry = topic && topic !== query ? topic : shorterQuery(query) ?? literal;
       if (retry && retry !== query && retry.length <= 200 && s !== "calendar") terms.set(operations[s], retry);
       return search(s, query, date);
     });
@@ -477,6 +489,18 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       if (term) {
         queue.push(search(link.to, term));
         link = undefined;
+      }
+    }
+    // On a literal miss both sides must already have been requested.
+    // Reuse the same unique-body rule as an explicit dependency, at most
+    // once. Never infer a join through metadata or across a partial page.
+    if (!link && !queue.length && !pages.size && !retriedLink && requested.size === 2) {
+      const pair = links.find(p => hits.has(p.from) && empty.has(p.to) && !hits.has(p.to));
+      const term = pair && facts.identifier(pair.from);
+      if (pair && term) {
+        retriedLink = true;
+        const next = search(pair.to, term);
+        if (!seen.has(callKey(next.name, next.input))) queue.push(next);
       }
     }
     const date = facts.day();
@@ -530,7 +554,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       return;
     }
     const paged = record(result) && result.read === "read_workspace_context";
-    if ((waiting || link) && record(result) && result.read === "read_workspace_context" && typeof result.source === "string" && result.next !== undefined) {
+    if ((waiting || mayJoin()) && record(result) && result.read === "read_workspace_context" && typeof result.source === "string" && result.next !== undefined) {
       pages.set(result.source, name);
     }
     if (record(result) && result.read === "read_workspace_context" && Array.isArray(result.items) && Object.hasOwn(collection, name)) {
@@ -542,7 +566,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       if (result.items.length) {
         // Split document text can divide a date, identifier or quantity.
         const split = name === "office_doc_read" && (result.next !== undefined || result.items.length !== 1);
-        if (split && (waiting || link)) partial = true;
+        if (split && (waiting || mayJoin())) partial = true;
         if (!split && !partial) facts.collect(name, result.items);
         if (!split) confirmRead(name, input);
         hits.add("files");
@@ -628,7 +652,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     }
   }
   return {
-    requiresPages: (name: string) => (waiting || !!link) && (name === operations.mail || name === operations.chat || name === "office_doc_read"),
+    requiresPages: (name: string) => (waiting || mayJoin()) && (name === operations.mail || name === operations.chat || name === "office_doc_read"),
     plan: options.length && !intent.publicSources ? plan : undefined, providers, expand, observe, observeSheet,
     take, selection, discovery, subject: previous ? intent.subject : undefined,
     referenceTime: () => reference,
@@ -648,7 +672,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     retry: () => !complete() && retries++ === 0,
     missing: () => [...requested].filter(s => !hits.has(s)),
     allow(name: string, input: Record<string, unknown>) {
-      const key = name + JSON.stringify(Object.keys(input).sort().map(k => [k, input[k]]));
+      const key = callKey(name, input);
       if (seen.has(key)) return false;
       if (intent.publicSources && !providers.includes(name)) return false;
       if (readers.has(name) && typeof input.id === "string") opened.add(input.id);
@@ -748,16 +772,20 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     resolve(answer: string, output?: unknown, t?: Awaited<ReturnType<typeof copilotMessages>>) {
       if (slot) {
         resolved = undefined;
+        interval = undefined;
         if (!record(output) || output.sameStart !== slot.sameStart || output.withinSlot !== slot.withinSlot) return "";
         // The model selects the scope. Render both predicates from the verified
         // clocks so that generated prose cannot contradict the comparison.
         if (output.scope === "localComparison" && t) {
           const { startDate, endDate, minutes } = slot;
+          if (slot.withinSlot) interval = minutes;
           resolved = slot.withinSlot && minutes !== undefined ? t("copilot.lookup.interval", {
             startDate, endDate, minutes, date: slot.date, point: slot.point, start: slot.start, end: slot.end, zone: slot.zone,
             same: String(slot.sameStart),
           }) : t("copilot.lookup.clockComparison", {
-            date: slot.date, point: slot.point, start: slot.start, end: slot.end, zone: slot.zone,
+            date: slot.date, point: slot.point, zone: slot.zone,
+            start: startDate === slot.date ? slot.start : startDate + " " + slot.start,
+            end: endDate === slot.date ? slot.end : endDate + " " + slot.end,
             same: String(slot.sameStart), inside: String(slot.withinSlot),
           });
         } else if (output.scope === "other" && typeof output.answer === "string") {
@@ -777,8 +805,10 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
         const field = record(output) && output[deliverable];
         if (typeof field !== "string") return "";
         const value = field.trim();
-        if (deliverable === "identifier" && (!/^[\p{L}\p{N}._/-]{1,96}$/u.test(value) ||
-            !facts.bodies.some(body => body.split(/[^\p{L}\p{N}._/-]+/u).some(token => token.replace(/\.$/u, "") === value)))) return "";
+        if (deliverable === "identifier") {
+          const found = facts.bodies.some(body => body.split(/[^\p{L}\p{N}._/-]+/u).some(token => token.replace(/\.$/u, "") === value));
+          if (!found || !/^[\p{L}\p{N}._/-]{1,96}$/u.test(value)) return "";
+        }
         return value;
       }
       if (!references.size) return "";
@@ -808,10 +838,10 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       const compare = previous && intent.refresh && /compare|difference|change|\u6bd4|\u53d8\u52a8|\u53d8\u5316|\u5dee/iu.test(prompt);
       const result = calculation?.result ?? (compare ? historicalDifference(answer, previous, evidence) : undefined);
       return complete() && supportedClaims(answer, prompt, compare ? [...evidence, previous] : evidence, intent.publicSources, tables, {
-        result, column: calculation?.column, supplied: calculation?.supplied, subtotals: calculation?.subtotals,
+        titles: [...titles.values()], result, column: calculation?.column, supplied: calculation?.supplied, subtotals: calculation?.subtotals,
         // An event length is not proof of a cross-source start difference.
         calendar: durations.length > 0,
-        duration: slot?.withinSlot && answer === resolved ? slot.minutes : durations.length === 1 && hits.size === 1 && !facts.bodies.length ? durations[0] : undefined,
+        duration: interval ?? (durations.length === 1 && hits.size === 1 && !facts.bodies.length ? durations[0] : undefined),
         gap: starts.length === durations.length && !pages.size ? startDifference(answer, starts, facts.bodies) : undefined,
       });
     },

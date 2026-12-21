@@ -1,0 +1,169 @@
+import { measureUnit, sum, type Measurement } from "./lookup-calculation.ts";
+
+type Cell = Pick<Measurement, "value" | "unit">;
+type Value = Cell & { ids: Set<string> };
+type Step = { left: Cell; op: string; right: Cell; value: Cell };
+type Selection = { header: unknown[]; rows: unknown[][] };
+
+function decimal(n: number) {
+  const text = String(n);
+  if (!/^-?\d+(?:\.\d+)?$/.test(text)) return;
+  const scale = 10 ** (text.split(".")[1]?.length ?? 0);
+  const integer = Number(text.replace(".", ""));
+  if (Number.isSafeInteger(scale) && Number.isSafeInteger(integer) && integer / scale === n) {
+    return { n: BigInt(integer), d: BigInt(scale) };
+  }
+}
+
+// Do not round a non-terminating quotient or accept a near match.
+function product(a: number, b: number, divide: boolean, rate: boolean) {
+  const left = decimal(a), right = decimal(b);
+  if (!left || !right) return;
+  const top = left.n * (divide ? right.d : right.n) * (divide && rate ? 100n : 1n);
+  const bottom = left.d * (divide ? right.n : right.d) * (!divide && rate ? 100n : 1n);
+  if (!bottom) return;
+  const result = Number(top) / Number(bottom);
+  const checked = decimal(result);
+  if (checked && checked.n * bottom === top * checked.d) return result;
+}
+
+function combine(left: Cell, op: string, right: Cell): Cell | undefined {
+  const same = left.unit === right.unit;
+  let unit = left.unit ?? right.unit;
+  let value: number | undefined;
+  if (op === "+" || op === "-") {
+    if (!same) return;
+    value = sum([left.value, op === "-" ? -right.value : right.value]);
+  } else if (op === "*") {
+    if (left.unit && right.unit && left.unit !== "%" && right.unit !== "%") return;
+    if (left.unit === "%" && right.unit === "%") return;
+    unit = left.unit === "%" ? right.unit : left.unit ?? (right.unit === "%" ? undefined : right.unit);
+    value = product(left.value, right.value, false, left.unit === "%" || right.unit === "%");
+  } else {
+    if (right.unit && !same || op === "%" && !same) return;
+    unit = op === "%" ? "%" : same ? undefined : left.unit;
+    value = product(left.value, right.value, true, op === "%");
+  }
+  if (value !== undefined) return { value, unit };
+}
+
+// Each step consumes two disjoint observations or earlier steps. No
+// constants, functions, forward references, detached work or repeated leaves.
+function evaluate(formula: string, inputs: Map<string, Cell>) {
+  const available = new Map<string, Value>();
+  for (const [id, cell] of inputs) available.set(id, { ...cell, ids: new Set([id]) });
+  const steps: Step[] = [];
+  let root: Value | undefined;
+  for (const part of formula.split(";")) {
+    const parsed = /^([vcr]\d{1,2})\s*([-+*/%])\s*([vcr]\d{1,2})$/.exec(part.trim());
+    if (!parsed || steps.length >= 16) return;
+    const [, a, op, b] = parsed;
+    const left = available.get(a), right = available.get(b);
+    if (!left || !right || a === b) return;
+    const cell = combine(left, op, right);
+    if (!cell) return;
+    available.delete(a);
+    available.delete(b);
+    root = { ...cell, ids: new Set([...left.ids, ...right.ids]) };
+    steps.push({ left, op, right, value: cell });
+    available.set("r" + steps.length, root);
+  }
+  if (!root || [...available.keys()].filter(id => id.startsWith("r")).length !== 1) return;
+  return { root, steps };
+}
+
+const properties = { expression: { type: "string", maxLength: 320 } };
+const schema = { type: "object", additionalProperties: false, properties, required: ["expression"] };
+const syntax = "Independently compute the requested quantity. Output binary steps separated by semicolons. Each step is two IDs separated by + - * / or % (ratio expressed as a percentage). A percentage observation multiplied by a base already divides by 100. Step results are r1, r2, etc in order. Use each operand once. No literals, assignments, units, functions or prose. Leave empty if unsupported. ";
+
+function expression(data: unknown) {
+  if (!data || typeof data !== "object" || Object.keys(data).length !== 1 || !("expression" in data)) return;
+  if (typeof data.expression === "string" && data.expression.length <= 320) return data.expression;
+}
+
+const symbol = (op: string) => op === "*" ? "×" : op === "/" ? "÷" : op === "-" ? "−" : op;
+function display(cell: Cell) {
+  return String(cell.value) + (cell.unit === "%" ? "%" : cell.unit ? " " + cell.unit.toUpperCase() : "");
+}
+
+/** Apply one formula to the entire selected table. The server renders all
+ * rows and their range. A model cannot supply a value or pick a winner. */
+export function rowReview(table: Selection, targets: number[], draft: string, shown: number[]) {
+  const { header, rows } = table;
+  if (rows.length < 2 || rows.length > 12 || targets.length > 4 || header.length > 32 || header.some(name => typeof name !== "string")) return;
+  const labels = rows.map(row => row[0]);
+  if (!labels.every((x): x is string => typeof x === "string" && /^[\p{L}\p{N} ._-]{1,80}$/u.test(x) && draft.includes(x)) ||
+      new Set(labels).size !== rows.length) return;
+  const columns = header.flatMap((name, i) => {
+    if (typeof name !== "string" || !rows.every(row => typeof row[i] === "number")) return [];
+    const units = name.split(/\s+/u).map(word => measureUnit(word, "")).filter(Boolean);
+    return [{ i, name, id: "c" + i, unit: units[0] }];
+  });
+  if (columns.length < 2) return;
+  const catalog = [...targets.map((n, i) => "v" + (i + 1) + "=" + n), ...columns.map(c => c.id + "=" + JSON.stringify(c.name))];
+  return {
+    schema, instruction: syntax + "Give one formula for the requested total per row using column IDs. The server compares all rows. " + catalog.join(", "),
+    resolve(data: unknown) {
+      const formula = expression(data);
+      if (!formula || formula.includes("%") || !/[*\/]/.test(formula)) return;
+      const totals: Cell[] = [];
+      const lines: string[] = [];
+      const values = new Set<number>();
+      for (const [index, row] of rows.entries()) {
+        const inputs = new Map<string, Cell>();
+        targets.forEach((value, i) => inputs.set("v" + (i + 1), { value }));
+        for (const c of columns) inputs.set(c.id, { value: row[c.i] as number, unit: c.unit });
+        const result = evaluate(formula, inputs);
+        if (!result || result.root.ids.size !== inputs.size || !shown.includes(result.root.value)) return;
+        totals.push(result.root);
+        const working = result.steps.map(({ left, right, op, value }) => {
+          values.add(value.value);
+          return display(left) + " " + symbol(op) + " " + display(right) + " = " + display(value);
+        });
+        lines.push(labels[index] + "  " + working.join(" · "));
+      }
+      const sorted = totals.map((cell, i) => ({ cell, label: labels[i] })).sort((a, b) => a.cell.value - b.cell.value);
+      const low = sorted[0], high = sorted.at(-1)!;
+      const gap = combine(high.cell, "-", low.cell);
+      if (!gap || gap.value <= 0 || !shown.includes(gap.value) || low.cell.unit === "%") return;
+      lines.push(low.label + " (" + display(low.cell) + ") < " + high.label + " (" + display(high.cell) + ")");
+      lines.push(display(high.cell) + " − " + display(low.cell) + " = " + display(gap));
+      return { text: lines.join("\n\n"), result: gap.value, supplied: targets, subtotals: [...values] };
+    },
+  };
+}
+
+/** A multi-step percentage needs both sets of original operands and a
+ * matching draft. A percentage from an unrelated scalar cannot stand in. */
+export function rateReview(observed: Measurement[], draft: string, shown: number[]) {
+  const inputs = new Map(observed.map((item, i) => ["v" + (i + 1), item]));
+  const catalog = [...inputs].map(([id, cell]) => id + "=" + display(cell) + " (record " + cell.source + ")");
+  return {
+    schema, instruction: syntax + "Use the combined numerator and denominator when computing a combined rate. Record 0 is the question. " + catalog.join(", "),
+    resolve(data: unknown) {
+      const formula = expression(data);
+      const evaluated = formula && evaluate(formula, inputs);
+      if (!evaluated || ![...evaluated.root.ids].some(id => inputs.get(id)!.source)) return;
+      const { steps, root } = evaluated;
+      if (!steps.some(s => s.op === "%" || s.op === "*" && (s.left.unit === "%" || s.right.unit === "%"))) return;
+      if (!steps.every(step => shown.includes(step.value.value))) return;
+      const plain = draft.replaceAll("**", "").replace(/(\d),(?=\d{3}(?:\D|$))/g, "$1");
+      if (root.unit === "%" && ![...plain.matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*%/gu)].some(m => Number(m[1]) === root.value)) return;
+      // A matching result elsewhere in the answer cannot endorse a false
+      // equation or a change of unit, even when every number is observed.
+      for (const m of plain.matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*([-+\u2212*/\u00d7\u00f7])\s*(\d+(?:\.\d+)?)\s*(%?)\s*=\s*(\d+(?:\.\d+)?)\s*(%?)/gu)) {
+        const left = { value: Number(m[1]) }, right = { value: Number(m[3]), unit: m[4] || undefined };
+        const op = m[2].replace("\u2212", "-").replace("\u00d7", "*").replace("\u00f7", "/");
+        const result = combine(left, op === "/" && m[6] ? "%" : op, right);
+        if (result?.value !== Number(m[5])) return;
+      }
+      for (const m of plain.matchAll(/(?<![\w.])[-\u2212]?\d+(?:\.\d+)?(?!\w)/gu)) {
+        const n = Number(m[0].replace("\u2212", "-"));
+        const unit = measureUnit(plain.slice(0, m.index), plain.slice(m.index + m[0].length));
+        if (unit && ![...inputs.values(), ...steps.map(s => s.value)].some(v => v.value === n && v.unit === unit)) return;
+      }
+      const supplied = [...root.ids].map(id => inputs.get(id)!).filter(v => !v.source).map(v => v.value);
+      return { text: draft, result: root.value, supplied, subtotals: steps.map(step => step.value.value) };
+    },
+  };
+}

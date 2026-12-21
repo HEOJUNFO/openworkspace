@@ -1069,3 +1069,88 @@ test("typed delivery returns the requested field only and keeps verification", (
     assert.ok(!plan.verify(plan.resolve("", { [deliverable]: "TR-22" })));
   }
 });
+
+test("a qualified distinct key stays bound when the request also names a projection", () => {
+  const prompt = "Which locations have Active tickets and how many distinct teams work there?";
+  const rows = [["Location", "Team", "Status"], ["East", "A", "Active"], ["West", "A", "Active"], ["North", "B", "Pending"]];
+  const facts = tableFacts(rows, prompt);
+  assert.deepEqual([...facts.derived], [1]);
+  const zh = tableFacts([["区域", "项目"], ["内区", "甲"], ["内区", "甲"], ["外区", "乙"]], "内区包含多少项目？每项只算一次。");
+  assert.deepEqual([...zh.derived], [1]);
+});
+
+test("literal misses may join only a complete, unique record identifier once", () => {
+  const prompt = "Compare the email with the ledger.";
+  for (const body of ["Matching ref AA-123.", "AA-123 and BB-789", "See the attachment."]) {
+    const plan = lookupSession(lookupIntent(prompt), ["mail.message.search", "drive.file.search"].map(read), prompt);
+    plan.expand({ query: "Cedar", sources: ["files", "mail"] });
+    plan.observe("drive_file_search", JSON.stringify({ files: [] }));
+    plan.observe("mail_message_search", JSON.stringify({ messages: [{ preview: body, subject: "CC-890" }] }));
+    assert.deepEqual(plan.take(), body.startsWith("Matching") ? [{ name: "drive_file_search", input: { query: "AA-123" } }] : []);
+    assert.equal(plan.complete(), false);
+    assert.deepEqual(plan.take(), []);
+  }
+});
+
+test("a document requirement is additive and only accepts a literal request span", () => {
+  const prompt = "Check the mail against the arrangements agreed previously.";
+  for (const documents of [["arrangements"], ["inferred by the model"]]) {
+    const plan = lookupSession(lookupIntent(prompt), ["mail.message.search", "drive.file.search"].map(read), prompt);
+    const names = plan.expand({ query: "station", sources: ["mail"], documents }).map(c => c.name);
+    assert.equal(names.includes("drive_file_search"), documents[0] === "arrangements");
+    plan.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "Mail" }] }));
+    assert.equal(plan.complete(), documents[0] !== "arrangements");
+  }
+});
+
+test("an independent ledger supports annotated operands and exact dimension-preserving displays", () => {
+  const session = lookupSession(lookupIntent("Check the report."), [read("office.doc.read")], "Check the report.");
+  session.observe("office_doc_read", JSON.stringify("Initial: 7.4 km. Added: 1.9 km."));
+  function check(draft: string) {
+    assert.ok(session.calculationSchema(draft));
+    return session.verify(session.resolve("", { expression: "v1 + v2" }));
+  }
+  assert.ok(check("7.4 (initial) + 1.9 (added) = 9.3 km = 9,300 m"));
+  assert.ok(check("9,300 m"));
+  for (const draft of ["9300", "9.3 m", "9300 kg", "9300 m and 9300", "7.4 (initial) - 1.9 (added) = 9.3 km", "9301 m"]) {
+    assert.equal(check(draft), false, draft);
+  }
+});
+
+test("the same row formula must account for every selected row and cannot substitute a row count", () => {
+  const prompt = "Which option in the spreadsheet costs less for 84 seats?";
+  const session = lookupSession(lookupIntent(prompt), [read("office.sheet.read")], prompt);
+  session.observe("office_sheet_read", JSON.stringify({ values: [
+    ["Plan", "Seats", "USD per pack", "USD fee"], ["Azure", 7, 3, 6], ["Grey", 6, 4, 5],
+  ] }));
+  const draft = "Azure 84 / 7 = 12, 12 × 3 + 6 = 42. Grey 84 / 6 = 14, 14 × 4 + 5 = 61. Gap 19.";
+  assert.ok(session.calculationSchema(draft));
+  const expression = "v1/c1;r1*c2;r2+c3";
+  const result = session.resolve("", { expression });
+  assert.ok(session.verify(result));
+  assert.match(result, /Azure \(42 USD\) < Grey \(61 USD\)/);
+  assert.match(result, /61 USD − 42 USD = 19 USD/);
+  assert.equal(session.resolve("", { operation: "count", filters: [], distinct: "", column: "", answer: "[[result]]" }), "");
+  for (const invalid of ["v1/7;r1*c2;r2+c3", "v1/c1;r1*c2", "v1/c1;r1*r1;r2+c3", "v1/c1;r2*c2;r2+c3", "v1/c1;r1*c2;r2+c3;v1+c3"]) {
+    assert.equal(session.resolve("", { expression: invalid }), "");
+  }
+  assert.ok(session.calculationSchema(draft.replace("61", "62")));
+  assert.equal(session.resolve("", { expression }), "");
+});
+
+test("rates require independent totals, matching inputs and an exact quotient", () => {
+  const prompt = "Check the report.";
+  const session = lookupSession(lookupIntent(prompt), [read("office.doc.read")], prompt);
+  session.observe("office_doc_read", JSON.stringify("Group A: 5 from 40. Group B: 7 from 60."));
+  function check(draft: string, expression = "v1+v3;v2+v4;r1%r2") {
+    assert.ok(session.calculationSchema(draft));
+    return session.verify(session.resolve("", { expression }));
+  }
+  assert.ok(check("12 / 100 = 12%"));
+  for (const answer of ["12 / 100 = 13%", "12 / 100 = 12% and 5 + 7 = 7", "12 kg / 100 = 12%", "12 / 100 = 12% and 91"]) {
+    assert.equal(check(answer), false, answer);
+  }
+  for (const formula of ["v1+v1;v2+v4;r1%r2", "12%100", "v1+v3;v2+v4;r2%r1", "v1%v3", "v1+v3;v2+v4;r1%r2;v1+v2"]) {
+    assert.equal(check("12 / 100 = 12%", formula), false, formula);
+  }
+});
