@@ -1,5 +1,5 @@
 import { authoringGuide, officeGuideRequest, researchGuide, researchTools, workspaceResearch, boardRequested, mentionsForms, mentionsSites, officeKindsInSpeech, referencesCurrentSite, requestsNewSite } from "./authoring.ts";
-import { approvalAuthoring, conditionalFile, currentItem, eventTimes, lookupIntent, lookupRows, lookupSession, matchesProposal, messageTimes, proposedScalar, publicResult, readReference } from "./lookup.ts";
+import { approvalAuthoring, conditionalFile, currentItem, eventTimes, lookupDate, lookupIntent, lookupRows, lookupSession, matchesProposal, messageTimes, proposedScalar, publicResult, readReference } from "./lookup.ts";
 import { contextRecords, pageBudget, readPage, READ_CONTEXT, skillRecords, type ContextSources } from "@open-workspace/server-core/agent-access";
 import { recapRequest, repeatedTopic } from "./recap.ts";
 import { resolvePage, resolvePublication, pageIntent, pageLookup, isolatedSearchPages, searchMeasures, supportedNumber } from "./search-pages.ts";
@@ -2833,7 +2833,16 @@ export function createRuns(options: RunsOptions): CopilotRuns & {
         // unbound examples that ask the model to fill those identifiers again.
         const sheetTarget = live.lookupSheet && target?.resource.type === FILE_RESOURCE
           ? { id: target.resource.id, sheet: live.lookupSheet.name, sheetId: live.lookupSheet.id } : undefined;
-        const dates = timing.time?.mentions.flatMap(m => m.value?.kind === "date" ? [m.value.date] : []) ?? [];
+        const dates = timing.time?.mentions.flatMap(m => m.value?.kind === "date" ? [{ start: m.start, end: m.end, date: m.value.date }] : []) ?? [];
+        const day = lookupDate(prompt, dates);
+        // A comparison may depend on a previous message. Replay its source
+        // selection, not its contents, under the current caller and catalog.
+        if (intent?.specific && !intent.publicSources && intent.sources.length === 1 && intent.sources[0] === "calendar" &&
+            !day && last && last === previous.at(-1) && last.state === "done" && !prior) {
+          const channels = new Set(last.steps.filter(step => step.effect === "none" && step.outcome === "done")
+            .map(step => step.capability).filter(c => c === "mail.message.search" || c === "chat.message.search"));
+          if (channels.size === 1) intent.sources.push(channels.has("mail.message.search") ? "mail" : "chat");
+        }
         const reference = resolved?.contentRefs.map(ref => readReference(toolName(ref.capability), ref.input)).find(Boolean);
         const current = reference && currentItem(prompt, resolved?.resources.find(resource => resource.ref.id === reference.input.id)?.name);
         const repeat = intent?.refresh || intent?.related && !!last && last === previous.at(-1);
@@ -2841,7 +2850,7 @@ export function createRuns(options: RunsOptions): CopilotRuns & {
           (!resolved || resolved.moduleId === "office") && !filenamePrefix(prompt) && !filenameQuery(prompt)
           && (intent.publicSources || intent.refresh || !tools.some(t => t.capability === "automation.datanode.read" && initialTools?.includes(t.name)))
           && !matchingReads(tools, prompt).length && !tools.some(t => prompt.includes(t.name))
-          ? lookupSession(intent, tools, prompt, current ? reference : repeat ? prior : undefined, last && last === previous.at(-1) ? last.answer : undefined, dates.length === 1 ? dates[0] : undefined, reference) : undefined;
+          ? lookupSession(intent, tools, prompt, current ? reference : repeat ? prior : undefined, last && last === previous.at(-1) ? last.answer : undefined, day, reference) : undefined;
         live.sourceLookup = evidence;
         if (evidence && !intent?.publicSources) {
           tools = tools.filter(t => evidence.has(t.name));

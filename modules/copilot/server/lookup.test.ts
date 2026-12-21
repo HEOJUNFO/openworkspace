@@ -4,7 +4,7 @@ import { productLocalization } from "@open-workspace/server-core/localization";
 import { copilotMessages } from "./run-messages.ts";
 import type { AgentTool } from "./agent.ts";
 import { createTimeService, fixedClock } from "@open-workspace/intl/time";
-import { approvalAuthoring, conditionalFile, currentItem, eventTimes, lookupIntent, lookupRows, lookupSession, matchesProposal, proposedScalar, publicResult, readReference, shorterQuery } from "./lookup.ts";
+import { approvalAuthoring, conditionalFile, currentItem, eventTimes, lookupDate, lookupIntent, lookupRows, lookupSession, matchesProposal, proposedScalar, publicResult, readReference, shorterQuery } from "./lookup.ts";
 import { supportedClaims, tableFacts } from "./lookup-claims.ts";
 
 test("approval design with a no-save constraint keeps planning tools and source-based questions require evidence", () => {
@@ -457,7 +457,7 @@ test("only a complete, unambiguous body date can fill a requested calendar compa
   const event = { time: { start: "2030-02-07T08:17:00", end: "2030-02-07T09:12:00", timeZone: "Europe/Paris" } };
   const result = eventTimes({ occurrences: [event] }, prompt, time, session.referenceTime());
   assert.deepEqual(JSON.parse(JSON.stringify(result)).occurrences[0].localClockComparison, {
-    reference: "2030-02-07T08:35", sameStart: false, withinSlot: true, minutesFromStart: 18,
+    reference: "2030-02-07T08:35", sameStart: false, withinSlot: true, minutesFromStart: 18, minutesToEnd: 37,
   });
   for (const result of [{ messages: [{ ...row, preview: "" }] }, { messages: [row], failed: true },
     { messages: [row, { preview: "2030-05-11" }] }, { messages: [{ preview: "2030-02-30" }] }]) {
@@ -1020,4 +1020,52 @@ test("repeated category details must agree with the numerator of the verified ra
     assert.equal(check("Lost: 1\n" + detail + "\nDelivered share: 3/4 = 75%"), false);
   }
   assert.equal(check("Lost: 1\nDelivered: 3\nLost share: 3/4 = 75%"), false);
+});
+
+test("an external keyword fragment or a request for private messages cannot initiate a public search", () => {
+  for (const text of ["Check the original docker image.", "Compare the email to the official documentation.", "Compare chat against the public website."]) {
+    assert.equal(lookupIntent(text).publicSources, false);
+  }
+  assert.ok(lookupIntent("From the Westfield inventory journal, which assets are missing?").specific);
+  assert.equal(lookupIntent("Check the original documentation.").publicSources, true);
+});
+
+test("a date hint must respect both word boundaries before displacing a message date", () => {
+  const hint = { start: 1, end: 3, date: "2032-04-01" };
+  assert.equal(lookupDate("说明日期", [hint]), undefined);
+  assert.equal(lookupDate("请明日出发", [hint]), hint.date);
+  assert.equal(lookupDate("请明日出发", [hint, hint]), undefined);
+});
+
+test("a cross-midnight interval uses both calendar dates and elapsed time across DST", async () => {
+  const prompt = "Compare chat with the calendar.";
+  const time = createTimeService({ clock: fixedClock("2024-01-01T00:00:00Z") });
+  const session = lookupSession(lookupIntent(prompt), ["chat.message.search", "calendar.event.list"].map(read), prompt);
+  session.expand({ query: "booking", sources: ["chat"] });
+  session.observe("chat_message_search", JSON.stringify({ results: [{ text: "2025-03-29 at 23:30" }] }));
+  session.take();
+  const timeZone = "Europe/Paris";
+  const event = { time: { start: "2025-03-29T23:00:00", end: "2025-03-30T04:30:00", timeZone } };
+  session.observe("calendar_event_list", JSON.stringify(eventTimes({ occurrences: [event] }, prompt, time, session.referenceTime())));
+  const output = { scope: "localComparison", sameStart: false, withinSlot: true, answer: "300 minutes" };
+  for (const uiLocale of ["en-US", "zh-CN"] as const) {
+    const t = await copilotMessages({ localization: { ...productLocalization, uiLocale } });
+    const reply = session.resolve("", output, t);
+    for (const part of ["2025-03-29", "2025-03-30", "23:30", "04:30", "240", timeZone]) assert.ok(reply.includes(part));
+    assert.ok(session.verify(reply));
+    assert.ok(!session.verify(reply.replace("240", "300")));
+  }
+});
+
+test("typed delivery returns the requested field only and keeps verification", () => {
+  const prompt = "Check email for our tracking code.";
+  for (const deliverable of ["draft", "identifier"]) {
+    const plan = lookupSession(lookupIntent(prompt), [read("mail.message.search")], prompt);
+    plan.expand({ sources: ["mail"], query: "tracking", deliverable });
+    plan.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "Tracking code: TR-21." }] }));
+    assert.ok(plan.responseSchema([]));
+    assert.equal(plan.resolve("Prepared.", {}), "");
+    assert.ok(plan.verify(plan.resolve("", { [deliverable]: "TR-21" })));
+    assert.ok(!plan.verify(plan.resolve("", { [deliverable]: "TR-22" })));
+  }
 });
