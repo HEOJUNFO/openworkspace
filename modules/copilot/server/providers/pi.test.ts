@@ -1638,3 +1638,31 @@ test("only a rejected public answer can spend a second page on its correction", 
     }
   }
 });
+
+test("a completed lookup can recover from a late read without executing or disclosing its arguments", async () => {
+  const prompt = "Check the Cedar mail.";
+  let calls = 0;
+  const tool: AgentTool = {
+    ...sheetRead, name: "mail_message_search", capability: "mail.message.search", input: { type: "object" },
+    execute: async () => {
+      calls++;
+      return { text: JSON.stringify({ messages: [{ preview: "Box 19" }] }), isError: false };
+    },
+  };
+  for (const text of ["Box 19", "Box 91"]) {
+    const { models, asked } = scriptedModels([
+      { toolCalls: [{ id: "find", name: "search_workspace_sources", input: { query: "Cedar", sources: ["mail"] } }] },
+      { toolCalls: [{ id: "late", name: tool.name, input: { text: "other-topic" } }] },
+      { output: { text } },
+    ]);
+    const { hooks, events } = recorder();
+    const lookup = lookupSession(lookupIntent(prompt), [tool], prompt);
+    const result = await piProvider(models).start({
+      system: "S", history: [], prompt, use: "copilot.chat", maxTurns: 5, context, lookup, initialTools: [],
+    }, [tool], hooks).done;
+    assert.equal(asked[2].tools, undefined);
+    assert.doesNotMatch(JSON.stringify([asked[2], events]), /other-topic/);
+    assert.equal(result.answer, text === "Box 19" ? text : "");
+  }
+  assert.equal(calls, 2);
+});

@@ -469,8 +469,24 @@ export function streamOver(models: Pick<ModelService, "generate">, task: Pick<Ag
           if (summarizeDraft && answer.toolCalls.length) {
             answer = { ...answer, finish: "stop", text: (await copilotMessages(task.context))("copilot.output.unverified"), toolCalls: [] };
           }
+          // A compatible provider can still propose a read on a tool-free
+          // turn. Discard it and spend the correction budget on text only.
+          // Never execute a late proposal or copy any of its arguments.
+          const lateRead = lookup?.complete() && !offered.length && !schema && answer.toolCalls.length &&
+            answer.toolCalls.every(call => lookup.has(call.name));
+          if (lateRead && budget > 1) {
+            modelCalls++;
+            answer = await models.generate({ ...request, output: replyBody, messages: [...messages, {
+              role: "user", content: "Report only what the completed reads established. Leave unsupported fields unknown. Return the answer in text.",
+            }] }, task.context);
+            const body = answer.output;
+            if (answer.toolCalls.length || !body || typeof body !== "object" || !("text" in body) || typeof body.text !== "string") {
+              throw new Error((await copilotMessages(task.context))("copilot.lookup.operation"));
+            }
+            answer.text = body.text;
+          }
           if (lookup && !answer.toolCalls.length) answer.text = lookup.resolve(answer.text, answer.output, clockMessage);
-          if (lookup && !answer.toolCalls.length && budget > 1 && lookup.complete() && !lookup.verify(answer.text)) {
+          if (lookup && !lateRead && !answer.toolCalls.length && budget > 1 && lookup.complete() && !lookup.verify(answer.text)) {
             modelCalls++;
             const extended = lookup.calculationSchema(answer.text) ?? await lookup.reviewPage(messages);
             const instruction = lookup.calculationInstruction();
