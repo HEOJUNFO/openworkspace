@@ -22,6 +22,7 @@ export default {
   "copilot.lookup.emptyCell": "指定的单元格为空。",
   "copilot.lookup.rateLimited": "搜索服务请求已达上限，请稍后再试。",
   "copilot.lookup.operation": "工作区操作失败。",
+  "copilot.lookup.interval": "记录中的 {date} {point} 与日历开始时间 {startDate} {start} {same, select, true {一致} other {不一致}}。该时间点在时段内，距 {endDate} {end}（{zone}）结束还有 {minutes, plural, other {# 分钟}}。",
   "copilot.lookup.clockComparison": "按 {date} 的本地时钟比较，记录中的 {point} 与日历开始时间 {start} {same, select, true {一致} other {不一致}}。该时间点{inside, select, true {在} other {不在}}日历的 {start} 至 {end} 时段内（{zone}）。",
   "copilot.lookup.unverified": "我无法从你当前可访问的记录中核实这项信息。",
   "copilot.lookup.sources": "无法核实所有指定来源的搜索结果。",

@@ -22,6 +22,7 @@ export default {
   "copilot.lookup.emptyCell": "The requested cell is empty.",
   "copilot.lookup.rateLimited": "The search service has reached its request limit. Try again later.",
   "copilot.lookup.operation": "The workspace operation failed.",
+  "copilot.lookup.interval": "The source time {date} {point} {same, select, true {matches} other {differs from}} the calendar start of {startDate} {start}. It falls within the slot ending at {endDate} {end} ({zone}), with {minutes, plural, one {# minute} other {# minutes}} left.",
   "copilot.lookup.clockComparison": "Comparing local clock readings on {date}, the source time of {point} {same, select, true {matches} other {differs from}} the calendar start of {start}. It {inside, select, true {falls within} other {is outside}} the calendar slot of {start}–{end} ({zone}).",
   "copilot.lookup.unverified": "I could not verify this from the records available to you.",
   "copilot.lookup.sources": "Could not verify every requested search.",
