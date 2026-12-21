@@ -2,7 +2,7 @@ import { measureUnit, sum, type Measurement } from "./lookup-calculation.ts";
 
 type Cell = Pick<Measurement, "value" | "unit">;
 type Value = Cell & { ids: Set<string> };
-type Step = { left: Cell; op: string; right: Cell; value: Cell };
+type Step = { left: Value; op: string; right: Value; value: Cell };
 type Selection = { header: unknown[]; rows: unknown[][] };
 
 function decimal(n: number) {
@@ -96,10 +96,14 @@ export function rowReview(table: Selection, targets: number[], draft: string, sh
       new Set(labels).size !== rows.length) return;
   const columns = header.flatMap((name, i) => {
     if (typeof name !== "string" || !rows.every(row => typeof row[i] === "number")) return [];
-    const units = name.split(/\s+/u).map(word => measureUnit(word, "")).filter(Boolean);
-    return [{ i, name, id: "c" + i, unit: units[0] }];
+    const tokens = name.split(/[\s()/\uff08\uff09]+/u).filter(Boolean);
+    const units = new Set(tokens.map(word => measureUnit(word, word)).filter(Boolean));
+    const unrecognized = tokens.some(word => /^[A-Z]{3}$/.test(word) && !measureUnit(word, word));
+    const suffix = /[(\uff08]([^()\uff08\uff09]*)[)\uff09]\s*$/u.exec(name)?.[1]?.trim();
+    const unknown = unrecognized || units.size > 1 || !!suffix && !measureUnit(suffix, suffix);
+    return [{ i, name, id: "c" + i, unit: [...units][0], unknown }];
   });
-  if (columns.length < 2) return;
+  if (columns.length < 2 || columns.some(c => c.unknown)) return;
   const catalog = [...targets.map((n, i) => "v" + (i + 1) + "=" + n), ...columns.map(c => c.id + "=" + JSON.stringify(c.name))];
   return {
     schema, instruction: syntax + "Give one formula for the requested total per row using column IDs. The server compares all rows. " + catalog.join(", "),
@@ -147,16 +151,48 @@ export function rateReview(observed: Measurement[], draft: string, shown: number
       const { steps, root } = evaluated;
       if (!steps.some(s => s.op === "%" || s.op === "*" && (s.left.unit === "%" || s.right.unit === "%"))) return;
       if (!steps.every(step => shown.includes(step.value.value))) return;
+      if (steps.some(s => s.op === "%")) {
+        // A subset cannot stand for the population. Unsupported or
+        // unrelated observations require clarification, not silent omission.
+        if (steps.at(-1)?.op !== "%" || steps.slice(0, -1).some(s => s.op !== "+")) return;
+        const groups = new Map<number, string[]>();
+        for (const [id, input] of inputs) {
+          if (input.source && input.unit !== "%" && !root.ids.has(id)) return;
+          if (!root.ids.has(id)) continue;
+          if (!input.source || input.unit === "%" || input.value < 0) return;
+          const group = groups.get(input.source) ?? [];
+          group.push(id);
+          groups.set(input.source, group);
+        }
+        // In each record, consecutive pairs must straddle the fraction
+        // in the same order. Adding the two fields of one observation
+        // together cannot prove a ratio across records.
+        const { left, right } = steps.at(-1)!;
+        let orientation: boolean | undefined;
+        for (const group of groups.values()) {
+          if (group.length % 2) return;
+          for (let i = 0; i < group.length; i += 2) {
+            const first = left.ids.has(group[i]);
+            if (first !== right.ids.has(group[i + 1]) || orientation !== undefined && orientation !== first) return;
+            orientation = first;
+          }
+        }
+      }
       const plain = draft.replaceAll("**", "").replace(/(\d),(?=\d{3}(?:\D|$))/g, "$1");
       if (root.unit === "%" && ![...plain.matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*%/gu)].some(m => Number(m[1]) === root.value)) return;
       // A matching result elsewhere in the answer cannot endorse a false
       // equation or a change of unit, even when every number is observed.
-      for (const m of plain.matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*([-+\u2212*/\u00d7\u00f7])\s*(\d+(?:\.\d+)?)\s*(%?)\s*=\s*(\d+(?:\.\d+)?)\s*(%?)/gu)) {
-        const left = { value: Number(m[1]) }, right = { value: Number(m[3]), unit: m[4] || undefined };
-        const op = m[2].replace("\u2212", "-").replace("\u00d7", "*").replace("\u00f7", "/");
-        const result = combine(left, op === "/" && m[6] ? "%" : op, right);
-        if (result?.value !== Number(m[5])) return;
-      }
+      const equation = /(?<![\w.])(\d+(?:\.\d+)?)\s*([-+\u2212*/\u00d7\u00f7])\s*(\d+(?:\.\d+)?)\s*(%?)\s*(?:\)?\s*[\u00d7*]\s*100\s*)?=\s*(\d+(?:\.\d+)?)\s*(%?)/gu;
+      const remaining = plain.replace(equation, (match, a, symbol, b, rate, result, percent) => {
+        const operator = symbol.replace("\u2212", "-").replace("\u00d7", "*").replace("\u00f7", "/");
+        const op = operator === "/" && percent ? "%" : operator;
+        if (/[\u00d7*]\s*100\s*=/u.test(match) && op !== "%") return match;
+        const verified = steps.some(step => step.op === op && step.left.value === Number(a) &&
+          step.right.value === Number(b) && step.value.value === Number(result) &&
+          (step.right.unit === "%") === !!rate && (step.value.unit === "%") === !!percent);
+        return verified ? " " : match;
+      });
+      if (/=|\d\s*[-+\u2212*/\u00d7\u00f7]\s*\d/u.test(remaining)) return;
       for (const m of plain.matchAll(/(?<![\w.])[-\u2212]?\d+(?:\.\d+)?(?!\w)/gu)) {
         const n = Number(m[0].replace("\u2212", "-"));
         const unit = measureUnit(plain.slice(0, m.index), plain.slice(m.index + m[0].length));

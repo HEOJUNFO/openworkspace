@@ -275,7 +275,10 @@ export function supportedClaims(answer: string, prompt: string, records: string[
   if (units(money).some(unit => !known.has(unit))) return false;
   const observed = amounts(source);
   const inputs = new Set(observed);
-  const reported = amounts(text);
+  // The percentage scale is syntax local to a displayed ratio. It must
+  // never become evidence for the same number in an unrelated claim.
+  const scaledRatio = /(\d+(?:\.\d+)?)\s*[/\u00f7]\s*(\d+(?:\.\d+)?)\s*\)?\s*[\u00d7*]\s*100\s*=\s*(\d+(?:\.\d+)?)\s*%/gu;
+  const reported = amounts(text.replaceAll("**", "").replace(scaledRatio, "$1 / $2 = $3%"));
   const derived = new Set(tables.flatMap(table => [...table.derived]));
   if (computed !== undefined && Number.isFinite(computed)) {
     derived.add(computed);
@@ -287,10 +290,9 @@ export function supportedClaims(answer: string, prompt: string, records: string[
   const shares = tables.flatMap(table => table.shares ?? []);
   const rates = (line: string) => [...line.replaceAll("*", "").matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*%/g)].map(match => Number(match[1]));
   const percentages = rates(text);
-  for (const match of text.replaceAll("**", "").matchAll(/(\d+(?:\.\d+)?)\s*[/\u00f7]\s*(\d+(?:\.\d+)?)\s*\)?\s*[\u00d7*]\s*100\s*=\s*(\d+(?:\.\d+)?)\s*%/gu)) {
+  for (const match of text.replaceAll("**", "").matchAll(scaledRatio)) {
     const [, part, total, result] = match.map(Number);
     if (!total || part * 100 !== total * result || ![part, total, result].every(n => inputs.has(n) || derived.has(n))) return false;
-    derived.add(100);
   }
   for (const { part, total, binary } of shares) {
     const percent = 100 * part / total;

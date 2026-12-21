@@ -1147,10 +1147,59 @@ test("rates require independent totals, matching inputs and an exact quotient", 
     return session.verify(session.resolve("", { expression }));
   }
   assert.ok(check("12 / 100 = 12%"));
+  assert.ok(!check("The combined rate is 12.5%.", "v1%v2"));
+  assert.ok(!check("12 / 100 = 12% and (5 + 7) = 7."));
   for (const answer of ["12 / 100 = 13%", "12 / 100 = 12% and 5 + 7 = 7", "12 kg / 100 = 12%", "12 / 100 = 12% and 91"]) {
     assert.equal(check(answer), false, answer);
   }
   for (const formula of ["v1+v1;v2+v4;r1%r2", "12%100", "v1+v3;v2+v4;r2%r1", "v1%v3", "v1+v3;v2+v4;r1%r2;v1+v2"]) {
     assert.equal(check("12 / 100 = 12%", formula), false, formula);
   }
+});
+
+test("calendar proof keeps the source zone and the source record boundary", () => {
+  const prompt = "Compare chat with the calendar.";
+  const time = createTimeService({ clock: fixedClock("2025-01-01T00:00:00Z") });
+  const event = { time: { start: "2031-07-03T10:00", end: "2031-07-03T11:00", timeZone: "America/Chicago" } };
+  for (const rows of [["2031-07-03 10:30 UTC"], ["2031-07-03", "10:30"], ["2031-07-03 10:30 PDT"], ["2031-07-03 10:30 Asia/Tokyo"]]) {
+    const session = lookupSession(lookupIntent(prompt), ["chat.message.search", "calendar.event.list"].map(read), prompt);
+    session.expand({ query: "booking", sources: ["chat"] });
+    session.observe("chat_message_search", JSON.stringify({ results: rows.map(text => ({ text })) }));
+    session.take();
+    const result = eventTimes({ occurrences: [event] }, prompt, time, session.referenceTime());
+    assert.doesNotMatch(JSON.stringify(result), /localClockComparison/);
+  }
+});
+
+test("neither the signature of an independent document nor a column currency can be dropped", () => {
+  const prompt = "Compare the signed contract with the email.";
+  const session = lookupSession(lookupIntent(prompt), ["mail.message.search", "drive.file.search"].map(read), prompt);
+  const calls = session.expand({ query: "Garden", documents: [], sources: ["mail"] });
+  assert.ok(calls.some(c => c.name === "drive_file_search"));
+  session.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "Approved" }] }));
+  assert.ok(!session.complete());
+  for (const unit of ["EUR", "unknown", "EUR/USD"]) {
+    const sheet = lookupSession(lookupIntent("Check the spreadsheet."), [read("office.sheet.read")], "Check the spreadsheet.");
+    sheet.observe("office_sheet_read", JSON.stringify({ values: [
+      ["Name", "Fee (USD)", "Rate (" + unit + ")"], ["West", 5, 6], ["East", 8, 7],
+    ] }));
+    sheet.calculationSchema("West 5 × 6 = 30, East 8 × 7 = 56, difference 26.");
+    assert.equal(sheet.verify(sheet.resolve("", { expression: "c1*c2" })), false);
+  }
+});
+
+test("a percentage factor never proves an independent quantity", () => {
+  const records = ["3 among 15 or 20%"];
+  assert.ok(supportedClaims("3 / 15 × 100 = 20%", "Check.", records, false));
+  assert.ok(!supportedClaims("3 / 15 × 100 = 20%. 100 delayed.", "Check.", records, false));
+});
+
+test("a pooled rate cannot exchange fields between observed records", () => {
+  const prompt = "Compute the overall percentage from my mail.";
+  const session = lookupSession(lookupIntent(prompt), [read("mail.message.search")], prompt);
+  session.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "3 of 12" }, { preview: "6 of 18" }] }));
+  assert.ok(session.calculationSchema("9 / 30 = 30%"));
+  assert.ok(session.verify(session.resolve("", { expression: "v1+v3;v2+v4;r1%r2" })));
+  assert.ok(session.calculationSchema("15 / 24 = 62.5%"));
+  assert.equal(session.resolve("", { expression: "v1+v2;v3+v4;r1%r2" }), "");
 });

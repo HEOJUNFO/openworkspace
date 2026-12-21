@@ -119,9 +119,10 @@ export function eventTimes(result: unknown, prompt: string, time: ITimeService, 
       const clocks = [...new Set(["UTC", ...zones])].map(zone => ({ zone, start: time.toLocal(from, zone), end: time.toLocal(to, zone) }));
       // Comparing labels is not a zone conversion. Keep start equality distinct
       // from a point falling inside a longer time slot.
-      const point = reference && [start, end].every(local =>
+      const zone = reference?.slice(16);
+      const point = reference && (!zone || zone === "[" + timeZone + "]") && [start, end].every(local =>
         /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::00(?:\.0+)?)?$/.test(local)) &&
-        (start.startsWith(reference.slice(0, 11)) || end.startsWith(reference.slice(0, 11))) ? convert(reference + ":00") : undefined;
+        (start.startsWith(reference.slice(0, 11)) || end.startsWith(reference.slice(0, 11))) ? convert(reference.slice(0, 16) + ":00") : undefined;
       const comparison = point && Date.parse(to) > Date.parse(from) ? {
         localClockComparison: {
           reference, sameStart: point === from,
@@ -168,7 +169,7 @@ const channels: [Source, RegExp][] = [
 const fresh = /\b(?:again|latest|recheck|refresh|updated|current|now|re-verify)\b|\u521a|\u91cd\u65b0|\u518d\u6b21|\u6700\u65b0|\u73b0\u5728|\u91cd\u67e5|\u590d\u6838|\u53d8\u52a8|\u64a4\u9500|\u6743\u9650\u6709\u53d8/iu;
 // Compound record names need not contain a standalone word for "file".
 const namedRecord = /\b(?:reports?|rosters?|ledgers?|worksheets?|checklists?|catalogues?)\b|\p{Script=Han}{2,}(?:\u8868|\u5355|\u4e66|\u51fd|\u540d\u518c|\u767b\u8bb0\u7c3f)(?=$|[\s\p{P}\u91cc\u4e2d\u7684\u4e0a])/iu;
-const ownFile = /\b(?:documents?|sign-off|amendment|spreadsheet|handbook|register|invoice|quote|brief|files?)\b|\u91c7\u8d2d\u5355|\u9a8c\u6536\u8bb0\u5f55|\u786e\u8ba4\u51fd|\u5408\u540c|\u534f\u8bae|\u53f0\u8d26|\u8868\u683c|\u6587\u4ef6|\u6587\u6863/iu;
+const ownFile = /\b(?:documents?|contracts?|agreements?|sign-off|amendment|spreadsheet|handbook|register|invoice|quote|brief|files?)\b|\u91c7\u8d2d\u5355|\u9a8c\u6536\u8bb0\u5f55|\u786e\u8ba4\u51fd|\u5408\u540c|\u534f\u8bae|\u53f0\u8d26|\u8868\u683c|\u6587\u4ef6|\u6587\u6863/iu;
 
 const proposalRequest = /^(?:(?:please\s+)?propose\b|(?:\u8bf7)?\u63d0\u8bae)/iu;
 
@@ -200,8 +201,8 @@ const fileOutsideApprovalName = new RegExp(`(?:${ownFile.source})(?!\\s*(?:${app
 function referencesFile(prompt: string) {
   // A signature describes authority, not a storage location. A signed
   // message may itself be the requested record.
-  return (approvalAuthoring(prompt) ? fileOutsideApprovalName : ownFile).test(prompt) ||
-    /\bsigned\b/iu.test(prompt) && !channels.some(([, pattern]) => pattern.test(prompt));
+  const independent = prompt.replace(/\bsigned\s+(?:(?:\w+[- ]+){0,3}in\s+(?:the\s+)?(?:\w+\s+){0,2})?(?:e-?mail|chat|message|thread)\b/giu, "");
+  return (approvalAuthoring(prompt) ? fileOutsideApprovalName : ownFile).test(prompt) || /\bsigned\b/iu.test(independent);
 }
 
 /** Drafting routing rules is a template operation. A request for evidence about an existing approval still uses lookup. */
@@ -507,8 +508,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     if (!queue.length && !pages.size && waiting && calendarDay(date) &&
         [...requested].every(s => s === "calendar" || hits.has(s))) {
       waiting = false;
-      const clock = facts.clock();
-      if (clock) reference = date + "T" + clock;
+      reference = facts.instant();
       queue.push(search("calendar", "", date));
     }
     return queue.splice(0);
@@ -621,7 +621,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
                 date: reference.slice(0, 10), zone: timeZone,
                 startDate: start.slice(0, 10), endDate: end.slice(0, 10),
                 minutes: typeof comparison.minutesToEnd === "number" && Number.isSafeInteger(comparison.minutesToEnd) ? comparison.minutesToEnd : undefined,
-                point: reference.slice(11), start: start.slice(11, 16), end: end.slice(11, 16),
+                point: reference.slice(11, 16), start: start.slice(11, 16), end: end.slice(11, 16),
                 sameStart: comparison.sameStart, withinSlot: comparison.withinSlot,
               };
             }

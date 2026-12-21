@@ -39,6 +39,7 @@ export function joins(requested: Set<Source>, available: Source[]) {
 export function bindings() {
   const dates = new Set<string>();
   const clocks = new Set<string>();
+  const instants = new Set<string>();
   const identifiers = new Map<Source, Set<string>>();
   const bodies: string[] = [];
   return {
@@ -50,6 +51,19 @@ export function bindings() {
         recordDates(body, dates);
         for (const match of body.matchAll(/(?<![\d:])(?:[01]\d|2[0-3]):[0-5]\d(?![:\d]|\s*(?:am|pm)\b)/giu)) {
           clocks.add(match[0]);
+          const local = new Set<string>();
+          recordDates(body, local);
+          if (local.size === 1) {
+            // A time and date must be co-located. Keep explicit zones
+            // attached so another calendar cannot reinterpret the point.
+            const zones = new Set(body.match(/\b[A-Za-z_]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?\b/g) ?? []);
+            if (/\b(?:UTC|GMT)\b|\dZ\b/i.test(body)) zones.add("UTC");
+            if (/\u5317\u4eac\u65f6\u95f4/u.test(body)) zones.add("Asia/Shanghai");
+            if (/\b(?:UTC|GMT)?[+-]\d{1,2}(?::?\d\d)?\b/i.test(body.replace(/\d{4}-\d\d-\d\d/g, "")) ||
+                /:\d\d\s+(?!UTC\b|GMT\b)[A-Z]{2,5}\b/u.test(body)) zones.add("unknown");
+            const zone = zones.size === 1 ? [...zones][0] : zones.size ? "unknown" : "";
+            instants.add([...local][0] + "T" + match[0] + (zone ? "[" + zone + "]" : ""));
+          }
           if (clocks.size > 1) break;
         }
         const values = identifiers.get(source) ?? new Set<string>();
@@ -61,7 +75,7 @@ export function bindings() {
       }
     },
     day: () => dates.size === 1 ? [...dates][0] : undefined,
-    clock: () => clocks.size === 1 ? [...clocks][0] : undefined,
+    instant: () => dates.size === 1 && clocks.size === 1 && instants.size === 1 ? [...instants][0] : undefined,
     identifier(source: Source) {
       const values = identifiers.get(source);
       return values?.size === 1 ? [...values][0] : undefined;
