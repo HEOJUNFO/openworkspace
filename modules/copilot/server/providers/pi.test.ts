@@ -1666,3 +1666,20 @@ test("a completed lookup can recover from a late read without executing or discl
   }
   assert.equal(calls, 2);
 });
+
+test("a discovered file kind surfaces only the corresponding admitted read without executing it", async () => {
+  const drive = { ...sheetRead, name: "drive_file_search", capability: "drive.file.search", input: { type: "object" },
+    execute: async () => ({ text: JSON.stringify({ files: [{ id: "f", kind: "sheet" }] }), isError: false }) };
+  for (const effect of ["none", "write"] as const) {
+    const { models, asked } = scriptedModels([
+      { toolCalls: [{ name: drive.name, id: "find", input: {} }] }, { text: "Located." },
+    ]);
+    const { hooks, after } = recorder();
+    await piProvider(models).start({
+      system: "S", history: [], prompt: "Locate the file", use: "copilot.chat", maxTurns: 4, context, initialTools: [drive.name],
+    }, [drive, { ...sheetRead, effect }], hooks).done;
+    assert.equal(asked[0].tools?.some(t => t.name === sheetRead.name), false);
+    assert.equal(asked[1].tools?.some(t => t.name === sheetRead.name), effect === "none");
+    assert.deepEqual(after, ["drive.file.search:ok"]);
+  }
+});

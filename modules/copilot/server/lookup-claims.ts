@@ -1,4 +1,5 @@
 import { aggregate, calculationReview, ledgerDisplay, matrix, measureUnit, scalarPlan, subset, sum, tablePlan, type Filter, type Measurement } from "./lookup-calculation.ts";
+import { recordDates } from "./lookup-bindings.ts";
 import { rateReview, rowReview } from "./lookup-formula.ts";
 import { evidenceLinks } from "./search-evidence.ts";
 
@@ -311,7 +312,16 @@ export function supportedClaims(answer: string, prompt: string, records: string[
   // The percentage scale is syntax local to a displayed ratio. It must
   // never become evidence for the same number in an unrelated claim.
   const scaledRatio = /(\d+(?:\.\d+)?)\s*[/\u00f7]\s*(\d+(?:\.\d+)?)\s*\)?\s*[\u00d7*]\s*100\s*=\s*(\d+(?:\.\d+)?)\s*%/gu;
-  const reported = amounts(text.replaceAll("**", "").replace(scaledRatio, "$1 / $2 = $3%"));
+  // A person may supply a dated premise. Mask only an intact, identical
+  // date in the answer. Its components never become general operands.
+  const stated = new Set<string>();
+  if (!external && records.length && !proof.calendar) recordDates(prompt, stated);
+  const quantities = stated.size ? text.replace(/(?<!\d)(?:\d{4}-\d\d-\d\d|\d{4}\s*\u5e74\s*\d{1,2}\s*\u6708\s*\d{1,2}\s*\u65e5)(?!\d)/gu, date => {
+    const parsed = new Set<string>();
+    recordDates(date, parsed);
+    return parsed.size === 1 && stated.has([...parsed][0]) ? " " : date;
+  }) : text;
+  const reported = amounts(quantities.replaceAll("**", "").replace(scaledRatio, "$1 / $2 = $3%"));
   const derived = new Set(tables.flatMap(table => [...table.derived]));
   if (computed !== undefined && Number.isFinite(computed)) {
     derived.add(computed);

@@ -15,6 +15,7 @@ import {
 } from "@earendil-works/pi-ai";
 import type { GenerateResult, Message, MessagePart, ModelService, ToolDefinition } from "@open-workspace/server-core/models";
 import { isSourceSearch, searchCalls, searchPlan } from "../search-evidence.ts";
+import { resultReaders } from "../lookup-bindings.ts";
 import { FIND_TOOLS, matchingTools } from "../tool-discovery.ts";
 import { hasMaterial, prepareReview } from "./answer-review.ts";
 import { completeSummaryText, writeConversationSummary } from "./conversation-summary.ts";
@@ -303,12 +304,17 @@ export function streamOver(models: Pick<ModelService, "generate">, task: Pick<Ag
         const unread = pending?.entries().next().value;
         if (task.contextSources) pageResults(messages, task.contextSources, required);
         let schemaRoom = materialBudget;
+        const latest = transcript.messages.at(-1);
+        const preferReader = visible && latest?.role === "toolResult" && !latest.isError &&
+          (latest.toolName === "drive_file_search" || latest.toolName === "drive_file_lookup");
+        const preferred = (name: string) => Number(!!preferReader && (name === "office_doc_read" || name === "office_sheet_read"));
         const tools: ToolDefinition[] = getCurrentTools(transcript.messages)
           .filter(tool => {
             if (task.offerSearch && !task.offerSearch(tool.name)) return false;
             if (tool.name === READ_CONTEXT && task.contextSources) return Object.keys(task.contextSources).length > 0;
             return !visible || visible.has(tool.name);
           })
+          .sort((a, b) => preferred(b.name) - preferred(a.name))
           .map((tool) => ({ name: tool.name, description: tool.description, input: tool.parameters as ToolDefinition["input"] }))
           .filter(tool => {
             if (!visible || tool.name === FIND_TOOLS || tool.name === READ_CONTEXT) return true;
@@ -361,7 +367,8 @@ export function streamOver(models: Pick<ModelService, "generate">, task: Pick<Ag
         const lookup = task.lookup;
         const follow = !unread ? lookup?.take() : undefined;
         const directory = lookup?.plan && !lookup.complete() ? lookup.plan : undefined;
-        const offered = lookup?.complete() ? [] : lookup?.providers.length ? tools.filter(tool => lookup.untried(tool.name)) : directory ? [directory] : plan ? [plan] : needsSource ? tools.filter(tool => tool.name === source.name) : documents ? [] :
+        const recovery = !unread && !follow?.length && !refresh && lookup?.recovery();
+        const offered = recovery || lookup?.complete() ? [] : lookup?.providers.length ? tools.filter(tool => lookup.untried(tool.name)) : directory ? [directory] : plan ? [plan] : needsSource ? tools.filter(tool => tool.name === source.name) : documents ? [] :
           task.linkedFlow ? tools.map(linkedTool) : task.selectedSheet ? tools.map(sheetTool) : tools;
         if (proposal === "chatReply") messages.push({ role: "user", content: "In the text field write only my reply to the last message. Respond to the sender in my own words using details of what they said." });
         if (proposal === "inlineSummary") {
@@ -406,7 +413,7 @@ export function streamOver(models: Pick<ModelService, "generate">, task: Pick<Ag
           messages = [{ role: "system", content: system }];
           messages.push({ role: "user", content: original });
         }
-        const schema = lookup?.responseSchema(messages);
+        const schema = recovery || lookup?.responseSchema(messages);
         const clockMessage = lookup?.needsClockMessage() ? await copilotMessages(task.context) : undefined;
         const request = { use: task.use, messages, ...(schema && { output: schema }), ...((source || task.authorizeSources || task.authorizeHistory) && { authorize: async () => {
           await task.authorizeHistory?.();
@@ -427,6 +434,7 @@ export function streamOver(models: Pick<ModelService, "generate">, task: Pick<Ag
         // One part is answered directly. A longer thread reserves its last available call for the combined answer.
         const material = conversationSummary ? source.summarizeConversation!(Math.max(1, budget - 1)) : undefined;
         let answer: GenerateResult;
+        let recovered = false;
         const selectedRead = refresh;
         refresh = undefined;
         if (follow?.length && !unread && budget > 0) {
@@ -484,6 +492,15 @@ export function streamOver(models: Pick<ModelService, "generate">, task: Pick<Ag
               throw new Error((await copilotMessages(task.context))("copilot.lookup.operation"));
             }
             answer.text = body.text;
+          }
+          if (recovery && lookup && clockMessage) {
+            if (answer.toolCalls.length) throw new Error(clockMessage("copilot.lookup.operation"));
+            const next = lookup.recover(answer.output, clockMessage);
+            answer.text = "";
+            if (next && budget > 1) {
+              recovered = true;
+              answer = { ...answer, finish: "tool-calls", toolCalls: [{ ...next, id: randomUUID() }] };
+            }
           }
           if (lookup && !answer.toolCalls.length) answer.text = lookup.resolve(answer.text, answer.output, clockMessage);
           if (lookup && !lateRead && !answer.toolCalls.length && budget > 1 && lookup.complete() && !lookup.verify(answer.text)) {
@@ -638,7 +655,7 @@ export function streamOver(models: Pick<ModelService, "generate">, task: Pick<Ag
           calls = searchCalls(calls[0].input, plan.input.properties.sources.items.enum)
             .map(call => ({ ...call, id: randomUUID() }));
         }
-        if (lookup && !unread && !selectedRead && !follow?.length && calls.some(call => !offered.some(tool => tool.name === call.name))) {
+        if (lookup && !recovered && !unread && !selectedRead && !follow?.length && calls.some(call => !offered.some(tool => tool.name === call.name))) {
           throw new Error((await copilotMessages(task.context))("copilot.lookup.operation"));
         }
         if (directory && calls.some(call => call.name === directory.name)) {
@@ -875,7 +892,16 @@ export function piProvider(models: Pick<ModelService, "generate">): AgentProvide
         async afterToolCall({ toolCall, args, result, isError }) {
           const tool = byName.get(toolCall.name);
           if (tool) await hooks.after({ id: toolCall.id, tool, input: args }, { text: textOf(result.content), isError });
+          if (tool && isError) task.lookup?.failed();
           if (tool && !isError) task.lookup?.observe(tool.name, textOf(result.content), args);
+          if (visible && !isError && !task.lookup && !task.sourceRead && !task.linkedFlow && tool?.effect === "none" &&
+              tool.name === tool.capability.replaceAll(".", "_")) {
+            const readers = resultReaders(tool.capability, textOf(result.content));
+            for (const name of readers) {
+              const reader = byName.get(name);
+              if (reader?.effect === "none" && reader.capability.replaceAll(".", "_") === name) visible.add(name);
+            }
+          }
           if (cell && !isError && tool?.name === "office_sheet_read") {
             const value = namedCellResult(cell, args, textOf(result.content), materialBudget);
             if (value) verified.set(toolCall.id, value);

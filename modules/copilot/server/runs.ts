@@ -1,5 +1,5 @@
 import { authoringGuide, officeGuideRequest, researchGuide, researchTools, workspaceResearch, boardRequested, mentionsForms, mentionsSites, officeKindsInSpeech, referencesCurrentSite, requestsNewSite } from "./authoring.ts";
-import { approvalAuthoring, conditionalFile, currentItem, eventTimes, lookupDate, lookupIntent, lookupRows, lookupSession, matchesProposal, messageTimes, proposedScalar, publicResult, readReference } from "./lookup.ts";
+import { approvalAuthoring, conditionalFile, currentItem, eventTimes, lookupDate, lookupIntent, lookupRows, lookupSession, matchesProposal, messageOrigin, messageTimes, proposedScalar, publicResult, readReference } from "./lookup.ts";
 import { contextRecords, pageBudget, readPage, READ_CONTEXT, skillRecords, type ContextSources } from "@open-workspace/server-core/agent-access";
 import { recapRequest, repeatedTopic } from "./recap.ts";
 import { resolvePage, resolvePublication, pageIntent, pageLookup, isolatedSearchPages, searchMeasures, supportedNumber } from "./search-pages.ts";
@@ -2680,6 +2680,9 @@ export function createRuns(options: RunsOptions): CopilotRuns & {
         const priorRanges = authorizedHistory.at(-1)?.steps.flatMap(step => step.outcome === "done" && step.calendarRange ? [step.calendarRange] : []);
         const calendarFollowUp = priorRanges?.length === 1;
         const intent = ordinary ? lookupIntent(prompt, prior, calendarFollowUp, relatedSubject, timing.time?.mentions.some(pendingTime)) : undefined;
+        const origin = intent?.followsMessage && last && last === authorizedHistory.at(-1) && last.state === "done"
+          ? messageOrigin(last.steps, last.prompt) : undefined;
+        if (intent && origin) intent.specific = true;
         if (intent?.refresh && prior && !checked.get(prior.input.id) && !resolved) {
           const answer = (await copilotMessages(context))("copilot.lookup.unverified");
           emit(live, { type: "text.done", message: randomUUID(), text: answer });
@@ -2850,7 +2853,7 @@ export function createRuns(options: RunsOptions): CopilotRuns & {
           (!resolved || resolved.moduleId === "office") && !filenamePrefix(prompt) && !filenameQuery(prompt)
           && (intent.publicSources || intent.refresh || !tools.some(t => t.capability === "automation.datanode.read" && initialTools?.includes(t.name)))
           && !matchingReads(tools, prompt).length && !tools.some(t => prompt.includes(t.name))
-          ? lookupSession(intent, tools, prompt, current ? reference : repeat ? prior : undefined, last && last === previous.at(-1) ? last.answer : undefined, day, reference) : undefined;
+          ? lookupSession(intent, tools, prompt, current ? reference : repeat ? prior : undefined, last && last === previous.at(-1) ? last.answer : undefined, day, reference, origin) : undefined;
         live.sourceLookup = evidence;
         if (evidence && !intent?.publicSources) {
           tools = tools.filter(t => evidence.has(t.name));

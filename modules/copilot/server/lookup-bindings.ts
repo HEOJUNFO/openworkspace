@@ -8,6 +8,29 @@ export type Source = keyof typeof operations;
 
 const fields = new Map<string, string>([[operations.mail, "preview"], [operations.chat, "text"]]);
 
+/** A search hit conveys a resource kind, never a callable operation. The
+ * caller must intersect the result with its current read-only catalog. */
+export function fileReader(kind: unknown) {
+  if (kind === "sheet") return "office_sheet_read";
+  if (kind === "doc" || kind === "smartdoc") return "office_doc_read";
+}
+
+/** The catalog may narrow after ranking. A successful Drive result can
+ * surface its native reader again without copying arguments or executing it. */
+export function resultReaders(capability: string, text: string) {
+  const readers = new Set<string>();
+  if (capability !== "drive.file.search" && capability !== "drive.file.lookup") return readers;
+  let result: unknown;
+  try { result = JSON.parse(text); } catch { return readers; }
+  if (!result || typeof result !== "object" || !("files" in result) || incompleteEvidence(result) || !Array.isArray(result.files)) return readers;
+  for (const row of result.files) {
+    if (!row || typeof row !== "object" || incompleteEvidence(row) || typeof row.id !== "string" || !row.id) continue;
+    const reader = fileReader(row.kind);
+    if (reader) readers.add(reader);
+  }
+  return readers;
+}
+
 /** Only payload fields from successful internal reads are eligible. No file
  * names, message metadata, model prose or public search snippets. */
 export function payloads(name: string, rows: unknown[]) {

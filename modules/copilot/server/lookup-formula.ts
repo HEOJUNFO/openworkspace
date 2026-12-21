@@ -1,3 +1,4 @@
+import type { copilotMessages } from "./run-messages.ts";
 import { measureUnit, sum, type Measurement } from "./lookup-calculation.ts";
 
 type Cell = Pick<Measurement, "value" | "unit">;
@@ -72,18 +73,90 @@ function evaluate(formula: string, inputs: Map<string, Cell>) {
   return { root, steps };
 }
 
-const properties = { expression: { type: "string", maxLength: 320 } };
-const schema = { type: "object", additionalProperties: false, properties, required: ["expression"] };
-const syntax = "Independently compute the requested quantity. Output binary steps separated by semicolons. Each step is two IDs separated by + - * / or % (ratio expressed as a percentage). A percentage observation multiplied by a base already divides by 100. Step results are r1, r2, etc in order. Use each operand once. No literals, assignments, units, functions or prose. Leave empty if unsupported. ";
+// Keep the model-facing plan structural. Only the server assigns intermediate
+// identities. The same evaluator checks every edge, unit and consumed leaf.
+const operand = { type: "string", pattern: "^[vcr][1-9][0-9]?$", maxLength: 3 };
+const schema = {
+  type: "object", additionalProperties: false, required: ["steps"], properties: {
+    steps: { type: "array", minItems: 1, maxItems: 16, items: {
+      type: "object", additionalProperties: false, required: ["left", "op", "right"],
+      properties: { left: operand, op: { type: "string", enum: ["+", "-", "*", "/", "%"] }, right: operand },
+    } },
+  },
+};
+const syntax = "Select binary steps. Operands are observation IDs or earlier step IDs (first r1, then r2, etc). Use each operand once. Use % for a ratio as a percentage. Multiplying by a percentage already scales by 100. ";
 
 function expression(data: unknown) {
-  if (!data || typeof data !== "object" || Object.keys(data).length !== 1 || !("expression" in data)) return;
-  if (typeof data.expression === "string" && data.expression.length <= 320) return data.expression;
+  if (!data || typeof data !== "object" || Object.keys(data).length !== 1) return;
+  if ("expression" in data && typeof data.expression === "string" && data.expression.length <= 320) return data.expression;
+  if (!("steps" in data) || !Array.isArray(data.steps) || !data.steps.length || data.steps.length > 16) return;
+  const parts: string[] = [];
+  for (const step of data.steps) {
+    if (!step || typeof step !== "object" || Object.keys(step).length !== 3 ||
+        typeof step.left !== "string" || typeof step.right !== "string" || typeof step.op !== "string" ||
+        !/^[vcr][1-9]\d?$/.test(step.left) || !/^[vcr][1-9]\d?$/.test(step.right) ||
+        !/^[+*/%-]$/.test(step.op)) return;
+    parts.push(step.left + step.op + step.right);
+  }
+  return parts.join(";");
 }
 
 const symbol = (op: string) => op === "*" ? "×" : op === "/" ? "÷" : op === "-" ? "−" : op;
 function display(cell: Cell) {
   return String(cell.value) + (cell.unit === "%" ? "%" : cell.unit ? " " + cell.unit.toUpperCase() : "");
+}
+
+function numericColumns(header: unknown[], rows: unknown[][]) {
+  return header.flatMap((name, i) => {
+    if (typeof name !== "string" || !rows.every(row => typeof row[i] === "number")) return [];
+    const tokens = name.split(/[\s()/\uff08\uff09]+/u).filter(Boolean);
+    const units = new Set(tokens.map(word => measureUnit(word, word)).filter(Boolean));
+    const unrecognized = tokens.some(word => /^[A-Z]{3}$/.test(word) && !measureUnit(word, word));
+    const suffix = /[(\uff08]([^()\uff08\uff09]*)[)\uff09]\s*$/u.exec(name)?.[1]?.trim();
+    const unknown = unrecognized || units.size > 1 || !!suffix && !measureUnit(suffix, suffix);
+    return [{ i, name, id: "c" + i, unit: [...units][0], unknown }];
+  });
+}
+
+/** A balanced total does not imply equality of its members. Select the
+ * direction by column ID and compute both predicates over the same rows. */
+export function reconcile(table: Selection) {
+  const { header, rows } = table;
+  if (rows.length < 2 || rows.length > 12 || header.length !== 3) return;
+  const columns = numericColumns(header, rows);
+  const labels = rows.map(row => row[0]);
+  const label = (s: unknown): s is string => typeof s === "string" && /^[\p{L}\p{N} ._-]{1,80}$/u.test(s);
+  if (columns.length !== 2 || !labels.every(label) || new Set(labels).size !== labels.length ||
+      columns.some(c => c.unknown || !label(c.name) || c.unit !== columns[0].unit || c.unit === "%")) return;
+  return {
+    schema: {
+      type: "object", additionalProperties: false, required: ["baseline"],
+      properties: { baseline: { type: "string", enum: columns.map(c => c.name),
+        description: "Reference column. The other column is measured against this baseline." } },
+    },
+    render(value: unknown, t: Awaited<ReturnType<typeof copilotMessages>>) {
+      if (!value || typeof value !== "object" || !("baseline" in value)) return;
+      const base = columns.find(c => c.name === value.baseline);
+      if (!base) return;
+      const actual = columns.find(c => c !== base)!;
+      const lines = [actual.name + " − " + base.name];
+      const changes: number[] = [];
+      for (const [i, row] of rows.entries()) {
+        const a = row[actual.i] as number, b = row[base.i] as number;
+        const delta = sum([a, -b]);
+        if (delta === undefined) return;
+        changes.push(delta);
+        lines.push(labels[i] + "  " + a + " − " + b + " = " + (delta > 0 ? "+" : "") + delta);
+      }
+      const left = sum(rows.map(row => row[actual.i] as number));
+      const right = sum(rows.map(row => row[base.i] as number));
+      const net = sum(changes);
+      if (left === undefined || right === undefined || net === undefined || sum([left, -right]) !== net) return;
+      lines.push(t("copilot.lookup.netChange", { left: String(left), right: String(right), net: String(net) }));
+      lines.push(t(changes.every(n => n === 0) ? "copilot.lookup.matchingRows" : "copilot.lookup.differentRows"));
+      return lines.join("\n\n");
+    },
+  };
 }
 
 /** Apply one formula to the entire selected table. The server renders all
@@ -94,15 +167,7 @@ export function rowReview(table: Selection, targets: number[], draft: string, sh
   const labels = rows.map(row => row[0]);
   if (!labels.every((x): x is string => typeof x === "string" && /^[\p{L}\p{N} ._-]{1,80}$/u.test(x) && draft.includes(x)) ||
       new Set(labels).size !== rows.length) return;
-  const columns = header.flatMap((name, i) => {
-    if (typeof name !== "string" || !rows.every(row => typeof row[i] === "number")) return [];
-    const tokens = name.split(/[\s()/\uff08\uff09]+/u).filter(Boolean);
-    const units = new Set(tokens.map(word => measureUnit(word, word)).filter(Boolean));
-    const unrecognized = tokens.some(word => /^[A-Z]{3}$/.test(word) && !measureUnit(word, word));
-    const suffix = /[(\uff08]([^()\uff08\uff09]*)[)\uff09]\s*$/u.exec(name)?.[1]?.trim();
-    const unknown = unrecognized || units.size > 1 || !!suffix && !measureUnit(suffix, suffix);
-    return [{ i, name, id: "c" + i, unit: [...units][0], unknown }];
-  });
+  const columns = numericColumns(header, rows);
   if (columns.length < 2 || columns.some(c => c.unknown)) return;
   const catalog = [...targets.map((n, i) => "v" + (i + 1) + "=" + n), ...columns.map(c => c.id + "=" + JSON.stringify(c.name))];
   return {
@@ -137,6 +202,26 @@ export function rowReview(table: Selection, targets: number[], draft: string, sh
   };
 }
 
+// One record may describe a population after a deduction. The draft
+// and the independent plan must agree on both equations. A grouped
+// rate still needs the complete set of pairs from every record.
+function adjustedRate(steps: Step[], observed: Measurement[], draft: string) {
+  if (steps.length !== 2 || observed.length !== steps[1].left.ids.size + steps[1].right.ids.size || !observed[0]?.source ||
+      observed.some(cell => cell.source !== observed[0].source || cell.unit || cell.value < 0) ||
+      new Set(observed.map(cell => cell.value)).size !== observed.length) return;
+  const [difference, ratio] = steps;
+  if (difference.op !== "-" || ratio.op !== "%" || ratio.right.ids.size !== 2 ||
+      difference.value.value <= 0 || ratio.value.value > 100 || ratio.value.value < 0) return;
+  const compact = draft.replaceAll("**", "").replaceAll("\u2212", "-").replaceAll("\u00f7", "/");
+  const eq = (step: Step, op: string) => display(step.left) + op + display(step.right) + "=" + display(step.value);
+  const wanted = [eq(difference, "-"), eq(ratio, "/")];
+  const found = compact.match(/(?<![\d.])\d+(?:\.\d+)?\s*[-/]\s*\d+(?:\.\d+)?\s*=\s*\d+(?:\.\d+)?%?(?!\d)/g)?.map(s => s.replace(/\s+/g, ""));
+  if (found?.length === 2 && wanted.every(s => found.includes(s))) return {
+    text: [difference, ratio].map(s => display(s.left) + (s.op === "-" ? " − " : " ÷ ") + display(s.right) + " = " + display(s.value)).join("\n\n"),
+    result: ratio.value.value, supplied: [], subtotals: [difference.value.value],
+  };
+}
+
 /** A multi-step percentage needs both sets of original operands and a
  * matching draft. A percentage from an unrelated scalar cannot stand in. */
 export function rateReview(observed: Measurement[], draft: string, shown: number[]) {
@@ -149,9 +234,23 @@ export function rateReview(observed: Measurement[], draft: string, shown: number
       const evaluated = formula && evaluate(formula, inputs);
       if (!evaluated || ![...evaluated.root.ids].some(id => inputs.get(id)!.source)) return;
       const { steps, root } = evaluated;
+      if (steps.length === 1 && steps[0].op === "-" && root.unit === "%") {
+        // A difference of rates is measured in percentage points. Keep
+        // the two levels separate from the magnitude of their change.
+        const levels = [...draft.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)\s*%/gu)].map(m => Number(m[1]));
+        const points = [...draft.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)(\s*(?:percentage points?\b|(?:\u4e2a)?\u767e\u5206\u70b9))/giu)];
+        if (inputs.size !== 2 || !observed.every(v => v.source && levels.includes(v.value)) ||
+            levels.length !== 2 || points.length !== 1 || Number(points[0][1]) !== Math.abs(root.value) ||
+            /[=]/u.test(draft)) return;
+        const [high, low] = [...levels].sort((a, b) => b - a);
+        const text = high + "% − " + low + "% = " + Math.abs(root.value) + points[0][2];
+        return { text, result: Math.abs(root.value), supplied: [], subtotals: [] };
+      }
+
       if (!steps.some(s => s.op === "%" || s.op === "*" && (s.left.unit === "%" || s.right.unit === "%"))) return;
       if (!steps.every(step => shown.includes(step.value.value))) return;
       if (steps.some(s => s.op === "%")) {
+        if (steps.some(s => s.op === "-")) return adjustedRate(steps, observed, draft);
         // A subset cannot stand for the population. Unsupported or
         // unrelated observations require clarification, not silent omission.
         if (steps.at(-1)?.op !== "%" || root.value > 100 || steps.slice(0, -1).some(s => s.op !== "+")) return;

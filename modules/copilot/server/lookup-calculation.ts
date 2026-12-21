@@ -64,13 +64,16 @@ export function tablePlan(table: Table, required: Filter[], key?: number) {
   const { header, rows } = table;
   if (!header.every((x): x is string => typeof x === "string" && !!x.trim() && x.length <= 128) ||
       new Set(header).size !== header.length) return;
+  // Large or verbose headers stay in the original evidence, not repeated
+  // in the schema. Exact membership is enforced again on execution.
+  const names = JSON.stringify(header).length <= 1024 ? header : undefined;
   return {
     instruction: "Choose count, sum, min or max. Give exact column names and every filter as field, value, exclude. For count leave column empty. Leave distinct empty unless the person asked to deduplicate.",
     schema: {
       operation: { type: "string", enum: ["count", "sum", "min", "max"] },
-      column: { ...field, description: "Numeric column, empty for row count." },
-      distinct: { ...field, description: "Deduplicate by this field only when requested, otherwise empty." },
-      filters: { ...filters, description: "All requested conditions, AND together. Use exact column names and cell strings." },
+      column: { ...field, ...(names && { enum: ["", ...names] }), description: "Numeric column, empty for row count." },
+      distinct: { ...field, enum: [key === undefined ? "" : header[key]], description: "Exact deduplication column or empty." },
+      filters: { ...filters, items: { ...filters.items, properties: { ...filters.items.properties, field: names ? { ...field, enum: names } : field } }, description: "All requested conditions, AND together. Use exact column names and cell strings." },
     },
     evaluate(plan: Row) {
       if (!exact(plan, ["operation", "column", "distinct", "filters", "answer"]) ||
