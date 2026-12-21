@@ -974,6 +974,8 @@ test("a UTC difference requires one dated body and both reported instants", () =
   const stated = "Arrival 11 August 2032 at 04:18 UTC.";
   assert.ok(verify(stated));
   assert.ok(verify(stated, answer.replace("18 minutes", "−18 minutes")));
+  for (const gap of ["+18", "+ 18"]) assert.ok(!verify(stated, answer.replace("18 minutes", gap + " minutes")));
+  assert.ok(!verify("Arrival 11 August 2032 at 03:42 UTC.", answer.replace("04:18", "03:42").replace("18 minutes", "- 18 minutes")));
   assert.equal(verify("Arrival 11 August 2032 at 03:42 UTC.", answer.replace("04:18", "03:42").replace("18 minutes", "−18 minutes")), false);
   assert.ok(verify("Arrival 2032-08-11T04:18:00Z."));
   const other = { ...booking, start: "2032-08-10T22:00:00.000Z", end: "2032-08-10T23:00:00.000Z" };
@@ -1220,6 +1222,9 @@ test("only a literal exclusion can narrow the population for a labelled proporti
   };
   assert.ok(check(prompt, "10 / 25 = 40%"));
   assert.ok(!check(prompt, "9 / 30 = 30%"));
+  for (const question of ["Do not exclude Round Alpha.", "请不要排除Round Alpha。", "Never omit Round Alpha."]) {
+    assert.ok(!check(question, "10 / 25 = 40%"));
+  }
   assert.ok(!check("Use all groups.", "10 / 25 = 40%"));
   assert.ok(!check(prompt, "10 / 25 = 40%", body + " Round Beta: another 70 responses."));
   assert.ok(!check("Exclude Round. What percentage was late?", "10 / 25 = 40%"));
@@ -1234,4 +1239,7 @@ test("quoting a verified mail timestamp does not make its components available f
   assert.ok(!session.verify("Approved " + stamp.replace(":39", ":38")));
   assert.ok(!session.verify("Approved " + stamp + " for 39 units."));
   assert.equal(session.calculationSchema("Total 53."), undefined);
+  assert.ok(!session.verify(Date.parse(stamp) + " orders"));
+  session.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "Approved 2029-05-08 at 02:14." }] }));
+  assert.ok(!session.verify("Approved " + stamp.replace(":39", ":38")));
 });

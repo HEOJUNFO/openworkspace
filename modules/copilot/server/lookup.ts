@@ -530,6 +530,19 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     }
     return rows;
   }
+  function mailEvidence(rows: unknown[]) {
+    // Only transport instants may be quoted as such. Neither the raw
+    // epoch nor the envelope counters are evidence of business quantities.
+    for (const row of rows) {
+      if (!record(row)) continue;
+      for (const at of [record(row.sent) && row.sent.at, row.receivedAt]) {
+        if (typeof at !== "number" || !Number.isSafeInteger(at)) continue;
+        const sent = new Date(at);
+        if (Number.isFinite(sent.getTime())) sentTimes.add(sent.toISOString());
+      }
+      for (const value of [row.subject, row.preview]) if (typeof value === "string" && value.trim()) evidence.push(value);
+    }
+  }
   function observe(name: string, text: string, input?: unknown) {
     observed = true;
     let result: unknown;
@@ -555,7 +568,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       return;
     }
     const paged = record(result) && result.read === "read_workspace_context";
-    if ((waiting || mayJoin()) && record(result) && result.read === "read_workspace_context" && typeof result.source === "string" && result.next !== undefined) {
+    if ((name === operations.mail || waiting || mayJoin()) && record(result) && result.read === "read_workspace_context" && typeof result.source === "string" && result.next !== undefined) {
       pages.set(result.source, name);
     }
     if (record(result) && result.read === "read_workspace_context" && Array.isArray(result.items) && Object.hasOwn(collection, name)) {
@@ -639,18 +652,10 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
             if (valid && !paged && typeof event.start === "string") starts.push(event.start);
           }
         }
-        if (source === "mail") {
-          // Transport timestamps may be quoted, never used as quantities
-          // or passed on as event dates. Preserve whole instants only.
-          for (const row of rows) {
-            if (!record(row) || !record(row.sent) || typeof row.sent.at !== "number") continue;
-            const sent = new Date(row.sent.at);
-            if (Number.isFinite(sent.getTime())) sentTimes.add(sent.toISOString());
-          }
-        }
         facts.collect(name, rows);
         hits.add(source);
-        evidence.push(JSON.stringify(rows, null, 1));
+        if (source === "mail") mailEvidence(rows);
+        else evidence.push(JSON.stringify(rows, null, 1));
         return;
       }
     }
@@ -672,7 +677,11 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     observePage(items: string[], source = "", last = true) {
       const name = pages.get(source);
       if (last) pages.delete(source);
-      if (name && name !== "office_doc_read") facts.collect(name, decodePage(items));
+      if (name && name !== "office_doc_read") {
+        const rows = decodePage(items);
+        facts.collect(name, rows);
+        if (name === operations.mail) return mailEvidence(rows);
+      }
       evidence.push(...items);
     },
     prior: !repeat && !intent.publicSources && prior && readers.has(prior.name) && admitted.has(prior.name) ? prior : undefined,

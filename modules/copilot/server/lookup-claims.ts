@@ -51,6 +51,9 @@ function mention(words: string, value: string) {
 function excluded(words: string, value: string) {
   const at = mention(words, value);
   if (at < 0) return false;
+  const before = words.slice(0, at);
+  // A negated operator cannot authorize dropping a group.
+  if (/(?:\b(?:not|never|don['\u2019]t|cannot)\b[^.,;:\n]{0,30}|[\u4e0d\u522b\u52ff\u672a][^\uff0c\u3002\uff1b\n]{0,12})(?:exclude|excluding|without|leave out|omit|except|\u6392\u9664|\u4e0d\u542b|\u4e0d\u8ba1)\s*(?:the\s+)?$/iu.test(before)) return false;
   return /(?:\b(?:not|except|exclude|excluding|without|leave out|omit)\s+(?:the )?|\u6392\u9664|\u4e0d\u542b|\u4e0d\u8ba1)\s*$/u.test(words.slice(0, at)) ||
     /^\s*(?:\u4e0d\u7b97|\u4e0d\u8ba1|\u9664\u5916|\u6392\u9664)/u.test(words.slice(at + value.length));
 }
@@ -262,10 +265,14 @@ export function supportedClaims(answer: string, prompt: string, records: string[
     const urls = new Set(evidenceLinks({ outsideOrg: true, data: records }).map(address).filter(Boolean));
     if (links.some(link => !address(link) || !urls.has(address(link)))) return false;
   }
+  let unmatched = false;
   const text = answer.replaceAll(urlPattern, " ").replace(/\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z\b/gu, stamp => {
     const instant = stamp.includes(".") ? stamp : stamp.slice(0, -1) + ".000Z";
-    return proof.sentTimes?.has(instant) ? " " : stamp;
+    if (proof.sentTimes?.has(instant)) return " ";
+    if (proof.sentTimes?.size && !proof.calendar && !source.includes(stamp)) unmatched = true;
+    return stamp;
   });
+  if (unmatched) return false;
   if (unsupportedAuthority(text, source.replaceAll(urlPattern, " "))) return false;
   if (external) {
     // API identifiers are exact names. A real citation does not support a made-up method.
@@ -408,12 +415,13 @@ export function supportedClaims(answer: string, prompt: string, records: string[
     if (proof.calendar || clocks.size > 2 || offsets.size > 1) return false;
     if (clocks.size === 2) return Math.max(...clocks) - Math.min(...clocks) === Number(bare[1]);
   }
-  const timed = text.replaceAll("*", "").replaceAll("\u2212", "-").replace(/(-?\d+(?:\.\d+)?)\s*(?:minutes?\b|\u5206\u949f)/giu, (full, n) => {
-    if (proof.gap !== undefined && (Number(n) === proof.gap || Number(n) === Math.abs(proof.gap))) {
+  const timed = text.replaceAll("*", "").replaceAll("\u2212", "-").replace(/([+-]?)\s*(\d+(?:\.\d+)?)\s*(?:minutes?\b|\u5206\u949f)/giu, (full, sign, n) => {
+    if (proof.gap !== undefined && (sign ? Number(sign + n) === proof.gap : Number(n) === Math.abs(proof.gap))) {
+      derived.add(Number(sign + n));
       derived.add(Number(n));
       return "";
     }
-    return proof.gap === undefined && Number(n) === proof.duration ? "" : full;
+    return proof.gap === undefined && Number(sign + n) === proof.duration ? "" : full;
   });
   if ((proof.calendar || offsets.size > 1) && /\d\s*(?:minutes?\b|\u5206\u949f)/iu.test(timed)) return false;
   if (clocks.size === 2 && offsets.size === 1) {
