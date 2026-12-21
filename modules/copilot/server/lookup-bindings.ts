@@ -111,6 +111,8 @@ export function startDifference(answer: string, starts: string[], bodies: string
   const canonical = start.replace(".000Z", "Z");
   const text = answer.replaceAll(".000Z", "Z");
   if (!text.includes(point) || !text.includes(canonical)) return;
-  const gap = Math.abs(Date.parse(canonical) - Date.parse(point)) / 60000;
-  if (Number.isSafeInteger(gap) && gap > 0) return gap;
+  // The sign belongs to calendar start minus the source instant. A
+  // magnitude can be unsigned, but a signed delta cannot be reversed.
+  const gap = (Date.parse(canonical) - Date.parse(point)) / 60000;
+  if (Number.isSafeInteger(gap) && gap !== 0) return gap;
 }

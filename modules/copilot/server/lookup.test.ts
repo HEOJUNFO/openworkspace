@@ -973,6 +973,8 @@ test("a UTC difference requires one dated body and both reported instants", () =
   }
   const stated = "Arrival 11 August 2032 at 04:18 UTC.";
   assert.ok(verify(stated));
+  assert.ok(verify(stated, answer.replace("18 minutes", "−18 minutes")));
+  assert.equal(verify("Arrival 11 August 2032 at 03:42 UTC.", answer.replace("04:18", "03:42").replace("18 minutes", "−18 minutes")), false);
   assert.ok(verify("Arrival 2032-08-11T04:18:00Z."));
   const other = { ...booking, start: "2032-08-10T22:00:00.000Z", end: "2032-08-10T23:00:00.000Z" };
   assert.ok(verify(stated, answer, [other, booking]));
@@ -1206,4 +1208,30 @@ test("a pooled rate cannot exchange fields between observed records", () => {
   session.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "1 of 10" }] }));
   assert.ok(session.calculationSchema("40 / 10 = 400%"));
   assert.equal(session.resolve("", { expression: "v2+v4;r1+v6;v1+v3;r3+v5;r2%r4" }), "");
+});
+
+test("only a literal exclusion can narrow the population for a labelled proportion", () => {
+  const body = "Round Alpha: 30 responses including 9 late. Round Beta: 25 responses including 10 late.";
+  const prompt = "Exclude Round Alpha. What percentage was late?";
+  const check = (question: string, answer: string, record = body) => {
+    const session = lookupSession(lookupIntent(question), [read("office.doc.read")], question);
+    session.observe("office_doc_read", JSON.stringify(record));
+    return session.verify(answer);
+  };
+  assert.ok(check(prompt, "10 / 25 = 40%"));
+  assert.ok(!check(prompt, "9 / 30 = 30%"));
+  assert.ok(!check("Use all groups.", "10 / 25 = 40%"));
+  assert.ok(!check(prompt, "10 / 25 = 40%", body + " Round Beta: another 70 responses."));
+  assert.ok(!check("Exclude Round. What percentage was late?", "10 / 25 = 40%"));
+});
+
+test("quoting a verified mail timestamp does not make its components available for arithmetic", () => {
+  const prompt = "Check the email.";
+  const session = lookupSession(lookupIntent(prompt), [read("mail.message.search")], prompt);
+  const stamp = "2029-05-08T02:14:39Z";
+  session.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "Approved", sent: { at: Date.parse(stamp) } }] }));
+  assert.ok(session.verify("Approved " + stamp));
+  assert.ok(!session.verify("Approved " + stamp.replace(":39", ":38")));
+  assert.ok(!session.verify("Approved " + stamp + " for 39 units."));
+  assert.equal(session.calculationSchema("Total 53."), undefined);
 });

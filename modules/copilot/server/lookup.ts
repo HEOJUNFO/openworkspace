@@ -351,6 +351,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
   let calculation: { text: string; result: number; column?: string; supplied?: number[]; subtotals?: number[] } | undefined;
   const durations: (number | undefined)[] = [];
   const starts: string[] = [];
+  const sentTimes = new Set<string>();
   let deliverable: "answer" | "draft" | "identifier" = "answer";
   // Ask the planner to account for record mentions that do not map to
   // a known file type. It may add read requirements but cannot remove any
@@ -638,6 +639,15 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
             if (valid && !paged && typeof event.start === "string") starts.push(event.start);
           }
         }
+        if (source === "mail") {
+          // Transport timestamps may be quoted, never used as quantities
+          // or passed on as event dates. Preserve whole instants only.
+          for (const row of rows) {
+            if (!record(row) || !record(row.sent) || typeof row.sent.at !== "number") continue;
+            const sent = new Date(row.sent.at);
+            if (Number.isFinite(sent.getTime())) sentTimes.add(sent.toISOString());
+          }
+        }
         facts.collect(name, rows);
         hits.add(source);
         evidence.push(JSON.stringify(rows, null, 1));
@@ -838,7 +848,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       const compare = previous && intent.refresh && /compare|difference|change|\u6bd4|\u53d8\u52a8|\u53d8\u5316|\u5dee/iu.test(prompt);
       const result = calculation?.result ?? (compare ? historicalDifference(answer, previous, evidence) : undefined);
       return complete() && supportedClaims(answer, prompt, compare ? [...evidence, previous] : evidence, intent.publicSources, tables, {
-        bodies: facts.bodies, titles: [...titles.values()], result, column: calculation?.column, supplied: calculation?.supplied, subtotals: calculation?.subtotals,
+        sentTimes, bodies: facts.bodies, titles: [...titles.values()], result, column: calculation?.column, supplied: calculation?.supplied, subtotals: calculation?.subtotals,
         // An event length is not proof of a cross-source start difference.
         calendar: durations.length > 0,
         duration: interval ?? (durations.length === 1 && hits.size === 1 && !facts.bodies.length ? durations[0] : undefined),

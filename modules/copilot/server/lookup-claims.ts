@@ -36,6 +36,44 @@ function capacityCommitments(head: unknown[], prompt: string) {
   return commitments;
 }
 
+// A short categorical code must not match the middle of an unrelated word.
+function mention(words: string, value: string) {
+  const term = value.toLowerCase();
+  const word = /[\p{Script=Latin}\p{N}_]/u;
+  for (let at = words.indexOf(term); at !== -1; at = words.indexOf(term, at + 1)) {
+    if (word.test(term[0]) && word.test(words[at - 1] ?? "")) continue;
+    if (word.test(term.at(-1)!) && word.test(words[at + term.length] ?? "")) continue;
+    return at;
+  }
+  return -1;
+}
+
+function excluded(words: string, value: string) {
+  const at = mention(words, value);
+  if (at < 0) return false;
+  return /(?:\b(?:not|except|exclude|excluding|without|leave out|omit)\s+(?:the )?|\u6392\u9664|\u4e0d\u542b|\u4e0d\u8ba1)\s*$/u.test(words.slice(0, at)) ||
+    /^\s*(?:\u4e0d\u7b97|\u4e0d\u8ba1|\u9664\u5916|\u6392\u9664)/u.test(words.slice(at + value.length));
+}
+
+// In a labelled text series apply the same literal exclusions as for a
+// table. A malformed or repeated heading cannot narrow the population.
+function population(bodies: string[], prompt: string) {
+  const original = [...new Set(bodies)];
+  const groups = new Map<string, string>();
+  for (const body of original) {
+    for (const item of body.split(/(?:[.!?;]\s+|[\u3002\uff1b\n]+)/u)) {
+      if (!item.trim()) continue;
+      const match = /^\s*([\p{L}][\p{L} _-]{0,63})[:\uff1a]\s*(.+)$/u.exec(item);
+      const name = match?.[1].trim().toLowerCase();
+      if (!name || groups.has(name) || groups.size >= 32) return original;
+      groups.set(name, item);
+    }
+  }
+  if (groups.size < 2) return original;
+  const words = prompt.toLowerCase();
+  return [...groups].filter(([name]) => !excluded(words, name)).map(([, body]) => body);
+}
+
 /** A table can establish counts without containing any numeric cells. Only use complete rows,
  * and keep computed frequencies separate from the original quantities. */
 export function tableFacts(values: unknown[], prompt: string) {
@@ -47,17 +85,6 @@ export function tableFacts(values: unknown[], prompt: string) {
   const commitments = capacityCommitments(head, prompt);
   const words = prompt.toLowerCase();
   const distinct = /\b(?:unique|distinct|deduplicate|only once)\b|\u53bb\u91cd|\u4e0d\u91cd\u590d|\u53ea[\u8ba1\u7b97]\u4e00\u6b21/iu.test(prompt);
-  // A short categorical code must not match the middle of an unrelated word.
-  function mention(value: string) {
-    const term = value.toLowerCase();
-    const word = /[\p{Script=Latin}\p{N}_]/u;
-    for (let at = words.indexOf(term); at !== -1; at = words.indexOf(term, at + 1)) {
-      if (word.test(term[0]) && word.test(words[at - 1] ?? "")) continue;
-      if (word.test(term.at(-1)!) && word.test(words[at + term.length] ?? "")) continue;
-      return at;
-    }
-    return -1;
-  }
   const shares: { part: number; total: number; binary?: { numerator: string; other: string } }[] = [];
   const keys: number[] = [];
   const qualified: number[] = [];
@@ -69,7 +96,7 @@ export function tableFacts(values: unknown[], prompt: string) {
     if (cells.every((cell): cell is string => typeof cell === "string" && !!cell.trim())) {
       const counts = new Map<string, number>();
       for (const cell of cells) counts.set(cell, (counts.get(cell) ?? 0) + 1);
-      const named = [...counts.keys()].filter(value => mention(value) >= 0);
+      const named = [...counts.keys()].filter(value => mention(words, value) >= 0);
       const column = words.includes(title.toLowerCase());
       if (distinct && column && !named.length) {
         keys.push(index);
@@ -79,11 +106,7 @@ export function tableFacts(values: unknown[], prompt: string) {
         if (/(?:\b(?:unique|distinct|deduplicate(?: by)?)|\u53bb\u91cd|\u4e0d\u91cd\u590d)$/u.test(before) ||
             /^(?:\u53bb\u91cd|\u4e0d\u91cd\u590d)/u.test(after)) qualified.push(index);
       }
-      const included = named.filter(value => {
-        const at = mention(value);
-        return !/(?:\b(?:not|except|exclude|excluding|without)\s+(?:the )?|\u6392\u9664|\u4e0d\u542b|\u4e0d\u8ba1)\s*$/u.test(words.slice(0, at)) &&
-          !/^\s*(?:\u4e0d\u7b97|\u4e0d\u8ba1|\u9664\u5916|\u6392\u9664)/u.test(words.slice(at + value.length));
-      });
+      const included = named.filter(value => !excluded(words, value));
       if (included.length === 1) filters.push({ column: index, value: included[0], exclude: false });
       else if (named.length === 1) filters.push({ column: index, value: named[0], exclude: true });
       else if (named.length > 1) {
@@ -225,7 +248,7 @@ export function historicalDifference(answer: string, previous: string, records: 
 }
 
 /** Compare the actual answer to successful results, never to model-proposed queries or tool errors. */
-export function supportedClaims(answer: string, prompt: string, records: string[], external: boolean, tables: ReturnType<typeof tableFacts>[] = [], proof: { result?: number; column?: string; supplied?: number[]; subtotals?: number[]; calendar?: boolean; duration?: number; gap?: number; titles?: string[]; bodies?: string[] } = {}) {
+export function supportedClaims(answer: string, prompt: string, records: string[], external: boolean, tables: ReturnType<typeof tableFacts>[] = [], proof: { result?: number; column?: string; supplied?: number[]; subtotals?: number[]; calendar?: boolean; duration?: number; gap?: number; titles?: string[]; bodies?: string[]; sentTimes?: Set<string> } = {}) {
   const { result: computed, column: computedColumn } = proof;
   // A provider may serialize an attempted call as text. It is neither a tool decision
   // nor a user-facing answer. Never execute it or publish it, even after a successful read.
@@ -239,7 +262,10 @@ export function supportedClaims(answer: string, prompt: string, records: string[
     const urls = new Set(evidenceLinks({ outsideOrg: true, data: records }).map(address).filter(Boolean));
     if (links.some(link => !address(link) || !urls.has(address(link)))) return false;
   }
-  const text = answer.replaceAll(urlPattern, " ");
+  const text = answer.replaceAll(urlPattern, " ").replace(/\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z\b/gu, stamp => {
+    const instant = stamp.includes(".") ? stamp : stamp.slice(0, -1) + ".000Z";
+    return proof.sentTimes?.has(instant) ? " " : stamp;
+  });
   if (unsupportedAuthority(text, source.replaceAll(urlPattern, " "))) return false;
   if (external) {
     // API identifiers are exact names. A real citation does not support a made-up method.
@@ -336,8 +362,11 @@ export function supportedClaims(answer: string, prompt: string, records: string[
     if (inputs.has(part) && inputs.has(total)) {
       // A two-number shortcut is only a proof of one observation. More
       // than one pair requires a checked population, even on the first pass.
-      const data = proof.bodies && [...new Set(proof.bodies)].flatMap(body => amounts(body.replace(/\d+(?:\.\d+)?\s*%/g, "")));
-      if (data && data.length > 2 && computed === undefined && !tables.length) return false;
+      if (proof.bodies?.length && computed === undefined && !tables.length) {
+        const data = population(proof.bodies, prompt).flatMap(body => amounts(body.replace(/\d+(?:\.\d+)?\s*%/g, "")));
+        if (data.length !== 2 || part > total || !data.includes(part) || !data.includes(total) ||
+            part === total && data[0] !== data[1]) return false;
+      }
       derived.add(percent);
     }
   }
@@ -379,8 +408,8 @@ export function supportedClaims(answer: string, prompt: string, records: string[
     if (proof.calendar || clocks.size > 2 || offsets.size > 1) return false;
     if (clocks.size === 2) return Math.max(...clocks) - Math.min(...clocks) === Number(bare[1]);
   }
-  const timed = text.replaceAll("*", "").replace(/(-?\d+(?:\.\d+)?)\s*(?:minutes?\b|\u5206\u949f)/giu, (full, n) => {
-    if (Number(n) === proof.gap) {
+  const timed = text.replaceAll("*", "").replaceAll("\u2212", "-").replace(/(-?\d+(?:\.\d+)?)\s*(?:minutes?\b|\u5206\u949f)/giu, (full, n) => {
+    if (proof.gap !== undefined && (Number(n) === proof.gap || Number(n) === Math.abs(proof.gap))) {
       derived.add(Number(n));
       return "";
     }
@@ -489,7 +518,7 @@ export function reviewCalculation(draft: string, bodies: string[], prompt: strin
   const observed: Measurement[] = [];
   // A message can occur in several folders or in overlapping search results.
   // Treat identical bodies as a single witness to an amount.
-  const unique = [...new Set(bodies)];
+  const unique = draft.includes("%") ? population(bodies, prompt) : [...new Set(bodies)];
   for (const [source, body] of [prompt, ...unique].entries()) {
     // Neither transport metadata nor clocks, dates, IDs or hyperlinks are measures.
     const plain = normalizeNumbers(body.replace(/\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}(?::\d{2})?|\d{4}\s*\u5e74\s*\d{1,2}\s*\u6708\s*\d{1,2}\s*\u65e5/g, " "));
