@@ -1683,3 +1683,30 @@ test("a discovered file kind surfaces only the corresponding admitted read witho
     assert.deepEqual(after, ["drive.file.search:ok"]);
   }
 });
+
+test("an unsuccessful page never becomes evidence or a subsequent model message", async () => {
+  const prompt = "Check the mail and the report.";
+  const preview = "Private diagnostic AR-573";
+  for (const status of [{ truncated: true }, { error: "failed" }, { warnings: ["missing pages"] }, { items: [JSON.stringify({ preview, error: true })] }]) {
+    const tools: AgentTool[] = [
+      { ...sheetRead, capability: "mail.message.search", name: "mail_message_search", input: { type: "object" },
+        execute: async () => ({ isError: false, text: JSON.stringify({
+          source: "m", read: "read_workspace_context", items: [JSON.stringify({ preview })], ...status,
+        }) }) },
+      { ...sheetRead, capability: "drive.file.search", name: "drive_file_search", execute: async () => assert.fail("no dependent search") },
+    ];
+    const { models, asked } = scriptedModels([
+      { toolCalls: [{ id: "select", name: "search_workspace_sources",
+        input: { query: "Invoice", sources: ["mail", "files"], reference: "mail->files", deliverable: "answer" } }] },
+      { text: "No match." },
+    ]);
+    const { hooks, after, events } = recorder();
+    const lookup = lookupSession(lookupIntent(prompt), tools, prompt);
+    const result = await piProvider(models).start({
+      system: "S", history: [], prompt, use: "copilot.chat", maxTurns: 5, context, initialTools: [], contextSources: {}, lookup,
+    }, tools, hooks).done;
+    assert.deepEqual(after, ["mail.message.search:error"]);
+    assert.ok(!JSON.stringify([asked, events, result.answer]).includes(preview));
+    assert.equal(lookup.complete(), false);
+  }
+});

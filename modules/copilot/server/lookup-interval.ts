@@ -1,3 +1,4 @@
+import { wholeTerm } from "./lookup-bindings.ts";
 import type { copilotMessages } from "./run-messages.ts";
 
 type Translator = Awaited<ReturnType<typeof copilotMessages>>;
@@ -22,13 +23,19 @@ function interval(event: unknown) {
 
 /** Calendar supplies the instants and their display clocks. The model
  * chooses the operation and display zone, never the result or its polarity. */
-export function intersection(rows: unknown[], date?: string) {
-  if (rows.length !== 2) return;
-  const a = interval(rows[0]), b = interval(rows[1]);
+export function intersection(rows: unknown[], date: string | undefined, prompt: string, query: string) {
+  const subject = query.trim().toLowerCase();
+  if (!date || subject.length < 2 || !/\p{L}/u.test(subject) || !wholeTerm(prompt.toLowerCase(), subject)) return;
+  // A calendar listing includes adjacent days and unrelated bookings.
+  // Bind the requested subject to the occurrence title, never the notes.
+  const pair = rows.filter(event => record(event) && typeof event.title === "string" && wholeTerm(event.title.toLowerCase(), subject));
+  if (pair.length !== 2 || !record(pair[0]) || !record(pair[1]) ||
+      typeof pair[0].id !== "string" || typeof pair[1].id !== "string" || pair[0].id === pair[1].id) return;
+  const a = interval(pair[0]), b = interval(pair[1]);
   if (!a || !b) return;
   const zones = [...a.labels.keys()].filter(zone => [a, b].every(item => {
     const clock = item.labels.get(zone);
-    return clock && date && clock.start.slice(0, 10) <= date && clock.end > date + "T00:00:00";
+    return clock && clock.start.slice(0, 10) <= date && clock.end > date + "T00:00:00";
   }));
   if (!zones.length) return;
   const later = a.from >= b.from ? a : b;

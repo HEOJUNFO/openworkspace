@@ -15,6 +15,7 @@ import {
 } from "@earendil-works/pi-ai";
 import type { GenerateResult, Message, MessagePart, ModelService, ToolDefinition } from "@open-workspace/server-core/models";
 import { isSourceSearch, searchCalls, searchPlan } from "../search-evidence.ts";
+import { rejectedLookup } from "../lookup.ts";
 import { resultReaders } from "../lookup-bindings.ts";
 import { FIND_TOOLS, matchingTools } from "../tool-discovery.ts";
 import { hasMaterial, prepareReview } from "./answer-review.ts";
@@ -741,11 +742,21 @@ export function streamOver(models: Pick<ModelService, "generate">, task: Pick<Ag
 }
 
 /** A capability as a pi tool. Its arguments are checked by pi against the schema and again by the pipeline. */
-function piTool(tool: AgentTool, parallel: boolean, remember: (call: string, result: Awaited<ReturnType<AgentTool["execute"]>>) => void): PiTool<object> {
+function piTool(tool: AgentTool, parallel: boolean, task: AgentTask, remember: (call: string, result: Awaited<ReturnType<AgentTool["execute"]>>) => void): PiTool<object> {
   return {
     name: tool.name, label: tool.capability, description: tool.description, parameters: tool.input, executionMode: parallel ? "parallel" : "sequential",
     async execute(call, params, signal) {
       const result = await tool.execute(call, params, signal ?? new AbortController().signal);
+      if (task.lookup?.has(tool.name)) {
+        // An adapter may return a failed status inside a successful call.
+        // Stop before caching a readback or exposing the body to pi.
+        let data: unknown;
+        try { data = JSON.parse(result.text); } catch { /* Plain document text has no status envelope. */ }
+        if (result.isError || rejectedLookup(tool.name, data, true)) {
+          const text = (await copilotMessages(task.context))("copilot.lookup.incomplete");
+          return { content: [{ type: "text", text }], details: { capability: tool.capability }, isError: true, terminate: true };
+        }
+      }
       if (!result.isError && (tool.capability === "office.sheet.read" || tool.capability === "office.sheet.cell.get" || tool.capability === "automation.datanode.read"
         || tool.capability === "automation.connection.read" || tool.capability === "drive.file.list" || tool.capability === "drive.file.search")) remember(call, result);
       return { content: [{ type: "text", text: result.text }], details: { capability: tool.capability }, isError: result.isError, terminate: result.incompleteSource };
@@ -836,7 +847,7 @@ export function piProvider(models: Pick<ModelService, "generate">): AgentProvide
       // pi checks every gate before it starts the batch and orders results by call.
       const parallel = (tool: AgentTool) => !!(task.searchReadback || task.lookup) && tool.effect === "none" && isSourceSearch(tool.name)
         && tool.name === tool.capability.replaceAll(".", "_");
-      const registered = tools.map(tool => piTool(tool, parallel(tool), (call, result) => {
+      const registered = tools.map(tool => piTool(tool, parallel(tool), task, (call, result) => {
         if (!cell && result.readback) verified.set(call, result.readback);
         if (result.pending) {
           pending.set(result.pending.source, result.pending.offset);
@@ -865,7 +876,10 @@ export function piProvider(models: Pick<ModelService, "generate">): AgentProvide
           if (page.items?.length && pending.get(input.source) === (input.offset ?? 0) &&
               !input.query && input.from === undefined && input.until === undefined) {
             required.add(call);
-            task.lookup?.observePage(page.items, input.source, page.next === undefined);
+            if (task.lookup?.observePage(page.items, input.source, page.next === undefined) === false) {
+              const text = (await copilotMessages(task.context))("copilot.lookup.incomplete");
+              return { content: [{ type: "text", text }], details: {}, isError: true, terminate: true };
+            }
             if (page.next === undefined) pending.delete(input.source);
             else pending.set(input.source, page.next);
           }

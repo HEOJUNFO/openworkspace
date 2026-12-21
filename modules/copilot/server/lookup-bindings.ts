@@ -1,3 +1,4 @@
+import { intlTextProvider } from "@open-workspace/intl/text";
 import { incompleteEvidence } from "./search-evidence.ts";
 
 export const operations = {
@@ -7,6 +8,19 @@ export const operations = {
 export type Source = keyof typeof operations;
 
 const fields = new Map<string, string>([[operations.mail, "preview"], [operations.chat, "text"]]);
+
+/** Match complete words even in scripts that do not separate them with spaces. */
+export function wholeTerm(source: string, term: string) {
+  const start = source.indexOf(term);
+  if (start < 0) return false;
+  const end = start + term.length;
+  for (const part of intlTextProvider.segment(source, "und", "word")) {
+    const until = part.index + part.segment.length;
+    if (part.index < start && until > start || part.index < end && until > end) return false;
+    if (part.index >= end) break;
+  }
+  return true;
+}
 
 /** A search hit conveys a resource kind, never a callable operation. The
  * caller must intersect the result with its current read-only catalog. */

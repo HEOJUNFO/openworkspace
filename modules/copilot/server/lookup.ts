@@ -4,7 +4,7 @@ import type { Message, ToolDefinition } from "@open-workspace/server-core/models
 import type { copilotMessages } from "./run-messages.ts";
 import type { AgentTool } from "./agent.ts";
 import { requestsNewSite } from "./authoring.ts";
-import { bindings, fileReader, joins, operations, recordDates, startDifference, type Source } from "./lookup-bindings.ts";
+import { bindings, fileReader, joins, operations, recordDates, startDifference, wholeTerm, type Source } from "./lookup-bindings.ts";
 import { comparisonProjection, missingProjection } from "./lookup-projections.ts";
 import { reconcile } from "./lookup-formula.ts";
 import { intersection } from "./lookup-interval.ts";
@@ -72,6 +72,31 @@ function bindLabels(text: string, references: Map<string, string>, cited: Set<st
 
 const readers = new Set(["office_doc_read", "office_sheet_read"]);
 const collection: Record<string, string> = { drive_file_search: "files", chat_message_search: "results", mail_message_search: "messages", calendar_event_list: "occurrences", knowledge_search: "passages" };
+
+// Check the envelope before paging can discard its status or expose a
+// diagnostic. Only the server pager can supply a continuation, and only
+// typed result rows (never arbitrary cells or document text) carry status.
+function rejectedRow(row: unknown) {
+  if (!record(row)) return false;
+  return incompleteEvidence(row) || (Array.isArray(row.warnings) ? row.warnings.length > 0 : !!row.warnings);
+}
+
+export function rejectedLookup(name: string, value: unknown, internalPage = false) {
+  if (!record(value)) return false;
+  const page = internalPage && value.read === "read_workspace_context";
+  if (rejectedRow(page ? { ...value, next: undefined } : value)) return true;
+  if (!Object.hasOwn(collection, name)) return false;
+  const rows = value[collection[name]];
+  if (!page) return Array.isArray(rows) && rows.some(rejectedRow);
+  if (typeof value.source !== "string" || !Array.isArray(value.items)) return true;
+  return value.items.some(item => {
+    if (typeof item !== "string") return true;
+    try {
+      const row = JSON.parse(item);
+      return !record(row) || rejectedRow(row);
+    } catch { return true; }
+  });
+}
 
 /** Extract only the data returned by a successful search. Request parameters never count as evidence. */
 export function publicResult(result: unknown) {
@@ -395,7 +420,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       ...(classify && { documents: { type: "array", maxItems: 4, items: { type: "string", maxLength: 96 },
         description: "List the exact text naming any independent source of facts or rules required alongside the message. Empty only for a message alone." } }),
       deliverable: { type: "string", enum: [...deliverables],
-        description: "Choose draft for unsent text, identifier for a single code without commentary, intersection for overlap or feasibility of attending two bookings, reconcile for row-by-row differences between two columns, relation to check agreement between statements, otherwise answer." },
+        description: "Choose draft for unsent text, identifier for a single code without commentary, intersection for overlap or feasibility of attending two bookings, reconcile for row-by-row differences between two columns, relation only for a verbatim comparison of the wording of two records. Use answer for explanations and decisions." },
       query: { type: "string", minLength: 1, maxLength: 200 },
       fallback: { type: "string", minLength: 1, maxLength: 200 },
       sources: { type: "array", uniqueItems: true, minItems: 1, maxItems: options.length, items: { type: "string", enum: options } },
@@ -428,6 +453,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
   let slot: { startDate: string; endDate: string; minutes?: number; date: string; point: string; start: string; end: string; zone: string; sameStart: boolean; withinSlot: boolean } | undefined;
   let interval: number | undefined;
   let calendarDate: string | undefined;
+  let calendarSubject = "";
   let comparison: ReturnType<typeof intersection>;
   let rendered: string | undefined;
   let differences: ReturnType<typeof reconcile>;
@@ -438,6 +464,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
   let failedRead = false;
   let ambiguousFiles = false;
   const originals = new Set<string>();
+  let boundValue: string | undefined;
   let resolved: string | undefined;
   let occurrences = 0;
   const pages = new Map<string, string>();
@@ -464,6 +491,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     if (s === "calendar") {
       if (!calendarDay(date)) throw new Error("Choose a calendar date.");
       calendarDate = date;
+      calendarSubject = query;
       const day = Date.parse(date);
       // Cover the same local day across all UTC offsets. The person may name a different zone than their calendar.
       return { name, input: { from: new Date(day - 14 * 3600000).toISOString(), to: new Date(day + 36 * 3600000).toISOString(), timeZone: "UTC" } };
@@ -474,6 +502,8 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     if (intent.publicSources) return hits.has("web");
     if (partial || link || !repeated) return false;
     if (deliverable === "intersection" && (!comparison || hits.size !== 1 || pages.size || failedRead)) return false;
+    const term = boundValue;
+    if (term && !facts.bodies.some(body => !originals.has(body) && wholeTerm(body, term))) return false;
     if (!evidence.length || (intent.refresh && !hits.has("files"))) return false;
     return [...requested].every(source => hits.has(source));
   };
@@ -574,7 +604,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     for (const item of items) {
       let row: unknown;
       try { row = JSON.parse(item); } catch { partial = true; return []; }
-      if (!record(row) || incompleteEvidence(row)) { partial = true; return []; }
+      if (!record(row) || rejectedRow(row)) { partial = true; return []; }
       rows.push(row);
     }
     return rows;
@@ -617,7 +647,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       return;
     }
     const paged = record(result) && result.read === "read_workspace_context";
-    if (paged && incompleteEvidence({ ...result, next: undefined })) { partial = true; return; }
+    if (paged && rejectedLookup(name, result, true)) { partial = true; return; }
     if ((name === operations.mail || waiting || mayJoin()) && record(result) && result.read === "read_workspace_context" && typeof result.source === "string" && result.next !== undefined) {
       pages.set(result.source, name);
     }
@@ -638,7 +668,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       }
       return;
     }
-    if (record(result) && incompleteEvidence(result)) { failedRead = true; return; }
+    if (rejectedRow(result)) { failedRead = true; return; }
     if (name === operations.files && record(result) && Array.isArray(result.files)) {
       if (result.files.length > 1) ambiguousFiles = true;
       if (planned) {
@@ -670,7 +700,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       const rows = result[collection[name]];
       if (!Array.isArray(rows)) { failedRead = true; return; }
       if (!rows.length) empty.add(source);
-      if (rows.some(row => record(row) && incompleteEvidence(row))) { partial = true; return; }
+      if (rows.some(rejectedRow)) { partial = true; return; }
       if (rows.length) {
         if (source === "calendar" && reference) {
           // When the two predicates disagree, a single yes/no can misrepresent
@@ -694,7 +724,8 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
           }
         }
         if (source === "calendar") {
-          comparison = deliverable === "intersection" && !paged && !durations.length && !reference ? intersection(rows, calendarDate) : undefined;
+          comparison = !paged && !durations.length && !reference && requested.size === 1
+            ? intersection(rows, calendarDate, prompt, calendarSubject) : undefined;
           for (const event of rows) {
             // Calendar adapters render the same instant in multiple zones.
             // Verify elapsed time from absolute endpoints, never their clock labels.
@@ -743,7 +774,10 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       const term = candidate.projection.term(output);
       if (term) {
         const next = search(candidate.target, term);
-        if (!seen.has(callKey(next.name, next.input))) return next;
+        if (!seen.has(callKey(next.name, next.input))) {
+          boundValue = term;
+          return next;
+        }
       }
       const excerpt = candidate.projection.excerpt(output, t);
       if (excerpt && supportedClaims(excerpt, prompt, [...originals], false)) partialAnswer = excerpt;
@@ -760,10 +794,15 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       if (last) pages.delete(source);
       if (name && name !== "office_doc_read") {
         const rows = decodePage(items);
+        if (partial) return false;
         facts.collect(name, rows);
-        if (name === operations.mail) return mailEvidence(rows);
+        if (name === operations.mail) {
+          mailEvidence(rows);
+          return true;
+        }
       }
       evidence.push(...items);
+      return true;
     },
     prior: !repeat && !intent.publicSources && prior && readers.has(prior.name) && admitted.has(prior.name) ? prior : undefined,
     has: (name: string) => admitted.has(name) && (readers.has(name) || options.some(key => operations[key] === name)),

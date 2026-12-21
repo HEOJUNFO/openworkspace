@@ -1,4 +1,4 @@
-import { intlTextProvider } from "@open-workspace/intl/text";
+import { wholeTerm } from "./lookup-bindings.ts";
 import type { copilotMessages } from "./run-messages.ts";
 
 type Translator = Awaited<ReturnType<typeof copilotMessages>>;
@@ -64,21 +64,10 @@ export function missingProjection(prompt: string, body: string) {
       const parts = body.split(field);
       const asked = prompt.split(field);
       if (parts.length !== 2 || asked.length !== 2) return;
-      // A field must be a complete word in both places. Boundaries for
-      // unspaced scripts come from the runtime's word segmenter.
-      function whole(source: string, before: string, length: number) {
-        const start = before.length, end = start + length;
-        for (const part of intlTextProvider.segment(source, "und", "word")) {
-          const until = part.index + part.segment.length;
-          if (part.index < start && until > start || part.index < end && until > end) return false;
-          if (part.index >= end) break;
-        }
-        return true;
-      }
-      if (!whole(prompt, asked[0], field.length) || !whole(body, parts[0], field.length)) return;
+      if (!wholeTerm(prompt, field) || !wholeTerm(body, field)) return;
       const suffix = parts[1].replace(/^[ \t:\uff1a]+/u, "");
-      if (!suffix.startsWith(value) || !/^(?:$|[.;\u3002\uff1b]|\r?\n)/u.test(suffix.slice(value.length))) return;
-      if (body.split(value).length === 2) return value;
+      if (!suffix.startsWith(value) || !/^(?:$|[.\u3002]|\r?\n)/u.test(suffix.slice(value.length))) return;
+      if (wholeTerm(body, value) && body.split(value).length === 2) return value;
     },
     excerpt(output: unknown, t: Translator) {
       if (!record(output) || output.operation !== "excerpt" || typeof output.excerpt !== "string") return;

@@ -1283,7 +1283,9 @@ test("a missing source permits a bounded field reference or verified excerpt, ne
   assert.ok(session.recovery());
   assert.deepEqual(session.recover(projection, t), { name: "mail_message_search", input: { text: "Eden Hart", folder: "all" } });
   assert.equal(session.recovery(), undefined);
-  for (const body of ["Lead reviewer: Eden Hart. Other reviewer: Jon.", "Lead reviewer: Eden Hart Smith.", "Lead reviewer: Jay. Eden Hart.", "Lead reviewer: Eden Hart, Jon Grey."]) {
+  session.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "Eden reviewed this." }] }));
+  assert.ok(!session.complete());
+  for (const body of ["Lead reviewer: Eden Hart. Other reviewer: Jon.", "Lead reviewer: Eden Hart Smith.", "Lead reviewer: Jay. Eden Hart.", "Lead reviewer: Eden Hart, Jon Grey.", "Lead reviewer: Eden Hart; Jon Grey."]) {
     const invalid = search(body);
     assert.ok(invalid.recovery());
     assert.equal(invalid.recover(projection, t), undefined);
@@ -1304,11 +1306,11 @@ test("a missing source permits a bounded field reference or verified excerpt, ne
 });
 
 test("calendar intersections use absolute instants and never a proposed verdict", async () => {
-  const prompt = "Compare calendar events in UTC.";
+  const prompt = "Compare Arbor calendar events in UTC.";
   const time = createTimeService({ clock: fixedClock("2026-01-01T00:00:00Z") });
   const meeting = (from: string, to: string) => {
     const start = "2028-09-15T" + from + ":00", end = "2028-09-15T" + to + ":00";
-    return { start: start + "Z", end: end + "Z", time: { start, end, timeZone: "UTC" } };
+    return { id: from, title: "Arbor " + from, start: start + "Z", end: end + "Z", time: { start, end, timeZone: "UTC" } };
   };
   for (const uiLocale of ["en-US", "zh-CN"] as const) {
     const t = await copilotMessages({ localization: { ...productLocalization, uiLocale } });
@@ -1316,6 +1318,12 @@ test("calendar intersections use absolute instants and never a proposed verdict"
       const session = lookupSession(lookupIntent(prompt), [read("calendar.event.list")], prompt);
       session.expand({ query: "Arbor", date: "2028-09-15", sources: ["calendar"], deliverable: "intersection" });
       const occurrences = [meeting("08:00", "08:42"), meeting(overlap ? "08:10" : "08:42", "09:45")];
+      for (const title of ["Arboretum", "Flight", "Arborist"]) {
+        const unrelated = lookupSession(lookupIntent(prompt), [read("calendar.event.list")], prompt);
+        unrelated.expand({ query: "Arbor", date: "2028-09-15", sources: ["calendar"], deliverable: "intersection" });
+        unrelated.observe("calendar_event_list", JSON.stringify(eventTimes({ occurrences: [occurrences[0], { ...occurrences[1], title }] }, prompt, time)));
+        assert.ok(!unrelated.complete());
+      }
       session.observe("calendar_event_list", JSON.stringify(eventTimes({ occurrences }, prompt, time)));
       assert.ok(session.responseSchema([]));
       const output = { operation: "intersection", zone: "UTC", answer: "Untrusted verdict" };

@@ -1,5 +1,5 @@
 import { authoringGuide, officeGuideRequest, researchGuide, researchTools, workspaceResearch, boardRequested, mentionsForms, mentionsSites, officeKindsInSpeech, referencesCurrentSite, requestsNewSite } from "./authoring.ts";
-import { approvalAuthoring, conditionalFile, currentItem, eventTimes, lookupDate, lookupIntent, lookupRows, lookupSession, matchesProposal, messageOrigin, messageTimes, proposedScalar, publicResult, readReference } from "./lookup.ts";
+import { approvalAuthoring, conditionalFile, currentItem, eventTimes, lookupDate, lookupIntent, lookupRows, lookupSession, matchesProposal, messageOrigin, messageTimes, proposedScalar, publicResult, readReference, rejectedLookup } from "./lookup.ts";
 import { contextRecords, pageBudget, readPage, READ_CONTEXT, skillRecords, type ContextSources } from "@open-workspace/server-core/agent-access";
 import { recapRequest, repeatedTopic } from "./recap.ts";
 import { resolvePage, resolvePublication, pageIntent, pageLookup, isolatedSearchPages, searchMeasures, supportedNumber } from "./search-pages.ts";
@@ -1343,6 +1343,9 @@ export function createRuns(options: RunsOptions): CopilotRuns & {
             ? await officeCopy(live, result, signal, exportFormat) : result;
           // A provider can report a failed tool in a successful transport envelope.
           // Reject it before recording a receipt, preview or citation.
+          if (live.sourceLookup?.has(toolName(entry.id)) && rejectedLookup(toolName(entry.id), output)) {
+            return { text: (await copilotMessages(live.base))("copilot.lookup.incomplete"), isError: true, incompleteSource: true };
+          }
           if ((entry.id === "automation.connection.read" || entry.id === "automation.datanode.read") &&
             output && typeof output === "object" && (("failed" in output && output.failed === true) || ("isError" in output && output.isError === true))) {
             throw new WorkspaceError("unavailable", "The outside operation failed.");
