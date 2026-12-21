@@ -23,7 +23,7 @@ function interval(event: unknown) {
 
 /** Calendar supplies the instants and their display clocks. The model
  * chooses the operation and display zone, never the result or its polarity. */
-export function intersection(rows: unknown[], date: string | undefined, prompt: string, query: string) {
+export function intersection(rows: unknown[], date: string | undefined, prompt: string, query: string, comparisonOnly: boolean) {
   const subject = query.trim().toLowerCase();
   if (!date || subject.length < 2 || !/\p{L}/u.test(subject) || !wholeTerm(prompt.toLowerCase(), subject)) return;
   // A calendar listing includes adjacent days and unrelated bookings.
@@ -48,13 +48,13 @@ export function intersection(rows: unknown[], date: string | undefined, prompt: 
     schema: {
       type: "object", additionalProperties: false, required: ["operation", "zone"],
       properties: {
-        operation: { type: "string", enum: ["intersection", "titles"],
-          description: "Choose intersection for clashes, feasibility or overlap. Choose titles to list the two bookings." },
+        operation: { type: "string", enum: comparisonOnly ? ["intersection"] : ["intersection", "titles"],
+          description: comparisonOnly ? "Compare the two bookings." : "Choose intersection for clashes, feasibility or overlap. Choose titles to list the two bookings." },
         zone: { type: "string", enum: zones },
       },
     },
     render(output: unknown, t: Translator) {
-      if (record(output) && output.operation === "titles" && titles.every(title => /^[\p{L}\p{M}\p{N} .,:()'_-]{1,160}$/u.test(title))) {
+      if (!comparisonOnly && record(output) && output.operation === "titles" && titles.every(title => /^[\p{L}\p{M}\p{N} .,:()'_-]{1,160}$/u.test(title))) {
         return titles.join("\n\n");
       }
       if (!record(output) || output.operation !== "intersection" || typeof output.zone !== "string" || !zones.includes(output.zone)) return;

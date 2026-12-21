@@ -1321,6 +1321,42 @@ test("a missing source permits a bounded field reference or verified excerpt, ne
   assert.equal(truncated.recovery(), undefined);
 });
 
+test("search projections respect the required sources even when the model proposes another operation", () => {
+  for (const channel of ["mail", "chat"]) {
+    const prompt = "Compare the calendar with the " + channel + " message.";
+    const tools = ["calendar.event.list", channel + ".message.search", "office.sheet.read"].map(read);
+    const session = lookupSession(lookupIntent(prompt), tools, prompt, undefined, undefined, "2031-02-03");
+    const schema = JSON.stringify(session.plan?.input);
+    for (const name of ["intersection", "reconcile", "verbatim"]) assert.ok(!schema.includes(name));
+    // An out-of-date plan cannot drop a source or turn a message into a second event.
+    const calls = session.expand({ sources: ["calendar"], date: "2031-02-03", query: "Training", deliverable: "intersection" });
+    assert.equal(calls.length, 2);
+    session.observe("calendar_event_list", JSON.stringify({ occurrences: [{ title: "Training" }] }));
+    assert.ok(!session.complete());
+    const data = channel === "mail" ? { messages: [{ preview: "Training confirmed." }] } : { results: [{ text: "Training confirmed." }] };
+    session.observe(channel + "_message_search", JSON.stringify(data));
+    assert.ok(session.complete());
+    assert.ok(session.verify("Training confirmed."));
+    assert.ok(!session.verify("Training confirmed at 16:05."));
+    session.failed();
+    assert.ok(!session.complete());
+    assert.ok(!session.verify("Training confirmed."));
+  }
+});
+
+test("a projection cannot introduce a missing read capability", () => {
+  const prompt = "Compare the report and the email.";
+  const tools = ["drive.file.search", "mail.message.search"].map(read);
+  const session = lookupSession(lookupIntent(prompt), tools, prompt);
+  assert.ok(!JSON.stringify(session.plan?.input).includes("verbatim"));
+  session.expand({ sources: ["mail"], query: "Survey", deliverable: "verbatim" });
+  session.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "Approved." }] }));
+  session.observe("drive_file_search", JSON.stringify({ files: [{ id: "survey", kind: "doc" }] }));
+  assert.deepEqual(session.take(), []);
+  assert.equal(session.complete(), false);
+  assert.equal(session.verify("Approved."), false);
+});
+
 test("calendar intersections use absolute instants and never a proposed verdict", async () => {
   const prompt = "Compare Arbor calendar events in UTC.";
   const time = createTimeService({ clock: fixedClock("2026-01-01T00:00:00Z") });
@@ -1347,9 +1383,16 @@ test("calendar intersections use absolute instants and never a proposed verdict"
       assert.ok(session.verify(text));
       assert.doesNotMatch(text, /Untrusted/);
       assert.equal(text.includes("32"), overlap);
-      const titles = session.resolve("", { operation: "titles", zone: "UTC" }, t);
+      const list = session.resolve("", { operation: "titles", zone: "UTC" }, t);
+      assert.equal(list, "");
+      assert.ok(!session.verify(list));
+      const listing = lookupSession(lookupIntent(prompt), [read("calendar.event.list")], prompt);
+      listing.expand({ query: "Arbor", date: "2028-09-15", sources: ["calendar"], deliverable: "answer" });
+      listing.observe("calendar_event_list", JSON.stringify(eventTimes({ occurrences }, prompt, time)));
+      assert.ok(listing.responseSchema([]));
+      const titles = listing.resolve("", { operation: "titles", zone: "UTC" }, t);
       assert.match(titles, /Arbor 08:00/);
-      assert.ok(session.verify(titles));
+      assert.ok(listing.verify(titles));
       assert.equal(session.resolve("", { ...output, operation: "other" }, t), "");
       assert.equal(session.resolve("", { ...output, zone: "Pacific/Auckland" }, t), "");
     }
@@ -1414,7 +1457,7 @@ test("an incomplete page cannot drive a dependent search", () => {
 test("verbatim quotes cannot authorize a model-supplied agreement verdict", async () => {
   const prompt = "Compare the email and the report.";
   const session = lookupSession(lookupIntent(prompt), ["mail.message.search", "drive.file.search", "office.doc.read"].map(read), prompt);
-  session.expand({ query: "Arbor", sources: ["mail", "files"], deliverable: "relation" });
+  session.expand({ query: "Arbor", sources: ["mail", "files"], deliverable: "verbatim" });
   const first = "Reception opens at noon.", second = "Reception opens at midnight.";
   session.observe("mail_message_search", JSON.stringify({ messages: [{ preview: first }] }));
   session.observe("office_doc_read", JSON.stringify(second));

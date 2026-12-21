@@ -403,8 +403,24 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
   const durations: (number | undefined)[] = [];
   const starts: string[] = [];
   const sentTimes = new Set<string>();
-  const deliverables = ["answer", "draft", "identifier", "relation", "reconcile", "intersection"] as const;
-  let deliverable: typeof deliverables[number] = "answer";
+  // A projection describes the output, never an extra source requirement.
+  // Keep the general directory small and offer only operations compatible
+  // with the required sources and the caller's actual readers.
+  type Deliverable = "answer" | "draft" | "identifier" | "verbatim" | "reconcile" | "intersection";
+  let deliverable: Deliverable = "answer";
+  const deliverables: Deliverable[] = ["answer", "draft", "identifier"];
+  let description = "Choose draft if asked to compose an unsent text, identifier for a single code without commentary, otherwise answer.";
+  const available = [...requested].every(source => options.includes(source));
+  if (available && requested.size === 1 && requested.has("calendar")) {
+    deliverables.push("intersection");
+    description += " Use intersection to check whether two calendar bookings overlap.";
+  } else if (available && requested.size === 1 && requested.has("files") && admitted.has("office_sheet_read") && !cell) {
+    deliverables.push("reconcile");
+    description += " Use reconcile for row-by-row differences between two columns.";
+  } else if (available && requested.size === 2 && !requested.has("calendar") && (!requested.has("files") || admitted.has("office_doc_read"))) {
+    deliverables.push("verbatim");
+    description += " Use verbatim only to quote two passages without interpretation.";
+  }
   // Ask the planner to account for record mentions that do not map to
   // a known file type. It may add read requirements but cannot remove any
   // or create new reference edges between sources.
@@ -418,9 +434,8 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       "Search accessible workspace records by one distinctive original project or client name. Select all relevant sources together. Files includes reading the matching documents and spreadsheets. For calendar include the local date if provided, otherwise select the record containing it too. Mail searches the personal inbox. Use a short fallback term if the first phrase is too specific.",
     input: { type: "object", additionalProperties: false, required: ["query", "sources", "deliverable", ...(classify ? ["documents"] : [])], properties: {
       ...(classify && { documents: { type: "array", maxItems: 4, items: { type: "string", maxLength: 96 },
-        description: "List the exact text naming any independent source of facts or rules required alongside the message. Empty only for a message alone." } }),
-      deliverable: { type: "string", enum: [...deliverables],
-        description: "Choose draft for unsent text, identifier for a single code without commentary, intersection for overlap or feasibility of attending two bookings, reconcile for row-by-row differences between two columns, relation only for a verbatim comparison of the wording of two records. Use answer for explanations and decisions." },
+        description: "Verbatim phrases from the user naming independent documents needed in addition to messages. Empty if all evidence is in the messages." } }),
+      deliverable: { type: "string", enum: deliverables, description },
       query: { type: "string", minLength: 1, maxLength: 200 },
       fallback: { type: "string", minLength: 1, maxLength: 200 },
       sources: { type: "array", uniqueItems: true, minItems: 1, maxItems: options.length, items: { type: "string", enum: options } },
@@ -739,7 +754,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
         }
         if (source === "calendar") {
           comparison = !paged && !durations.length && !reference && requested.size === 1
-            ? intersection(rows, calendarDate, prompt, calendarSubject) : undefined;
+            ? intersection(rows, calendarDate, prompt, calendarSubject, deliverable === "intersection") : undefined;
           for (const event of rows) {
             // Calendar adapters render the same instant in multiple zones.
             // Verify elapsed time from absolute endpoints, never their clock labels.
@@ -769,7 +784,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     }
   }
   return {
-    failed: () => { failedRead = true; },
+    failed: () => { failedRead = true; partial = true; },
     // An empty search is different from a failed, incomplete or unread
     // source. Only the former permits a separately verified excerpt.
     recovery() {
@@ -882,7 +897,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
         differences = reconcile(tables[0].selected);
         if (differences) return differences.schema;
       }
-      if (deliverable === "relation" && !failedRead && !intent.publicSources && !pages.size && !slot && !comparison && !tables.length) {
+      if (deliverable === "verbatim" && !failedRead && !intent.publicSources && !pages.size && !slot && !comparison && !tables.length) {
         relation = comparisonProjection(facts.bodies);
         if (relation) return relation.schema;
       }
