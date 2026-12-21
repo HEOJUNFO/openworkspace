@@ -28,9 +28,11 @@ export function intersection(rows: unknown[], date: string | undefined, prompt: 
   if (!date || subject.length < 2 || !/\p{L}/u.test(subject) || !wholeTerm(prompt.toLowerCase(), subject)) return;
   // A calendar listing includes adjacent days and unrelated bookings.
   // Bind the requested subject to the occurrence title, never the notes.
-  const pair = rows.filter(event => record(event) && typeof event.title === "string" && wholeTerm(event.title.toLowerCase(), subject));
+  const pair = rows.filter(event => record(event) && typeof event.title === "string" &&
+    event.title.toLowerCase().startsWith(subject) && wholeTerm(event.title.toLowerCase(), subject));
   if (pair.length !== 2 || !record(pair[0]) || !record(pair[1]) ||
       typeof pair[0].id !== "string" || typeof pair[1].id !== "string" || pair[0].id === pair[1].id) return;
+  const titles = pair.map(row => record(row) && typeof row.title === "string" ? row.title : "");
   const a = interval(pair[0]), b = interval(pair[1]);
   if (!a || !b) return;
   const zones = [...a.labels.keys()].filter(zone => [a, b].every(item => {
@@ -46,12 +48,15 @@ export function intersection(rows: unknown[], date: string | undefined, prompt: 
     schema: {
       type: "object", additionalProperties: false, required: ["operation", "zone"],
       properties: {
-        operation: { type: "string", enum: ["intersection"],
-          description: "Choose intersection for simultaneous availability, clashes or overlap. The server determines feasibility, times and duration." },
+        operation: { type: "string", enum: ["intersection", "titles"],
+          description: "Choose intersection for clashes, feasibility or overlap. Choose titles to list the two bookings." },
         zone: { type: "string", enum: zones },
       },
     },
     render(output: unknown, t: Translator) {
+      if (record(output) && output.operation === "titles" && titles.every(title => /^[\p{L}\p{M}\p{N} .,:()'_-]{1,160}$/u.test(title))) {
+        return titles.join("\n\n");
+      }
       if (!record(output) || output.operation !== "intersection" || typeof output.zone !== "string" || !zones.includes(output.zone)) return;
       const zone = output.zone;
       const start = later.labels.get(zone)!.start.replace("T", " ");

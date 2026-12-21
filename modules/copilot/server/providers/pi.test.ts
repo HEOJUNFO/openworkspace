@@ -1710,3 +1710,39 @@ test("an unsuccessful page never becomes evidence or a subsequent model message"
     assert.equal(lookup.complete(), false);
   }
 });
+
+test("a pending message search reads the correction before answering and withholds failed continuations", async () => {
+  const prompt = "Check the latest reference in the email.";
+  const source = "result/messages";
+  for (const failure of [false, true]) {
+    let reads = 0;
+    const first = JSON.stringify({ preview: "Initial reference AD-531." });
+    const second = JSON.stringify({ preview: "Corrected reference AD-732.", ...(failure && { error: "unavailable" }) });
+    const contextSources = { [source]: async () => {
+      reads++;
+      return [{ text: first }, { text: second }];
+    } };
+    const tools: AgentTool[] = [{ ...sheetRead, name: "mail_message_search", capability: "mail.message.search",
+      input: { type: "object" }, execute: async () => ({
+        text: JSON.stringify({ source, read: "read_workspace_context", items: [first], next: 1, count: 2 }),
+        isError: false, pending: { source, offset: 1 },
+      }) }];
+    const lookup = lookupSession(lookupIntent(prompt), tools, prompt);
+    const { models, asked } = scriptedModels([
+      { toolCalls: [{ id: "search", name: "search_workspace_sources", input: { query: "reference", sources: ["mail"], deliverable: "answer" } }] },
+      { text: "AD-732" },
+    ]);
+    const result = await piProvider(models).start({
+      system: "S", history: [], prompt, use: "copilot.chat", maxTurns: 6, context, initialTools: [], contextSources, lookup,
+    }, tools, recorder().hooks).done;
+    assert.ok(reads > 0);
+    if (failure) {
+      assert.ok(!JSON.stringify(asked).includes("AD-732"));
+      assert.ok(!result.answer.includes("AD-531"));
+      assert.ok(!lookup.complete());
+    } else {
+      assert.match(JSON.stringify(asked[1].messages), /AD-732/);
+      assert.equal(result.answer, "AD-732");
+    }
+  }
+});

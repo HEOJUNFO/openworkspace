@@ -757,7 +757,7 @@ function piTool(tool: AgentTool, parallel: boolean, task: AgentTask, remember: (
           return { content: [{ type: "text", text }], details: { capability: tool.capability }, isError: true, terminate: true };
         }
       }
-      if (!result.isError && (tool.capability === "office.sheet.read" || tool.capability === "office.sheet.cell.get" || tool.capability === "automation.datanode.read"
+      if (!result.isError && (result.pending || tool.capability === "office.sheet.read" || tool.capability === "office.sheet.cell.get" || tool.capability === "automation.datanode.read"
         || tool.capability === "automation.connection.read" || tool.capability === "drive.file.list" || tool.capability === "drive.file.search")) remember(call, result);
       return { content: [{ type: "text", text: result.text }], details: { capability: tool.capability }, isError: result.isError, terminate: result.incompleteSource };
     },

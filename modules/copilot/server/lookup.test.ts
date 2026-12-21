@@ -273,6 +273,8 @@ test("directory pages keep typed rows, enforce selected passages and exclude unr
   assert.deepEqual(session.take(), [active]);
   assert.equal(session.complete(), false);
   session.observe("office_doc_read", JSON.stringify("42 units"), active?.input);
+  assert.equal(session.verify("42 units"), false);
+  session.observePage([JSON.stringify({ preview: "Confirmed at 42 units" })], "result/key");
   assert.equal(session.verify("42 units"), true);
   assert.equal(session.verify("9003 units"), false);
 });
@@ -1285,6 +1287,20 @@ test("a missing source permits a bounded field reference or verified excerpt, ne
   assert.equal(session.recovery(), undefined);
   session.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "Eden reviewed this." }] }));
   assert.ok(!session.complete());
+  const mixed = search();
+  assert.ok(mixed.recovery());
+  mixed.recover(projection, t);
+  mixed.observe("mail_message_search", JSON.stringify({ messages: [
+    { preview: "Pat Hill: ZZ-123" }, { preview: "Eden Hart: ZZ-456" },
+  ] }));
+  assert.ok(!mixed.complete());
+  assert.ok(!mixed.verify("ZZ-123"));
+  const exact = search();
+  assert.ok(exact.recovery());
+  exact.recover(projection, t);
+  exact.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "Eden Hart: ZZ-456" }] }));
+  assert.ok(exact.complete());
+  assert.ok(exact.verify("ZZ-456"));
   for (const body of ["Lead reviewer: Eden Hart. Other reviewer: Jon.", "Lead reviewer: Eden Hart Smith.", "Lead reviewer: Jay. Eden Hart.", "Lead reviewer: Eden Hart, Jon Grey.", "Lead reviewer: Eden Hart; Jon Grey."]) {
     const invalid = search(body);
     assert.ok(invalid.recovery());
@@ -1331,6 +1347,9 @@ test("calendar intersections use absolute instants and never a proposed verdict"
       assert.ok(session.verify(text));
       assert.doesNotMatch(text, /Untrusted/);
       assert.equal(text.includes("32"), overlap);
+      const titles = session.resolve("", { operation: "titles", zone: "UTC" }, t);
+      assert.match(titles, /Arbor 08:00/);
+      assert.ok(session.verify(titles));
       assert.equal(session.resolve("", { ...output, operation: "other" }, t), "");
       assert.equal(session.resolve("", { ...output, zone: "Pacific/Auckland" }, t), "");
     }

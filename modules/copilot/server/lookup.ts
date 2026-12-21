@@ -465,6 +465,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
   let ambiguousFiles = false;
   const originals = new Set<string>();
   let boundValue: string | undefined;
+  let boundRow = false;
   let resolved: string | undefined;
   let occurrences = 0;
   const pages = new Map<string, string>();
@@ -500,10 +501,9 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
   };
   const complete = () => {
     if (intent.publicSources) return hits.has("web");
-    if (partial || link || !repeated) return false;
-    if (deliverable === "intersection" && (!comparison || hits.size !== 1 || pages.size || failedRead)) return false;
-    const term = boundValue;
-    if (term && !facts.bodies.some(body => !originals.has(body) && wholeTerm(body, term))) return false;
+    if (partial || pages.size || link || !repeated) return false;
+    if (deliverable === "intersection" && (!comparison || hits.size !== 1 || failedRead)) return false;
+    if (boundValue && !boundRow) return false;
     if (!evidence.length || (intent.refresh && !hits.has("files"))) return false;
     return [...requested].every(source => hits.has(source));
   };
@@ -609,6 +609,19 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     }
     return rows;
   }
+  // The reference identifies one record, not the whole search page.
+  // Reject competing hits instead of pooling their fields as evidence.
+  function acceptsBinding(name: string, rows: unknown[]) {
+    if (!boundValue) return true;
+    const [row] = rows;
+    const text = record(row) && (name === operations.mail ? row.preview : name === operations.chat ? row.text : undefined);
+    if (boundRow || rows.length !== 1 || typeof text !== "string" || !wholeTerm(text, boundValue)) {
+      partial = true;
+      return false;
+    }
+    boundRow = true;
+    return true;
+  }
   function mailEvidence(rows: unknown[]) {
     // Only transport instants may be quoted as such. Neither the raw
     // epoch nor the envelope counters are evidence of business quantities.
@@ -648,7 +661,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
     }
     const paged = record(result) && result.read === "read_workspace_context";
     if (paged && rejectedLookup(name, result, true)) { partial = true; return; }
-    if ((name === operations.mail || waiting || mayJoin()) && record(result) && result.read === "read_workspace_context" && typeof result.source === "string" && result.next !== undefined) {
+    if ((name === operations.mail || name === operations.chat || waiting || mayJoin()) && record(result) && result.read === "read_workspace_context" && typeof result.source === "string" && result.next !== undefined) {
       pages.set(result.source, name);
     }
     if (record(result) && result.read === "read_workspace_context" && Array.isArray(result.items) && Object.hasOwn(collection, name)) {
@@ -702,6 +715,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       if (!rows.length) empty.add(source);
       if (rows.some(rejectedRow)) { partial = true; return; }
       if (rows.length) {
+        if (!acceptsBinding(name, rows)) return;
         if (source === "calendar" && reference) {
           // When the two predicates disagree, a single yes/no can misrepresent
           // either of them. Never choose between multiple events on the user's behalf.
@@ -782,7 +796,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       const excerpt = candidate.projection.excerpt(output, t);
       if (excerpt && supportedClaims(excerpt, prompt, [...originals], false)) partialAnswer = excerpt;
     },
-    requiresPages: (name: string) => (waiting || mayJoin()) && (name === operations.mail || name === operations.chat || name === "office_doc_read"),
+    requiresPages: (name: string) => name === operations.mail || name === operations.chat || (waiting || mayJoin()) && name === "office_doc_read",
     plan: options.length && !intent.publicSources ? plan : undefined, providers, expand, observe, observeSheet,
     take, selection, discovery, subject: previous ? intent.subject : undefined,
     referenceTime: () => reference,
@@ -794,7 +808,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       if (last) pages.delete(source);
       if (name && name !== "office_doc_read") {
         const rows = decodePage(items);
-        if (partial) return false;
+        if (partial || !acceptsBinding(name, rows)) return false;
         facts.collect(name, rows);
         if (name === operations.mail) {
           mailEvidence(rows);
