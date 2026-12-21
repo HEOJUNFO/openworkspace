@@ -1161,7 +1161,7 @@ test("calendar proof keeps the source zone and the source record boundary", () =
   const prompt = "Compare chat with the calendar.";
   const time = createTimeService({ clock: fixedClock("2025-01-01T00:00:00Z") });
   const event = { time: { start: "2031-07-03T10:00", end: "2031-07-03T11:00", timeZone: "America/Chicago" } };
-  for (const rows of [["2031-07-03 10:30 UTC"], ["2031-07-03", "10:30"], ["2031-07-03 10:30 PDT"], ["2031-07-03 10:30 Asia/Tokyo"]]) {
+  for (const rows of [["2031-07-03 10:30 UTC"], ["2031-07-03", "10:30"], ["2031-07-03 10:30 PDT"], ["2031-07-03 10:30 (PDT)"], ["2031-07-03 10:30 Asia/Tokyo"]]) {
     const session = lookupSession(lookupIntent(prompt), ["chat.message.search", "calendar.event.list"].map(read), prompt);
     session.expand({ query: "booking", sources: ["chat"] });
     session.observe("chat_message_search", JSON.stringify({ results: rows.map(text => ({ text })) }));
@@ -1198,8 +1198,12 @@ test("a pooled rate cannot exchange fields between observed records", () => {
   const prompt = "Compute the overall percentage from my mail.";
   const session = lookupSession(lookupIntent(prompt), [read("mail.message.search")], prompt);
   session.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "3 of 12" }, { preview: "6 of 18" }] }));
+  assert.equal(session.verify("3 / 12 = 25%"), false);
   assert.ok(session.calculationSchema("9 / 30 = 30%"));
   assert.ok(session.verify(session.resolve("", { expression: "v1+v3;v2+v4;r1%r2" })));
   assert.ok(session.calculationSchema("15 / 24 = 62.5%"));
   assert.equal(session.resolve("", { expression: "v1+v2;v3+v4;r1%r2" }), "");
+  session.observe("mail_message_search", JSON.stringify({ messages: [{ preview: "1 of 10" }] }));
+  assert.ok(session.calculationSchema("40 / 10 = 400%"));
+  assert.equal(session.resolve("", { expression: "v2+v4;r1+v6;v1+v3;r3+v5;r2%r4" }), "");
 });

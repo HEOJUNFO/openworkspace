@@ -838,7 +838,7 @@ export function lookupSession(intent: LookupIntent, tools: AgentTool[], prompt: 
       const compare = previous && intent.refresh && /compare|difference|change|\u6bd4|\u53d8\u52a8|\u53d8\u5316|\u5dee/iu.test(prompt);
       const result = calculation?.result ?? (compare ? historicalDifference(answer, previous, evidence) : undefined);
       return complete() && supportedClaims(answer, prompt, compare ? [...evidence, previous] : evidence, intent.publicSources, tables, {
-        titles: [...titles.values()], result, column: calculation?.column, supplied: calculation?.supplied, subtotals: calculation?.subtotals,
+        bodies: facts.bodies, titles: [...titles.values()], result, column: calculation?.column, supplied: calculation?.supplied, subtotals: calculation?.subtotals,
         // An event length is not proof of a cross-source start difference.
         calendar: durations.length > 0,
         duration: interval ?? (durations.length === 1 && hits.size === 1 && !facts.bodies.length ? durations[0] : undefined),

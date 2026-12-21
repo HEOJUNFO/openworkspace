@@ -60,7 +60,7 @@ export function bindings() {
             if (/\b(?:UTC|GMT)\b|\dZ\b/i.test(body)) zones.add("UTC");
             if (/\u5317\u4eac\u65f6\u95f4/u.test(body)) zones.add("Asia/Shanghai");
             if (/\b(?:UTC|GMT)?[+-]\d{1,2}(?::?\d\d)?\b/i.test(body.replace(/\d{4}-\d\d-\d\d/g, "")) ||
-                /:\d\d\s+(?!UTC\b|GMT\b)[A-Z]{2,5}\b/u.test(body)) zones.add("unknown");
+                /:\d\d[\s(\[\uff08]*(?!UTC\b|GMT\b)[A-Z]{2,5}\b/u.test(body)) zones.add("unknown");
             const zone = zones.size === 1 ? [...zones][0] : zones.size ? "unknown" : "";
             instants.add([...local][0] + "T" + match[0] + (zone ? "[" + zone + "]" : ""));
           }

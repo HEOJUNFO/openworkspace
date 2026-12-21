@@ -225,7 +225,7 @@ export function historicalDifference(answer: string, previous: string, records: 
 }
 
 /** Compare the actual answer to successful results, never to model-proposed queries or tool errors. */
-export function supportedClaims(answer: string, prompt: string, records: string[], external: boolean, tables: ReturnType<typeof tableFacts>[] = [], proof: { result?: number; column?: string; supplied?: number[]; subtotals?: number[]; calendar?: boolean; duration?: number; gap?: number; titles?: string[] } = {}) {
+export function supportedClaims(answer: string, prompt: string, records: string[], external: boolean, tables: ReturnType<typeof tableFacts>[] = [], proof: { result?: number; column?: string; supplied?: number[]; subtotals?: number[]; calendar?: boolean; duration?: number; gap?: number; titles?: string[]; bodies?: string[] } = {}) {
   const { result: computed, column: computedColumn } = proof;
   // A provider may serialize an attempted call as text. It is neither a tool decision
   // nor a user-facing answer. Never execute it or publish it, even after a successful read.
@@ -333,7 +333,13 @@ export function supportedClaims(answer: string, prompt: string, records: string[
   for (const match of text.replaceAll("*", "").matchAll(/(\d+(?:\.\d+)?)\s*[/\u00f7]\s*(\d+(?:\.\d+)?)\s*=\s*(\d+(?:\.\d+)?)\s*%/gu)) {
     const [, part, total, percent] = match.map(Number);
     if (!total || 100 * part / total !== percent) return false;
-    if (inputs.has(part) && inputs.has(total)) derived.add(percent);
+    if (inputs.has(part) && inputs.has(total)) {
+      // A two-number shortcut is only a proof of one observation. More
+      // than one pair requires a checked population, even on the first pass.
+      const data = proof.bodies && [...new Set(proof.bodies)].flatMap(body => amounts(body.replace(/\d+(?:\.\d+)?\s*%/g, "")));
+      if (data && data.length > 2 && computed === undefined && !tables.length) return false;
+      derived.add(percent);
+    }
   }
   // A written percentage supports its fractional form. Check the exact
   // multiplication against the stated base instead of enumerating products.

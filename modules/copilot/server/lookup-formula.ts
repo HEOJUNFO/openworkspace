@@ -154,7 +154,7 @@ export function rateReview(observed: Measurement[], draft: string, shown: number
       if (steps.some(s => s.op === "%")) {
         // A subset cannot stand for the population. Unsupported or
         // unrelated observations require clarification, not silent omission.
-        if (steps.at(-1)?.op !== "%" || steps.slice(0, -1).some(s => s.op !== "+")) return;
+        if (steps.at(-1)?.op !== "%" || root.value > 100 || steps.slice(0, -1).some(s => s.op !== "+")) return;
         const groups = new Map<number, string[]>();
         for (const [id, input] of inputs) {
           if (input.source && input.unit !== "%" && !root.ids.has(id)) return;
@@ -174,6 +174,9 @@ export function rateReview(observed: Measurement[], draft: string, shown: number
           for (let i = 0; i < group.length; i += 2) {
             const first = left.ids.has(group[i]);
             if (first !== right.ids.has(group[i + 1]) || orientation !== undefined && orientation !== first) return;
+            const numerator = inputs.get(group[i + Number(!first)])!.value;
+            const denominator = inputs.get(group[i + Number(first)])!.value;
+            if (denominator <= 0 || numerator > denominator) return;
             orientation = first;
           }
         }
