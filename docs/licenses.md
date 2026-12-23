@@ -140,6 +140,11 @@ The [desktop client](../apps/desktop/README.md) (DT1, [decision 0138](decisions/
 | `keyring` 4.2 | The system's keychain | MIT or Apache-2.0 |
 | `objc2-web-kit` 0.3 | The system's web view on macOS ([decision 0140](decisions/0140-web-views-in-the-desktop-client.md)) | Zlib, Apache-2.0 or MIT |
 | `gpui-webview` 1.1.0, `wry` 0.57, `webkit2gtk` 2.0 | The system's web view on Windows and Linux | Apache-2.0; Apache-2.0 or MIT; MIT |
+| `html5ever` 0.27, `markup5ever_rcdom` 0.3, `tempfile` 3 | Reads the HTML of a mail so that the client can draw it itself; attachments on their way to another program | MIT or Apache-2.0 |
+| `hayro` 0.10 | Draws the pages of a PDF in a file's preview | Apache-2.0 or MIT |
+| `notify` 9, `file-id` 0.2, `rustix` 1, `windows-sys` 0.61, `icu_normalizer` 2, `mime_guess` 2, `fastrand` 2 | The sync folder: what changes in it, which file is which after a move, file names as every system writes them, media types | CC0-1.0; MIT or Apache-2.0; MIT or Apache-2.0; MIT or Apache-2.0; Unicode-3.0; MIT; Apache-2.0 or MIT |
+| `qrcodegen` 1.8 | The code for an authenticator app | MIT |
+| `objc2` 0.6 with `block2`, `dispatch2` and the frameworks' crates, `raw-window-handle` 0.6, `tokio` 1, `zune-jpeg` 0.5 | The Mac's own web view, camera and pictures; the engine's threads; pictures of a camera that sends JPEG | MIT, Zlib or Apache-2.0; MIT, Apache-2.0 or Zlib; MIT; MIT, Apache-2.0 or Zlib |
 | `sha2`, `base64`, `getrandom`, `url`, `serde`, `serde_json`, `sys-locale`, `futures-channel`, `futures-util` | The hand-over's secret, addresses, JSON, the system's language | MIT or Apache-2.0 |
 | `libwebrtc` 0.5.2 and `webrtc-sys` 0.4.2, with Google's WebRTC as LiveKit builds it | Calls: connections, formats, echo cancellation, the sound devices and the capture of screens | Apache-2.0; WebRTC BSD-3-Clause, with parts under BSD, MIT, ISC, Apache-2.0 and zlib licenses |
 | `objc2-av-foundation` 0.3, `nokhwa` 0.10 with `v4l` 0.14 | The camera, on a Mac and on Windows and Linux | MIT, Apache-2.0 or Zlib; Apache-2.0; MIT |
