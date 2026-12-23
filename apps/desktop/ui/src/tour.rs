@@ -49,6 +49,36 @@ pub(crate) fn stands(name: String, bounds: Bounds<Pixels>, window: &Window) {
     }
 }
 
+/// The named elements of the last drawing, for a tour of a window of its own, such as one with a web view in it. It
+/// begins a drawing before it draws, so that what is gone is not found.
+pub struct Stands;
+impl Stands {
+    pub fn begin_drawing() {
+        DRAWN.with_borrow_mut(|drawn| *drawn += 1);
+    }
+    pub fn place(name: &str) -> Option<Bounds<Pixels>> {
+        let drawn = DRAWN.with_borrow(|drawn| *drawn);
+        STANDS.with_borrow(|stands| {
+            stands
+                .get(name)
+                .and_then(|(bounds, at)| (*at == drawn).then_some(*bounds))
+        })
+    }
+    /// The names that are on the screen, for a stop that does not find its own.
+    pub fn names() -> Vec<String> {
+        let drawn = DRAWN.with_borrow(|drawn| *drawn);
+        STANDS.with_borrow(|stands| {
+            let mut names: Vec<_> = stands
+                .iter()
+                .filter(|(_, (_, at))| *at == drawn)
+                .map(|(name, _)| name.clone())
+                .collect();
+            names.sort();
+            names
+        })
+    }
+}
+
 pub struct Tour {
     cx: gpui::HeadlessAppContext,
     window: AnyWindowHandle,
@@ -132,7 +162,7 @@ impl Tour {
     fn settle(&mut self) {
         self.cx.advance_clock(Duration::from_millis(40));
         self.cx.run_until_parked();
-        DRAWN.with_borrow_mut(|drawn| *drawn += 1);
+        Stands::begin_drawing();
         self.cx
             .update_window(self.window, |_, window, cx| window.draw(cx).clear(cx))
             .expect("the window is open");
@@ -167,25 +197,10 @@ impl Tour {
         self.place(name).is_some()
     }
     fn place(&self, name: &str) -> Option<Bounds<Pixels>> {
-        let drawn = DRAWN.with_borrow(|drawn| *drawn);
-        STANDS.with_borrow(|stands| {
-            stands
-                .get(name)
-                .and_then(|(bounds, at)| (*at == drawn).then_some(*bounds))
-        })
+        Stands::place(name)
     }
-    /// The names that are on the screen, for a stop that does not find its own.
     pub fn names(&self) -> Vec<String> {
-        let drawn = DRAWN.with_borrow(|drawn| *drawn);
-        STANDS.with_borrow(|stands| {
-            let mut names: Vec<_> = stands
-                .iter()
-                .filter(|(_, (_, at))| *at == drawn)
-                .map(|(name, _)| name.clone())
-                .collect();
-            names.sort();
-            names
-        })
+        Stands::names()
     }
 
     /// Waits until something is on the screen.
