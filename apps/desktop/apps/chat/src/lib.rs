@@ -1,9 +1,14 @@
 //! Chat: conversations on the left, the one that is open on the right. The page's app is `modules/chat/client`.
 
 mod actions;
+mod attach;
 mod book;
+mod composer;
+mod draft;
 mod emoji;
 mod faces;
+mod format;
+mod mention;
 mod message;
 mod place;
 mod rich;
@@ -55,6 +60,7 @@ pub struct Chat {
 
 impl Chat {
     fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
+        format::keys(cx);
         let book = cx.new(Book::new);
         let follows = cx.observe(&book, |_, _, cx| cx.notify());
         Self {
@@ -226,20 +232,12 @@ impl Render for Chat {
 mod tests {
     #[test]
     fn every_text_is_there_in_both_languages() {
-        let code = [
-            include_str!("actions.rs"),
-            include_str!("book.rs"),
-            include_str!("emoji.rs"),
-            include_str!("faces.rs"),
-            include_str!("lib.rs"),
-            include_str!("message.rs"),
-            include_str!("place.rs"),
-            include_str!("rich.rs"),
-            include_str!("side.rs"),
-            include_str!("text.rs"),
-            include_str!("timeline.rs"),
-            include_str!("wire.rs"),
-        ];
+        let files = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap();
+        let read = |file: std::io::Result<std::fs::DirEntry>| {
+            std::fs::read_to_string(file.unwrap().path()).unwrap()
+        };
+        let code: Vec<String> = files.map(read).collect();
+        let code: Vec<&str> = code.iter().map(String::as_str).collect();
         ows_ui::texts::check(
             include_str!("../texts/en.json"),
             include_str!("../texts/zh-CN.json"),

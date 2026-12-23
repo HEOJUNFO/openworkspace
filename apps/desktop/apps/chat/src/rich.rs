@@ -20,7 +20,7 @@ use std::{cell::Cell, ops::Range, rc::Rc};
 
 /// The author chose these: they are the same in every look, as the packs' `rich-text` colors are. Black is the
 /// look's own text color, which can be read in the dark too.
-fn shade(color: Color, cx: &App) -> Hsla {
+pub fn shade(color: Color, cx: &App) -> Hsla {
     match color {
         Color::Black => cx.paint().on_surface,
         Color::Red => hsla(0xf443_36ff),

@@ -7,3 +7,15 @@ keep_off
 mark_chat_read
 mark_chat_unread
 move_to_inbox
+code
+code_blocks
+folder_open
+format_bold
+format_color_text
+format_italic
+format_list_bulleted
+format_list_numbered
+format_underlined
+strikethrough_s
+text_format
+ballot

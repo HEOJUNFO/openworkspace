@@ -341,7 +341,18 @@ pub fn draw_unsent(unsent: &Unsent, cx: &mut Context<Timeline>) -> AnyElement {
                 .text_size(px(12.))
                 .text_color(paint.error)
                 .child(cx.text("chat.notSent"))
-                .child(cx.problem(problem))
+                .child(problem.clone())
+                .child(
+                    Button::new(SharedString::from(format!("drop {}", unsent.id)))
+                        .link()
+                        .compact()
+                        .label(cx.text("chat.deleteMessage"))
+                        .on_click(cx.listener({
+                            let id = unsent.id.clone();
+                            move |this, _, _, cx| this.drop_unsent(&id, cx)
+                        }))
+                        .named("drop-unsent"),
+                )
                 .child(
                     Button::new(SharedString::from(format!("retry {id}")))
                         .link()
@@ -355,13 +366,28 @@ pub fn draw_unsent(unsent: &Unsent, cx: &mut Context<Timeline>) -> AnyElement {
                 .into_any_element()
         }
     };
-    let blocks = crate::text::blocks(&unsent.text, &[], true);
+    let picks = unsent.draft.picks.iter().filter_map(|pick| {
+        let (kind, id) = pick.id.split_once(':')?;
+        Some(crate::text::Named {
+            place: pick.start..pick.start + pick.length,
+            kind: kind.to_owned(),
+            id: id.to_owned(),
+        })
+    });
+    let picks: Vec<_> = picks.collect();
+    let blocks = crate::text::blocks(&unsent.draft.text, &picks, true);
+    let files = unsent.draft.files.iter().map(|file| {
+        let icon = symbol(crate::attach::icon_of(&file.name)).size(px(18.));
+        row().gap(px(6.)).child(icon).child(file.name.clone())
+    });
+    let files: Vec<_> = files.collect();
     frame(div())
         .child(
             column()
                 .flex_1()
                 .min_w_0()
                 .child(rich::blocks(&unsent.id, &blocks, cx).opacity(0.6))
+                .children(files)
                 .child(state),
         )
         .into_any_element()

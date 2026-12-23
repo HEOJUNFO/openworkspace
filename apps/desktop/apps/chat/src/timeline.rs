@@ -4,24 +4,23 @@
 use crate::{
     actions::Held,
     book::Book,
+    composer::{Composer, Written},
+    draft::{Draft, Quoted},
     message,
-    wire::{EditPost, GetPost, ListPosts, Post, Posts, Room, SendPost},
+    wire::{EditPost, GetPost, GetRoom, ListPosts, Post, Posts, Room, SendPost},
 };
 use gpui::{
-    AnyElement, AppContext, Context, Entity, FollowMode, IntoElement, ListAlignment, ListOffset,
-    ListState, ParentElement, Render, SharedString, Styled, Subscription, Window, div, list,
-    prelude::*, px,
+    AnyElement, App, AppContext, Context, Entity, FollowMode, IntoElement, ListAlignment,
+    ListOffset, ListState, ParentElement, Render, SharedString, Styled, Subscription, Window, div,
+    list, prelude::*, px,
 };
-use gpui_component::{
-    Disableable,
-    button::ButtonVariants,
-    input::{InputEvent, Textarea, TextareaState},
-};
+use gpui_component::button::ButtonVariants;
 use ows_api::chat;
 use ows_ui::{
-    CallError, Calls, Loaded, Named, News, Paints, When, Words, Workspace,
-    parts::{column, empty, failed, icon_button, quiet, row, symbol, toast_problem, waiting_rows},
+    Calls, Loaded, Named, News, Paints, When, Words, Workspace,
+    parts::{column, empty, failed, icon_button, row, toast_problem, waiting_rows},
 };
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// Messages of one person closer together than this stand under one head.
@@ -42,11 +41,11 @@ enum Row {
 }
 
 /// A message on its way, or one that did not get through.
+#[derive(Serialize, Deserialize)]
 pub struct Unsent {
     pub id: String,
-    pub text: String,
-    pub quote: Option<String>,
-    pub problem: Option<CallError>,
+    pub draft: Draft,
+    pub problem: Option<String>,
 }
 
 pub struct Timeline {
@@ -66,10 +65,7 @@ pub struct Timeline {
     came_at: Option<i64>,
     read_to: i64,
     unsent: Vec<Unsent>,
-    field: Entity<TextareaState>,
-    /// The message that is answered, or the one that is written anew.
-    quoted: Option<String>,
-    edited: Option<String>,
+    pub composer: Entity<Composer>,
     /// What the person recalled just now, to be written again.
     pub recalled: HashMap<String, String>,
     pub hovered: Option<String>,
@@ -90,24 +86,11 @@ impl Timeline {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let placeholder = match thread {
-            Some(_) => cx.text("chat.replyPlaceholder"),
-            None => cx.text_with(
-                "chat.messagePlaceholder",
-                &[("name", (&room.name(cx).to_string()).into())],
-            ),
+        let composer = {
+            let (book, room, thread) = (book.clone(), room.clone(), thread.clone());
+            cx.new(|cx| Composer::new(book, room, thread, window, cx))
         };
-        let field = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .auto_grow(1, 10)
-                .submit_on_enter(true)
-                .placeholder(placeholder)
-        });
-        let entered = cx.subscribe_in(&field, window, |this, _, event, window, cx| {
-            if let InputEvent::PressEnter { shift: false, .. } = event {
-                this.send(window, cx);
-            }
-        });
+        let written = cx.subscribe_in(&composer, window, Self::written);
         let live = cx.subscribe(&Workspace::hub(cx), |this, _, news, cx| this.hear(news, cx));
         let back = cx.observe_window_activation(window, Self::mark_read_in);
         let list = ListState::new(0, ListAlignment::Bottom, px(600.));
@@ -144,18 +127,25 @@ impl Timeline {
             came_at,
             read_to: came_at.unwrap_or(0),
             unsent: vec![],
-            field,
-            quoted: None,
-            edited: None,
+            composer,
             recalled: HashMap::new(),
             hovered: None,
             held: None,
             kept_unread: false,
             target: message.clone(),
-            _subscriptions: vec![entered, live, back],
+            _subscriptions: vec![written, live, back],
         };
-        // Whoever opens a conversation or a thread writes there next, not where they wrote before.
-        this.field.update(cx, |field, cx| field.focus(window, cx));
+        // One that was under way when the client ended may have arrived: sending it again under its id is safe.
+        let unsent: Option<Vec<Unsent>> = Workspace::of(cx).store.choice(&this.unsent_place());
+        this.unsent = unsent.unwrap_or_default();
+        for id in this
+            .unsent
+            .iter()
+            .map(|unsent| unsent.id.clone())
+            .collect::<Vec<_>>()
+        {
+            this.deliver(&id, window, cx);
+        }
         this.read(message, window, cx);
         this
     }
@@ -257,6 +247,10 @@ impl Timeline {
         let Some(kind) = event.kind.strip_prefix("chat.") else {
             return;
         };
+        let about = ["conversation.", "membership.", "preference.", "policy."];
+        if about.iter().any(|about| kind.starts_with(about)) {
+            self.read_room(cx);
+        }
         let thread = given("thread");
         if kind == "message.created" && thread == self.thread.as_deref() {
             if !self.newer {
@@ -270,6 +264,22 @@ impl Timeline {
                 self.read_one(id, cx);
             }
         }
+    }
+
+    /// Reads what the conversation is now: its name, who is in it, and what one may do there.
+    fn read_room(&mut self, cx: &mut Context<Self>) {
+        let input = chat::ConversationGetInput {
+            conversation: self.room.id.clone(),
+            ..Default::default()
+        };
+        cx.call::<GetRoom>(input, |this, answer, cx| {
+            let Ok(room) = answer else { return };
+            this.room = room.clone();
+            this.composer.update(cx, |composer, cx| {
+                composer.room = room;
+                cx.notify();
+            });
+        });
     }
 
     pub fn read_one(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -317,35 +327,29 @@ impl Timeline {
     }
 
     pub fn quote(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.edited = None;
-        self.quoted = Some(id.to_owned());
-        self.field.update(cx, |field, cx| field.focus(window, cx));
-        cx.notify();
+        let Some(post) = self.post(id) else { return };
+        let quoted = Quoted {
+            id: post.id.clone(),
+            name: post.sender.name.clone(),
+            words: post.line(cx).to_string(),
+        };
+        self.composer
+            .update(cx, |composer, cx| composer.quote(quoted, window, cx));
     }
     pub fn edit(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(text) = self.post(id).map(|post| post.text.clone()) else {
-            return;
-        };
-        self.quoted = None;
-        self.edited = Some(id.to_owned());
-        self.write(text, window, cx);
-    }
-    /// Puts a text into the field.
-    pub fn write(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
-        self.field.update(cx, |field, cx| {
-            field.set_value(text, window, cx);
-            field.focus(window, cx);
-        });
-        cx.notify();
-    }
-    /// Gives up answering or editing. Says whether there was something to give up.
-    fn give_up(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.edited.take().is_some() {
-            self.write(String::new(), window, cx);
-            return true;
+        if let Some(post) = self.post(id).cloned() {
+            self.composer
+                .update(cx, |composer, cx| composer.edit(&post, window, cx));
         }
-        cx.notify();
-        self.quoted.take().is_some()
+    }
+    /// Puts a text into the field, to be sent again.
+    pub fn write(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        let draft = Draft {
+            text,
+            ..Default::default()
+        };
+        self.composer
+            .update(cx, |composer, cx| composer.show(draft, window, cx));
     }
 
     pub fn post_mut(&mut self, id: &str) -> Option<&mut Post> {
@@ -460,51 +464,59 @@ impl Timeline {
         cx.call::<chat::ReadMark>(input, |_, _, _| {});
     }
 
-    fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = self.field.read(cx).value().trim().to_owned();
-        if text.is_empty() || self.room.may("post", cx).is_err() {
-            return;
-        }
-        if let Some(message) = self.edited.take() {
-            return self.save(message, text, window, cx);
+    /// Sends what was written, or saves the message that was written anew.
+    fn written(
+        &mut self,
+        _: &Entity<Composer>,
+        written: &Written,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let draft = written.draft.clone();
+        if let Some(message) = &written.edits {
+            let input = draft.change(&home(cx), &self.room.id, message);
+            // Where that fails, the text stays in the field.
+            return cx.call_in::<EditPost>(
+                window,
+                input,
+                |this, answer, window, cx| match answer {
+                    Ok(post) => {
+                        this.changed(post, cx);
+                        this.composer
+                            .update(cx, |composer, cx| composer.stop_editing(window, cx));
+                    }
+                    Err(error) => toast_problem(&error, window, cx),
+                },
+            );
         }
         self.kept_unread = false;
-        self.field
-            .update(cx, |field, cx| field.set_value("", window, cx));
         let id = new_id();
         self.unsent.push(Unsent {
             id: id.clone(),
-            text,
-            quote: self.quoted.take(),
+            draft,
             problem: None,
         });
+        self.keep_unsent(cx);
         self.lay(cx);
-        self.list.scroll_to_end();
+        self.latest(window, cx);
         self.deliver(&id, window, cx);
     }
 
-    /// Saves a message that was written anew. Where that fails, the text stays in the field.
-    fn save(&mut self, message: String, text: String, window: &Window, cx: &mut Context<Self>) {
-        let input = chat::MessageEditInput {
-            conversation: self.room.id.clone(),
-            message: message.clone(),
-            text,
-            ..Default::default()
-        };
-        cx.call_in::<EditPost>(
-            window,
-            input,
-            move |this, answer, window, cx| match answer {
-                Ok(post) => {
-                    this.changed(post, cx);
-                    this.write(String::new(), window, cx);
-                }
-                Err(error) => {
-                    this.edited = Some(message);
-                    toast_problem(&error, window, cx);
-                }
-            },
-        );
+    fn unsent_place(&self) -> String {
+        let thread = self.thread.as_deref().unwrap_or_default();
+        format!("chat.unsent/{}/{thread}", self.room.id)
+    }
+    /// What did not arrive yet outlives the client.
+    fn keep_unsent(&self, cx: &App) {
+        if self.room.kind() != "ephemeral" {
+            let store = &Workspace::of(cx).store;
+            store.choose(&self.unsent_place(), &self.unsent);
+        }
+    }
+    pub fn drop_unsent(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.unsent.retain(|unsent| unsent.id != id);
+        self.keep_unsent(cx);
+        self.lay(cx);
     }
 
     /// Sends what waits. The id stays the same, so that a second try never makes a second message.
@@ -514,12 +526,9 @@ impl Timeline {
         };
         unsent.problem = None;
         let input = chat::MessageSendInput {
-            conversation: self.room.id.clone(),
             thread: self.thread.clone(),
-            text: Some(unsent.text.clone()),
-            quote: unsent.quote.clone(),
             id: Some(id.to_owned()),
-            ..Default::default()
+            ..unsent.draft.message(&home(cx), &self.room.id)
         };
         let id = id.to_owned();
         cx.call_in::<SendPost>(window, input, move |this, answer, _, cx| {
@@ -528,10 +537,11 @@ impl Timeline {
                 Err(error) => {
                     let mut unsent = this.unsent.iter_mut();
                     if let Some(unsent) = unsent.find(|unsent| unsent.id == id) {
-                        unsent.problem = Some(error);
+                        unsent.problem = Some(cx.problem(&error).to_string());
                     }
                 }
             }
+            this.keep_unsent(cx);
             this.lay(cx);
         });
         cx.notify();
@@ -574,89 +584,6 @@ impl Timeline {
             },
             None => div().into_any_element(),
         }
-    }
-
-    /// What the field is about: the message that is answered, or that one is written anew.
-    fn above_field(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (icon, words, cancel) = if self.edited.is_some() {
-            ("edit", cx.text("chat.editingMessage"), "chat.cancel")
-        } else {
-            let post = self.post(self.quoted.as_deref()?)?;
-            let words = format!("{}: {}", post.sender.name, post.line(cx));
-            ("format_quote", words.into(), "chat.quote.cancel")
-        };
-        let strip = row()
-            .relative()
-            .gap(px(8.))
-            .pl(px(8.))
-            .pb(px(4.))
-            .child(symbol(icon).size(px(16.)))
-            .child(quiet(words, cx).flex_1().min_w_0().truncate())
-            .child(
-                icon_button("give-up", "close", cx.text(cancel))
-                    .on_click(cx.listener(|this, _, window, cx| _ = this.give_up(window, cx)))
-                    .named("give-up"),
-            );
-        Some(strip.named("above-field").into_any_element())
-    }
-
-    fn compose(&self, cx: &mut Context<Self>) -> AnyElement {
-        let paint = cx.paint();
-        let frame = column().flex_none().px(px(20.)).pb(px(16.)).pt(px(4.));
-        if let Err(why) = self.room.may("post", cx) {
-            return frame
-                .child(
-                    div()
-                        .p(px(12.))
-                        .rounded(px(8.))
-                        .bg(paint.surface_container)
-                        .text_color(paint.on_surface_variant)
-                        .child(why),
-                )
-                .into_any_element();
-        }
-        let nothing = self.field.read(cx).value().trim().is_empty();
-        let label = cx.text("chat.messageField");
-        frame
-            .children(self.above_field(cx))
-            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
-                if event.keystroke.key == "escape" && this.give_up(window, cx) {
-                    cx.stop_propagation();
-                }
-            }))
-            .child(
-                row()
-                    .items_end()
-                    .gap(px(4.))
-                    .p(px(6.))
-                    .border_1()
-                    .border_color(paint.outline)
-                    .rounded(px(8.))
-                    .child(
-                        div()
-                            .relative()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                Textarea::new(&self.field)
-                                    .appearance(false)
-                                    .bordered(false)
-                                    .aria_label(label),
-                            )
-                            .named(if self.thread.is_some() {
-                                "thread-field"
-                            } else {
-                                "field"
-                            }),
-                    )
-                    .child(
-                        icon_button("send", "send", cx.text("chat.send"))
-                            .disabled(nothing)
-                            .on_click(cx.listener(|this, _, window, cx| this.send(window, cx)))
-                            .named("send"),
-                    ),
-            )
-            .into_any_element()
     }
 }
 
@@ -706,9 +633,17 @@ impl Render for Timeline {
                     .children(back)
                     .named("timeline"),
             )
-            .child(self.compose(cx))
+            .child(self.composer.clone())
             .children(self.held_view())
     }
+}
+
+/// The id of the workspace, as mentions carry it.
+fn home(cx: &App) -> String {
+    let workspace = Workspace::of(cx).me.workspace.as_ref();
+    workspace
+        .map(|workspace| workspace.id.clone())
+        .unwrap_or_default()
 }
 
 /// `m-` and a random UUID, as the page names its messages.

@@ -75,7 +75,13 @@ pub fn find(query: &str) -> Vec<&'static Emoji> {
         let mut words = query.split_whitespace();
         emoji.glyph == query || words.all(|word| emoji.words.contains(word))
     };
-    all.flatten().filter(fits).collect()
+    let mut found: Vec<_> = all.flatten().filter(fits).collect();
+    // The rocket itself comes before the astronaut, who is found by it too.
+    found.sort_by_key(|emoji| {
+        let is_named = emoji.english.eq_ignore_ascii_case(&query) || emoji.chinese == query;
+        (!is_named, !emoji.words.starts_with(&query))
+    });
+    found
 }
 
 pub struct Picked(pub String);
@@ -237,6 +243,7 @@ mod tests {
         );
         assert_eq!(find("waving hand")[0].glyph, "\u{1f44b}");
         assert_eq!(find("\u{6325}\u{624b}")[0].glyph, "\u{1f44b}");
+        assert_eq!(find("rocket")[0].glyph, "\u{1f680}");
         assert!(find("no such emoji at all").is_empty());
     }
 }
