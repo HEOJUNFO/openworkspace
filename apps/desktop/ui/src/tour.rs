@@ -205,23 +205,8 @@ impl Tour {
     pub fn wait_gone(&mut self, name: &str) {
         let until = Instant::now() + PATIENCE;
         while self.sees(name) {
-            if Instant::now() > until {
-                self.picture("lost");
-                panic!("{name} is still on the screen");
-            }
+            assert!(Instant::now() < until, "{name} is still on the screen");
             self.pass(Duration::from_millis(60));
-        }
-    }
-    /// Where something stands once it stands still: a dialog slides in, and a person clicks it when it is there.
-    fn still(&mut self, name: &str) -> Point<Pixels> {
-        let mut at = self.wait(name).center();
-        loop {
-            self.pass(Duration::from_millis(40));
-            let now = self.wait(name).center();
-            if now == at {
-                return at;
-            }
-            at = now;
         }
     }
 
@@ -263,11 +248,11 @@ impl Tour {
         }));
     }
     pub fn click(&mut self, name: &str) {
-        let at = self.still(name);
+        let at = self.wait(name).center();
         self.press(at, MouseButton::Left);
     }
     pub fn right_click(&mut self, name: &str) {
-        let at = self.still(name);
+        let at = self.wait(name).center();
         self.press(at, MouseButton::Right);
     }
     /// Clicks with keys held, such as `Modifiers::shift()` for a range or `Modifiers::secondary_key()` for one more.
@@ -284,6 +269,19 @@ impl Tour {
     pub fn drag(&mut self, name: &str, onto: &str, on_the_way: impl FnOnce(&mut Self)) {
         let from = self.wait(name).center();
         let to = self.wait(onto).center();
+        self.drag_between(from, to, on_the_way);
+    }
+    /// Clicks a place within something, such as a time in a day.
+    pub fn click_at(&mut self, at: Point<Pixels>) {
+        self.press(at, MouseButton::Left);
+    }
+    /// Drags from one place to another, where a place is not all of an element: from a time to a time.
+    pub fn drag_between(
+        &mut self,
+        from: Point<Pixels>,
+        to: Point<Pixels>,
+        on_the_way: impl FnOnce(&mut Self),
+    ) {
         self.move_to(from, None);
         self.send(PlatformInput::MouseDown(MouseDownEvent {
             position: from,
@@ -346,18 +344,6 @@ impl Tour {
     pub fn opened(&mut self) -> Vec<String> {
         OPENED.take()
     }
-    /// Drops files of the computer on something.
-    pub fn drop_files(&mut self, name: &str, paths: impl IntoIterator<Item = PathBuf>) {
-        let position = self.still(name);
-        let paths = ExternalPaths(paths.into_iter().collect());
-        self.send(PlatformInput::FileDrop(FileDropEvent::Entered {
-            position,
-            paths,
-        }));
-        self.send(PlatformInput::FileDrop(FileDropEvent::Pending { position }));
-        self.send(PlatformInput::FileDrop(FileDropEvent::Submit { position }));
-    }
-
     /// Types into whatever has the focus.
     pub fn write(&mut self, text: &str) {
         for letter in text.chars() {
