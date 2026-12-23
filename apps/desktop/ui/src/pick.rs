@@ -19,7 +19,8 @@ use gpui_component::{
 };
 use jiff::civil::Time;
 use ows_api::contacts::{
-    AddressbookSearch, AddressbookSearchInput, addressbook_search::Result as Found,
+    AddressbookResolve, AddressbookResolveInput, AddressbookSearch, AddressbookSearchInput,
+    addressbook_search::Result as Found,
 };
 use std::time::Duration;
 
@@ -208,6 +209,35 @@ impl People {
     pub fn set(&mut self, chosen: Vec<Someone>, cx: &mut Context<Self>) {
         self.chosen = chosen;
         cx.notify();
+    }
+    /// Chooses by id what something else keeps by id. The names follow, from the address book.
+    pub fn set_ids(&mut self, kind: &str, ids: Vec<String>, cx: &mut Context<Self>) {
+        let unnamed = ids.iter().map(|id| Someone {
+            kind: kind.into(),
+            id: id.clone(),
+            name: "\u{2026}".into(),
+            ..Default::default()
+        });
+        self.set(unnamed.collect(), cx);
+        if ids.is_empty() {
+            return;
+        }
+        let input = AddressbookResolveInput {
+            ids: Some(ids),
+            ..Default::default()
+        };
+        cx.read::<AddressbookResolve>("chosen", input, |this, answer, cx| {
+            for found in answer.map(|answer| answer.entries).unwrap_or_default() {
+                let known = this.chosen.iter_mut().find(|one| one.id == found.id);
+                if let Some(one) = known {
+                    one.name = found.name;
+                    one.email = found.email;
+                    one.picture = found.picture;
+                    one.title = found.title;
+                }
+            }
+            cx.notify();
+        });
     }
     pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.chosen.clear();
