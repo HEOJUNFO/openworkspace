@@ -182,9 +182,10 @@ impl Tour {
         self.cx.advance_clock(Duration::from_millis(40));
         self.cx.run_until_parked();
         Stands::begin_drawing();
-        self.cx
-            .update_window(self.window, |_, window, cx| window.draw(cx).clear(cx))
-            .expect("the window is open");
+        // What was clicked last may have closed the window: the tour turns to another one then.
+        let _ = self
+            .cx
+            .update_window(self.window, |_, window, cx| window.draw(cx).clear(cx));
         self.cx.run_until_parked();
     }
 
@@ -201,7 +202,9 @@ impl Tour {
     pub fn until<T>(&mut self, what: &str, mut done: impl FnMut(&mut App) -> Option<T>) -> T {
         let until = Instant::now() + PATIENCE;
         loop {
-            if let Some(answer) = self.update(|_, cx| done(cx)) {
+            let answer = self.cx.update(&mut done);
+            self.settle();
+            if let Some(answer) = answer {
                 return answer;
             }
             if Instant::now() > until {
