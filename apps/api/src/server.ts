@@ -1,4 +1,7 @@
 import { workspaceAccess, workspaceOrigin, workspacePage } from "@open-workspace/server-core/address";
+import { signalingProtocols } from "@open-workspace/core/call-signaling";
+import { DESKTOP_PROTOCOL, desktopRoutes, type DesktopInfo } from "@open-workspace/core/desktop";
+import { LIVE_PROTOCOL } from "@open-workspace/core/live";
 import { PROJECT_MATERIALS } from "@open-workspace/projects-server/material-repository";
 import { KNOWLEDGE_REPOSITORY } from "@open-workspace/knowledge-server/repository";
 import { MEET_REPOSITORY } from "@open-workspace/meet-server/repository";
@@ -1291,6 +1294,12 @@ export async function compose(config: Config, available: ServerModule[] = instal
   // The page asks this before it offers what needs the server.
   app.get(routes.status, { schema: { summary: "What the server can do right now", tags: ["server"] } }, async (_request, reply) =>
     reply.header("Cache-Control", "no-store").send(await status()));
+  // What is at this address, for a desktop client before it signs in (DT1): nothing here is about an organization.
+  app.get(desktopRoutes.info, { schema: { summary: "What a desktop client finds at this address", tags: ["server"] } }, async (_request, reply) =>
+    reply.header("Cache-Control", "no-store").send({
+      product: "open-workspace", version, desktop: DESKTOP_PROTOCOL, signIn: hasAccounts,
+      protocols: [LIVE_PROTOCOL, ...signalingProtocols.map((entry) => entry.protocol)],
+    } satisfies DesktopInfo));
   // Who the caller is, and how people sign in when they have to.
   app.get(routes.session, { schema: { summary: "Who is asking, their organizations and how people sign in", tags: ["server"] } }, async (request, reply) => {
     let session: Session;

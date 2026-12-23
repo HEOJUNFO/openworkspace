@@ -237,6 +237,15 @@ A native app opens documents on the page's mobile editors in a WebView (decision
 
 The capability is identity's in name and contract (`platform/core/src/embedding.ts`), and served by `apps/api/src/embedding.ts`, which already owns the session store, the embedded endpoints and the check that a kind of file has an editor (which needs the Office module, and a module may not reach another). The page's side, the WebView's entry and the messages over the app's bridge, is W10's embedded entry in `platform/client-core/src/embed/` ([guide](../../docs/guides/embedding.md#in-a-native-apps-webview)).
 
+## The desktop client's way in (DT1)
+
+The desktop client is the person at their own computer, so it holds a session of theirs and not an app's grant ([decision 0138](../../docs/decisions/0138-native-desktop-client.md)). `server/desktop.ts` makes that session from the page's; the protocol and its rules are in the [client's design](../../apps/desktop/DESIGN.md#handing-the-session-over), the contract in `platform/core/src/desktop.ts`.
+
+- A code is kept as its hash among the sign-in attempts (`method` `desktop`), which are handed out once. No table and no migration was needed. Its memo names the session it was made from, the person, the organization and, where the desktop asked, the challenge.
+- At the exchange the session it was made from is looked up again, with what it owes and whether it has ended. The new one copies its `created_at`, `expires_at` and `method`, so the lifetimes, the sign-in requirements and an administrator's sign-out hold as for the page.
+- `identity.desktopAccess` is asked when a code is made, when it is exchanged, when a session switches to the organization, and at each call whose `User-Agent` names the desktop. The header is its sender's text: the setting stops the client the workspace gives out and is no protection against a program that calls itself something else, which would need the person's session all the same.
+- The desktop's own session makes no more than its age allows either: a chain of hand-overs ends with the first sign-in.
+
 ## The first administrator from the set-up link (FR1)
 
 SET-002, SET-004, SET-010 and SET-051 of [the first run](../../docs/requirements-first-run.md); ACC-002 for the ways in. A deployment with accounts of its own and nobody named its administrator yet (no `pnpm admin:first`, no provider's administrator) is set up from a link the server prints when it listens:

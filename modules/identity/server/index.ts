@@ -101,6 +101,8 @@ import { browserSettings, browsersServer } from "./browsers.ts";
 import { SEEN_EVERY, sessionControl, sessionLifetimes, sessionSettings } from "./session-control.ts";
 import { sessionEvents } from "@open-workspace/core/session-control";
 import { serveSessionControlFixture } from "./session-control-fixture.ts";
+import { desktopEvents } from "@open-workspace/core/desktop";
+import { desktopSessions, desktopSettings } from "./desktop.ts";
 import { isSecurityKey, requirementSettings, signInRequirements, type OwedAnswer } from "./sign-in-requirements.ts";
 import { passwordPolicySettings } from "./password-policy.ts";
 import { createTransportPolicy, transportCapabilityList, transportSettings } from "./transport.ts";
@@ -173,9 +175,9 @@ export function accountModule(installation?: InstallationSessions): ServerModule
     manifest: {
       id: "identity", version: "0.1.0", platform: 1, essential: true, requires: [ACCOUNTS_REPOSITORY], optional: [{ ...HANDOVERS, lookup: "on-use" }, CHAT_PRIVATE_INBOX, { ...CHAT_FORWARD_DISPATCH, lookup: "on-use" }, { ...AI_FEEDBACK_PORT, lookup: "on-use" }, SETUP_PROBES, SERVER_SKILLS, CAPABILITIES, MEMBERSHIPS, ADMIN_PRIVILEGES, { ...SCIM_DIRECTORY, lookup: "on-use" }, POSTURE_SIGNALS, APPS_REPOSITORY, CONFIGURATION, EVENTS, AUDIT_LOG, SECRETS, OUTBOUND_MAIL, CHAT_PLATFORMS, CHAT_PLATFORM_REPOSITORY, CHAT_TARGET_REPOSITORY, PLATFORM_GRANT_REPOSITORY, LOCALIZATION, TIME, OUTSIDE_TRANSPORT, KEPT_CONNECTIONS, OUTSIDE_SOCKET, TASKS, REQUESTS, INSIDE_AGENT_FEED, MENTION_TASK_RECORD, { ...MENTIONABLE, lookup: "on-use" }, { ...AUTHORIZATION, lookup: "on-use" }, DELEGATION_POLICY],
       provides: [IDENTITY, SERVICE_ACCOUNTS, AGENT_ACCOUNTS, BROWSER_KEYS, CHAT_PRIVATE_SEND, CHAT_TARGETS, TASK_CREDENTIALS, TASK_BEARER, ACCOUNT_ADDRESSES, ACCOUNT_PROVISIONING, AGENT_DELEGATIONS, HOST_ACTS],
-      configuration: translateSettings([chatDeliveryRetention, platformLinkLifetime, platformTaskInputHours, ...grantSettings, ...trustSettings, ...appSettings, ...serviceAccountSettings, ...ownAccountSettings, ...profileSettings, ...signInServiceSettings, ...sessionSettings, ...requirementSettings, ...passwordPolicySettings, ...transportSettings, ...browserSettings, ...scimSettings], settingsTranslations),
+      configuration: translateSettings([chatDeliveryRetention, platformLinkLifetime, platformTaskInputHours, ...grantSettings, ...trustSettings, ...appSettings, ...serviceAccountSettings, ...ownAccountSettings, ...profileSettings, ...signInServiceSettings, ...sessionSettings, ...desktopSettings, ...requirementSettings, ...passwordPolicySettings, ...transportSettings, ...browserSettings, ...scimSettings], settingsTranslations),
       setup: [administratorStep],
-      events: [...Object.values(chatPlatformEvents), ...Object.values(chatTargetEvents), ...Object.values(platformLinkEvents), ...registeredPlatformScheduleEvents, grantNarrowed, grantCreated, grantRevoked, ...Object.values(trustEvents), organizationGrantRevoked, ...myAgentEvents, ...Object.values(serviceAccountEvents), ...Object.values(accountEvents), personalOnboardingChanged, ...Object.values(signInServiceEvents), ...Object.values(ssoProviderEvents), ...Object.values(scimEvents), ...Object.values(browserEvents), ...Object.values(sessionEvents), ...Object.values(delegationEvents)],
+      events: [...Object.values(chatPlatformEvents), ...Object.values(chatTargetEvents), ...Object.values(platformLinkEvents), ...registeredPlatformScheduleEvents, grantNarrowed, grantCreated, grantRevoked, ...Object.values(trustEvents), organizationGrantRevoked, ...myAgentEvents, ...Object.values(serviceAccountEvents), ...Object.values(accountEvents), personalOnboardingChanged, ...Object.values(signInServiceEvents), ...Object.values(ssoProviderEvents), ...Object.values(scimEvents), ...Object.values(browserEvents), ...Object.values(sessionEvents), ...Object.values(desktopEvents), ...Object.values(delegationEvents)],
       privileges: [
         {
           id: "identity.apps.manage",
@@ -742,6 +744,8 @@ export function accounts(config: Config, repository: AccountsRepository, members
       if (over === true) await repository.removeSession(sessionId(token));
       holder = undefined;
     }
+    // An organization that turned the desktop client off has nobody on it (DT1); the session itself stands elsewhere.
+    if (holder && await desktop.shut(request, active && chosen(active, holder.workspace)?.id)) holder = undefined;
     // When it was last used, for the administrator who decides which session to end; written a few times an hour at most.
     if (holder && token && now - (holder.seenAt ?? 0) > SEEN_EVERY) await repository.touchSession(sessionId(token), now).catch(() => undefined);
     if (installation && holder && !(await memberships.of(holder.user.id)).length) {
@@ -771,6 +775,13 @@ export function accounts(config: Config, repository: AccountsRepository, members
     const holder = await holderOf(request);
     return holder && await selfKept?.setupSession(holder) ? undefined : holder;
   }
+  /** The desktop client's way in, with a session made from the page's (DT1, desktop.ts). */
+  const desktop = desktopSessions({
+    repository, memberships, configuration: extra.configuration, events: extra.events, audit: extra.audit,
+    cookieName: sessionCookie, secure, sessionId, holderOf: personOf, pageOrigin: access.origin, inside, requireEncrypted,
+    owes: async (holder, organization) => Boolean(await owedBy(holder, Date.now(), organization)), outlived,
+    trustedProxies: config.trustedProxies ?? [],
+  });
   const apps = extra.apps && appsServer({
     page, pageOrigin: access.origin, catalog: extra.catalog, repository: extra.apps, accounts: repository, memberships, configuration: extra.configuration, events: extra.events, audit: extra.audit, holderOf: personOf,
     // What the session owes the organization an app would be approved for, which need not be the one it works in.
@@ -986,6 +997,7 @@ export function accounts(config: Config, repository: AccountsRepository, members
         if (out !== undefined && (holder.signedInAt ?? 0) <= out) {
           return reply.code(403).send({ message: `An administrator of ${workspace.name} signed you out of it. Sign in again to work there.` });
         }
+        if (await desktop.shut(request.raw, workspace.id)) return reply.code(403).send({ message: `${workspace.name} does not allow the desktop client.` });
         try {
           await requireEncrypted(workspace.id, request.raw);
         } catch (error) {
@@ -1082,6 +1094,7 @@ export function accounts(config: Config, repository: AccountsRepository, members
         });
       }
 
+      desktop.serve(app);
       apps?.serve(app);
       selfKept?.serve(app);
       browserSide?.serve(app);

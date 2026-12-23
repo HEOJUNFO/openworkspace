@@ -65,6 +65,12 @@ The page is Admin › Security › Session control. Both settings hold from each
 - `setting:identity.appSessionScope`: which apps that length holds for. `administration`, unless changed: only apps a person let administer, which is what you are if you can change this; an assistant or the command line that does not administer follows `setting:identity.sessionMaxHours`. `all`: every connected app. Either bounds the token you are calling with: a shorter value may end this conversation's own access until the administrator signs you in again. A terminal its person trusts is held to the same length.
 - `setting:identity.appSessionTrustedExempt`: on lets the apps the organization marked Trusted in App access control go on until their grant ends. Off unless changed.
 
+### The desktop client
+
+A person who is signed in on the page connects their computer there, and the client then has a session of their own: it lasts as long as the sign-in it was made from, and `capability:identity.session.list` shows it as "Open Workspace" with the computer's system.
+
+- `setting:identity.desktopAccess`: on unless changed. Off, no computer can be connected, and connected ones are refused from their next call; the page is not affected. It holds for the client the workspace gives out: it is no way of locking out a device, which is what ending the person's sessions is for. Say that connected people stop working in the client, and ask first.
+
 ### Requiring a second step or a security key
 
 The page is Admin › Security › Authentication. Each holds from each member's next call: a member who signs in with a workspace password and has not set up what is required reaches nothing but the step that sets it up. Members who sign in through the company's sign-in service are not affected. Say who will be asked, and ask first.
