@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { Button } from "../ui/Button";
 import { Checkbox } from "../ui/Checkbox";
+import { SelectControl } from "../ui/Select";
 import { Dialog } from "../ui/Dialog";
 import { IconButton } from "../ui/IconButton";
 import { Building, ChevronDown, ChevronRight, Search, X } from "../ui/icons";
@@ -12,13 +13,16 @@ export interface DepartmentChoice {
   id: string;
   name: string;
   parentId?: string | null;
+  code?: string;
   displayPath?: string;
   heads?: { memberId: string; name?: string; picture?: string; email?: string }[];
 }
 
 interface Props {
+  id?: string;
+  required?: boolean;
   label: string;
-  items: DepartmentChoice[];
+  items: readonly DepartmentChoice[];
   ids: string[];
   multiple?: boolean;
   disabled?: boolean;
@@ -30,8 +34,21 @@ interface Props {
 const path = (item: DepartmentChoice) => item.displayPath?.replace(/^\//, "") || item.name;
 const pageSize = 50;
 
+/** Keep short lists inline. A large directory gets the same searchable tree as department assignments. */
+export function DepartmentSelect({ id, className, value, onChange, ...props }: Omit<Props, "ids" | "onChange" | "multiple" | "minimumHeads"> & {
+  className?: string; value: string; onChange: (id: string) => void;
+}) {
+  const { items, disabled, required, label, empty } = props;
+  if (items.length <= pageSize) return <SelectControl id={id} className={className} disabled={disabled} required={required}
+    aria-label={label} value={value} onChange={event => onChange(event.target.value)}>
+    {empty !== undefined && <option value="">{empty}</option>}
+    {items.map(item => <option key={item.id} value={item.id}>{item.displayPath ?? item.name}</option>)}
+  </SelectControl>;
+  return <DepartmentPicker {...props} id={id} ids={value ? [value] : []} onChange={ids => onChange(ids[0] ?? "")}/>;
+}
+
 /** The host supplies only authorized choices. A parent is always an exact selection. */
-export function DepartmentPicker({ items, label, ids, onChange, disabled, empty, multiple, minimumHeads = 0 }: Props) {
+export function DepartmentPicker({ id, required, items, label, ids, onChange, disabled, empty, multiple, minimumHeads = 0 }: Props) {
   const t = useT();
   const radio = useId();
   const [open, setOpen] = useState(false);
@@ -83,7 +100,7 @@ export function DepartmentPicker({ items, label, ids, onChange, disabled, empty,
   if (open && flat) {
     for (const item of items) {
       if (sibling !== undefined && item.parentId !== peer?.parentId) continue;
-      if (term && ![item.name, path(item), ...(item.heads ?? []).map(h => h.name ?? "")].some(s => s.toLocaleLowerCase().includes(term))) continue;
+      if (term && ![item.name, item.code ?? "", path(item), ...(item.heads ?? []).map(h => h.name ?? "")].some(s => s.toLocaleLowerCase().includes(term))) continue;
       visible.push({ item, depth: 0 });
       if (visible.length > limit) break;
     }
@@ -99,13 +116,13 @@ export function DepartmentPicker({ items, label, ids, onChange, disabled, empty,
     return item ? path(item) : t("workspace.departments.unavailable");
   }
   return <>
-    <button type="button" className="ow-dept-trigger" aria-label={label} aria-haspopup="dialog" disabled={disabled} onClick={begin}>
+    <button id={id} type="button" className="ow-dept-trigger" aria-label={label} aria-haspopup="dialog" disabled={disabled} onClick={begin}>
       <Building size={20}/><span>{ids.length ? ids.map(title).join(t("workspace.departments.separator")) : empty ?? t("workspace.departments.select")}</span><ChevronRight size={20}/>
     </button>
     <Dialog className="ow-dept-dialog" title={label} open={open} onOpenChange={setOpen} closeLabel={t("workspace.close")} initialFocus={input}
       actions={<>
         <Button variant="text" onClick={() => setOpen(false)}>{t("workspace.cancel")}</Button>
-        <Button variant="filled" disabled={!!invalid || !!insufficient} onClick={() => { onChange(selected); setOpen(false); }}>{t("workspace.share.done")}</Button>
+        <Button variant="filled" disabled={!!invalid || !!insufficient || (required && !selected.length)} onClick={() => { onChange(selected); setOpen(false); }}>{t("workspace.share.done")}</Button>
       </>}>
       <label className="ow-dept-search"><Search size={20}/><input type="search" ref={input} placeholder={t("workspace.departments.search")}
         aria-label={t("workspace.departments.search")} value={query} onChange={event => { search(event.target.value); setLimit(pageSize); }}/></label>
@@ -139,7 +156,7 @@ export function DepartmentPicker({ items, label, ids, onChange, disabled, empty,
               }}/> : !flat && <span className="ow-dept-indent"/>}
             <label>{multiple ? <Checkbox checked={checked} disabled={disabled} onChange={() => toggle(item.id)}/>
               : <input type="radio" name={radio} disabled={disabled} checked={checked} onChange={() => select([item.id])}/>}
-              <span>{item.name}{flat && path(item) !== item.name && <small>{path(item)}</small>}</span>
+              <span>{item.name}{flat && item.code && <small>{item.code}</small>}{flat && path(item) !== item.name && <small>{path(item)}</small>}</span>
             </label>
             {minimumHeads > 0 && <div className="ow-dept-heads">{item.heads?.length ? item.heads.map(h =>
               <PersonChip key={h.memberId} id={h.memberId} name={h.name} picture={h.picture} size={20}/>) : t("workspace.departments.noHead")}</div>}

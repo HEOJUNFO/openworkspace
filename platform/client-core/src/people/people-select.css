@@ -1,0 +1,5 @@
+.pp-field.pp-select { display: flex; align-items: center; width: 100%; min-width: 0; }
+.pp-field.pp-select > svg { position: absolute; inset-inline-start: 12px; color: var(--ow-color-on-surface-variant); pointer-events: none; }
+.pp-field.pp-select > input { min-width: 0; padding-inline-start: 38px; text-overflow: ellipsis; }
+.pp-field.pp-select > input:has(+ button) { padding-inline-end: 42px; }
+.pp-field.pp-select > button { position: absolute; inset-inline-end: 2px; }

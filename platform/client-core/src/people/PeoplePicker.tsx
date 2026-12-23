@@ -5,6 +5,9 @@ import {
 import { SEARCH_LIMIT, type DirectoryEntry, type DirectoryKind } from "@open-workspace/core/people";
 import { Avatar } from "./DirectoryAvatar";
 import { PeoplePopup } from "./PeoplePopup";
+import { SelectControl } from "../ui/Select";
+import { IconButton } from "../ui/IconButton";
+import { Search, X } from "../ui/icons";
 import { LoadingBar } from "../ui/LoadingBar";
 import { useT } from "../i18n";
 import { inspectPerson, PersonName } from "./PersonCard";
@@ -13,6 +16,7 @@ import { composing } from "../text";
 import { directoryEntries, membersForContacts, recentPeople, rememberPick, searchAddressBook, searchPeople } from "./directory";
 import { editDraft, insideMention, mentionQueryAt, pickMention, type MentionDraft } from "./mentions";
 import { loadSkinPart } from "../interface";
+import "./people-select.css";
 
 void loadSkinPart("people");
 
@@ -50,6 +54,7 @@ export interface PeopleQuery {
 }
 
 const WAIT = 120;
+const pageSize = 20;
 
 /** Resolve the people and groups already on a resource without listing the directory. */
 export function useDirectoryEntries(ids: string[]) {
@@ -82,7 +87,7 @@ export function usePeopleSearch(query: string | undefined, { kinds, sources, inc
     const { signal } = controller;
     const timer = setTimeout(async () => {
       const skip = new Set(exclude ?? []);
-      const limit = Math.min(SEARCH_LIMIT, 20 + skip.size);
+      const limit = Math.min(SEARCH_LIMIT, pageSize + skip.size);
       const request = { query, recent: recentPeople(), limit, ...(among?.length ? { among: among.slice(0, 500) } : {}) };
       try {
         let found;
@@ -110,7 +115,7 @@ export function usePeopleSearch(query: string | undefined, { kinds, sources, inc
           if (entry.source === "other" && entry.email && directoryEmails.has(entry.email.trim().toLowerCase())) return false;
           return true;
         });
-        const results = available.slice(0, 20);
+        const results = available.slice(0, pageSize);
         const members = resolveContacts ? await membersForContacts(results, signal) : empty.members;
         if (!signal.aborted) setAnswer({ key, results: ordered(results), more: found.more || available.length > results.length, failed: false, members });
       } catch {
@@ -157,7 +162,7 @@ export { PeoplePopup };
 function useDetail() {
   const t = useT();
   return (entry: PickerEntry) => {
-    if (entry.detail) return entry.detail;
+    if (entry.detail !== undefined) return entry.detail;
     if (entry.kind === "agent") return t("workspace.people.agentOf", { name: entry.ofName ?? "" });
     if (entry.kind === "group") return [entry.email, t("workspace.people.members", { count: entry.memberCount ?? 0 })].filter(Boolean).join(" · ");
     if (entry.kind === "label") return t("workspace.people.labelContacts", { count: entry.memberCount ?? 0 });
@@ -239,14 +244,68 @@ function listKeys(event: KeyboardEvent, results: PickerEntry[], active: number, 
 /** The results in the order the list shows them: people, then groups, then labels, then agents. */
 const ordered = (results: PickerEntry[]) => SECTIONS.flatMap(({ kind }) => results.filter((entry) => entry.kind === kind));
 
+interface PersonChoice {
+  userId: string; name: string; email?: string; picture?: string; reading?: string; employeeId?: string;
+}
+interface GroupChoice { id: string; name: string; email?: string }
+
+interface RestrictedSelection {
+  entries: PickerEntry[];
+  selected?: PickerEntry;
+  required?: boolean;
+  empty?: string;
+  clear: () => void;
+}
+
+function choiceLabel(item: { name: string; email?: string }) {
+  return item.email ? `${item.name} (${item.email})` : item.name;
+}
+
+/** Only the supplied candidates are eligible. Directory search, recents and contacts could offer other people. */
+export function PeopleSelect({ members, groups, value, onChange, empty, label, id, className, disabled, required }: {
+  label: string; value: string; onChange: (id: string) => void; empty?: string;
+  id?: string; className?: string; disabled?: boolean; required?: boolean;
+} & ({ members: readonly PersonChoice[]; groups?: never } | { groups: readonly GroupChoice[]; members?: never })) {
+  const t = useT();
+  const entries = useMemo<PickerEntry[]>(() => members
+    ? members.map(person => ({ kind: "person", id: person.userId, name: person.name, email: person.email,
+        picture: person.picture, reading: person.reading, detail: [person.email, person.employeeId].filter(Boolean).join(" · ") || undefined }))
+    : groups.map(group => ({ kind: "group", id: group.id, name: group.name, email: group.email, detail: group.email ?? "" })), [members, groups]);
+  if (entries.length <= pageSize) return <SelectControl className={className} id={id} aria-label={label}
+    disabled={disabled} required={required} value={value} onChange={event => onChange(event.target.value)}>
+    {empty !== undefined && <option value="">{empty}</option>}
+    {entries.map(item => <option key={item.id} value={item.id}>{choiceLabel(item)}</option>)}
+  </SelectControl>;
+  const selected = entries.find(entry => entry.id === value);
+  return <PeoplePicker label={label} inputId={id} floating disabled={disabled}
+    placeholder={t(members ? "workspace.people.findMember" : "workspace.people.findGroup")}
+    selection={{ entries, selected, required, empty, clear: () => onChange("") }}
+    onPick={entry => onChange(entry.id)}/>;
+}
+
+function matchingChoices(entries: PickerEntry[], text: string) {
+  const words = text.trim().toLocaleLowerCase().split(/\s+/);
+  const results: PickerEntry[] = [];
+  for (const entry of entries) {
+    const fields = [entry.name, entry.email, entry.reading, entry.detail].join(" ").toLocaleLowerCase();
+    if (!words.every(word => fields.includes(word))) continue;
+    if (results.length === pageSize) return { results, more: true };
+    results.push(entry);
+  }
+  return { results, more: false };
+}
+
 /**
  * A field that picks people where there is no text to mention them in. Typing narrows the list from the first
  * character; an empty field shows the place and recent people on focus.
  */
-export function PeoplePicker({ label, placeholder, onPick, kinds, sources, includeContacts, includeLabels, among, exclude, disabled, showSourceBadge, inputId, value, onValueChange, searchOnFocus = true, additional = [], floating }: PeopleQuery & {
+export function PeoplePicker({ label, placeholder, onPick, kinds, sources, includeContacts, includeLabels, among, exclude, disabled, showSourceBadge, inputId, value, onValueChange, searchOnFocus = true, additional = [], floating, selection, selectOnTab = !selection }: PeopleQuery & {
   label: string; placeholder?: string; onPick: (entry: PickerEntry) => void; disabled?: boolean; showSourceBadge?: boolean;
   /** Keep results above clipping or scrolling containers, aligned with the field. */
   floating?: boolean;
+  selection?: RestrictedSelection;
+  /** Single-value filters require an explicit choice before moving to another field. */
+  selectOnTab?: boolean;
   searchOnFocus?: boolean; additional?: PickerEntry[];
   inputId?: string; value?: string; onValueChange?: (next: string) => void;
 }) {
@@ -262,11 +321,24 @@ export function PeoplePicker({ label, placeholder, onPick, kinds, sources, inclu
   const [active, setActive] = useState(0);
   const unified = Boolean(sources?.length || includeContacts || includeLabels || kinds?.includes("label"));
   const visible = open && (searchOnFocus || Boolean(text.trim()));
-  const found = usePeopleSearch(visible ? text.trim() : undefined, { kinds, sources, includeContacts, includeLabels, among, exclude });
-  const results = ordered([...found.results, ...additional]);
+  const t = useT();
+  const selected = selection?.selected;
+  const display = !open && selected ? choiceLabel(selected) : text;
+  const found = usePeopleSearch(visible && !selection ? text.trim() : undefined, { kinds, sources, includeContacts, includeLabels, among, exclude });
+  const local = useMemo(() => selection && visible ? matchingChoices(selection.entries, text) : undefined, [selection?.entries, visible, text]);
+  const results = local?.results ?? ordered([...found.results, ...additional]);
   const [pending, setPending] = useState<string>();
   useEffect(() => setActive(0), [found.results]);
-  const pick = (entry: PickerEntry) => { rememberPick(entry); if (value === undefined) setInternalText(""); onPick(entry); setOpen(false); };
+  const close = () => {
+    if (selection) setInternalText("");
+    setOpen(false);
+  };
+  const pick = (entry: PickerEntry) => {
+    if (!selection) rememberPick(entry);
+    if (value === undefined) setInternalText("");
+    onPick(entry);
+    setOpen(false);
+  };
   // Enter can precede the reply. Never infer a selection among namesakes.
   useEffect(() => {
     if (pending === undefined || found.loading) return;
@@ -275,25 +347,31 @@ export function PeoplePicker({ label, placeholder, onPick, kinds, sources, inclu
     const needle = pending.trim().toLowerCase();
     if ([results[0].name, results[0].email].some(value => value?.toLowerCase() === needle)) pick(results[0]);
   }, [pending, visible, text, found.loading]);
-  const list = visible && <PeopleList id={`${id}-list`} label={label} results={results} active={active} loading={found.loading} failed={found.failed} more={found.more}
+  const list = visible && <PeopleList id={`${id}-list`} label={label} results={results} active={active} loading={found.loading} failed={found.failed} more={local?.more ?? found.more}
     showSourceBadge={showSourceBadge ?? unified} onPick={pick} onActive={setActive}/>;
-  return <div className="pp-field" onBlur={event => {
+  return <div className={selection ? "pp-field pp-select" : "pp-field"} onBlur={event => {
     if (event.currentTarget.contains(event.relatedTarget)) return;
     setPending(undefined);
-    setOpen(false);
+    close();
   }}>
-    <input ref={anchor} id={inputId} type="text" role="combobox" aria-label={label} placeholder={placeholder} value={text} disabled={disabled} autoComplete="off"
+    {selection && <Search size={18} aria-hidden/>}
+    <input ref={anchor} id={inputId} type="text" role="combobox" aria-label={label} placeholder={!open && selection?.empty ? selection.empty : placeholder} value={display} disabled={disabled} autoComplete="off" required={selection?.required}
       aria-expanded={visible} aria-controls={visible ? `${id}-list` : undefined} aria-autocomplete="list" aria-activedescendant={visible && results[active] ? `${id}-list-${active}` : undefined}
-      onChange={(event) => { setPending(undefined); setText(event.target.value); setOpen(true); }}
-      onFocus={() => setOpen(true)}
+      onChange={(event) => { setPending(undefined); setText(event.target.value); setActive(0); setOpen(true); }}
+      onFocus={event => { if (!selection) setOpen(true); else event.target.select(); }}
+      onClick={() => { if (selection && !open) { setActive(0); setOpen(true); } }}
       onKeyDown={event => {
         if (composing(event)) return;
-        if (!open && event.key === "ArrowDown") { setOpen(true); return; }
+        if (!open && event.key === "ArrowDown") { event.preventDefault(); setActive(0); setOpen(true); return; }
         if (!visible || inspectPerson(event)) return;
+        if (!selectOnTab && event.key === "Tab") { close(); return; }
+        if (selection && event.key === "Enter") event.preventDefault();
         if (event.key === "Enter" && found.loading) { event.preventDefault(); setPending(text); return; }
         if (event.key === "Escape") event.stopPropagation();
-        listKeys(event, results, active, setActive, pick, () => setOpen(false));
+        listKeys(event, results, active, setActive, pick, close);
       }}/>
+    {selected && !selection.required && !open && <IconButton icon={X} size="sm" disabled={disabled}
+      label={t("workspace.recipients.remove", { name: selected.name })} onClick={() => { selection.clear(); anchor.current?.focus(); }}/>}
     {list && (floating ? <PeoplePopup anchor={anchor}>{list}</PeoplePopup> : <div className="pp-popup">{list}</div>)}
   </div>;
 }

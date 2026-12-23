@@ -6,7 +6,9 @@ button.ow-dept-trigger[aria-haspopup="dialog"] {
 .ow-dept-trigger span { flex: 1; overflow-wrap: anywhere; }
 .ow-dept-trigger svg { flex: none; color: var(--ow-color-primary); }
 .ow-dept-trigger:disabled { cursor: default; opacity: .7; }
-.ow-ui-dialog.ow-dept-dialog { box-sizing: border-box; width: min(608px, calc(100vw - 32px)); max-height: min(724px, calc(100dvh - 48px)); overflow: hidden; }
+/* Department assignment can open from a shell dialog (layer 101 in both packs). */
+.ow-ui-dialog-backdrop:has(~ .ow-dept-dialog) { z-index: 102; }
+.ow-ui-dialog.ow-dept-dialog { z-index: 103; box-sizing: border-box; width: min(608px, calc(100vw - 32px)); max-height: min(724px, calc(100dvh - 48px)); overflow: hidden; }
 .ow-dept-dialog .ow-ui-dialog-body { display: flex; flex-direction: column; gap: 10px; font-size: var(--ow-font-size-14); }
 .ow-dept-search { display: flex; gap: 10px; align-items: center; border: 1px solid var(--ow-color-outline); border-radius: var(--ow-radius-pill); padding-inline: 16px; }
 .ow-dept-search:focus-within { outline: 2px solid var(--ow-color-primary); outline-offset: -1px; }

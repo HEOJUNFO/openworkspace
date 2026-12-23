@@ -6,6 +6,8 @@ import type { FeatureSuiteId } from "@open-workspace/core/feature-suites";
 import { platformSteps, type SetupStepView } from "@open-workspace/core/setup";
 import { callCapability } from "./capabilities";
 
+export { useAdminList } from "./admin-list";
+
 /*
  * What modules add to the Admin console (ADM-02). The console is laid out as Google's: Home, then Directory, Devices,
  * Apps, Security, Reporting, Billing and Account, each a group of pages, with Connections after Apps for what the

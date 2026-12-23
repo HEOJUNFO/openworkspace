@@ -1,3 +1,4 @@
+import { PeopleSelect } from "../people/PeoplePicker";
 import { SelectControl } from "../ui/Select";
 import { displayDate } from "../model";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -294,19 +295,9 @@ export default function ImportWizard({ mode, members, defaultTargetUserId, onCom
         {mode === "admin" && members && (
           <label className="ow-iw-field" htmlFor={memberSelectId}>
             <span>{t("workspace.import.targetMember")}</span>
-            <SelectControl
-              id={memberSelectId}
-              value={targetUserId}
-              disabled={busy}
-              onChange={(event) => setTargetUserId(event.target.value)}
-            >
-              <option value="">{t("workspace.import.targetSelf")}</option>
-              {members.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.email ? `${member.name} (${member.email})` : member.name}
-                </option>
-              ))}
-            </SelectControl>
+            <PeopleSelect id={memberSelectId} label={t("workspace.import.targetMember")} value={targetUserId}
+              members={members.map(member => ({ ...member, userId: member.id }))} empty={t("workspace.import.targetSelf")}
+              disabled={busy} onChange={setTargetUserId}/>
           </label>
         )}
 
