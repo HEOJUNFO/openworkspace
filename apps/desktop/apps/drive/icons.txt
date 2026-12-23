@@ -1,0 +1,22 @@
+# Material Symbols (Outlined, weight 400) of Drive.
+article
+ballot
+cloud
+database
+delete_forever
+draw
+keyboard_arrow_up
+folder-fill
+folder_shared
+folder_zip
+grid_view
+movie
+music_note
+pause
+picture_as_pdf
+slideshow
+star-fill
+table
+view_list
+hard_drive
+hard_drive-fill
