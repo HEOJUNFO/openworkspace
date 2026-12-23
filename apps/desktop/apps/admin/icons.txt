@@ -1,0 +1,4 @@
+# The icons only Admin draws.
+shield
+monitoring
+database

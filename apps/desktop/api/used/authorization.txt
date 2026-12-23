@@ -1,0 +1,11 @@
+authorization.grant.list
+authorization.protection.list
+authorization.protection.set
+authorization.protection.remove
+authorization.review.byPerson
+authorization.review.resource
+authorization.review.bySubject
+authorization.review.export
+authorization.resourceroles.list
+authorization.project.policy.get
+authorization.project.policy.set

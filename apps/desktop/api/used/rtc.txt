@@ -1,1 +1,6 @@
+rtc.deployment.check
+rtc.network.check
+rtc.relay.get
+rtc.relay.update
 rtc.service.get
+rtc.turn.test

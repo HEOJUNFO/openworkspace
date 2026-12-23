@@ -1,4 +1,5 @@
 notifications.attention.act
+notifications.attention.capalerts
 notifications.attention.collapse
 notifications.attention.create
 notifications.attention.digest
@@ -6,6 +7,7 @@ notifications.attention.dismiss
 notifications.attention.get
 notifications.attention.kinds
 notifications.attention.list
+notifications.attention.metrics
 notifications.attention.mutekind
 notifications.attention.nextcard
 notifications.attention.open
@@ -15,7 +17,12 @@ notifications.attention.present
 notifications.attention.restore
 notifications.attention.snooze
 notifications.device.list
+notifications.device.register
 notifications.device.revoke
+notifications.device.unregister
+notifications.gateway.check
+notifications.notice.list
+notifications.notice.send
 notifications.notification.count
 notifications.notification.list
 notifications.notification.read
@@ -23,6 +30,7 @@ notifications.notification.remove
 notifications.notification.test
 notifications.preference.get
 notifications.preference.update
+notifications.status.get
 notifications.subscription.get
 notifications.subscription.list
 notifications.subscription.set

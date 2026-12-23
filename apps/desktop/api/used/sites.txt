@@ -3,8 +3,14 @@ sites.access.grant
 sites.access.revoke
 sites.analytics.get
 sites.draft.versions
+sites.home.audience.set
 sites.home.check
+sites.home.designate
 sites.home.get
+sites.home.navigation.set
+sites.home.publishers.set
+sites.home.settings.get
+sites.home.update
 sites.preview.create
 sites.project.create
 sites.project.get

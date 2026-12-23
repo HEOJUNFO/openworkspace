@@ -1,5 +1,12 @@
 mail.access.policy.get
 mail.account.remove
+mail.admin.account.end
+mail.admin.binding.set
+mail.admin.connection.test
+mail.admin.delivery.search
+mail.admin.mailbox.create
+mail.admin.mailbox.retain
+mail.admin.overview.get
 mail.ai.ask
 mail.ai.crm.context
 mail.ai.draft

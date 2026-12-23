@@ -1,0 +1,15 @@
+region.region.list
+region.assignment.get
+region.residency.check
+region.compliance.report
+region.department.list
+region.department.set
+region.department.clear
+region.region.register
+region.region.remove
+region.migration.plan
+region.migration.get
+region.migration.list
+region.migration.execute
+region.migration.cancel
+region.operations.get

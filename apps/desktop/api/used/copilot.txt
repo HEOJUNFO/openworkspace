@@ -5,6 +5,7 @@ copilot.agent.highlight.create
 copilot.agent.highlight.hide
 copilot.agent.highlight.reply
 copilot.agent.highlights.configure
+copilot.agent.list
 copilot.agent.resume
 copilot.agent.status
 copilot.agent.stop
@@ -71,6 +72,7 @@ copilot.skill.draft
 copilot.skill.get
 copilot.skill.list
 copilot.skill.publish
+copilot.skill.roles
 copilot.skill.share
 copilot.skill.template.list
 copilot.skill.turnoff

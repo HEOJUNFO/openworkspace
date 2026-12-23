@@ -22,11 +22,15 @@ approvals.request.summarize
 approvals.request.withdraw
 approvals.template.archive
 approvals.template.create
+approvals.template.describe
+approvals.template.draft.save
 approvals.template.generate
 approvals.template.get
 approvals.template.list
+approvals.template.plan
 approvals.template.publish
 approvals.template.review
 approvals.template.simulate
 approvals.template.starters
 approvals.template.update
+approvals.template.validate
