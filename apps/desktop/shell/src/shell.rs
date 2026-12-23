@@ -249,7 +249,12 @@ impl Shell {
             .position(|entry| entry.routes.contains(&first.as_str()));
         match entry {
             Some(entry) => self.open(At::App(entry), Some(route), window, cx),
-            None => open_in_browser(&route, cx),
+            None => {
+                // The list of notices would otherwise stay over the window that the person leaves for the browser.
+                self.notices_open = false;
+                open_in_browser(&route, cx);
+                cx.notify();
+            }
         }
     }
 
