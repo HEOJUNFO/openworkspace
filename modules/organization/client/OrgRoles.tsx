@@ -1,3 +1,5 @@
+import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { displayMoney } from "@open-workspace/client-core/localization";
 import { useEffect, useMemo, useState } from "react";
@@ -215,10 +217,8 @@ export default function OrgRoles({ roleAssignments }: AdminPageProps) {
           </label>
           <label className="og-field">
             {t("organization.orgRoles.department")}
-            <SelectControl value={resolveDeptId} onChange={(e) => setResolveDeptId(e.target.value)}>
-              <option value="">{t("organization.orgRoles.rootDefault")}</option>
-              {activeDepartments.map((d) => <option key={d.id} value={d.id}>{d.displayPath ?? d.name}</option>)}
-            </SelectControl>
+            <DepartmentSelect label={t("organization.orgRoles.department")} value={resolveDeptId}
+              items={activeDepartments} empty={t("organization.orgRoles.rootDefault")} onChange={setResolveDeptId}/>
           </label>
         </div>
         <div className="og-csv-actions">
@@ -445,17 +445,13 @@ function AssignHolderDialog({ roles, members, departments, onClose, onSaved }: {
     </label>
     <label className="og-field">
       {t("organization.orgRoles.holderPerson")}
-      <SelectControl value={userId} onChange={(e) => setUserId(e.target.value)} required>
-        <option value="">{t("organization.adminscopes.choosePrincipal")}</option>
-        {members.map((m) => <option key={m.userId} value={m.userId}>{m.email ? `${m.name} (${m.email})` : m.name}</option>)}
-      </SelectControl>
+      <PeopleSelect label={t("organization.orgRoles.holderPerson")} value={userId} required
+        members={members} empty={t("organization.accessReview.choosePerson")} onChange={setUserId}/>
     </label>
     <label className="og-field">
       {t("organization.orgRoles.department")}
-      <SelectControl value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-        <option value="">{t("organization.orgRoles.rootDefault")}</option>
-        {departments.map((d) => <option key={d.id} value={d.id}>{d.displayPath ?? d.name}</option>)}
-      </SelectControl>
+      <DepartmentSelect label={t("organization.orgRoles.department")} value={departmentId}
+        items={departments} empty={t("organization.orgRoles.rootDefault")} onChange={setDepartmentId}/>
     </label>
     {departmentId && <label className="og-field">
       {t("organization.orgRoles.inheritanceScope")}

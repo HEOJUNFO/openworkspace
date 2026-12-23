@@ -1,3 +1,5 @@
+import { DepartmentPicker } from "@open-workspace/client-core/people/DepartmentPicker";
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { useState } from "react";
 import type { AdminPageProps } from "@open-workspace/client-core/admin";
 import { useT } from "@open-workspace/client-core/i18n";
@@ -134,8 +136,10 @@ function AudienceDialog({
     <label className="og-check"><input type="checkbox" role="switch" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)}/>{t("organization.audiences.recommendPreset")}</label>
     {groups.length > 0 && <fieldset className="og-dept-fieldset">
       <legend>{t("organization.audiences.selectGroups")}</legend>
+      {groups.length > 20 && <PeopleSelect groups={groups.filter(group => !selectedGroups.includes(group.id))} value=""
+        label={t("organization.audiences.selectGroups")} empty={t("organization.groups.app.searchPlaceholder")} onChange={id => { if (id) toggleGroup(id); }}/>}
       <div className="og-dept-checklist">
-        {groups.map((g) => <label key={g.id} className="og-check">
+        {groups.filter(group => groups.length <= 20 || selectedGroups.includes(group.id)).map((g) => <label key={g.id} className="og-check">
           <input type="checkbox" checked={selectedGroups.includes(g.id)} onChange={() => toggleGroup(g.id)}/>
           <span>{g.name}{g.email ? ` (${g.email})` : ""}</span>
         </label>)}
@@ -143,8 +147,10 @@ function AudienceDialog({
     </fieldset>}
     {departments.length > 0 && <fieldset className="og-dept-fieldset">
       <legend>{t("organization.audiences.selectDepartments")}</legend>
+      {departments.length > 50 && <DepartmentPicker multiple label={t("organization.audiences.selectDepartments")}
+        items={departments} ids={selectedDepartments} onChange={setSelectedDepartments}/>}
       <div className="og-dept-checklist">
-        {departments.map((d) => <div key={d.id}><label className="og-check">
+        {departments.filter(item => departments.length <= 50 || selectedDepartments.includes(item.id)).map((d) => <div key={d.id}><label className="og-check">
           <input type="checkbox" checked={selectedDepartments.includes(d.id)} onChange={() => toggleDept(d.id)}/>
           <span>{d.displayPath ?? d.name}</span>
         </label>

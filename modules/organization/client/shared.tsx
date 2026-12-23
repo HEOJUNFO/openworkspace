@@ -5,6 +5,7 @@ import { useSession } from "@open-workspace/client-core/account";
 import { holdsPrivilege, isSuperAdministrator, useAdminGrants } from "@open-workspace/client-core/admin";
 import { CapabilityRefusal, callCapability as capability } from "@open-workspace/client-core/capabilities";
 import { translateText, useLocale, useT } from "@open-workspace/client-core/i18n";
+import { Checkbox } from "@open-workspace/client-core/ui/Checkbox";
 import { Button } from "@open-workspace/client-core/ui/Button";
 import { errorText, Modal } from "@open-workspace/client-core/shell";
 import { isPrebuiltAdminRoleId, type AdminPrivilegeDefinition } from "@open-workspace/core/admin-roles";
@@ -38,34 +39,49 @@ export function HeadsDialog({ title, lead, headIds, members, onClose, save }: {
   const toggle = (userId: string) => {
     setSelected((current) => current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId]);
   };
-  const [query, setQuery] = useState("");
-  const filter = query.trim().toLowerCase();
-  const visible = eligible.filter(entry => !filter || [entry.name, entry.email].some(value => value?.toLowerCase().includes(filter)));
-  const byId = new Map(eligible.map(entry => [entry.userId, entry]));
-  const field = useId();
   const changed = selected.length !== headIds.length || selected.some((id, index) => headIds[index] !== id);
   return <FormDialog title={title} action={t("organization.save")} disabled={!changed} onClose={onClose} onSubmit={() => save(selected)}>
     <p>{lead}</p>
-    <input type="search" className="ad-input og-heads-filter" value={query} onChange={event => setQuery(event.target.value)}
+    <MemberChecklist members={eligible} selected={selected} toggle={toggle} removeLabel="organization.account.removeHead"/>
+  </FormDialog>;
+}
+
+export function MemberChecklist({ members, selected, toggle, removeLabel, disabled }: {
+  members: readonly Member[];
+  selected: string[];
+  toggle: (userId: string) => void;
+  removeLabel: string;
+  disabled?: boolean;
+}) {
+  const t = useT();
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(50);
+  const filter = query.trim().toLowerCase();
+  const visible = members.filter(entry => !filter || [entry.name, entry.email].some(value => value?.toLowerCase().includes(filter)));
+  const byId = new Map(members.map(entry => [entry.userId, entry]));
+  const field = useId();
+  return <>
+    <input type="search" className="ad-input og-heads-filter" disabled={disabled} value={query} onChange={event => { setQuery(event.target.value); setLimit(50); }}
       placeholder={t("organization.groups.searchMembers")} aria-label={t("organization.groups.searchMembers")}/>
     {selected.length > 0 && <div className="og-dept-heads">
       {selected.map(id => {
         const name = byId.get(id)?.name ?? id;
-        return <button type="button" className="og-dept-head-chip" key={id} onClick={() => toggle(id)}
-          aria-label={t("organization.account.removeHead", { name })}>
+        return <button type="button" className="og-dept-head-chip" key={id} disabled={disabled} onClick={() => toggle(id)}
+          aria-label={t(removeLabel, { name })}>
           <PersonChip id={id} name={name} picture={byId.get(id)?.picture} size={22} embedded defer/><span aria-hidden="true">×</span>
         </button>;
       })}
     </div>}
-    <div className="og-dept-checklist og-heads-list">
+    <div className="og-dept-checklist og-heads-list" key={filter}>
       {!visible.length && <span role="status">{t("organization.groups.noMatchingMembers")}</span>}
-      {visible.map(member => <div key={member.userId} className="og-check">
-        <input type="checkbox" id={field + member.userId} checked={selected.includes(member.userId)} onChange={() => toggle(member.userId)}/>
+      {visible.slice(0, limit).map(member => <div key={member.userId} className="og-check">
+        <Checkbox disabled={disabled} id={field + member.userId} checked={selected.includes(member.userId)} onChange={() => toggle(member.userId)}/>
         <PersonChip id={member.userId} name={member.name} picture={member.picture} size={32} avatarOnly defer/>
         <label htmlFor={field + member.userId}><bdi>{member.name}</bdi>{member.email && <small>{member.email}</small>}</label>
       </div>)}
+      {visible.length > limit && <button type="button" className="ad-text-button" onClick={() => setLimit(limit + 50)}>{t("workspace.people.more")}</button>}
     </div>
-  </FormDialog>;
+  </>;
 }
 
 /** What a refusal says to the reader: the server's reason, or, for a refusal of who is asking, the page's own words. */
@@ -136,26 +152,35 @@ export function Failure({ text }: { text: string }) {
  * A dialog with a form, as Google's console asks for an address or a name: a title, the fields, and Cancel beside
  * the button that does it. It stays open with the reason when the server refuses.
  */
-export function FormDialog({ title, action, onClose, onSubmit, disabled, destructive, children }: {
+export function FormDialog({ title, action, onClose, onSubmit, onNext, onBack, disabled, destructive, children }: {
+  onNext?: () => void; onBack?: () => void;
   title: string; action: string; onClose: () => void; onSubmit: () => Promise<unknown>; disabled?: boolean; destructive?: boolean; children?: ReactNode;
 }) {
   const t = useT();
   const refusal = useRefusal();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  function changeStep(go: () => void) {
+    setFailure("");
+    go();
+    heading.current?.focus();
+  }
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || disabled) return;
+    if (onNext) return changeStep(onNext);
     setBusy(true);
     try { await onSubmit(); onClose(); } catch (error) { setFailure(refusal(error)); setBusy(false); }
   };
   return <Modal className="file-dialog og-dialog" labelledBy="og-dialog-title" onClose={() => { if (!busy) onClose(); }}>
     <form onSubmit={(event) => void submit(event)}>
-      <h2 id="og-dialog-title">{title}</h2>
+      <h2 id="og-dialog-title" ref={heading} tabIndex={onNext || onBack ? -1 : undefined}>{title}</h2>
       {children}
       {failure && <p className="error" role="alert">{failure}</p>}
       <div className="dialog-actions">
         <Button type="button" variant="text" disabled={busy} onClick={onClose}>{t("organization.cancel")}</Button>
+        {onBack && <Button type="button" variant="text" disabled={busy} onClick={() => changeStep(onBack)}>{t("organization.previousStep")}</Button>}
         <Button type="submit" variant={destructive ? "danger" : "filled"} disabled={busy || disabled}>{action}</Button>
       </div>
     </form>

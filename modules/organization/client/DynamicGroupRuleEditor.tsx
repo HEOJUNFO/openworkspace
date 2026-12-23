@@ -1,3 +1,5 @@
+import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useT } from "@open-workspace/client-core/i18n";
 import { Modal } from "@open-workspace/client-core/shell";
@@ -321,47 +323,23 @@ export function DynamicGroupDialog({
     }
     if ((row.attribute === "department" || row.attribute === "department_and_below") && (row.op === "eq" || row.op === "neq") && activeDepartments.length > 0) {
       return (
-        <SelectControl
-          className="ad-input"
-          aria-label={t("organization.dynamic.value")}
-          value={row.value}
-          onChange={(e) => updateRow(row.id, { value: e.target.value })}
-        >
-          <option value="">{t("organization.dynamic.chooseDepartment")}</option>
-          {activeDepartments.map((dept) => (
-            <option key={dept.id} value={dept.id}>{dept.displayPath ?? dept.name}</option>
-          ))}
-        </SelectControl>
+        <DepartmentSelect className="ad-input" label={t("organization.dynamic.value")} value={row.value}
+          items={activeDepartments} empty={t("organization.dynamic.chooseDepartment")}
+          onChange={next => updateRow(row.id, { value: next })}/>
       );
     }
     if (row.attribute === "memberOf" && (row.op === "eq" || row.op === "neq") && otherGroups.length > 0) {
       return (
-        <SelectControl
-          className="ad-input"
-          aria-label={t("organization.dynamic.value")}
-          value={row.value}
-          onChange={(e) => updateRow(row.id, { value: e.target.value })}
-        >
-          <option value="">{t("organization.dynamic.chooseGroup")}</option>
-          {otherGroups.map((g) => (
-            <option key={g.id} value={g.id}>{g.name}</option>
-          ))}
-        </SelectControl>
+        <PeopleSelect className="ad-input" label={t("organization.dynamic.value")} value={row.value}
+          groups={otherGroups} empty={t("organization.dynamic.chooseGroup")}
+          onChange={next => updateRow(row.id, { value: next })}/>
       );
     }
     if (row.attribute === "manager" && (row.op === "eq" || row.op === "neq") && activeMembers.length > 0) {
       return (
-        <SelectControl
-          className="ad-input"
-          aria-label={t("organization.dynamic.value")}
-          value={row.value}
-          onChange={(e) => updateRow(row.id, { value: e.target.value })}
-        >
-          <option value="">{t("organization.dynamic.chooseManager")}</option>
-          {activeMembers.map((m) => (
-            <option key={m.userId} value={m.userId}>{m.name}{m.email ? ` (${m.email})` : ""}</option>
-          ))}
-        </SelectControl>
+        <PeopleSelect className="ad-input" label={t("organization.dynamic.value")} value={row.value}
+          members={activeMembers} empty={t("organization.dynamic.chooseManager")}
+          onChange={next => updateRow(row.id, { value: next })}/>
       );
     }
     return (

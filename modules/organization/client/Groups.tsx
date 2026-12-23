@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import type { AdminPageProps } from "@open-workspace/client-core/admin";
+import { useAdminList, type AdminPageProps } from "@open-workspace/client-core/admin";
 import { DepartmentMail } from "./DepartmentMail";
 import { useT } from "@open-workspace/client-core/i18n";
 import { provideAdminSurface } from "@open-workspace/client-core/surface";
@@ -42,12 +42,16 @@ function GroupList() {
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("");
   const filtering = Boolean(query.trim() || source);
-  const filtered = groups.answer?.filter(group => {
+  const listed = groups.answer?.filter(group => {
     if (purpose === "departments" ? group.kind !== "department" : group.kind === "department") return false;
-    if (Boolean(group.policyOnly) !== (purpose === "policy")) return false;
+    return Boolean(group.policyOnly) === (purpose === "policy");
+  });
+  const sources = new Set(listed?.map(group => group.kind ?? "standard"));
+  const filtered = listed?.filter(group => {
     if (source && (group.kind ?? "standard") !== source) return false;
     return [group.name, group.email, group.description].join(" ").toLowerCase().includes(query.trim().toLowerCase());
   });
+  const page = useAdminList(filtered, JSON.stringify([purpose, source, query]));
   const [creating, setCreating] = useState(false);
   const [creatingDynamic, setCreatingDynamic] = useState(false);
   return <>
@@ -74,8 +78,8 @@ function GroupList() {
         <input className="ad-input" type="search" aria-label={t("organization.groups.app.searchPlaceholder")}
           placeholder={t("organization.groups.app.searchPlaceholder")} value={query} onChange={e => setQuery(e.target.value)}/>
       </label>
-      {purpose !== "departments" && <SelectControl className="ad-input" aria-label={t("organization.groups.source")} value={source} onChange={e => setSource(e.target.value)}>
-        <option value="">{t("organization.groups.source")}</option>
+      {(sources.size > 1 || source) && <SelectControl className="ad-input" aria-label={t("organization.groups.filterSource")} value={source} onChange={e => setSource(e.target.value)}>
+        <option value="">{t("organization.groups.allSources")}</option>
         <option value="standard">{t("organization.groups.manual")}</option>
         <option value="dynamic">{t("organization.groups.rule")}</option>
       </SelectControl>}
@@ -83,6 +87,7 @@ function GroupList() {
         {t("organization.groups.resultCount", { count: filtered.length })}
       </span>}
     </div>
+    {page.controls}
     <GroupError message={groups.failure} retry={groups.reload}/>
     {!groups.answer && !groups.failure && <LoadingBar label={t("organization.loading")}/>}
     {filtered && (filtered.length === 0 ? <div className="og-groups-empty" role={filtering ? "status" : undefined}>
@@ -94,7 +99,7 @@ function GroupList() {
       </div>
       : <div className="ad-scroll"><table className="ad-table ad-records og-table og-group-table" aria-label={t("organization.groups.title")}>
         <thead><tr><th>{t("organization.name")}</th><th>{t("organization.groups.members")}</th><th>{t("organization.groups.source")}</th><th>{t("organization.description")}</th></tr></thead>
-        <tbody>{filtered.map((group) => <tr key={group.id}>
+        <tbody>{page.rows.map((group) => <tr key={group.id}>
           <td className="ad-record-title">
             <div className="og-review-item">
               {group.policyOnly ? <span className="og-resource-icon"><ShieldCheck size={20}/></span> :
@@ -111,10 +116,13 @@ function GroupList() {
           <td data-label={t("organization.groups.members")}>{group.memberCount}</td>
           <td data-label={t("organization.groups.source")}><span className="og-dept-badge">{group.kind === "dynamic" && <Bolt size={14}/>}{t(group.kind === "department" ? "organization.groups.sync" : group.kind === "dynamic" ? "organization.groups.rule" : "organization.groups.manual")}</span></td>
           <td data-label={t("organization.description")}>
-            {group.description ?? "—"}
-            {group.kind === "dynamic" && group.ruleExpression && (
-              <span className="og-reading"><code className="ad-code">{group.ruleExpression}</code></span>
-            )}
+            {group.description}
+            {group.kind === "dynamic" && group.ruleExpression
+              ? <details className="og-rule-preview">
+                  <summary>{t("organization.groups.viewRule")}</summary>
+                  <code className="ad-code">{group.ruleExpression}</code>
+                </details>
+              : !group.description && "—"}
           </td>
         </tr>)}</tbody>
       </table></div>)}

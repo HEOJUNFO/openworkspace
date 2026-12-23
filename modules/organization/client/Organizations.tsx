@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAdminList } from "@open-workspace/client-core/admin";
 import { refreshSession, switchWorkspace, useSession } from "@open-workspace/client-core/account";
 import { useT } from "@open-workspace/client-core/i18n";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
@@ -19,6 +20,9 @@ export default function Organizations() {
   const session = useSession();
   const [switching, setSwitching] = useState(false);
   const organizations = useAnswer<Listed[]>(reader.deployment ? "organization.organization.list" : undefined);
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLocaleLowerCase();
+  const page = useAdminList(organizations.answer?.filter(org => org.name.toLocaleLowerCase().includes(term)), term);
   const [creating, setCreating] = useState(false);
   const [failure, setFailure] = useState("");
   async function change(id: string) {
@@ -38,10 +42,16 @@ export default function Organizations() {
     </Heading>
     <Failure text={organizations.failure || failure}/>
     {!organizations.answer && !organizations.failure && <LoadingBar/>}
-    {organizations.answer && <div className="og-table-wrap"><table className="ad-table ad-records og-table" aria-label={t("organization.organizations.title")}>
+    {organizations.answer && (organizations.answer.length > 20 || query) && <div className="ad-filters">
+      <input type="search" className="ad-input" value={query} onChange={event => setQuery(event.target.value)}
+        aria-label={t("organization.organizations.search")} placeholder={t("organization.organizations.search")}/>
+      {page.controls}
+    </div>}
+    {organizations.answer && !page.rows.length && term && <p className="ad-message" role="status">{t("workspace.admin.noMatches")}</p>}
+    {organizations.answer && page.rows.length > 0 && <div className="og-table-wrap"><table className="ad-table ad-records og-table" aria-label={t("organization.organizations.title")}>
       <thead><tr><th>{t("organization.name")}</th><th>{t("organization.organizations.members")}</th><th>{t("organization.account.joining")}</th>
         <th>{t("organization.organizations.created")}</th><th><span className="og-hidden">{t("organization.actions")}</span></th></tr></thead>
-      <tbody>{organizations.answer.map((organization) => <tr key={organization.id}>
+      <tbody>{page.rows.map((organization) => <tr key={organization.id}>
         <td className="ad-record-title">{organization.name}</td>
         <td data-label={t("organization.organizations.members")}>{organization.members ?? "—"}</td>
         <td data-label={t("organization.account.joining")}>{t(`organization.join.${organization.joinPolicy}`)}</td>
@@ -54,7 +64,11 @@ export default function Organizations() {
             : t("organization.organizations.noMembership")}</td>
       </tr>)}</tbody>
     </table></div>}
-    {creating && <CreateOrganization onClose={() => setCreating(false)} onDone={() => { organizations.reload(); void refreshSession(); }}/>}
+    {creating && <CreateOrganization onClose={() => setCreating(false)} onDone={organization => {
+      if ((organizations.answer?.length ?? 0) >= 20 || query) setQuery(organization.name);
+      organizations.reload();
+      void refreshSession();
+    }}/>}
   </>;
 }
 

@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useT } from "@open-workspace/client-core/i18n";
 import type { Group } from "@open-workspace/core/organization";
 import { capability, Failure, FormDialog, useRefusal } from "./shared";
 
 export function DepartmentMail({ group, saved }: { group: Group; saved: () => void }) {
   const t = useT();
+  const hint = useId();
   const [address, setAddress] = useState(group.email ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,14 +34,17 @@ export function DepartmentMail({ group, saved }: { group: Group; saved: () => vo
       else void save().catch(cause => setError(refusal(cause)));
     }}>
       <label className="og-field">{t("organization.groups.departmentMail")}
-        <input className="ad-input" type="email" disabled={busy} value={address} onChange={event => {
+        <input className="ad-input" type="email" autoComplete="off" aria-describedby={hint} placeholder={t("organization.groups.departmentExample")} disabled={busy} value={address} onChange={event => {
           setDone(false);
           setError("");
           setAddress(event.target.value);
         }}/>
       </label>
       <button className="ad-button" disabled={busy || !changed || done}>{t("organization.save")}</button>
-      <p className="og-hint">{t("organization.groups.departmentHelp")}</p>
+      <p id={hint} className="og-hint">
+        {t("organization.groups.departmentHelp")}
+        {group.email && <> {t("organization.groups.stopMailHint")}</>}
+      </p>
       {done && <span role="status">{t("organization.groups.mailSaved")}</span>}
       <Failure text={error}/>
     </form>

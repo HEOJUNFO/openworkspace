@@ -35,7 +35,15 @@
 .og-grant-recipient { margin-block: 16px; padding: 12px 16px; overflow-wrap: anywhere; }
 .og-grant-recipient > div { min-width: 0; flex: 1; }
 .og-grant-recipient small { display: block; margin-top: 3px; color: var(--ow-color-on-surface-variant); }
-.og-grant-privileges .og-dept-checklist { grid-template-columns: repeat(auto-fit, minmax(min(184px, 100%), 1fr)); gap: 4px; max-height: 280px; }
+.og-grant-steps { display: flex; gap: 12px; list-style: none; padding: 0; margin-block: 20px; }
+.og-grant-steps li { display: flex; align-items: center; flex: 1; gap: 8px; padding-block-end: 12px; border-block-end: 2px solid var(--ow-color-outline-variant); color: var(--ow-color-on-surface-variant); font-size: var(--ow-font-size-14); }
+.og-grant-steps span { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: var(--ow-radius-pill); background: var(--ow-color-surface-tonal); font-size: var(--ow-font-size-13); }
+.og-grant-steps [aria-current] { color: var(--ow-color-primary); border-color: currentColor; font-weight: var(--ow-font-weight-medium); }
+.og-grant-steps [aria-current] span { color: var(--ow-color-on-primary); background: var(--ow-color-primary); }
+.og-grant-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-block-end: 16px; border-radius: var(--ow-radius-md); background: var(--ow-color-surface-tonal); padding: 12px 16px; overflow-wrap: anywhere; color: var(--ow-color-on-surface-variant); font-size: var(--ow-font-size-13); }
+.og-grant-summary strong { color: var(--ow-color-on-surface); font-size: var(--ow-font-size-14); }
+.og-grant-summary span:last-child { flex-basis: 100%; }
+.og-grant-privileges .og-dept-checklist { grid-template-columns: repeat(auto-fit, minmax(min(184px, 100%), 1fr)); gap: 4px; max-height: min(34dvh, 320px); }
 .og-grant-privileges .og-check { font-size: var(--ow-font-size-13); padding: 6px; margin: 0; cursor: pointer; border-radius: var(--ow-radius-sm); }
 .og-grant-privileges .og-check:is(:hover, :has(:checked)) { background: var(--ow-color-surface-tonal); }
 .og-grant-privileges .og-check > .ow-checkbox { display: inline-grid; }

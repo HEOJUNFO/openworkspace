@@ -1,7 +1,7 @@
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { Avatar } from "@open-workspace/client-core/AccountMenu";
 import { useT } from "@open-workspace/client-core/i18n";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
-import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import { Button } from "@open-workspace/client-core/ui/Button";
 import { ArrowLeft, Check, ChevronDown, ShieldCheck, Users } from "@open-workspace/client-core/ui/icons";
 import { adminPrivilegeIds, type AdminRoleAssignment, type AdminPrivilegeDefinition } from "@open-workspace/core/admin-roles";
@@ -18,14 +18,11 @@ export function MemberSelector({ members, selected }: { members: Member[]; selec
   return <div className="og-grant-picker">
     {selected && <Button size="sm" variant="text" href={base} icon={ArrowLeft}>{t("organization.roles.title")}</Button>}
     <label><span>{t("organization.grants.title")}</span>
-      <SelectControl value={selected?.userId ?? ""} onChange={event => {
-        const id = event.target.value;
-        window.location.hash = id ? base + "/person/" + encodeURIComponent(id) : base;
-      }}>
-        <option value="">{t("organization.grants.select")}</option>
-        {members.filter(member => member.role !== "guest").map(member =>
-          <option key={member.userId} value={member.userId}>{member.name}{member.email && " · " + member.email}</option>)}
-      </SelectControl>
+      <PeopleSelect label={t("organization.grants.title")} value={selected?.userId ?? ""}
+        members={members.filter(member => member.role !== "guest")} empty={t("organization.grants.select")}
+        onChange={next => {
+          window.location.hash = next ? base + "/person/" + encodeURIComponent(next) : base;
+        }}/>
     </label>
   </div>;
 }

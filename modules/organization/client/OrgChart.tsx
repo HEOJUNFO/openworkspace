@@ -1,11 +1,12 @@
+import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { AdminPageProps } from "@open-workspace/client-core/admin";
+import { useAdminList, type AdminPageProps } from "@open-workspace/client-core/admin";
 import { useT } from "@open-workspace/client-core/i18n";
 import { Avatar } from "@open-workspace/client-core/people/PeoplePicker";
 import { PersonChip, PersonName } from "@open-workspace/client-core/people/PersonCard";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { ArrowUp, Building, ChevronDown, ChevronRight, Users as UsersIcon } from "@open-workspace/client-core/ui/icons";
-import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import {
   departmentCapabilities, type Department, type OrgChartPerson, type OrgChartView,
 } from "@open-workspace/core/departments";
@@ -97,6 +98,11 @@ export default function OrgChart({ route }: AdminPageProps) {
     return [...allowed].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   }, [members, chart?.directoryRestricted, reader.administers, reader.id, visibleDeptIds]);
 
+  const view = JSON.stringify([departmentId, focusUserId]);
+  const roots = useAdminList(chart?.roots, view);
+  const peers = useAdminList(chart?.peers, view);
+  const reports = useAdminList(chart?.directReports, view);
+
   return <>
     <Heading title={t("organization.orgchart.title")} lead={t("organization.orgchart.lead")}>
       <a className="ad-button" href="#/admin/p/organization.units">
@@ -108,32 +114,16 @@ export default function OrgChart({ route }: AdminPageProps) {
     <div className="og-orgchart-controls">
       <label className="og-orgchart-filter" htmlFor={`${idPrefix}-dept`}>
         <span>{t("organization.orgchart.filterDepartment")}</span>
-        <SelectControl
-          id={`${idPrefix}-dept`}
-          className="og-select"
-          value={departmentId}
-          onChange={(event) => {
-            setDepartmentId(event.target.value);
-            setFocusUserId(undefined);
-          }}>
-          <option value="">{t("organization.orgchart.allDepartments")}</option>
-          {departments.map((dept) => <option key={dept.id} value={dept.id}>
-            {dept.displayPath ?? `/${dept.name}`}
-          </option>)}
-        </SelectControl>
+        <DepartmentSelect label={t("organization.orgchart.filterDepartment")} id={`${idPrefix}-dept`} className="og-select" value={departmentId}
+          items={departments} empty={t("organization.orgchart.allDepartments")}
+          onChange={next => { setDepartmentId(next); setFocusUserId(undefined); }}/>
       </label>
 
       {sortedMembers.length > 0 && <label className="og-orgchart-filter" htmlFor={`${idPrefix}-person`}>
         <span>{t("organization.orgchart.jumpPerson")}</span>
-        <SelectControl
-          id={`${idPrefix}-person`}
-          className="og-select"
-          value={focusUserId ?? chart?.focus?.userId ?? ""}
-          onChange={(event) => { if (event.target.value) selectPerson(event.target.value); }}>
-          {sortedMembers.map((member) => <option key={member.userId} value={member.userId}>
-            {member.name}{member.title ? ` · ${member.title}` : ""}
-          </option>)}
-        </SelectControl>
+        <PeopleSelect label={t("organization.orgchart.jumpPerson")} id={`${idPrefix}-person`} className="og-select" value={focusUserId ?? chart?.focus?.userId ?? ""} required
+          members={sortedMembers}
+          onChange={next => { if (next) selectPerson(next); }}/>
       </label>}
     </div>
 
@@ -201,10 +191,11 @@ export default function OrgChart({ route }: AdminPageProps) {
               </button>
             )}
           </div>
+          {reportsExpanded && reports.controls}
           {chart.directReports.length === 0
             ? <p className="og-hint">{t("organization.orgchart.noDirectReports")}</p>
             : reportsExpanded && <div className="og-orgchart-grid">
-                {chart.directReports.map((report) => (
+                {reports.rows.map((report) => (
                   <OrgPersonTile key={report.userId} person={report} onFocus={selectPerson}/>
                 ))}
               </div>}
@@ -214,9 +205,10 @@ export default function OrgChart({ route }: AdminPageProps) {
           <section className="og-dept-card og-orgchart-section" aria-label={t("organization.orgchart.peers")}>
             <div className="og-dept-subhead">
               <h2>{t("organization.orgchart.peers")} ({chart.peers.length})</h2>
+              {peers.controls}
             </div>
             <div className="og-orgchart-grid">
-              {chart.peers.map((peer) => (
+              {peers.rows.map((peer) => (
                 <OrgPersonTile key={peer.userId} person={peer} onFocus={selectPerson} compact/>
               ))}
             </div>
@@ -228,9 +220,10 @@ export default function OrgChart({ route }: AdminPageProps) {
         <section className="og-dept-card og-orgchart-section" aria-label={t("organization.orgchart.roots")}>
           <div className="og-dept-subhead">
             <h2>{t("organization.orgchart.roots")}</h2>
+            {roots.controls}
           </div>
           <div className="og-orgchart-grid">
-            {chart.roots.map((root) => (
+            {roots.rows.map((root) => (
               <OrgPersonTile key={root.userId} person={root} onFocus={selectPerson} compact/>
             ))}
           </div>

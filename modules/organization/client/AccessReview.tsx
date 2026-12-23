@@ -1,3 +1,5 @@
+import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import type { AdminPageProps } from "@open-workspace/client-core/admin";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
@@ -120,6 +122,10 @@ function Review({ group, person }: { group: string; person: string }) {
       : kind === "department" ? "organization.accessReview.kind.department"
       : "organization.accessReview.kind.adminRole",
   );
+  function selectSubject(id: string) {
+    setSelectedSubjectId(id);
+    setSubjectResult(undefined);
+  }
   const subjectOptions = useMemo(() => {
     if (subjectKind === "group") {
       return (groups.answer ?? []).map((g) => ({
@@ -130,11 +136,8 @@ function Review({ group, person }: { group: string; person: string }) {
     if (subjectKind === "organization.role") {
       return (orgRoles.answer?.roles ?? []).map((r) => ({ id: r.id, label: r.name }));
     }
-    if (subjectKind === "department") {
-      return activeDepartments.map((d) => ({ id: d.id, label: d.displayPath ?? d.name }));
-    }
     return adminRoleList.map((r) => ({ id: r.id, label: adminRoleText(r.id, r.name) }));
-  }, [subjectKind, groups.answer, orgRoles.answer, activeDepartments, adminRoleList, t]);
+  }, [subjectKind, groups.answer, orgRoles.answer, adminRoleList, t]);
 
   const runPersonReview = async (offset = 0) => {
     const userId = selectedUserId.trim();
@@ -246,20 +249,9 @@ function Review({ group, person }: { group: string; person: string }) {
         <form className="og-orgchart-controls" onSubmit={e => { e.preventDefault(); void runPersonReview(); }}>
           <label className="og-orgchart-filter">
             {t("organization.accessReview.selectPerson")}
-            <SelectControl
-              className="ad-input"
-              aria-label={t("organization.accessReview.selectPerson")}
-              disabled={loading}
-              value={selectedUserId}
-              onChange={(e) => { setSelectedUserId(e.target.value); setPersonResult(undefined); }}
-            >
-              <option value="">{t("organization.accessReview.choosePerson")}</option>
-              {activeMembers.map((member) => (
-                <option key={member.userId} value={member.userId}>
-                  {member.name}{member.email ? ` (${member.email})` : ""}
-                </option>
-              ))}
-            </SelectControl>
+            <PeopleSelect className="ad-input" label={t("organization.accessReview.selectPerson")} disabled={loading} value={selectedUserId}
+              members={activeMembers} empty={t("organization.accessReview.choosePerson")}
+              onChange={next => { setSelectedUserId(next); setPersonResult(undefined); }}/>
           </label>
           <label className="og-orgchart-filter">
             {t("organization.accessReview.filterResourceType")}
@@ -309,17 +301,17 @@ function Review({ group, person }: { group: string; person: string }) {
           </label>
           <label className="og-orgchart-filter">
             {t("organization.accessReview.selectSubject")}
-            <SelectControl
-              className="ad-input"
-              aria-label={t("organization.accessReview.selectSubject")}
-              value={selectedSubjectId}
-              onChange={(e) => { setSelectedSubjectId(e.target.value); setSubjectResult(undefined); }}
-            >
-              <option value="">{t("organization.accessReview.chooseSubject")}</option>
-              {subjectOptions.map((opt) => (
-                <option key={opt.id} value={opt.id}>{opt.label}</option>
-              ))}
-            </SelectControl>
+            {subjectKind === "department" ? <DepartmentSelect className="ad-input" items={activeDepartments}
+              label={t("organization.accessReview.selectSubject")} value={selectedSubjectId}
+              empty={t("organization.accessReview.chooseSubject")} onChange={selectSubject}/>
+              : subjectKind === "group" ? <PeopleSelect className="ad-input" label={t("organization.accessReview.selectSubject")}
+                groups={subjectOptions.map(item => ({ id: item.id, name: item.label }))} value={selectedSubjectId}
+                empty={t("organization.accessReview.chooseSubject")} onChange={selectSubject}/>
+              : <SelectControl className="ad-input" aria-label={t("organization.accessReview.selectSubject")}
+                value={selectedSubjectId} onChange={event => selectSubject(event.target.value)}>
+                <option value="">{t("organization.accessReview.chooseSubject")}</option>
+                {subjectOptions.map(opt => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
+              </SelectControl>}
           </label>
           <div className="og-review-run">
             <button

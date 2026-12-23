@@ -1,3 +1,6 @@
+import { useAdminList } from "@open-workspace/client-core/admin";
+import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CapabilityRefusal } from "@open-workspace/client-core/capabilities";
 import {
@@ -207,6 +210,7 @@ export default function Users() {
     );
   }, [memberFilter, noManagerMembers, pendingActivationMembers, members.answer, search]);
 
+  const page = useAdminList(visibleMembers, JSON.stringify([memberFilter, search]));
   const usersHref = "#/admin/p/organization.users";
   useEffect(() => provideAdminSurface({
     app: "admin",
@@ -366,6 +370,7 @@ export default function Users() {
         onChange={(event) => setSearch(event.target.value)}
       />
     </div>}
+    {page.controls}
     {members.answer && (visibleMembers.length === 0
       ? <p className="ad-message">{t("organization.users.noneMatching")}</p>
       : <div className="og-table-wrap"><table className="ad-table ad-records og-table og-users-table" aria-label={t("organization.users.title")}>
@@ -374,7 +379,7 @@ export default function Users() {
         <th>{t("organization.departments.manager")}</th>
         <th>{t("organization.status")}</th><th>{t("organization.joined")}</th>{reader.administers && <th><span className="og-hidden">{t("organization.actions")}</span></th>}
       </tr></thead>
-      <tbody>{visibleMembers.map((member) => {
+      <tbody>{page.rows.map((member) => {
         const self = member.userId === reader.id;
         // An administrator leaves owners to the owners, and an admin role leaves administrators to the administrators.
         const locked = (!reader.owner && member.role === "owner") || (!reader.whole && member.role === "admin");
@@ -602,14 +607,8 @@ function AssignManagerDialog({ member, members, onClose, onDone }: { member: Mem
     }).then(onDone)}>
     <label className="og-field">
       {t("organization.departments.manager")}
-      <SelectControl value={managerId} onChange={(event) => setManagerId(event.target.value)}>
-        <option value="">{t("organization.departments.noManager")}</option>
-        {candidates.map((candidate) => (
-          <option key={candidate.userId} value={candidate.userId}>
-            {candidate.name}{candidate.email ? ` (${candidate.email})` : ""}
-          </option>
-        ))}
-      </SelectControl>
+      <PeopleSelect label={t("organization.departments.manager")} value={managerId}
+        members={candidates} empty={t("organization.departments.noManager")} onChange={setManagerId}/>
     </label>
   </FormDialog>;
 }
@@ -672,10 +671,8 @@ function Invite({
         {roles.map((each) => <option key={each} value={each}>{roleName(each)}</option>)}
       </SelectControl></label>
     {needsDepartment && <label className="og-field">{t("organization.departments.primaryDepartment")}
-      <SelectControl value={primaryDepartmentId} onChange={(event) => setPrimaryDepartmentId(event.target.value)} required>
-        <option value="" disabled>{t("organization.users.chooseDepartment")}</option>
-        {departments.map((dept) => <option key={dept.id} value={dept.id}>{dept.displayPath ?? `/${dept.name}`}</option>)}
-      </SelectControl></label>}
+      <DepartmentSelect label={t("organization.departments.primaryDepartment")} value={primaryDepartmentId} required
+        items={departments} empty={t("organization.users.chooseDepartment")} onChange={setPrimaryDepartmentId}/></label>}
     {own && <label className="og-check">
       <input type="checkbox" checked={link} onChange={(event) => setLink(event.target.checked)}/>
       <span>{t("organization.users.inviteByLink")}</span>
@@ -743,10 +740,8 @@ function Remove({ mayTransfer, member, members, onClose, onDone }: { mayTransfer
       <label className="og-check"><input type="checkbox" checked={transfer} onChange={(event) => setTransfer(event.target.checked)}/>
         {t("organization.users.transferDrive")}</label>
       {transfer && <label className="og-field">{t("organization.users.transferTo")}
-        <SelectControl aria-label={t("organization.users.transferTo")} value={successor} onChange={(event) => setSuccessor(event.target.value)} required>
-          <option value="" disabled>{t("organization.users.transferChoose")}</option>
-          {others.map((candidate) => <option key={candidate.userId} value={candidate.userId}>{candidate.name}{candidate.email ? ` (${candidate.email})` : ""}</option>)}
-        </SelectControl></label>}
+        <PeopleSelect label={t("organization.users.transferTo")} value={successor} required
+          members={others} empty={t("organization.users.transferChoose")} onChange={setSuccessor}/></label>}
       <p className="og-hint">{t("organization.users.transferLead")}</p>
       {handed && <p role="status">{t("organization.users.transferred", { files: handed.files, drives: handed.drives })}
         {handed.more > 0 && ` ${t("organization.users.transferredMore", { count: handed.more })}`}</p>}

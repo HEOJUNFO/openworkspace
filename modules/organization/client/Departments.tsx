@@ -1,6 +1,8 @@
+import { DepartmentPicker, DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { TransferPreview } from "./MemberPolicies";
-import type { AdminPageProps } from "@open-workspace/client-core/admin";
+import { useAdminList, type AdminPageProps } from "@open-workspace/client-core/admin";
 import { useT } from "@open-workspace/client-core/i18n";
 import { PersonChip, PersonName } from "@open-workspace/client-core/people/PersonCard";
 import { Modal } from "@open-workspace/client-core/shell";
@@ -9,16 +11,15 @@ import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import {
   Archive, Building, ChevronDown, ChevronRight, FolderInput, FolderPlus, GitBranch, MessageSquare, PenLine, Plus, RefreshCw, ShieldCheck, Upload, Users as UsersIcon,
 } from "@open-workspace/client-core/ui/icons";
-import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import {
-  departmentCapabilities, isDescendantPath,
+  adminScopeCapabilities, DEFAULT_DEPARTMENT_ADMIN_ROLE, departmentCapabilities, isDescendantPath,
   type AdminScope, type CsvDepartmentImportResult, type DelegatableAdminPrivilege, type Department, type DepartmentMember,
 } from "@open-workspace/core/departments";
 import { adminPrivilegeIds } from "@open-workspace/core/admin-privileges";
 import type { AdminRoleAssignment } from "@open-workspace/core/admin-roles";
 import { DepartmentMail } from "./DepartmentMail";
 import type { Group, Member } from "@open-workspace/core/organization";
-import { adminRoleText, capability, Failure, FormDialog, HeadsDialog, Heading, useAnswer, useReader, useRefusal } from "./shared";
+import { adminRoleText, capability, Failure, FormDialog, HeadsDialog, Heading, MemberChecklist, useAnswer, useReader, useRefusal } from "./shared";
 
 /*
  * Directory › Departments (BP51 Step A; DEP-030): manages the organization's rooted department tree,
@@ -104,14 +105,16 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
   const [departments, setDepartments] = useState<Department[]>();
   const [members, setMembers] = useState<Member[]>([]);
   const [roleAssignments, setRoleAssignments] = useState<AdminRoleAssignment[]>([]);
+  const [limitedAssignments, setLimitedAssignments] = useState(false);
   const [selectedId, setSelectedId] = useState<string | undefined>(routeDeptId);
   const [includeArchived, setIncludeArchived] = useState(false);
   const [includeDescendants, setIncludeDescendants] = useState(true);
+  const [memberSearch, setMemberSearch] = useState("");
   const [onlyNoManager, setOnlyNoManager] = useState(false);
   const [draggedId, setDraggedId] = useState<string | undefined>();
   const [dragOverId, setDragOverId] = useState<string | "root" | undefined>();
   const [search, setSearch] = useState("");
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [expanded, setExpanded] = useState<Map<string, boolean>>(() => new Map());
   const [roster, setRoster] = useState<{ id: string; members: DepartmentMember[] }>();
   const membersRequest = useRef(0);
   const allMembers = roster?.id === selectedId ? roster?.members : undefined;
@@ -130,9 +133,10 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
   }, selectedId ? `${unitsPath}/${encodeURIComponent(selectedId)}` : unitsPath, "editor"), [selectedId]);
 
   const selectDepartment = useCallback((id: string) => {
-    setSelectedId(id);
+    // The policy panel follows the route. Keep the department header on the same selection until navigation completes.
     const nextHash = `${unitsPath}/${encodeURIComponent(id)}`;
     if (location.hash !== nextHash) location.hash = nextHash;
+    else setSelectedId(id);
   }, []);
 
   // Dialog states
@@ -148,12 +152,10 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
   const [spaceOwner, setSpaceOwner] = useState("");
   const [spaceManagers, setSpaceManagers] = useState<string[]>([]);
   const [disconnecting, setDisconnecting] = useState(false);
-  const [managerSearch, setManagerSearch] = useState("");
   const resetAppointments = () => {
     setAppointHeads(false);
     setSpaceOwner("");
     setSpaceManagers([]);
-    setManagerSearch("");
     setDisconnecting(false);
     setSpaceFailure("");
   };
@@ -165,13 +167,16 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
     const [deptRes, memberRes, assignRes] = await Promise.all([
       capability<{ departments: Department[] }>(departmentCapabilities.list.id, { includeArchived }),
       capability<Member[]>("organization.member.list", {}),
-      capability<{ assignments: AdminRoleAssignment[] }>("admin.role.assignment.list", {})
-        .catch(() => capability<{ assignments: AdminRoleAssignment[] }>("admin.role.assignment.list", { mine: true }))
-        .catch(() => ({ assignments: [] as AdminRoleAssignment[] })),
+      capability<{ assignments: AdminRoleAssignment[]; limited?: boolean }>("admin.role.assignment.list", {})
+        .catch(async () => {
+          const mine = await capability<{ assignments: AdminRoleAssignment[] }>("admin.role.assignment.list", { mine: true }).catch(() => undefined);
+          return { limited: true, assignments: mine?.assignments ?? [] };
+        }),
     ]);
     setDepartments(deptRes.departments);
     setMembers(memberRes);
     setRoleAssignments(assignRes.assignments ?? []);
+    setLimitedAssignments(Boolean(assignRes.limited));
     setFailure("");
     setSelectedId((current) => {
       if (current && deptRes.departments.some((entry) => entry.id === current)) return current;
@@ -232,8 +237,9 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
   const candidates = [...new Map((allMembers ?? []).filter(member =>
     (spaceTree || member.departmentId === selectedId) && membersById.get(member.memberId)?.state === "active" && membersById.get(member.memberId)?.role !== "guest",
   ).map(member => [member.memberId, member])).values()];
-  const managerOptions = candidates.filter(person => person.memberId !== spaceOwner &&
-    [person.name, membersById.get(person.memberId)?.email].some(value => value?.toLowerCase().includes(managerSearch.trim().toLowerCase())));
+  const managerOptions = candidates.filter(person => person.memberId !== spaceOwner).map(person => membersById.get(person.memberId)!);
+  const canDelegate = reader.holds(adminPrivilegeIds.adminScopesManage)
+    || hasDelegatedPrivilege(delegatedScopes, selected, departmentsById, "adminscopes.manage");
   const canManageSpace = reader.holds(adminPrivilegeIds.groupsDepartment) || hasDelegatedPrivilege(delegatedScopes, selected, departmentsById, "groups.department", spaceTree);
   const canManageMail = reader.holds(adminPrivilegeIds.groupsDepartment) || hasDelegatedPrivilege(delegatedScopes, selected, departmentsById, "groups.department", true);
   const showDepartmentMail = canManageMail && !!selected?.groupId;
@@ -258,21 +264,30 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
       const root = departmentsById.get(matchingScope.departmentId);
       return [{
         assignment,
+        includeDescendants: matchingScope.includeDescendants,
         scopePath: root?.displayPath ?? (root ? `/${root.name}` : matchingScope.departmentId),
         inherited: matchingScope.departmentId !== selected.id,
       }];
     });
   }, [roleAssignments, selected, departmentsById]);
 
+  // The role assignment carries the built-in role name. The matching delegation owns its label and permission subset.
+  const readGrants = canDelegate && coveringAdmins.length > 0;
+  const grants = useAnswer<{ scopes: AdminScope[] }>(readGrants ? adminScopeCapabilities.list.id : undefined, { departmentId: selectedId });
+  const grantsById = useMemo(() => new Map(grants.answer?.scopes.map(scope => [scope.id, scope])), [grants.answer]);
+
   const noManagerCount = useMemo(
     () => (deptMembers ?? []).filter((entry) => !entry.managerId).length,
     [deptMembers],
   );
-  const visibleDeptMembers = useMemo(
-    () => (onlyNoManager ? (deptMembers ?? []).filter((entry) => !entry.managerId) : (deptMembers ?? [])),
-    [deptMembers, onlyNoManager],
-  );
+  useEffect(() => setMemberSearch(""), [selectedId]);
+  const visibleDeptMembers = useMemo(() => {
+    const term = memberSearch.trim().toLowerCase();
+    return (deptMembers ?? []).filter(entry => (!onlyNoManager || !entry.managerId) && (!term ||
+      [entry.name, entry.email, membersById.get(entry.memberId)?.employeeId].some(field => field?.toLowerCase().includes(term))));
+  }, [deptMembers, onlyNoManager, memberSearch, membersById]);
 
+  const memberPage = useAdminList(visibleDeptMembers, JSON.stringify([selectedId, memberSearch, includeDescendants, onlyNoManager]));
   const dropMove = async (sourceId: string, destinationParentId: string | null) => {
     const source = departmentsById.get(sourceId);
     if (!source || source.state !== "active") return;
@@ -316,18 +331,10 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
     }
   };
 
-  const toggleCollapse = (id: string) => {
-    setCollapsed((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
   const renderNode = (node: TreeNode, depth: number) => {
     const { department, children } = node;
-    const isExpanded = !collapsed.has(department.id) || Boolean(search.trim());
+    const onPath = selected && isDescendantPath(selected.path, department.path);
+    const isExpanded = Boolean(search.trim()) || (expanded.get(department.id) ?? (allDepartments.length <= 50 || !!onPath));
     const isSelected = department.id === selectedId;
     const canDragNode = department.state === "active"
       && (reader.administers || hasDelegatedPrivilege(delegatedScopes, department, departmentsById, "departments.manage"));
@@ -372,7 +379,7 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
         {children.length > 0
           ? <button type="button" className="og-dept-toggle"
               aria-label={isExpanded ? t("organization.departments.collapse", { name: department.name }) : t("organization.departments.expand", { name: department.name })}
-              onClick={() => toggleCollapse(department.id)}>
+              disabled={Boolean(search.trim())} onClick={() => setExpanded(current => new Map(current).set(department.id, !isExpanded))}>
               {isExpanded ? <ChevronDown size={16}/> : <ChevronRight size={16}/>}
             </button>
           : <span className="og-dept-toggle-spacer" aria-hidden="true"/>}
@@ -423,10 +430,13 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={t("organization.departments.searchPlaceholder")}/>
             </div>
-            <label className="og-check og-dept-filter">
-              <input type="checkbox" checked={includeArchived} onChange={(event) => setIncludeArchived(event.target.checked)}/>
-              <span>{t("organization.departments.showArchived")}</span>
-            </label>
+            <div className="og-dept-filter">
+              <label className="og-check">
+                <input type="checkbox" checked={includeArchived} onChange={(event) => setIncludeArchived(event.target.checked)}/>
+                <span>{t("organization.departments.showArchived")}</span>
+              </label>
+              <span>{t("organization.departments.directColumn")}</span>
+            </div>
             {draggedId && reader.administers && (
               <div
                 className={`og-dept-root-drop${dragOverId === "root" ? " drag-over" : ""}`}
@@ -464,7 +474,7 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
                       </p>
                     </div>
                     {selected.state === "active" && (canManageSelected || canEditPolicies) && <div className="og-dept-actions">
-                      {canEditPolicies && <a className="ad-button" href={`${unitsPath}/${encodeURIComponent(selected.id)}`}>
+                      {canEditPolicies && <a className="ad-button" href={`${unitsPath}/${encodeURIComponent(selected.id)}/policies`}>
                         <ShieldCheck size={16}/>{t("organization.departments.policies")}
                       </a>}
                       {canManageSelected && <>
@@ -529,29 +539,23 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
                       </div>
                       <p className="og-hint">{t("organization.departments.chatSpaceLead")}</p>
                       {canManageSpace && candidates.length > 0 && <details className="og-space-roles" key={selected.id} open={!selected.chatSpaceId}>
-                        <summary>{t("organization.departments.spaceRoles")}</summary>
+                        <summary><ChevronDown size={18}/>{t("organization.departments.spaceRoles")}</summary>
                         <p className="og-hint">{t(selected.chatSpaceId ? "organization.departments.rolesHelp" : "organization.departments.spaceRolesLead")}</p>
                         <label className="og-field">{t("organization.groups.role.owner")}
-                          <SelectControl aria-label={t("organization.groups.role.owner")} disabled={spaceBusy} value={spaceOwner} onChange={event => {
-                            const owner = event.target.value;
-                            setSpaceOwner(owner);
-                            setSpaceManagers(current => current.filter(id => id !== owner));
-                          }}>
-                            <option value="">{t(selected.chatSpaceId ? "organization.departments.keepOwner" : "organization.departments.chooseOwner")}</option>
-                            {candidates.map(person => <option key={person.memberId} value={person.memberId}>{person.name}</option>)}
-                          </SelectControl>
+                          <PeopleSelect label={t("organization.groups.role.owner")} disabled={spaceBusy} value={spaceOwner}
+                            members={candidates.map(person => membersById.get(person.memberId)!)} empty={t(selected.chatSpaceId ? "organization.departments.keepOwner" : "organization.departments.chooseOwner")}
+                            onChange={next => {
+                              setSpaceOwner(next);
+                              setSpaceManagers(current => current.filter(id => id !== next));
+                            }}/>
                         </label>
-                        <fieldset className="og-dept-checklist">
-                          <legend>{t(selected.chatSpaceId ? "organization.departments.addManagers" : "organization.groups.role.manager")}</legend>
-                          <input type="search" className="ad-input" placeholder={t("organization.groups.searchMembers")}
-                            aria-label={t("organization.groups.searchMembers")} value={managerSearch} onChange={event => setManagerSearch(event.target.value)}/>
-                          {managerOptions.length === 0 && <p className="og-hint">{t("organization.groups.noMatchingMembers")}</p>}
-                          {managerOptions.map(({ memberId, name }) => <label className="og-check" key={memberId}>
-                            <input type="checkbox" disabled={spaceBusy} checked={spaceManagers.includes(memberId)} onChange={() =>
-                              setSpaceManagers(current => current.includes(memberId) ? current.filter(id => id !== memberId) : [...current, memberId])}/>
-                            <span><PersonChip id={memberId} name={name}/> <small>{membersById.get(memberId)?.email}</small></span>
-                          </label>)}
-                        </fieldset>
+                        {managerOptions.length > 0 && <details className="og-space-managers">
+                          <summary><ChevronDown size={18}/>{t("organization.departments.addManagers", { count: spaceManagers.length })}</summary>
+                          <p className="og-hint">{t("organization.departments.managerHelp")}</p>
+                          <MemberChecklist key={selected.chatSpaceId} members={managerOptions} selected={spaceManagers} disabled={spaceBusy}
+                            removeLabel="organization.departments.removeManager" toggle={id =>
+                              setSpaceManagers(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])}/>
+                        </details>}
                         {selected.chatSpaceId && spaceOwner && <p className="og-hint">{t("organization.departments.changeOwner")}</p>}
                       </details>}
                       {canManageSpace && selected.heads?.some(head => candidates.some(candidate => candidate.memberId === head.memberId)) && <label className="og-check">
@@ -590,26 +594,40 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
                   </div>
 
                   {selected.state === "active" && (
-                    <div className="og-dept-card" aria-label={t("organization.departments.adminsHeading")}>
+                    <div className="og-dept-card og-dept-admins" aria-label={t("organization.departments.adminsHeading")}>
                       <div className="og-dept-subhead">
                         <h3><ShieldCheck size={16}/> {t("organization.departments.adminsHeading")}</h3>
-                        {reader.holds(adminPrivilegeIds.adminRolesManage) && (
-                          <a className="ad-button" href="#/admin/p/console.roles">
-                            {t("organization.departments.manageAdmins")}
-                          </a>
-                        )}
+                        <div className="og-dept-actions">
+                          {canDelegate && <a className="ad-button primary" href={`#/admin/p/console.roles/department/${encodeURIComponent(selected.id)}`}>
+                            {t("organization.adminscopes.assign")}
+                          </a>}
+                          {reader.holds(adminPrivilegeIds.adminRolesManage, adminPrivilegeIds.adminScopesManage) && (
+                            <a className="ad-button" href="#/admin/p/console.roles">{t("organization.departments.manageAdmins")}</a>
+                          )}
+                        </div>
                       </div>
+                      <p className="og-hint">{t("organization.departments.adminsHelp")}</p>
+                      {limitedAssignments && <p className="og-hint">{t("organization.departments.adminsLimited")}</p>}
                       {coveringAdmins.length > 0
-                        ? <ul className="og-dept-heads">
-                            {coveringAdmins.map(({ assignment, scopePath, inherited }) => (
-                              <li key={assignment.id} className="og-dept-head-chip">
+                        ? <ul className="og-dept-grants">
+                            {coveringAdmins.map(({ assignment, scopePath, inherited, includeDescendants }) => {
+                              const grant = readGrants ? grantsById.get(assignment.id) : undefined;
+                              const role = grant && grant.role !== DEFAULT_DEPARTMENT_ADMIN_ROLE
+                                ? grant.role : adminRoleText(assignment.roleId, assignment.roleName);
+                              return <li key={assignment.id}>
                                 {assignment.principalKind === "user" ? <PersonChip id={assignment.principalId} name={assignment.principalName}/> : <strong>{assignment.principalName ?? assignment.principalId}</strong>}
-                                <span className="og-dept-badge primary">{adminRoleText(assignment.roleId, assignment.roleName)}</span>
-                                <small>{inherited ? t("organization.departments.adminInheritedFrom", { path: scopePath }) : scopePath}</small>
-                              </li>
-                            ))}
+                                <span className="og-dept-badge primary">{role}</span>
+                                <span>{inherited ? t("organization.departments.adminInheritedFrom", { path: scopePath })
+                                  : t(includeDescendants ? "organization.adminscopes.subtree" : "organization.adminscopes.single")}</span>
+                                {grant && <details>
+                                  <summary>{t("organization.grants.details", { count: grant.privileges.length })}</summary>
+                                  <ul>{grant.privileges.map(id => <li key={id}>{t(`organization.adminscopes.priv.${id}`)}</li>)}</ul>
+                                </details>}
+                              </li>;
+                            })}
                           </ul>
-                        : <p className="og-hint">{t("organization.departments.noAdmins")}</p>}
+                        : !limitedAssignments && <p className="og-hint">{t("organization.departments.noAdmins")}</p>}
+                      {readGrants && grants.failure && <Failure text={grants.failure}/>}
                     </div>
                   )}
 
@@ -634,8 +652,12 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
                       </div>
                     </div>
                     <Failure text={membersFailure}/>
+                    {(memberSearch || (deptMembers?.length ?? 0) > 20) && <input type="search" className="ad-input og-heads-filter"
+                      placeholder={t("organization.users.searchPlaceholder")} aria-label={t("organization.users.searchLabel")}
+                      value={memberSearch} onChange={event => setMemberSearch(event.target.value)}/>}
+                    {memberPage.controls}
                     {deptMembers && (visibleDeptMembers.length === 0
-                      ? <p className="ad-message">{t("organization.departments.noMembers")}</p>
+                      ? <p className="ad-message">{t(memberSearch.trim() ? "organization.groups.noMatchingMembers" : "organization.departments.noMembers")}</p>
                       : <div className="ad-scroll"><table className="ad-table ad-records og-table og-dept-members" aria-label={t("organization.departments.members")}>
                           <thead><tr>
                             <th>{t("organization.name")}</th>
@@ -644,7 +666,7 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
                             <th>{t("organization.departments.manager")}</th>
                             {(canManageMembership || canManagePeople) && <th><span className="og-hidden">{t("organization.actions")}</span></th>}
                           </tr></thead>
-                          <tbody>{visibleDeptMembers.map((entry) => {
+                          <tbody>{memberPage.rows.map((entry) => {
                             const fullMember = membersById.get(entry.memberId);
                             const manager = entry.managerId ? membersById.get(entry.managerId) : undefined;
                             return <tr key={`${entry.departmentId}:${entry.memberId}`}>
@@ -776,12 +798,8 @@ function CreateDepartmentDialog({ parent, activeDepartments, onClose, onCreated 
     </label>
     <label className="og-field">
       {t("organization.departments.parent")}
-      <SelectControl value={parentId} onChange={(event) => setParentId(event.target.value)}>
-        <option value="">{t("organization.departments.topLevel")}</option>
-        {activeDepartments.map((entry) => <option key={entry.id} value={entry.id}>
-          {entry.displayPath ?? `/${entry.name}`}
-        </option>)}
-      </SelectControl>
+      <DepartmentSelect label={t("organization.departments.parent")} value={parentId}
+        items={activeDepartments} empty={t("organization.departments.topLevel")} onChange={setParentId}/>
     </label>
     <label className="og-field">
       {t("organization.departments.code")}
@@ -854,12 +872,8 @@ function MoveDepartmentDialog({ department, activeDepartments, onClose, onMoved 
     <p>{t("organization.departments.moveLead")}</p>
     <label className="og-field">
       {t("organization.departments.destinationParent")}
-      <SelectControl value={parentId} onChange={(event) => setParentId(event.target.value)}>
-        <option value="">{t("organization.departments.topLevel")}</option>
-        {destinations.map((entry) => <option key={entry.id} value={entry.id}>
-          {entry.displayPath ?? `/${entry.name}`}
-        </option>)}
-      </SelectControl>
+      <DepartmentSelect label={t("organization.departments.destinationParent")} value={parentId}
+        items={destinations} empty={t("organization.departments.topLevel")} onChange={setParentId}/>
     </label>
   </FormDialog>;
 }
@@ -875,11 +889,10 @@ function MemberDepartmentsDialog({ canReview, members, activeDepartments, initia
 }) {
   const t = useT();
   const activeMembers = members.filter((entry) => entry.state === "active" && entry.role !== "guest");
-  const first = initialMember ?? activeMembers[0];
-  const [userId, setUserId] = useState<string>(first?.userId ?? "");
+  const [userId, setUserId] = useState<string>(initialMember?.userId ?? "");
   const chosenMember = members.find((entry) => entry.userId === userId);
-  const [primaryId, setPrimaryId] = useState<string>(first?.primaryDepartmentId ?? defaultPrimary ?? "");
-  const [secondaryIds, setSecondaryIds] = useState<string[]>(() => first?.secondaryDepartmentIds ?? []);
+  const [primaryId, setPrimaryId] = useState<string>(initialMember?.primaryDepartmentId ?? defaultPrimary ?? "");
+  const [secondaryIds, setSecondaryIds] = useState<string[]>(() => initialMember?.secondaryDepartmentIds ?? []);
 
   const handleMemberChange = (nextUserId: string) => {
     setUserId(nextUserId);
@@ -918,26 +931,22 @@ function MemberDepartmentsDialog({ canReview, members, activeDepartments, initia
     <p>{t("organization.departments.memberDepartmentsLead")}</p>
     {!initialMember && <label className="og-field">
       {t("organization.departments.member")}
-      <SelectControl value={userId} onChange={(event) => handleMemberChange(event.target.value)}>
-        {activeMembers.map((member) => <option key={member.userId} value={member.userId}>
-          {member.name}{member.email ? ` (${member.email})` : ""}
-        </option>)}
-      </SelectControl>
+      <PeopleSelect label={t("organization.departments.member")} value={userId} required
+        members={activeMembers} empty={t("organization.accessReview.choosePerson")} onChange={handleMemberChange}/>
     </label>}
     {chosenMember && <>
       <label className="og-field">
         {t("organization.departments.primaryDepartment")}
-        <SelectControl value={primaryId} onChange={(event) => handlePrimaryChange(event.target.value)}>
-          <option value="">{t("organization.departments.unassigned")}</option>
-          {activeDepartments.map((entry) => <option key={entry.id} value={entry.id}>
-            {entry.displayPath ?? `/${entry.name}`}
-          </option>)}
-        </SelectControl>
+        <DepartmentSelect label={t("organization.departments.primaryDepartment")} value={primaryId}
+          items={activeDepartments} empty={t("organization.departments.unassigned")} onChange={handlePrimaryChange}/>
       </label>
       <fieldset className="og-dept-fieldset">
         <legend>{t("organization.departments.secondaryDepartments")}</legend>
         {!primaryId
           ? <p className="og-hint">{t("organization.departments.primaryRequiredForSecondary")}</p>
+          : activeDepartments.length > 50
+          ? <DepartmentPicker multiple label={t("organization.departments.secondaryDepartments")}
+              items={activeDepartments.filter(entry => entry.id !== primaryId)} ids={secondaryIds} onChange={setSecondaryIds}/>
           : <div className="og-dept-checklist">
               {activeDepartments.filter((entry) => entry.id !== primaryId).map((entry) => <label key={entry.id} className="og-check">
                 <input type="checkbox" checked={secondaryIds.includes(entry.id)} onChange={() => toggleSecondary(entry.id)}/>
@@ -985,12 +994,8 @@ function MemberProfileDialog({ member, members, onClose, onSaved }: {
     </label>
     <label className="og-field">
       {t("organization.departments.manager")}
-      <SelectControl value={managerId} onChange={(event) => setManagerId(event.target.value)}>
-        <option value="">{t("organization.departments.noManager")}</option>
-        {candidates.map((candidate) => <option key={candidate.userId} value={candidate.userId}>
-          {candidate.name}{candidate.email ? ` (${candidate.email})` : ""}
-        </option>)}
-      </SelectControl>
+      <PeopleSelect label={t("organization.departments.manager")} value={managerId}
+        members={candidates} empty={t("organization.departments.noManager")} onChange={setManagerId}/>
     </label>
     <label className="og-field">
       {t("organization.departments.employeeId")}
