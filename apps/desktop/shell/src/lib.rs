@@ -6,12 +6,14 @@ mod notices;
 pub mod report;
 mod search;
 mod settings;
+mod setup;
 mod shell;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod updates;
 
-pub use computer::{Offered, Setup, keeps_running};
+pub use computer::keeps_running;
+pub use setup::{Offered, Setup};
 pub use shell::{Appearance, Begin, Ended, Shell};
 
 /// The keys of the shell and its search.

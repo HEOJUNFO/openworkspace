@@ -1,5 +1,5 @@
 //! What the person decides about this computer: whether the client starts with it and goes on without a window, the
-//! command line, and updates. The same choices are offered once, when the client is new here, with a way past them.
+//! command line, and updates. `setup` offers the same once, when the client is new here.
 
 use crate::updates::{State, Updates};
 use gpui::{
@@ -25,7 +25,6 @@ use ows_ui::{
 use std::io;
 
 const KEEP: &str = "keepRunning";
-const OFFERED: &str = "computerOffered";
 
 /// Whether closing the window leaves the client running. That is how every application of macOS behaves.
 pub fn keeps_running(store: &Store) -> bool {
@@ -253,7 +252,7 @@ fn copy(text: String, window: &mut Window, cx: &mut gpui::App) {
 }
 
 /// The system did not let it happen. Its own words say why, in the person's language as far as the system has it.
-fn refused(error: &io::Error, window: &mut Window, cx: &mut gpui::App) {
+pub(crate) fn refused(error: &io::Error, window: &mut Window, cx: &mut gpui::App) {
     let text = cx.text_with(
         "shell.computer.refused",
         &[("reason", error.to_string().as_str().into())],
@@ -306,150 +305,5 @@ impl Render for Computer {
             ))
             .child(line(keep, Some(keep_text(cx)), keeps, "switch keep", cx))
             .children(self.command_part(cx))
-    }
-}
-
-/// The person is done with what is offered on a new computer.
-pub struct Offered;
-
-/// What is offered once on a new computer. Nothing changes before the person says so.
-pub struct Setup {
-    store: Store,
-    starts: bool,
-    command: Option<bool>,
-}
-impl EventEmitter<Offered> for Setup {}
-
-impl Setup {
-    /// None where the person has seen it already.
-    pub fn due(store: &Store, cx: &mut gpui::App) -> Option<Entity<Self>> {
-        if store.choice(OFFERED).unwrap_or(false) {
-            return None;
-        }
-        let store = store.clone();
-        Some(cx.new(|cx| {
-            let state = work::aside(command_line::state);
-            cx.spawn(async move |this: gpui::WeakEntity<Self>, cx| {
-                if let Ok(command_line::State::Ready) = state.await {
-                    let _ = this.update(cx, |this, cx| {
-                        this.command = Some(false);
-                        cx.notify();
-                    });
-                }
-            })
-            .detach();
-            Self {
-                store,
-                starts: true,
-                command: None,
-            }
-        }))
-    }
-
-    fn end(&mut self, take: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if take {
-            if self.starts
-                && let Err(error) = start_up::set(true)
-            {
-                refused(&error, window, cx);
-            }
-            if self.command == Some(true) {
-                drop(work::aside(command_line::put));
-            }
-        }
-        self.store.choose(OFFERED, &true);
-        cx.emit(Offered);
-    }
-}
-
-impl Render for Setup {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
-        let start = cx.text("shell.computer.start");
-        let starts = Switch::new("start")
-            .checked(self.starts)
-            .accessibility_label(start.clone())
-            .on_click(cx.listener(|this, on: &bool, _, cx| {
-                this.starts = *on;
-                cx.notify();
-            }));
-        let command = self.command.map(|on| {
-            let label = cx.text("shell.computer.command");
-            let switch = Switch::new("command")
-                .checked(on)
-                .accessibility_label(label.clone())
-                .on_click(cx.listener(|this, on: &bool, _, cx| {
-                    this.command = Some(*on);
-                    cx.notify();
-                }));
-            let lead = cx.text("shell.computer.command.lead");
-            line(label, Some(lead), switch, "setup command", cx)
-        });
-        row()
-            .size_full()
-            .justify_center()
-            .bg(paint.page)
-            .text_color(paint.on_surface)
-            .text_size(px(14.))
-            .line_height(px(20.))
-            .child(
-                column()
-                    .w(px(560.))
-                    .p(px(32.))
-                    .gap(px(16.))
-                    .rounded(px(16.))
-                    .border_1()
-                    .border_color(paint.outline_variant)
-                    .bg(paint.surface)
-                    .child(
-                        div()
-                            .text_size(px(24.))
-                            .line_height(px(32.))
-                            .font_weight(FontWeight::BOLD)
-                            .child(cx.text("shell.setup")),
-                    )
-                    .child(quiet(cx.text("shell.setup.lead"), cx))
-                    .child(
-                        column()
-                            .child(line(
-                                start,
-                                Some(cx.text("shell.computer.start.lead")),
-                                starts,
-                                "setup start",
-                                cx,
-                            ))
-                            .children(command),
-                    )
-                    .child(
-                        row()
-                            .gap(px(12.))
-                            .pt(px(8.))
-                            .child(
-                                div().flex_1().relative().child(
-                                    Button::new("skip")
-                                        .large()
-                                        .w_full()
-                                        .label(cx.text("shell.setup.skip"))
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.end(false, window, cx);
-                                        }))
-                                        .named("setup skip"),
-                                ),
-                            )
-                            .child(
-                                div().flex_1().relative().child(
-                                    Button::new("done")
-                                        .primary()
-                                        .large()
-                                        .w_full()
-                                        .label(cx.text("shell.setup.done"))
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.end(true, window, cx);
-                                        }))
-                                        .named("setup done"),
-                                ),
-                            ),
-                    ),
-            )
     }
 }

@@ -99,8 +99,11 @@ impl Home {
                     });
                     this.shell = Some((shell, ended));
                     this.setup = Setup::due(&this.store, cx).map(|setup| {
-                        let done = cx.subscribe_in(&setup, window, |this, _, _, window, cx| {
+                        let done = cx.subscribe_in(&setup, window, |this, _, done, window, cx| {
                             this.setup = None;
+                            if let (Some(route), Some((shell, _))) = (done.0.clone(), &this.shell) {
+                                shell.update(cx, |shell, cx| shell.go(route, window, cx));
+                            }
                             this.ask(window, cx);
                             cx.notify();
                         });
