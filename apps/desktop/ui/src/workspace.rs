@@ -268,6 +268,37 @@ pub struct Entry {
     pub page: fn(&mut Window, &mut App) -> Box<dyn Opened>,
 }
 
+/// A page of the client's settings that an app brings: what is about this computer and that app.
+#[derive(Clone)]
+pub struct SettingsPart {
+    pub id: &'static str,
+    /// The text id of its name.
+    pub name: &'static str,
+    pub icon: &'static str,
+    /// The module of the workspace it belongs to.
+    pub module: &'static str,
+    pub view: fn(&mut Window, &mut App) -> AnyView,
+}
+
+#[derive(Default)]
+struct SettingsParts(Vec<SettingsPart>);
+impl Global for SettingsParts {}
+
+impl SettingsPart {
+    /// Adds the page after the client's own. Once, when the client starts.
+    pub fn add(self, cx: &mut App) {
+        cx.default_global::<SettingsParts>().0.push(self);
+    }
+    /// The ones of the modules that are on.
+    pub fn all(cx: &App) -> Vec<Self> {
+        let workspace = Workspace::of(cx);
+        let parts = cx.try_global::<SettingsParts>();
+        let parts = parts.into_iter().flat_map(|parts| &parts.0);
+        let parts = parts.filter(|part| workspace.has(part.module));
+        parts.cloned().collect()
+    }
+}
+
 /// An app's page. `go` is told where to go: at first, and whenever a link leads into the app.
 pub trait Page: gpui::Render + 'static {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>);

@@ -25,4 +25,6 @@ pub use parts::Named;
 pub use route::Route;
 pub use texts::Language;
 pub use when::When;
-pub use workspace::{Calls, Entry, Loaded, News, Page, Words, Workspace, open, open_link, speak};
+pub use workspace::{
+    Calls, Entry, Loaded, News, Page, SettingsPart, Words, Workspace, open, open_link, speak,
+};

@@ -7,8 +7,8 @@ use crate::{
     shell::{Appearance, Ended, palettes},
 };
 use gpui::{
-    AnyElement, Context, Div, Entity, EventEmitter, FontWeight, Render, Role, SharedString, Window,
-    div, prelude::*, px, rgba,
+    AnyElement, AnyView, Context, Div, Entity, EventEmitter, FontWeight, Render, Role,
+    SharedString, Window, div, prelude::*, px, rgba,
 };
 use gpui_component::{
     Disableable,
@@ -28,7 +28,7 @@ use ows_api::{
     },
 };
 use ows_ui::{
-    Calls, Loaded, Named, News, Paints, Words, Workspace,
+    Calls, Loaded, Named, News, Paints, SettingsPart, Words, Workspace,
     offer::leave,
     palette::PALETTES,
     parts::{
@@ -38,6 +38,7 @@ use ows_ui::{
     people::person,
     texts::Language,
 };
+use std::collections::HashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Part {
@@ -77,6 +78,9 @@ const PARTS: [(Part, &str, &str, &str); 5] = [
 
 pub struct Settings {
     part: Part,
+    /// The page of an app that is open instead of a part, and that app's view, made once.
+    added: Option<&'static str>,
+    views: HashMap<&'static str, AnyView>,
     preferences: PreferencesGetOutput,
     told: Loaded<Vec<Told>>,
     computer: Entity<Computer>,
@@ -95,6 +99,8 @@ impl Settings {
         });
         let mut this = Self {
             part: Part::Look,
+            added: None,
+            views: HashMap::new(),
             preferences,
             told: Loaded::Waiting,
             computer: cx.new(Computer::new),
@@ -456,6 +462,38 @@ impl Settings {
     }
 }
 
+impl Settings {
+    fn own_part(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let (_, id, _, title) = PARTS[self.part as usize];
+        let body = match self.part {
+            Part::Look => self.look_part(cx),
+            Part::Language => self.language_part(cx),
+            Part::Notices => self.notices_part(cx),
+            Part::Computer => div().child(self.computer.clone()),
+            Part::Account => self.account_part(cx),
+        };
+        column()
+            .id(id)
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .overflow_y_scrollbar()
+            .child(
+                column()
+                    .max_w(px(760.))
+                    .p(px(28.))
+                    .gap(px(20.))
+                    .child(
+                        div()
+                            .text_size(px(22.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(cx.text(title)),
+                    )
+                    .child(body),
+            )
+    }
+}
+
 fn section(title: SharedString, content: impl IntoElement) -> Div {
     column()
         .gap(px(10.))
@@ -468,24 +506,42 @@ impl Render for Settings {
         let parts: Vec<_> = PARTS
             .into_iter()
             .map(|(part, id, icon, label)| {
-                side_row(id, self.part == part, cx)
+                side_row(id, self.added.is_none() && self.part == part, cx)
                     .aria_label(cx.text(label))
                     .child(symbol(icon).size(px(20.)))
                     .child(cx.text(label))
                     .named(format!("settings {id}"))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.part = part;
+                        (this.part, this.added) = (part, None);
                         cx.notify();
                     }))
             })
             .collect();
-        let (_, id, _, title) = PARTS[self.part as usize];
-        let body = match self.part {
-            Part::Look => self.look_part(cx),
-            Part::Language => self.language_part(cx),
-            Part::Notices => self.notices_part(cx),
-            Part::Computer => div().child(self.computer.clone()),
-            Part::Account => self.account_part(cx),
+        let added: Vec<_> = SettingsPart::all(cx)
+            .into_iter()
+            .map(|part| {
+                side_row(part.id, self.added == Some(part.id), cx)
+                    .aria_label(cx.text(part.name))
+                    .child(symbol(part.icon).size(px(20.)))
+                    .child(cx.text(part.name))
+                    .named(format!("settings {}", part.id))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let view = || (part.view)(window, cx);
+                        this.views.entry(part.id).or_insert_with(view);
+                        this.added = Some(part.id);
+                        cx.notify();
+                    }))
+            })
+            .collect();
+        let view = self.added.and_then(|id| self.views.get(id)).cloned();
+        let content = match view {
+            Some(view) => div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .child(view)
+                .into_any_element(),
+            None => self.own_part(cx).into_any_element(),
         };
         div()
             .flex()
@@ -493,28 +549,9 @@ impl Render for Settings {
             .child(
                 side(cx)
                     .child(side_head(cx.text("shell.settings"), div()))
-                    .children(parts),
+                    .children(parts)
+                    .children(added),
             )
-            .child(
-                column()
-                    .id(id)
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .overflow_y_scrollbar()
-                    .child(
-                        column()
-                            .max_w(px(760.))
-                            .p(px(28.))
-                            .gap(px(20.))
-                            .child(
-                                div()
-                                    .text_size(px(22.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(cx.text(title)),
-                            )
-                            .child(body),
-                    ),
-            )
+            .child(content)
     }
 }
