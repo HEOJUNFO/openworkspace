@@ -289,10 +289,8 @@ impl Reader {
             if event.hidden == Some(true) {
                 return vec![];
             }
-            let changed = event.occurrences.into_iter().flatten();
-            let changed = changed
-                .filter(|one| one.recurrence_id == first.recurrence_id)
-                .next_back();
+            let mut changed = event.occurrences.into_iter().flatten();
+            let changed = changed.rfind(|one| one.recurrence_id == first.recurrence_id);
             let without = changed
                 .as_ref()
                 .and_then(|one| one.excluded.clone())

@@ -194,13 +194,7 @@ fn todos(how: (&str, Language), hour: i8) {
     assert!(tour.wait(&name).top() > place.top() + px(40.));
     tour.click(&format!("ring {title}"));
     tour.shot("todo-done");
-    ask::<ItemDelete>(
-        &mut tour,
-        &ItemDeleteInput {
-            item: item.id,
-            ..Default::default()
-        },
-    );
+    ask::<ItemDelete>(&mut tour, &ItemDeleteInput { item: item.id });
     tour.wait_gone(&name);
 }
 

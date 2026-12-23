@@ -3,7 +3,7 @@
 use crate::{
     layout::{View, add_days, days_of, step},
     model::{instant, iso},
-    periods::on_day,
+    periods::{Spans, on_day},
 };
 use gpui::{
     AnyElement, Context, Div, Render, Role, ScrollHandle, SharedString, Window, div, point,
@@ -24,8 +24,8 @@ pub struct Preview {
     day: Date,
     calendar: String,
     zone: String,
-    week: Vec<Vec<(i64, i64)>>,
-    own: Vec<(Date, Vec<(i64, i64)>)>,
+    week: Vec<Spans>,
+    own: Vec<(Date, Spans)>,
     duration: i64,
     busy: Vec<(Timestamp, Timestamp)>,
     /// The busy times could not be read.
@@ -54,8 +54,8 @@ impl Preview {
     }
     pub fn follow(
         &mut self,
-        week: Vec<Vec<(i64, i64)>>,
-        own: Vec<(Date, Vec<(i64, i64)>)>,
+        week: Vec<Spans>,
+        own: Vec<(Date, Spans)>,
         duration: i64,
         zone: String,
         calendar: String,

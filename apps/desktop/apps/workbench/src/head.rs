@@ -7,7 +7,7 @@ use crate::{
 };
 use gpui::{App, Context, Div, Entity, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
-    Disableable, Icon, Sizable,
+    Disableable, Sizable,
     button::{Button, ButtonVariants},
     date_picker::{DatePicker, DatePickerState},
     input::Input,
@@ -245,7 +245,7 @@ impl Overview {
                 Button::new("refresh")
                     .ghost()
                     .small()
-                    .icon(Icon::from(symbol("refresh")))
+                    .icon(symbol("refresh"))
                     .label(cx.text("workbench.refresh"))
                     .loading(self.is_reading())
                     .disabled(self.is_reading())

@@ -9,7 +9,7 @@ use gpui::{
     SharedString, Stateful, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Icon, Sizable,
+    Disableable, Sizable,
     button::{Button, ButtonVariants},
     input::{Input, InputEvent, InputState},
     menu::{DropdownMenu, PopupMenuItem},
@@ -403,7 +403,7 @@ impl Render for Duties {
                 Button::new("refresh")
                     .ghost()
                     .small()
-                    .icon(Icon::from(symbol("refresh")))
+                    .icon(symbol("refresh"))
                     .label(cx.text("workbench.refresh"))
                     .loading(self.reading > 0)
                     .disabled(self.reading > 0)

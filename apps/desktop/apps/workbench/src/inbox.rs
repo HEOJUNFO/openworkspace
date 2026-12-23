@@ -165,7 +165,7 @@ impl Overview {
                     ways.iter().fold(menu, |menu, (name, icon, label, to)| {
                         let to = to.clone();
                         menu.item(
-                            menu_item(*name, *icon, label.clone())
+                            menu_item(*name, icon, label.clone())
                                 .on_click(move |_, window, cx| open_link(&to, window, cx)),
                         )
                     })

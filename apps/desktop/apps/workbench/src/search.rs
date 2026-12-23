@@ -164,7 +164,7 @@ impl Overview {
                 let text: SharedString = one.text.replace('\n', " ").into();
                 line(("passage", at), &one.link, cx)
                     .min_h(px(48.))
-                    .child(copy(text, Some(cx.short(one.at).into()), cx))
+                    .child(copy(text, Some(cx.short(one.at)), cx))
                     .named(format!("passage {at}"))
             })
             .collect();

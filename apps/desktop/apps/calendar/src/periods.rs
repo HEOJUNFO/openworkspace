@@ -6,6 +6,9 @@ use gpui_component::time_field::{TimeField, TimeFieldEvent, TimeFieldState};
 use jiff::civil::{Date, Time};
 use ows_ui::{Named, parts::row};
 
+/// The times of one day, from and to, in minutes from midnight.
+pub type Spans = Vec<(i64, i64)>;
+
 /// From nine to five, unless the person says otherwise.
 pub const WORKDAY: (i64, i64) = (540, 1020);
 const DAY: i64 = 1440;
@@ -41,11 +44,7 @@ pub fn sound(periods: &[(i64, i64)]) -> bool {
 }
 
 /// Which hours are offered on a day: its own where it has some, else those of its weekday.
-pub fn on_day(
-    day: Date,
-    week: &[Vec<(i64, i64)>],
-    own: &[(Date, Vec<(i64, i64)>)],
-) -> Vec<(i64, i64)> {
+pub fn on_day(day: Date, week: &[Spans], own: &[(Date, Spans)]) -> Spans {
     match own.iter().find(|(date, _)| *date == day) {
         Some((_, periods)) => periods.clone(),
         None => week[day.weekday().to_monday_zero_offset() as usize].clone(),

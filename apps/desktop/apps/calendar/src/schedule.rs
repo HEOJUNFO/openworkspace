@@ -3,7 +3,7 @@
 use crate::{
     choice::choice,
     marks::alike,
-    periods::{Period, PeriodChanged, WORKDAY, on_day, sound},
+    periods::{Period, PeriodChanged, Spans, WORKDAY, on_day, sound},
     preview::Preview,
     questions::Asked,
     times::{Zones, zone_select},
@@ -21,7 +21,7 @@ use jiff::civil::Date;
 use ows_api::calendar::{
     AppointmentCreate, AppointmentCreateInput, AppointmentUpdate, AppointmentUpdateInput,
     appointment_create::{Adjustment, Period as Period2, Settings, Window as Window2},
-    appointment_get::Appointment,
+    appointment_list::Appointment,
     calendar_list::Calendar as Shared,
 };
 use ows_ui::{Calls, Words, Workspace, parts::confirm, pick::date_field};
@@ -251,7 +251,7 @@ impl Schedule {
         .detach();
         period
     }
-    fn hours(&self, cx: &gpui::App) -> (Vec<Vec<(i64, i64)>>, Vec<(Date, Vec<(i64, i64)>)>) {
+    fn hours(&self, cx: &gpui::App) -> (Vec<Spans>, Vec<(Date, Spans)>) {
         let values = |periods: &Vec<Entity<Period>>| {
             let periods = periods.iter();
             periods.map(|one| one.read(cx).value()).collect::<Vec<_>>()
@@ -334,7 +334,7 @@ impl Schedule {
         Settings {
             title: text(&self.title),
             host_name: Some(host).filter(|host| !host.is_empty()),
-            description_lines: Some(lines).filter(|_| !plain.is_empty()),
+            description_lines: (!plain.is_empty()).then_some(lines),
             description: Some(plain),
             time_zone: self.zone_name.clone(),
             conferencing: Some(if self.meet { "meet" } else { "none" }.into()),

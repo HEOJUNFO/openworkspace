@@ -277,7 +277,7 @@ impl Overview {
                     .dropdown_menu(move |menu, _, _| {
                         kinds.iter().fold(menu, |menu, (kind, name, icon, label)| {
                             let (this, kind) = (this.clone(), *kind);
-                            menu.item(menu_item(*name, *icon, label.clone()).on_click(
+                            menu.item(menu_item(*name, icon, label.clone()).on_click(
                                 move |_, window, cx| {
                                     this.update(cx, |this, cx| this.make_file(kind, window, cx))
                                 },

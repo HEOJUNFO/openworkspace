@@ -651,7 +651,7 @@ impl Overview {
                 _ if row.mentions > 0 => {
                     Some(cx.text_with("workbench.mention", &[("count", row.mentions.into())]))
                 }
-                Some(at) if kind == Kind::Chat => Some(cx.short(at).into()),
+                Some(at) if kind == Kind::Chat => Some(cx.short(at)),
                 _ => None,
             };
             let title = if row.title.is_empty() {

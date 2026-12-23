@@ -17,6 +17,9 @@ use ows_ui::{
 };
 use std::{ops::Range, rc::Rc};
 
+/// What a press on a day does.
+type Press = Rc<dyn Fn(&mut Calendar, Date, &mut gpui::Window, &mut Context<Calendar>)>;
+
 /// How a small month is drawn: where it stands decides its colors and what a day's press does.
 pub(crate) struct Small {
     /// Tells the days of one small month from those of another.
@@ -26,7 +29,7 @@ pub(crate) struct Small {
     pub hover: Hsla,
     /// The day the calendar is on, and its colors.
     pub chosen: Option<(Date, Hsla, Hsla)>,
-    pub press: Rc<dyn Fn(&mut Calendar, Date, &mut gpui::Window, &mut Context<Calendar>)>,
+    pub press: Press,
 }
 
 impl Calendar {

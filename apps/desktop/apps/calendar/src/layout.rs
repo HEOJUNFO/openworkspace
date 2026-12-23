@@ -66,7 +66,7 @@ pub fn month_days(date: Date, first: Weekday) -> Vec<Date> {
     let last = date.last_of_month();
     let start = week_start(date.first_of_month(), first);
     let mut days: Vec<Date> = vec![];
-    while days.len() % 7 != 0 || days.last().is_none_or(|day| *day < last) {
+    while !days.len().is_multiple_of(7) || days.last().is_none_or(|day| *day < last) {
         days.push(add_days(start, days.len() as i32));
     }
     days

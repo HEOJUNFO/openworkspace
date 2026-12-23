@@ -408,8 +408,8 @@ impl Calendar {
                 Some(Thing::Plan(at)) => placed(block, block.top, block.bottom - block.top)
                     .child(self.draw_plan(*at, Some(block), cx)),
                 None => {
-                    let timed = self.drawn.due.iter().filter(|mark| mark.minutes.is_some());
-                    let Some(mark) = timed.skip(block.of - self.drawn.things.len()).next() else {
+                    let mut timed = self.drawn.due.iter().filter(|mark| mark.minutes.is_some());
+                    let Some(mark) = timed.nth(block.of - self.drawn.things.len()) else {
                         continue;
                     };
                     let id = &self.todos[mark.todo].id;

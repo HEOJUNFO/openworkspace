@@ -127,7 +127,7 @@ impl WorkPlace {
             building_id: self.building.clone().filter(|_| self.kind == "building"),
             date,
             weekdays,
-            label: Some(label).filter(|_| self.kind == "custom"),
+            label: (self.kind == "custom").then_some(label),
             kind: self.kind.clone(),
         };
         cx.call_in::<WorklocationSet>(window, input, |this, answer, window, cx| {

@@ -262,7 +262,7 @@ impl Overview {
             .when(on_board, |feed_| {
                 feed_.children(self.draw_related(feed, cx))
             })
-            .children((sorts.len() > 0).then(|| self.draw_sorts(which, &sorts, sort, cx)))
+            .children((!sorts.is_empty()).then(|| self.draw_sorts(which, &sorts, sort, cx)))
             .children(
                 (piles.len() > 1 && piles.iter().any(|pile| !pile.records.is_empty()))
                     .then(|| self.draw_piles(which, &piles, monthly, active, cx)),

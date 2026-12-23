@@ -198,7 +198,7 @@ impl Calendar {
             .flex_1()
             .min_w_0()
             .overflow_hidden()
-            .when(at % self.month_columns() != 0, |cell| {
+            .when(!at.is_multiple_of(self.month_columns()), |cell| {
                 cell.border_l_1().border_color(paint.outline_variant)
             })
             .when(is_weekend(day), |cell| {
