@@ -13,8 +13,24 @@ pub fn tour(
     size: (f32, f32),
     entries: Vec<Entry>,
 ) -> Option<Tour> {
-    let shell = shell(look, language, entries)?;
-    Some(Tour::open(name, look, language, size, shell))
+    let (address, cookie) = Tour::at()?;
+    Some(tour_at(
+        &address, &cookie, name, look, language, size, entries,
+    ))
+}
+
+/// The same at another address, such as a line to the workspace that the test cuts.
+pub fn tour_at(
+    address: &str,
+    cookie: &str,
+    name: &str,
+    look: &str,
+    language: Language,
+    size: (f32, f32),
+    entries: Vec<Entry>,
+) -> Tour {
+    let shell = shell_at(address, cookie, look, language, entries);
+    Tour::open(name, look, language, size, shell)
 }
 
 /// What makes the shell for a tour, for one that brings its own window.
@@ -24,11 +40,21 @@ pub fn shell(
     entries: Vec<Entry>,
 ) -> Option<impl FnOnce(&mut Window, &mut App) -> Entity<Shell> + use<>> {
     let (address, cookie) = Tour::at()?;
+    Some(shell_at(&address, &cookie, look, language, entries))
+}
+
+fn shell_at(
+    address: &str,
+    cookie: &str,
+    look: &str,
+    language: Language,
+    entries: Vec<Entry>,
+) -> impl FnOnce(&mut Window, &mut App) -> Entity<Shell> + use<> {
     crate::init();
-    let address = Address::parse(&address)
-        .expect("OWS_TOUR is an address")
+    let address = Address::parse(address)
+        .expect("the workspace has an address")
         .unencrypted();
-    let api = Api::with_cookie(&Client::default(), address, &cookie, language.tag());
+    let api = Api::with_cookie(&Client::default(), address, cookie, language.tag());
     let store = Store::in_memory();
     let (palette, mode) = look.split_once(':').expect("a palette and a mode");
     let kept = Appearance {
@@ -39,8 +65,8 @@ pub fn shell(
     let mut begin = Begin::read(&api, &store).expect("the workspace answers");
     // The tour says which language it is in, whatever the person chose.
     begin.forget_language();
-    Some(move |window: &mut Window, cx: &mut App| {
+    move |window: &mut Window, cx: &mut App| {
         crate::keys(cx);
         cx.new(|cx| Shell::new(api, store, begin, entries, window, cx))
-    })
+    }
 }
