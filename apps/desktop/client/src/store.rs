@@ -15,19 +15,26 @@ const VERSION: i64 = 1;
 /// Answers nobody asked for in this time go.
 const KEPT_MS: i64 = 60 * 24 * 60 * 60 * 1000;
 
+/// A folder the system names for this program. A name that holds nothing or no whole path counts as none, as the systems
+/// have it.
+pub fn named_folder(name: &str) -> Option<PathBuf> {
+    let folder = PathBuf::from(std::env::var_os(name)?);
+    folder.is_absolute().then_some(folder)
+}
+
 #[derive(Clone)]
 pub struct Store(Arc<Mutex<Connection>>);
 
 impl Store {
     /// The client's folder on this system.
     pub fn folder() -> PathBuf {
-        let home = |name| std::env::var_os(name).map(PathBuf::from);
         let base = if cfg!(target_os = "macos") {
-            home("HOME").map(|home| home.join("Library/Application Support"))
+            named_folder("HOME").map(|home| home.join("Library/Application Support"))
         } else if cfg!(windows) {
-            home("LOCALAPPDATA")
+            named_folder("LOCALAPPDATA")
         } else {
-            home("XDG_DATA_HOME").or_else(|| home("HOME").map(|home| home.join(".local/share")))
+            named_folder("XDG_DATA_HOME")
+                .or_else(|| named_folder("HOME").map(|home| home.join(".local/share")))
         };
         base.unwrap_or_else(std::env::temp_dir)
             .join("Open Workspace")

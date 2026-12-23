@@ -68,7 +68,7 @@ mod system {
     use std::fs;
 
     fn place() -> io::Result<PathBuf> {
-        let chosen = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
+        let chosen = ows_client::named_folder("XDG_CONFIG_HOME");
         let folder = chosen.or_else(|| home().map(|home| home.join(".config")));
         let folder = folder.ok_or(io::ErrorKind::NotFound)?;
         Ok(folder.join("autostart/open-workspace.desktop"))
@@ -94,7 +94,7 @@ pub fn register(installed: &Installed) -> io::Result<()> {
     if installed.kind != Kind::Archive {
         return Ok(());
     }
-    let chosen = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from);
+    let chosen = ows_client::named_folder("XDG_DATA_HOME");
     let share = chosen.or_else(|| crate::home().map(|home| home.join(".local/share")));
     let share = share.ok_or(io::ErrorKind::NotFound)?;
     let (entry, icons) = (

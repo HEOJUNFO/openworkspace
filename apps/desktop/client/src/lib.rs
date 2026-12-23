@@ -23,7 +23,7 @@ pub use http::{Client, Failure, Found, Refusal};
 pub use link::Link;
 pub use release::Release;
 pub use session::Session;
-pub use store::Store;
+pub use store::{Store, named_folder};
 pub use vault::{Keychain, Unavailable, Vault};
 
 /// How the client names itself. The server reads the part before the slash.

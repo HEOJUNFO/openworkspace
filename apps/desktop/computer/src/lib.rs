@@ -20,7 +20,7 @@ use std::{
 /// The person's own folder.
 pub(crate) fn home() -> Option<PathBuf> {
     let name = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-    std::env::var_os(name).map(PathBuf::from)
+    ows_client::named_folder(name)
 }
 
 /// Writes a file that only this person reads, whole or not at all.
