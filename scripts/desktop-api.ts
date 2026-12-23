@@ -3,11 +3,11 @@
 // changed file here and as an error where the client reads it (apps/desktop/DESIGN.md, "Calls").
 //
 // `pnpm desktop:api` after adding an id to apps/desktop/api/used/<module>.txt or changing a capability in one;
-// `pnpm desktop:api --check` says what is out of date and writes nothing.
+// `pnpm desktop:api --check` says what is out of date and writes nothing, as `pnpm check` does.
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const api = join(root, "apps/desktop/api");
@@ -50,26 +50,36 @@ function shape(schema: Schema | undefined): Schema {
   return out;
 }
 
-const check = process.argv.includes("--check");
-const given = process.argv.find((argument) => argument.endsWith(".json"));
-const described: Described = given ? JSON.parse(await readFile(given, "utf8")) : await description();
-const problems: string[] = [];
-for (const file of (await readdir(join(api, "used"))).filter((name) => name.endsWith(".txt")).sort()) {
-  const module = file.slice(0, -4);
-  const ids = (await readFile(join(api, "used", file), "utf8")).split("\n").map((line) => line.replace(/#.*/, "").trim()).filter(Boolean);
-  const capabilities = ids.flatMap((id) => {
-    const route = described.paths[`/workspace-api/capabilities/${id}`]?.post;
-    if (!route || !id.startsWith(`${module}.`) || ids.indexOf(id) !== ids.lastIndexOf(id)) {
-      problems.push(`${file}: ${id} is ${!route ? "no capability of this server" : id.startsWith(`${module}.`) ? "named twice" : "of another module"}`);
-      return [];
-    }
-    return [{ id, input: shape(route.requestBody?.content?.["application/json"]?.schema), output: shape(route.responses?.["200"]?.content?.["application/json"]?.schema) }];
-  });
-  const text = `[\n${capabilities.map((capability) => JSON.stringify(capability)).join(",\n")}\n]\n`;
-  const path = join(api, "schema", `${module}.json`);
-  if (text === await readFile(path, "utf8").catch(() => "")) continue;
-  if (check) problems.push(`schema/${module}.json is not what the server describes: run pnpm desktop:api`);
-  else { await writeFile(path, text); console.log(`schema/${module}.json: ${capabilities.length} capabilities`); }
+/**
+ * What the client's list of capabilities asks for and this server has not, and with `check` each file that is out of
+ * date; without it the files are written. `pnpm check` asks this of the server it has started anyway.
+ */
+export async function desktopApi(described: Described, check: boolean): Promise<string[]> {
+  const problems: string[] = [];
+  for (const file of (await readdir(join(api, "used"))).filter((name) => name.endsWith(".txt")).sort()) {
+    const module = file.slice(0, -4);
+    const ids = (await readFile(join(api, "used", file), "utf8")).split("\n").map((line) => line.replace(/#.*/, "").trim()).filter(Boolean);
+    const capabilities = ids.flatMap((id) => {
+      const route = described.paths[`/workspace-api/capabilities/${id}`]?.post;
+      if (!route || !id.startsWith(`${module}.`) || ids.indexOf(id) !== ids.lastIndexOf(id)) {
+        problems.push(`apps/desktop/api/used/${file}: ${id} is ${!route ? "no capability of this server" : id.startsWith(`${module}.`) ? "named twice" : "of another module"}`);
+        return [];
+      }
+      return [{ id, input: shape(route.requestBody?.content?.["application/json"]?.schema), output: shape(route.responses?.["200"]?.content?.["application/json"]?.schema) }];
+    });
+    const text = `[\n${capabilities.map((capability) => JSON.stringify(capability)).join(",\n")}\n]\n`;
+    const path = join(api, "schema", `${module}.json`);
+    if (text === await readFile(path, "utf8").catch(() => "")) continue;
+    if (check) problems.push(`apps/desktop/api/schema/${module}.json is not what the server describes: run pnpm desktop:api`);
+    else { await writeFile(path, text); console.log(`schema/${module}.json: ${capabilities.length} capabilities`); }
+  }
+  return problems;
 }
-for (const problem of problems) console.error(problem);
-process.exit(problems.length ? 1 : 0);
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const given = process.argv.find((argument) => argument.endsWith(".json"));
+  const described: Described = given ? JSON.parse(await readFile(given, "utf8")) : await description();
+  const problems = await desktopApi(described, process.argv.includes("--check"));
+  for (const problem of problems) console.error(problem);
+  process.exit(problems.length ? 1 : 0);
+}

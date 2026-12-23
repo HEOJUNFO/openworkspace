@@ -345,10 +345,11 @@ export async function loadCatalog(extra = [], removeDirectory = removeTestDirect
     try {
       // The skills are read once every module has started, since each adds its own as it starts.
       await server.app.ready();
-      const httpRoutes = extractHttpRoutes(server.app.swagger());
+      const described = server.app.swagger();
+      const httpRoutes = extractHttpRoutes(described);
       return {
         capabilities: registry.definitions(), fixtureCapabilities, events: events.definitions(), privileges, resourceRoles, attentionKinds, notifyingModules,
-        httpRoutes, skills: skills.all(), settings, variables: [...toolVariables, ...serviceVariables(root)], version,
+        described, httpRoutes, skills: skills.all(), settings, variables: [...toolVariables, ...serviceVariables(root)], version,
       };
     } finally {
       await server.close();
@@ -425,6 +426,14 @@ export async function checkCapabilities(extra = [], removeDirectory = removeTest
     }
     const tag = compat.mode === "frozen" ? `frozen release ${compat.release}` : "pre-release mode";
     console.log(`Contracts verified (${tag}): ${Object.keys(compat.snapshot.capabilities).length} capabilities, ${Object.keys(compat.snapshot.events).length} events, ${Object.keys(compat.snapshot.httpRoutes).length} HTTP routes, fingerprint ${compat.fingerprint.slice(0, 12)}.`);
+    // The desktop client's types are made from this description, so a change here is a change there.
+    const { desktopApi } = await import("./desktop-api.ts");
+    const outdated = await desktopApi(catalog.described, true);
+    if (outdated.length) {
+      console.error(outdated.join("\n"));
+      return 1;
+    }
+    console.log("The desktop client's types are those of this server's description.");
   }
   return exitCode;
 }
