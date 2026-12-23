@@ -196,7 +196,7 @@ impl Detail {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(cx.text_with("meet.info.code", &code_line)),
+                            .child(cx.text_with("meet.detail.code", &code_line)),
                     )
                     .child(
                         icon_button("copy-code", "content_copy", cx.text("meet.home.copyCode"))
