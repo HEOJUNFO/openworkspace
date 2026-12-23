@@ -142,6 +142,7 @@ impl Walk {
         tour.click("edit");
         tour.wait("save");
         tour.click("job");
+        tour.keys("end");
         tour.write(" and baker");
         tour.click("save");
         tour.wait("toast-action");
