@@ -1,11 +1,10 @@
-//! The program's icon on Windows, which reads it, and what the program declares, from the program itself.
+//! The program's icon and name on Windows, which reads them from the program itself. What the program declares to the
+//! system, such as how it scales, comes with GPUI.
 fn main() {
     println!("cargo::rerun-if-changed=icons/open-workspace.ico");
-    println!("cargo::rerun-if-changed=../package/windows.manifest");
     #[cfg(windows)]
     winresource::WindowsResource::new()
         .set_icon("icons/open-workspace.ico")
-        .set_manifest_file("../package/windows.manifest")
         .set("ProductName", "Open Workspace")
         .set("FileDescription", "Open Workspace")
         .compile()
