@@ -4,5 +4,7 @@ pub mod audit;
 pub mod event;
 pub mod feedback;
 pub mod filter;
+pub mod operations;
 pub mod reports;
+pub mod restore;
 pub mod tasks;

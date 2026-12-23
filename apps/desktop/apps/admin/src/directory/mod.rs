@@ -5,6 +5,7 @@ pub mod chart;
 pub mod duties;
 pub mod groups;
 pub mod import;
+pub mod notices;
 pub mod people;
 pub mod person;
 pub mod rule;

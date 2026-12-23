@@ -7,6 +7,7 @@ use super::{
 };
 use crate::known::Known;
 use gpui::{App, IntoElement, ParentElement, SharedString, Styled, Window};
+use ows_api::Value;
 use ows_api::admin::{
     ContextExplainSetting, ContextExplainSettingInput, SettingChange, SettingChangeInput,
     SettingHistory, SettingHistoryInput, SettingPreview, SettingPreviewInput,
@@ -204,6 +205,32 @@ fn consequences(
         }
     }
     said.into()
+}
+
+/// A setting of the organization as it is now, for a page with a form of its own for it.
+pub fn find(key: &str, cx: &App) -> Option<Setting> {
+    let settings = Known::of(cx).settings.ready()?;
+    settings.iter().find(|setting| setting.key == key).cloned()
+}
+/// Sets it for the whole organization.
+pub fn set(api: &Api, setting: &Setting, value: Value) -> Answer<()> {
+    api.call::<SettingChange>(&SettingChangeInput {
+        key: setting.key.clone(),
+        value: Some(value),
+        expected_version: version(setting),
+        ..Default::default()
+    })
+    .map(|_| ())
+}
+
+/// The same for a value that is given up, so that the layer above applies again.
+pub fn unset(api: &Api, setting: &Setting) -> Answer<()> {
+    api.call::<SettingChange>(&SettingChangeInput {
+        key: setting.key.clone(),
+        expected_version: version(setting),
+        ..Default::default()
+    })
+    .map(|_| ())
 }
 
 /// Gives up what is set here: the value of the layer above applies again.

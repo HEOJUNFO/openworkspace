@@ -12,3 +12,4 @@ pub mod retention;
 pub mod scim;
 pub mod signin;
 pub mod sso;
+pub mod why;

@@ -7,9 +7,7 @@ use ows_api::admin::{
     ExportDeleteInput, ExportGet, ExportGetInput, ExportList, ExportListInput, ExportSources,
     ExportSourcesInput, export_get::Export, export_sources::Export as Source,
 };
-use ows_client::CallError;
 use ows_ui::when::size;
-use std::{fs::File, io, path::Path};
 
 pub struct Exports {
     list: Entity<Records<Export>>,
@@ -35,14 +33,6 @@ fn archive(export: &Export, cx: &App) -> SharedString {
     let words = [("files", files.into()), ("size", size(bytes).into())];
     cx.text_with("admin.dataExport.archiveSummary", &words)
 }
-fn save(api: &Api, address: &str, path: &Path) -> Answer<()> {
-    let lost = |error: io::Error| CallError::Unreadable(error.to_string());
-    let (_, mut content) = api.open(address)?;
-    let mut file = File::create(path).map_err(lost)?;
-    io::copy(&mut content, &mut file).map_err(lost)?;
-    Ok(())
-}
-
 impl Made for Exports {
     fn new(window: &mut Window, cx: &mut Context<Board<Self>>) -> Self {
         let download = on_one(cx, |_: &mut Board<Self>, export: Export, window, cx| {

@@ -5,11 +5,11 @@
 mod edit;
 mod member;
 mod order;
-mod value;
+pub mod value;
 
-pub use edit::ask_api;
+pub use edit::{find, set, unset};
 pub use member::member_policies;
-pub use value::{LANGUAGES, label, module_name};
+pub use value::{label, module_name};
 
 use crate::known::Known;
 use edit::{Then, is_set_here};

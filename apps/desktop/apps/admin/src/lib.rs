@@ -12,11 +12,13 @@ macro_rules! admin {
 mod account;
 mod apps;
 mod catalog;
+mod code;
 mod common;
 mod connections;
 mod console;
 mod directory;
 mod home;
+mod intelligence;
 mod known;
 mod module;
 mod pages;

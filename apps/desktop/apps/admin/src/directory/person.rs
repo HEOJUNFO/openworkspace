@@ -2,7 +2,7 @@
 //! in, and what they look after. Everything an administrator does for one person is done here.
 
 use super::{
-    people::{People, ROLES, role, standing},
+    people::{ROLES, role, standing},
     ways_in::{draw_sessions, draw_ways_in},
 };
 use crate::common::*;
@@ -21,10 +21,7 @@ use ows_api::{
         directory_settings_get::CustomAttribute, member_list::Member,
     },
 };
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    rc::Rc,
-};
+use std::{collections::BTreeMap, rc::Rc};
 
 pub struct Person {
     id: String,

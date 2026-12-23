@@ -8,7 +8,6 @@ use crate::known::Known;
 use gpui::{App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
 use ows_api::admin::{SettingMember, SettingMemberInput};
 use ows_ui::{
-    Words,
     cards::tell,
     parts::{column, quiet},
     records::{Batch, Records},
