@@ -252,15 +252,14 @@ impl Reader {
             if being_made(&recording) {
                 this.again = Some(later(PAUSE, cx, Self::read_again));
             }
-            if recording.revision != revision || recording.state != state {
-                if let Some(speech) = &this.speech {
-                    speech.update(cx, |speech, cx| {
-                        speech.recording = Some(recording.clone());
-                        if speech.transcript.ready().is_none() {
-                            speech.look(cx);
-                        }
-                    });
-                }
+            let changed = recording.revision != revision || recording.state != state;
+            if let Some(speech) = this.speech.as_ref().filter(|_| changed) {
+                speech.update(cx, |speech, cx| {
+                    speech.recording = Some(recording.clone());
+                    if speech.transcript.ready().is_none() {
+                        speech.look(cx);
+                    }
+                });
             }
             this.recording = Loaded::Ready(Some(recording));
             cx.notify();

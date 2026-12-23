@@ -209,9 +209,12 @@ impl Speech {
     /// Where there is no transcript: why, or a way to have one made.
     fn draw_none(&self, cx: &mut Context<Self>) -> AnyElement {
         let recording = self.recording.as_ref();
-        if recording.is_some_and(being_made) {
-            return empty("graphic_eq", cx.text("meet.recording.saving"), None, cx)
-                .into_any_element();
+        if let Some(recording) = recording.filter(|recording| being_made(recording)) {
+            let says = match recording.state.as_str() {
+                "finalizing" => "meet.recording.saving",
+                _ => "meet.detail.stillRecording",
+            };
+            return empty("graphic_eq", cx.text(says), None, cx).into_any_element();
         }
         if !self.looked {
             let comes = self.comes();

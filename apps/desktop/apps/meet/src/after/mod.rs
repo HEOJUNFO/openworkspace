@@ -17,7 +17,6 @@ use ows_api::recording::recording_get::Recording;
 use std::time::Duration;
 
 /// Does something in a while. Dropping what it answers calls it off, so that there is one look ahead at a time.
-#[must_use]
 fn later<V: 'static>(
     seconds: u64,
     cx: &mut Context<V>,

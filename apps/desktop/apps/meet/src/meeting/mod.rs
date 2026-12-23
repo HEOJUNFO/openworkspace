@@ -288,7 +288,7 @@ impl Render for Detail {
                             .named("close-detail"),
                     ),
             )
-            .child(self.draw_tabs(cx))
+            .children((!matches!(self.meeting, Loaded::Failed(_))).then(|| self.draw_tabs(cx)))
             .child(div().flex_1().min_h_0().child(self.draw_body(window, cx)))
             .named("detail")
     }
