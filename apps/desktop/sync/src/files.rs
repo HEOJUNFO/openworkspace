@@ -21,6 +21,14 @@ pub enum Kind {
     Other,
 }
 
+/// Whether nothing is at the path that was asked for, also where one of its folders is a file by now.
+pub(crate) fn is_absent(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+    )
+}
+
 /// What a file is, whatever it is called. A number of the file system is given again after a file is gone, so the
 /// time it was made belongs to it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

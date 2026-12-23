@@ -5,14 +5,13 @@
 use crate::{
     carry::{Job, Meets, Outcome, There, sha256_of},
     engine::{Engine, Later, Stop, hashed},
-    files::{Kind, Seen},
-    known::{self, Agreed, Coming, Placing, TOP, What},
+    files::{Kind, Seen, is_absent},
+    known::{self, TOP, What},
     link::DocumentLink,
     names::{self, HOLD},
-    plan::{Act, lacks_ending, name_here, name_there},
+    plan::{Act, name_here},
     remote::{Entry, Id, MINE, Sort, To},
     report::{Trouble, Why},
-    settle::aside,
     tree::{Found, Inner, Nodes, on_disk, split, within},
 };
 use ows_client::CallError;
@@ -77,6 +76,24 @@ impl Engine {
                 | Act::Give { .. }
                 | Act::GiveNew { .. }
         );
+        let known = self.known.entries();
+        let is_known = match &act {
+            Act::TrashHere { with, .. } | Act::TrashThere { with, .. } => {
+                with.iter().all(|id| known.contains_key(id))
+            }
+            Act::AgreeFolder { .. }
+            | Act::MakeFolderHere { .. }
+            | Act::MakeFolderThere { .. }
+            | Act::Examine { .. }
+            | Act::GiveNew { .. }
+            | Act::Take { .. }
+            | Act::Meet { .. } => true,
+            _ => known.contains_key(&key),
+        };
+        if !is_known {
+            // An act before it in this plan changed what both agree on.
+            return Ok(Next::Again);
+        }
         let next = match act {
             Act::Touched { id } => {
                 let mut entry = self.known.entries()[&id].clone();
@@ -119,7 +136,7 @@ impl Engine {
                 let Some(parent) = found.parent(node) else {
                     return Ok(Next::On);
                 };
-                self.shift_there(&id, &node.name, &node.path, parent)?
+                self.shift_there(&id, node, parent)?
             }
             Act::ShiftHere { id, name, numbered } => {
                 let from = node(&id).expect("it was seen here");
@@ -380,178 +397,6 @@ impl Engine {
         true
     }
 
-    fn agree_folder(&mut self, id: &str, parent: &str, here: &str, seen: Seen) -> Result<(), Stop> {
-        let Some(there) = self.entry(id) else {
-            return Ok(());
-        };
-        self.agree(Agreed {
-            id: id.to_owned(),
-            parent: parent.to_owned(),
-            sort: known::Kind::Folder,
-            numbered: self.is_numbered(&there, here),
-            name: there.name,
-            here: here.to_owned(),
-            revision: 0,
-            sha256: String::new(),
-            seen,
-            read_only: false,
-        })
-    }
-
-    fn make_folder_here(
-        &mut self,
-        id: &str,
-        name: &str,
-        path_of: impl Fn(&str) -> Option<Inner>,
-    ) -> Result<Next, Stop> {
-        let Some(parent) = self.parent_there(id) else {
-            return Ok(Next::On);
-        };
-        let above = if parent == TOP {
-            Some(Inner::new())
-        } else {
-            path_of(&parent)
-        };
-        let Some(above) = above else {
-            return Ok(Next::On);
-        };
-        let inner = within(&above, name);
-        let path = on_disk(&self.root, &inner);
-        self.touched(&inner);
-        let made = self.files.make_folder(&path).and_then(|()| {
-            self.keep_folder_of(&path)?;
-            self.files.look(&path)
-        });
-        match made {
-            Ok(seen) => {
-                self.agree_folder(id, &parent, name, seen)?;
-                Ok(Next::Again)
-            }
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(Next::Again),
-            Err(error) => {
-                self.wait(id, &inner, Some(id), why_here(&error), None);
-                Ok(Next::Waits)
-            }
-        }
-    }
-
-    fn make_folder_there(&mut self, node: &crate::tree::Node, parent: &str) -> Result<Next, Stop> {
-        let name = names::composed(names::decode(&node.name).trim());
-        if name.is_empty() {
-            self.wait(&node.path, &node.path, None, Why::NoName, Some(node.seen));
-            return Ok(Next::Waits);
-        }
-        match self.remote.make_folder(parent, &name) {
-            Ok(entry) => {
-                let id = entry.id.clone();
-                self.all.insert(id.clone(), entry);
-                self.agree_folder(&id, parent, &node.name, node.seen)?;
-                let mut entry = self.known.entries()[&id].clone();
-                // The name it has here is the person's, however Drive writes it.
-                (entry.name, entry.numbered) = (name, false);
-                self.agree(entry)?;
-                Ok(Next::Again)
-            }
-            Err(error) => {
-                let why = self.refused(error)?;
-                // What the folder it goes to is now may say more.
-                self.changed_there(Some(parent));
-                self.wait(&node.path, &node.path, None, why, Some(node.seen));
-                Ok(Next::Waits)
-            }
-        }
-    }
-
-    fn shift_there(
-        &mut self,
-        id: &str,
-        here: &str,
-        path: &str,
-        parent: &str,
-    ) -> Result<Next, Stop> {
-        let (Some(there), Some(entry)) = (self.entry(id), self.known.entries().get(id)) else {
-            return Ok(Next::On);
-        };
-        let mut entry = entry.clone();
-        let name = (here != entry.here).then(|| name_there(here, &there));
-        let folder = (parent != entry.parent).then_some(parent);
-        if name.as_deref() == Some("") {
-            self.not_shifted.insert(id.to_owned());
-            return Ok(Next::Again);
-        }
-        match self.remote.shift(id, name.as_deref(), folder) {
-            Ok(now) => {
-                entry.name = now.name.clone();
-                entry.here = here.to_owned();
-                entry.parent = parent.to_owned();
-                entry.numbered = lacks_ending(here, &now);
-                self.all.insert(id.to_owned(), now);
-                self.agree(entry)?;
-                Ok(Next::Again)
-            }
-            Err(error) => {
-                let passes = error.passes();
-                let why = self.refused(error)?;
-                self.changed_there(Some(id));
-                if passes || why == Why::Locked {
-                    self.wait(id, path, Some(id), why, None);
-                    return Ok(Next::Waits);
-                }
-                // It goes back to where it is in Drive.
-                self.not_shifted.insert(id.to_owned());
-                self.note(What::PutBack, path)?;
-                Ok(Next::Again)
-            }
-        }
-    }
-
-    fn shift_here(
-        &mut self,
-        id: &str,
-        from: &str,
-        seen: &Seen,
-        to: Inner,
-        parent: Id,
-        numbered: bool,
-    ) -> Result<Next, Stop> {
-        let (old, new) = (on_disk(&self.root, from), on_disk(&self.root, &to));
-        self.touched(from);
-        self.touched(&to);
-        let before = self.files.look(&old).ok();
-        if before.is_none_or(|before| before.identity != seen.identity) {
-            return Ok(Next::Again);
-        }
-        let moved = self.files.place(&old, &new).and_then(|()| {
-            self.keep_folder_of(&new)?;
-            self.keep_folder_of(&old)
-        });
-        match moved {
-            Ok(()) => {
-                let Some(there) = self.entry(id) else {
-                    return Ok(Next::Anew);
-                };
-                let mut entry = self.known.entries()[id].clone();
-                entry.seen = self.still(&new, &entry.seen).unwrap_or(entry.seen);
-                (entry.name, entry.here) = (there.name, split(&to).1.to_owned());
-                (entry.parent, entry.numbered) = (parent, numbered);
-                self.agree(entry)?;
-                Ok(Next::Anew)
-            }
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(Next::Again),
-            Err(error) => {
-                self.wait(id, from, Some(id), why_here(&error), None);
-                Ok(Next::Waits)
-            }
-        }
-    }
-
-    /// Gives a changed file another name, so that Drive's version can have its place.
-    pub(crate) fn step_aside(&mut self, path: &str, what: What) -> Result<(), Stop> {
-        self.touched(path);
-        self.copy_beside(&on_disk(&self.root, path), path, what)
-    }
-
-    /// The name under which a file waits until it is whole. An id comes from outside and is no name.
     pub(crate) fn waits_as(id: &str) -> String {
         format!("{}.part", &sha256_of(id.as_bytes())[..32])
     }
@@ -614,7 +459,7 @@ impl Engine {
             placing: None,
         })?;
         let written = match self.files.remove(&waits) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            Err(error) if !is_absent(&error) => Err(error),
             _ => self.files.write(&waits, false).and_then(|mut file| {
                 file.write_all(&bytes)?;
                 file.keep()
@@ -677,121 +522,6 @@ impl Engine {
             begun: false,
         });
         Next::On
-    }
-
-    /// Takes a file away whose bytes Drive has, and that may be on no disk. So not to the trash. It steps out of the
-    /// folder first, so that what somebody writes in the last moment is not removed with it.
-    fn remove_protected(&mut self, id: &str, path: &str, seen: Seen) -> Result<Next, Stop> {
-        let target = on_disk(&self.root, path);
-        self.touched(path);
-        if self.files.look(&target).ok() != Some(seen) {
-            return Ok(Next::Again);
-        }
-        let entry = self.known.entries()[id].clone();
-        let name = Self::waits_as(id);
-        let old = self.carrier.hold(&aside(&name));
-        // As if the same bytes came again: after a break they go back, and are removed once more.
-        self.known.comes(&Coming {
-            id: id.to_owned(),
-            revision: entry.revision,
-            name,
-            placing: Some(Placing {
-                before: Some(entry.sha256.clone()),
-                entry,
-                to: path.to_owned(),
-            }),
-        })?;
-        if let Err(error) = self.files.place(&target, &old) {
-            self.mended = false;
-            self.wait(id, path, Some(id), why_here(&error), Some(seen));
-            return Ok(Next::Waits);
-        }
-        let removed = self.keep_folder_of(&target).and_then(|()| {
-            if self.still(&old, &seen).is_none() {
-                return Ok(false);
-            }
-            self.files.remove(&old)?;
-            self.keep_folder_of(&old)?;
-            Ok(true)
-        });
-        match removed {
-            Ok(true) => {}
-            Ok(false) => self.recover(&old, path, What::Conflict)?,
-            Err(error) => {
-                self.mended = false;
-                self.wait(id, path, Some(id), why_here(&error), None);
-                return Ok(Next::Waits);
-            }
-        }
-        self.known.forget(&[id.to_owned()])?;
-        // The beginning of a version that was on its way goes too.
-        let _ = self.files.remove(&self.carrier.hold(&Self::waits_as(id)));
-        self.known.came(id)?;
-        self.note(What::RemovedProtected, path)?;
-        Ok(Next::Again)
-    }
-
-    fn trash_there(&mut self, id: &str, with: &[Id], nodes: &Nodes) -> Result<Next, Stop> {
-        // Programs take a file away for a moment. Here it has to be gone still. Something else that had its name
-        // already when the plan was made is another entry.
-        let system = self.files.system();
-        let others = nodes.all.iter().map(|node| names::key(&node.path, system));
-        let others: std::collections::HashSet<String> = others.collect();
-        for id in with {
-            let entry = &self.known.entries()[id];
-            let Some(folder) = self.folder_here(&entry.parent) else {
-                continue;
-            };
-            let path = within(&folder, &entry.here);
-            if !others.contains(&names::key(&path, system))
-                && self.files.look(&on_disk(&self.root, &path)).is_ok()
-            {
-                self.touched(&path);
-                return Ok(Next::Again);
-            }
-        }
-        // What is moved to Drive's trash is what this computer knew, and nothing that anybody added since.
-        if with.len() > 1 || self.known.entries()[id].sort == known::Kind::Folder {
-            let entries = self.remote.list().map_err(|error| self.broken(error))?;
-            let now: std::collections::HashMap<_, _> = entries
-                .into_iter()
-                .map(|entry| (entry.id.clone(), entry))
-                .collect();
-            if now != self.all {
-                self.all = now;
-                return Ok(Next::Again);
-            }
-        } else {
-            let now = self.remote.one(id).map_err(|error| self.broken(error))?;
-            if now.as_ref() != self.all.get(id) {
-                self.changed_there(Some(id));
-                return Ok(Next::Again);
-            }
-        }
-        let path = self.known.entries()[id].here.clone();
-        match self.remote.trash(id) {
-            Ok(()) => {
-                self.known.forget(&[id.to_owned()])?;
-                if let Some(entry) = self.all.get_mut(id) {
-                    entry.trashed = true;
-                }
-                self.note(What::TrashedThere, &path)?;
-                Ok(Next::Anew)
-            }
-            Err(error) => {
-                let passes = error.passes();
-                let why = self.refused(error)?;
-                self.changed_there(Some(id));
-                if passes || why == Why::Locked {
-                    self.wait(id, &path, Some(id), why, None);
-                    return Ok(Next::Waits);
-                }
-                // Drive keeps it, so it comes here again.
-                self.known.forget(&[id.to_owned()])?;
-                self.note(What::PutBack, &path)?;
-                Ok(Next::Again)
-            }
-        }
     }
 
     /// Why Drive refused something, or the end of this step where it cannot be asked at all.

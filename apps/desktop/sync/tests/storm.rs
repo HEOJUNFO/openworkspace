@@ -3,6 +3,7 @@
 //! but for what somebody replaced or removed who had it before them.
 
 use ows_sync::{
+    files::Files,
     known,
     names::{self, HOLD, System},
     remote::{Id, Kept, MINE, Sort},
@@ -10,7 +11,7 @@ use ows_sync::{
     testing::{
         cloud::Cloud,
         desk::{Desk, ROOT},
-        memory::Memory,
+        memory::{Memory, Shared},
     },
 };
 use std::{
@@ -244,7 +245,7 @@ fn compare(desk: &mut Desk) -> Result<(), String> {
         .iter()
         .filter_map(|t| t.id.clone())
         .collect();
-    let system = System::Mac;
+    let system = Shared(desk.memory.clone()).system();
     let entries = desk.engine().known().entries().clone();
     let mut paths = HashSet::new();
     for entry in entries.values() {
@@ -271,6 +272,17 @@ fn compare(desk: &mut Desk) -> Result<(), String> {
             // A folder that stays because of something in it.
             continue;
         }
+        let seen = Shared(desk.memory.clone()).look(&desk.path(&path)).ok();
+        let moved = seen.is_none_or(|seen| seen.identity != entry.seen.identity);
+        if moved
+            && status
+                .troubles
+                .iter()
+                .any(|t| t.id.is_none() && t.why == Why::Locked)
+        {
+            // It went into a new folder that Drive does not take yet, and waits with it.
+            continue;
+        }
         if desk.cloud.is_gone(&entry.id) {
             return Err(format!("{path} is gone in Drive"));
         }
@@ -280,16 +292,6 @@ fn compare(desk: &mut Desk) -> Result<(), String> {
         let name = names::encode(&item.name, system);
         if name != entry.here && !entry.numbered && names::decode(&entry.here) != item.name {
             return Err(format!("{path} is called {name} in Drive"));
-        }
-        let moved = desk.memory.bytes(&desk.path(&path)).is_none();
-        if moved
-            && status
-                .troubles
-                .iter()
-                .any(|t| t.id.is_none() && t.why == Why::Locked)
-        {
-            // It went into a new folder that Drive does not take yet, and waits with it.
-            continue;
         }
         if entry.sort == known::Kind::File
             && desk.memory.bytes(&desk.path(&path)) != desk.cloud.bytes(&entry.id)
@@ -328,11 +330,19 @@ fn compare(desk: &mut Desk) -> Result<(), String> {
             return Err(format!("{id} {} is in Drive alone", item.name));
         }
     }
-    let left: Vec<_> = desk
+    // What has begun to come and waits for something goes on where it is.
+    let comings = desk.engine().known().comings().unwrap();
+    let waits: Vec<_> = comings
+        .iter()
+        .filter(|coming| told_there.contains(&coming.id))
+        .collect();
+    let left = desk
         .memory
         .all(&desk.path(HOLD))
         .into_iter()
-        .map(|(name, _)| name)
+        .map(|(name, _)| name);
+    let left: Vec<_> = left
+        .filter(|name| !waits.iter().any(|coming| coming.name == *name))
         .collect();
     if left != ["folder"] {
         return Err(format!("left behind: {left:?}"));
@@ -341,7 +351,8 @@ fn compare(desk: &mut Desk) -> Result<(), String> {
 }
 
 fn storm(seed: u64) -> Result<(), String> {
-    let mut desk = Desk::new(System::Mac, seed);
+    let system = [System::Mac, System::Windows, System::Linux][seed as usize % 3];
+    let mut desk = Desk::new(system, seed);
     let mut random = fastrand::Rng::with_seed(seed);
     {
         let mut options = desk.memory.options.lock().unwrap();
@@ -449,9 +460,21 @@ fn storm(seed: u64) -> Result<(), String> {
             return Err(told(format!("<{number}> is lost")));
         }
     }
-    let status = desk.status();
-    compare(&mut desk).map_err(|what| told(format!("{what}\n{status:#?}")))
+    let (status, here) = (desk.status(), desk.here());
+    let known: Vec<_> = desk
+        .engine()
+        .known()
+        .entries()
+        .values()
+        .map(|e| (e.id.clone(), e.parent.clone(), e.here.clone()))
+        .collect();
+    compare(&mut desk).map_err(|what| told(format!("{what}\n{status:#?}\n{here:#?}\n{known:?}")))
 }
+
+/// Storms that once ended badly, out of some hundred thousand.
+const FOUND: [u64; 12] = [
+    109413, 109901, 117043, 125817, 125951, 127958, 128627, 233224, 236004, 236978, 239121, 331916,
+];
 
 #[test]
 fn nothing_is_lost_and_both_sides_agree() {
@@ -463,7 +486,8 @@ fn nothing_is_lost_and_both_sides_agree() {
     };
     let (first, count) = (number("STORM", 0), number("STORMS", 300));
     let mut bad = vec![];
-    for seed in first..first + count {
+    let found = FOUND.into_iter().filter(|_| count > 1);
+    for seed in found.chain(first..first + count) {
         // The last line before a panic says which one to run again.
         println!("STORM={seed} STORMS=1");
         if let Err(told) = storm(seed) {

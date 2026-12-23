@@ -5,14 +5,13 @@
 //! and renaming it over the old one makes another file at the same place; there the place decides.
 
 use crate::{
-    files::{Files, Identity, Kind, Seen},
+    files::{Files, Identity, Kind, Seen, is_absent},
     known::{self, Agreed, TOP},
     names::{self, passed_over},
     remote::Id,
 };
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque},
-    io,
     ops::Bound,
     path::{Path, PathBuf},
 };
@@ -161,7 +160,7 @@ impl Tree {
                 self.unread.remove(folder);
             }
             // It went since its parent was looked at. Where it did, the parent says so when it is looked at again.
-            Err(error) if error.kind() == io::ErrorKind::NotFound && !folder.is_empty() => {
+            Err(error) if is_absent(&error) && !folder.is_empty() => {
                 let still = files.look(&on_disk(&self.root, folder)).is_ok();
                 self.leave(folder);
                 if still {
@@ -329,7 +328,12 @@ pub fn identify(
                     another.id != entry.id && is(another, seen) && elsewhere(another, at).is_none()
                 }) && !is(entry, seen)
                     && elsewhere(entry, at).is_some();
-                if exchanged {
+                // Two that were given one name: the file itself says which of them it is.
+                let of_another = another.is_some_and(|another| {
+                    let one_name = another.parent == entry.parent && another.here == entry.here;
+                    another.id != entry.id && one_name && is(another, seen)
+                });
+                if exchanged || of_another {
                     continue;
                 }
                 found.pair(&entry.id, at);

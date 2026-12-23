@@ -248,7 +248,7 @@ impl World {
             };
             let node = &self.nodes[&at];
             if node.kind != Kind::Folder {
-                return Err(io::ErrorKind::NotFound.into());
+                return Err(io::ErrorKind::NotADirectory.into());
             }
             let name = names::key(&name.to_string_lossy(), system);
             let found = node
@@ -261,6 +261,9 @@ impl World {
     }
     fn split(&self, system: System, path: &Path) -> Done<(u64, String)> {
         let folder = self.find(system, path.parent().unwrap_or(Path::new("/")))?;
+        if self.nodes[&folder].kind != Kind::Folder {
+            return Err(io::ErrorKind::NotADirectory.into());
+        }
         let name = path.file_name().ok_or(io::ErrorKind::InvalidInput)?;
         Ok((folder, name.to_string_lossy().into_owned()))
     }

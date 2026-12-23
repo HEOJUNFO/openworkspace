@@ -6,8 +6,9 @@
 use crate::{
     act::why_here,
     carry::sha256_at,
-    engine::{Engine, MARK, Stop},
-    files::Kind,
+    engine::{Engine, Stop},
+    files::{Kind, Seen, is_absent},
+    folder::MARK,
     known::{Agreed, Coming, What},
     names,
     remote::Id,
@@ -16,9 +17,14 @@ use crate::{
 };
 use std::{collections::HashSet, io, path::Path};
 
+/// Whether the folder that a file was to go to is gone, or its name is taken.
+fn has_no_place(error: &io::Error) -> bool {
+    is_absent(error) || error.kind() == io::ErrorKind::AlreadyExists
+}
+
 impl Engine {
     pub(crate) fn mend(&mut self) -> Result<(), Stop> {
-        if let Some(id) = self.known.setting::<Id>("leaving") {
+        if let Some(id) = self.known.setting::<Id>("leaving")? {
             // It was on its way to the trash. Where it went, that was Drive's doing and no wish of the person's.
             let entry = self.known.entries().get(&id);
             let there = entry.is_some_and(|entry| {
@@ -36,7 +42,11 @@ impl Engine {
         }
         let mut named = HashSet::from([MARK.to_owned()]);
         for coming in self.known.comings()? {
-            named.extend([coming.name.clone(), aside(&coming.name)]);
+            named.insert(coming.name.clone());
+            if coming.placing.is_some() {
+                named.insert(aside(&coming.name));
+            }
+            self.unmended.remove(&coming.id);
             self.mend_one(coming)?;
         }
         for (name, seen) in self.files.list(&self.hold_folder()).unwrap_or_default() {
@@ -54,14 +64,23 @@ impl Engine {
         Ok(())
     }
 
-    /// The hash of a file, nothing where it is not there, and an error where that cannot be told.
-    fn bytes_at(&self, path: &Path) -> io::Result<Option<String>> {
+    /// What the system says about a file and then the hash of its bytes, nothing where it is not there, and an error
+    /// where that cannot be told. Whoever writes into it meanwhile makes the two differ, which shows later.
+    fn bytes_at(&self, path: &Path) -> io::Result<Option<(Seen, String)>> {
         match self.files.look(path) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) if is_absent(&error) => Ok(None),
             Err(error) => Err(error),
-            Ok(seen) if seen.kind != Kind::File => Ok(Some(String::new())),
-            Ok(_) => sha256_at(self.files.as_ref(), path).map(Some),
+            Ok(seen) if seen.kind != Kind::File => Ok(Some((seen, String::new()))),
+            Ok(seen) => Ok(Some((seen, sha256_at(self.files.as_ref(), path)?))),
         }
+    }
+
+    /// The note stays, and everything is looked at once more in a while.
+    fn mend_later(&mut self, id: &str, path: &str, error: &io::Error) {
+        self.wait(id, path, Some(id), why_here(error), None);
+        self.unmended.insert(id.to_owned());
+        let until = self.later[id].until;
+        self.mend_at = Some(self.mend_at.map_or(until, |at| at.min(until)));
     }
 
     fn mend_one(&mut self, coming: Coming) -> Result<(), Stop> {
@@ -79,25 +98,30 @@ impl Engine {
             Ok(read) => read,
             Err(error) => {
                 // What it cannot read, it does not touch.
-                let id = Some(coming.id.as_str());
-                self.wait(&coming.id, &placing.to, id, why_here(&error), None);
+                self.mend_later(&coming.id, &placing.to, &error);
                 return Ok(());
             }
         };
         let new = Some(&placing.entry.sha256);
-        let arrived = there.as_ref() == new;
+        let arrived = there.as_ref().filter(|(_, hash)| Some(hash) == new);
         let mut empty = there.is_none();
         for (path, bytes) in [(&old, &old_bytes), (&waits, &waiting)] {
-            let Some(hash) = bytes else { continue };
+            let Some((_, hash)) = bytes else { continue };
             if Some(hash) == new {
-                if arrived || path == &old {
+                if arrived.is_some() || path == &old {
                     let _ = self.files.remove(path);
                 }
             } else if Some(hash) == placing.before.as_ref() {
-                if empty && self.files.place(path, &target).is_ok() {
-                    empty = false;
-                } else if !empty {
-                    let _ = self.files.remove(path);
+                // Drive has these, so they go where there is no place for them any more.
+                match empty.then(|| self.files.place(path, &target)) {
+                    Some(Ok(())) => empty = false,
+                    Some(Err(error)) if !has_no_place(&error) => {
+                        self.mend_later(&coming.id, &placing.to, &error);
+                        return Ok(());
+                    }
+                    _ => {
+                        let _ = self.files.remove(path);
+                    }
                 }
             } else if empty && self.files.place(path, &target).is_ok() {
                 empty = false;
@@ -106,12 +130,19 @@ impl Engine {
                 self.recover(path, &placing.to, What::Conflict)?;
             }
         }
-        if arrived && let Ok(seen) = self.files.look(&target) {
-            self.files
-                .keep_names(target.parent().unwrap_or(&target))
-                .ok();
+        // Only what is on the disk may be struck from the notes: the next break may be the power's.
+        let kept = [&target, &old].map(|path| self.keep_folder_of(path));
+        if let Some(error) = kept
+            .into_iter()
+            .filter_map(Result::err)
+            .find(|error| !is_absent(error))
+        {
+            self.mend_later(&coming.id, &placing.to, &error);
+            return Ok(());
+        }
+        if let Some((seen, _)) = arrived {
             let entry = Agreed {
-                seen,
+                seen: *seen,
                 ..placing.entry.clone()
             };
             return Ok(self.known.agree_on_bytes(entry)?);
@@ -144,6 +175,8 @@ impl Engine {
         let now = jiff::Timestamp::from_millisecond(self.now()).unwrap_or_default();
         let now = now.to_zoned_datetime(jiff::tz::TimeZone::system());
         let words = words.replace("{date}", &now.strftime("%Y-%m-%d").to_string());
+        // A person's name may have letters in it that a file's cannot.
+        let words = words.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], " ");
         let mut number = 1;
         loop {
             let more = match number {

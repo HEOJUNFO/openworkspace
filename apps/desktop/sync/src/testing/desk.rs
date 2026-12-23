@@ -80,9 +80,8 @@ impl Desk {
     /// Ends the engine wherever it is, and starts it again.
     pub fn restart(&mut self) {
         self.fuse.renew();
-        let known = self.engine.take().expect("it is started").into_known();
-        let options = self.options(known.again());
-        self.engine = Some(Engine::open(options).expect("a folder was chosen"));
+        let engine = self.engine.take().expect("it is started");
+        self.engine = engine.again().unwrap();
     }
 
     /// Tells the engine what changed, as the system's watch and the live channel do.
@@ -101,7 +100,7 @@ impl Desk {
     /// One round: a step, and one job after it or, every other time, all of them.
     pub fn round(&mut self) -> bool {
         self.rounds += 1;
-        let every = self.rounds % 2 == 0;
+        let every = self.rounds.is_multiple_of(2);
         let engine = self.engine();
         let step = engine.step();
         let mut more = step.again;

@@ -3,13 +3,16 @@
 //! What cannot be done yet, such as a file in a folder that is itself new, comes up again when the engine plans after
 //! the acts before it. So no act depends on another one of the same plan.
 
+mod gone;
+mod new;
+
 use crate::{
     decide::{Do, Here, May, Shift, There, decide, shift},
-    files::{self, Seen},
+    files::Seen,
     known::{Agreed, Kind, TOP},
     link, names,
     names::System,
-    remote::{Entry, Id, Kept, MINE, Sort},
+    remote::{Entry, Id, MINE, Sort},
     report::{Question, Trouble, Why},
     tree::{Found, Inner, Node, Nodes, within},
     view::{View, Where},
@@ -210,17 +213,8 @@ struct Planner<'a, 'b> {
     wanted: HashSet<Id>,
 }
 
-/// Whether a folder can go with everything in it.
-enum Clear {
-    Yes {
-        with: Vec<Id>,
-        files: usize,
-    },
-    /// Something in it is still being found out, or on its way.
-    NotYet,
-    /// Something in it stays.
-    No,
-}
+/// The id of a folder that Drive cannot know.
+const NOWHERE: &str = "/nowhere";
 
 impl<'a> Planner<'a, '_> {
     fn node(&self, id: &str) -> Option<(usize, &'a Node)> {
@@ -236,6 +230,23 @@ impl<'a> Planner<'a, '_> {
     /// Whether an entry of Drive would have a name here that is never looked at.
     fn passes_over(&self, entry: &Entry) -> bool {
         names::passed_over(&name_here(entry, self.facts.system))
+    }
+    /// The id of the folder an entry is in here. None where that one is new and has to be in Drive first.
+    fn folder_of(&self, node: &'a Node) -> Option<&'a str> {
+        let known = self.facts.found.parent(node);
+        if known.is_some() {
+            return known;
+        }
+        let mut at = node.parent;
+        while let Some(folder) = at {
+            if let Some(id) = self.facts.found.id_of.get(&folder) {
+                // The new folder is in one that is gone from Drive: only Drive's place is left for the entry.
+                let there = matches!(self.facts.view.find(id), Where::In(..));
+                return (!there).then_some(NOWHERE);
+            }
+            at = self.facts.nodes.all[folder].parent;
+        }
+        None
     }
     fn trouble(&mut self, path: impl Into<Inner>, id: Option<&str>, why: Why) {
         self.plan.troubles.push(Trouble {
@@ -398,10 +409,7 @@ impl<'a> Planner<'a, '_> {
             return Some(done);
         };
 
-        let here = match self.state(entry, node, at) {
-            Some(here) => here,
-            None => return None,
-        };
+        let here = self.state(entry, node, at)?;
         if let Some(now) = remote
             && now.kept_there.is_some()
             && parent.is_some()
@@ -414,8 +422,13 @@ impl<'a> Planner<'a, '_> {
             return None;
         }
         if let (Some(now), Some(parent)) = (remote, parent) {
-            // Its folder here is new, and has to be in Drive first.
-            let here_in = facts.found.parent(node)?;
+            let here_in = self.folder_of(node)?;
+            let gone = here_in != TOP && !matches!(facts.view.find(here_in), Where::In(..));
+            if gone && self.passes_over(now) {
+                // Neither side has a place for it: under Drive's name it would be passed over here. It is a new file.
+                self.plan.acts.push(Act::Forget { id: id.into() });
+                return Some(Do::Release);
+            }
             if self.shifted(entry, now, at, node, here_in, parent) {
                 return None;
             }
@@ -582,197 +595,10 @@ impl<'a> Planner<'a, '_> {
             let there = facts.view.find(&entry.id);
             if let (Some((at, node)), Where::In(now, parent)) = (self.node(&entry.id), &there)
                 && now.sort == Sort::Folder
-                && let Some(here_in) = facts.found.parent(node)
+                && let Some(here_in) = self.folder_of(node)
             {
                 self.shifted(entry, now, at, node, here_in, parent);
             }
-        }
-    }
-
-    /// What is gone on one side and unchanged on the other goes there too, the folders whole.
-    fn gone(&mut self) {
-        let facts = self.facts;
-        let mut entries: Vec<&Agreed> = facts.known.values().collect();
-        entries.sort_unstable_by(|one, other| one.id.cmp(&other.id));
-        let filled: HashSet<&str> = entries.iter().map(|entry| entry.parent.as_str()).collect();
-        let (mut here, mut there) = (vec![], vec![]);
-        for entry in &entries {
-            if (facts.busy)(&entry.id) {
-                continue;
-            }
-            let id = entry.id.as_str();
-            if entry.sort != Kind::Folder {
-                let one = (id, vec![entry.id.clone()], 1);
-                match self.done.get(id) {
-                    Some(Some(Do::TrashHere)) => here.push(one),
-                    Some(Some(Do::TrashThere)) => there.push(one),
-                    _ => {}
-                }
-                continue;
-            }
-            match (self.node(id), facts.view.find(id)) {
-                (Some(_), Where::In(..)) => {}
-                (Some((at, node)), gone) => match self.clear_here(at) {
-                    Clear::Yes { with, files } => here.push((id, with, files)),
-                    Clear::NotYet => {}
-                    Clear::No if matches!(gone, Where::Away(_)) => {}
-                    // A folder of Drive that is gone cannot be made again by this computer.
-                    Clear::No if entry.parent == TOP => {
-                        self.trouble(node.path.clone(), Some(id), Why::PlaceGone);
-                    }
-                    // What stays makes it a new folder, once everything in it that goes is gone.
-                    Clear::No if filled.contains(id) => {}
-                    Clear::No => self.plan.acts.push(Act::Forget { id: id.into() }),
-                },
-                (None, Where::In(now, parent)) => {
-                    if facts.found.hidden.contains(id) || !facts.unread.is_empty() {
-                        continue;
-                    }
-                    if let Some(wake) = self.patience.missed(&entry.id, facts.now) {
-                        self.wake(wake);
-                        continue;
-                    }
-                    match self.clear_there(now) {
-                        Clear::Yes { with, files } => there.push((id, with, files)),
-                        Clear::NotYet => {}
-                        // Under its name in Drive it is none that could be here.
-                        Clear::No if self.passes_over(now) => {
-                            if !filled.contains(id) {
-                                self.plan.acts.push(Act::Forget { id: id.into() });
-                            }
-                        }
-                        Clear::No => self.folder_here(now, parent),
-                    }
-                }
-                (None, _) => {
-                    // What was in it may be somewhere else here, and is settled first.
-                    if !filled.contains(id) {
-                        self.plan.acts.push(Act::Forget { id: id.into() });
-                    }
-                }
-            }
-        }
-        self.go(there, true);
-        if self.plan.question.is_none() {
-            self.go(here, false);
-        }
-    }
-
-    /// Plans the removal of what is `gone`, or asks first.
-    fn go(&mut self, gone: Vec<(&str, Vec<Id>, usize)>, from_drive: bool) {
-        // What goes with a folder goes once.
-        let whole: HashSet<&Id> = gone
-            .iter()
-            .flat_map(|(id, with, _)| with.iter().filter(move |other| other != id))
-            .collect();
-        let tops: Vec<_> = gone
-            .iter()
-            .filter(|(id, ..)| !whole.contains(&(*id).to_owned()))
-            .collect();
-        let unasked = tops.iter().flat_map(|(_, with, _)| with).filter(|id| {
-            !self.facts.agreed_to_go.contains(*id) && self.facts.known[*id].sort != Kind::Folder
-        });
-        let unasked: Vec<&Id> = unasked.collect();
-        let files = self.facts.known.values();
-        let all = files.filter(|entry| entry.sort != Kind::Folder).count();
-        let count = unasked.len();
-        if count > MANY || (count > FEW && count * 2 > all) {
-            let some: Vec<Inner> = unasked.iter().take(5).map(|id| self.path_of(id)).collect();
-            self.plan.question = Some(if from_drive {
-                Question::ManyGoneHere { files: count, some }
-            } else {
-                Question::ManyGoneThere { files: count, some }
-            });
-            let asked = tops.iter().flat_map(|(_, with, _)| with.iter().cloned());
-            self.plan.asked = asked.collect();
-            return;
-        }
-        for (id, with, files) in tops {
-            let (id, with, files) = ((*id).to_owned(), with.clone(), *files);
-            self.plan.acts.push(if from_drive {
-                Act::TrashThere { id, with, files }
-            } else {
-                Act::TrashHere { id, with, files }
-            });
-        }
-    }
-
-    /// Whether everything in a folder here can go to the trash with it.
-    fn clear_here(&self, folder: usize) -> Clear {
-        let facts = self.facts;
-        let mut with = vec![];
-        let (mut files, mut not_yet) = (0, false);
-        let mut waiting = vec![folder];
-        while let Some(at) = waiting.pop() {
-            let node = &facts.nodes.all[at];
-            if facts.unread.contains(&node.path) {
-                not_yet = true;
-                continue;
-            }
-            // Links and what the system left are nobody's work, and the trash keeps them.
-            if node.over || matches!(node.seen.kind, files::Kind::Link | files::Kind::Other) {
-                continue;
-            }
-            let Some(id) = facts.found.id_of.get(&at) else {
-                return Clear::No;
-            };
-            if node.seen.kind == files::Kind::Folder {
-                if !matches!(facts.view.find(id), Where::Gone | Where::Away(_)) {
-                    not_yet = true;
-                }
-                waiting.extend(facts.nodes.of(Some(at)));
-            } else {
-                match self.done.get(id.as_str()) {
-                    Some(Some(Do::TrashHere)) => files += 1,
-                    Some(Some(Do::Release | Do::StepAside)) => return Clear::No,
-                    _ => not_yet = true,
-                }
-            }
-            with.push(id.clone());
-        }
-        if not_yet {
-            Clear::NotYet
-        } else {
-            Clear::Yes { with, files }
-        }
-    }
-
-    /// Whether everything in a folder of Drive was here and is gone, so that the folder itself can go.
-    fn clear_there(&self, folder: &'a Entry) -> Clear {
-        let facts = self.facts;
-        if !folder.rights.trash || folder.rights.locked {
-            return Clear::No;
-        }
-        let mut with = vec![];
-        let (mut files, mut not_yet) = (0, false);
-        let mut waiting = vec![folder];
-        while let Some(entry) = waiting.pop() {
-            if self.wanted.contains(&entry.id) {
-                return Clear::No;
-            }
-            if !facts.known.contains_key(&entry.id) || self.node(&entry.id).is_some() {
-                // Something the person never had here, or that they moved out before.
-                if self.node(&entry.id).is_none() {
-                    return Clear::No;
-                }
-                not_yet = true;
-                continue;
-            }
-            if entry.sort == Sort::Folder {
-                waiting.extend(facts.view.of(&entry.id));
-            } else {
-                match self.done.get(entry.id.as_str()) {
-                    Some(Some(Do::TrashThere)) => files += 1,
-                    Some(Some(_)) => return Clear::No,
-                    _ => not_yet = true,
-                }
-            }
-            with.push(entry.id.clone());
-        }
-        if not_yet {
-            Clear::NotYet
-        } else {
-            Clear::Yes { with, files }
         }
     }
 
@@ -799,142 +625,6 @@ impl<'a> Planner<'a, '_> {
             id: entry.id.clone(),
             name,
         });
-    }
-
-    fn new_there(&mut self) {
-        let facts = self.facts;
-        let mut folders: Vec<(&str, Option<usize>)> = vec![(TOP, None)];
-        folders.extend(facts.known.values().filter_map(|entry| {
-            let (at, _) = self.node(&entry.id)?;
-            (entry.sort == Kind::Folder).then_some((entry.id.as_str(), Some(at)))
-        }));
-        folders.sort_unstable();
-        for (folder, at) in folders {
-            if at.is_some_and(|at| facts.unread.contains(&facts.nodes.all[at].path)) {
-                continue;
-            }
-            // New ones here, by the name they would share.
-            let mut fresh: HashMap<String, usize> = HashMap::new();
-            for node in facts.nodes.of(at) {
-                if !facts.found.id_of.contains_key(node) {
-                    let name = &facts.nodes.all[*node].name;
-                    fresh.insert(names::key(name, facts.system), *node);
-                }
-            }
-            for entry in facts.view.of(folder) {
-                let id = entry.id.as_str();
-                if facts.known.contains_key(id) || facts.becoming.contains(id) {
-                    continue;
-                }
-                let name = name_here(entry, self.facts.system);
-                if self.passes_over(entry) {
-                    self.trouble(self.path_of(id), Some(id), Why::TemporaryName);
-                    continue;
-                }
-                if let Some(kept) = entry.kept_there {
-                    let why = match kept {
-                        Kept::Protected => Why::Protected,
-                        Kept::NoCopies => Why::NoCopies,
-                    };
-                    self.trouble(self.path_of(id), Some(id), why);
-                    continue;
-                }
-                let is_folder = entry.sort == Sort::Folder;
-                self.plan.waiting += usize::from(!is_folder);
-                if (facts.busy)(id) {
-                    continue;
-                }
-                let kind = if is_folder {
-                    files::Kind::Folder
-                } else {
-                    files::Kind::File
-                };
-                let twin = fresh
-                    .get(&names::key(&name, facts.system))
-                    .copied()
-                    .filter(|node| facts.nodes.all[*node].seen.kind == kind)
-                    .filter(|node| !self.met.contains(node));
-                match twin {
-                    Some(node) if is_folder => {
-                        self.met.insert(node);
-                        self.plan.acts.push(Act::AgreeFolder {
-                            id: id.into(),
-                            node,
-                        });
-                    }
-                    Some(at) => {
-                        self.met.insert(at);
-                        let node = &facts.nodes.all[at];
-                        if (facts.busy)(&node.path) {
-                            continue;
-                        }
-                        if (facts.hash)(node).is_some() {
-                            self.plan.acts.push(Act::Meet {
-                                id: id.into(),
-                                node: at,
-                            });
-                        } else {
-                            self.examine(node, at);
-                        }
-                    }
-                    None if is_folder => self.folder_here(entry, folder),
-                    None => self.take(entry, folder),
-                }
-            }
-        }
-    }
-
-    fn new_here(&mut self) {
-        let facts = self.facts;
-        for (at, node) in facts.nodes.all.iter().enumerate() {
-            if node.over || facts.found.id_of.contains_key(&at) || self.met.contains(&at) {
-                continue;
-            }
-            let Some(parent) = facts.found.parent(node) else {
-                // In a new folder. It waits for it, and for the reason the folder waits.
-                self.plan.waiting += usize::from(node.seen.kind == files::Kind::File);
-                continue;
-            };
-            if parent == TOP {
-                self.trouble(node.path.clone(), None, Why::OutsidePlaces);
-                continue;
-            }
-            if matches!(node.seen.kind, files::Kind::Link | files::Kind::Other) {
-                self.trouble(node.path.clone(), None, Why::NoFile);
-                continue;
-            }
-            let add = match facts.view.find(parent) {
-                Where::In(folder, _) | Where::Away(folder) => folder.rights.add,
-                // It is about to be a new folder itself, or stays as it is.
-                Where::Gone => continue,
-            };
-            if !add {
-                self.trouble(node.path.clone(), None, Why::NoRightToAdd);
-                continue;
-            }
-            if node.seen.kind == files::Kind::File {
-                if link::may_be(&node.name, node.seen.size) && (facts.links)(node) {
-                    self.trouble(node.path.clone(), None, Why::CopyOfLink);
-                    continue;
-                }
-                self.plan.waiting += 1;
-                if let Some(wake) = self.patience.rested(node, facts.now) {
-                    self.wake(wake);
-                    continue;
-                }
-            }
-            if (facts.busy)(&node.path) {
-                continue;
-            }
-            let parent = parent.to_owned();
-            self.plan
-                .acts
-                .push(if node.seen.kind == files::Kind::Folder {
-                    Act::MakeFolderThere { node: at, parent }
-                } else {
-                    Act::GiveNew { node: at, parent }
-                });
-        }
     }
 }
 

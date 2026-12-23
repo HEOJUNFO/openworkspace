@@ -307,7 +307,8 @@ mod system {
                 _ => address.push_str(&format!("%{byte:02X}")),
             }
         }
-        let now = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
+        let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system());
+        let now = now.strftime("%Y-%m-%dT%H:%M:%S").to_string();
         let name = path.file_name().ok_or(io::ErrorKind::InvalidFilename)?;
         for number in 1.. {
             let mut kept = name.to_owned();

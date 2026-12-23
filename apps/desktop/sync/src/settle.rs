@@ -7,9 +7,9 @@ use crate::{
     act::why_here,
     carry::{Failure, Job, Outcome, There},
     engine::{Engine, Stop, hashed},
-    files::Seen,
+    files::{Seen, is_absent},
     known::{self, Agreed, Coming, Placing, What},
-    remote::{Entry, MINE, To},
+    remote::{Entry, Id, MINE, To},
     report::Why,
     tree::{Inner, on_disk, split, within},
 };
@@ -101,7 +101,7 @@ impl Engine {
         };
         let why = match why {
             Failure::Why(why) => why,
-            Failure::Here(error) if error.kind() == io::ErrorKind::NotFound => {
+            Failure::Here(error) if is_absent(&error) => {
                 self.overtaken(job);
                 return Ok(());
             }
@@ -117,7 +117,8 @@ impl Engine {
         Ok(())
     }
 
-    /// What both agree on once the bytes of an entry are at `to`, in the folder `parent`.
+    /// What both agree on once the bytes of an entry are at `to`. A file that was here before stays agreed to be where
+    /// it was: where it is now, or is called in Drive by now, is looked at apart from its bytes.
     fn agreement(
         &self,
         entry: &Entry,
@@ -128,31 +129,17 @@ impl Engine {
         read_only: bool,
     ) -> Agreed {
         let here = split(to).1.to_owned();
-        // Where the file is in place already, a name or folder that Drive changed since is still to be brought here.
-        let place = self.known.entries().get(&entry.id);
-        let place = place.filter(|known| known.parent == parent && known.here == here);
         Agreed {
             id: entry.id.clone(),
             parent: parent.to_owned(),
             sort: known::Kind::from(&entry.sort),
-            name: place.map_or(&entry.name, |known| &known.name).clone(),
-            numbered: match place {
-                Some(known) => known.numbered,
-                None => self.is_numbered(entry, &here),
-            },
+            name: entry.name.clone(),
+            numbered: self.is_numbered(entry, &here),
             here,
             revision: bytes.0,
             sha256: bytes.1,
             seen,
             read_only,
-        }
-    }
-
-    /// The folder an entry is agreed to be in, or the one it is in there where both never agreed.
-    fn parent_of(&self, id: &str) -> Option<String> {
-        match self.known.entries().get(id) {
-            Some(known) => Some(known.parent.clone()),
-            None => self.parent_there(id),
         }
     }
 
@@ -166,10 +153,19 @@ impl Engine {
         let known = self.known.entries().get(&entry.id).cloned();
         let same = there.as_ref().filter(|_| job.here() == Some(&sha256));
         if let Some(There { seen, .. }) = same {
-            let Some(parent) = self.parent_of(&entry.id) else {
+            let read_only = seen.read_only && !entry.rights.edit;
+            if let Some(known) = known {
+                return self.agreed(Agreed {
+                    revision,
+                    sha256,
+                    seen: *seen,
+                    read_only,
+                    ..known
+                });
+            }
+            let Some(parent) = self.parent_there(&entry.id) else {
                 return Ok(());
             };
-            let read_only = seen.read_only && !entry.rights.edit;
             let bytes = (revision, sha256);
             let agreed = self.agreement(entry, &parent, to, bytes, *seen, read_only);
             return self.agreed(agreed);
@@ -205,6 +201,7 @@ impl Engine {
             return Ok(());
         };
         let mut replaces = there.as_ref().map(|there| there.seen);
+        let mut called = None;
         if replaces.is_some() && self.files.look(&on_disk(&self.root, to)).ok() != replaces {
             self.overtaken(job);
             return Ok(());
@@ -214,37 +211,50 @@ impl Engine {
                 return self.equal(job, revision, sha256);
             }
             // Both sides wrote. The one here keeps its bytes under another name, and is a new file from now on.
+            called = self
+                .known
+                .entries()
+                .get(&entry.id)
+                .map(|known| known.name.clone());
             self.known.forget(std::slice::from_ref(&entry.id))?;
             self.step_aside(to, What::Conflict)?;
             replaces = None;
         }
-        // The file it replaces is where both agreed it is. A new one goes where it is in Drive.
-        let parent = match replaces {
-            Some(_) => self.parent_of(&entry.id),
-            None => self.parent_there(&entry.id),
-        };
-        let folder = parent.and_then(|parent| {
-            let folder = self.folder_here(&parent)?;
-            Some((parent, folder))
-        });
         let waits = self.carrier.hold(name);
-        let (Some((parent, folder)), Ok(seen)) = (folder, self.files.look(&waits)) else {
-            // The folder moved while the bytes were on their way. They wait for the next plan.
-            self.overtaken(job);
-            return Ok(());
+        let known = self.known.entries().get(&entry.id);
+        let before = known.filter(|_| replaces.is_some());
+        let before = before.map(|known| known.sha256.clone());
+        let bytes = (revision, sha256);
+        let (to, agreed) = match (self.files.look(&waits), replaces, known.cloned()) {
+            (Ok(seen), Some(_), Some(known)) => {
+                let agreed = Agreed {
+                    revision: bytes.0,
+                    sha256: bytes.1,
+                    seen,
+                    read_only: *read_only,
+                    ..known
+                };
+                (to.clone(), agreed)
+            }
+            (Ok(seen), None, _) if let Some((parent, folder)) = self.place_of(&entry.id) => {
+                let to = within(&folder, split(to).1);
+                let mut agreed = self.agreement(entry, &parent, &to, bytes, seen, *read_only);
+                // It comes under the name that was agreed on. Another one in Drive is still to be looked at.
+                agreed.name = called.unwrap_or(agreed.name);
+                (to, agreed)
+            }
+            _ => {
+                // The folder moved while the bytes were on their way. They wait for the next plan.
+                self.overtaken(job);
+                return Ok(());
+            }
         };
-        let to: Inner = within(&folder, split(to).1);
         let target = on_disk(&self.root, &to);
         let old = self.carrier.hold(&aside(name));
         if replaces.is_some() && self.is_open(&to) {
             self.wait(&entry.id, &to, Some(&entry.id), Why::InUse, replaces);
             return Ok(());
         }
-        let bytes = (revision, sha256);
-        let agreed = self.agreement(entry, &parent, &to, bytes, seen, *read_only);
-        let before = self.known.entries().get(&entry.id);
-        let before = before.filter(|_| replaces.is_some());
-        let before = before.map(|known| known.sha256.clone());
         self.known.comes(&Coming {
             id: entry.id.clone(),
             revision: entry.revision,
@@ -261,7 +271,7 @@ impl Engine {
             Ok(Some(())) => self.recover(&old, &to, What::Conflict)?,
             Err(error) => {
                 // Whatever is where now, the note about it stands and is read before anything else happens.
-                self.mended = false;
+                self.mend_at = Some(0);
                 if error.kind() == io::ErrorKind::AlreadyExists {
                     self.overtaken(job);
                 } else {
@@ -271,10 +281,17 @@ impl Engine {
                 return Ok(());
             }
         }
-        let seen = self.still(&target, &seen).unwrap_or(agreed.seen);
+        let seen = self.still(&target, &agreed.seen).unwrap_or(agreed.seen);
         self.hashes
             .insert(hashed(&to, &seen), agreed.sha256.clone());
         self.agreed(Agreed { seen, ..agreed })
+    }
+
+    /// The folder an entry is in, in Drive and here.
+    fn place_of(&self, id: &str) -> Option<(Id, Inner)> {
+        let parent = self.parent_there(id)?;
+        let folder = self.folder_here(&parent)?;
+        Some((parent, folder))
     }
 
     /// Answers something where the file that was replaced is not the one that was looked at: somebody wrote in the

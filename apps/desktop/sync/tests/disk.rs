@@ -2,19 +2,21 @@
 
 use ows_sync::{
     disk::Disk,
-    engine::{Engine, Unfit},
     files::{Files, Kind},
-    known::Known,
+    folder::Unfit,
     names::System,
     remote::MINE,
     report::State,
-    run::{self, Sync},
+    run::{Setting, Sync},
     testing::{Fuse, cloud::Cloud, desk::words},
 };
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -37,20 +39,20 @@ impl Drop for Place {
     }
 }
 
-fn engine(place: &Place, cloud: &Arc<Cloud>, first: bool) -> Engine {
-    let options = run::options(
-        Arc::new(Disk::with_trash(place.at("trash"))),
-        cloud.clone(),
-        Known::open(&place.at("sync.sqlite")).unwrap(),
-        words(),
-    );
-    if first {
-        let mut engine = Engine::found(options, &place.at("Open Workspace"), false).unwrap();
-        engine.keep(MINE).unwrap();
-        engine
-    } else {
-        Engine::open(options).unwrap()
+fn setting(place: &Place, cloud: &Arc<Cloud>) -> Setting {
+    Setting {
+        files: Arc::new(Disk::with_trash(place.at("trash"))),
+        remote: cloud.clone(),
+        data: place.at("data"),
+        words: words(),
     }
+}
+fn begin(place: &Place, cloud: &Arc<Cloud>, changed: impl Fn() + Send + 'static) -> Sync {
+    let folder = place.at("Open Workspace");
+    let mine = [MINE.to_owned()];
+    setting(place, cloud)
+        .begin(&folder, &mine, false, changed)
+        .unwrap()
 }
 
 #[track_caller]
@@ -82,7 +84,7 @@ fn a_folder_lives_while_the_client_is_open() {
     cloud.options.lock().unwrap().part = 64 * 1024;
     let plan = cloud.file(MINE, "Plan.txt", b"from Drive");
     let mine = place.at("Open Workspace/My files");
-    let sync = Sync::start(engine(&place, &cloud, true), || {});
+    let sync = begin(&place, &cloud, || {});
     wait("a file of Drive", || {
         read(&mine.join("Plan.txt")) == "from Drive"
     });
@@ -120,11 +122,17 @@ fn a_folder_lives_while_the_client_is_open() {
     wait("rest", || sync.shown().status.state == State::Even);
     assert_eq!(sync.shown().status.troubles, []);
 
+    // Another client does not open it as well.
+    assert!(matches!(
+        setting(&place, &cloud).open(|| {}),
+        Err(Unfit::Store(_))
+    ));
+
     // While it is closed.
     drop(sync);
     fs::write(mine.join("team/a.txt"), "while it was closed").unwrap();
     fs::rename(mine.join("Large.txt"), mine.join("team/Larger.txt")).unwrap();
-    let sync = Sync::start(engine(&place, &cloud, false), || {});
+    let sync = setting(&place, &cloud).open(|| {}).unwrap().unwrap();
     wait("what happened meanwhile", || {
         drive(&cloud, "a.txt").as_deref() == Some("while it was closed")
             && cloud.items()[&id].name == "Larger.txt"
@@ -147,7 +155,8 @@ fn a_folder_lives_while_the_client_is_open() {
     wait("the question", || {
         matches!(sync.shown().status.state, State::Asking(_))
     });
-    sync.moved_to(&place.at("Moved"));
+    assert!(!sync.moved_to(&place.at("trash")).recv().unwrap());
+    assert!(sync.moved_to(&place.at("Moved")).recv().unwrap());
     fs::write(place.at("Moved/My files/team/a.txt"), "moved").unwrap();
     wait("the moved folder", || {
         drive(&cloud, "a.txt").as_deref() == Some("moved")
@@ -167,38 +176,63 @@ fn at_rest_it_does_nothing() {
     for number in 0..50 {
         cloud.file(MINE, &format!("{number}.txt"), b"some");
     }
-    let changed = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let changed = Arc::new(AtomicUsize::new(0));
     let count = changed.clone();
-    let sync = Sync::start(engine(&place, &cloud, true), move || {
-        count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let sync = begin(&place, &cloud, move || {
+        count.fetch_add(1, Ordering::SeqCst);
     });
     wait("the files", || {
         let status = sync.shown().status;
         status.state == State::Even && status.files == 50
     });
     std::thread::sleep(Duration::from_secs(4));
-    let (calls, shown) = (
-        fuse.burnt(),
-        changed.load(std::sync::atomic::Ordering::SeqCst),
-    );
+    let (calls, shown) = (fuse.burnt(), changed.load(Ordering::SeqCst));
     std::thread::sleep(Duration::from_secs(3));
     assert_eq!(fuse.burnt(), calls);
-    assert_eq!(changed.load(std::sync::atomic::Ordering::SeqCst), shown);
+    assert_eq!(changed.load(Ordering::SeqCst), shown);
+}
+
+#[test]
+fn after_a_fault_of_its_own_it_waits_to_be_told_to_go_on() {
+    let place = Place::new("fault");
+    let fuse = Arc::new(Fuse::new());
+    let cloud = Arc::new(Cloud::new(fuse.clone(), 1));
+    cloud.file(MINE, "a.txt", b"a");
+    let faults = Arc::new(AtomicUsize::new(0));
+    let fault = |wanted: &'static str| {
+        let faults = faults.clone();
+        *fuse.meanwhile.lock().unwrap() = Some(Box::new(move |step| {
+            if step == wanted {
+                faults.fetch_add(1, Ordering::SeqCst);
+                panic!("the fault in {step} that the test wants");
+            }
+        }));
+    };
+    let broken = |sync: &Sync, times| {
+        wait("the fault", || {
+            faults.load(Ordering::SeqCst) == times && sync.shown().status.state == State::Broken
+        });
+    };
+    // In a thread that carries bytes, and then in the engine's own.
+    fault("fetch");
+    let sync = begin(&place, &cloud, || {});
+    let mine = place.at("Open Workspace/My files");
+    broken(&sync, 1);
+    assert!(!mine.join("a.txt").exists());
+    fault("list");
+    sync.try_again();
+    broken(&sync, 2);
+    sync.try_again();
+    wait("the file", || read(&mine.join("a.txt")) == "a");
+    wait("rest", || sync.shown().status.state == State::Even);
+    assert_eq!(sync.stop(), []);
 }
 
 #[test]
 fn some_folders_do_not_become_the_synced_one() {
     let place = Place::new("unfit");
     let cloud = Arc::new(Cloud::new(Arc::new(Fuse::new()), 1));
-    let found = |folder: &Path| {
-        let options = run::options(
-            Arc::new(Disk::with_trash(place.at("trash"))),
-            cloud.clone(),
-            Known::in_memory(),
-            words(),
-        );
-        Engine::found(options, folder, false)
-    };
+    let found = |folder: &Path| setting(&place, &cloud).begin(folder, &[], false, || {});
     fs::create_dir(place.at("full")).unwrap();
     fs::write(place.at("full/a.txt"), "a").unwrap();
     assert!(matches!(found(&place.at("full")), Err(Unfit::NotEmpty)));
@@ -207,7 +241,12 @@ fn some_folders_do_not_become_the_synced_one() {
     assert!(matches!(inside, Err(Unfit::InCloud("Dropbox"))));
     let nowhere = found(&place.at("nowhere/Open Workspace"));
     assert!(matches!(nowhere, Err(Unfit::Here(_))));
-    assert!(found(&place.at("new")).is_ok());
+    let _sync = found(&place.at("new")).unwrap();
+    let inside = found(&place.at("new/folder"));
+    assert!(matches!(
+        inside,
+        Err(Unfit::InCloud("Open Workspace") | Unfit::Store(_))
+    ));
 }
 
 #[test]

@@ -242,7 +242,7 @@ impl Remote for Drive {
         let to = match to {
             To::File(id) => Destination {
                 file: Some(id.clone()),
-                ..Default::default()
+                ..Destination::default()
             },
             To::New { folder, name } => Destination {
                 name: Some(composed(name)),
@@ -250,7 +250,7 @@ impl Remote for Drive {
                 media_type: mime_guess::from_path(Path::new(name))
                     .first()
                     .map(|kind| kind.essence_str().to_owned()),
-                file: None,
+                ..Destination::default()
             },
         };
         Upload::begin(&self.api, &to, size, sha256).map(sending)
@@ -286,11 +286,11 @@ impl Remote for Drive {
     }
 
     fn make_folder(&self, folder: &str, name: &str) -> Answer<Entry> {
-        let folder = (folder != MINE).then_some(folder);
-        let made = self.api.call_value(
-            "drive.folder.create",
-            &json!({ "name": composed(name), "folder": folder }),
-        )?;
+        let mut input = json!({ "name": composed(name) });
+        if folder != MINE {
+            input["folder"] = folder.into();
+        }
+        let made = self.api.call_value("drive.folder.create", &input)?;
         let id: Id = read(made["id"].clone())?;
         self.one(&id)?
             .ok_or_else(|| CallError::Unreadable("a new folder that is not there".into()))

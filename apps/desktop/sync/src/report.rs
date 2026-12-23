@@ -79,6 +79,19 @@ impl Why {
             _ => Weight::Attention,
         }
     }
+
+    /// Whether there is a file of it on this computer.
+    pub fn is_here(&self) -> bool {
+        !matches!(
+            self,
+            Self::Protected
+                | Self::NoCopies
+                | Self::TemporaryName
+                | Self::NotThereYet
+                | Self::DiskFull
+                | Self::TooLong
+        )
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -125,6 +138,8 @@ pub enum State {
     Asking(Question),
     /// The client's own store cannot be written, which stops everything.
     Stuck(String),
+    /// The engine met a fault of its own and does nothing until the person says to try again.
+    Broken,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

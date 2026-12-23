@@ -5,15 +5,19 @@ use crate::{
     carry::{Carrier, Job, Outcome},
     disk::Disk,
     drive::Drive,
-    engine::{Engine, Options, Unfit, Words},
+    engine::{Engine, Options, Words},
     files::Files,
+    folder::Unfit,
     known::{Happened, Known},
     remote::{Id, Remote},
     report::{Answer, State, Status, Trouble},
     watch::{Watch, watch},
 };
-use ows_client::Api;
+use ows_client::{Api, live::Event};
 use std::{
+    any::Any,
+    fs,
+    panic::{self, AssertUnwindSafe},
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
@@ -46,18 +50,28 @@ enum Order {
     Pause(bool),
     Answer(Answer),
     TryAgain,
-    MovedTo(PathBuf),
+    MovedTo(PathBuf, Sender<bool>),
     Stop(Sender<Vec<Trouble>>),
     End,
+    /// A thread that carries bytes met a fault of the program.
+    Broken(Box<dyn Any + Send>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub id: Id,
+    pub name: String,
 }
 
 /// What the interface shows.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Shown {
     pub folder: PathBuf,
-    /// The folders of Drive that are kept here, by their ids.
-    pub places: Vec<Id>,
+    /// The folders of Drive that are kept here.
+    pub places: Vec<Place>,
     pub status: Status,
+    /// How many files are on this computer alone.
+    pub unsent: usize,
     /// The newest first.
     pub happened: Vec<Happened>,
 }
@@ -70,9 +84,11 @@ pub struct Sync {
     thread: Option<JoinHandle<()>>,
 }
 
-/// Where the client is, and as whom.
+/// What a synced folder works with.
+#[derive(Clone)]
 pub struct Setting {
-    pub api: Api,
+    pub files: Arc<dyn Files>,
+    pub remote: Arc<dyn Remote>,
     /// The application's own folder for this account.
     pub data: PathBuf,
     pub words: Words,
@@ -87,19 +103,32 @@ fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Setting {
-    fn options(self) -> Result<Options, Unfit> {
-        Ok(Options {
+    /// The computer's disk and the workspace `api` is connected to.
+    pub fn new(api: Api, data: PathBuf, words: Words) -> Self {
+        Self {
             files: Arc::new(Disk::default()),
-            remote: Arc::new(Drive::new(self.api)),
+            remote: Arc::new(Drive::new(api)),
+            data,
+            words,
+        }
+    }
+    fn options(self) -> Result<Options, Unfit> {
+        fs::create_dir_all(&self.data).map_err(Unfit::Here)?;
+        Ok(Options {
+            files: self.files,
+            remote: self.remote,
             known: Known::open(&self.data.join("sync.sqlite")).map_err(Unfit::Store)?,
             words: self.words,
             clock: Arc::new(clock),
         })
     }
     /// Goes on with the folder that was synced before. None where there is none.
-    pub fn open(self, changed: impl Fn() + Send + 'static) -> Option<Sync> {
-        let engine = Engine::open(self.options().ok()?)?;
-        Some(Sync::start(engine, changed))
+    pub fn open(self, changed: impl Fn() + Send + 'static) -> Result<Option<Sync>, Unfit> {
+        if !self.data.join("sync.sqlite").exists() {
+            return Ok(None);
+        }
+        let engine = Engine::open(self.options()?).map_err(Unfit::Store)?;
+        Ok(engine.map(|engine| Sync::start(engine, changed)))
     }
     /// Begins to sync a folder, with these folders of Drive in it. `merge` takes one that has files in it already.
     pub fn begin(
@@ -133,7 +162,7 @@ impl Sync {
             running: 0,
         };
         let thread = thread::Builder::new().name("sync".into());
-        let thread = thread.spawn(move || run.run()).ok();
+        let thread = thread.spawn(move || run.live()).ok();
         Self {
             tell,
             halted,
@@ -144,6 +173,21 @@ impl Sync {
 
     pub fn shown(&self) -> Shown {
         lock(&self.shown).clone()
+    }
+    /// Something happened in the workspace, as the live channel tells it.
+    pub fn hear(&self, event: &Event) {
+        let one = match event.kind.as_str() {
+            "files.file.deleted" => None,
+            kind if kind.starts_with("files.file.") || kind.starts_with("drive.file.") => {
+                event.subject.as_deref()
+            }
+            "authorization.access.changed" | "authorization.protection.changed" => {
+                event.data["resource"].as_str()
+            }
+            kind if kind.starts_with("drive.drive.") => None,
+            _ => return,
+        };
+        self.changed_there(one);
     }
     /// An entry changed in Drive. None where something may have been missed.
     pub fn changed_there(&self, id: Option<&str>) {
@@ -165,8 +209,11 @@ impl Sync {
     pub fn try_again(&self) {
         self.order(Order::TryAgain);
     }
-    pub fn moved_to(&self, folder: &Path) {
-        self.order(Order::MovedTo(folder.into()));
+    /// The person moved the folder there. The answer says whether it is the same one.
+    pub fn moved_to(&self, folder: &Path) -> Receiver<bool> {
+        let (tell, answer) = mpsc::channel();
+        self.order(Order::MovedTo(folder.into(), tell));
+        answer
     }
     /// Ends syncing for good and answers what is on this computer alone. The files stay.
     pub fn stop(self) -> Vec<Trouble> {
@@ -216,7 +263,9 @@ impl Crew {
                 loop {
                     let job = lock(&taken).recv();
                     let Ok(job) = job else { return };
-                    if tell.send(Order::Done(Box::new(carrier.run(job)))).is_err() {
+                    let done = panic::catch_unwind(AssertUnwindSafe(|| carrier.run(job)));
+                    let done = done.map_or_else(Order::Broken, |done| Order::Done(Box::new(done)));
+                    if tell.send(done).is_err() {
                         return;
                     }
                 }
@@ -237,13 +286,72 @@ impl Crew {
 }
 
 impl Run {
-    fn run(mut self) {
-        let mut crew = Crew::new(&self.engine.carrier(), &self.tell);
+    fn live(mut self) {
+        loop {
+            let mut crew = Crew::new(&self.engine.carrier(), &self.tell);
+            let ended = panic::catch_unwind(AssertUnwindSafe(|| self.run(&mut crew)));
+            if ended.is_err() {
+                // A fault of the program: it does not go on with something it does not understand.
+                let mut shown = lock(&self.shown);
+                (shown.status.state, shown.status.moving) = (State::Broken, vec![]);
+                drop(shown);
+                (self.changed)();
+            }
+            // What the others are at comes to its end first. After an order to end they stop at their next part.
+            crew.end();
+            let stopped = match ended {
+                Ok(stopped) => {
+                    for order in self.orders.try_iter() {
+                        if let Order::Done(outcome) = order {
+                            self.engine.finish(*outcome);
+                        }
+                    }
+                    stopped
+                }
+                Err(_) => match self.wait_to_go_on() {
+                    Ok(()) => {
+                        // What both sides agreed on is on the disk.
+                        let Ok(Some(engine)) = self.engine.again() else {
+                            return;
+                        };
+                        (self.engine, self.running, self.watch) = (engine, 0, None);
+                        continue;
+                    }
+                    Err(stopped) => stopped,
+                },
+            };
+            if let Some(answer) = stopped {
+                let _ = answer.send(self.engine.stop().unwrap_or_default());
+            }
+            return;
+        }
+    }
+
+    /// Waits after a fault until the person says to try again. An error is the end, as in `hear`.
+    fn wait_to_go_on(&self) -> Result<(), Option<Sender<Vec<Trouble>>>> {
+        let mut again = false;
+        while !again {
+            // All that were given meanwhile are heard, so that no transfer of before is among those that follow.
+            let orders = self.orders.recv().into_iter();
+            for order in orders.chain(self.orders.try_iter()) {
+                match order {
+                    Order::TryAgain => again = true,
+                    Order::Stop(answer) => return Err(Some(answer)),
+                    Order::End => return Err(None),
+                    _ => {}
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Answers whom to tell what is left, where syncing ends for good.
+    fn run(&mut self, crew: &mut Crew) -> Option<Sender<Vec<Trouble>>> {
         let mut crew_root = self.engine.root().to_owned();
         let mut whole = Instant::now();
         let mut plan = true;
         let mut wake = None;
-        let stopped = loop {
+        loop {
             if whole.elapsed() >= self.interval() {
                 self.engine.look_at_everything();
                 whole = Instant::now();
@@ -252,12 +360,12 @@ impl Run {
             if plan {
                 let step = self.engine.step();
                 self.listen();
-                self.hand_out(&crew);
+                self.hand_out(crew);
                 self.show();
                 if step.again {
                     match self.hear_now() {
                         Ok(_) => continue,
-                        Err(stop) => break stop,
+                        Err(stop) => return stop,
                     }
                 }
                 wake = step.wake_ms;
@@ -272,41 +380,31 @@ impl Run {
                 Ok(order) => {
                     let quiet = matches!(order, Order::Done(_));
                     if let Err(stop) = self.hear(order) {
-                        break stop;
+                        return stop;
                     }
                     if !quiet {
                         // A program that saves, or a folder that is copied, says many things in a row.
                         thread::sleep(TOGETHER);
                     }
                     if let Err(stop) = self.hear_now() {
-                        break stop;
+                        return stop;
                     }
                 }
                 Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => break None,
+                Err(RecvTimeoutError::Disconnected) => return None,
             }
             if crew_root != self.engine.root() {
                 // The person said where the folder is now.
                 crew_root = self.engine.root().to_owned();
-                std::mem::replace(&mut crew, Crew::new(&self.engine.carrier(), &self.tell)).end();
+                std::mem::replace(crew, Crew::new(&self.engine.carrier(), &self.tell)).end();
             }
-            self.hand_out(&crew);
+            self.hand_out(crew);
             let due = wake.is_some_and(|wake| wake <= clock());
             // While files are on their way everything is planned anew only when there is nothing left to hand out.
             plan = due || (!self.engine.queued() && (self.running == 0 || self.engine.has_news()));
             if !plan {
                 self.show();
             }
-        };
-        // What the others are at comes to its end first: they stop at their next part.
-        crew.end();
-        while let Ok(order) = self.orders.try_recv() {
-            if let Order::Done(outcome) = order {
-                self.engine.finish(*outcome);
-            }
-        }
-        if let Some(answer) = stopped {
-            let _ = answer.send(self.engine.stop().unwrap_or_default());
         }
     }
 
@@ -373,12 +471,15 @@ impl Run {
                 self.engine.try_again();
                 Ok(())
             }
-            Order::MovedTo(folder) => {
+            Order::MovedTo(folder, answer) => {
                 self.watch = None;
-                self.engine.moved_to(&folder).map(drop)
+                self.engine.moved_to(&folder).map(|same| {
+                    let _ = answer.send(same);
+                })
             }
             Order::Stop(answer) => return Err(Some(answer)),
             Order::End => return Err(None),
+            Order::Broken(fault) => panic::resume_unwind(fault),
         };
         Ok(())
     }
@@ -393,10 +494,15 @@ impl Run {
     }
 
     fn show(&self) {
+        let places = self.engine.places().iter().map(|id| Place {
+            id: id.clone(),
+            name: self.engine.name_of(id),
+        });
         let now = Shown {
             folder: self.engine.root().to_owned(),
-            places: self.engine.places().to_vec(),
+            places: places.collect(),
             status: self.engine.status(),
+            unsent: self.engine.unsent(),
             happened: self.engine.known().history(LATELY),
         };
         let mut shown = lock(&self.shown);
@@ -405,22 +511,5 @@ impl Run {
             drop(shown);
             (self.changed)();
         }
-    }
-}
-
-/// For the tests, which bring their own disk and Drive.
-#[cfg(feature = "testing")]
-pub fn options(
-    files: Arc<dyn Files>,
-    remote: Arc<dyn Remote>,
-    known: Known,
-    words: Words,
-) -> Options {
-    Options {
-        files,
-        remote,
-        known,
-        words,
-        clock: Arc::new(clock),
     }
 }

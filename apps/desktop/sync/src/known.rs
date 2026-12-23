@@ -116,6 +116,19 @@ pub enum What {
     /// A folder of Drive that was kept here is gone from it, or no longer shared.
     PlaceGone,
 }
+impl What {
+    /// Whether the name is one of a file on this computer.
+    pub fn leaves_a_file(self) -> bool {
+        matches!(
+            self,
+            Self::Conflict
+                | Self::CopyOfReadOnly
+                | Self::Replaced
+                | Self::Recovered
+                | Self::PutBack
+        )
+    }
+}
 
 /// Which synced folder it is, and whose.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,7 +152,9 @@ pub struct Known {
 
 impl Known {
     pub fn open(path: &Path) -> Done<Self> {
-        Self::prepare(Connection::open(path)?)
+        let store = Connection::open(path)?;
+        store.busy_timeout(std::time::Duration::from_secs(1))?;
+        Self::prepare(store)
     }
 
     pub fn in_memory() -> Self {
@@ -147,9 +162,8 @@ impl Known {
     }
 
     /// Reads everything anew from the store, as a start does.
-    #[cfg(feature = "testing")]
-    pub fn again(self) -> Self {
-        Self::prepare(self.store).expect("the store was open")
+    pub fn again(self) -> Done<Self> {
+        Self::prepare(self.store)
     }
 
     #[cfg(feature = "testing")]
@@ -159,6 +173,8 @@ impl Known {
     }
 
     fn prepare(store: Connection) -> Done<Self> {
+        // Two clients at once would each undo what the other does: the second cannot open it.
+        store.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
         store.pragma_update(None, "journal_mode", "WAL")?;
         // Every change is on the disk before the next step: a file that took its place and is not known here would
         // look like the person's own change.
@@ -285,8 +301,8 @@ impl Known {
             .map(drop)
     }
 
-    pub fn setting<T: DeserializeOwned>(&self, name: &str) -> Option<T> {
-        one(&self.store, "settings", name).ok()?
+    pub fn setting<T: DeserializeOwned>(&self, name: &str) -> Done<Option<T>> {
+        one(&self.store, "settings", name)
     }
     pub fn set(&mut self, name: &str, value: &impl Serialize) -> Done {
         self.write(|store| put(store, "settings", name, value))
@@ -412,7 +428,7 @@ mod tests {
         assert_eq!(known.entries().len(), 4);
         known.forget(&["a".into()]).unwrap();
         assert_eq!(known.entries().keys().collect::<Vec<_>>(), ["d"]);
-        assert_eq!(known.setting("paused"), Some(true));
+        assert_eq!(known.setting("paused").unwrap(), Some(true));
         assert_eq!(known.history(1)[0].at_ms, MOST_HAPPENED + 19);
         assert_eq!(known.history(9999).len() as i64, MOST_HAPPENED);
         // What a break keeps from being written is not in memory either.

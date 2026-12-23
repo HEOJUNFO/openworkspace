@@ -286,7 +286,7 @@ fn a_folder_that_is_not_there_removes_nothing() {
     let (root, away) = (desk.path(""), std::path::Path::new("/away"));
     desk.memory.rename(&root, away).unwrap();
     desk.hear(&[""]);
-    assert_eq!(desk.engine().step().again, false);
+    assert!(!desk.engine().step().again);
     assert_eq!(desk.status().state, State::Asking(Question::FolderGone));
     // Another empty folder in its place is not the one.
     desk.memory.folder(&root).unwrap();
