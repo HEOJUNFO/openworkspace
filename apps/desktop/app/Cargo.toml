@@ -6,6 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# Calls bring Google's WebRTC library, which the build fetches (`docs/licenses.md`). Without them the client is built
+# with `--no-default-features`, and a call is followed without sound and pictures.
+default = ["calls"]
+calls = ["ows-engine/webrtc"]
+
 [dependencies]
 futures-channel.workspace = true
 futures-util.workspace = true
@@ -14,6 +20,7 @@ gpui.workspace = true
 gpui_platform.workspace = true
 ows-client = { path = "../client" }
 ows-computer = { path = "../computer" }
+ows-engine = { path = "../engine" }
 ows-files = { path = "../apps/files" }
 ows-forms = { path = "../apps/forms" }
 ows-shell = { path = "../shell" }

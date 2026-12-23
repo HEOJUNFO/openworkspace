@@ -6407,6 +6407,7 @@ dependencies = [
  "gpui_platform_apple",
  "ows-client",
  "ows-computer",
+ "ows-engine",
  "ows-files",
  "ows-forms",
  "ows-shell",
