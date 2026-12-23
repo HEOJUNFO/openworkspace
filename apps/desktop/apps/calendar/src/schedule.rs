@@ -20,7 +20,7 @@ use gpui_component::{
 use jiff::civil::Date;
 use ows_api::calendar::{
     AppointmentCreate, AppointmentCreateInput, AppointmentUpdate, AppointmentUpdateInput,
-    appointment_create::{Adjustment, Period as Period2, Settings, Window as Window2},
+    appointment_create::{Adjustment, Period as Open, Settings, Window as Hours},
     appointment_list::Appointment,
     calendar_list::Calendar as Shared,
 };
@@ -307,21 +307,17 @@ impl Schedule {
         for (at, periods) in week.into_iter().enumerate() {
             let mut periods = periods;
             periods.sort_unstable();
-            windows.extend(
-                periods
-                    .into_iter()
-                    .map(|(start_minute, end_minute)| Window2 {
-                        start_minute,
-                        end_minute,
-                        weekday: at as i64 + 1,
-                    }),
-            );
+            windows.extend(periods.into_iter().map(|(start_minute, end_minute)| Hours {
+                start_minute,
+                end_minute,
+                weekday: at as i64 + 1,
+            }));
         }
         let own = own.into_iter().map(|(day, periods)| Adjustment {
             date: day.to_string(),
             periods: periods
                 .into_iter()
-                .map(|(start_minute, end_minute)| Period2 {
+                .map(|(start_minute, end_minute)| Open {
                     start_minute,
                     end_minute,
                 })

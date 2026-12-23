@@ -16,7 +16,9 @@ use jiff::{
     tz::TimeZone,
 };
 use ows_api::{
-    calendar::{EventGet, EventGetInput, EventUpdate, EventUpdateInput, event_create::Time},
+    calendar::{
+        EventGet, EventGetInput, EventUpdate, EventUpdateInput, event_create::Time as NewTime,
+    },
     todos::{ItemSchedule, ItemScheduleInput, ItemUpdate, ItemUpdateInput},
 };
 use ows_ui::{
@@ -326,7 +328,7 @@ impl Calendar {
                 api.call::<EventUpdate>(&EventUpdateInput {
                     event,
                     expected_version: whole.version,
-                    time: Some(Time {
+                    time: Some(NewTime {
                         kind: "zoned".into(),
                         start: local(there.to_datetime(from)),
                         end: local(there.to_datetime(to)),

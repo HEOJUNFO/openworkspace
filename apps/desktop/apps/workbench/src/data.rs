@@ -9,7 +9,11 @@ use crate::{
 use jiff::Timestamp;
 use ows_api::{
     OrId, approvals, automation,
-    calendar::{self, event_get::Attendee, event_list::Occurrence, insights_get::DailyItem},
+    calendar::{
+        self,
+        event_list::{Attendee, Occurrence},
+        insights_get::DailyItem,
+    },
     chat, mail, organization, projects, todos, workbench, workspace,
 };
 use ows_client::Api;

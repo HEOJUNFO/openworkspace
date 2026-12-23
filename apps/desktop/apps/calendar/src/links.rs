@@ -203,7 +203,7 @@ impl Calendar {
 mod tests {
     use super::*;
     use jiff::{civil::date, tz::Offset};
-    use ows_api::calendar::event_get::Time;
+    use ows_api::calendar::event_list::Time;
 
     fn event(start: &str) -> Event {
         Event {

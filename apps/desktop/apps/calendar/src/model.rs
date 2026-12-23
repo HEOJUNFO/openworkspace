@@ -9,7 +9,8 @@ use jiff::{
 };
 use ows_api::{
     calendar::{
-        calendar_list::Calendar, event_get::Time, event_list::Occurrence,
+        calendar_list::Calendar,
+        event_list::{Occurrence, Time},
         freebusy_query::WorkingLocation,
     },
     todos::item_list::Item,

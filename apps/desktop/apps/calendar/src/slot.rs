@@ -7,7 +7,7 @@ use jiff::{
     civil::{Date, DateTime, Time},
     tz::TimeZone,
 };
-use ows_api::calendar::event_create::{Dst, Time as Time2};
+use ows_api::calendar::event_create::{Dst, Time as Given};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Slot {
@@ -84,17 +84,17 @@ impl Slot {
         Some((at(self.from()), at(self.to())))
     }
     /// As the server takes it.
-    pub fn input(&self, zone: &str, dst: Option<Dst>) -> Time2 {
+    pub fn input(&self, zone: &str, dst: Option<Dst>) -> Given {
         if self.all_day {
             let last = self.last.max(self.first);
-            return Time2 {
+            return Given {
                 kind: "allDay".into(),
                 start: self.first.to_string(),
                 end: add_days(last, 1).to_string(),
                 ..Default::default()
             };
         }
-        Time2 {
+        Given {
             kind: "zoned".into(),
             start: crate::model::local(self.from()),
             end: crate::model::local(self.to()),

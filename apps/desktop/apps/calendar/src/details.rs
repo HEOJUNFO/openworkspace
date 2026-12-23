@@ -215,7 +215,7 @@ impl Details {
         of.into_iter().find(|one| one.recurrence_id.is_none())
     }
     /// Those invited to all occurrences and to this one, without those who are not there this time.
-    pub(crate) fn guests(&self) -> Vec<ows_api::calendar::event_get::Attendee> {
+    pub(crate) fn guests(&self) -> Vec<ows_api::calendar::event_list::Attendee> {
         let Some(event) = self.event.ready() else {
             return vec![];
         };
