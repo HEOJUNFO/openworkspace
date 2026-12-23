@@ -26,7 +26,7 @@ use ows_api::{
     },
 };
 use ows_ui::{
-    Calls, Loaded, Named, Off, Paints, Route, Words,
+    Calls, Loaded, Named, Paints, Route, Words,
     parts::{Ask, card, column, confirm, field, quiet, row, symbol},
     people::person,
     pick::{Chosen, People, Someone, choice_button},
@@ -57,17 +57,31 @@ fn group(value: &Value) -> Option<Group> {
 pub struct Team {
     goal: Entity<Goal>,
     groups: Loaded<Vec<Group>>,
+    /// The linked groups the list was last read for: a new one is not in it yet.
+    known: Vec<String>,
     _heard: [Subscription; 2],
 }
 impl Team {
     pub fn new(goal: Entity<Goal>, cx: &mut Context<Self>) -> Self {
         let heard = [
-            cx.observe(&goal, |_, _, cx| cx.notify()),
+            cx.observe(&goal, |this, goal, cx| {
+                let linked = goal.read(cx).ready().map(|goal| {
+                    let groups = goal.bindings.iter();
+                    let groups = groups.filter(|one| one.resource.r#type == GROUP);
+                    groups.map(|one| one.resource.id.clone()).collect()
+                });
+                if let Some(linked) = linked.filter(|linked| *linked != this.known) {
+                    this.known = linked;
+                    this.read(cx);
+                }
+                cx.notify();
+            }),
             cx.follow(&["organization.group."], |this, cx| this.read(cx)),
         ];
         let mut team = Self {
             goal,
             groups: Loaded::Waiting,
+            known: vec![],
             _heard: heard,
         };
         team.read(cx);
@@ -198,6 +212,7 @@ impl Render for Team {
         let manages = goal.manages() && goal.active();
         let button = |id: &'static str, icon: &str, label: &str, cx: &App| {
             Button::new(id)
+                .outline()
                 .small()
                 .icon(symbol(icon).size(px(16.)))
                 .label(cx.text(label))
@@ -410,7 +425,7 @@ impl Render for Member {
         });
         let duty = div()
             .relative()
-            .child(Textarea::new(&self.duty).off(self.busy, cx))
+            .child(Textarea::new(&self.duty).disabled(self.busy))
             .named("person-duty");
         column()
             .gap(px(14.))
