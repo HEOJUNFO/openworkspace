@@ -7,8 +7,46 @@ use ows_ui::{Language, tour::Tour};
 use serde_json::{Value, json};
 
 pub fn start(name: &str, look: &str, language: Language) -> Option<Tour> {
-    let entries = vec![ows_copilot::copilot()];
-    tour(name, look, language, (1280., 800.), entries)
+    start_with(name, look, language, vec![])
+}
+/// With other apps beside these.
+pub fn start_with(
+    name: &str,
+    look: &str,
+    language: Language,
+    others: Vec<ows_ui::Entry>,
+) -> Option<Tour> {
+    let mut entries = vec![ows_copilot::copilot(), ows_copilot::agent()];
+    entries.extend(others);
+    let tour = tour(name, look, language, (1280., 800.), entries)?;
+    rest();
+    Some(tour)
+}
+
+/// Lets the agent finish what an earlier tour gave it, and forgets the answers nobody asked for: each would be taken
+/// for one that is meant for this tour.
+fn rest() {
+    if let Some(model) = model() {
+        let reset = ureq::post(format!("{model}/stub/reset")).send_empty();
+        reset.expect("the stand-in forgets");
+    }
+    for _ in 0..40 {
+        let status = call("copilot.agent.status", json!({}));
+        let busy = |run: &Value| run["state"] == "running";
+        if !status["current"]
+            .as_array()
+            .is_some_and(|all| all.iter().any(busy))
+        {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+}
+
+/// Opens an address, as a link does.
+pub fn go(tour: &mut Tour, address: &str) {
+    let route = ows_ui::Route::parse(&format!("#/{address}"), "").expect("an address");
+    tour.update(|window, cx| ows_ui::open(route, window, cx));
 }
 
 /// Whether there is a model to script: `OWS_TOUR_MODEL` is the address of `tests/support/model-stub.mjs`.
@@ -57,4 +95,15 @@ pub fn answers(mark: &str, answers: impl IntoIterator<Item = Value>) {
         answer
     });
     script(answers.collect());
+}
+
+/// Waits for the server to have done something.
+pub fn until(what: &str, done: impl Fn() -> bool) {
+    for _ in 0..80 {
+        if done() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    panic!("{what}");
 }

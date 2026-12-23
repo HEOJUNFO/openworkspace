@@ -6,7 +6,10 @@ use ows_api::{
     automation::{
         ConnectionOperations, ConnectionOperationsInput, ConnectorList, ConnectorListInput,
     },
-    copilot::run_start::{Mention, SourceSelectionItem},
+    copilot::{
+        run_start::{Mention, SourceSelectionItem},
+        session_read::Turn,
+    },
     knowledge::{SourceList, SourceListInput},
 };
 use ows_client::Api;
@@ -27,7 +30,11 @@ pub enum Kind {
         connection: String,
         authorization: Option<String>,
     },
-    Project(String),
+    Project {
+        id: String,
+        /// Where it came along with a record that names it: since when it does.
+        linked_since: Option<i64>,
+    },
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Source {
@@ -40,7 +47,7 @@ pub struct Source {
 
 impl Source {
     pub fn is_project(&self) -> bool {
-        matches!(self.kind, Kind::Project(_))
+        matches!(self.kind, Kind::Project { .. })
     }
     pub fn title(&self) -> String {
         if self.detail.is_empty() || self.is_project() {
@@ -73,7 +80,7 @@ impl Source {
                 authorization: authorization.clone(),
                 ..Default::default()
             },
-            Kind::Project(id) => {
+            Kind::Project { id, linked_since } => {
                 let mention = self.mention();
                 // The workspace counts as the page does, in units of UTF-16.
                 let units = |text: &str| text.encode_utf16().count() as i64;
@@ -82,10 +89,12 @@ impl Source {
                     let end = start + units(word);
                     Mention { start, end }
                 });
+                let mentions: Vec<_> = mentions.collect();
                 SourceSelectionItem {
                     kind: "project".into(),
                     project_id: Some(id.clone()),
-                    mentions: Some(mentions.collect()),
+                    linked_since: *linked_since,
+                    mentions: (!mentions.is_empty()).then_some(mentions),
                     ..Default::default()
                 }
             }
@@ -212,13 +221,50 @@ struct Projects {
     suggestions: Vec<Project>,
 }
 
+/// The projects a question was about. The next one stays with them until the person leaves them.
+#[derive(Clone)]
+pub struct Kept {
+    pub run: String,
+    pub projects: Vec<Source>,
+}
+
+pub fn kept(run: &Turn) -> Option<Kept> {
+    let cited = |id: &Option<String>| {
+        let mut cited = run.source_citations.iter().flatten();
+        cited.find(|one| one.kind == "project" && one.project_id == *id)
+    };
+    let chosen = run.source_selection.iter().flatten();
+    let projects = chosen.filter_map(|one| {
+        let id = one.project_id.clone()?;
+        // One that may no longer be read has no name.
+        let name = cited(&one.project_id).and_then(|cited| cited.title.clone());
+        Some(Source {
+            kind: Kind::Project {
+                id,
+                linked_since: one.linked_since,
+            },
+            name: name.unwrap_or_default(),
+            detail: String::new(),
+            icon: "assignment",
+        })
+    });
+    let projects: Vec<_> = projects.collect();
+    (!projects.is_empty()).then(|| Kept {
+        run: run.id.clone(),
+        projects,
+    })
+}
+
 /// The projects that fit a word, the person's own first.
 pub fn projects(api: &Api, query: &str) -> Answer<Vec<Source>> {
     let input = json!({ "suggest": true, "query": query, "limit": 8 });
     let answer = api.call_value("projects.project.list", &input)?;
     let projects = serde_json::from_value::<Projects>(answer).map_or(vec![], |all| all.suggestions);
     let projects = projects.into_iter().map(|project| Source {
-        kind: Kind::Project(project.id),
+        kind: Kind::Project {
+            id: project.id,
+            linked_since: None,
+        },
         name: project.title,
         detail: project.owner.unwrap_or_default(),
         icon: "assignment",
@@ -233,7 +279,10 @@ mod tests {
     #[test]
     fn a_project_says_where_the_question_names_it() {
         let source = Source {
-            kind: Kind::Project("p".into()),
+            kind: Kind::Project {
+                id: "p".into(),
+                linked_since: None,
+            },
             name: "Line 4".into(),
             detail: String::new(),
             icon: "assignment",

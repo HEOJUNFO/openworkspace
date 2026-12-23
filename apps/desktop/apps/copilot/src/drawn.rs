@@ -3,41 +3,27 @@
 use crate::{
     answer::{self, Piece},
     attach::icon_of,
+    rating::Rating,
     said,
-    talk::{Rated, Talk},
+    talk::Talk,
     turn::Part,
 };
 use gpui::{
-    AnyElement, ClipboardItem, Context, FontWeight, IntoElement, ParentElement, SharedString,
-    Styled, Window, div, prelude::*, px,
+    AnyElement, ClipboardItem, Context, Entity, FontWeight, IntoElement, ParentElement,
+    SharedString, Styled, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    spinner::Spinner,
-};
-use ows_api::copilot::{
-    FeedbackDelete, FeedbackDeleteInput, FeedbackSubmit, FeedbackSubmitInput, run_read::Step,
-};
+use gpui_component::{Disableable, Sizable, button::Button, spinner::Spinner};
+use ows_api::copilot::run_read::Step;
 use ows_ui::{
-    Calls, Named, Paints, Route, Words,
+    Named, Paints, Route, Words,
     markdown::markdown,
     open,
-    parts::{banner, column, icon_button, quiet, row, symbol, toast, toast_problem},
+    parts::{banner, column, icon_button, quiet, row, symbol, toast},
     workspace::open_in_browser,
 };
 
 /// How wide the conversation is at most: longer lines are hard to read.
 pub const WIDTH: f32 = 780.;
-const REASONS: [&str; 7] = [
-    "inaccurate",
-    "out_of_date",
-    "missing_sources",
-    "not_what_i_asked",
-    "unsafe_or_inappropriate",
-    "tone_or_style",
-    "other",
-];
 
 /// What a step does, in the words of the page.
 fn step_title(step: &Step, variant: &str, scoped: bool, cx: &gpui::App) -> SharedString {
@@ -154,6 +140,7 @@ impl Talk {
             body = body.child(
                 row().child(
                     Button::new("flow-draft")
+                        .outline()
                         .icon(symbol("account_tree"))
                         .label(cx.text("copilot.flowDraft.open"))
                         .on_click(move |_, window, cx| open(link.clone(), window, cx))
@@ -203,7 +190,9 @@ impl Talk {
             if scoped && run.state == "done" && run.answer.is_empty() {
                 body = body.child(banner("lock", cx.text("copilot.project.cannotVerify"), cx));
             }
-            body = body.child(self.after(at, cx)).children(self.wrong(at, cx));
+            let rating = self.rating(&run.id, cx);
+            let wrong = rating.update(cx, |rating, cx| rating.wrong(cx));
+            body = body.child(self.after(at, &rating, cx)).children(wrong);
         }
         body.into_any_element()
     }
@@ -279,6 +268,7 @@ impl Talk {
         let buttons = choices.into_iter().map(|choice| {
             let (label, name) = (choice.clone(), format!("reply {choice}"));
             Button::new(SharedString::from(name.clone()))
+                .outline()
                 .label(label)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.composer
@@ -298,6 +288,7 @@ impl Talk {
     fn page(&self, id: String, source: String, cx: &mut Context<Self>) -> AnyElement {
         let private = self.private;
         let look = Button::new("page-in-browser")
+            .outline()
             .small()
             .icon(symbol("open_in_new"))
             .label(cx.text("copilot.pageInBrowser"))
@@ -417,25 +408,18 @@ impl Talk {
     }
 
     /// What can be done with an answer.
-    fn after(&self, at: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn after(
+        &self,
+        at: usize,
+        rating: &Entity<Rating>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let run = &self.rows[at].turn.run;
-        let (id, prompt) = (run.id.clone(), run.prompt.clone());
+        let prompt = run.prompt.clone();
         let text = answer::plain(&run.answer);
         let answered = !run.answer.is_empty();
         let idle = self.running().is_none();
-        let rated = self.rated.get(&id).cloned().unwrap_or_default();
         let private = self.private;
-        let rate = |verdict: &'static str, icon: &str, words: &str, cx: &mut Context<Self>| {
-            let id = id.clone();
-            let chosen = rated.verdict == verdict;
-            let button = icon_button((verdict, at), icon, cx.text(words)).small();
-            let button = if chosen { button.secondary() } else { button };
-            button
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.rate(at, id.clone(), verdict, window, cx);
-                }))
-                .named(verdict)
-        };
         let actions = row().gap(px(2.));
         let actions = if answered {
             let copy = icon_button(("copy", at), "content_copy", cx.text("copilot.answer.copy"));
@@ -449,8 +433,7 @@ impl Talk {
                         })
                         .named("copy-answer"),
                 )
-                .child(rate("good", "thumb_up", "copilot.rating.good", cx))
-                .child(rate("bad", "thumb_down", "copilot.rating.bad", cx))
+                .children(rating.update(cx, |rating, cx| rating.thumbs(cx)))
                 .child(
                     aloud
                         .small()
@@ -476,135 +459,6 @@ impl Talk {
                     this.say(prompt.clone(), window, cx);
                 }))
                 .named("ask-again"),
-        )
-    }
-
-    fn rate(
-        &mut self,
-        at: usize,
-        run: String,
-        verdict: &'static str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let before = self.rated.entry(run.clone()).or_default();
-        if before.verdict == verdict {
-            before.asks = verdict == "bad" && !before.asks;
-            return self.grew(at, cx);
-        }
-        before.verdict = verdict;
-        before.asks = verdict == "bad";
-        before.reasons.clear();
-        self.keep_rating(run, window, cx);
-        self.grew(at, cx);
-    }
-
-    /// Keeps what the person thinks of an answer. The new record takes the place of the one before.
-    fn keep_rating(&mut self, run: String, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(rated) = self.rated.get(&run).cloned() else {
-            return;
-        };
-        let reasons: Vec<_> = rated.reasons.iter().map(|one| (*one).to_owned()).collect();
-        let input = FeedbackSubmitInput {
-            output_id: run.clone(),
-            output_kind: Some("copilot_answer".into()),
-            level: Some(2),
-            channel: Some("page".into()),
-            verdict: rated.verdict.into(),
-            reasons: (!reasons.is_empty()).then_some(reasons),
-            ..Default::default()
-        };
-        cx.work_in(
-            window,
-            move |api| {
-                let record = api.call::<FeedbackSubmit>(&input)?.id;
-                if let Some(id) = rated.record.filter(|before| *before != record) {
-                    // The older one is only superfluous: it may stay.
-                    drop(api.call::<FeedbackDelete>(&FeedbackDeleteInput { id }));
-                }
-                Ok(record)
-            },
-            move |this, answer, window, cx| match answer {
-                Ok(record) => {
-                    if let Some(rated) = this.rated.get_mut(&run) {
-                        rated.record = Some(record);
-                    }
-                    toast(cx.text("copilot.rating.thanks"), window, cx);
-                }
-                Err(error) => {
-                    this.rated.remove(&run);
-                    toast_problem(&error, window, cx);
-                }
-            },
-        );
-    }
-
-    /// What was wrong with an answer, if the person wants to say.
-    fn wrong(&self, at: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let run = self.rows[at].turn.run.id.clone();
-        let rated = self.rated.get(&run).filter(|rated| rated.asks)?;
-        let chips = REASONS.iter().map(|reason| {
-            let run = run.clone();
-            let chosen = rated.reasons.contains(reason);
-            let chip = Button::new(*reason)
-                .small()
-                .label(cx.text(&format!("copilot.rating.reason.{reason}")));
-            let chip = if chosen { chip.primary() } else { chip };
-            chip.on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(rated) = this.rated.get_mut(&run) {
-                    if rated.reasons.contains(reason) {
-                        rated.reasons.retain(|one| one != reason);
-                    } else {
-                        rated.reasons.push(reason);
-                    }
-                }
-                cx.notify();
-            }))
-            .named(format!("reason {reason}"))
-        });
-        let chips: Vec<_> = chips.collect();
-        let (sent, shut) = (run.clone(), run.clone());
-        let close = move |this: &mut Self, run: &str, cx: &mut Context<Self>| {
-            if let Some(Rated { asks, .. }) = this.rated.get_mut(run) {
-                *asks = false;
-            }
-            this.grew(at, cx);
-        };
-        Some(
-            column()
-                .gap(px(8.))
-                .p(px(12.))
-                .rounded(px(8.))
-                .bg(cx.paint().surface_container)
-                .child(quiet(cx.text("copilot.rating.reasonsTitle"), cx))
-                .child(row().flex_wrap().gap(px(6.)).children(chips))
-                .child(
-                    row()
-                        .gap(px(8.))
-                        .child(
-                            Button::new("rate")
-                                .primary()
-                                .small()
-                                .disabled(rated.reasons.is_empty())
-                                .label(cx.text("copilot.rating.submitDetails"))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.keep_rating(sent.clone(), window, cx);
-                                    close(this, &sent, cx);
-                                }))
-                                .named("rate"),
-                        )
-                        .child(
-                            Button::new("rate-skip")
-                                .ghost()
-                                .small()
-                                .label(cx.text("copilot.rating.skip"))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    close(this, &shut, cx);
-                                }))
-                                .named("rate-skip"),
-                        ),
-                )
-                .into_any_element(),
         )
     }
 

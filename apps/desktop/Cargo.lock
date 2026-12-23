@@ -6381,6 +6381,7 @@ dependencies = [
 name = "ows-copilot"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "futures-channel",
  "futures-util",
  "gpui",
@@ -6582,10 +6583,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "ows-projects"
+name = "ows-notices"
 version = "0.1.0"
 dependencies = [
- "base64 0.23.1",
  "gpui",
  "gpui-component",
  "jiff 1.1.1",
@@ -6598,9 +6598,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "ows-notices"
+name = "ows-projects"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "gpui",
  "gpui-component",
  "jiff 1.1.1",

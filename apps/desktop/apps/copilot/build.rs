@@ -26,7 +26,7 @@ const WORDS: [(&str, [&str; 3]); 2] = [
 ];
 
 /// The administration's words, and names the page's catalogs have in one language, since manifests hold the other.
-const APART: [&str; 3] = ["copilot.admin", "copilot.app.", "copilot.kind."];
+const APART: [&str; 3] = ["copilot.admin.", "copilot.app.", "copilot.kind."];
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
@@ -63,10 +63,13 @@ fn entries(source: &str, words: &mut Map<String, Value>) {
         let Some(Ok(text)) = text.next() else {
             continue;
         };
-        // Two families of words are the whole page's: here they are said in the assistant alone.
+        // Some families of words are the whole page's: here they are said in the assistant alone.
         let key = key
             .replace("workspace.capability.", "copilot.capability.")
-            .replace("workspace.feedback.", "copilot.rating.");
+            .replace("workspace.feedback.", "copilot.rating.")
+            .replace("workspace.attention.", "copilot.attention.")
+            .replace("workspace.search.", "copilot.find.")
+            .replace("workspace.voice.", "copilot.hear.");
         if key.starts_with("copilot.") && !APART.iter().any(|apart| key.starts_with(apart)) {
             // The client says the familiar "you" everywhere.
             words.insert(key, Value::String(text.replace('\u{60a8}', "\u{4f60}")));

@@ -12,10 +12,11 @@ use ows_client::{
     transfer::{self, Destination, media_type},
 };
 use ows_ui::{
-    Answer, Named, Paints, When, Words, Workspace, files,
-    parts::{column, icon_button, quiet, row, symbol, toast},
+    Answer, Calls, Named, Paints, When, Words, Workspace, files,
+    parts::{column, icon_button, quiet, row, symbol, toast_note, toast_problem},
     when, work,
 };
+use serde_json::Value;
 use std::{
     path::PathBuf,
     sync::{
@@ -135,6 +136,27 @@ impl Composer {
         cx.notify();
     }
 
+    /// A file of Drive by its id, where another app's page leads here to ask about it.
+    pub fn take_file(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let path = format!("/workspace-api/files/{id}");
+        cx.work_in(
+            window,
+            move |api| api.get::<Value>(&path),
+            |this, answer: Answer<Value>, window, cx| match answer {
+                Ok(file) => {
+                    let text = |name: &str| file[name].as_str().unwrap_or_default().to_owned();
+                    let file = File {
+                        id: text("id"),
+                        name: text("name"),
+                        kind: text("kind"),
+                    };
+                    this.take_files(vec![file], window, cx);
+                }
+                Err(error) => toast_problem(&error, window, cx),
+            },
+        );
+    }
+
     pub fn attach(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         let named = paths.into_iter().filter(|path| path.is_file()).map(|path| {
             let name = path.file_name().unwrap_or_default();
@@ -183,12 +205,12 @@ impl Composer {
             return;
         }
         if let Some(why) = self.closed_to_files(cx) {
-            return toast(why, window, cx);
+            return toast_note(why, window, cx);
         }
         let room = MOST - self.files.len().min(MOST);
         if files.len() > room {
             let most = [("max", MOST.into())];
-            toast(
+            toast_note(
                 cx.text_with("copilot.attachments.maxTrimmed", &most),
                 window,
                 cx,

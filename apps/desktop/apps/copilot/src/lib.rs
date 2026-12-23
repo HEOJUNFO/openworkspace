@@ -3,20 +3,54 @@
 //! `modules/copilot/client`.
 
 mod answer;
+mod approvals;
 mod ask;
 mod attach;
+mod background;
+mod bounds;
+mod briefing;
+mod change;
+mod change_details;
 mod composer;
+mod connected;
+mod decks;
 mod drawn;
 mod drive;
+mod frame;
+mod gems;
+mod images;
+mod instructions;
+mod lines;
+mod material;
+mod memory;
+mod notebooks;
+mod notices;
+mod on_screen;
 mod output;
+mod places;
+mod private;
+mod profile;
+mod proposed;
+mod rating;
+mod research;
+mod rules;
 mod said;
+mod scheduled;
+mod search;
 mod shown;
+mod skill_text;
+mod skills;
 mod sources;
+mod steps;
 mod talk;
+mod tasks;
+mod tools;
 mod turn;
 mod visual;
+mod voice;
 
 mod copilot;
+mod own;
 
 use ows_ui::{Entry, page};
 
@@ -43,5 +77,20 @@ pub fn copilot() -> Entry {
         pinned: true,
         admins: false,
         page: page!(copilot::Copilot),
+    }
+}
+
+/// The person's own agent. Guests have none: the page says so.
+pub fn agent() -> Entry {
+    texts();
+    Entry {
+        id: "agent",
+        name: "copilot.own.name",
+        icon: "psychology",
+        module: "copilot",
+        routes: &["agent"],
+        pinned: false,
+        admins: false,
+        page: page!(own::Own),
     }
 }

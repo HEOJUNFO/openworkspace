@@ -74,6 +74,7 @@ pub fn times(run: &Run, cx: &mut Context<Talk>) -> Option<AnyElement> {
                     let (label, said) = (shown(&choice.value, cx), plain(&choice.value));
                     let name = format!("date {said}");
                     Button::new(SharedString::from(name.clone()))
+                        .outline()
                         .small()
                         .label(label)
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -193,9 +194,14 @@ pub fn place_row(
 
 /// A passage: what it says, what it is from, and the way there.
 pub fn passage_row(passage: &Passage, cx: &App) -> AnyElement {
+    named_passage(passage, None, cx)
+}
+/// The same, by the name of what holds it.
+pub fn named_passage(passage: &Passage, name: Option<&str>, cx: &App) -> AnyElement {
     let (kind, icon) = sources::name_of(&passage.resource.r#type, cx.language());
     let first = passage.text.lines().find(|line| !line.trim().is_empty());
-    let title: String = first.unwrap_or(&kind).trim().chars().take(120).collect();
+    let title = name.or(first).unwrap_or(&kind).trim();
+    let title: String = title.chars().take(120).collect();
     let when = (passage.updated_at > 0).then(|| cx.clock().short(passage.updated_at));
     let lead: Vec<_> = std::iter::once(kind.clone()).chain(when).collect();
     place_row(&title, icon, lead.join(" \u{b7} "), place_of(passage), cx)

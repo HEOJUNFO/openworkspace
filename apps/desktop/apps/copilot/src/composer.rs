@@ -3,7 +3,8 @@
 
 use crate::{
     attach::{Attached, File},
-    sources::{self, Source},
+    on_screen::OnScreen,
+    sources::{self, Kept, Source},
 };
 use gpui::{
     AnyElement, AppContext, ClipboardEntry, ClipboardItem, Context, Entity, EventEmitter,
@@ -21,7 +22,7 @@ use ows_api::copilot::{
 };
 use ows_ui::{
     Calls, Named, Paints, Route, Words, Workspace,
-    parts::{column, icon_button, menu_item, quiet, row, symbol, toast},
+    parts::{column, icon_button, menu_item, quiet, row, symbol, toast, toast_note},
     workspace::open_in_browser,
 };
 use std::{
@@ -31,7 +32,7 @@ use std::{
 
 /// What the composer asks of the conversation around it.
 pub enum Wish {
-    Send(Message),
+    Send(Box<Message>),
     Stop,
 }
 /// A question on its way.
@@ -40,12 +41,14 @@ pub struct Message {
     pub prompt: String,
     pub files: Vec<File>,
     pub sources: Vec<Source>,
+    /// What it is about, of what the person had open.
+    pub about: Option<OnScreen>,
     /// The conversation it goes to, once there is one.
     pub session: Option<String>,
 }
 
 enum Offer {
-    Skill(Skill2),
+    Skill(Box<Skill2>),
     Source(Source),
 }
 impl Offer {
@@ -75,8 +78,15 @@ pub struct Composer {
     pub busy: bool,
     /// Why nothing can be asked, where that is so.
     pub closed: Option<SharedString>,
-    /// Whether files and sources belong here. The person's own thread with their agent has none.
-    plain: bool,
+    /// Whether it is the person's own thread with their agent, which is in Chat in the browser.
+    private: bool,
+    /// What the questions are about, of what the person had open. It stays for the conversation.
+    pub about: Option<OnScreen>,
+    /// The projects the last question was about, and the question after which the person left them.
+    pub kept: Option<Kept>,
+    pub left: Option<String>,
+    /// What the person had open before they came here, and its address.
+    pub before: Option<(Route, Option<OnScreen>)>,
     skills: Vec<Skill2>,
     known: Vec<Source>,
     projects: Vec<Source>,
@@ -105,7 +115,7 @@ fn asked(before: &str) -> Option<(usize, &str)> {
 }
 
 impl Composer {
-    pub fn new(plain: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(private: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let field = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 10)
@@ -124,7 +134,11 @@ impl Composer {
             place: Arc::default(),
             busy: false,
             closed: None,
-            plain,
+            private,
+            about: None,
+            kept: None,
+            left: None,
+            before: None,
             skills: vec![],
             known: vec![],
             projects: vec![],
@@ -135,6 +149,11 @@ impl Composer {
         let kinds = &["copilot.skill.", "knowledge.", "automation.connect"];
         let changed = cx.follow(kinds, Self::read);
         this._subscriptions.push(changed);
+        if !private {
+            this._subscriptions
+                .push(cx.observe_global::<Workspace>(Self::look_back));
+            this.look_back(cx);
+        }
         this.read(cx);
         this
     }
@@ -145,17 +164,15 @@ impl Composer {
                 this.skills = skills.into_iter().filter(|skill| skill.active).collect();
             }
         });
-        if !self.plain {
-            let language = cx.language();
-            cx.work(
-                move |api| sources::read(&api, language),
-                |this, answer, _| {
-                    if let Ok(known) = answer {
-                        this.known = known;
-                    }
-                },
-            );
-        }
+        let language = cx.language();
+        cx.work(
+            move |api| sources::read(&api, language),
+            |this, answer, _| {
+                if let Ok(known) = answer {
+                    this.known = known;
+                }
+            },
+        );
     }
 
     pub fn skills(&self) -> &[Skill2] {
@@ -200,12 +217,55 @@ impl Composer {
         self.place = Arc::default();
         self.files.clear();
         self.sources.clear();
+        self.about = None;
+        self.kept = None;
+        self.left = None;
         self.write("", window, cx);
+    }
+
+    /// Writes a question about projects, for the person to look over before they ask it. What they have written stays.
+    pub fn ask_about(
+        &mut self,
+        projects: Vec<Source>,
+        question: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Projects take the place of those before them. Files and other sources do not go with them.
+        let other = !self.sources.iter().all(Source::is_project);
+        if other || !self.files.is_empty() || self.busy {
+            let why = if self.busy {
+                "copilot.steerPlaceholder"
+            } else {
+                "copilot.project.conflict"
+            };
+            return toast_note(cx.text(why), window, cx);
+        }
+        let names: Vec<_> = projects.iter().map(Source::mention).collect();
+        self.sources = projects;
+        self.add(&format!("{} {question}", names.join(" ")), window, cx);
+    }
+
+    /// Takes the sources back of a question that could not be asked. What the conversation stays with is known.
+    pub fn give_back(&mut self, sources: Vec<Source>, prompt: &str) {
+        let named = |one: &Source| !one.is_project() || prompt.contains(&one.mention());
+        self.sources = sources.into_iter().filter(named).collect();
+    }
+
+    /// The projects the next question is about without naming one.
+    pub fn stays_with(&self) -> &[Source] {
+        match &self.kept {
+            Some(kept) if self.left.as_ref() != Some(&kept.run) => &kept.projects,
+            _ => &[],
+        }
+    }
+    pub fn about_projects(&self) -> bool {
+        !self.stays_with().is_empty() || self.sources.iter().any(Source::is_project)
     }
 
     /// Why no file can be added now.
     pub fn closed_to_files(&self, cx: &gpui::App) -> Option<SharedString> {
-        let id = if self.sources.iter().any(Source::is_project) {
+        let id = if self.about_projects() {
             "copilot.project.conflict"
         } else if !self.sources.is_empty() {
             "copilot.source.removeSources"
@@ -228,12 +288,18 @@ impl Composer {
             text => text.to_owned(),
         };
         // A project whose name was taken out of the question is no longer meant.
-        let sources = (self.sources.iter())
-            .filter(|source| !source.is_project() || prompt.contains(&source.mention()));
+        let meant = |source: &&Source| !source.is_project() || prompt.contains(&source.mention());
+        let mut sources: Vec<_> = self.sources.iter().filter(meant).cloned().collect();
+        if !sources.iter().any(Source::is_project) {
+            sources.extend_from_slice(self.stays_with());
+        }
+        // An answer from chosen sources alone is not about what was open.
+        let about = self.about.clone().filter(|_| sources.is_empty());
         let place = self.place.lock().unwrap();
         let begun = place.as_ref().map(|place| place.conversation.clone());
         Some(Message {
-            sources: sources.cloned().collect(),
+            sources,
+            about,
             session: self.session.clone().or(begun),
             prompt,
             files,
@@ -246,15 +312,13 @@ impl Composer {
         }
         if let Some(message) = self.message(cx) {
             self.files.clear();
+            self.sources.clear();
             self.write("", window, cx);
-            cx.emit(Wish::Send(message));
+            cx.emit(Wish::Send(Box::new(message)));
         }
     }
 
     fn paste(&mut self, item: &ClipboardItem, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.plain {
-            return false;
-        }
         let files = item.entries.iter().find_map(|entry| match entry {
             ClipboardEntry::ExternalPaths(paths) => Some(paths.paths().to_vec()),
             _ => None,
@@ -287,7 +351,7 @@ impl Composer {
         };
         let query = query.to_lowercase();
         self.show_offers(start, &query);
-        if self.plain || self.busy || !Workspace::of(cx).has("projects") {
+        if self.busy || !Workspace::of(cx).has("projects") {
             return;
         }
         let turn = self.turn;
@@ -318,8 +382,8 @@ impl Composer {
     fn show_offers(&mut self, start: usize, query: &str) {
         let fits = |name: &str| name.to_lowercase().contains(query);
         let skills = self.skills.iter().filter(|skill| fits(&skill.name)).take(8);
-        let mut list: Vec<_> = skills.cloned().map(Offer::Skill).collect();
-        if !self.plain && !self.busy && self.files.is_empty() {
+        let mut list: Vec<_> = skills.cloned().map(Box::new).map(Offer::Skill).collect();
+        if !self.busy && self.files.is_empty() {
             let known = self.known.iter().filter(|one| fits(&one.title()));
             let projects = self.projects.iter().filter(|one| fits(&one.title()));
             let sources = known.chain(projects);
@@ -368,62 +432,6 @@ impl Composer {
         self.offers = None;
         cx.notify();
         true
-    }
-
-    fn choose_source(&mut self, source: Source, window: &mut Window, cx: &mut Context<Self>) {
-        if self.sources.len() >= sources::MOST {
-            let most = [("count", sources::MOST.into())];
-            return toast(cx.text_with("copilot.project.limit", &most), window, cx);
-        }
-        let outside = |one: &Source| matches!(one.kind, sources::Kind::Connection { .. });
-        let projects = self.sources.iter().any(Source::is_project);
-        let others = self.sources.iter().any(outside);
-        if (projects && outside(&source)) || (others && source.is_project()) {
-            return toast(cx.text("copilot.composer.leaveProject"), window, cx);
-        }
-        self.sources.push(source);
-    }
-
-    /// The sources the question is limited to, each with a way to leave it out.
-    fn limits(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.sources.is_empty() {
-            return None;
-        }
-        let paint = cx.paint();
-        let shown = self.sources.iter().enumerate().map(|(at, source)| {
-            let title = source.title();
-            let named = [("name", (&title).into())];
-            let away = icon_button(
-                ("source-away", at),
-                "close",
-                cx.text_with("copilot.source.remove", &named),
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.sources.remove(at);
-                cx.notify();
-            }))
-            .named(format!("leave-out {}", source.name));
-            row()
-                .relative()
-                .gap(px(6.))
-                .pl(px(10.))
-                .rounded_full()
-                .bg(paint.primary_container)
-                .text_color(paint.on_primary_container)
-                .child(symbol(source.icon).size(px(16.)))
-                .child(div().max_w(px(240.)).truncate().child(title))
-                .child(away)
-                .named(format!("source {}", source.name))
-        });
-        let shown: Vec<_> = shown.collect();
-        Some(
-            column()
-                .gap(px(4.))
-                .p(px(4.))
-                .child(row().flex_wrap().gap(px(6.)).children(shown))
-                .child(quiet(cx.text("copilot.source.only"), cx))
-                .into_any_element(),
-        )
     }
 
     fn offered(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -549,11 +557,9 @@ impl Composer {
         let voice = icon_button("voice", "mic", cx.text("copilot.voiceInBrowser"));
         let voice = voice.on_click(cx.listener(|this, _, window, cx| {
             toast(cx.text("copilot.voiceOpened"), window, cx);
-            let place = if this.plain { "chat/agent" } else { "copilot" };
-            let parts: Vec<_> = place.split('/').collect();
-            let route = match parts[..] {
-                [first, second] => Route::of([first, second]),
-                _ => Route::of([place]),
+            let route = match this.private {
+                true => Route::of(["chat", "agent"]),
+                false => Route::of(["copilot"]),
             };
             open_in_browser(&route, cx);
         }));
@@ -578,7 +584,7 @@ impl Composer {
             .child(
                 row()
                     .gap(px(2.))
-                    .children((!self.plain).then(|| self.plus(cx)))
+                    .child(self.plus(cx))
                     .child(voice.named("voice")),
             )
             .child(div().relative().child(send))
@@ -616,15 +622,14 @@ impl Render for Composer {
             .border_1()
             .border_color(paint.outline)
             .rounded(px(12.))
-            .when(!self.plain, |frame| {
-                frame
-                    .drag_over::<ExternalPaths>(move |frame, _, _, _| frame.bg(ground))
-                    .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
-                        this.attach(dropped.paths().to_vec(), window, cx);
-                    }))
-            })
+            .drag_over::<ExternalPaths>(move |frame, _, _, _| frame.bg(ground))
+            .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
+                this.attach(dropped.paths().to_vec(), window, cx);
+            }))
             .children(self.attached(cx))
             .children(self.limits(cx))
+            .children(self.scope(cx))
+            .children(self.screen(cx))
             .child(div().relative().w_full().child(field).named("field"))
             .child(self.buttons(cx))
             .children(self.offered(cx))

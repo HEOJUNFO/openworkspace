@@ -4,7 +4,9 @@
 use crate::{
     composer::{Composer, Message, Wish},
     output::Output,
+    rating::Rating,
     shown::{Draft, Insert, Shown},
+    sources::kept,
     turn::{Told, Turn},
 };
 use futures_channel::mpsc;
@@ -41,17 +43,7 @@ pub enum Talked {
     Changed,
 }
 
-/// What the person said about an answer.
-#[derive(Clone, Default)]
-pub struct Rated {
-    pub verdict: &'static str,
-    /// The kept record, which the next one replaces.
-    pub record: Option<String>,
-    pub reasons: Vec<&'static str>,
-    /// Whether it still asks what was wrong.
-    pub asks: bool,
-}
-
+/// A turn of the conversation, with what it shows.
 pub struct Row {
     pub turn: Turn,
     /// The parts that are views of their own, by their place in the turn.
@@ -82,7 +74,8 @@ pub struct Talk {
     following: HashSet<String>,
     /// The calls whose details are open.
     pub open: HashSet<String>,
-    pub rated: HashMap<String, Rated>,
+    /// What the person thinks of the answers, by the run.
+    rated: HashMap<String, (Entity<Rating>, Subscription)>,
     /// The decisions on their way to the workspace.
     pub deciding: HashSet<String>,
     /// The decision the person wants to change first: what they say next goes with it.
@@ -100,7 +93,7 @@ impl Talk {
     pub fn new(private: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let composer = cx.new(|cx| Composer::new(private, window, cx));
         let wished = cx.subscribe_in(&composer, window, |this, _, wish, window, cx| match wish {
-            Wish::Send(message) => this.send(message.clone(), window, cx),
+            Wish::Send(message) => this.send((**message).clone(), window, cx),
             Wish::Stop => this.stop(window, cx),
         });
         let list = ListState::new(0, ListAlignment::Top, px(800.));
@@ -218,8 +211,10 @@ impl Talk {
         }
         self.list.remeasure_items(0..count);
         let busy = self.running().is_some();
+        let kept = self.rows.last().and_then(|row| kept(&row.turn.run));
         self.composer.update(cx, |one, cx| {
             one.busy = busy;
+            one.kept = kept;
             cx.notify();
         });
         cx.notify();
@@ -262,6 +257,7 @@ impl Talk {
         let message = Message {
             prompt,
             session: self.session.clone(),
+            about: self.composer.read(cx).about.clone(),
             ..Default::default()
         };
         self.send(message, window, cx);
@@ -284,6 +280,7 @@ impl Talk {
             session: self.session.clone().or(message.session.clone()),
             source_selection: (!sources.is_empty()).then_some(sources),
             attachments: (!files.is_empty()).then_some(files),
+            context: message.about.as_ref().map(|about| about.context.clone()),
             ..Default::default()
         };
         let asked_in = self.session.clone();
@@ -321,7 +318,8 @@ impl Talk {
                     // Nothing the person wrote is lost.
                     if let Some(message) = message {
                         this.composer.update(cx, |one, cx| {
-                            one.sources = message.sources;
+                            one.give_back(message.sources, &message.prompt);
+                            one.about = message.about;
                             one.add(&message.prompt, window, cx);
                             one.take_files(message.files, window, cx);
                         });
@@ -575,6 +573,24 @@ impl Talk {
     pub fn forget_problem(&mut self, cx: &mut Context<Self>) {
         self.problem = None;
         cx.notify();
+    }
+
+    /// What the person thinks of a run's answer.
+    pub fn rating(&mut self, run: &str, cx: &mut Context<Self>) -> Entity<Rating> {
+        if let Some((rating, _)) = self.rated.get(run) {
+            return rating.clone();
+        }
+        let id = run.to_owned();
+        let rating = cx.new(|_| Rating::new(id.clone(), "copilot_answer"));
+        let of = id.clone();
+        let grown = cx.observe(&rating, move |this, _, cx| {
+            if let Some(place) = this.place_of(&of) {
+                this.list.remeasure_items(place..place + 1);
+            }
+            cx.notify();
+        });
+        self.rated.insert(id, (rating.clone(), grown));
+        rating
     }
 
     /// Something of a row was opened or closed.

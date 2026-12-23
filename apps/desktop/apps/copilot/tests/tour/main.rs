@@ -1,7 +1,13 @@
 //! The assistant, walked through as a person: `OWS_TOUR=… OWS_TOUR_COOKIE=… OWS_TOUR_MODEL=… cargo test -p ows-copilot
 //! --test tour -- --ignored`.
 
+mod decides;
+mod own;
+mod parts;
+mod seen;
 mod support;
+mod talks;
+mod tools;
 
 use ows_ui::Language;
 use ows_ui::tour::Tour;
@@ -212,18 +218,22 @@ fn shows(look: &str, language: Language) {
     tour.write(typed);
     tour.click(&format!("offer {name}"));
     tour.wait(&format!("source {name}"));
-    answers(&mark, [json!({ "text": "The roadmap says so." })]);
+    let search = tool("knowledge_search", json!({ "query": "roadmap" }));
+    answers(
+        &mark,
+        [search, json!({ "text": "The roadmap says so [1]." })],
+    );
     ask(&mut tour, "Which file is about the roadmap?");
     tour.wait("ask-again");
     tour.shot("source");
-    if tour.sees("bad") {
-        tour.click("bad");
-        tour.wait("reason inaccurate");
-        tour.click("reason inaccurate");
-        tour.shot("rating");
-        tour.click("rate");
-        tour.wait_gone("rate");
-    }
+    // The next question is limited to nothing again.
+    assert!(!tour.sees(&format!("source {name}")));
+    tour.click("bad");
+    tour.wait("reason inaccurate");
+    tour.click("reason inaccurate");
+    tour.shot("rating");
+    tour.click("rate");
+    tour.wait_gone("rate");
 }
 
 #[test]

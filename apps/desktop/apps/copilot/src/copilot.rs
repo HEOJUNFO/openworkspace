@@ -1,8 +1,20 @@
 //! The assistant's page: the conversations on the left, and beside them the one that is open or another of its tools.
 
 use crate::{
+    approvals::{self, Approvals},
+    briefing::Briefing,
+    decks::Decks,
     drawn::WIDTH,
+    frame::{Frame, Part, board, board_with, is_member},
+    gems::Gems,
+    images::Images,
+    notebooks::Notebooks,
+    research::Research,
+    scheduled::Scheduled,
+    search::Search,
     talk::{Talk, Talked},
+    tasks::{self, Tasks},
+    tools::Tools,
 };
 use gpui::{
     AnyElement, AppContext, Context, Entity, FontWeight, IntoElement, ParentElement, Render,
@@ -10,22 +22,84 @@ use gpui::{
 };
 use gpui_component::Sizable;
 use ows_api::copilot::{
-    SessionList, SessionListInput, SessionRemove, SessionRemoveInput, session_list::Session,
+    AgentGet, AgentGetInput, AgentStatus, AgentStatusInput, AgentStatusOutput, SessionList,
+    SessionListInput, SessionRemove, SessionRemoveInput, session_list::Session,
 };
 use ows_ui::{
-    Calls, Loaded, Named, Page, Paints, Route, When, Words, Workspace, open,
+    Answer, Calls, Loaded, Named, Page, Paints, Route, When, Words, Workspace, open, page,
     parts::{
-        column, confirm, failed, icon_button, quiet, row, side, side_button, side_head, side_row,
-        side_section, symbol, toast_problem, waiting_rows,
+        column, confirm, quiet, row, side, side_button, side_head, side_row, side_section, symbol,
+        toast_problem, waiting_rows,
     },
 };
 use std::ops::Range;
 
+const PARTS: &[Part] = &[
+    Part::new("search", "search", "copilot.search.title", page!(Search)),
+    Part::new("tasks", "checklist", "copilot.nav.tasks", board!(Tasks)).for_members(),
+    Part::new(
+        "approvals",
+        "fact_check",
+        "copilot.nav.approvals",
+        board!(Approvals::default()),
+    )
+    .for_members(),
+    Part::new(
+        "scheduled",
+        "schedule",
+        "copilot.scheduled.title",
+        board!(Scheduled),
+    )
+    .for_members(),
+    Part::new("tools", "build", "copilot.own.tools", board!(Tools)),
+    Part::new(
+        "notebooks",
+        "menu_book",
+        "copilot.notebooks.title",
+        board_with!(Notebooks::new),
+    )
+    .by_address(),
+    Part::new("gems", "psychology", "copilot.bp29.mode.gems", board!(Gems)).by_address(),
+    Part::new(
+        "research",
+        "description",
+        "copilot.bp29.mode.research",
+        board!(Research),
+    )
+    .by_address(),
+    Part::new(
+        "briefing",
+        "schedule",
+        "copilot.bp29.mode.briefing",
+        board!(Briefing),
+    )
+    .by_address(),
+    Part::new(
+        "images",
+        "image",
+        "copilot.bp29.mode.images",
+        board_with!(Images::new),
+    )
+    .by_address(),
+    Part::new(
+        "decks",
+        "slideshow",
+        "copilot.bp29.mode.decks",
+        board_with!(Decks::new),
+    )
+    .by_address(),
+];
+
 pub struct Copilot {
     talk: Entity<Talk>,
     sessions: Loaded<Vec<Session>>,
-    /// The part that is open, by its name in the route. The conversation's is empty.
-    part: String,
+    /// The parts beside the conversations.
+    frame: Frame,
+    /// Whether a conversation is open, and none of the parts.
+    talks: bool,
+    status: Option<AgentStatusOutput>,
+    waiting: usize,
+    counted: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -36,14 +110,42 @@ impl Copilot {
         talk.update(cx, |talk, _| talk.welcome = Some(welcome.into()));
         let told = cx.subscribe(&talk, |this, _, _: &Talked, cx| this.read(cx));
         let changed = cx.follow(&["copilot.run.", "copilot.session."], Self::read);
+        let kinds = &["copilot.", "workspace.request."];
+        let counts = cx.follow(kinds, Self::count);
         let mut this = Self {
             talk,
             sessions: Loaded::Waiting,
-            part: String::new(),
-            _subscriptions: vec![told, changed],
+            frame: Frame::new("copilot", PARTS),
+            talks: true,
+            status: None,
+            waiting: 0,
+            counted: false,
+            _subscriptions: vec![told, changed, counts],
         };
         this.read(cx);
+        this.count(cx);
         this
+    }
+
+    /// Reads what the agent does and what waits for the person. What happens while it is read is read once more.
+    fn count(&mut self, cx: &mut Context<Self>) {
+        if self.counted || !is_member(cx) {
+            return;
+        }
+        self.counted = true;
+        cx.work(
+            |api| {
+                let agent = api.call::<AgentGet>(&AgentGetInput::default())?;
+                let status = api.call::<AgentStatus>(&AgentStatusInput::default())?;
+                Ok((status, approvals::requests(&api, &agent.id)?.len()))
+            },
+            |this, answer: Answer<_>, _| {
+                this.counted = false;
+                if let Ok((status, waiting)) = answer {
+                    (this.status, this.waiting) = (Some(status), waiting);
+                }
+            },
+        );
     }
 
     fn read(&mut self, cx: &mut Context<Self>) {
@@ -86,10 +188,7 @@ impl Copilot {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let open_now = self
-            .part
-            .is_empty()
-            .then(|| self.talk.read(cx).session.clone());
+        let open_now = self.talks.then(|| self.talk.read(cx).session.clone());
         let open_now = open_now.flatten();
         let sessions = self.sessions.ready().map_or(&[][..], Vec::as_slice);
         let rows = range.filter_map(|at| {
@@ -98,7 +197,7 @@ impl Copilot {
             let named = [("title", (&session.title).into())];
             let label = cx.text_with("copilot.deleteConversation", &named);
             let gone = session.clone();
-            let away = icon_button(("remove", at), "delete", label)
+            let away = side_button(("remove", at), "delete", label, cx)
                 .xsmall()
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
@@ -142,7 +241,12 @@ impl Copilot {
             Loaded::Waiting => waiting_rows(6).into_any_element(),
             Loaded::Failed(error) => {
                 let again = cx.listener(|this, _, _, cx| this.read(cx));
-                failed(error, again, cx).into_any_element()
+                let retry = side_button("retry", "refresh", cx.text("ui.retry"), cx);
+                let line = row().items_start().gap(px(8.)).px(px(16.)).py(px(8.));
+                let problem = div().flex_1().min_w_0().text_size(px(13.));
+                line.child(problem.child(cx.problem(error)))
+                    .child(retry.on_click(again).named("retry"))
+                    .into_any_element()
             }
             Loaded::Ready(sessions) => {
                 uniform_list("history", sessions.len(), cx.processor(Self::history))
@@ -150,8 +254,21 @@ impl Copilot {
                     .into_any_element()
             }
         };
+        let running = self
+            .status
+            .as_ref()
+            .map_or(0, |status| status.current.len());
+        let parts = self.frame.rows(
+            |part| match part {
+                "tasks" => running,
+                "approvals" => self.waiting,
+                _ => 0,
+            },
+            cx,
+        );
         side(cx)
             .child(side_head(cx.text("copilot.name"), new.named("new")))
+            .child(column().flex_none().children(parts))
             .child(side_section(cx.text("copilot.history")))
             .child(div().flex_1().min_h_0().child(list))
     }
@@ -159,14 +276,19 @@ impl Copilot {
 
 impl Page for Copilot {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
-        self.part = route.part(1).unwrap_or_default().to_owned();
-        if self.part.is_empty() {
+        self.talks = !self.frame.go(route, window, cx);
+        if self.talks {
             if let Some(session) = route.get("conversation") {
                 let session = Some(session.to_owned());
                 self.talk
                     .update(cx, |talk, cx| talk.show(session, window, cx));
             } else if route.get("new").is_some() {
                 self.talk.update(cx, |talk, cx| talk.show(None, window, cx));
+            }
+            // `#/copilot?new=1&file=<id>`: another app asks about what it shows.
+            if let Some(file) = route.get("file") {
+                let composer = self.talk.read(cx).composer.clone();
+                composer.update(cx, |composer, cx| composer.take_file(file, window, cx));
             }
         }
         cx.notify();
@@ -175,7 +297,15 @@ impl Page for Copilot {
 
 impl Render for Copilot {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = self.talk.clone().into_any_element();
+        let body = self.frame.view(cx).unwrap_or_else(|| {
+            let summary = self.status.as_ref();
+            let summary = summary.and_then(|status| tasks::summary(status, cx));
+            column()
+                .size_full()
+                .children(summary)
+                .child(div().flex_1().min_h_0().child(self.talk.clone()))
+                .into_any_element()
+        });
         row()
             .size_full()
             .items_stretch()

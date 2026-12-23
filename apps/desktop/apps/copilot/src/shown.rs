@@ -1,7 +1,10 @@
 //! The parts of an answer that are used and not only read: charts to look into, tabs, forms and drafts. Each is a
 //! view of its own, which keeps what the person typed or opened while the conversation around it goes on.
 
-use crate::visual::{Field, Item, Series, Visual, amount};
+use crate::{
+    lines::lines,
+    visual::{Field, Item, Series, Visual, amount},
+};
 use gpui::{
     AnyElement, App, AppContext, ClipboardItem, Context, Entity, EventEmitter, FontWeight, Hsla,
     IntoElement, ParentElement, Render, SharedString, Styled, Window, div, prelude::*, px,
@@ -10,7 +13,7 @@ use gpui::{
 use gpui_component::{
     ActiveTheme, Disableable, Sizable,
     button::{Button, ButtonVariants},
-    chart::{LineChart, PieChart},
+    chart::PieChart,
     input::{Input, InputState, Textarea, TextareaState},
     progress::Progress,
 };
@@ -107,7 +110,7 @@ impl Shown {
             });
         let drawn = match kind {
             "pie" => self.pie(labels, &row_shown.values, unit, cx),
-            "line" => self.line(title, labels, series, unit, cx),
+            "line" => lines(labels, series, self.chosen, unit, cx),
             _ => bars(labels, &row_shown.values, unit, cx),
         };
         let numbers = self.numbers.then(|| {
@@ -154,66 +157,6 @@ impl Shown {
             .child(drawn)
             .child(row().child(toggle))
             .children(numbers)
-            .into_any_element()
-    }
-
-    /// Every series on one scale, so that a crossing shows; the chosen one stands out.
-    fn line(
-        &self,
-        title: &str,
-        labels: &[String],
-        series: &[Series],
-        unit: &str,
-        cx: &App,
-    ) -> AnyElement {
-        let all = series.iter().flat_map(|row| row.values.iter().copied());
-        let (low, high) = all.fold((0f64, 0f64), |(low, high), value| {
-            (low.min(value), high.max(value))
-        });
-        let line = |at: usize, row: &Series| {
-            let points = labels.iter().cloned().zip(row.values.iter().copied());
-            let (unit, said) = (unit.to_owned(), unit.to_owned());
-            let front = at == self.chosen;
-            let ink = tone(at, cx);
-            div().absolute().inset_0().child(
-                LineChart::new(points)
-                    .id(("line", at))
-                    .name(row.name.clone())
-                    .accessibility_label(title.to_owned())
-                    .x(|point: &(String, f64)| point.0.clone())
-                    .y(|point: &(String, f64)| point.1)
-                    .y_domain(low, high)
-                    .y_axis(true)
-                    .y_tick_format(move |value| amount(value, &unit))
-                    .tooltip_value(move |_, value| amount(value, &said).into())
-                    .stroke(if front { ink } else { ink.opacity(0.45) })
-                    .linear()
-                    .dot()
-                    .grid(front)
-                    .x_axis(front)
-                    .interactive(front)
-                    .appear(false),
-            )
-        };
-        // The chosen one is drawn last, over the others.
-        let behind = series
-            .iter()
-            .enumerate()
-            .filter(|(at, _)| *at != self.chosen);
-        let front = series
-            .iter()
-            .enumerate()
-            .filter(|(at, _)| *at == self.chosen);
-        let lines: Vec<_> = behind.chain(front).map(|(at, row)| line(at, row)).collect();
-        let legend = (series.len() > 1).then(|| {
-            row().flex_wrap().gap(px(14.)).children(
-                (series.iter().enumerate()).map(|(at, row)| legend(&row.name, None, tone(at, cx))),
-            )
-        });
-        column()
-            .gap(px(8.))
-            .child(div().relative().h(px(200.)).w_full().children(lines))
-            .children(legend)
             .into_any_element()
     }
 
@@ -483,14 +426,16 @@ fn strong(text: impl Into<SharedString>) -> gpui::Div {
     div().font_weight(FontWeight::MEDIUM).child(text.into())
 }
 
-fn tone(at: usize, cx: &App) -> Hsla {
+/// Colors that are told apart next to each other, unlike the shades of one that charts have by default.
+pub fn tone(at: usize, cx: &App) -> Hsla {
     let theme = cx.theme();
     let tones = [
-        theme.chart_1,
-        theme.chart_2,
-        theme.chart_3,
-        theme.chart_4,
-        theme.chart_5,
+        cx.paint().primary,
+        theme.green,
+        theme.yellow,
+        theme.magenta,
+        theme.cyan,
+        theme.red,
     ];
     let tone = tones[at % tones.len()];
     if at < tones.len() {
@@ -500,7 +445,7 @@ fn tone(at: usize, cx: &App) -> Hsla {
     }
 }
 
-fn legend(name: &str, value: Option<String>, ink: Hsla) -> gpui::Div {
+pub fn legend(name: &str, value: Option<String>, ink: Hsla) -> gpui::Div {
     row()
         .gap(px(8.))
         .text_size(px(13.))
