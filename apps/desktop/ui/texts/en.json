@@ -6,5 +6,6 @@
   "ui.remove": "Remove",
   "ui.retry": "Try again",
   "ui.today": "Today",
+  "ui.undo": "Undo",
   "ui.yesterday": "Yesterday"
 }

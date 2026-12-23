@@ -6,5 +6,6 @@
   "ui.remove": "移除",
   "ui.retry": "重试",
   "ui.today": "今天",
+  "ui.undo": "撤销",
   "ui.yesterday": "昨天"
 }

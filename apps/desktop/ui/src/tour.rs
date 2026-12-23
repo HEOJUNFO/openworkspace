@@ -205,8 +205,23 @@ impl Tour {
     pub fn wait_gone(&mut self, name: &str) {
         let until = Instant::now() + PATIENCE;
         while self.sees(name) {
-            assert!(Instant::now() < until, "{name} is still on the screen");
+            if Instant::now() > until {
+                self.picture("lost");
+                panic!("{name} is still on the screen");
+            }
             self.pass(Duration::from_millis(60));
+        }
+    }
+    /// Where something stands once it stands still: a dialog slides in, and a person clicks it when it is there.
+    fn still(&mut self, name: &str) -> Point<Pixels> {
+        let mut at = self.wait(name).center();
+        loop {
+            self.pass(Duration::from_millis(40));
+            let now = self.wait(name).center();
+            if now == at {
+                return at;
+            }
+            at = now;
         }
     }
 
@@ -236,11 +251,11 @@ impl Tour {
         }));
     }
     pub fn click(&mut self, name: &str) {
-        let at = self.wait(name).center();
+        let at = self.still(name);
         self.press(at, MouseButton::Left);
     }
     pub fn right_click(&mut self, name: &str) {
-        let at = self.wait(name).center();
+        let at = self.still(name);
         self.press(at, MouseButton::Right);
     }
     pub fn hover(&mut self, name: &str) {
@@ -270,7 +285,7 @@ impl Tour {
     }
     /// Drops files of the computer on something.
     pub fn drop_files(&mut self, name: &str, paths: impl IntoIterator<Item = PathBuf>) {
-        let position = self.wait(name).center();
+        let position = self.still(name);
         let paths = ExternalPaths(paths.into_iter().collect());
         self.send(PlatformInput::FileDrop(FileDropEvent::Entered {
             position,

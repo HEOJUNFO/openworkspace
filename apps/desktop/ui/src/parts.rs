@@ -404,6 +404,34 @@ pub fn menu_item(
 pub fn toast(text: impl Into<SharedString>, window: &mut Window, cx: &mut App) {
     window.push_notification(Notification::success(text.into()), cx);
 }
+/// Says that something was done, with a button that takes it back or leads on. It goes by itself after a while, and
+/// when the next one comes: only what was done last is taken back.
+pub fn toast_with(
+    text: impl Into<SharedString>,
+    action: impl Into<SharedString>,
+    then: impl Fn(&mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let (action, then) = (action.into(), std::rc::Rc::new(then));
+    struct Last;
+    let note = Notification::success(text.into())
+        .id::<Last>()
+        .action(move |_, _, cx| {
+            let then = then.clone();
+            Button::new("toast-action")
+                .small()
+                .outline()
+                .label(action.clone())
+                .on_click(cx.listener(move |note, _, window, cx| {
+                    note.dismiss(window, cx);
+                    then(window, cx);
+                }))
+                .named("toast-action")
+        })
+        .autohide(true);
+    window.push_notification(note, cx);
+}
 /// Says that something did not work, and why.
 pub fn toast_problem(error: &CallError, window: &mut Window, cx: &mut App) {
     let text = cx.problem(error);
