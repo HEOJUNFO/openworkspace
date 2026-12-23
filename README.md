@@ -27,6 +27,8 @@
 
 <sub>From Workbench to Meet in 15 seconds. Open the email, check the slides in Drive, then join the call from Chat.</sub>
 
+<p><a href="#run-with-npx">Quick start</a> &nbsp;<code>npx openworkspace.io start</code> &nbsp;·&nbsp; <a href="#build-from-source">Run from source</a></p>
+
 </div>
 
 <br />
@@ -204,31 +206,30 @@ MCP clients such as Claude Code and OpenClaw connect to `POST /workspace-api/mcp
 
 Administrators manage client access in **Admin → Security → App access control**. Users can revoke a connection in **My agents**.
 
-From a source checkout, use `pnpm ows` or `pnpm cli` to connect to an existing workspace. Replace `https://workspace.example.com` with your server URL.
+Use the [standalone CLI](#connect-to-an-existing-workspace) to connect to a running workspace. From a source checkout, use `pnpm ows` or `pnpm cli`. Replace the example URL with your server address and approve the device code in your browser.
 
 ```sh
-pnpm ows login --server https://workspace.example.com
-pnpm ows drive file list
+pnpm ows login --server https://workspace.example.com --scope read
+pnpm ows drive file list --table
 pnpm ows events tail
 pnpm ows --help
 ```
 
 <details>
-<summary><strong>Packages and <code>ows</code> commands</strong></summary>
+<summary><strong>More <code>ows</code> commands</strong></summary>
 
 <br />
 
-The first npm beta will offer two packages. Both include the `ows` command, so you only need one.
+Host commands such as `ows service install` require `openworkspace.io`. Use `ows --help` to list commands and `ows --version` to check your version.
 
-- **Host a workspace** with `openworkspace.io`. It includes the server, web apps, and CLI. Run `ows start` to launch it.
-- **Connect to an existing workspace** with `@openworkspace.io/cli`. Sign in with `ows login --server https://workspace.example.com`.
-
-Host commands such as `ows service install` require the full package. Use `ows --help` to list commands and `ows --version` to check your version. The [TypeScript client](packages/client/README.md) (`@open-workspace/client`) and [extension SDK](apps/sdk/README.md) are available from source.
-
-- **Remote workspace client:** `ows login` / `logout` / `status` / `whoami`, `ows capabilities`, `ows <module> <noun> <verb>` (mapped directly from the server catalog), `ows call <id>`, `ows files [upload|download]`, `ows sites [push|publish]`, `ows task <id> [--wait]`, `ows request wait <id>`, `ows events tail`, `ows skills [list|get]`, `ows setup`.
+- **Remote workspace client:** `ows login` / `logout` / `whoami`, `ows capabilities`, `ows <module> <noun> <verb>` (mapped directly from the server catalog), `ows call <id>`, `ows files [upload|download]`, `ows sites [push|publish]`, `ows task <id> [--wait]`, `ows request wait <id>`, `ows events tail`, `ows skills [list|get]`, `ows setup`.
 - **Server & host operations:** `ows start`, `ows install`, `ows service install`, `ows https init|renew|export|trust|enroll`, `ows firewall [rules|show|watch]`, `ows backup` / `backup verify` / `restore`, `ows upgrade [--check|--rollback|status]`, `ows license set`, `ows admin first <email>`, `ows account recover <email>`, `ows add mail|chat|media|recorder|speech|llm`, and cluster commands (`ows cluster enable|status`, `ows init`, `ows token create`, `ows join`, `ows status`, `ows leave`, `ows node remove`, `ows lb nginx|haproxy`).
 
 </details>
+
+### Build on Open Workspace
+
+[Add a module](docs/guides/extending.md) to expose an action through HTTP, MCP, and the CLI with the same permission checks and audit log. Use the [extension SDK](apps/sdk/README.md) to add navigation and file actions, or call the API from your own app with the [TypeScript client](packages/client/README.md) (`@open-workspace/client`).
 
 ---
 
@@ -280,17 +281,77 @@ Open Workspace maintains one internal data model and exchanges open standards at
 
 ## Quick start
 
-<p align="center">
-  <img src="docs/assets/readme/illustration-selfhost.webp" alt="A single compact self-hosted machine connecting a team's laptops, phones, databases, and terminal tools" width="640" />
-</p>
+Open Workspace runs on **Node.js 24.7.0 or later** with SQLite and built-in Chat. No separate database or AI model is required.
 
-[Local network](#collaborate-on-your-local-network) · [App selection](#choose-which-apps-to-install) · [Docker Compose](#run-with-docker-compose) · [Startup options](#useful-startup-options) · [Storage](#database-and-storage) · [Hardware](#hardware-requirements) · [Services](#optional-services)
+The `latest` tag tracks the current beta. Use `openworkspace.io` to host a workspace or `@openworkspace.io/cli` to [connect to an existing one](#connect-to-an-existing-workspace). You can also [build from source](#build-from-source) or [use Docker Compose](#run-with-docker-compose).
 
-### Run locally
+### Run with npx
 
-Start with **Node.js 24.7.0 or later** and **pnpm 12.29.0**. The first run builds the web app and starts a multi-user workspace with built-in Chat and SQLite in `.data/`. No separate database or AI model is required.
+Start a local workspace without a global install.
 
-All apps are enabled by default. To [choose your apps](#choose-which-apps-to-install) before the first build, run `pnpm features --interactive` between `pnpm install` and `pnpm start`.
+```sh
+npx openworkspace.io start
+```
+
+On first launch, open the link next to **Set up the workspace** in the terminal to create your organization and first administrator account. Keep this link private. Use the **Local** address to sign in afterward. It defaults to `http://localhost:3010`.
+
+### Install with npm
+
+For regular use, install the server, web apps, and `ows` CLI together. To [choose apps on first launch](#choose-your-apps), replace `ows start` with `ows start --interactive`.
+
+```sh
+npm install -g openworkspace.io
+ows start
+```
+
+If port 3010 is in use, run `npx openworkspace.io start --port 3020` or `ows start --port 3020`.
+
+Both `npx` and the global install use `~/.open-workspace` by default. To use a different directory or port, pass the same options each time you start the server.
+
+```sh
+ows start --data ./workspace-data --port 3020
+```
+
+### Choose your apps
+
+The server enables all bundled apps by default. On the first run, `ows start --interactive` lets you choose a data directory and select apps by number. Press Enter on a blank line to save.
+
+For scripted installs, choose **one** of these options. Both save the selection in the data directory.
+
+| Command | Apps |
+| --- | --- |
+| `ows start --features drive,office` | Drive, Office, core modules, and required dependencies |
+| `ows start --without chat,meet` | All bundled apps except Chat, Meet, and apps that depend on them |
+
+### Explore a sample workspace
+
+If prompted, choose **Skip AI setup for now**. Select **Open sample workspace** to explore Northstar Meridian with 20 simulated teammates. Open a spreadsheet from Chat, then find the same conversation and files in Projects. No API key required.
+
+You can also [choose an industry example](docs/guides/trial-and-demo.md#try-northstar-meridian-before-inviting-a-team) or select **Continue with Clean Slate** to start empty.
+
+### Connect to an existing workspace
+
+Both packages provide `ows`. If you already installed `openworkspace.io`, skip the install command and start with `ows login`.
+
+```sh
+npm install -g @openworkspace.io/cli
+ows login --server https://workspace.example.com --scope read
+ows whoami
+ows drive file list --table
+```
+
+Replace the URL with your server address. Open the link printed by `ows login`, enter the device code, and approve read access. To edit files, sign in again with `--scope "read write"`. Run `ows logout` to sign out.
+
+For occasional use, run each command with `npx` instead of installing the CLI globally.
+
+```sh
+npx @openworkspace.io/cli login --server https://workspace.example.com --scope read
+npx @openworkspace.io/cli whoami
+```
+
+### Build from source
+
+Use **pnpm 12.29.0**. The first run builds the web app and starts a multi-user workspace in `.data/`. To [choose your apps](#choose-which-apps-to-install) before the first build, run `pnpm features --interactive` between `pnpm install` and `pnpm start`.
 
 ```sh
 git clone https://github.com/dream-num/openworkspace.git
@@ -300,8 +361,27 @@ pnpm start
 ```
 
 1. If the installer offers to download the optional [meeting recording tools](docs/guides/installation.md#local-recording), press Enter to skip. You can add them later with `pnpm recorder:install`.
-2. Open the **Setup link** printed in the terminal. Create your organization and first administrator account with a password or passkey. Keep this one-time link private.
+2. Open the **Setup link** printed in the terminal. Create your organization and first administrator account with a password or passkey. Keep this one-time link private. You can [explore a sample workspace](#explore-a-sample-workspace) during setup.
 3. Open the **Local** address on this computer. It defaults to `http://localhost:3010` and uses the next free port through 3030 if needed.
+
+---
+
+## Installation & deployment
+
+<p align="center">
+  <img src="docs/assets/readme/illustration-selfhost.webp" alt="A single compact self-hosted machine connecting a team's laptops, phones, databases, and terminal tools" width="640" />
+</p>
+
+[Local network](#collaborate-on-your-local-network) · [App selection](#choose-which-apps-to-install) · [Docker Compose](#run-with-docker-compose) · [Startup options](#useful-startup-options) · [Storage](#database-and-storage) · [Hardware](#hardware-requirements) · [Services](#optional-services)
+
+| Task | Server package (`openworkspace.io`) | Source checkout |
+| --- | --- | --- |
+| Start the server | `ows start` | `pnpm start` |
+| Choose apps on first run | `ows start --interactive` | `pnpm features --interactive` before the build |
+| Start with [LAN HTTPS](#collaborate-on-your-local-network) | `ows start --lan-https` after certificate setup | `pnpm start --https` |
+| Set a port | `ows start --port 3020` | `pnpm start --port 3020` |
+| Default data directory | `~/.open-workspace` | `.data/` |
+| Run the CLI | `ows` | `pnpm ows` |
 
 ### Collaborate on your local network
 
@@ -309,14 +389,23 @@ Your team can edit Office files together on one server with the [free Univer lic
 
 A passkey created on `localhost` won’t work at the LAN IP address. If it’s your only sign-in method, sign in again on `localhost` and create a password in **Settings → Signing in and security** before switching.
 
-If the local server is running, stop it with Ctrl+C, then start it over HTTPS.
+If the local server is running, stop it with Ctrl+C. Use the commands for your installation.
+
+**Server package.** Initialize the certificate once with your server’s private IPv4 address. Start with `--lan-https` each time. If you use a custom data directory, pass the same `--data` path to both commands.
+
+```sh
+ows https init --ip 192.168.1.20
+ows start --lan-https
+```
+
+**Source checkout.** Open Workspace detects your LAN address and prepares the certificate automatically.
 
 ```sh
 pnpm start --https
 ```
 
-1. **Check the Network address.** Open Workspace detects your private IPv4 address and prints an HTTPS URL under **Network**. To specify an address and port, use `pnpm start --https --ip 192.168.1.20 --port 3010` with your own LAN IP.
-2. **Trust the certificate on the host.** Use `pnpm start --https --trust` on first launch to install the local root certificate on this computer. The certificate authority lives in `.data/lan-https/` by default. If this is a new workspace, open the private **Setup link** to create the administrator account.
+1. **Check the Network address.** Find the HTTPS URL under **Network** in the terminal. From source, use `pnpm start --https --ip 192.168.1.20 --port 3010` to specify your own LAN IP and port.
+2. **Trust the certificate on the host.** For the server package, verify the fingerprint and [trust the public root certificate](docs/guides/installation.md#https-on-a-private-ipv4-address). From source, use `pnpm start --https --trust` on first launch. The certificate authority for a source checkout lives in `.data/lan-https/` by default. For a new workspace, open the private setup link printed in the terminal to create the administrator account.
 3. **Enroll each device.** In **Admin → Account → HTTPS and device trust → Private device enrollment**, create a [one-time QR code](docs/guides/installation.md#public-https-and-private-device-enrollment) for each device. Scan it, verify the root certificate’s SHA-256 fingerprint against the host terminal, then [trust the certificate](docs/guides/installation.md#https-on-a-private-ipv4-address) on that device.
 4. **Invite your team.** In **Admin → Directory → Users**, email invitations or copy each person’s invite link. Use the same **Network** URL on the host and all enrolled devices. Trusted HTTPS also enables camera and microphone access in the browser.
 
@@ -324,7 +413,7 @@ The [LAN HTTPS listener](docs/guides/installation.md#https-on-a-private-ipv4-add
 
 ### Choose which apps to install
 
-Run `pnpm features` to see the current selection. To change it, stop the server and open the interactive checklist in a terminal.
+For the server package, [choose apps with `ows start`](#choose-your-apps). In a source checkout, run `pnpm features` to see the current selection. To change it, stop the server and open the interactive checklist in a terminal.
 
 ```sh
 pnpm features --interactive
@@ -368,7 +457,7 @@ Open `http://localhost:3010`. [Compose](compose.yaml) runs the workspace and Pos
 
 ### Useful startup options
 
-Run `pnpm start --help` for all flags. The server reads environment variables and `.env.local` automatically. See the [configuration example](.env.example) and [accounts guide](docs/guides/accounts.md) for OpenID Connect (`WORKSPACE_AUTH=oidc`) and SCIM 2.0 provisioning.
+Run `ows start --help` for server package options. The commands below apply to a source checkout. Run `pnpm start --help` for all flags. The source launcher reads environment variables and `.env.local` automatically. See the [configuration example](.env.example) and [accounts guide](docs/guides/accounts.md) for OpenID Connect (`WORKSPACE_AUTH=oidc`) and SCIM 2.0 provisioning.
 
 | Command | What it does |
 | --- | --- |
@@ -385,7 +474,7 @@ For development, `pnpm dev` starts Vite and the API with hot reload. It accepts 
 
 ### Database and storage
 
-- **SQLite** stores workspace data in `.data/` by default. Set `WORKSPACE_DATA` to use another directory.
+- **SQLite** stores workspace data in `~/.open-workspace` with the server package and `.data/` in a source checkout. Set `WORKSPACE_DATA` to use another directory.
 - **PostgreSQL 15+** is recommended above 50 seats. Set `WORKSPACE_DATABASE=postgres` and `WORKSPACE_DATABASE_URL` before starting a new workspace. For development, `pnpm postgres` starts a local database and prints the settings.
 - **File storage** defaults to local disk. Use `pnpm storage:move` to [copy existing files to S3-compatible storage](docs/guides/installation.md#copying-file-bytes-to-s3).
 
