@@ -31,8 +31,6 @@ struct Walk {
     mark: String,
     folder: PathBuf,
     chinese: bool,
-    /// The drafts that were there before.
-    drafts: Vec<String>,
 }
 
 impl Walk {
@@ -61,30 +59,41 @@ impl Walk {
             mark,
             folder,
             chinese,
-            drafts: vec![],
         };
-        walk.drafts = walk.ids("", "drafts");
+        walk.tidy();
         Some(walk)
     }
-    /// Puts away what the walk wrote, so that the next one finds the mailbox as this one did.
+    /// Puts away what a walk wrote, this one or one that broke off, so that each finds the mailbox as the first did.
+    /// The workspace is the tour's own, and so are all of its drafts.
     fn tidy(&mut self) {
-        for draft in self.ids("", "drafts") {
-            if !self.drafts.contains(&draft) {
-                let input = json!({ "mailbox": MINE, "draft": draft });
-                self.call("mail.draft.discard", input);
-            }
+        for draft in self.find("", "drafts") {
+            let input = json!({ "mailbox": MINE, "draft": draft["id"] });
+            self.call("mail.draft.discard", input);
         }
-        let mark = self.mark.clone();
-        let mine = self.ids(&mark, "all");
-        if !mine.is_empty() {
-            let input = json!({ "mailbox": MINE, "messages": mine, "to": "trash" });
+        let marked = |message: &Value| {
+            let last = message["subject"].as_str()?.split(' ').next_back()?;
+            let number = last.strip_prefix(['A', 'B', 'C'])?;
+            number.parse::<u32>().ok().map(|_| message["id"].clone())
+        };
+        let written: Vec<_> = self.find("", "all").iter().filter_map(marked).collect();
+        if !written.is_empty() {
+            let input = json!({ "mailbox": MINE, "messages": written, "to": "trash" });
             self.call("mail.message.move", input);
         }
     }
-    fn ids(&mut self, subject: &str, folder: &str) -> Vec<String> {
-        let found = self.find(subject, folder);
-        let ids = found.iter().filter_map(|message| message["id"].as_str());
-        ids.map(str::to_owned).collect()
+    /// Presses a button that something which passes may cover, until what it opens is there.
+    fn press(&mut self, button: &str, opens: &str) {
+        for _ in 0..20 {
+            self.tour.click(button);
+            self.tour.pass(Duration::from_millis(700));
+            if self.tour.sees(opens) {
+                return;
+            }
+            // What passes stays for as long as the pointer is on it.
+            self.tour.hover("folder inbox");
+            self.tour.pass(Duration::from_secs(2));
+        }
+        self.tour.wait(opens);
     }
     fn call(&mut self, id: &str, input: Value) -> Value {
         self.tour
@@ -92,7 +101,7 @@ impl Walk {
     }
     /// What the server finds by a subject, everywhere in the mailbox.
     fn find(&mut self, subject: &str, folder: &str) -> Vec<Value> {
-        let mut input = json!({ "mailbox": MINE, "folder": folder });
+        let mut input = json!({ "mailbox": MINE, "folder": folder, "limit": 100 });
         if !subject.is_empty() {
             input["subject"] = subject.into();
         }
@@ -183,6 +192,19 @@ fn in_the_smallest_window() {
         return;
     };
     walk.small();
+    walk.tidy();
+}
+
+/// The assistant beside a conversation leaves it the least room there is: the time stands below the names then.
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn in_the_narrowest_pane() {
+    let _alone = ALONE.lock();
+    let (language, size) = (Language::Chinese, (1020., 700.));
+    let Some(mut walk) = Walk::begin("mail-narrow", "slack:light", language, size, "C") else {
+        return;
+    };
+    walk.narrow();
     walk.tidy();
 }
 

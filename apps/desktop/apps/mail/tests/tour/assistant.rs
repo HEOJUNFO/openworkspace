@@ -42,10 +42,9 @@ impl Walk {
         tour.wait("body");
         tour.pass(Duration::from_millis(500));
         tour.shot("draft-written-on");
-        // What was said about the draft goes, and the buttons below it are free.
-        tour.pass(Duration::from_secs(6));
-        tour.click("discard");
-        tour.wait("confirm");
+        // What was said about the draft stands there for a moment.
+        self.press("discard", "confirm");
+        let tour = &mut self.tour;
         tour.click("confirm");
         tour.wait_gone("composer");
         tour.wait_gone("write-on 1");

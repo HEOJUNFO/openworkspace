@@ -342,11 +342,9 @@ impl Walk {
     /// The help with writing: a draft, corrections, another tone.
     pub fn helped(&mut self) {
         self.compose();
-        let tour = &mut self.tour;
         // What the merge said stands there for a moment.
-        tour.pass(Duration::from_secs(6));
-        tour.click("writing-help");
-        tour.pass(Duration::from_millis(400));
+        self.press("writing-help", "write");
+        let tour = &mut self.tour;
         tour.shot("writing");
         tour.write("Ask Grace for lunch on Thursday");
         tour.click("write");

@@ -57,6 +57,15 @@ impl Walk {
         self.back();
     }
 
+    /// A conversation with the assistant beside it, in a window that just holds both.
+    pub fn narrow(&mut self) {
+        self.tour.click("assistant-panel");
+        self.tour.wait("question");
+        self.look("Lunch on Thursday?", "message");
+        self.look("Rollout in January", "conversation");
+        self.tour.shot("inbox");
+    }
+
     fn invitation(&mut self) {
         self.open("Invitation: Rollout review");
         self.tour.shot("invitation");
