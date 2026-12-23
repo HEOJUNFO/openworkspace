@@ -92,6 +92,11 @@ fn files(look: &str, language: Language) {
 fn files_in_english() {
     files("slack:light", Language::English);
 }
+#[test]
+#[ignore = "walks through a running workspace"]
+fn files_in_chinese() {
+    files("google:dark", Language::Chinese);
+}
 
 /// More than anyone looks through: the list scrolls at once, wherever one goes in it.
 fn many(look: &str, language: Language) {
@@ -136,4 +141,9 @@ fn many(look: &str, language: Language) {
 #[ignore = "walks through a running workspace"]
 fn many_in_english() {
     many("google:light", Language::English);
+}
+#[test]
+#[ignore = "walks through a running workspace"]
+fn many_in_chinese() {
+    many("slack:dark", Language::Chinese);
 }

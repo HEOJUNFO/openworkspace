@@ -27,7 +27,7 @@
   "knowledge.notebooks.briefGenerating": "Generating briefing…",
   "knowledge.notebooks.briefHeading": "Briefings & notes",
   "knowledge.notebooks.citations": "Citations",
-  "knowledge.notebooks.counts": "{sources} sources · {notes} notes",
+  "knowledge.notebooks.counts": "{sources, plural, one {# source} other {# sources}} · {notes, plural, one {# note} other {# notes}}",
   "knowledge.notebooks.create": "Create notebook",
   "knowledge.notebooks.delete": "Delete notebook",
   "knowledge.notebooks.descriptionPlaceholder": "Add a short description…",
