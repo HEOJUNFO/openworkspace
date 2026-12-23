@@ -17,7 +17,7 @@ use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
     money::money,
     open,
-    parts::{Ask, column, empty, failed, heading, quiet, row, symbol, waiting_rows},
+    parts::{Ask, Pressed, column, empty, failed, heading, quiet, row, symbol, waiting_rows},
     pick::choice_button,
 };
 use std::time::Duration;
@@ -184,13 +184,12 @@ impl Linked {
             .id(SharedString::from(format!("link {}", item.id)))
             .role(Role::CheckBox)
             .relative()
-            .tab_index(0)
             .flex_none()
             .gap(px(10.))
             .px(px(10.))
             .py(px(7.))
             .rounded(px(6.))
-            .cursor_pointer()
+            .pressed(paint.focus_ring)
             .map(|line| {
                 if on {
                     line.bg(paint.primary_container)

@@ -15,7 +15,7 @@ use ows_ui::{
     files,
     money::money,
     open,
-    parts::{column, icon_button, quiet, row, symbol, toast, toast_problem},
+    parts::{Pressed, column, icon_button, quiet, row, symbol, toast, toast_problem},
     when::size,
 };
 use serde::Deserialize;
@@ -222,7 +222,7 @@ impl Materials {
             .px(px(10.))
             .rounded(px(6.))
             .bg(paint.surface_container)
-            .cursor_pointer()
+            .pressed(paint.focus_ring)
             .hover(|line| line.bg(paint.surface_container_high))
             .child(symbol(icon).size(px(18.)))
             .child(div().flex_1().min_w_0().truncate().child(label))
@@ -263,7 +263,7 @@ impl Materials {
             .py(px(6.))
             .rounded(px(6.))
             .bg(paint.surface_container)
-            .cursor_pointer()
+            .pressed(paint.focus_ring)
             .hover(|line| line.bg(paint.surface_container_high))
             .child(symbol("approval").size(px(18.)))
             .child(

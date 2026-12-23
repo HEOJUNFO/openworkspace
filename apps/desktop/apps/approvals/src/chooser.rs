@@ -12,7 +12,8 @@ use gpui_component::{
 use ows_ui::{
     Loaded, Named, Paints, Words,
     parts::{
-        column, empty, failed, heading, icon_button, main_head, quiet, row, symbol, waiting_rows,
+        Pressed, column, empty, failed, heading, icon_button, main_head, quiet, row, symbol,
+        waiting_rows,
     },
     pick::choice_button,
 };
@@ -136,7 +137,6 @@ impl Chooser {
             .role(Role::Button)
             .aria_label(name.clone())
             .relative()
-            .tab_index(0)
             .items_start()
             .gap(px(12.))
             .w(px(330.))
@@ -144,7 +144,7 @@ impl Chooser {
             .rounded(px(10.))
             .border_1()
             .border_color(paint.outline_variant)
-            .cursor_pointer()
+            .pressed(paint.focus_ring)
             .hover(|card| card.bg(paint.surface_container))
             .child(
                 row()

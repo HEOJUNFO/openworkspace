@@ -13,7 +13,8 @@ use ows_ui::{
     formatted::unformatted,
     money::money,
     parts::{
-        column, empty, failed, heading, icon_button, main_head, quiet, row, symbol, waiting_rows,
+        Pressed, column, empty, failed, heading, icon_button, main_head, quiet, row, symbol,
+        waiting_rows,
     },
     people::person,
 };
@@ -271,7 +272,7 @@ impl Inbox {
                 .child(button(true, cx))
         });
         let opened = item.clone();
-        line.cursor_pointer()
+        line.pressed(paint.focus_ring)
             .when(!open, |line| {
                 line.hover(|line| line.bg(paint.surface_container))
             })
