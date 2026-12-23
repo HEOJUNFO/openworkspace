@@ -143,6 +143,20 @@ Light or dark follows the system until the person chooses. The choice is the com
 | DAT-09 | The client calls the capabilities of its list with types made from the description, says a refusal in the person's language, and shows a change made elsewhere without being asked to |
 | DAT-10 | With the workspace out of reach, the client opens with what it last read and says that it is not connected; when it is back, what is shown is read again. Signing out leaves nothing on the computer |
 | DAT-11 | The person goes from a notice, a search result and a link to its place and back, by mouse and by keyboard, in English and in Chinese, in light and in dark, and finds the look and language they chose at the next start |
+| DAT-12 | Two people write to each other in Chat, one in the client and one on the page: messages, threads, reactions, files, edits and unread counts agree on both sides, and what was typed without a connection is sent when it is back |
+| DAT-13 | A person reads, writes, answers and files mail, with drafts, attachments and an undone sending. A mail made of a complex layout runs no script and fetches no picture before they allow it |
+| DAT-14 | A person makes, moves and answers an event, in their own time zone and in another, sees when others are free, and finds people in the address book. To-dos of the calendar and of the list are the same |
+| DAT-15 | A person finds, uploads, moves, shares and brings back files in Drive. A document, a sheet, a slide, a base and a board open in the client, and what was typed right before closing is in the workspace |
+| DAT-16 | Sites, Forms and the company home open in the client. The page inside reaches neither the client nor another address, and a link out of it opens the browser |
+| DAT-17 | Files changed on either side are the same on both after a while, over breaks of the connection, of the client and of the computer, at every step |
+| DAT-18 | Changed on both sides, a file is kept twice and the person is told. Many deletions at once are asked about before they are carried out |
+| DAT-19 | Names that one of the systems cannot have, links, and files that are open are told to the person and never lost or carried half |
+| DAT-20 | The Workspace Agent answers in the client and shows what it does, and what needs a yes waits for the person's |
+| DAT-21 | A person answers an approval, follows a project, and draws, tries and publishes a flow, by the rules of the page |
+| DAT-22 | An administrator finds and changes the settings of the organization. Who is none is not offered them, and the server refuses them |
+| DAT-23 | A person calls from the client someone on the page: voice, cameras and a shared screen go both ways, with the layers the page uses |
+| DAT-24 | A lost connection comes back without a new call. Changing the microphone, the camera or the loudspeaker does not end it, and leaving frees all three |
+| DAT-25 | A person makes, joins and hosts a meeting: the waiting room, hands, captions, recording and the notes, as on the page |
 | DAT-26 | On each system a person installs the package, starts it, opens it from the page's link, uses `ows` in a terminal, and takes a newer version. A package or a description that was altered, or is older, is refused, and the client that runs goes on |
 | DAT-27 | A workspace without the internet gives out the client and its updates from a folder of the server |
 | DAT-28 | After an unexpected end the next start shows the report. Nothing leaves the computer before the person sends it, and it names neither their folder nor what they were reading |

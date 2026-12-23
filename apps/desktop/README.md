@@ -89,6 +89,18 @@ Windows packages are signed by the command in `OWS_WINDOWS_SIGN`, which the work
 | DT1.2 | The first window: address, sign-in, the packs' colors, English and Chinese, and the workflow on three systems | done |
 | DT3.1 | Types from the server's description, calls, the live channel, the store, uploads and downloads | in progress |
 | DT3.2 | The parts every app is drawn with, the shell, search, notices and settings | in progress |
+| DT4.1 | Chat | in progress |
+| DT4.2 | Mail and Contacts | in progress |
+| DT4.3 | Calendar | in progress |
+| DT5.1 | Pages in the client: the editors, Sites, Forms and the company home | in progress |
+| DT5.2 | Drive and Knowledge | in progress |
+| DT6.1 | The engine of the sync folder | in progress |
+| DT6.2 | The folder in Settings and in the first run | in progress |
+| DT7.1 | Copilot and the Workspace Agent | in progress |
+| DT7.2 | Approvals, Projects, Flows and Workbench | in progress |
+| DT7.3 | Admin and Groups | in progress |
+| DT8.1 | The call and its engine | in progress |
+| DT8.2 | Meet around the call | in progress |
 | DT9.1 | The download on the page, packages for the three systems, updates from the workspace, reports of an unexpected end, and what the client changes on the computer | in progress |
 | DT9.2 | Signed releases, and the whole client accepted on the three systems | planned |
 
