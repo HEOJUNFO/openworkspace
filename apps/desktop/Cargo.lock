@@ -6164,6 +6164,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ows-sync-folder"
+version = "0.1.0"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "gpui",
+ "gpui-component",
+ "ows-client",
+ "ows-shell",
+ "ows-sync",
+ "ows-ui",
+ "sha2",
+]
+
+[[package]]
 name = "ows-todos"
 version = "0.1.0"
 dependencies = [
