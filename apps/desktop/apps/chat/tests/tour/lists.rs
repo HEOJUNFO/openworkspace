@@ -2,7 +2,7 @@
 
 use crate::{Sample, ask, open, tours};
 use ows_ui::Language;
-use serde_json::json;
+use serde_json::{Value, json};
 
 tours!(lists);
 
@@ -11,11 +11,13 @@ fn lists(look: &str, language: Language, mark: &str) {
         return;
     };
     let first = sample.say(&sample.other, "The *violet* folder is on your desk");
+    let session: Value = sample.me.get("/workspace-api/session").unwrap();
+    let workspace = &session["principal"]["workspace"]["id"];
     let input = json!({
         "conversation": sample.room, "text": "@Ada Lovelace please read it",
         "mentions": [{ "ref": {
             "kind": "person", "id": sample.ada,
-            "resource": { "workspace": "", "type": "chat.conversation", "id": sample.room },
+            "resource": { "workspace": workspace, "type": "chat.conversation", "id": sample.room },
         }, "start": 0, "length": 13 }],
     });
     ask(&sample.other, "chat.message.send", input);
@@ -29,17 +31,17 @@ fn lists(look: &str, language: Language, mark: &str) {
     tour.wait("go home");
     tour.wait(&format!("home {}", sample.name));
     tour.shot("home");
+    tour.click("only-threads");
+    tour.wait(&format!("home-thread {}", sample.name));
+    tour.wait_gone(&format!("home {}", sample.name));
+    tour.shot("threads");
+    tour.click("only-threads");
+    tour.wait(&format!("home {}", sample.name));
     tour.click("only-unread");
     tour.wait(&format!("home {}", sample.name));
-    tour.click("go alternate_email");
-    tour.wait("found @Ada Lovelace please read it");
-    tour.shot("mentions");
     tour.click("go star");
     tour.wait("found The violet folder is on your desk");
     tour.shot("starred");
-    tour.click("go forum");
-    tour.wait("found The violet folder is on your desk");
-    tour.shot("threads");
     tour.click("go search");
     tour.wait("find-words");
     tour.write("violet");
@@ -52,6 +54,11 @@ fn lists(look: &str, language: Language, mark: &str) {
     tour.pass(std::time::Duration::from_millis(500));
     tour.shot("jumped");
 
+    // A mention counts only after the time the organization gives it to be changed.
+    tour.click("go alternate_email");
+    tour.wait("found @Ada Lovelace please read it");
+    tour.shot("mentions");
+
     // The settings, and conversations beside the list of Home.
     tour.click("chat-settings");
     tour.wait("setting-split");
@@ -60,6 +67,7 @@ fn lists(look: &str, language: Language, mark: &str) {
     tour.keys("escape");
     tour.wait_gone("setting-split");
     tour.click("go home");
+    tour.click("only-unread");
     tour.click(&format!("home {}", sample.name));
     tour.wait("home-list");
     tour.wait("timeline");

@@ -83,6 +83,11 @@ impl Home {
         this
     }
 
+    /// Shows the threads alone, or the conversations with them.
+    pub fn show_threads(&mut self, alone: bool, cx: &mut Context<Self>) {
+        self.only_threads = alone;
+        self.arrange(cx);
+    }
     /// Reads the threads of the conversations something happened in.
     fn follow(&mut self, cx: &mut Context<Self>) {
         let rooms = self.book.read(cx).all().iter();
@@ -435,11 +440,10 @@ impl Render for Home {
         let threads = Button::new("only-threads")
             .small()
             .icon(symbol("forum"))
-            .label(cx.text("chat.thread"))
+            .label(cx.text("chat.threads"))
             .selected(self.only_threads)
             .on_click(cx.listener(|this, _, _, cx| {
-                this.only_threads = !this.only_threads;
-                this.arrange(cx);
+                this.show_threads(!this.only_threads, cx);
             }));
         let head = main_head(cx)
             .child(heading(cx.text("chat.home")).flex_1())

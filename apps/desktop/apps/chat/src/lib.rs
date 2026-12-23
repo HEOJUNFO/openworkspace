@@ -208,21 +208,13 @@ impl Chat {
         }
         cx.notify();
     }
-    /// Shows the threads of a conversation, or of all.
-    fn browse_threads(
-        &mut self,
-        room: Option<String>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(room) = room else {
-            return open(Place::Threads.route(), window, cx);
-        };
+    /// Shows the threads of a conversation.
+    fn browse_threads(&mut self, room: &str, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(&self.place, Place::Room(place) if place.room == room) {
             self.use_tool(Some(Tool::Threads), window, cx);
         } else {
             self.tool = Some(Tool::Threads);
-            open(RoomPlace::of(&room).route(), window, cx);
+            open(RoomPlace::of(room).route(), window, cx);
         }
     }
 
@@ -303,10 +295,12 @@ impl Chat {
 
     fn main(&self, cx: &mut Context<Self>) -> AnyElement {
         let place = match &self.place {
-            Place::Home if self.split => {
+            Place::Home | Place::Threads if self.split => {
                 return self.beside_home(Self::nothing_open(cx), cx);
             }
-            Place::Home | Place::App(_) => return self.home.clone().into_any_element(),
+            Place::Home | Place::Threads | Place::App(_) => {
+                return self.home.clone().into_any_element();
+            }
             Place::Room(place) => place,
             _ => {
                 let found = self.found.clone().map(|found| found.into_any_element());
@@ -375,6 +369,9 @@ impl Page for Chat {
         };
         self.home.update(cx, |home, cx| {
             home.open = open_now;
+            if matches!(place, Place::Home | Place::Threads) {
+                home.show_threads(place == Place::Threads, cx);
+            }
             cx.notify();
         });
         if let Some(of) = Of::place(&place) {

@@ -83,11 +83,11 @@ impl Chat {
                 mentions,
             ),
             (Place::Starred, "star", "chat.starred", 0),
-            (Place::Threads, "forum", "chat.threads", 0),
             (search, "search", "chat.search", 0),
         ];
         let shortcuts = shortcuts.map(|(place, icon, label, waiting)| {
-            let open_now = self.place == place || (is_search && icon == "search");
+            let home = place == Place::Home && self.place == Place::Threads;
+            let open_now = self.place == place || home || (is_search && icon == "search");
             let route = place.route();
             side_row(label, open_now, cx)
                 .child(symbol(icon).size(px(20.)))
@@ -437,7 +437,7 @@ impl Chat {
                 .tooltip(move |window, cx| Tooltip::new(why.clone()).build(window, cx))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
-                    this.browse_threads(Some(room.clone()), window, cx);
+                    this.browse_threads(&room, window, cx);
                 }))
                 .named(format!("new-threads {name}"))
         });
