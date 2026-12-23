@@ -3,5 +3,5 @@
 use ows_ui::Entry;
 
 pub fn all() -> Vec<Entry> {
-    vec![]
+    vec![ows_todos::entry()]
 }

@@ -14,6 +14,7 @@ gpui-component.workspace = true
 gpui_platform.workspace = true
 ows-client = { path = "../client" }
 ows-shell = { path = "../shell" }
+ows-todos = { path = "../apps/todos" }
 ows-ui = { path = "../ui" }
 
 [dev-dependencies]

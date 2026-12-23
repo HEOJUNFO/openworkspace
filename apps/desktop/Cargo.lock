@@ -4636,6 +4636,7 @@ dependencies = [
  "gpui_platform_apple",
  "ows-client",
  "ows-shell",
+ "ows-todos",
  "ows-ui",
 ]
 
@@ -4650,6 +4651,19 @@ dependencies = [
  "ows-shell",
  "ows-ui",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ows-todos"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "gpui-component",
+ "jiff 1.1.1",
+ "ows-api",
+ "ows-shell",
+ "ows-ui",
  "serde_json",
 ]
 
