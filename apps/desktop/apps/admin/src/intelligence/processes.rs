@@ -2,7 +2,7 @@
 //! cost in it, and the calls to them with what is private taken out.
 
 use super::{
-    count_at, is_at, list_at, number_at, or_nothing, percent,
+    count_at, is_at, list_at, money, number_at, or_nothing, percent,
     standards::{export, import},
     text_at,
 };
@@ -41,13 +41,6 @@ fn long(ms: f64) -> String {
         format!("{:.1} m", ms / 60_000.)
     } else {
         format!("{:.0} s", ms / 1000.)
-    }
-}
-fn money(amount: f64) -> String {
-    if amount.abs() < 0.01 && amount != 0. {
-        format!("${amount:.4}")
-    } else {
-        format!("${amount:.2}")
     }
 }
 fn slug(process: &Value) -> String {

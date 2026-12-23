@@ -87,6 +87,14 @@ fn usable(
     });
     models.collect()
 }
+/// An amount in dollars, with more places where it is less than a cent.
+pub fn money(amount: f64) -> String {
+    if amount.abs() < 0.01 && amount != 0. {
+        format!("${amount:.4}")
+    } else {
+        format!("${amount:.2}")
+    }
+}
 /// Millionths of a dollar as an amount of money.
 fn dollars(micros: i64) -> String {
     let amount = micros.unsigned_abs() as f64 / 1e6;
@@ -114,7 +122,7 @@ fn or_nothing<T: Default>(answer: Answer<T>) -> Answer<T> {
     }
 }
 /// A feature's name in the reader's language, as its module declares it.
-fn feature_name(feature: &Feature, cx: &App) -> SharedString {
+pub fn feature_name(feature: &Feature, cx: &App) -> SharedString {
     let words = said(feature, cx).and_then(|said| said.name.clone());
     words.unwrap_or_else(|| feature.name.clone()).into()
 }
@@ -128,6 +136,10 @@ fn said<'a>(
 ) -> Option<&'a ows_api::models::feature_list::Translation> {
     let translations = feature.translations.as_ref()?;
     translations.get(cx.language().tag())
+}
+/// Why a feature cannot be used, as the workspace says it.
+pub fn usable_reason(feature: &Feature) -> Option<SharedString> {
+    feature.availability.reason.clone().map(Into::into)
 }
 /// What a feature sends to a model, in words.
 fn sends(feature: &Feature, cx: &App) -> SharedString {
