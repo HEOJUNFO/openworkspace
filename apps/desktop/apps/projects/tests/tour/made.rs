@@ -29,8 +29,6 @@ fn follows_connections() {
         tour.click("wide");
         settle(&mut tour);
         tour.click("map-fit");
-        pick(&mut tour, "project graph", "graph-category", "");
-        settle(&mut tour);
         tour.click("graph-list");
         settle(&mut tour);
         tour.shot("list");
@@ -50,6 +48,12 @@ fn follows_connections() {
         settle(&mut tour);
         settle(&mut tour);
         tour.shot("compared");
+        tour.click("graph-common");
+        settle(&mut tour);
+        tour.shot("common");
+        tour.click("stop-comparing");
+        settle(&mut tour);
+        tour.wait("compare-projects");
     }
 }
 
@@ -87,9 +91,7 @@ fn writes_a_report_and_a_review() {
         tour.wait("begin-project");
         fresh(&mut tour, "Tour report");
         tour.click("make-report");
-        opens(&mut tour, "report-prompt");
-        tour.click("report-prompt");
-        tour.write("What is next");
+        opens(&mut tour, "report-audience");
         tour.click("report-audience");
         tour.write("The board");
         tour.shot("asked");

@@ -69,24 +69,6 @@ pub fn agree(tour: &mut Tour) {
     opens(tour, "confirm");
     tour.click("confirm");
 }
-/// Opens a button's menu and takes one of its entries.
-pub fn pick(tour: &mut Tour, pane: &str, name: &str, label: &str) {
-    press(tour, pane, name);
-    settle(tour);
-    let wanted = format!("choose {label}");
-    // A long menu scrolls: what is below its edge is not drawn yet.
-    for _ in 0..6 {
-        if tour.sees(&wanted) {
-            break;
-        }
-        let shown = tour.names();
-        let some = shown.iter().find(|name| name.starts_with("choose "));
-        tour.scroll(&some.expect("an open menu").clone(), 120.);
-        settle(tour);
-    }
-    tour.click(&wanted);
-}
-
 /// Opens the project the walks are made in, at one of its sections.
 pub fn atlas(tour: &mut Tour) {
     tour.wait("project Atlas launch");
@@ -136,13 +118,34 @@ pub fn act(tour: &mut Tour, name: &str) {
     settle(tour);
     tour.click(name);
 }
+/// Chooses an entry that is offered once the server has the project in another state.
+pub fn act_then(tour: &mut Tour, name: &str) {
+    for _ in 0..12 {
+        settle(tour);
+        tour.click("project-more");
+        settle(tour);
+        if tour.sees(name) {
+            break;
+        }
+        tour.keys("escape");
+    }
+    tour.click(name);
+}
 /// Archives and deletes the open project, so that a walk leaves nothing behind.
 pub fn clear(tour: &mut Tour) {
     act(tour, "archive-project");
     agree(tour);
     tour.wait_gone("confirm");
-    settle(tour);
-    act(tour, "delete-project");
+    act_then(tour, "delete-project");
     agree(tour);
     tour.wait("begin-project");
+}
+/// The first thing on the screen whose name begins so, for what is named after the data.
+pub fn first(tour: &mut Tour, begins: &str) -> String {
+    settle(tour);
+    let shown = tour.names();
+    let found = shown.iter().find(|name| name.starts_with(begins));
+    found
+        .unwrap_or_else(|| panic!("nothing begins with {begins}: {shown:?}"))
+        .clone()
 }

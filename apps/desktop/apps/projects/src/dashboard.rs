@@ -39,7 +39,7 @@ use crate::{
     team::Team,
 };
 
-const SECTIONS: [&str; 6] = [
+pub const SECTIONS: [&str; 6] = [
     "overview",
     "communication",
     "people",
@@ -47,7 +47,7 @@ const SECTIONS: [&str; 6] = [
     "approvals",
     "graph",
 ];
-const MORE: [&str; 4] = ["related", "reference", "review", "automation"];
+pub const MORE: [&str; 4] = ["related", "reference", "review", "automation"];
 /// How many faces stand beside the title.
 const FACES: usize = 3;
 
@@ -214,6 +214,7 @@ impl Dashboard {
             .children((more > 0).then(|| quiet(format!("+{more}"), cx)))
             .child(
                 Button::new("share-project")
+                    .outline()
                     .small()
                     .icon(symbol("person_add").size(px(16.)))
                     .label(cx.text(label))
@@ -396,6 +397,7 @@ impl Render for Dashboard {
         let page = column().relative().size_full();
         if self.gone {
             let back = Button::new("back-to-projects")
+                .outline()
                 .label(cx.text("projects.back"))
                 .on_click(|_, window, cx| open(Route::of(["projects"]), window, cx))
                 .named("back-to-projects");

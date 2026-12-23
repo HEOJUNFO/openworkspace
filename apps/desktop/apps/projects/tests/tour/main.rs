@@ -7,3 +7,6 @@ mod links;
 mod live;
 mod look;
 mod made;
+mod odds;
+mod plan;
+mod rest;

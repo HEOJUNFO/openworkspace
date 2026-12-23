@@ -58,8 +58,7 @@ fn brings_people_and_files() {
         tour.click("file Atlas budget");
         settle(&mut tour);
         tour.click("confirm");
-        settle(&mut tour);
-        settle(&mut tour);
+        opens(&mut tour, "file-version");
         tour.shot("version");
         tour.click("confirm");
         tour.wait_gone("confirm");
@@ -110,7 +109,6 @@ fn shares_and_reminds() {
         opens(&mut tour, "remind-words");
         tour.click("remind-words");
         tour.write("Ask for the proof");
-        some_day(&mut tour, "remind-day");
         tour.shot("reminder");
         tour.click("confirm");
         tour.wait_gone("confirm");
@@ -119,10 +117,12 @@ fn shares_and_reminds() {
         tour.shot("reminded");
 
         tour.click("make-report");
-        opens(&mut tour, "report-prompt");
+        opens(&mut tour, "report-audience");
         tour.shot("report");
         tour.keys("escape");
         settle(&mut tour);
+        tour.click("dismiss Ask for the proof");
+        tour.wait_gone("dismiss Ask for the proof");
         clear(&mut tour);
     }
 }

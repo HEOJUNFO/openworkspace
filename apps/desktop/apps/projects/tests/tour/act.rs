@@ -59,19 +59,18 @@ fn begins_and_ends_a_project() {
         settle(&mut tour);
         settle(&mut tour);
         tour.shot("archived");
-        act(&mut tour, "reopen-project");
+        act_then(&mut tour, "reopen-project");
         settle(&mut tour);
         if tour.sees("confirm") {
             tour.shot("reopen");
             tour.click("confirm");
         }
         tour.wait("edit-project");
-        settle(&mut tour);
-        act(&mut tour, "archive-project");
+        act_then(&mut tour, "archive-project");
         agree(&mut tour);
         tour.wait_gone("confirm");
         settle(&mut tour);
-        act(&mut tour, "delete-project");
+        act_then(&mut tour, "delete-project");
         opens(&mut tour, "confirm");
         tour.shot("delete");
         tour.click("confirm");
@@ -144,6 +143,13 @@ fn plans_the_work() {
         tour.click("confirm");
         tour.wait_gone("confirm");
         tour.wait("milestone Printed");
+        tour.click("milestone Printed");
+        opens(&mut tour, "milestone-reached");
+        tour.click("milestone-reached");
+        settle(&mut tour);
+        tour.shot("reached");
+        tour.click("confirm");
+        tour.wait_gone("confirm");
         tour.click("dependencies");
         settle(&mut tour);
         tour.shot("dependencies");
@@ -171,7 +177,6 @@ fn plans_the_work() {
         settle(&mut tour);
         settle(&mut tour);
         tour.shot("moved");
-        // A double click on a day of the month begins an event there.
         tour.click("view-month");
         tour.wait("in the month Look at the proof");
         settle(&mut tour);
@@ -181,7 +186,7 @@ fn plans_the_work() {
         tour.wait_gone("confirm");
         // The server keeps a project whose calendar has events, and says why.
         settle(&mut tour);
-        act(&mut tour, "delete-project");
+        act_then(&mut tour, "delete-project");
         agree(&mut tour);
         settle(&mut tour);
         settle(&mut tour);

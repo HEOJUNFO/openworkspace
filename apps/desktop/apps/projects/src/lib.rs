@@ -323,4 +323,18 @@ mod tests {
             &["projects."],
         );
     }
+
+    /// The texts whose ids are put together from what stands in a project.
+    #[test]
+    fn built_ids_have_texts() {
+        use crate::{dashboard, sources::Kind};
+        let texts: serde_json::Value =
+            serde_json::from_str(include_str!("../texts/en.json")).unwrap();
+        let sections = dashboard::SECTIONS.iter().chain(&dashboard::MORE);
+        let sections = sections.map(|id| format!("projects.nav.{id}"));
+        let kinds = Kind::ALL.map(|kind| format!("projects.panel.kind.{}", kind.id()));
+        for id in sections.chain(kinds) {
+            assert!(texts[&id].is_string(), "{id}");
+        }
+    }
 }
