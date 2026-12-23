@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Ajv } from "ajv";
-import { CALL_CODECS, SIGNALING_VERSION, signalingEnvelopeSchema, signalingMethods, signalingPayloadSchemas, supportedCodecs } from "./call-signaling.ts";
+import { CALL_CODECS, SIGNALING_VERSION, signalingEnvelopeSchema, signalingMethods, signalingPayloadSchemas, sharedCodecs, supportedCodecs } from "./call-signaling.ts";
 import { MEDIA_RPC, mediaRpcErrors, mediaRpcMethods, mediaRpcSigningText, mediaRpcStatus } from "./media-service.ts";
 
 test("every signaling method has a schema that refuses what it does not name (RTC-029)", () => {
@@ -34,6 +34,20 @@ test("the codec matrix names what a device can take part with, whatever the case
   assert.deepEqual(supportedCodecs({ codecs: [{ mimeType: "audio/OPUS" }, { mimeType: "video/h264" }, { mimeType: "video/rtx" }, { mimeType: "video/AV1" }] }), { audio: ["audio/opus"], video: ["video/H264"] });
   assert.deepEqual(supportedCodecs(undefined), { audio: [], video: [] });
   assert.deepEqual(supportedCodecs({ codecs: [{ mimeType: "audio/PCMU" }] }), { audio: [], video: [] });
+});
+
+test("a call's codecs are what every receiving device can receive, and never none (RTC-031)", () => {
+  const device = (...mimes: string[]) => ({ codecs: mimes.map((mimeType) => ({ mimeType })) });
+  const all = { audio: ["audio/opus"], video: ["video/VP8", "video/H264"] }, vp8 = { audio: ["audio/opus"], video: ["video/VP8"] };
+  const browser = device("audio/opus", "video/H264", "video/VP8"), without = device("audio/opus", "video/vp8", "video/rtx");
+  assert.deepEqual(sharedCodecs([]), all, "nobody receives yet");
+  assert.deepEqual(sharedCodecs([browser, browser]), all);
+  assert.deepEqual(sharedCodecs([browser, without, browser]), vp8);
+  assert.deepEqual(sharedCodecs([device("audio/opus", "video/H264")]), { audio: ["audio/opus"], video: ["video/H264"] });
+  // A device that can receive no video, or no audio, of a call's decides nothing about it.
+  assert.deepEqual(sharedCodecs([browser, device("audio/opus"), device("video/H264", "video/VP8", "video/AV1")]), all);
+  // Two devices with nothing in common: VP8, the one every supported client receives.
+  assert.deepEqual(sharedCodecs([device("audio/opus", "video/VP8"), device("audio/opus", "video/H264")]), vp8);
 });
 
 test("the media service's requests and answers are signed over everything that makes them one request (RTC-023)", () => {

@@ -104,7 +104,10 @@ export interface SignalingResponse<Method extends SignalingMethod = SignalingMet
   error?: SignalingError;
 }
 
-/** What changed in a call's media, as the others in it see it. */
+/** Codecs by kind, as MIME types in the order of `CALL_CODECS`. */
+export interface CallCodecs { audio: string[]; video: string[] }
+
+/** What changed in a call's media, as the others in it see it. A client passes over a type it does not know. */
 export type SignalingChange =
   | { type: "producer.added"; producer: ProducerView }
   | { type: "producer.changed"; producer: ProducerView }
@@ -116,6 +119,12 @@ export type SignalingChange =
   | { type: "consumer.closed"; consumer: string; producer: string; reason: string }
   /** The media was placed again (RTC-019, RTC-020): every object of the older epoch is gone, and the client negotiates again. */
   | { type: "media.epoch"; mediaEpoch: number; reason: string }
+  /**
+   * What every receiving device of the call can receive changed, as when one without H.264 joined or the last such
+   * device left: the whole set, as `SignalingSnapshot.codecs` says it. A track sent in a codec that is no longer in it
+   * is published again in one that is. A codec that came back is for tracks published from now on.
+   */
+  | { type: "codecs.changed"; codecs: CallCodecs }
   /** The call's rules, people or state changed: read `rtc.call.get` again. */
   | { type: "call.changed" };
 
@@ -141,8 +150,12 @@ export interface SignalingSnapshot {
   mediaVersion: number;
   /** The codecs and extensions of the call's router, for the client's media device (RTC-030). */
   routerRtpCapabilities: MediaRtpCapabilities;
-  /** The codecs a call carries, by the published support matrix (RTC-031, RTC-053). */
-  codecs: { audio: string[]; video: string[] };
+  /**
+   * What every receiving device in the call can receive now, by kind: `CALL_CODECS` without what one of them lacks
+   * (RTC-031, `sharedCodecs`). Nothing transcodes, so a track is sent in one of these, or somebody does not see it.
+   * It is never empty: a device that can receive none of a kind does not count for it. `codecs.changed` follows it.
+   */
+  codecs: CallCodecs;
 }
 export interface TransportDescription { id: string; direction: "send" | "recv"; iceParameters: MediaIceParameters; iceCandidates: MediaIceCandidate[]; dtlsParameters: MediaDtlsParameters }
 export interface ConsumerDescription { id: string; producer: string; participant: string; endpoint: string; source: TrackSource; kind: "audio" | "video"; rtpParameters: MediaRtpParameters; paused: true }
@@ -210,9 +223,11 @@ export const signalingPayloadSchemas: Record<SignalingMethod, JsonSchema> = {
 
 /**
  * The published support matrix of codecs (RTC-031, RTC-053): what a call's router speaks, and nothing else. Audio is
- * Opus. Video is VP8 and H.264 constrained baseline, the pair Chrome, Edge, Firefox and Safari on macOS and iOS all
- * send and receive (WebRTC's mandatory video codecs, RFC 7742, section 5). Nothing transcodes: a receiver that has
- * none of a producer's codecs is told `unsupported_codec`, and the page says so.
+ * Opus. Video is VP8 and H.264 constrained baseline (WebRTC's mandatory video codecs, RFC 7742, section 5). Every
+ * supported client receives VP8, which is why it comes first. H.264 is missing where nobody ships a decoder for it: a
+ * browser built without proprietary codecs, Firefox without OpenH264, the desktop client on Windows and Linux. Nothing
+ * transcodes, so a call's devices send in what all of them receive (`sharedCodecs`). A receiver that has none of a
+ * producer's codecs, as while its sender is still changing over, is told `unsupported_codec`.
  */
 export const CALL_CODECS = { audio: ["audio/opus"], video: ["video/VP8", "video/H264"] } as const;
 
@@ -221,4 +236,19 @@ export function supportedCodecs(capabilities: MediaRtpCapabilities | undefined) 
   const named = new Set((capabilities?.codecs ?? []).map((codec) => String(codec.mimeType ?? "").toLowerCase()));
   const pick = (list: readonly string[]) => list.filter((mime) => named.has(mime.toLowerCase()));
   return { audio: pick(CALL_CODECS.audio), video: pick(CALL_CODECS.video) };
+}
+
+/**
+ * What every one of these receiving devices can receive, by kind, in the order of `CALL_CODECS`: all of a call's codecs
+ * while nobody receives. A device that can receive none of a kind does not count for it, so that one that only listens
+ * decides nothing about video. Where two devices have no codec in common, the first of the kind remains, VP8 for video.
+ */
+export function sharedCodecs(receivers: Iterable<MediaRtpCapabilities>): CallCodecs {
+  const devices = [...receivers].map(supportedCodecs);
+  const shared = (kind: "audio" | "video") => {
+    const lists = devices.map((device) => device[kind]).filter((list) => list.length);
+    const common = CALL_CODECS[kind].filter((mime) => lists.every((list) => list.includes(mime)));
+    return common.length ? common : [CALL_CODECS[kind][0]];
+  };
+  return { audio: shared("audio"), video: shared("video") };
 }
