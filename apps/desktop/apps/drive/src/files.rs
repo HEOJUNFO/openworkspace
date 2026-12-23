@@ -287,6 +287,7 @@ impl Drive {
                 .h(px(56.))
                 .child(
                     gpui_component::button::Button::new("more")
+                        .outline()
                         .label(cx.text("drive.viewMore"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.home += 50;
@@ -494,6 +495,16 @@ impl Drive {
             cx.text("drive.me")
         } else {
             file.owner.name.clone().into()
+        }
+    }
+    /// The place a file that is not in the trash is listed in.
+    pub fn place_of(&self, file: &File) -> Place {
+        let over = self.files().and_then(|files| files.path(file).next());
+        match over {
+            Some(folder) => Place::Folder(folder.id.clone()),
+            None if file.is_drive() => Place::Drives,
+            None if file.is_shared() => Place::Shared,
+            None => Place::Mine,
         }
     }
     /// The folder a file is in, or the place it is found in.

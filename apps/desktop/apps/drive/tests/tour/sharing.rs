@@ -107,6 +107,85 @@ fn sharing_in_chinese() {
     sharing("google:dark", Language::Chinese);
 }
 
+/// Another app asks who has a file, by its address: one's own, one that is only read, and one that is not there.
+fn linking(look: &str, language: Language) {
+    let Some(mut tour) = begin("drive-linking", look, language) else {
+        return;
+    };
+    let (me, other, mark) = (Person::me(), Person::other(), mark());
+    let go = |tour: &mut Tour, id: &str| {
+        let place = Route::of(["drive", "share", id]);
+        tour.update(|window, cx| open(place, window, cx));
+    };
+    let parent = me.call("drive.folder.create", json!({ "name": mark }));
+    let input = json!({ "kind": "sheet", "name": "Own plan", "parentId": parent["id"] });
+    let own: Value = me.0.post("/workspace-api/files", &input).unwrap();
+    // The list may not have it yet: the dialog comes as soon as it does.
+    go(&mut tour, own["id"].as_str().unwrap());
+    tour.wait("add-people");
+    tour.wait("general");
+    tour.pass(Duration::from_millis(500));
+    tour.shot("own");
+    tour.click("done");
+    tour.wait("file Own plan");
+    assert!(tour.sees("do share"), "the file is chosen where it lies");
+
+    let theirs = format!("{mark} to read");
+    let input = json!({ "kind": "sheet", "name": theirs, "parentId": null });
+    let made: Value = other.0.post("/workspace-api/files", &input).unwrap();
+    let id = made["id"].as_str().unwrap().to_owned();
+    let grant = json!({
+        "id": id, "role": "viewer", "notify": false,
+        "subject": { "kind": "user", "id": me.id() },
+    });
+    other.call("drive.access.grant", grant);
+    go(&mut tour, &id);
+    tour.wait("done");
+    tour.pass(Duration::from_millis(900));
+    assert!(!tour.sees("add-people") && !tour.sees("general"));
+    tour.shot("only-read");
+    // Whoever may share nothing can still give up what they have.
+    let file = format!("file {theirs}");
+    assert!(tour.sees(&file));
+    tour.click(&format!("role {}", me.name()));
+    tour.wait("choose remove");
+    tour.shot("leaving");
+    tour.click("choose remove");
+    tour.wait_gone(&file);
+    tour.wait_gone("done");
+    assert_eq!(me.file(&theirs), None);
+
+    go(&mut tour, "no-such-file");
+    tour.wait("ask");
+    assert!(!tour.sees("filter-type"), "there is nothing to filter");
+    tour.shot("not-here");
+    tour.click("place files");
+    tour.wait("filter-type");
+    assert!(!tour.sees("ask"));
+
+    // What was thrown away is shown in the trash, and says what to do first.
+    me.call("drive.file.trash", json!({ "id": own["id"] }));
+    tour.pass(Duration::from_millis(900));
+    go(&mut tour, own["id"].as_str().unwrap());
+    tour.wait("file Own plan");
+    assert!(!tour.sees("done"));
+    tour.shot("thrown-away");
+    me.call("drive.file.restore", json!({ "id": own["id"] }));
+    other.call("drive.file.trash", json!({ "id": id }));
+    clean(&mut tour, &mark);
+}
+
+#[test]
+#[ignore = "walks through a running workspace"]
+fn linking_in_english() {
+    linking("google:light", Language::English);
+}
+#[test]
+#[ignore = "walks through a running workspace"]
+fn linking_in_chinese() {
+    linking("slack:dark", Language::Chinese);
+}
+
 /// An address that opens nothing for the person: they ask, the owner agrees, and the folder opens.
 fn asking(look: &str, language: Language) {
     let Some(mut tour) = begin("drive-asking", look, language) else {

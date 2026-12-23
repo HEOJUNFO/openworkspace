@@ -11,6 +11,7 @@ use crate::{
     access::{AUDIENCE, Access, ROLES, Subject, rank},
     catalog::Catalog,
     file::File,
+    place::Place,
 };
 use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, Render, SharedString, Subscription,
@@ -473,6 +474,7 @@ impl Share {
             .justify_between()
             .child(
                 Button::new("copy-link")
+                    .outline()
                     .icon(symbol("link"))
                     .label(cx.text("drive.copyLink"))
                     .on_click(move |_, window, cx| {
@@ -589,6 +591,32 @@ impl Render for Share {
 }
 
 impl Drive {
+    /// Goes to where a file lies, and shows who has it. Who has a shared drive are its members, and what was thrown
+    /// away is shared with nobody new.
+    pub fn share_where_it_lies(
+        &mut self,
+        file: &File,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let thrown_away = self.files().is_some_and(|files| files.in_trash(&file.id));
+        let place = if thrown_away {
+            Place::Trash
+        } else {
+            self.place_of(file)
+        };
+        self.show(place, window, cx);
+        self.wanted = Some(file.id.clone());
+        self.arrange(cx);
+        if thrown_away {
+            self.say("drive.share.restoreFirst", window, cx);
+        } else if file.is_drive() {
+            self.manage(file, window, cx);
+        } else {
+            self.share(file, window, cx);
+        }
+    }
+
     pub fn share(&mut self, file: &File, window: &mut Window, cx: &mut Context<Self>) {
         let Some(catalog) = self.catalog.ready().cloned() else {
             return;

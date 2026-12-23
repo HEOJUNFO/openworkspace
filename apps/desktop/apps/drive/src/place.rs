@@ -42,6 +42,8 @@ pub enum Also {
     NewDrive,
     /// The members of the shared drive it leads to.
     Members,
+    /// Who has a file, wherever it lies: for an app whose files have no share button of their own.
+    Share(String),
 }
 
 /// The first parts of the addresses Drive takes.
@@ -93,6 +95,8 @@ impl Place {
                             .map(|(passage, revision)| Cited { passage, revision }),
                     })
                 }
+                // The page has no address for this one.
+                Some("share") => return Some((Self::Home, Also::Share(id(2)?))),
                 Some(_) => return None,
             },
             Some("files") => Self::Mine,
@@ -193,6 +197,11 @@ mod tests {
             place("#/shared-drives?new=1"),
             Some((Place::Drives, Also::NewDrive))
         );
+        assert_eq!(
+            place("#/drive/share/f"),
+            Some((Place::Home, Also::Share("f".into())))
+        );
+        assert_eq!(place("#/drive/share"), None);
         assert_eq!(place("#/chat"), None);
         for (name, _) in PLACES {
             let place = Place::named(name);

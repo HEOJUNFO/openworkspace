@@ -141,6 +141,8 @@ pub struct Drive {
     wanted: Option<String>,
     /// The shared drive that is open is to be managed as soon as it is in the list.
     managed: bool,
+    /// The file an address asked to share, until the list says where it lies.
+    to_share: Option<String>,
     /// Where one types which of the shared drives to list.
     drive_name: Option<naming::Naming>,
     /// The file that was just sent, for which a copy to edit is offered as soon as it is in the list.
@@ -190,6 +192,7 @@ impl Drive {
             turn: 0,
             wanted: None,
             managed: false,
+            to_share: None,
             drive_name: None,
             offered: None,
             awaited: None,
@@ -361,9 +364,9 @@ impl Drive {
             self.offered = None;
             self.offer_a_copy(&file, window, cx);
         }
-        let id = match &self.place {
-            Place::Folder(id) => id.clone(),
-            Place::Preview(seen) => seen.id.clone(),
+        let id = match (&self.to_share, &self.place) {
+            (Some(id), _) | (None, Place::Folder(id)) => id.clone(),
+            (None, Place::Preview(seen)) => seen.id.clone(),
             _ => String::new(),
         };
         let Some(files) = self.files().filter(|_| !id.is_empty()) else {
@@ -371,6 +374,10 @@ impl Drive {
             return;
         };
         match files.get(&id).cloned() {
+            Some(file) if self.to_share.is_some() => {
+                (self.to_share, self.asking) = (None, None);
+                self.share_where_it_lies(&file, window, cx);
+            }
             Some(file) if matches!(self.place, Place::Preview(_)) => {
                 self.asking = None;
                 self.keep_preview(file, window, cx);
@@ -386,7 +393,14 @@ impl Drive {
                 .as_ref()
                 .is_none_or(|asking| asking.read(cx).id != id) =>
             {
-                self.asking = Some(cx.new(|cx| Asking::new(id, window, cx)));
+                let lead = if self.to_share.is_some() {
+                    // As for a folder that is not here: nothing of the place before stays around it.
+                    self.show(Place::Folder(id.clone()), window, cx);
+                    ["drive.share.notHere", "drive.share.notHereHint"]
+                } else {
+                    ["drive.askAccess.title", "drive.askAccess.hint"]
+                };
+                self.asking = Some(cx.new(|cx| Asking::new(id, lead, window, cx)));
             }
             None => {}
         }
@@ -501,11 +515,24 @@ impl Page for Drive {
         let Some((place, also)) = Place::of(route) else {
             return;
         };
+        let shared = match &also {
+            Also::Share(id) => Some(id.clone()),
+            _ => None,
+        };
+        // What stands in place of a file that is not here says it in other words than for a folder.
+        if self.to_share != shared {
+            (self.to_share, self.asking) = (shared, None);
+            cx.notify();
+        }
+        // Where that file lies is known once the list is there: `settle` goes there.
+        if matches!(also, Also::Share(_)) {
+            return;
+        }
         self.show(place, window, cx);
         match also {
             Also::NewDrive => self.new_drive(window, cx),
             Also::Members => self.managed = true,
-            Also::Nothing => {}
+            Also::Share(_) | Also::Nothing => {}
         }
     }
 }

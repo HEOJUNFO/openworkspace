@@ -23,6 +23,8 @@ const LONGEST: usize = 500;
 
 pub struct Asking {
     pub id: String,
+    /// The names of the texts that say what stands here and why.
+    lead: [&'static str; 2],
     role: String,
     message: Entity<InputState>,
     busy: bool,
@@ -31,9 +33,15 @@ pub struct Asking {
 }
 
 impl Asking {
-    pub fn new(id: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        id: String,
+        lead: [&'static str; 2],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         Self {
             id,
+            lead,
             role: "viewer".to_owned(),
             message: cx.new(|cx| InputState::new(window, cx)),
             busy: false,
@@ -71,11 +79,12 @@ impl Asking {
 impl Render for Asking {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let frame = column().size_full().items_center().justify_center();
+        let [title, hint] = self.lead;
         let part = column()
             .w(px(420.))
             .gap(px(16.))
             .child(symbol("lock").size(px(32.)))
-            .child(heading(cx.text("drive.askAccess.title")));
+            .child(heading(cx.text(title)));
         if let Some(asked) = &self.asked {
             let required = asked.required_approvals.unwrap_or(1);
             let votes = asked.approvals.clone().unwrap_or_default();
@@ -108,6 +117,7 @@ impl Render for Asking {
                 .child(
                     row().child(
                         Button::new("see-request")
+                            .outline()
                             .label(cx.text("drive.askAccess.follow"))
                             .on_click(move |_, window, cx| {
                                 open(Route::of(["requests", &id]), window, cx);
@@ -134,7 +144,7 @@ impl Render for Asking {
             },
         );
         frame.child(
-            part.child(quiet(cx.text("drive.askAccess.hint"), cx))
+            part.child(quiet(cx.text(hint), cx))
                 .child(field(
                     cx.text("drive.askAccess.role"),
                     row().child(role),
