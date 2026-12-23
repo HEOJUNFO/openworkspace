@@ -1,2 +1,15 @@
+meet.attendee.agent.availability
+meet.call.answer.agent
+meet.captions.list
+meet.captions.set
+meet.host.delegate
 meet.meeting.create
 meet.meeting.get
+meet.meeting.update
+meet.message.list
+meet.message.post
+meet.reaction.send
+meet.reaction.set
+meet.reaction.summary
+meet.session.create
+meet.session.join

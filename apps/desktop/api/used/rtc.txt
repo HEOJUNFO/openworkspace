@@ -1,5 +1,17 @@
+rtc.call.answer
+rtc.call.end
+rtc.call.get
+rtc.call.join
+rtc.call.leave
+rtc.call.ringing
+rtc.call.update
 rtc.deployment.check
+rtc.hand.lower
 rtc.network.check
+rtc.participant.admit
+rtc.participant.hand
+rtc.participant.remove
+rtc.participant.restrict
 rtc.relay.get
 rtc.relay.update
 rtc.service.get

@@ -1,0 +1,25 @@
+# Meet's own, beside those every app has.
+add_reaction
+back_hand
+back_hand-fill
+call_end-fill
+closed_caption
+closed_caption-fill
+devices
+grid_view
+info
+keyboard_arrow_up
+lock
+mic
+mic-fill
+mic_off-fill
+person_remove
+pip
+pip_exit
+present_to_all
+present_to_all-fill
+security
+swap_horiz
+videocam_off-fill
+view_sidebar
+volume_up
