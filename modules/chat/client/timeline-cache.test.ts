@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import timers from "node:timers/promises";
 import type { ChatMessage } from "@open-workspace/chat-contracts";
-import { mergeTimeline, timelineCache } from "./timeline-cache.ts";
+import { mergeTimeline, timelineCache, timelineReader } from "./timeline-cache.ts";
 
 const row = (position: number, text = String(position)): ChatMessage => ({
   id: String(position), position, conversation: "room", text, sentAt: position,
@@ -27,6 +28,23 @@ test("CHAT-155: an incomplete, reordered or foreign delta requires a fresh page"
 });
 
 const room = { id: "room", kind: "space" as const, encrypted: false, historyEnabled: true, timelineRevision: "plain", people: [{ id: "ada", name: "Ada" }] };
+
+test("CHAT-122: authorization does not use up the disk wait and a blocked read falls back only once", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const saved = page(undefined, row(1));
+  const read = timelineReader(timers.setTimeout(179, saved));
+  t.mock.timers.tick(100);
+  const waiting = read();
+  t.mock.timers.tick(79);
+  assert.equal(await waiting, saved);
+
+  const retry = timelineReader(timers.setTimeout(81, saved));
+  const first = retry();
+  t.mock.timers.tick(80);
+  assert.equal(await first, undefined);
+  t.mock.timers.tick(1);
+  assert.equal(retry(), first);
+});
 
 test("CHAT-122: a warm read never extends the lifetime of a page, even while authorization is pending", async () => {
   let time = 0;

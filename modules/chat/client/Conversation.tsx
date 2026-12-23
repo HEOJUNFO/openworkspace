@@ -451,7 +451,7 @@ export function Conversation({ manageMembers, onDirectAction, calls, narrow, pop
         const cached = linked ? undefined : storage.timelines.lookup(id);
         // A known change can be reconciled alongside the header, without waiting for a failed revision check.
         const latest = async () => {
-          const previous = await cached?.pending;
+          const previous = await cached?.read();
           return mainPage({ conversation: id, limit: 50, deferCards: true, windowToken: previous?.windowToken ?? "" }, signal, previous);
         };
         const [found, first] = await Promise.all([

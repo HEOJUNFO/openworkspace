@@ -497,8 +497,10 @@ test("CHAT-040: a failed card read can be retried without hiding text or restori
   }
 });
 
-test("CHAT-122: switching back and reloading reuse an authorized timeline until an earlier message changes", async () => {
-  const [, , grace, katherine] = accounts;
+test("CHAT-122: switching back and reloading reuse an authorized timeline until an earlier message changes", async ({ page: grace }) => {
+  const [, , , katherine] = accounts;
+  await signInAs(grace, "Grace Hopper");
+  await workIn(grace);
   const first = await call<Conversation>(katherine, "chat.conversation.create", { kind: "space", name: `First ${Date.now()}`, people: [ids.grace] });
   const second = await call<Conversation>(katherine, "chat.conversation.create", { kind: "space", name: `Second ${Date.now()}`, people: [ids.grace] });
   const original = await call<Message>(katherine, "chat.message.send", { conversation: first.id, text: "Original draft" });
@@ -534,15 +536,38 @@ test("CHAT-122: switching back and reloading reuse an authorized timeline until 
     expect(catalogs).not.toContain(api("capabilities"));
     expect(catalogs.filter(url => url.includes("chat.summary.create"))).toHaveLength(0);
     requests.length = 0;
-    // A full page load loses the in-memory copy. IndexedDB still needs the reader's current revision.
+    // Memory is populated before the IndexedDB commit. Only reload once this room is on disk.
+    await expect.poll(() => grace.evaluate(({ owner, id }) => {
+      const entries = sessionStorage.getItem("open-workspace.chat.timelines." + owner);
+      return entries && JSON.parse(entries).some(([room]: [string]) => room === id);
+    }, { owner: JSON.stringify(["default", ids.grace]), id: first.id })).toBe(true);
+    // Let the shell start normally. Hold the header while a second of virtual time
+    // passes, then let real IndexedDB finish without racing the runner's wall clock.
+    const checks: boolean[] = [];
+    await grace.clock.install();
+    await grace.route(api("capabilities/chat.conversation.get"), async route => {
+      const input = route.request().postDataJSON();
+      if (input.conversation !== first.id) return route.continue();
+      checks.push(input.checkTimeline);
+      const response = await route.fetch();
+      await grace.clock.pauseAt(await grace.evaluate(() => Date.now()) + 1000);
+      await expect(message(timeline(grace), original.text)).toHaveCount(0);
+      await route.fulfill({ response });
+    });
     await grace.reload();
     await expect(message(timeline(grace), original.text)).toBeVisible();
     expect(requests).not.toContain("chat.message.list");
+    await grace.clock.resume();
     await grace.goto("about:blank");
     await call(katherine, "chat.message.edit", { conversation: first.id, message: original.id, text: "Revised offline" });
-    const edited = grace.waitForResponse(api("capabilities/chat.message.list"));
+    const edited = grace.waitForResponse(response => response.url() === api("capabilities/chat.message.list") &&
+      response.request().postDataJSON().conversation === first.id);
     await openConversation(grace, first.id);
-    expect((await (await edited).json()).messages.map((entry: Message) => entry.id)).toEqual([original.id]);
+    const delta = await edited;
+    await grace.clock.resume();
+    expect(checks).toEqual([true, true]);
+    expect(delta.request().postDataJSON().windowToken).toHaveLength(43);
+    expect((await delta.json()).messages.map((entry: Message) => entry.id)).toEqual([original.id]);
     await expect(message(timeline(grace), "Revised offline")).toBeVisible();
     await expect(message(timeline(grace), "Keep this preview")).toBeVisible();
     await expect(message(timeline(grace), original.text)).toHaveCount(0);

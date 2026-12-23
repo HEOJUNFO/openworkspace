@@ -69,7 +69,7 @@ The client keeps five recent pages in memory and at most 50 encrypted pages in I
 
 Snapshots expire 24 hours after writing, matching the default Chat history-off interval as a local upper bound. History-off messages themselves never enter the cache. Reads do not extend the deadline. Opening Chat and saving a page prune expired rows and the oldest excess rows by indexed keys, without reading message bodies or polling. Sign-out and workspace changes discard the previous scope's keys and snapshots. A policy reset clears the scope on disk too. This store contains no drafts or queued sends.
 
-Live message and reaction changes retain the old versions for reconciliation and skip the page check. Membership changes and history clears discard the affected entry. A missing key, unavailable storage or a failed check falls back to the current service page. The cache never supplies access offline.
+Live message and reaction changes retain the old versions for reconciliation and skip the page check. Membership changes and history clears discard the affected entry. A disk read and key import start alongside the conversation request. Once the client needs that page, the revision check and delta request share an 80 ms wait limit. A missing key, unavailable storage or a failed check falls back to the current service page. The cache never supplies access offline.
 
 ### Loading a long timeline
 

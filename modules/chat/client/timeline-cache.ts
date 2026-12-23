@@ -77,6 +77,25 @@ function trim(store: IDBObjectStore, now: number) {
   return retained;
 }
 
+// Disk I/O starts with authorization. Only time spent waiting for the snapshot
+// counts against the fallback budget. A revision check and a delta read share it.
+export function timelineReader(snapshot: Promise<Page | undefined>) {
+  const available = snapshot.catch(() => undefined);
+  let pending: Promise<Page | undefined> | undefined;
+  return () => {
+    if (!pending) {
+      pending = new Promise<Page | undefined>(resolve => {
+        const timer = setTimeout(() => resolve(undefined), 80);
+        available.then(page => {
+          clearTimeout(timer);
+          resolve(page);
+        });
+      });
+    }
+    return pending;
+  };
+}
+
 export function timelineCache(scope: string, now = Date.now) {
   const prefix = TIMELINE_KEYS + scope;
   const memory = new Map<string, Cached>();
@@ -142,9 +161,11 @@ export function timelineCache(scope: string, now = Date.now) {
   }
 
   async function restore(id: string, k: string) {
-    const sealed = await access("readonly", store => store.get([scope, id])) as Sealed | undefined;
+    const [sealed, key] = await Promise.all([
+      access<Sealed | undefined>("readonly", store => store.get([scope, id])),
+      crypto.subtle.importKey("jwk", { kty: "oct", k }, "AES-GCM", false, ["decrypt"]),
+    ]);
     if (!sealed || !fresh(sealed.saved, now()) || sealed.bytes.byteLength > MAX_PAGE_BYTES) return;
-    const key = await crypto.subtle.importKey("jwk", { kty: "oct", k }, "AES-GCM", false, ["decrypt"]);
     const bytes = await crypto.subtle.decrypt({ name: "AES-GCM", iv: sealed.iv }, key, sealed.bytes);
     return JSON.parse(new TextDecoder().decode(bytes)) as Page;
   }
@@ -178,17 +199,13 @@ export function timelineCache(scope: string, now = Date.now) {
       if (!page && !key) return;
       const saved = entry?.saved ?? key!.saved;
       if (!fresh(saved, now())) return forget(id);
-      // Run the disk read alongside authorization. Blocked storage must never hold up a network read.
-      const pending = page ? Promise.resolve(page) : Promise.race([
-        restore(id, key!.key).catch(() => undefined),
-        new Promise<undefined>(resolve => setTimeout(resolve, 80)),
-      ]);
+      const read = page ? () => Promise.resolve(page) : timelineReader(restore(id, key!.key));
       return {
-        pending,
+        read,
         checkTimeline: page ? Boolean(page.timelineRevision) : Boolean(key?.plain),
         async restore(view: TimelineView) {
           if (view.id !== id || !view.timelineRevision || view.encrypted || !view.historyEnabled || view.kind === "ephemeral") return;
-          const found = await pending;
+          const found = await read();
           if (!found || !currentTimelineScope(scope) || !fresh(saved, now()) || view.timelineRevision !== found.timelineRevision ||
               (page ? memory.get(id)?.page !== page : keys.get(id) !== key || !key?.plain)) return;
           const people = new Map(view.people.map(person => [person.id, person]));
