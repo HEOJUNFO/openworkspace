@@ -60,6 +60,25 @@ fn direct(look: &str, language: Language, mark: &str) {
     tour.wait("read");
     tour.shot("read");
 
+    // Taken back, it can be written anew.
+    let wrong = format!("Bring the kyes {mark}");
+    tour.click("field");
+    tour.write(&wrong);
+    tour.keys("enter");
+    let wrong = format!("message {wrong}");
+    tour.wait(&wrong);
+    tour.pass(Duration::from_millis(600));
+    tour.right_click(&wrong);
+    tour.wait("act remove");
+    tour.click("act remove");
+    tour.wait("write-again");
+    tour.shot("recalled");
+    tour.click("write-again");
+    tour.pass(Duration::from_millis(300));
+    tour.write(" (keys)");
+    tour.keys("enter");
+    tour.wait(&format!("{wrong} (keys)"));
+
     // Blocked, nobody writes; and allowed again.
     tour.click("room-title");
     tour.wait("block");

@@ -58,11 +58,38 @@ fn lists(look: &str, language: Language, mark: &str) {
     tour.click("go alternate_email");
     tour.wait("found @Ada Lovelace please read it");
     tour.shot("mentions");
+    // It was read as the conversation was open.
+    tour.click("mentions-unread");
+    tour.wait_gone("found @Ada Lovelace please read it");
+    tour.click("mentions-all");
+    tour.wait("found @Ada Lovelace please read it");
+
+    // The threads that are open unfold below their conversation.
+    let unfold = format!("unfold {}", sample.name);
+    tour.click(&unfold);
+    tour.wait("branch The violet folder is on your desk");
+    tour.pass(std::time::Duration::from_millis(400));
+    tour.shot("branches");
+    tour.click("branch The violet folder is on your desk");
+    tour.wait("thread");
+    tour.click(&unfold);
+    tour.wait_gone("branch The violet folder is on your desk");
 
     // The settings, and conversations beside the list of Home.
     tour.click("chat-settings");
     tour.wait("setting-split");
+    tour.pass(std::time::Duration::from_millis(400));
     tour.shot("settings");
+    let receipts = || ask(&sample.me, "chat.preference.update", json!({}))["readReceipts"].clone();
+    let before = receipts();
+    for _ in ["the other way", "and back"] {
+        let was = receipts();
+        tour.click("setting-receipts");
+        tour.until("the choice about receipts", |_| {
+            (receipts() != was).then_some(())
+        });
+    }
+    assert_eq!(receipts(), before);
     tour.click("setting-split");
     tour.keys("escape");
     tour.wait_gone("setting-split");

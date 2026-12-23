@@ -20,6 +20,26 @@ fn choose(tour: &mut Tour, room: &str, entry: &str) {
     tour.wait_gone(entry);
 }
 
+/// Draws a section smaller until one of its two conversations is folded away, and shows it again.
+fn height(tour: &mut Tour, section: &str, name: &str) {
+    let edge = format!("height {section}");
+    tour.take_up(&edge);
+    tour.carry_by(0., -32.);
+    tour.let_go();
+    let more = format!("more-rows {section}");
+    tour.wait(&more);
+    tour.shot("fewer");
+    tour.click(&more);
+    tour.wait_gone(&edge);
+    tour.click(&more);
+    tour.wait(&edge);
+    tour.hover(&format!("section {name}"));
+    tour.click(&format!("section-menu {name}"));
+    tour.wait("usual rows");
+    tour.click("usual rows");
+    tour.wait_gone(&more);
+}
+
 fn list(look: &str, language: Language, mark: &str) {
     let Some(sample) = Sample::new(mark) else {
         return;
@@ -124,6 +144,24 @@ fn list(look: &str, language: Language, mark: &str) {
     tour.wait_gone(&room);
     tour.click(&head);
     tour.wait(&room);
+    choose(&mut tour, &second, "move");
+    tour.wait(&into);
+    tour.click(&into);
+    tour.pass(std::time::Duration::from_millis(800));
+    // The pinned conversation always stays in sight, and so does the open one.
+    tour.click("go home");
+    tour.wait_gone("composer");
+    height(&mut tour, kept["id"].as_str().unwrap(), &section);
+
+    // Dragged out of the list, a conversation makes a section of its own.
+    tour.take_up(&second);
+    tour.carry_to("new-section");
+    tour.shot("dragged");
+    tour.let_go();
+    tour.wait("section-name");
+    tour.keys("escape");
+    tour.wait_gone("section-name");
+    tour.pass(std::time::Duration::from_millis(400));
     ask(
         &sample.me,
         "chat.section.delete",

@@ -92,6 +92,57 @@ fn agents(look: &str, language: Language, mark: &str) {
     tour.wait("about-agent");
     tour.pass(Duration::from_millis(400));
     tour.shot("member");
+
+    // Every line about what happened is read in full, however little place there is.
+    let about = json!({ "conversation": sample.room });
+    let with = |more: Value| {
+        let mut input = about.clone();
+        let fields = more.as_object().cloned().unwrap();
+        input.as_object_mut().unwrap().extend(fields);
+        input
+    };
+    let long = "for everyone who loads the van on Sunday and drives it";
+    let long = format!("{} {long}", sample.name);
+    let people = ask(
+        &sample.me,
+        "chat.recipient.search",
+        json!({ "query": "Bob" }),
+    );
+    let bob = &people["results"][0]["id"];
+    for (capability, input) in [
+        ("chat.conversation.update", with(json!({ "name": long }))),
+        ("chat.member.add", with(json!({ "people": [bob] }))),
+        ("chat.member.remove", with(json!({ "user": bob }))),
+        (
+            "chat.conversation.history.set",
+            with(json!({ "historyEnabled": false })),
+        ),
+        (
+            "chat.conversation.history.set",
+            with(json!({ "historyEnabled": true })),
+        ),
+    ] {
+        ask(&sample.me, capability, input);
+    }
+    ask(&sample.other, "chat.conversation.leave", about.clone());
+    for told in ["renamed", "removed", "history", "left"] {
+        tour.wait(&format!("told {told}"));
+    }
+    tour.pass(Duration::from_millis(400));
+    tour.shot("notices");
+    tour.resize(860., 560.);
+    tour.wait("panel");
+    tour.click("close-panel");
+    tour.wait_gone("panel");
+    tour.pass(Duration::from_millis(300));
+    tour.shot("notices-smallest");
+    tour.resize(1280., 800.);
+    tour.click("tool-members");
+    tour.wait("about-agent");
+    let grace = with(json!({ "people": [sample.grace], "history": { "mode": "all" } }));
+    ask(&sample.me, "chat.member.add", grace);
+    let named = with(json!({ "name": sample.name }));
+    ask(&sample.me, "chat.conversation.update", named);
     tour.click("close-panel");
     tour.wait_gone("panel");
 

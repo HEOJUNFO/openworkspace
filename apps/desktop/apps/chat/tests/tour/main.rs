@@ -4,23 +4,38 @@
 
 mod act;
 mod agents;
+mod answered;
+mod asked;
+mod bare;
 mod cards;
 mod direct;
 mod emoji;
+mod feeds;
+mod forwarding;
+mod given;
 mod invited;
+mod kept;
+mod line;
 mod list;
 mod lists;
+mod long;
 mod manage;
 mod more;
+mod secretary;
 mod talk;
+mod translated;
+mod unsent;
 mod vanish;
 mod write;
 
 use ows_client::{Address, Api, Client};
-use ows_shell::testing::tour;
+use ows_shell::testing::{tour, tour_at};
 use ows_ui::{Language, tour::Tour};
 use serde_json::{Value, json};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::{
+    sync::{Mutex, MutexGuard, PoisonError},
+    time::Duration,
+};
 
 /// One walk at a time: they are the same person, whose list of conversations moves with each of them.
 static ALONE: Mutex<()> = Mutex::new(());
@@ -147,8 +162,16 @@ impl Drop for Sample {
 }
 
 fn ask(who: &Api, capability: &str, input: Value) -> Value {
-    let answer = who.call_value(capability, &input);
-    answer.unwrap_or_else(|error| panic!("{capability}: {error:?}"))
+    loop {
+        match who.call_value(capability, &input) {
+            Ok(answer) => return answer,
+            // A person may only write so much in a minute, and several walks write as the same two.
+            Err(error) if error.code() == "rate_limited" => {
+                std::thread::sleep(Duration::from_secs(5));
+            }
+            Err(error) => panic!("{capability}: {error:?}"),
+        }
+    }
 }
 
 /// The same walk in both languages and both lights, each as a test of its own that needs a workspace that runs.
@@ -182,6 +205,16 @@ fn open(name: &str, look: &str, language: Language) -> Option<Tour> {
     tour.wait("app chat");
     tour.click("app chat");
     Some(tour)
+}
+
+/// The same through a line of the test's own.
+fn open_at(address: &str, name: &str, look: &str, language: Language) -> Tour {
+    let (entries, cookie) = (vec![ows_chat::entry()], Tour::at().unwrap().1);
+    let size = (1280., 800.);
+    let mut tour = tour_at(address, &cookie, name, look, language, size, entries);
+    tour.wait("app chat");
+    tour.click("app chat");
+    tour
 }
 
 /// A small drawing, a text and a photo, as files of the computer.

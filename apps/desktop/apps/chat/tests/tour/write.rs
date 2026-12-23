@@ -101,6 +101,12 @@ fn write(look: &str, language: Language, mark: &str) {
     tour.wait("picture-viewer");
     tour.pass(std::time::Duration::from_millis(600));
     tour.shot("viewer");
+    tour.click("zoom-in");
+    tour.click("zoom-in");
+    tour.wait("zoom 200%");
+    tour.shot("viewer-large");
+    tour.keys("0");
+    tour.wait("zoom 100%");
     for (button, file) in [("save-picture", &files[0]), ("save notes.txt", &files[1])] {
         let kept = file.with_file_name(format!("kept {button}"));
         tour.answer([kept.clone()]);
@@ -114,6 +120,14 @@ fn write(look: &str, language: Language, mark: &str) {
             tour.wait_gone("picture-viewer");
         }
     }
+    tour.click("file notes.txt");
+    tour.wait("picture-viewer");
+    tour.wait_gone("zoom-in");
+    tour.pass(std::time::Duration::from_millis(600));
+    tour.shot("viewer-text");
+    tour.keys("escape");
+    tour.wait_gone("picture-viewer");
+    tour.pass(std::time::Duration::from_millis(400));
     tour.click("field");
 
     // What is half written waits for its writer.

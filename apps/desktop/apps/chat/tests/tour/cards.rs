@@ -41,6 +41,7 @@ fn cards(look: &str, language: Language, mark: &str) {
     ask(&sample.other, "chat.poll.vote", input);
     tour.pass(std::time::Duration::from_millis(1200));
     tour.shot("poll");
+    tour.click("remind-poll");
     tour.click("close-poll");
     tour.until("the end of the poll", |_| {
         let input = json!({ "conversation": sample.room, "poll": poll["id"] });
