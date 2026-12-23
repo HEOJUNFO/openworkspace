@@ -9,6 +9,7 @@ use crate::{
     materials::{self, Materials},
     model::{Preview, Request, RequestCreate, RequestPreview, RequestResubmit, Schema, Template},
     preview,
+    project::{self, OfProject},
 };
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, EventEmitter, FontWeight, IntoElement,
@@ -29,6 +30,7 @@ use ows_ui::{
     },
     pick::{Chosen, People, Someone},
 };
+use serde_json::{Value, json};
 use std::{rc::Rc, time::Duration};
 
 pub enum Said {
@@ -50,6 +52,8 @@ pub struct Paper {
     cover: Option<Entity<LeaveCover>>,
     materials: Entity<Materials>,
     copy_to: Entity<People>,
+    /// The project the request is for, which links it.
+    project: Option<Entity<OfProject>>,
     note: Entity<InputState>,
     preview: Loaded<Preview>,
     /// Whether the way that is shown answers what is written now.
@@ -58,6 +62,8 @@ pub struct Paper {
     /// Whether the person came back to something they began.
     restored: bool,
     dirty: bool,
+    /// Whether the name of the project was offered as the title.
+    titled: bool,
     busy: bool,
     _heard: Vec<Subscription>,
 }
@@ -77,6 +83,35 @@ impl Paper {
         let mut this = Self::begin(Of::New(template), schema, &slug, kept, about, window, cx);
         this.restored = restored;
         this.dirty = restored;
+        this
+    }
+    /// A new request for a project. It is no draft: it rests on what the project links now.
+    pub fn of_project(
+        template: Template,
+        project: String,
+        about: Entity<About>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let schema = Schema::of(&template.form(cx));
+        let slug = template.slug.clone();
+        let mut this = Self::begin(Of::New(template), schema, &slug, None, about, window, cx);
+        let form = this.form.clone();
+        let project = cx.new(|cx| OfProject::new(project, form, cx));
+        this._heard.push(
+            cx.observe_in(&project, window, |this, project, window, cx| {
+                // The project's name is offered as soon as it is known, and only where nothing was written.
+                if let Some(title) = project.read(cx).title().filter(|_| !this.titled) {
+                    this.titled = true;
+                    if this.title.read(cx).value().is_empty() {
+                        this.title
+                            .update(cx, |line, cx| line.set_value(title, window, cx));
+                    }
+                }
+                cx.notify();
+            }),
+        );
+        (this.project, this.cover) = (Some(project), None);
         this
     }
     pub fn again(
@@ -168,6 +203,8 @@ impl Paper {
             cover,
             materials,
             copy_to,
+            project: None,
+            titled: false,
             note,
             preview: Loaded::Waiting,
             current: false,
@@ -184,7 +221,7 @@ impl Paper {
     /// Keeps what was written, and asks for the way once the person stops for a moment.
     fn changed(&mut self, answers: bool, cx: &mut Context<Self>) {
         self.dirty = true;
-        if let Of::New(template) = &self.of {
+        if let (Of::New(template), None) = (&self.of, &self.project) {
             let draft = Draft {
                 title: self.title.read(cx).value().to_string(),
                 answers: self.form.read(cx).answers().clone(),
@@ -297,6 +334,15 @@ impl Paper {
                 .collect(),
         );
         match &self.of {
+            Of::New(template) if self.project.is_some() => {
+                let input = json!({
+                    "templateId": template.id,
+                    "title": title,
+                    "formValues": form_values,
+                    "copyToUserIds": self.copy_to.read(cx).ids(),
+                });
+                self.send_of_project(input, window, cx);
+            }
             Of::New(template) => {
                 let input = api::RequestCreateInput {
                     template_id: template.id.clone(),
@@ -325,6 +371,43 @@ impl Paper {
             }
         }
     }
+    /// Sends it through the project once its files are found to be the ones that were chosen.
+    fn send_of_project(&mut self, mut input: Value, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(project) = self.project.clone() else {
+            return;
+        };
+        input["projectId"] = project.read(cx).id.clone().into();
+        let look = project.update(cx, |project, cx| {
+            project.busy = true;
+            cx.notify();
+            project.checked()
+        });
+        cx.work_in(
+            window,
+            move |api| look(&api),
+            move |this, answer, window, cx| {
+                project.update(cx, |project, _| project.busy = false);
+                let trouble = match answer {
+                    Ok(Some(files)) => {
+                        input["attachments"] = json!(files);
+                        return cx.call_in::<project::Start>(
+                            window,
+                            input,
+                            |this, answer, window, cx| {
+                                this.took(answer.map(|started| started.approval), window, cx);
+                            },
+                        );
+                    }
+                    Ok(None) => cx.text("approvals.project.changed"),
+                    Err(error) => cx.problem(&error),
+                };
+                this.busy = false;
+                this.form.update(cx, |form, _| form.disabled = false);
+                toast(trouble, window, cx);
+                cx.notify();
+            },
+        );
+    }
     fn took(
         &mut self,
         answer: ows_ui::Answer<Request>,
@@ -336,7 +419,9 @@ impl Paper {
         match answer {
             Ok(request) => {
                 if let Of::New(template) = &self.of {
-                    draft::keep(template, None, cx);
+                    if self.project.is_none() {
+                        draft::keep(template, None, cx);
+                    }
                     draft::used(&template.id, cx);
                     toast(cx.text("approvals.notice.sent"), window, cx);
                 }
@@ -391,7 +476,8 @@ impl Paper {
         } else {
             "approvals.chooser.kept"
         };
-        (self.dirty && matches!(self.of, Of::New(_))).then(|| {
+        let kept = self.project.is_none() && matches!(self.of, Of::New(_));
+        (self.dirty && kept).then(|| {
             row()
                 .justify_between()
                 .child(quiet(cx.text(word), cx))
@@ -531,6 +617,11 @@ impl Render for Paper {
         } else {
             "approvals.action.submit"
         };
+        // A request of a project rests on what the project links.
+        let materials = self.project.is_none().then(|| {
+            let heading = cx.text("approvals.materials.heading");
+            field(heading, self.materials.clone(), cx)
+        });
         let form = column()
             .max_w(px(720.))
             .mx_auto()
@@ -541,11 +632,8 @@ impl Render for Paper {
             .child(field(cx.text("approvals.new.customTitle"), title, cx))
             .child(self.form.clone())
             .children(self.cover.clone())
-            .child(field(
-                cx.text("approvals.materials.heading"),
-                self.materials.clone(),
-                cx,
-            ))
+            .children(self.project.clone())
+            .children(materials)
             .children(copy)
             .children(note);
         column().size_full().child(self.draw_head(cx)).child(

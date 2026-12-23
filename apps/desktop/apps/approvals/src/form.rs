@@ -291,6 +291,31 @@ impl Form {
     pub fn said(&self) -> Answers {
         way::said(&self.sections, &self.fields, &self.answers)
     }
+    /// The fields of words on the way of this form that say nothing yet, by id and label.
+    pub fn blank_texts(&self) -> Vec<(String, String)> {
+        let way = way::walked(&self.sections, &self.fields, &self.answers);
+        let fields = way.iter().flat_map(|at| self.fields_of(*at));
+        let blank = fields.filter(|field| {
+            matches!(
+                field.r#type.as_str(),
+                "paragraph" | "short_text" | "short_answer"
+            ) && !field.read_only
+                && self.answers.get(&field.id).is_none_or(|said| {
+                    said.is_null() || said.as_str().is_some_and(|said| said.trim().is_empty())
+                })
+        });
+        blank.map(|field| (field.id, field.label)).collect()
+    }
+    /// Writes something into a field of words.
+    pub fn put(&mut self, id: &str, words: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(field) = self.fields.iter().find(|field| field.id == id).cloned() else {
+            return;
+        };
+        self.answers.insert(id.to_owned(), words.into());
+        self.make_control(&field, window, cx);
+        cx.emit(Changed);
+        cx.notify();
+    }
     /// What the server found out about the answers.
     pub fn checked(&mut self, computed: Answers, errors: Vec<FieldError>, cx: &mut Context<Self>) {
         (self.computed, self.errors) = (computed, errors);

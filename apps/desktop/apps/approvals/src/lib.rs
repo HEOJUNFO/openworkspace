@@ -26,6 +26,7 @@ mod outline;
 mod paper;
 mod policy;
 mod preview;
+mod project;
 mod request;
 mod route;
 mod starters;
@@ -96,6 +97,8 @@ pub struct Approvals {
     request: Option<(String, Entity<RequestView>, Subscription)>,
     /// The pane that fills the page, where it is not the list, with what it says.
     pane: Option<(AnyView, Option<Subscription>)>,
+    /// The project a new request is for.
+    project: Option<String>,
     _heard: [Subscription; 2],
 }
 
@@ -110,10 +113,13 @@ impl Page for Approvals {
                 };
                 self.show(place, window, cx);
             }
-            Some("new") => match route.get("template") {
-                Some(template) => self.begin(template.to_owned(), window, cx),
-                None => self.choose(window, cx),
-            },
+            Some("new") => {
+                self.project = route.get("project").map(str::to_owned);
+                match route.get("template") {
+                    Some(template) => self.begin(template.to_owned(), window, cx),
+                    None => self.choose(window, cx),
+                }
+            }
             Some("templates") => {
                 let wanted = route
                     .get("edit")
@@ -179,6 +185,7 @@ impl Approvals {
             place: Place::View("awaiting_me"),
             request: None,
             pane: None,
+            project: None,
             _heard: heard,
         }
     }
@@ -288,7 +295,11 @@ impl Approvals {
         }
     }
     fn write(&mut self, template: model::Template, window: &mut Window, cx: &mut Context<Self>) {
-        let paper = cx.new(|cx| Paper::new(template, self.about.clone(), window, cx));
+        let (about, project) = (self.about.clone(), self.project.clone());
+        let paper = cx.new(|cx| match project {
+            Some(project) => Paper::of_project(template, project, about, window, cx),
+            None => Paper::new(template, about, window, cx),
+        });
         let heard = cx.subscribe_in(&paper, window, |this, _, said, window, cx| match said {
             paper::Said::Sent(request) => {
                 this.show(Place::View("sent"), window, cx);
@@ -487,20 +498,21 @@ mod tests {
                 include_str!("materials.rs"),
                 include_str!("paper.rs"),
                 include_str!("preview.rs"),
+                include_str!("project.rs"),
                 include_str!("request.rs"),
                 include_str!("request/asks.rs"),
                 include_str!("tools.rs"),
                 include_str!("templates.rs"),
                 include_str!("route.rs"),
-                include_str!("route/node.rs"),
                 include_str!("route/parts.rs"),
+                include_str!("route/node.rs"),
                 include_str!("policy.rs"),
                 include_str!("outline.rs"),
                 include_str!("fields.rs"),
                 include_str!("designer.rs"),
-                include_str!("designer/begin.rs"),
-                include_str!("designer/controls.rs"),
                 include_str!("designer/draw.rs"),
+                include_str!("designer/controls.rs"),
+                include_str!("designer/begin.rs"),
             ],
             &["approvals."],
         );
