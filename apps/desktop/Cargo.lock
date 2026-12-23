@@ -5831,6 +5831,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "ows-mail"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "gpui",
+ "gpui-component",
+ "html5ever",
+ "image",
+ "jiff 1.1.1",
+ "markup5ever_rcdom",
+ "ows-api",
+ "ows-client",
+ "ows-shell",
+ "ows-ui",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "ows-shell"
 version = "0.1.0"
 dependencies = [
