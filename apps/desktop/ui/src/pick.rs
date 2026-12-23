@@ -382,7 +382,10 @@ impl People {
         self.turn += 1;
         let turn = self.turn;
         let query = self.input.read(cx).value().trim().to_owned();
-        if (self.patient || self.inline) && query.is_empty() {
+        // Another one would take the place of who is chosen, so nobody is offered unasked: the list would lie over what
+        // is under the field whenever the focus comes back to it.
+        let full = self.chosen.len() >= self.most;
+        if (self.patient || self.inline || full) && query.is_empty() {
             self.found.clear();
             self.open = false;
             return cx.notify();
