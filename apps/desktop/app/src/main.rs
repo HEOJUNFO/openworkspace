@@ -153,7 +153,8 @@ fn main() {
         let language = start.language.unwrap_or_else(Language::of_system);
         home::speak(language, cx);
         let title = language.text("window.title");
-        cx.on_action(|_: &Quit, cx| cx.quit());
+        cx.on_action(|_: &Quit, cx| quit(cx));
+        ows_ui::offer::before_leaving(ows_web::leave_all, cx);
         cx.bind_keys([KeyBinding::new(QUIT, Quit, None)]);
         cx.set_menus([
             Menu::new(title.clone()).items([MenuItem::action(language.text("window.quit"), Quit)])
@@ -193,8 +194,10 @@ fn main() {
                 let stays = keeps_running(&choices) && !once;
                 if stays {
                     put_away(window, cx);
+                    return false;
                 }
-                !stays
+                // A page with changes saves them first, and the window goes after that.
+                ows_web::may_close(window, cx, |window, _| window.remove_window())
             });
             let home = cx.new(|cx| Home::new(services, store, window, cx));
             // Links wait in the channel until there is a window to ask in.
@@ -280,6 +283,24 @@ fn take_update(address: &str, folder: &std::path::Path) -> i32 {
         }
     }
     0
+}
+
+/// Ends the client, once every page that is open has saved.
+fn quit(cx: &mut App) {
+    let Some(window) = cx.windows().first().copied() else {
+        return cx.quit();
+    };
+    let asked = window.update(cx, |_, window, cx| {
+        if ows_web::may_close(window, cx, |_, cx| cx.quit()) {
+            cx.quit();
+        } else {
+            // It may have to ask, and the person may have put the window away.
+            window.activate_window();
+        }
+    });
+    if asked.is_err() {
+        cx.quit();
+    }
 }
 
 /// Closing the window leaves the client running: macOS hides an application, elsewhere it goes to the taskbar.

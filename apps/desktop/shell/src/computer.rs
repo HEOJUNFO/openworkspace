@@ -16,6 +16,7 @@ use ows_client::Store;
 use ows_computer::{command_line, start_up};
 use ows_ui::{
     Named, Paints, Route, Words, Workspace,
+    offer::leave,
     parts::{column, icon_button, quiet, row, symbol, toast},
     texts::Given,
     work,
@@ -268,7 +269,10 @@ pub(crate) fn restart_button(updates: &Entity<Updates>, cx: &gpui::App) -> Butto
         .primary()
         .label(cx.text("shell.update.restart"))
         .on_click(move |_, window, cx| {
-            updates.update(cx, |updates, cx| updates.restart(window, cx));
+            let updates = updates.clone();
+            leave(window, cx, move |window, cx| {
+                updates.update(cx, |updates, cx| updates.restart(window, cx));
+            });
         })
         .named("update restart")
 }

@@ -3,6 +3,7 @@ sites.access.grant
 sites.access.revoke
 sites.analytics.get
 sites.draft.versions
+sites.home.check
 sites.home.get
 sites.preview.create
 sites.project.create

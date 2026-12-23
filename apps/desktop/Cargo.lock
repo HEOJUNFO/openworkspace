@@ -5726,7 +5726,7 @@ dependencies = [
  "ows-client",
  "serde",
  "serde_json",
- "sha2",
+ "sha2 0.11.3",
  "ureq",
  "url",
 ]
@@ -5742,7 +5742,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "sha2",
+ "sha2 0.11.3",
  "windows-registry",
 ]
 
@@ -5758,9 +5758,13 @@ dependencies = [
  "gpui_platform_apple",
  "ows-client",
  "ows-computer",
+ "ows-files",
+ "ows-forms",
  "ows-shell",
+ "ows-sites",
  "ows-todos",
  "ows-ui",
+ "ows-web",
  "winresource",
 ]
 

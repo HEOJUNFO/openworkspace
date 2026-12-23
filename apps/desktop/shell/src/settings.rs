@@ -29,6 +29,7 @@ use ows_api::{
 };
 use ows_ui::{
     Calls, Loaded, Named, News, Paints, Words, Workspace,
+    offer::leave,
     palette::PALETTES,
     parts::{
         column, confirm, failed, field, quiet, row, side, side_head, side_row, symbol,
@@ -440,7 +441,12 @@ impl Settings {
                                     cx.text("shell.account.signOut.lead"),
                                     cx.text("shell.account.signOut"),
                                     false,
-                                    move |_, cx| this.update(cx, |_, cx| cx.emit(Ended::SignOut)),
+                                    move |window, cx| {
+                                        let this = this.clone();
+                                        leave(window, cx, move |_, cx| {
+                                            this.update(cx, |_, cx| cx.emit(Ended::SignOut));
+                                        });
+                                    },
                                     window,
                                     cx,
                                 );

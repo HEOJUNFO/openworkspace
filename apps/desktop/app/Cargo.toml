@@ -9,14 +9,18 @@ publish.workspace = true
 [dependencies]
 futures-channel.workspace = true
 futures-util.workspace = true
-gpui.workspace = true
 gpui-component.workspace = true
+gpui.workspace = true
 gpui_platform.workspace = true
 ows-client = { path = "../client" }
 ows-computer = { path = "../computer" }
+ows-files = { path = "../apps/files" }
+ows-forms = { path = "../apps/forms" }
 ows-shell = { path = "../shell" }
+ows-sites = { path = "../apps/sites" }
 ows-todos = { path = "../apps/todos" }
 ows-ui = { path = "../ui" }
+ows-web = { path = "../web" }
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

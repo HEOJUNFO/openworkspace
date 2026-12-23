@@ -7,9 +7,11 @@ use gpui::{
     Subscription, Window, div,
 };
 use gpui_component::button::Button;
-use ows_api::sites::{HomeGet, HomeGetInput, HomeGetOutput};
+use ows_api::sites::{HomeCheck, HomeGet, HomeGetInput, HomeGetOutput};
 use ows_ui::{
-    Calls, Entry, Loaded, Named, Page, Paints, Route, Words, Workspace, page,
+    Calls, Entry, Loaded, Named, Page, Paints, Route, Words, Workspace,
+    offer::{Offer, asks},
+    page,
     parts::{empty, failed, waiting},
 };
 use ows_web::{WebPage, origins_of_site};
@@ -20,6 +22,11 @@ const SETTINGS: &str = concat!("sites", ".settings");
 /// The company home among the client's apps. It comes with Sites, and is offered beside it.
 pub fn company_entry() -> Entry {
     crate::add_texts();
+    // As the page: the launcher has it for its audience alone, and they start on it where the organization says so.
+    asks::<HomeCheck>("company", |home| Offer {
+        there: home["open"] == true,
+        first: home["open"] == true && home["published"] == true && home["landing"] == true,
+    });
     Entry {
         id: "company",
         name: "sites.company",

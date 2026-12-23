@@ -4,6 +4,7 @@
 pub mod assets;
 pub mod files;
 pub mod look;
+pub mod offer;
 pub mod palette;
 pub mod parts;
 pub mod people;

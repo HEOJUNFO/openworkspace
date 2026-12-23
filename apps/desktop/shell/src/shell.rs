@@ -19,6 +19,7 @@ use ows_api::{Capability, localization::PreferencesGet, workspace::ModuleList};
 use ows_client::{Api, CallError, Store};
 use ows_ui::{
     Entry, Look, Named, News, Paints, Route, Words, Workspace,
+    offer::{Offer, asking},
     palette::PALETTES,
     parts::{bar_button, column, count, quiet, row, symbol},
     people::person,
@@ -48,6 +49,8 @@ pub struct Begin {
     portraits: bool,
     modules: Vec<ows_api::workspace::module_list::Module>,
     preferences: ows_api::localization::PreferencesGetOutput,
+    /// Whether the apps that are only for some are for this person.
+    offers: HashMap<&'static str, Offer>,
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -74,11 +77,20 @@ impl Begin {
         }
         let call = |id: &str| api.call_value(id, &serde_json::json!({}));
         let here: Session = read(kept("session", api.get("/workspace-api/session"))?)?;
+        // A refusal says no more than that the app is not for the person.
+        let offers = asking()
+            .into_iter()
+            .map(|one| {
+                let answer = kept(one.capability, call(one.capability));
+                (one.app, answer.map(one.read).unwrap_or_default())
+            })
+            .collect();
         Ok(Self {
             me: here.principal,
             portraits: here.default_avatar_style.as_deref() != Some("initials"),
             modules: read(kept("modules", call(ModuleList::ID))?)?,
             preferences: read(kept("preferences", call(PreferencesGet::ID))?)?,
+            offers,
         })
     }
 
@@ -183,6 +195,7 @@ impl Shell {
                 .filter(|entry| {
                     (entry.module.is_empty() || workspace.has(entry.module))
                         && (administers || !entry.admins)
+                        && begin.offers.get(entry.id).is_none_or(|offer| offer.there)
                 })
                 .collect(),
         );
@@ -214,7 +227,9 @@ impl Shell {
             notices_open: false,
             _subscriptions,
         };
-        match this.entries.iter().position(|entry| entry.pinned) {
+        let starts = |entry: &Entry| begin.offers.get(entry.id).is_some_and(|offer| offer.first);
+        let first = this.entries.iter().position(starts);
+        match first.or_else(|| this.entries.iter().position(|entry| entry.pinned)) {
             Some(first) => this.open(At::App(first), None, window, cx),
             None => this.open(At::All, None, window, cx),
         }
