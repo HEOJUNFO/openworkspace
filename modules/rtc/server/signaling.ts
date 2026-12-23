@@ -8,7 +8,7 @@ import type { Duplex } from "node:stream";
 import { Ajv, type ValidateFunction } from "ajv";
 import {
   SIGNALING_LIMITS, SIGNALING_ROUTE, signalingEnvelopeSchema, signalingMethods, signalingPayloadSchemas, signalingProtocols, signalingVersionOf,
-  type SignalingChange, type SignalingError, type SignalingMethod, type SignalingPayloads, type SignalingRequest, type SignalingServerMessage,
+  type CallCodecs, type SignalingChange, type SignalingError, type SignalingMethod, type SignalingPayloads, type SignalingRequest, type SignalingServerMessage,
 } from "@open-workspace/core/call-signaling";
 import { isWorkspaceError } from "@open-workspace/core/errors";
 import { randomUUID } from "node:crypto";
@@ -52,6 +52,8 @@ interface Session extends MediaSession {
   revision: number;
   /** The producers this client was told of, so that a later change of one is told as a change. */
   known: Set<string>;
+  /** The call's codecs this client was last told, or nothing where it is to ask for the call's state anew. */
+  codecs?: CallCodecs;
   /** The revision of each agent's state this client was told, by its appointment: a newer one is told as a live message. */
   agents: Map<string, number>;
   /** Serialized listening state last told to this client: a change is sent as a live message (AGH-111). */
@@ -102,6 +104,9 @@ export function serveSignaling(server: ServerContext, options: SignalingOptions)
     return { code: "internal", message: "The server could not do this." };
   };
 
+  function noteCodecs(session: Session, changes: SignalingChange[]) {
+    for (const change of changes) if (change.type === "codecs.changed") session.codecs = change.codecs;
+  }
   /** Looks at a call once and tells each of its sessions what it has not been told. */
   async function look(watch: Watch) {
     // A session joining during the read can be newer than the returned endpoint list.
@@ -139,10 +144,12 @@ export function serveSignaling(server: ServerContext, options: SignalingOptions)
         session.mediaEpoch = state.mediaEpoch;
         session.mediaVersion = state.mediaVersion;
         session.known.clear();
+        session.codecs = undefined;
         changes.push({ type: "media.epoch", mediaEpoch: state.mediaEpoch, reason: "placed_again" });
       } else if (state.mediaVersion > session.mediaVersion) {
         if (!changed) continue;
-        changes.push(...changed(session.endpoint, session.mediaVersion, session.known));
+        changes.push(...changed(session.endpoint, session.mediaVersion, session.known, session.codecs));
+        noteCodecs(session, changes);
         session.mediaVersion = state.mediaVersion;
       }
       if (state.revision !== session.revision) { session.revision = state.revision; changes.push({ type: "call.changed" }); }
@@ -385,7 +392,7 @@ export function serveSignaling(server: ServerContext, options: SignalingOptions)
         const member = await permissions.check(context, message.callId, "call.join");
         const opened: MediaSession = { context, workspace: context.workspace, call: message.callId, endpoint: message.endpointId, participant: claims.participant, connectionEpoch: claims.connectionEpoch ?? 0 };
         const snapshot = await media.open(opened, member, resume === true);
-        session = { ...opened, websocket: websocket!, mediaEpoch: snapshot.mediaEpoch, mediaVersion: snapshot.mediaVersion, revision: snapshot.call.revision, known: new Set(snapshot.producers.map((producer) => producer.id)), agents: new Map(), listening: JSON.stringify(snapshot.call.listening ?? []) };
+        session = { ...opened, websocket: websocket!, mediaEpoch: snapshot.mediaEpoch, mediaVersion: snapshot.mediaVersion, revision: snapshot.call.revision, known: new Set(snapshot.producers.map((producer) => producer.id)), codecs: snapshot.codecs, agents: new Map(), listening: JSON.stringify(snapshot.call.listening ?? []) };
         clearTimeout(unopened);
         if (websocket!.open) enter(session);
         else await options.dropped?.(session); // The transport closed while the grant and media snapshot were being checked.
@@ -405,11 +412,12 @@ export function serveSignaling(server: ServerContext, options: SignalingOptions)
           if (since !== undefined && state.mediaEpoch === epoch && since <= state.mediaVersion) {
             const changed = await media.changesAfter(session.workspace, session.call, since, state);
             const changes = changed(session.endpoint, since, session.known);
+            noteCodecs(session, changes);
             session.mediaVersion = Math.max(session.mediaVersion, state.mediaVersion);
             return { changes, mediaEpoch: state.mediaEpoch, mediaVersion: state.mediaVersion };
           }
           const snapshot = await media.snapshot(session, await permissions.check(session.context, session.call, "call.join"));
-          Object.assign(session, { mediaEpoch: snapshot.mediaEpoch, mediaVersion: snapshot.mediaVersion, revision: snapshot.call.revision, known: new Set(snapshot.producers.map((producer) => producer.id)) });
+          Object.assign(session, { mediaEpoch: snapshot.mediaEpoch, mediaVersion: snapshot.mediaVersion, revision: snapshot.call.revision, known: new Set(snapshot.producers.map((producer) => producer.id)), codecs: snapshot.codecs });
           return { snapshot, mediaEpoch: snapshot.mediaEpoch, mediaVersion: snapshot.mediaVersion };
         }
         case "session.leave": await media.leave(session); return { left: true };

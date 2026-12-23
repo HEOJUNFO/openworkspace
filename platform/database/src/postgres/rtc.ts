@@ -9,7 +9,7 @@ import {
 import {
   callColumns, callRow, callUpdate, callValues, endpointColumns, endpointRow, endpointUpdate, endpointValues, invitationColumns, invitationRow, invitationUpdate,
   invitationValues, participantColumns, participantRow, participantUpdate, participantValues, stageParticipantsSql,
-  bindingColumns, bindingRow, bindingUpdate, bindingValues, reconnectingRoomsSql, mediaObjectColumns, mediaObjectRow, mediaObjectUpdate, mediaObjectValues,
+  bindingColumns, bindingRow, bindingUpdate, bindingValues, reconnectingRoomsSql, mediaObjectColumns, mediaObjectRow, mediaObjectUpdate, mediaObjectValues, receiverRow, receiversSql,
   type BindingRow, type CallRow, type EndpointRow, type InvitationRow, type MediaObjectRow, type ParticipantRow,
   callAgentColumns, callAgentRow, callAgentUpdate, callAgentValues, voiceSessionColumns, voiceSessionRow, voiceSessionUpdate, voiceSessionValues,
   type CallAgentRow, type VoiceSessionRow,
@@ -84,6 +84,7 @@ export function postgresRtc(database: PostgresDatabase): RtcRepository {
     },
     mediaObjectsSince: async (on, workspace, id, version) => (await on.query<MediaObjectRow>(
       "SELECT * FROM rtc_media_objects WHERE workspace_id = $1 AND call_id = $2 AND version > $3 ORDER BY version, created_at, id", [workspace, id, version])).rows.map(mediaObjectRow),
+    receivers: async (on, workspace, id, mediaEpoch) => (await on.query<{ capabilities: string }>(receiversSql(index => `$${index}`), [workspace, id, mediaEpoch])).rows.map(receiverRow),
     mediaObjectByOperation: async (on, workspace, id, endpointId, operationId) => one((await on.query<MediaObjectRow>(
       "SELECT * FROM rtc_media_objects WHERE workspace_id = $1 AND call_id = $2 AND endpoint_id = $3 AND operation_id = $4", [workspace, id, endpointId, operationId])).rows, mediaObjectRow),
     mediaObjectByHandle: async (on, workspace, id, handle) => one((await on.query<MediaObjectRow>(

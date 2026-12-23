@@ -412,6 +412,11 @@ export interface MediaObjectRow {
   direction: string | null; source: string | null; transport_id: string | null; producer_id: string | null; handle: string | null; state: string; connected: number;
   operation_id: string; capabilities: string | null; close_reason: string | null; version: number | string; created_at: number | string; closed_at: number | string | null;
 }
+/** Each different answer once, so that a large room does not hand thousands of equal ones to the API. */
+export const receiversSql = (mark: (index: number) => string) => `SELECT DISTINCT capabilities FROM rtc_media_objects
+  WHERE workspace_id = ${mark(1)} AND call_id = ${mark(2)} AND media_epoch = ${mark(3)} AND state <> 'closed'
+    AND kind = 'transport' AND direction = 'recv' AND state IN ('active', 'paused') AND capabilities IS NOT NULL`;
+export const receiverRow = (row: { capabilities: string }) => JSON.parse(row.capabilities) as NonNullable<MediaObjectRecord["capabilities"]>;
 export const mediaObjectColumns = "workspace_id, id, call_id, endpoint_id, participant_id, media_epoch, connection_epoch, kind, direction, source, transport_id, producer_id, handle, state, connected, operation_id, capabilities, close_reason, version, created_at, closed_at";
 export const mediaObjectUpdate = "handle = excluded.handle, state = excluded.state, connected = excluded.connected, capabilities = excluded.capabilities, close_reason = excluded.close_reason, version = excluded.version, closed_at = excluded.closed_at";
 export const mediaObjectValues = (entry: MediaObjectRecord) => [

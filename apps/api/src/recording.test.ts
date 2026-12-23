@@ -16,7 +16,7 @@ import { MODELS, type ModelService, type TranscribeInput } from "@open-workspace
 import { BLOB_STORAGE, type BlobStorage } from "@open-workspace/server-core/storage";
 import { RetryLater, TASKS, type Tasks } from "@open-workspace/server-core/tasks";
 import { PLATFORM_API, type ServerModule } from "@open-workspace/server-core/module";
-import { device, mediaStandIn, opus, signalingClient, track, vp8 } from "./rtc-media.testing.ts";
+import { device, h264, mediaStandIn, opus, signalingClient, track, vp8 } from "./rtc-media.testing.ts";
 import { accountsServer, kindGrant, type Headers } from "./testing.ts";
 import { installed } from "./server.ts";
 import { configureMinutes } from "./minutes.testing.ts";
@@ -110,12 +110,12 @@ async function recording(t: TestContext, engine: "sqlite" | "postgres", variable
     return calls.start(context(members[0]), { mode: "meeting", origin: { type: "recfixture.room", id: room }, operationId: randomUUID() });
   }
   /** Joins, opens the signaling session and its transports, as a device does. */
-  async function enter(headers: Headers, call: string, admitted?: JoinAnswer) {
+  async function enter(headers: Headers, call: string, admitted?: JoinAnswer, capabilities = device(opus, vp8)) {
     const joined = admitted ?? (await app.capability("rtc.call.join", { call }, headers)).body;
     assert.equal(joined.media?.state, "ready", JSON.stringify(joined));
     const client = await signalingClient(t, port, headers, { callId: call, endpointId: joined.endpoint, mediaEpoch: joined.call.mediaEpoch });
     await client.ok("session.open", { grant: joined.grant });
-    const transports = await client.transports(device(opus, vp8));
+    const transports = await client.transports(capabilities);
     const publish = async (source: "microphone" | "camera") =>
       (await client.ok("producer.create", { transport: transports.send, source, rtpParameters: track(source === "microphone" ? opus : vp8) })).producer;
     return { client, transports, publish, endpoint: joined.endpoint as string };
@@ -233,14 +233,16 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": Meet vide
   const { join } = await ok("meet.session.join", { code: meeting.code });
   const call = join.call.id;
   assert.equal((await status(call, who.ada)).recording, undefined, "a legacy request alone cannot start recording");
-  const device = await enter(who.ada, call, join);
-  await device.publish("microphone");
-  await device.publish("camera");
+  const ada = await enter(who.ada, call, join, device(opus, vp8, h264));
+  await ada.publish("microphone");
+  await ada.publish("camera");
   for (const mix of [true, false]) {
     await recorder.fault(mix ? "composition" : undefined);
     const id = (await ok("recording.recording.start", { call, mode: "tracks" })).recording.id;
     const read = () => repository.get("default", id);
     await eventually(read, r => r?.tracks.filter(track => track.state === "receiving").length === 2, "both sources are receiving");
+    // A recorder takes what it is given and is no device of the call: it has no say in the codecs people send in.
+    assert.deepEqual((await ada.client.ok("session.sync", {})).snapshot?.codecs, { audio: ["audio/opus"], video: ["video/VP8", "video/H264"] });
     await ok("recording.recording.stop", { call });
     const saved = await eventually(read, r => r?.state === "ready" && r.objects.length === (mix ? 1 : 2), "only required objects remain");
     assert.equal(saved!.transcription, "not_configured");

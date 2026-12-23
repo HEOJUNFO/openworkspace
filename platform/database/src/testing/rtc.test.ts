@@ -199,6 +199,23 @@ for (const backend of ["sqlite", "postgres"] as const) {
     assert.deepEqual(await store.mediaObjectsSince("default", "call", 4), []);
     assert.deepEqual((await store.openMediaObjects("default", "call")).map(object => [object.id, object.state]), [["t1", "active"], ["c1", "closing"]]);
     assert.deepEqual(await store.mediaObject("default", "p1"), closed);
+    // What the devices with an open receiving transport of the epoch can receive, equal ones once.
+    const browser = { codecs: [{ mimeType: "video/VP8" }, { mimeType: "video/H264" }] };
+    const receiver = (id: string, fields: Partial<MediaObjectRecord> = {}) => store.putMediaObject({ ...confirmed, id, endpoint: id, operationId: id, handle: "handle-" + id, capabilities: browser, ...fields });
+    assert.deepEqual(await store.receivers("default", "call", 1), [transport.capabilities]);
+    await receiver("r1");
+    await receiver("r2");
+    await receiver("r3", { state: "closing", capabilities: { codecs: [{ mimeType: "audio/opus" }] } });
+    await receiver("r4", { state: "pending", capabilities: { codecs: [{ mimeType: "video/AV1" }] } });
+    await receiver("r5", { mediaEpoch: 2, capabilities: { codecs: [{ mimeType: "video/VP9" }] } });
+    await receiver("r6", { direction: "send", capabilities: undefined });
+    assert.deepEqual((await store.receivers("default", "call", 1)).map(entry => entry.codecs?.length).sort(), [1, 2]);
+    assert.deepEqual(await store.receivers("default", "call", 2), [{ codecs: [{ mimeType: "video/VP9" }] }]);
+    assert.deepEqual(await store.receivers("another", "call", 1), []);
+    assert.deepEqual(await store.receivers("default", "other", 1), []);
+    for (const id of ["r1", "r2", "r3", "r4", "r5", "r6"]) await store.putMediaObject({ ...(await store.mediaObject("default", id))!, state: "closed" });
+    assert.deepEqual(await store.receivers("default", "call", 1), [transport.capabilities]);
+
     // What a transaction wrote and did not commit is not there.
     await assert.rejects(store.atomically(async tx => {
       await tx.putBinding({ ...ready, mediaEpoch: 2, version: 9 });

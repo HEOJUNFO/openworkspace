@@ -9,7 +9,7 @@ import {
 import {
   callColumns, callRow, callUpdate, callValues, endpointColumns, endpointRow, endpointUpdate, endpointValues, invitationColumns, invitationRow, invitationUpdate,
   invitationValues, participantColumns, participantRow, participantUpdate, participantValues, stageParticipantsSql,
-  bindingColumns, bindingRow, bindingUpdate, bindingValues, reconnectingRoomsSql, mediaObjectColumns, mediaObjectRow, mediaObjectUpdate, mediaObjectValues,
+  bindingColumns, bindingRow, bindingUpdate, bindingValues, reconnectingRoomsSql, mediaObjectColumns, mediaObjectRow, mediaObjectUpdate, mediaObjectValues, receiverRow, receiversSql,
   callAgentColumns, callAgentRow, callAgentUpdate, callAgentValues, voiceSessionColumns, voiceSessionRow, voiceSessionUpdate, voiceSessionValues,
   type BindingRow, type CallAgentRow, type CallRow, type EndpointRow, type InvitationRow, type MediaObjectRow, type ParticipantRow, type VoiceSessionRow,
 } from "../schema/rtc.ts";
@@ -50,6 +50,7 @@ export function sqliteRtc(database: SqliteDatabase): RtcRepository {
   const endpointMedia = sql("SELECT * FROM rtc_media_objects WHERE workspace_id = ? AND call_id = ? AND endpoint_id = ? AND state <> 'closed' ORDER BY created_at, id");
   const sessionMedia = sql("SELECT * FROM rtc_media_objects WHERE workspace_id = ? AND call_id = ? AND (endpoint_id = ? OR kind = 'producer') AND state <> 'closed' ORDER BY created_at, id");
   const mediaObjectsSince = sql("SELECT * FROM rtc_media_objects WHERE workspace_id = ? AND call_id = ? AND version > ? ORDER BY version, created_at, id");
+  const receivers = sql(receiversSql(() => "?"));
   const mediaObjectByOperation = sql("SELECT * FROM rtc_media_objects WHERE workspace_id = ? AND call_id = ? AND endpoint_id = ? AND operation_id = ?");
   const mediaObjectByHandle = sql("SELECT * FROM rtc_media_objects WHERE workspace_id = ? AND call_id = ? AND handle = ?");
   const putMediaObject = sql(`INSERT INTO rtc_media_objects (${mediaObjectColumns}) VALUES (${marks(21)}) ON CONFLICT (workspace_id, id) DO UPDATE SET ${mediaObjectUpdate}`);
@@ -109,6 +110,7 @@ export function sqliteRtc(database: SqliteDatabase): RtcRepository {
       return (rows as MediaObjectRow[]).map(mediaObjectRow);
     },
     mediaObjectsSince: (workspace, id, version) => (mediaObjectsSince.all(workspace, id, version) as MediaObjectRow[]).map(mediaObjectRow),
+    receivers: (workspace, id, mediaEpoch) => (receivers.all(workspace, id, mediaEpoch) as { capabilities: string }[]).map(receiverRow),
     mediaObjectByOperation: (workspace, id, endpointId, operationId) => one(mediaObjectByOperation.get(workspace, id, endpointId, operationId), mediaObjectRow),
     mediaObjectByHandle: (workspace, id, handle) => one(mediaObjectByHandle.get(workspace, id, handle), mediaObjectRow),
     putMediaObject: (entry) => void putMediaObject.run(...mediaObjectValues(entry)),

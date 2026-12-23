@@ -11,7 +11,7 @@ import { startTestPostgres } from "@open-workspace/database/testing/postgres";
 import { RTC_REPOSITORY, type RtcRepository } from "@open-workspace/rtc-server/repository";
 import { CALLS, type Calls } from "@open-workspace/server-core/calls";
 import { PLATFORM_API, type ServerModule } from "@open-workspace/server-core/module";
-import { device, dtls, h264, mediaStandIn, opus, signalingClient, track, vp8 } from "./rtc-media.testing.ts";
+import { device, dtls, h264, mediaStandIn, opus, signalingClient, track, vp8, type SignalingClient } from "./rtc-media.testing.ts";
 import { accountsServer, type Headers } from "./testing.ts";
 import { installed } from "./server.ts";
 
@@ -528,6 +528,79 @@ for (const engine of ["sqlite", "postgres"] as const) test(`${engine}: devices w
   assert.equal((await cho.client.change("consumer.closed", (change) => change.consumer === choCamera.id)).producer, camera);
   await cho.client.refused("consumer.resume", { consumer: choCamera.id }, "not_found");
   assert.equal(media.refused(), 0);
+});
+
+for (const engine of ["sqlite", "postgres"] as const) test(`${engine}: a call's codecs are what every device in it can receive now, through leaving, a lost connection and a new epoch (RTC-031)`, async (t) => {
+  const { app, media, who, start, enter } = await calling(t, engine, { WORKSPACE_RTC_RECONNECT_GRACE_SECONDS: "4" });
+  const call = await start(["ada", "bob", "cho", "dee"]);
+  const every = { audio: ["audio/opus"], video: ["video/VP8", "video/H264"] }, common = { audio: ["audio/opus"], video: ["video/VP8"] };
+  const told = (client: SignalingClient) => client.changes().filter((change) => change.type === "codecs.changed").map((change) => change.codecs);
+  const toldAgain = (client: SignalingClient, times: number) => client.until(() => told(client).length >= times ? told(client) : undefined, `The codecs for the ${times}. time`);
+  const leave = async (headers: Headers, endpoint: string) => assert.equal((await app.capability("rtc.call.leave", { call: call.id, endpoint }, headers)).status, 200);
+  /** What everyone was told before this moment has arrived: a microphone of this device was heard of. */
+  const settled = async (of: Awaited<ReturnType<typeof enter>>, send: string, ...others: Awaited<ReturnType<typeof enter>>[]) => {
+    const { producer } = await of.client.ok("producer.create", { transport: send, source: "microphone", rtpParameters: track(opus) });
+    for (const other of others) await other.client.change("producer.added", (change) => change.producer.id === producer);
+    await of.client.ok("producer.close", { producer });
+  };
+
+  // A call nobody receives in yet, and one where everyone receives everything, carries the whole matrix, and nobody hears of it.
+  const ada = await enter(who.ada, call.id), bob = await enter(who.bob, call.id);
+  assert.deepEqual([ada.snapshot.codecs, bob.snapshot.codecs], [every, every]);
+  await ada.client.transports(device(opus, vp8, h264));
+  // A device that receives no video at all, a phone that listens, has no say about video.
+  const dee = await enter(who.dee, call.id);
+  const deeTransports = await dee.client.transports(device(opus));
+  await settled(dee, deeTransports.send, ada, bob);
+  assert.deepEqual([told(ada.client), told(bob.client), told(dee.client)], [[], [], []]);
+
+  // One that lacks H.264 begins to receive: everyone is told, itself included, once.
+  const bobTransports = await bob.client.transports(device(opus, vp8));
+  for (const one of [ada, bob, dee]) assert.deepEqual(await toldAgain(one.client, 1), [common]);
+  // Another like it reads it from its snapshot and changes nothing.
+  const cho = await enter(who.cho, call.id);
+  assert.deepEqual(cho.snapshot.codecs, common);
+  const choTransports = await cho.client.transports(device(opus, vp8));
+  await settled(cho, choTransports.send, ada, bob, dee);
+  assert.deepEqual([told(ada.client).length, told(cho.client).length], [1, 0]);
+
+  // One of the two leaves: the other still counts.
+  await leave(who.cho, cho.endpoint);
+  await settled(dee, deeTransports.send, ada, bob);
+  assert.deepEqual([told(ada.client), (await ada.client.ok("session.sync", {})).snapshot?.codecs], [[common], common]);
+  // Its connection is lost and comes back within the grace: it counted all the while.
+  bob.client.socket.close();
+  await bob.client.closed;
+  await settled(dee, deeTransports.send, ada);
+  const back = await enter(who.bob, call.id, { endpoint: bob.endpoint, resume: true });
+  assert.deepEqual([back.snapshot.codecs, back.snapshot.own.transports.map((entry) => entry.id).sort()], [common, Object.values(bobTransports).sort()]);
+  await settled(dee, deeTransports.send, ada, back);
+  assert.deepEqual([told(ada.client), told(back.client)], [[common], []]);
+  // A client that asks what it missed is told the codecs with the rest.
+  assert.deepEqual((await back.client.ok("session.sync", { since: 0 })).changes?.filter((change) => change.type === "codecs.changed"), [{ type: "codecs.changed", codecs: common }]);
+
+  // Lost again, and not back in time: with its media goes its say.
+  back.client.socket.close();
+  assert.deepEqual(await toldAgain(ada.client, 2), [common, every]);
+  assert.deepEqual((await ada.client.ok("session.sync", {})).snapshot?.codecs, every);
+
+  // Two devices with no video codec in common: the one every browser has is left, never none.
+  const olderBob = await enter(who.bob, call.id), newerCho = await enter(who.cho, call.id);
+  await olderBob.client.transports(device(opus, h264));
+  assert.deepEqual((await toldAgain(ada.client, 3))[2], { audio: ["audio/opus"], video: ["video/H264"] });
+  await newerCho.client.transports(device(opus, vp8));
+  assert.deepEqual((await toldAgain(ada.client, 4))[3], common);
+  await leave(who.bob, olderBob.endpoint);
+
+  // The media is placed anew: nobody receives in the new epoch yet, and each device counts as it sets itself up again.
+  media.lose(call.id);
+  for (const one of [ada, newerCho]) one.client.at.mediaEpoch = (await one.client.change("media.epoch")).mediaEpoch;
+  assert.deepEqual((await ada.client.ok("session.sync", {})).snapshot?.codecs, every);
+  const before = told(ada.client).length;
+  await newerCho.client.transports(device(opus, vp8));
+  assert.deepEqual((await toldAgain(ada.client, before + 1)).slice(before), [common]);
+  await leave(who.cho, newerCho.endpoint);
+  assert.deepEqual((await toldAgain(ada.client, before + 2)).slice(before), [common, every]);
 });
 
 for (const engine of ["sqlite", "postgres"] as const) test(`${engine}: what a host stopped stays off until its owner turns it on where the rules allow, and nobody turns it on for them (RAT-07, RTC-012, RTC-025)`, async (t) => {

@@ -276,6 +276,11 @@ export interface RtcRepository extends RtcHearingRepository {
   openMediaObjects(workspace: string, call: string, scope?: { endpoint: string; includeProducers?: boolean }): Promise<MediaObjectRecord[]>;
   /** A call's media objects changed after a media version, in the order they changed, closed ones too. */
   mediaObjectsSince(workspace: string, call: string, version: number): Promise<MediaObjectRecord[]>;
+  /**
+   * What the devices with an open receiving transport of this media epoch can receive. Equal ones are answered once:
+   * a large room has a handful of browsers, and thousands of transports.
+   */
+  receivers(workspace: string, call: string, mediaEpoch: number): Promise<MediaRtpCapabilities[]>;
   /** The object an endpoint's operation made, for answering the same operation again. */
   mediaObjectByOperation(workspace: string, call: string, endpoint: string, operationId: string): Promise<MediaObjectRecord | undefined>;
   /** The object the media service knows by this handle, for what the service reports on its own. */

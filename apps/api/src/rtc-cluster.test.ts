@@ -5,7 +5,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import type { JoinAnswer } from "@open-workspace/core/call";
 import { clusterMediaNodes } from "@open-workspace/rtc-server/media-cluster";
 import { mediaClusterServer } from "./rtc-cluster.testing.ts";
-import { device, mediaStandIn, opus, signalingClient, track } from "./rtc-media.testing.ts";
+import { device, mediaStandIn, opus, signalingClient, track, vp8 } from "./rtc-media.testing.ts";
 
 test("RTC-051: OWS places rooms on separate media agents, retains a draining owner and replaces a lost room", async t => {
   const secret = randomBytes(32).toString("hex");
@@ -101,14 +101,22 @@ test("two OWS APIs share admission, enforce the last seat and issue media grants
   await client.ok("transport.create", { direction: "send" });
   assert.equal(media.objects(joined.call.id, "transport").length, 1);
   const people = await Promise.all(["one", "two"].map(id => app.person(id, "member")));
+  let admitted: { join: JoinAnswer; headers: Record<string, string> } | undefined;
   const outcomes = await Promise.all(addresses.map(async (address, index) => {
     const response = await fetch(address + "/workspace-api/capabilities/meet.session.join", {
       method: "POST", headers: { ...people[index], "content-type": "application/json" }, body: JSON.stringify({ code }),
     });
-    await response.body?.cancel();
+    if (response.ok) admitted = { join: (await response.json() as { join: JoinAnswer }).join, headers: people[index] };
+    else await response.body?.cancel();
     return response.status;
   }));
   assert.deepEqual(outcomes.sort(), [200, 409]);
+  // A device without H.264 receives over one API, and whoever is connected to the other is told what the call can carry now (RTC-031).
+  const { join, headers } = admitted!;
+  const other = await signalingClient(t, Number(new URL(addresses[0]).port), headers, { callId: join.call.id, endpointId: join.endpoint!, mediaEpoch: join.call.mediaEpoch });
+  await other.ok("session.open", { grant: join.grant! });
+  await other.ok("transport.create", { direction: "recv", rtpCapabilities: device(opus, vp8) });
+  assert.deepEqual((await client.change("codecs.changed")).codecs, { audio: ["audio/opus"], video: ["video/VP8"] });
 });
 
 test("RTC-051: a paired room survives a restart during placement and releases mirrors and the surviving router", async t => {

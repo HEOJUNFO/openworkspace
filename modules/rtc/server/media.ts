@@ -5,8 +5,8 @@ import {
   type CallAction, type JoinAnswer, type ListeningState, type MediaObjectBinding, type ProducerView, type TrackSource,
 } from "@open-workspace/core/call";
 import {
-  CALL_CODECS, SIGNALING_ROUTE, supportedCodecs,
-  type ConsumerDescription, type OwnMedia, type SignalingChange, type SignalingError, type SignalingRefusal, type SignalingSnapshot, type TransportDescription,
+  CALL_CODECS, SIGNALING_ROUTE, sharedCodecs, supportedCodecs,
+  type CallCodecs, type ConsumerDescription, type OwnMedia, type SignalingChange, type SignalingError, type SignalingRefusal, type SignalingSnapshot, type TransportDescription,
 } from "@open-workspace/core/call-signaling";
 import { CALL_AGENT_BOUNDS, type AgentBlock, type AgentState } from "@open-workspace/core/call-agent";
 import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/context";
@@ -102,9 +102,28 @@ const AGENT_REQUEST_MS = 1000;
 /** How long an intent may wait for its confirmation before `reconcile` takes it for abandoned, in milliseconds. */
 const PENDING_MS = 30_000;
 
-/** Read the room's changes once per signaling pass; only the receiving endpoint sees its own closed handles. */
-export async function roomMediaChanges(repository: Pick<RtcRepository, "mediaObjectsSince">, workspace: string, call: string, oldest: number, state: Pick<CallMediaState, "mediaEpoch" | "mediaVersion">) {
+const same = (one: CallCodecs | undefined, other: CallCodecs) => JSON.stringify(one) === JSON.stringify(other);
+/**
+ * What every receiving device of a call can receive now (RTC-031), from the receiving transports open in its media
+ * epoch and nothing else: a device counts from the moment it can receive until its transport is closed, and so
+ * through the grace of a lost connection. A recorder, a transcription and an agent's voice have no such transport.
+ */
+const codecsOf = async (store: Pick<RtcRepository, "receivers">, workspace: string, call: string, mediaEpoch: number) =>
+  sharedCodecs(await store.receivers(workspace, call, mediaEpoch));
+/** Whether a device lacks a codec of a call. Only such a one, as it comes or goes, can change what all of them receive. */
+function lacks(capabilities: MediaRtpCapabilities | undefined) {
+  const { audio, video } = supportedCodecs(capabilities);
+  return audio.length < CALL_CODECS.audio.length || video.length < CALL_CODECS.video.length;
+}
+
+/**
+ * Read the room's changes once per signaling pass; only the receiving endpoint sees its own closed handles. `told` is
+ * what a session was last told of the call's codecs: they are said where they differ, and always where it is not known.
+ */
+export async function roomMediaChanges(repository: Pick<RtcRepository, "mediaObjectsSince" | "receivers">, workspace: string, call: string, oldest: number, state: Pick<CallMediaState, "mediaEpoch" | "mediaVersion">) {
   const rows = await repository.mediaObjectsSince(workspace, call, oldest);
+  const limited = rows.findLast((row) => row.kind === "transport" && row.direction === "recv" && row.mediaEpoch === state.mediaEpoch && lacks(row.capabilities));
+  const codecs = limited && await codecsOf(repository, workspace, call, state.mediaEpoch);
   // Keep the read order even when a producer and its dependent objects closed in the same revision.
   const shared: number[] = [];
   const privateChanges = new Map<string, number[]>();
@@ -117,7 +136,7 @@ export async function roomMediaChanges(repository: Pick<RtcRepository, "mediaObj
       else privateChanges.set(row.endpoint, [index]);
     }
   }
-  return (endpoint: string, since: number, known: Set<string>): SignalingChange[] => {
+  return (endpoint: string, since: number, known: Set<string>, told?: CallCodecs): SignalingChange[] => {
     const changes: SignalingChange[] = [];
     const own = privateChanges.get(endpoint);
     const indices = own ? shared.concat(own).sort((a, b) => a - b) : shared;
@@ -136,6 +155,7 @@ export async function roomMediaChanges(repository: Pick<RtcRepository, "mediaObj
         else if (object.kind === "transport") changes.push({ type: "transport.closed", transport: object.id, reason: object.closeReason ?? "closed" });
       }
     }
+    if (codecs && limited.version > since && !same(told, codecs)) changes.push({ type: "codecs.changed", codecs });
     return changes;
   };
 }
@@ -535,7 +555,7 @@ export function createCallMedia({ repository, configuration, cluster, permission
     await flush(workspace, callId);
   }
 
-  /** The three steps of making an object: the intent, the service, the confirmation. */
+  /** The three steps of making an object: the intent, the service, the confirmation. `shown`: whether the others in the call are to look again once it is there. */
   async function make<Answer>(session: MediaSession, epoch: number, operationId: string, kind: MediaObjectRecord["kind"], shown: boolean,
     intent: (store: RtcRepository, standing: Standing) => Promise<Partial<MediaObjectRecord>>,
     ask: (client: MediaServiceClient, object: MediaObjectRecord, standing: Standing) => Promise<{ handle: string; state: "active" | "paused"; answer: Answer }>) {
@@ -662,7 +682,7 @@ export function createCallMedia({ repository, configuration, cluster, permission
         call: callView(call, listening), you: { participant: session.participant, endpoint: session.endpoint, role: member.role, actions: actionsOf(member.role, call.policy).filter(may) },
         producers: objects.filter((object) => object.kind === "producer").map(producerView), own,
         mediaEpoch: call.mediaEpoch, mediaVersion: binding.version, routerRtpCapabilities: binding.capabilities ?? {},
-        codecs: { audio: [...CALL_CODECS.audio], video: [...CALL_CODECS.video] },
+        codecs: await codecsOf(store, session.workspace, session.call, call.mediaEpoch),
       };
     });
   }
@@ -931,7 +951,9 @@ export function createCallMedia({ repository, configuration, cluster, permission
           throw new SignalingFailure("unsupported", "This device has none of the codecs a call carries (Opus, VP8, H.264), so it cannot receive.", "unsupported_codec");
         }
       }
-      const { object, answer } = await make<MediaTransport>(session, epoch, operationId, "transport", false, async (store, { endpoint }) => {
+      // A transport is its owner's own affair, unless its device lacks a codec: then the call's codecs may be fewer now.
+      const narrows = direction === "recv" && lacks(rtpCapabilities);
+      const { object, answer } = await make<MediaTransport>(session, epoch, operationId, "transport", narrows, async (store, { endpoint }) => {
         if (direction === "send" && endpoint.mode !== "publish") throw new SignalingFailure("forbidden", "This device listens. Hand the call over to it to publish from it.");
         const open = await store.openMediaObjects(session.workspace, session.call, { endpoint: session.endpoint });
         if (open.some((other) => other.endpoint === session.endpoint && other.kind === "transport" && other.direction === direction && other.operationId !== operationId && other.state !== "closing")) {
