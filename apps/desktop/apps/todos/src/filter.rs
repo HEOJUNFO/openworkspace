@@ -2,7 +2,7 @@
 
 use gpui::App;
 use jiff::civil::Date;
-use ows_api::todos::Item;
+use ows_api::todos::item_list::Item;
 use ows_ui::{When, Words, Workspace};
 
 /// The views, and their icons.

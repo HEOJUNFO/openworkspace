@@ -18,11 +18,13 @@ use gpui_component::{
 };
 use ows_api::{
     localization::{
-        Changes, PreferencesGet, PreferencesGetInput, PreferencesGetOutput, PreferencesUpdate,
-        PreferencesUpdateInput, UiLocale2,
+        PreferencesGet, PreferencesGetInput, PreferencesGetOutput, PreferencesUpdate,
+        PreferencesUpdateInput,
+        preferences_update::{Changes, UiLocale},
     },
     notifications::{
-        App as Told, PreferenceGet, PreferenceGetInput, PreferenceUpdate, PreferenceUpdateInput,
+        PreferenceGet, PreferenceGetInput, PreferenceUpdate, PreferenceUpdateInput,
+        preference_get::App as Told,
     },
 };
 use ows_ui::{
@@ -129,7 +131,7 @@ impl Settings {
         }
         self.changing = true;
         let changes = Changes {
-            ui_locale: Some(UiLocale2 {
+            ui_locale: Some(UiLocale {
                 value: language.tag().to_owned(),
                 expected_version: self.preferences.preferences.ui_locale.version,
             }),

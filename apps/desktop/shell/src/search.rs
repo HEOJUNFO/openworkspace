@@ -292,7 +292,7 @@ fn people(api: &Api, query: String) -> Vec<Found> {
 }
 
 /// What a conversation is called: its name, or the people in it.
-fn name_of(conversation: &ows_api::chat::Conversation) -> String {
+fn name_of(conversation: &ows_api::chat::conversation_list::Conversation) -> String {
     match &conversation.name {
         Some(name) if !name.is_empty() => name.clone(),
         _ => {

@@ -62,7 +62,7 @@ The token is kept in the system's keychain under the workspace's address and sen
 
 The client calls capabilities, as programs do: `POST /workspace-api/capabilities/<id>`, with the session's cookie. There is no hand-written list of their shapes. `api/used/<module>.txt` names the ones the client calls; `pnpm desktop:api` takes their schemas out of the server's OpenAPI description into `api/schema/`, and `build.rs` writes a type for each. A capability that changes shows itself in the review as a changed file, and in the build where the client reads what is no longer there. `pnpm desktop:api --check` refuses a schema that is out of date.
 
-- An object that several capabilities of a module answer is one type. Alternatives become one type with every field of them. Where a list may hold an id in place of the object, it is `OrId<T>`.
+- A type is named after its capability and the field it is in, `drive::file_search::File`, so that no name depends on what else the client calls. An object that several capabilities of a module answer is one type under each of their names. Alternatives become one type with every field of them. Where a list may hold an id in place of the object, it is `OrId<T>`.
 - In an input, a field left out keeps what is there and `null` takes it away: `Option<Option<T>>` tells the two apart.
 - A refusal carries the server's message in the person's language, and the code and details an app reacts to. "Nobody is signed in" ends the session, whoever asked.
 

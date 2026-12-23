@@ -1,14 +1,15 @@
-//! Writes the Rust types of the capabilities in `schema/`. An object becomes a struct, named by the field it is in; two
-//! equal objects of a module become one. Where a schema offers alternatives, the struct holds the fields of all of
+//! Writes the Rust types of the capabilities in `schema/`. An object becomes a struct, named by the field it is in and
+//! kept with its capability; two equal objects of a module are one struct under both names. Where a schema offers alternatives, the struct holds the fields of all of
 //! them, and `kind` or `type` says which one was meant.
 
 use serde_json::{Map, Value};
 use std::{collections::HashMap, env, fmt::Write, fs, path::Path};
 
-const WORDS: [&str; 24] = [
-    "as", "async", "await", "break", "const", "continue", "crate", "else", "enum", "extern", "fn",
-    "for", "if", "impl", "in", "loop", "match", "mod", "move", "ref", "return", "self", "type",
-    "use",
+const WORDS: [&str; 36] = [
+    "as", "async", "await", "box", "break", "const", "continue", "crate", "do", "dyn", "else",
+    "enum", "extern", "final", "fn", "for", "gen", "if", "impl", "in", "let", "loop", "macro",
+    "match", "mod", "move", "mut", "override", "pub", "ref", "return", "static", "trait", "type",
+    "use", "where",
 ];
 
 fn main() {
@@ -24,44 +25,13 @@ fn main() {
         let module = snake(file.file_stem().unwrap().to_str().unwrap());
         let capabilities: Vec<Value> =
             serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
-        let mut types = Types::default();
-        // Names of the prelude and of the capabilities themselves are no types' names.
-        for name in [
-            "Value", "Option", "String", "Vec", "Box", "Result", "Default", "BTreeMap",
-        ] {
-            types.taken.insert(name.into(), 1);
-        }
+        let mut types = Types::of_module(&module);
         for capability in &capabilities {
-            let id = capability["id"].as_str().unwrap();
-            types.taken.insert(pascal(id.split_once('.').unwrap().1), 1);
-        }
-        let mut listed = String::new();
-        for capability in &capabilities {
-            let id = capability["id"].as_str().unwrap();
-            let name = pascal(id.split_once('.').unwrap().1);
-            types.sending = true;
-            let input = types.named(&capability["input"], &format!("{name}Input"));
-            types.sending = false;
-            let output = &capability["output"];
-            // `chat.conversation.list` answers conversations, and `chat.conversation.create` one of the same type.
-            let noun = pascal(id.split('.').rev().nth(1).unwrap());
-            let thing = fields(output).filter(|thing| thing.required.contains(&"id".into()));
-            let output = if kind(output) == Some("array") {
-                format!("Vec<{}>", types.of(&output["items"], &noun))
-            } else if let Some(thing) = thing {
-                types.object(thing, &noun)
-            } else {
-                types.named(output, &format!("{name}Output"))
-            };
-            writeln!(
-                listed,
-                "/// `{id}`\npub struct {name};\nimpl Capability for {name} {{\n    const ID: &'static str = {id:?};\n    type Input = {input};\n    type Output = {output};\n}}"
-            )
-            .unwrap();
+            types.capability(capability);
         }
         writeln!(
             out,
-            "#[allow(unused_imports)]\npub mod {module} {{\nuse super::{{Capability, Value}};\nuse serde::{{Deserialize, Serialize}};\nuse std::collections::BTreeMap;\n{listed}{}}}",
+            "#[allow(unused_imports)]\npub mod {module} {{\nuse super::{{Capability, Value}};\nuse serde::{{Deserialize, Serialize}};\nuse std::collections::BTreeMap;\n{}}}",
             types.out
         )
         .unwrap();
@@ -69,12 +39,21 @@ fn main() {
     fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("api.rs"), out).unwrap();
 }
 
+/// The types of a module. What a capability takes and answers is named after it, and what is inside of that stands in a
+/// module of the capability's own: `drive.file.search` answers `drive::FileSearchOutput` with
+/// `drive::file_search::File`. So a name depends on its capability alone, and stays when the client uses another one.
 #[derive(Default)]
 struct Types {
+    module: String,
     out: String,
-    /// The struct of a shape, by the shape's text.
+    /// Where the struct of a shape is, by the shape's text. Capabilities that share a shape share its struct.
     known: HashMap<String, String>,
+    /// The capability at hand: its name, its module, what stands in that, the names there and their shapes.
+    name: String,
+    inside: String,
+    own: String,
     taken: HashMap<String, usize>,
+    named: HashMap<String, String>,
     /// Whether it is an input: there a field left out keeps what is, and `null` takes it away.
     sending: bool,
 }
@@ -86,6 +65,61 @@ struct Fields {
 }
 
 impl Types {
+    fn of_module(module: &str) -> Self {
+        Self {
+            module: module.to_owned(),
+            ..Self::default()
+        }
+    }
+
+    fn capability(&mut self, capability: &Value) {
+        let id = capability["id"].as_str().unwrap();
+        let name = pascal(id.split_once('.').unwrap().1);
+        self.name.clone_from(&name);
+        self.inside = field_name(id.split_once('.').unwrap().1);
+        self.own.clear();
+        self.named.clear();
+        // Names the types themselves are written with are no types' names.
+        self.taken = [
+            "BTreeMap",
+            "Deserialize",
+            "Option",
+            "Serialize",
+            "String",
+            "Value",
+            "Vec",
+        ]
+        .map(|name| (name.to_owned(), 1))
+        .into();
+        self.sending = true;
+        let input = self.named(&capability["input"], &format!("{name}Input"));
+        self.sending = false;
+        let output = &capability["output"];
+        // `chat.conversation.list` answers conversations, and `chat.conversation.create` one of the same type.
+        let noun = pascal(id.split('.').rev().nth(1).unwrap());
+        let thing = fields(output).filter(|thing| thing.required.contains(&"id".into()));
+        let output = if kind(output) == Some("array") {
+            format!("Vec<{}>", self.of(&output["items"], &noun))
+        } else if let Some(thing) = thing {
+            self.object(thing, &noun)
+        } else {
+            self.named(output, &format!("{name}Output"))
+        };
+        writeln!(
+            self.out,
+            "/// `{id}`\npub struct {name};\nimpl Capability for {name} {{\n    const ID: &'static str = {id:?};\n    type Input = {input};\n    type Output = {output};\n}}"
+        )
+        .unwrap();
+        if !self.own.is_empty() {
+            writeln!(
+                self.out,
+                "/// What `{id}` takes and answers.\npub mod {} {{\nuse super::{{BTreeMap, Deserialize, Serialize, Value}};\n{}}}",
+                self.inside, self.own
+            )
+            .unwrap();
+        }
+    }
+
     /// The type of a capability's whole input or output. One without fields is still a type of its own.
     fn named(&mut self, schema: &Value, name: &str) -> String {
         match fields(schema) {
@@ -123,7 +157,7 @@ impl Types {
                 && rest.iter().all(|option| kind(option) == Some("string"))
             {
                 let whole = serde_json::json!({ "oneOf": whole });
-                return format!("super::OrId<{}>", self.of(&whole, name));
+                return format!("crate::OrId<{}>", self.of(&whole, name));
             }
             let mut kinds: Vec<_> = options.iter().map(|option| self.of(option, name)).collect();
             kinds.dedup();
@@ -154,20 +188,30 @@ impl Types {
             object.required.join(","),
             self.sending
         );
-        let whole = name.ends_with("Input") || name.ends_with("Output");
-        if !whole && let Some(known) = self.known.get(&shape) {
-            return known.clone();
+        // The input and the output themselves stand beside the capability, under its name.
+        let whole = [
+            format!("{}Input", self.name),
+            format!("{}Output", self.name),
+        ];
+        let whole = whole.iter().any(|whole| whole == name);
+        let place = |name: &str| format!("crate::{}::{}::{name}", self.module, self.inside);
+        if !whole && let Some(name) = self.named.get(&shape) {
+            return place(name);
         }
-        let taken = self.taken.entry(name.to_owned()).or_default();
-        *taken += 1;
-        let name = if *taken == 1 {
-            name.to_owned()
-        } else {
-            format!("{name}{taken}")
-        };
+        let mut name = name.to_owned();
         if !whole {
-            self.known.insert(shape, name.clone());
+            let taken = self.taken.entry(name.clone()).or_default();
+            *taken += 1;
+            if *taken > 1 {
+                write!(name, "{taken}").unwrap();
+            }
+            self.named.insert(shape.clone(), name.clone());
         }
+        let place = if whole {
+            format!("crate::{}::{name}", self.module)
+        } else {
+            place(&name)
+        };
         let mut body = String::new();
         for (field, schema) in &object.fields {
             let rust = field_name(field);
@@ -193,12 +237,22 @@ impl Types {
             }
             writeln!(body, "    pub {rust}: {kind},").unwrap();
         }
+        if !whole && let Some(known) = self.known.get(&shape) {
+            writeln!(self.own, "pub use {known} as {name};").unwrap();
+            return place;
+        }
+        let out = if whole {
+            &mut self.out
+        } else {
+            self.known.insert(shape, place.clone());
+            &mut self.own
+        };
         writeln!(
-            self.out,
+            out,
             "#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]\n#[serde(default)]\npub struct {name} {{\n{body}}}"
         )
         .unwrap();
-        name
+        place
     }
 }
 

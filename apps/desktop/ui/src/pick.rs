@@ -18,7 +18,9 @@ use gpui_component::{
     menu::{DropdownMenu, PopupMenuItem},
 };
 use jiff::civil::Time;
-use ows_api::contacts::{AddressbookSearch, AddressbookSearchInput, Result2 as Found};
+use ows_api::contacts::{
+    AddressbookSearch, AddressbookSearchInput, addressbook_search::Result as Found,
+};
 use std::time::Duration;
 
 /// The list under a field is there only while the field has the focus: whatever dialog is open is its own, and it

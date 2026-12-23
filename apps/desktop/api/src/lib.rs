@@ -1,8 +1,9 @@
 //! The capabilities the client uses, with the types of what they take and answer. `build.rs` writes them from
 //! `schema/`, which `pnpm desktop:api` takes from the server's own description. Nothing here is written by hand.
 //!
-//! `chat.message.list` is `chat::MessageList`, a [`Capability`], and its types are in `chat::message_list`. A field the
-//! server adds is ignored. One that is absent reads as empty, so that an older workspace is still shown.
+//! `chat.message.list` is `chat::MessageList`, a [`Capability`], and what is inside of its answer is in
+//! `chat::message_list`. A field the server adds is ignored. One that is absent reads as empty, so that an older
+//! workspace is still shown.
 
 pub use serde_json::Value;
 

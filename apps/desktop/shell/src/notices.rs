@@ -12,9 +12,9 @@ use gpui_component::{
     scroll::ScrollableElement,
 };
 use ows_api::notifications::{
-    Notification, NotificationCount, NotificationCountInput, NotificationList,
-    NotificationListInput, NotificationRead, NotificationReadInput, NotificationRemove,
-    NotificationRemoveInput,
+    NotificationCount, NotificationCountInput, NotificationList, NotificationListInput,
+    NotificationRead, NotificationReadInput, NotificationRemove, NotificationRemoveInput,
+    notification_list::Notification,
 };
 use ows_ui::{
     Calls, Loaded, Named, News, Paints, When, Words, Workspace, open_link,

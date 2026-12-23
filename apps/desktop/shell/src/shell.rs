@@ -46,7 +46,7 @@ pub fn keys(cx: &mut App) {
 pub struct Begin {
     me: Me,
     portraits: bool,
-    modules: Vec<ows_api::workspace::Module>,
+    modules: Vec<ows_api::workspace::module_list::Module>,
     preferences: ows_api::localization::PreferencesGetOutput,
 }
 
