@@ -113,6 +113,9 @@ export const sessionEvents = {
 /** The browser and the system a User-Agent header names, each only where it is one this knows. */
 export function deviceParts(userAgent: string | undefined): { browser?: string; system?: string } {
   const agent = userAgent?.trim() ?? "";
+  // The desktop client names its system in words of its own (DT1): it is no browser, and nothing else in it is read.
+  const desktop = /^OpenWorkspaceDesktop\/\S+ \((macos|windows|linux)\)$/.exec(agent)?.[1];
+  if (desktop) return { browser: "Open Workspace", system: { macos: "macOS", windows: "Windows", linux: "Linux" }[desktop] };
   const browser = /\bEdg(?:e|A|iOS)?\//.test(agent) ? "Edge" : /\bOPR\//.test(agent) ? "Opera" : /\bFirefox\//.test(agent) ? "Firefox"
     : /\b(?:Chrome|CriOS)\//.test(agent) ? "Chrome" : /\bSafari\//.test(agent) ? "Safari" : undefined;
   const system = /\bAndroid\b/.test(agent) ? "Android" : /\b(?:iPhone|iPad|iPod)\b/.test(agent) ? "iOS" : /\bWindows\b/.test(agent) ? "Windows"

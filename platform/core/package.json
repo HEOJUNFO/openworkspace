@@ -50,6 +50,7 @@
     "./export-import": "./src/export-import.ts",
     "./departments": "./src/departments.ts",
     "./directory-admin": "./src/directory-admin.ts",
+    "./desktop": "./src/desktop.ts",
     "./developer": "./src/developer.ts",
     "./document-management": "./src/document-management.ts",
     "./drive-ai": "./src/drive-ai.ts",
