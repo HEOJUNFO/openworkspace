@@ -98,6 +98,9 @@ chat.section.delete
 chat.section.list
 chat.section.reorder
 chat.section.update
+chat.spacegroup.apply
+chat.spacegroup.list
+chat.spacegroup.preview
 chat.starred.list
 chat.status.get
 chat.survey.answer

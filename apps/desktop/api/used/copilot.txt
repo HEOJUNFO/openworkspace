@@ -26,6 +26,7 @@ copilot.feedback.list
 copilot.feedback.preferences.get
 copilot.feedback.preferences.set
 copilot.feedback.signal
+copilot.feedback.stats
 copilot.feedback.submit
 copilot.gem.create
 copilot.gem.delete

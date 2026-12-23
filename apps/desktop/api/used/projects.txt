@@ -1,9 +1,13 @@
 projects.identity.me
 projects.material.read
 projects.policy.answerForDate
+projects.policy.approveAndLock
+projects.policy.createDraft
 projects.policy.get
+projects.policy.inForce
 projects.policy.markOpened
 projects.policy.mine
+projects.policy.updateDraft
 projects.project.advisor.list
 projects.project.advisor.run
 projects.project.advisor.update
