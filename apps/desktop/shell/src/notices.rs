@@ -20,6 +20,7 @@ use ows_ui::{
     Calls, Loaded, Named, News, Paints, When, Words, Workspace, open_link,
     parts::{avatar, column, empty, failed, icon_button, quiet, row, toast_problem, waiting_rows},
     people::person,
+    workspace::overs,
 };
 
 /// Whether this computer shows the system's notifications. People turn it off in the client's settings.
@@ -279,6 +280,11 @@ impl Notices {
 fn show(notice: &Notification, window: &mut Window, cx: &mut gpui::App) {
     let link = notice.link.clone().unwrap_or_default();
     if window.is_window_active() {
+        // A call that rings is there already, over whichever app is open and with its answer. One that was missed is not
+        // urgent, and is told as everything else.
+        if notice.category == "call" && notice.urgency == "high" && !overs().is_empty() {
+            return;
+        }
         let title = notice.title.clone();
         // Under the bell: at the foot it would cover the button that sends what is being written.
         let toast = Toast::new()
