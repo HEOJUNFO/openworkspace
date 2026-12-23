@@ -1,0 +1,3 @@
+[
+{"id":"workspace.module.list","input":{"type":"object","properties":{}},"output":{"type":"array","items":{"type":"object","required":["id","version","state","requires","provides","events"],"properties":{"id":{"type":"string"},"version":{"type":"string"},"name":{"type":"string"},"translations":{"type":"object","additionalProperties":{"type":"string"}},"state":{"type":"string"},"requires":{"type":"array","items":{"type":"string"}},"provides":{"type":"array","items":{"type":"string"}},"events":{"type":"array","items":{"type":"string"}},"on":{"type":"boolean"},"essential":{"type":"boolean"}}}}}
+]

@@ -50,6 +50,7 @@
     "admin:first": "node --env-file-if-exists=.env.local --experimental-strip-types apps/api/src/first-administrator.ts",
     "account:recover": "node --env-file-if-exists=.env.local --experimental-strip-types apps/api/src/recover-account.ts",
     "modules": "node scripts/modules.mjs",
+    "desktop:api": "node --experimental-strip-types --no-warnings scripts/desktop-api.ts",
     "features": "node scripts/features.mjs",
     "new:module": "node scripts/new-module.mjs",
     "recorder:install": "node scripts/recorder-install.ts",

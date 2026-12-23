@@ -1,0 +1,4 @@
+chat.conversation.list
+chat.message.list
+chat.message.send
+chat.message.search
