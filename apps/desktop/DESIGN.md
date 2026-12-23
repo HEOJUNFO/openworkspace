@@ -101,7 +101,7 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 | Linux | Debian package | Through the package manager | No: Settings leads to the page's download |
 | Linux | Archive | By unpacking; the client registers the scheme and its icon at its start | Yes: the folder is replaced |
 
-A package holds the client, `ows` and the licenses of what both are made of, and no runtime. It should stay near 30 MB. That is a goal, and `scripts/desktop-package.ts` prints the size of each package it makes. Measured on 2026-12-24 for macOS on Apple silicon, with the first run, the shell and To-dos: 11.2 MB, of which the client is 38.3 MB and `ows` 4.0 MB before compression.
+A package holds the client, `ows` and the licenses of what both are made of, and no runtime. It should stay near 30 MB. That is a goal, and `scripts/desktop-package.ts` prints the size of each package it makes. Measured on 2026-12-24 for macOS on Apple silicon, with the first run, the shell and To-dos: 11.5 MB, of which the client is 38.3 MB and `ows` 4.0 MB before compression; 10.2 MB for Windows; for Linux 16.7 MB as a deb and 24.7 MB as an archive.
 
 A release has a description, `desktop.json`, with each package's name, size and SHA-256, and an Ed25519 signature over its bytes. The server gives both out at `GET /workspace-api/desktop/release` and the packages at `/workspace-api/desktop/packages/<name>`: from `WORKSPACE_DESKTOP_PACKAGES`, or as a redirect to the project's release.
 

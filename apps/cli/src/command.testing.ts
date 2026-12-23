@@ -51,8 +51,11 @@ async function there(program: string, argv: string[], terminal: Terminal, env: R
   let out = "", err = "";
   child.stdout.setEncoding("utf8").on("data", (text: string) => { out += text; });
   child.stderr.setEncoding("utf8").on("data", (text: string) => { err += text; });
+  const ended = new Promise<number | null>((resolve) => child.on("close", resolve));
+  // A command that reads nothing may be done before its input is written, which closes the pipe.
+  child.stdin.on("error", () => undefined);
   child.stdin.end(await terminal.stdin?.() ?? "");
-  const code = await new Promise<number | null>((resolve) => child.on("close", resolve));
+  const code = await ended;
   server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
   for (const said of out.split(parted).slice(0, -1)) terminal.out(said);
