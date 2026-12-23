@@ -51,3 +51,15 @@ pub fn random<const N: usize>() -> String {
     getrandom::fill(&mut bytes).expect("the system gives random bytes");
     URL_SAFE_NO_PAD.encode(bytes)
 }
+
+/// A new id for something that is made here, as a random UUID: where the workspace takes the id from whoever makes
+/// something, sending the same again makes it once.
+pub fn new_id() -> String {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).expect("the system gives random bytes");
+    bytes[6] = bytes[6] & 0x0f | 0x40;
+    bytes[8] = bytes[8] & 0x3f | 0x80;
+    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    let (one, two, three) = (&hex[..8], &hex[8..12], &hex[12..16]);
+    format!("{one}-{two}-{three}-{}-{}", &hex[16..20], &hex[20..])
+}

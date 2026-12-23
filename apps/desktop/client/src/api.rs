@@ -205,6 +205,10 @@ impl Api {
     pub fn patch<T: DeserializeOwned>(&self, path: &str, input: &impl Serialize) -> Answer<T> {
         self.plain("PATCH", path, input)
     }
+    /// Puts what a plain route holds in the place of what it held.
+    pub fn put<T: DeserializeOwned>(&self, path: &str, input: &impl Serialize) -> Answer<T> {
+        self.plain("PUT", path, input)
+    }
     pub fn delete<T: DeserializeOwned>(&self, path: &str) -> Answer<T> {
         json(
             path,
