@@ -10,6 +10,7 @@ knowledge.expertise.search
 knowledge.fact.history
 knowledge.fact.record
 knowledge.facts.list
+knowledge.graph.context
 knowledge.notebook.ask
 knowledge.notebook.brief
 knowledge.notebook.create

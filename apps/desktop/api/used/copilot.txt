@@ -42,6 +42,7 @@ copilot.image.generate
 copilot.injection.clear
 copilot.injection.list
 copilot.meetingprep.configure
+copilot.meetingprep.expand
 copilot.meetingprep.format
 copilot.meetingprep.get
 copilot.meetingprep.settings
@@ -50,8 +51,11 @@ copilot.memory.remove
 copilot.memory.save
 copilot.pendingchange.confirm
 copilot.pendingchange.discard
+copilot.pendingchange.get
 copilot.pendingchange.list
 copilot.pendingchange.markopened
+copilot.pendingchange.reference
+copilot.pendingchange.references
 copilot.pendingchange.requestchanges
 copilot.pendingchange.undo
 copilot.place.memory.add
