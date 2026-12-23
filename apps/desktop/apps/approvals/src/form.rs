@@ -29,7 +29,13 @@ use ows_ui::{
     pick::{Chosen, People, Someone},
 };
 use serde_json::json;
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    time::Duration,
+};
+
+/// Longer than a click takes from pressing to letting go.
+const CLICK: Duration = Duration::from_millis(250);
 
 /// Said when an answer changed.
 pub struct Changed;
@@ -269,10 +275,21 @@ impl Form {
             }),
         );
     }
+    /// What is wrong with a field shows a moment after it was left: what lies below moves down then, and the click that
+    /// left the field would miss what it was aimed at.
     fn leave(&mut self, id: &str, cx: &mut Context<Self>) {
-        if self.left.insert(id.to_owned()) {
-            cx.notify();
+        if self.left.contains(id) {
+            return;
         }
+        let id = id.to_owned();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(CLICK).await;
+            let _ = this.update(cx, |this, cx| {
+                this.left.insert(id);
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn set(&mut self, id: &str, value: Value, cx: &mut Context<Self>) {
@@ -280,6 +297,8 @@ impl Form {
             return;
         }
         self.answers.insert(id.to_owned(), value);
+        // What was found out about the former answer says nothing about this one.
+        self.errors.retain(|error| error.field_id != id);
         cx.emit(Changed);
         cx.notify();
     }
@@ -293,7 +312,11 @@ impl Form {
     }
     /// The fields of words on the way of this form that say nothing yet, by id and label.
     pub fn blank_texts(&self) -> Vec<(String, String)> {
-        let way = way::walked(&self.sections, &self.fields, &self.answers);
+        // A form that is all one page has no sections to walk through.
+        let mut way = way::walked(&self.sections, &self.fields, &self.answers);
+        if self.sections.len() < 2 {
+            way = vec![0];
+        }
         let fields = way.iter().flat_map(|at| self.fields_of(*at));
         let blank = fields.filter(|field| {
             matches!(
@@ -581,6 +604,7 @@ impl Render for Form {
                 .any(|error| !fields.iter().any(|field| field.id == error.field_id));
         let back = (self.way.len() > 1).then(|| {
             Button::new("section-before")
+                .outline()
                 .icon(symbol("chevron_left"))
                 .label(cx.text("approvals.form.previousSection"))
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -592,6 +616,7 @@ impl Render for Form {
         let more = way::after(at, &self.sections, &self.fields, &self.answers).is_some();
         let next = more.then(|| {
             Button::new("section-after")
+                .outline()
                 .label(cx.text("approvals.form.nextSection"))
                 .on_click(cx.listener(|this, _, _, cx| this.go_on(cx)))
                 .named("section-after")

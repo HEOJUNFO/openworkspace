@@ -3,21 +3,29 @@
 
 use crate::{
     designer::{Designer, Kind},
-    edit::{is_on, list, text},
-    model::{FileList, ReportingSync},
+    edit::{self, is_on, list, text},
+    model::{FileList, ReportingSync, TemplateGet},
 };
 use gpui::{Context, Div, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
     Disableable,
     button::{Button, ButtonVariants},
 };
-use ows_api::Value;
+use ows_api::{Value, approvals::TemplateGetInput};
+use ows_client::Api;
 use ows_ui::{
-    Calls, Named, Paints, Words,
+    Answer, Calls, Named, Paints, Words,
     drive::ask_files,
     parts::{column, field, part, quiet, row, symbol, toast, toast_problem},
 };
 use serde_json::json;
+
+/// Where a rule stands in the design, what it is called, and what it may say.
+type Rule = (
+    &'static str,
+    &'static str,
+    &'static [(&'static str, &'static str)],
+);
 
 /// What differs between a version and the design, in words. Only the order of steps and fields means something.
 fn changes(before: &Value, now: &Value, cx: &Context<Designer>) -> Vec<String> {
@@ -97,7 +105,7 @@ fn changes(before: &Value, now: &Value, cx: &Context<Designer>) -> Vec<String> {
 impl Designer {
     fn draw_rules(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let paint = cx.paint();
-        const RULES: [(&str, &str, &[(&str, &str)]); 3] = [
+        const RULES: [Rule; 3] = [
             (
                 "approverIsSubmitter",
                 "approvals.special.approverIsSubmitter",
@@ -223,6 +231,7 @@ impl Designer {
             _ => id.clone().into(),
         };
         let choose = Button::new("report-file")
+            .outline()
             .icon(symbol("table"))
             .label(cx.text("approvals.report.choose"))
             .on_click(cx.listener(move |_, _, window, cx| {
@@ -246,12 +255,20 @@ impl Designer {
             Button::new("no-report-file")
                 .ghost()
                 .label(cx.text("approvals.action.remove"))
-                .on_click(cx.listener(|this, _, _, cx| this.put("/reportingBaseFileId", "", cx)))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    // A table is one of its file.
+                    this.change(cx, |design| {
+                        for path in ["/reportingBaseFileId", "/reportingBaseTableId"] {
+                            edit::put(design, path, Some("".into()));
+                        }
+                    });
+                }))
                 .named("no-report-file")
         });
         let table = self.line("/reportingBaseTableId", Kind::Text, "", window, cx);
         let sync = self.id.as_ref().filter(|_| !id.is_empty()).map(|_| {
             Button::new("sync-report")
+                .outline()
                 .icon(symbol("sync"))
                 .label(cx.text("approvals.designer.syncNow"))
                 .disabled(self.busy)
@@ -292,17 +309,30 @@ impl Designer {
         if !table.is_empty() {
             input["tableId"] = table.into();
         }
+        // Syncing writes the table into the template, which makes it a later one. Whoever goes on designing here is
+        // not in the way of anyone by that, unless someone changed the template before.
+        let revision = self.revision;
+        let work = move |api: Api| {
+            let of = TemplateGetInput {
+                id: text(&input, "/templateId").to_owned(),
+            };
+            let now = || Ok(Some(api.call::<TemplateGet>(&of)?.template.updated_at));
+            let known = now()? == revision;
+            let synced = api.call::<ReportingSync>(&input)?;
+            Ok((synced, if known { now()? } else { revision }))
+        };
         self.busy = true;
         cx.notify();
-        cx.call_in::<ReportingSync>(window, input, |this, answer, window, cx| {
+        cx.work_in(window, work, |this, answer: Answer<_>, window, cx| {
             this.busy = false;
             match answer {
-                Ok(synced) => {
-                    this.put("/reportingBaseTableId", synced.table_id, cx);
+                Ok((synced, revision)) => {
+                    let count = synced.synced_count;
+                    this.synced(revision, synced.table_id, cx);
                     toast(
                         cx.text_with(
                             "approvals.templates.syncedNotice",
-                            &[("count", synced.synced_count.into())],
+                            &[("count", count.into())],
                         ),
                         window,
                         cx,

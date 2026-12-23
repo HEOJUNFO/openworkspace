@@ -18,7 +18,7 @@ pub fn after(
         .filter(|field| is_in(field, section, sections))
         .collect();
     within.sort_by(|a, b| a.order.unwrap_or(0.).total_cmp(&b.order.unwrap_or(0.)));
-    let chosen = within.into_iter().filter_map(|field| {
+    let mut chosen = within.into_iter().filter_map(|field| {
         if !matches!(field.r#type.as_str(), "multiple_choice" | "dropdown") {
             return None;
         }
@@ -29,7 +29,7 @@ pub fn after(
             .find(|choice| choice.label == said || choice.id == said);
         choice?.branch.clone()
     });
-    let branch = chosen.last().or_else(|| section.next_action.clone());
+    let branch = chosen.next_back().or_else(|| section.next_action.clone());
     match branch {
         Some(Branch { kind, .. }) if kind == "submit" => None,
         Some(Branch { kind, section_id }) if kind == "goto" => sections

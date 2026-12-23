@@ -93,6 +93,9 @@ impl Inbox {
                 cx,
             )
         });
+        let records = self
+            .records
+            .then(|| quiet(cx.text("approvals.recordsHint"), cx));
         Some(
             column()
                 .flex_none()
@@ -100,7 +103,8 @@ impl Inbox {
                 .px(px(16.))
                 .py(px(8.))
                 .child(quiet(cx.text_with("approvals.batch.counts", &given), cx))
-                .children(average),
+                .children(average)
+                .children(records),
         )
     }
 
@@ -255,6 +259,7 @@ impl Inbox {
                 let item = item.clone();
                 let name = format!("{id} {}", item.title);
                 Button::new(id)
+                    .outline()
                     .small()
                     .disabled(self.busy)
                     .label(cx.text(word))
@@ -387,6 +392,7 @@ impl Inbox {
                 .border_color(cx.paint().outline_variant)
                 .child(
                     Button::new("approve-chosen")
+                        .outline()
                         .label(approve)
                         .loading(self.busy)
                         .disabled(count == 0 || self.busy)

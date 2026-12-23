@@ -251,6 +251,13 @@ impl Designer {
         let value = value.into();
         self.change(cx, |design| edit::put(design, path, Some(value)));
     }
+    /// The results went to a table of the file, which the server wrote into the template.
+    pub fn synced(&mut self, revision: Option<i64>, table: String, cx: &mut Context<Self>) {
+        self.revision = revision;
+        self.original["reportingBaseFileId"] = self.design["reportingBaseFileId"].clone();
+        self.original["reportingBaseTableId"] = table.as_str().into();
+        self.put("/reportingBaseTableId", table, cx);
+    }
     /// What is typed into one field is one step back.
     fn type_in(&mut self, path: &str, value: Option<Value>, cx: &mut Context<Self>) {
         if self.typing.as_deref() != Some(path) {

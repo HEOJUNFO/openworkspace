@@ -22,7 +22,7 @@ use serde_json::json;
 
 const NODES: &str = "/chainSpec/nodes";
 /// Who a step can go to.
-const TARGETS: [&str; 9] = [
+pub const TARGETS: [&str; 9] = [
     "manager",
     "users",
     "department_head",
@@ -122,13 +122,13 @@ impl Designer {
 
     /// The five ways the quick setup offers. Any other route is a custom one.
     fn preset(&self) -> &'static str {
-        let kind = |node: &Value| {
-            Some(text(node, "/target/kind").to_owned())
-                .filter(|_| text(node, "/kind") != "branch")
-                .unwrap_or_default()
-        };
+        fn kind(node: &Value) -> &str {
+            if text(node, "/kind") == "branch" {
+                return "";
+            }
+            text(node, "/target/kind")
+        }
         let kinds: Vec<_> = list(&self.design, NODES).iter().map(kind).collect();
-        let kinds: Vec<_> = kinds.iter().map(String::as_str).collect();
         match kinds.as_slice() {
             ["manager"] => "manager",
             ["department_head"] => "department_head",
