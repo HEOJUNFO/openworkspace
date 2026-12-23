@@ -22,6 +22,7 @@ test("large directories keep namesakes distinct, restrict candidates and search 
     });
     expect(result.errors).toBe(0);
     expect(result.created).toBe(240);
+    await call(page, "organization.group.dynamic.create", { name: "Dynamic leads", expression: 'title == "Lead"' });
     const { departments } = await call<{ departments: { id: string; displayPath: string }[] }>(page, "organization.department.list");
     const root = departments.find(item => item.displayPath === "/Region 0")!;
     expect(departments.length).toBeGreaterThan(100);
@@ -40,12 +41,15 @@ test("large directories keep namesakes distinct, restrict candidates and search 
     await actor.fill("Alex Kim");
     const namesakes = page.getByRole("listbox", { name: "Actor" }).getByRole("option");
     await expect(namesakes).toHaveCount(2);
+    const exportCsv = page.getByRole("button", { name: "Export CSV" });
     await actor.press("Tab");
+    await expect(exportCsv).toBeDisabled();
     await expect(actor).toHaveValue("Alex Kim");
     await expect(namesakes).toHaveCount(0);
     await actor.focus();
     await namesakes.filter({ hasText: address(238) }).click();
     await expect(page.locator(".ad-person-selected")).toContainText(address(238));
+    await expect(exportCsv).toBeEnabled();
 
     await visit(page, "#/admin/p/organization.units/" + root.id);
     const tree = page.getByRole("tree");
@@ -63,8 +67,24 @@ test("large directories keep namesakes distinct, restrict candidates and search 
     await page.getByRole("link", { name: "Assign department admin" }).click();
 
     const recipient = page.getByRole("combobox", { name: "Administrator", exact: true });
-    await recipient.click();
     const options = page.getByRole("listbox", { name: "Administrator" }).getByRole("option");
+    const kind = page.getByRole("dialog").getByRole("combobox", { name: "Type", exact: true });
+    await kind.selectOption("group");
+    await recipient.fill("Project 12");
+    await expect(options).toHaveCount(1);
+    await recipient.fill("Dynamic leads");
+    await expect(options).toHaveCount(0);
+    await recipient.fill("Region 0");
+    await expect(options).toHaveCount(0);
+    await recipient.fill("Project 12");
+    await options.first().click();
+    const next = page.getByRole("button", { name: "Next", exact: true });
+    await next.click();
+    await expect(page.locator(".og-grant-summary")).toContainText("Group · Project 12");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await kind.selectOption("user");
+    await expect(next).toBeDisabled();
+    await recipient.click();
     await expect(options).toHaveCount(20);
     await recipient.fill("Alex Kim");
     await expect(options).toHaveCount(2);
