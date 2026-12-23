@@ -12,8 +12,9 @@ use gpui_component::{
     scroll::ScrollableElement,
 };
 use ows_api::notifications::{
-    NotificationCount, NotificationCountInput, NotificationList, NotificationListInput,
-    NotificationRead, NotificationReadInput, NotificationRemove, NotificationRemoveInput,
+    AttentionPreferencesGet, AttentionPreferencesGetInput, NotificationCount,
+    NotificationCountInput, NotificationList, NotificationListInput, NotificationRead,
+    NotificationReadInput, NotificationRemove, NotificationRemoveInput,
     notification_list::Notification,
 };
 use ows_ui::{
@@ -29,6 +30,8 @@ const PAGE: i64 = 30;
 
 pub struct Notices {
     pub unread: usize,
+    /// Whether an app brings up what asks for attention by itself, so that no note comes up in the window as well.
+    has_cards: bool,
     list: Loaded<Vec<Notification>>,
     next: Option<String>,
     only_unread: bool,
@@ -36,7 +39,7 @@ pub struct Notices {
 }
 
 impl Notices {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(has_cards: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let hub = Workspace::hub(cx);
         let heard = cx.subscribe_in(
             &hub,
@@ -64,6 +67,7 @@ impl Notices {
         });
         let mut this = Self {
             unread: 0,
+            has_cards,
             list: Loaded::Waiting,
             next: None,
             only_unread: false,
@@ -133,11 +137,31 @@ impl Notices {
                 .iter()
                 .find(|notice| Some(&notice.id) == id.as_ref());
             if let Some(notice) = new.filter(|notice| notice.read_at.is_none()) {
-                show(notice, window, cx);
+                this.show(notice.clone(), window, cx);
             }
             if !this.only_unread {
                 this.next = answer.next;
                 this.list = Loaded::Ready(answer.notifications);
+            }
+        });
+    }
+
+    /// Shows a new notification by the rules of a phone's: nothing that is only for information, and nothing while the
+    /// person does not want to be disturbed or concentrates.
+    fn show(&mut self, notice: Notification, window: &Window, cx: &mut Context<Self>) {
+        let informs = notice.level.as_deref() == Some("P3");
+        if informs && notice.kind.as_deref() != Some("notifications.test") {
+            return;
+        }
+        let input = AttentionPreferencesGetInput::default();
+        cx.call_in::<AttentionPreferencesGet>(window, input, move |this, answer, window, cx| {
+            let now = cx.clock().now().timestamp().as_millisecond() as f64;
+            let held = answer.is_ok_and(|wanted| {
+                let until = [wanted.paused_until, wanted.focus_until];
+                until.into_iter().flatten().any(|until| until > now)
+            });
+            if !held {
+                show(&notice, this.has_cards, window, cx);
             }
         });
     }
@@ -277,12 +301,13 @@ impl Notices {
 }
 
 /// Shows a new notification: the system's own while the person is elsewhere, and a note in the window otherwise.
-fn show(notice: &Notification, window: &mut Window, cx: &mut gpui::App) {
+fn show(notice: &Notification, has_cards: bool, window: &mut Window, cx: &mut gpui::App) {
     let link = notice.link.clone().unwrap_or_default();
     if window.is_window_active() {
         // A call that rings is there already, over whichever app is open and with its answer. One that was missed is not
-        // urgent, and is told as everything else.
-        if notice.category == "call" && notice.urgency == "high" && !overs().is_empty() {
+        // urgent, and is told as everything else. Where there are cards, a card says it.
+        let rings = notice.category == "call" && notice.urgency == "high" && !overs().is_empty();
+        if rings || has_cards {
             return;
         }
         let title = notice.title.clone();

@@ -205,7 +205,10 @@ impl Shell {
         );
         let hub = Workspace::hub(cx);
         let search = cx.new(|cx| Search::new(entries.clone(), window, cx));
-        let notices = cx.new(|cx| Notices::new(window, cx));
+        let has_cards = entries
+            .iter()
+            .any(|entry| entry.routes.contains(&"notifications"));
+        let notices = cx.new(|cx| Notices::new(has_cards, window, cx));
         let settings = cx.new(|cx| Settings::new(begin.preferences, window, cx));
         let updates = Updates::of(cx);
         let _subscriptions = vec![
@@ -248,13 +251,13 @@ impl Shell {
     pub fn go(&mut self, route: Route, window: &mut Window, cx: &mut Context<Self>) {
         let first = route.part(0).unwrap_or_default().to_owned();
         if first == "settings" {
-            return self.open(At::Settings, None, window, cx);
-        }
-        let entry = self
             if let Some(part) = route.part(1) {
                 self.settings
                     .update(cx, |settings, cx| settings.show(part, window, cx));
             }
+            return self.open(At::Settings, None, window, cx);
+        }
+        let entry = self
             .entries
             .iter()
             .position(|entry| entry.routes.contains(&first.as_str()));
