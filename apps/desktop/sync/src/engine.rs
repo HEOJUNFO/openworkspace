@@ -123,15 +123,21 @@ pub struct Options {
 /// Why a folder cannot become the synced one.
 #[derive(Debug)]
 pub enum Unfit {
-    /// There is something in it that this computer did not put there.
+    /// There is something in it already.
     NotEmpty,
+    /// Another program keeps this folder the same as its cloud. Two of them in one folder undo each other's work.
+    InCloud(&'static str),
     Here(io::Error),
     Store(Fault),
 }
 
 impl Engine {
-    /// Makes `folder` the synced folder. It is made where it is not there, and has to be empty where it is.
-    pub fn found(mut options: Options, folder: &Path) -> Result<Self, Unfit> {
+    /// Makes `folder` the synced folder. It is made where it is not there, and has to be empty where it is, unless
+    /// `merge` says that its files are to be compared with Drive's.
+    pub fn found(mut options: Options, folder: &Path, merge: bool) -> Result<Self, Unfit> {
+        if let Some(cloud) = other_cloud(folder) {
+            return Err(Unfit::InCloud(cloud));
+        }
         let files = &options.files;
         match files.look(folder) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -146,7 +152,7 @@ impl Engine {
             let name = name.to_string_lossy();
             name != HOLD && !crate::names::passed_over(&name)
         });
-        if strange {
+        if strange && !merge {
             return Err(Unfit::NotEmpty);
         }
         let mark = write_mark(files.as_ref(), folder).map_err(Unfit::Here)?;
@@ -568,10 +574,12 @@ impl Engine {
                 self.busy.contains(key)
                     || self.later.get(key).is_some_and(|later| later.until > now)
             };
-            let becoming = lock(&self.carrier.becoming).clone();
-            let view = View::new(&self.all, &self.places, &self.my_files);
+            let becoming = self.going.values().filter(|going| going.is_new());
+            let becoming = becoming.map(|going| going.sending.file.clone()).collect();
+            let system = self.files.system();
+            let view = View::new(&self.all, &self.places, &self.my_files, system);
             let facts = Facts {
-                system: self.files.system(),
+                system,
                 now,
                 known: self.known.entries(),
                 nodes: &nodes,
@@ -581,6 +589,7 @@ impl Engine {
                 hash: &hash,
                 links: &|node| link_at(node).is_some(),
                 becoming: &becoming,
+                sent: &|id| self.going.contains_key(id),
                 busy: &busy,
                 agreed_to_go: &self.agreed_to_go,
                 not_shifted: &self.not_shifted,
@@ -640,9 +649,21 @@ impl Engine {
         self.state = if again || moving || resting {
             State::Working
         } else {
+            self.tidy_coming()?;
             State::Even
         };
         Ok(Step { again, wake_ms })
+    }
+
+    /// Removes the beginnings of files that nobody waits for any more.
+    fn tidy_coming(&mut self) -> Result<(), Stop> {
+        for coming in self.known.comings()? {
+            if coming.placing.is_none() && !self.later.contains_key(&coming.id) {
+                let _ = self.files.remove(&self.carrier.hold(&coming.name));
+                self.known.came(&coming.id)?;
+            }
+        }
+        Ok(())
     }
 
     /// Forgets what did not go where something about it changed.
@@ -683,10 +704,7 @@ impl Engine {
         };
         let over: Vec<String> = self.going.iter().filter_map(over).collect();
         for key in over {
-            self.known.went(&key)?;
-            if let Some(going) = self.going.remove(&key) {
-                lock(&self.carrier.becoming).remove(&going.sending.file);
-            }
+            self.gone_with(&key)?;
         }
         Ok(())
     }
@@ -726,6 +744,10 @@ impl Engine {
     pub(crate) fn line_up(&mut self, job: Job) {
         self.queue.push_back(job);
     }
+    /// The same job goes on before any other.
+    pub(crate) fn go_on_with(&mut self, job: Job) {
+        self.queue.push_front(job);
+    }
     pub fn next_job(&mut self) -> Option<Job> {
         let job = self.queue.pop_front()?;
         // Written before the first byte, so that whatever is in the folder for arriving files has a reason.
@@ -750,17 +772,13 @@ impl Engine {
 
     /// Takes over what came of a job.
     pub fn finish(&mut self, outcome: Outcome) {
-        for (key, going) in lock(&self.carrier.began).drain(..) {
-            // Without it the upload only begins anew after a start.
-            let _ = self.known.goes(&key, &going);
-            self.going.insert(key, going);
-        }
         let job = match &outcome {
             Outcome::Examined { path, .. } => path.clone(),
             Outcome::Took { job, .. }
             | Outcome::Equal { job, .. }
             | Outcome::Gave { job, .. }
-            | Outcome::Overtaken { job }
+            | Outcome::Began { job, .. }
+            | Outcome::Overtaken { job, .. }
             | Outcome::Failed { job, .. } => job.key().to_owned(),
         };
         self.busy.remove(&job);
@@ -795,6 +813,43 @@ impl From<Fault> for Stop {
         // The store is what everything else rests on. The next step tries again.
         Self::at(State::Stuck(fault.to_string()))
     }
+}
+
+/// The program that already keeps a folder in step with something else, as far as its path says so.
+fn other_cloud(folder: &Path) -> Option<&'static str> {
+    const FOLDERS: [(&str, &str); 9] = [
+        ("Mobile Documents", "iCloud Drive"),
+        ("iCloudDrive", "iCloud Drive"),
+        ("CloudStorage", "macOS"),
+        ("Dropbox", "Dropbox"),
+        ("OneDrive", "OneDrive"),
+        ("Google Drive", "Google Drive"),
+        ("GoogleDrive", "Google Drive"),
+        ("Nextcloud", "Nextcloud"),
+        ("Box", "Box"),
+    ];
+    if cfg!(target_os = "macos")
+        && let Some(home) = std::env::var_os("HOME").map(PathBuf::from)
+        && let Ok(inner) = folder.strip_prefix(&home)
+        && let Some(first @ ("Desktop" | "Documents")) =
+            inner.iter().next().and_then(|name| name.to_str())
+        && home
+            .join("Library/Mobile Documents/com~apple~CloudDocs")
+            .join(first)
+            .exists()
+    {
+        // The person has these two in iCloud as well.
+        return Some("iCloud Drive");
+    }
+    folder.components().find_map(|part| {
+        let part = part.as_os_str().to_string_lossy();
+        let named = |(name, _): &&(&str, &str)| {
+            // `OneDrive - Company` and `Dropbox (Personal)` too.
+            part.strip_prefix(name)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '-']))
+        };
+        FOLDERS.iter().find(named).map(|(_, program)| *program)
+    })
 }
 
 pub(crate) const MARK: &str = "folder";

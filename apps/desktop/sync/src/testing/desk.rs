@@ -29,6 +29,7 @@ pub struct Desk {
     pub fuse: Arc<Fuse>,
     pub clock: Arc<AtomicI64>,
     engine: Option<Engine>,
+    rounds: usize,
 }
 
 pub fn words() -> Words {
@@ -55,9 +56,11 @@ impl Desk {
             // About noon almost everywhere, so that every zone has the same date.
             clock: Arc::new(AtomicI64::new(1_699_956_800_000)),
             engine: None,
+            rounds: 0,
         };
         let options = desk.options(Known::in_memory());
-        desk.engine = Some(Engine::found(options, Path::new(ROOT)).expect("an empty folder"));
+        desk.engine =
+            Some(Engine::found(options, Path::new(ROOT), false).expect("an empty folder"));
         desk
     }
     fn options(&self, known: Known) -> Options {
@@ -95,16 +98,20 @@ impl Desk {
         on_disk(Path::new(ROOT), inner)
     }
 
-    /// One round: a step, and one job after it.
+    /// One round: a step, and one job after it or, every other time, all of them.
     pub fn round(&mut self) -> bool {
+        self.rounds += 1;
+        let every = self.rounds % 2 == 0;
         let engine = self.engine();
         let step = engine.step();
-        let job = engine.next_job();
-        let more = step.again || job.is_some();
-        if let Some(job) = job {
-            let carrier = engine.carrier();
-            let outcome = carrier.run(job);
-            self.engine().finish(outcome);
+        let mut more = step.again;
+        while let Some(job) = engine.next_job() {
+            more = true;
+            let outcome = engine.carrier().run(job);
+            engine.finish(outcome);
+            if !every {
+                break;
+            }
         }
         if !more && let Some(wake) = step.wake_ms {
             self.clock.fetch_max(wake, Ordering::SeqCst);

@@ -47,7 +47,6 @@ pub enum Act {
     MakeFolderHere {
         id: Id,
         name: String,
-        numbered: bool,
     },
     MakeFolderThere {
         node: usize,
@@ -165,6 +164,8 @@ pub struct Facts<'a> {
     pub links: &'a dyn Fn(&Node) -> bool,
     /// Entries of Drive that a file of this computer is just becoming.
     pub becoming: &'a HashSet<Id>,
+    /// Entries that bytes were sent to, where nobody confirmed that they arrived.
+    pub sent: &'a dyn Fn(&str) -> bool,
     /// Ids and paths that are on their way, or wait after something did not go.
     pub busy: &'a dyn Fn(&str) -> bool,
     /// The person has agreed to these going away.
@@ -182,6 +183,7 @@ pub fn plan(facts: &Facts, patience: &mut Patience) -> Plan {
         done: HashMap::new(),
         taken: HashMap::new(),
         met: HashSet::new(),
+        wanted: HashSet::new(),
     };
     planner.places();
     if planner.plan.question.is_none() {
@@ -204,6 +206,8 @@ struct Planner<'a, 'b> {
     taken: HashMap<Option<usize>, HashMap<String, usize>>,
     /// New files here that meet a new one in Drive.
     met: HashSet<usize>,
+    /// Folders of Drive that something here has to go into.
+    wanted: HashSet<Id>,
 }
 
 /// Whether a folder can go with everything in it.
@@ -228,6 +232,10 @@ impl<'a> Planner<'a, '_> {
         if sooner {
             self.plan.wake_ms = Some(at);
         }
+    }
+    /// Whether an entry of Drive would have a name here that is never looked at.
+    fn passes_over(&self, entry: &Entry) -> bool {
+        names::passed_over(&name_here(entry, self.facts.system))
     }
     fn trouble(&mut self, path: impl Into<Inner>, id: Option<&str>, why: Why) {
         self.plan.troubles.push(Trouble {
@@ -346,6 +354,11 @@ impl<'a> Planner<'a, '_> {
 
         let Some((at, node)) = self.node(id) else {
             if facts.found.hidden.contains(id) {
+                if remote.is_none() {
+                    // Whatever it is called next, it is a new file.
+                    self.plan.acts.push(Act::Forget { id: id.into() });
+                    return Some(Do::Forget);
+                }
                 self.trouble(self.path_of(id), Some(id), Why::Renamed);
                 return None;
             }
@@ -373,6 +386,9 @@ impl<'a> Planner<'a, '_> {
             let done = decide(true, Here::Gone, there, may);
             match done {
                 Do::Forget => self.plan.acts.push(Act::Forget { id: id.into() }),
+                Do::Take if remote.is_some_and(|now| self.passes_over(now)) => {
+                    self.plan.acts.push(Act::Forget { id: id.into() });
+                }
                 Do::Take => {
                     let now = remote.expect("it is there");
                     self.take(now, parent.expect("it belongs here"));
@@ -412,6 +428,11 @@ impl<'a> Planner<'a, '_> {
                 });
                 return None;
             }
+        }
+        if remote.is_some_and(changed) && (facts.sent)(id) {
+            // Whether that change is this computer's own. The upload knows.
+            self.plan.acts.push(Act::Give { id: id.into() });
+            return None;
         }
         let there = match (remote, parent) {
             (Some(now), Some(_)) => There::Here(changed(now)),
@@ -507,13 +528,13 @@ impl<'a> Planner<'a, '_> {
                 let folder = if there_in == TOP {
                     None
                 } else {
-                    // The folder it goes to is not here yet.
                     let Some((folder, _)) = self.node(there_in) else {
+                        self.wanted.insert(there_in.to_owned());
                         return true;
                     };
                     Some(folder)
                 };
-                if names::passed_over(&name_here(now, self.facts.system)) {
+                if self.passes_over(now) {
                     // Under that name it would be passed over here. It keeps the one it has.
                     self.trouble(node.path.clone(), Some(&entry.id), Why::TemporaryName);
                     return false;
@@ -550,6 +571,13 @@ impl<'a> Planner<'a, '_> {
         for entry in entries {
             if (facts.busy)(&entry.id) {
                 continue;
+            }
+            if let Some((_, node)) = self.node(&entry.id)
+                && node.seen.identity != entry.seen.identity
+            {
+                // Another folder of the same name in its place. It stands for the one in Drive now.
+                let id = entry.id.clone();
+                self.plan.acts.push(Act::Touched { id });
             }
             let there = facts.view.find(&entry.id);
             if let (Some((at, node)), Where::In(now, parent)) = (self.node(&entry.id), &there)
@@ -607,6 +635,12 @@ impl<'a> Planner<'a, '_> {
                     match self.clear_there(now) {
                         Clear::Yes { with, files } => there.push((id, with, files)),
                         Clear::NotYet => {}
+                        // Under its name in Drive it is none that could be here.
+                        Clear::No if self.passes_over(now) => {
+                            if !filled.contains(id) {
+                                self.plan.acts.push(Act::Forget { id: id.into() });
+                            }
+                        }
                         Clear::No => self.folder_here(now, parent),
                     }
                 }
@@ -713,6 +747,9 @@ impl<'a> Planner<'a, '_> {
         let (mut files, mut not_yet) = (0, false);
         let mut waiting = vec![folder];
         while let Some(entry) = waiting.pop() {
+            if self.wanted.contains(&entry.id) {
+                return Clear::No;
+            }
             if !facts.known.contains_key(&entry.id) || self.node(&entry.id).is_some() {
                 // Something the person never had here, or that they moved out before.
                 if self.node(&entry.id).is_none() {
@@ -747,11 +784,10 @@ impl<'a> Planner<'a, '_> {
                 None => return,
             },
         };
-        let (name, numbered) = self.free(entry, folder, None);
+        let (name, _) = self.free(entry, folder, None);
         self.plan.acts.push(Act::MakeFolderHere {
             id: entry.id.clone(),
             name,
-            numbered,
         });
     }
     fn take(&mut self, entry: &Entry, parent: &str) {
@@ -791,7 +827,7 @@ impl<'a> Planner<'a, '_> {
                     continue;
                 }
                 let name = name_here(entry, self.facts.system);
-                if names::passed_over(&name) {
+                if self.passes_over(entry) {
                     self.trouble(self.path_of(id), Some(id), Why::TemporaryName);
                     continue;
                 }

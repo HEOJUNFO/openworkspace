@@ -118,8 +118,8 @@ fn both_versions_stay_after_a_conflict() {
 fn a_version_saved_at_the_last_moment_is_not_written_over() {
     let mut desk = with(&[("Plan.txt", "plan")]);
     let id = desk.there("Plan.txt").unwrap();
-    let mut once = Some(id);
-    *desk.cloud.meanwhile.lock().unwrap() = Some(Box::new(move |cloud, call| {
+    let (mut once, cloud) = (Some(id), desk.cloud.clone());
+    *desk.fuse.meanwhile.lock().unwrap() = Some(Box::new(move |call| {
         // The upload is on its way when Grace saves.
         if call == "send"
             && let Some(id) = once.take()

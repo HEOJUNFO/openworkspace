@@ -6,12 +6,13 @@ use crate::{
     carry::{Job, Meets, Outcome, There, sha256_of},
     engine::{Engine, Later, Stop, hashed},
     files::{Kind, Seen},
-    known::{self, Agreed, TOP, What},
+    known::{self, Agreed, Coming, Placing, TOP, What},
     link::DocumentLink,
     names::{self, HOLD},
     plan::{Act, lacks_ending, name_here, name_there},
     remote::{Entry, Id, MINE, Sort, To},
     report::{Trouble, Why},
+    settle::aside,
     tree::{Found, Inner, Nodes, on_disk, split, within},
 };
 use ows_client::CallError;
@@ -107,8 +108,8 @@ impl Engine {
                 self.known.forget(&[id])?;
                 Next::Again
             }
-            Act::MakeFolderHere { id, name, numbered } => {
-                self.make_folder_here(&id, &name, numbered, |id| node(id).map(|n| n.path.clone()))?
+            Act::MakeFolderHere { id, name } => {
+                self.make_folder_here(&id, &name, |id| node(id).map(|n| n.path.clone()))?
             }
             Act::MakeFolderThere { node, parent } => {
                 self.make_folder_there(&nodes.all[node], &parent)?
@@ -195,8 +196,7 @@ impl Engine {
                     seen: node.seen,
                     meets: Some(Meets {
                         here: hash,
-                        agreed: agreed.map(|entry| (entry.sha256.clone(), entry.revision)),
-                        sent: self.going.get(&id).map(|going| going.sha256.clone()),
+                        agreed: agreed.map(|entry| entry.sha256.clone()),
                     }),
                 };
                 self.take(&id, node.path.clone(), Some(there))?
@@ -234,7 +234,8 @@ impl Engine {
                 }
                 self.known.leaves(&id)?;
                 let path = on_disk(&self.root, &node.path);
-                if let Err(error) = self.files.trash(&path) {
+                let gone = self.files.trash(&path);
+                if let Err(error) = gone.and_then(|()| self.keep_folder_of(&path)) {
                     self.touched(&node.path);
                     self.wait(
                         &id,
@@ -256,30 +257,10 @@ impl Engine {
                 self.note(what, &node.path)?;
                 Next::Anew
             }
-            Act::TrashThere { id, with, .. } => self.trash_there(&id, &with)?,
+            Act::TrashThere { id, with, .. } => self.trash_there(&id, &with, nodes)?,
             Act::RemoveProtected { id } => {
                 let node = node(&id).expect("it was seen here");
-                let path = on_disk(&self.root, &node.path);
-                if self.files.look(&path).ok() != Some(node.seen) {
-                    self.touched(&node.path);
-                    return Ok(Next::Again);
-                }
-                self.known.leaves(&id)?;
-                // Not to the trash: a protected file is on no disk. Its bytes are the ones Drive has.
-                if let Err(error) = self.files.remove(&path) {
-                    self.wait(
-                        &id,
-                        &node.path,
-                        Some(&id),
-                        why_here(&error),
-                        Some(node.seen),
-                    );
-                    return Ok(Next::Waits);
-                }
-                self.known.forget(&[id])?;
-                self.touched(&node.path);
-                self.note(What::RemovedProtected, &node.path)?;
-                Next::Again
+                self.remove_protected(&id, &node.path, node.seen)?
             }
         };
         if next != Next::Waits && !lines_up {
@@ -312,6 +293,12 @@ impl Engine {
             there: self.all.get(key).cloned(),
         };
         self.later.insert(key.to_owned(), later);
+    }
+
+    /// The names in the folder an entry is in are on the disk when this returns. Asked before both agree on what was
+    /// done there: what a power cut takes back would look like the person's doing.
+    pub(crate) fn keep_folder_of(&self, path: &std::path::Path) -> io::Result<()> {
+        self.files.keep_names(path.parent().unwrap_or(&self.root))
     }
 
     /// An entry of Drive, the top of the person's own one included.
@@ -401,9 +388,9 @@ impl Engine {
             id: id.to_owned(),
             parent: parent.to_owned(),
             sort: known::Kind::Folder,
+            numbered: self.is_numbered(&there, here),
             name: there.name,
             here: here.to_owned(),
-            numbered: false,
             revision: 0,
             sha256: String::new(),
             seen,
@@ -415,7 +402,6 @@ impl Engine {
         &mut self,
         id: &str,
         name: &str,
-        numbered: bool,
         path_of: impl Fn(&str) -> Option<Inner>,
     ) -> Result<Next, Stop> {
         let Some(parent) = self.parent_there(id) else {
@@ -433,19 +419,12 @@ impl Engine {
         let path = on_disk(&self.root, &inner);
         self.touched(&inner);
         let made = self.files.make_folder(&path).and_then(|()| {
-            // On the disk before both agree on it: a folder that a power cut takes away again would look like one the
-            // person removed.
-            self.files.keep_names(path.parent().unwrap_or(&self.root))?;
+            self.keep_folder_of(&path)?;
             self.files.look(&path)
         });
         match made {
             Ok(seen) => {
                 self.agree_folder(id, &parent, name, seen)?;
-                if numbered {
-                    let mut entry = self.known.entries()[id].clone();
-                    entry.numbered = true;
-                    self.agree(entry)?;
-                }
                 Ok(Next::Again)
             }
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(Next::Again),
@@ -467,6 +446,10 @@ impl Engine {
                 let id = entry.id.clone();
                 self.all.insert(id.clone(), entry);
                 self.agree_folder(&id, parent, &node.name, node.seen)?;
+                let mut entry = self.known.entries()[&id].clone();
+                // The name it has here is the person's, however Drive writes it.
+                (entry.name, entry.numbered) = (name, false);
+                self.agree(entry)?;
                 Ok(Next::Again)
             }
             Err(error) => {
@@ -539,10 +522,8 @@ impl Engine {
             return Ok(Next::Again);
         }
         let moved = self.files.place(&old, &new).and_then(|()| {
-            for path in [&new, &old] {
-                self.files.keep_names(path.parent().unwrap_or(&self.root))?;
-            }
-            Ok(())
+            self.keep_folder_of(&new)?;
+            self.keep_folder_of(&old)
         });
         match moved {
             Ok(()) => {
@@ -622,7 +603,6 @@ impl Engine {
                 job,
                 revision: 0,
                 sha256,
-                replaced: false,
             })?;
             return Ok(Next::Again);
         }
@@ -694,19 +674,78 @@ impl Engine {
             to,
             agreed,
             going: self.going.get(key).cloned(),
+            begun: false,
         });
         Next::On
     }
 
-    fn trash_there(&mut self, id: &str, with: &[Id]) -> Result<Next, Stop> {
-        // Programs take a file away for a moment. Here it has to be gone still.
+    /// Takes a file away whose bytes Drive has, and that may be on no disk. So not to the trash. It steps out of the
+    /// folder first, so that what somebody writes in the last moment is not removed with it.
+    fn remove_protected(&mut self, id: &str, path: &str, seen: Seen) -> Result<Next, Stop> {
+        let target = on_disk(&self.root, path);
+        self.touched(path);
+        if self.files.look(&target).ok() != Some(seen) {
+            return Ok(Next::Again);
+        }
+        let entry = self.known.entries()[id].clone();
+        let name = Self::waits_as(id);
+        let old = self.carrier.hold(&aside(&name));
+        // As if the same bytes came again: after a break they go back, and are removed once more.
+        self.known.comes(&Coming {
+            id: id.to_owned(),
+            revision: entry.revision,
+            name,
+            placing: Some(Placing {
+                before: Some(entry.sha256.clone()),
+                entry,
+                to: path.to_owned(),
+            }),
+        })?;
+        if let Err(error) = self.files.place(&target, &old) {
+            self.mended = false;
+            self.wait(id, path, Some(id), why_here(&error), Some(seen));
+            return Ok(Next::Waits);
+        }
+        let removed = self.keep_folder_of(&target).and_then(|()| {
+            if self.still(&old, &seen).is_none() {
+                return Ok(false);
+            }
+            self.files.remove(&old)?;
+            self.keep_folder_of(&old)?;
+            Ok(true)
+        });
+        match removed {
+            Ok(true) => {}
+            Ok(false) => self.recover(&old, path, What::Conflict)?,
+            Err(error) => {
+                self.mended = false;
+                self.wait(id, path, Some(id), why_here(&error), None);
+                return Ok(Next::Waits);
+            }
+        }
+        self.known.forget(&[id.to_owned()])?;
+        // The beginning of a version that was on its way goes too.
+        let _ = self.files.remove(&self.carrier.hold(&Self::waits_as(id)));
+        self.known.came(id)?;
+        self.note(What::RemovedProtected, path)?;
+        Ok(Next::Again)
+    }
+
+    fn trash_there(&mut self, id: &str, with: &[Id], nodes: &Nodes) -> Result<Next, Stop> {
+        // Programs take a file away for a moment. Here it has to be gone still. Something else that had its name
+        // already when the plan was made is another entry.
+        let system = self.files.system();
+        let others = nodes.all.iter().map(|node| names::key(&node.path, system));
+        let others: std::collections::HashSet<String> = others.collect();
         for id in with {
             let entry = &self.known.entries()[id];
             let Some(folder) = self.folder_here(&entry.parent) else {
                 continue;
             };
             let path = within(&folder, &entry.here);
-            if self.files.look(&on_disk(&self.root, &path)).is_ok() {
+            if !others.contains(&names::key(&path, system))
+                && self.files.look(&on_disk(&self.root, &path)).is_ok()
+            {
                 self.touched(&path);
                 return Ok(Next::Again);
             }

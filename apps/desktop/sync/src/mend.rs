@@ -5,7 +5,7 @@
 
 use crate::{
     act::why_here,
-    carry::{lock, sha256_at},
+    carry::sha256_at,
     engine::{Engine, MARK, Stop},
     files::Kind,
     known::{Agreed, Coming, What},
@@ -50,10 +50,6 @@ impl Engine {
             } else {
                 self.recover(&path, &name, What::Recovered)?;
             }
-        }
-        let mut becoming = lock(&self.carrier.becoming);
-        for (_, going) in self.going.iter().filter(|(_, going)| going.is_new()) {
-            becoming.insert(going.sending.file.clone());
         }
         Ok(())
     }
@@ -118,7 +114,7 @@ impl Engine {
                 seen,
                 ..placing.entry.clone()
             };
-            return self.agree(entry);
+            return Ok(self.known.agree_on_bytes(entry)?);
         }
         self.known.comes(&Coming {
             placing: None,
@@ -162,7 +158,7 @@ impl Engine {
                     self.touched(&copy);
                     // It may have been one that can only be read. It is the person's own now.
                     let _ = self.files.set_read_only(&path, false);
-                    let _ = self.files.keep_names(path.parent().unwrap_or(&self.root));
+                    let _ = self.keep_folder_of(&path);
                     return Ok(self.note(what, &copy)?);
                 }
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,

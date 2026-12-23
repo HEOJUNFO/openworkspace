@@ -5,7 +5,7 @@
 
 use crate::{
     act::why_here,
-    carry::{Failure, Job, Outcome, There, lock},
+    carry::{Failure, Job, Outcome, There},
     engine::{Engine, Stop, hashed},
     files::Seen,
     known::{self, Agreed, Coming, Placing, What},
@@ -36,8 +36,7 @@ impl Engine {
                 job,
                 revision,
                 sha256,
-                replaced,
-            } => self.equal(&job, revision, sha256, replaced)?,
+            } => self.equal(&job, revision, sha256)?,
             Outcome::Gave {
                 job,
                 entry,
@@ -51,7 +50,17 @@ impl Engine {
                 }
                 self.gave(&job, entry, revision, sha256, stale)?;
             }
-            Outcome::Overtaken { job } => self.overtaken(&job),
+            Outcome::Began { job, going } => {
+                self.known.goes(job.key(), &going)?;
+                self.going.insert(job.key().to_owned(), going);
+                self.go_on_with(job);
+            }
+            Outcome::Overtaken { job, over } => {
+                if over {
+                    self.gone_with(job.key())?;
+                }
+                self.overtaken(&job);
+            }
             Outcome::Failed { job, why } => self.failed(&job, why)?,
         }
         Ok(())
@@ -147,22 +156,13 @@ impl Engine {
         }
     }
 
-    fn equal(
-        &mut self,
-        job: &Job,
-        revision: i64,
-        sha256: String,
-        replaced: bool,
-    ) -> Result<(), Stop> {
+    fn equal(&mut self, job: &Job, revision: i64, sha256: String) -> Result<(), Stop> {
         let Job::Take {
             entry, to, there, ..
         } = job
         else {
             return Ok(());
         };
-        if replaced {
-            self.note(What::Replaced, to)?;
-        }
         let known = self.known.entries().get(&entry.id).cloned();
         let same = there.as_ref().filter(|_| job.here() == Some(&sha256));
         if let Some(There { seen, .. }) = same {
@@ -170,19 +170,13 @@ impl Engine {
                 return Ok(());
             };
             let read_only = seen.read_only && !entry.rights.edit;
-            let mut agreed =
-                self.agreement(entry, &parent, to, (revision, sha256), *seen, read_only);
-            // A name that the person gave is theirs, also where Drive writes it another way.
-            agreed.numbered &= known.is_some();
+            let bytes = (revision, sha256);
+            let agreed = self.agreement(entry, &parent, to, bytes, *seen, read_only);
             return self.agreed(agreed);
         }
-        // Drive has what both agreed on before, or what this computer sent: only the bytes here are new.
+        // Drive has what both agreed on before, saved once more: only the bytes here are new.
         if let Some(mut known) = known {
-            if known.sha256 != sha256 {
-                // Whatever the file here is now, it is not the one that had these bytes.
-                known.seen.modified = 0;
-            }
-            (known.revision, known.sha256) = (revision, sha256);
+            known.revision = revision;
             return self.agreed(known);
         }
         Ok(())
@@ -193,7 +187,7 @@ impl Engine {
         let waits = self.carrier.hold(&Self::waits_as(&entry.id));
         self.going.remove(&entry.id);
         self.later.remove(&entry.id);
-        self.agree(entry)?;
+        self.known.agree_on_bytes(entry)?;
         let _ = self.files.remove(&waits);
         Ok(())
     }
@@ -217,7 +211,7 @@ impl Engine {
         }
         if there.as_ref().is_some_and(|there| there.meets.is_some()) {
             if job.is_ours(&sha256) {
-                return self.equal(job, revision, sha256, false);
+                return self.equal(job, revision, sha256);
             }
             // Both sides wrote. The one here keeps its bytes under another name, and is a new file from now on.
             self.known.forget(std::slice::from_ref(&entry.id))?;
@@ -292,20 +286,27 @@ impl Engine {
         old: &Path,
         replaces: Option<Seen>,
     ) -> io::Result<Option<()>> {
-        let folder = target.parent().unwrap_or(target);
         let Some(before) = replaces else {
             self.files.place(waits, target)?;
-            self.files.keep_names(folder)?;
+            self.keep_folder_of(target)?;
             return Ok(None);
         };
         self.files.replace(waits, target, old)?;
-        self.files.keep_names(folder)?;
-        self.files.keep_names(&self.hold_folder())?;
+        self.keep_folder_of(target)?;
+        self.keep_folder_of(old)?;
         if self.still(old, &before).is_none() {
             return Ok(Some(()));
         }
         self.files.remove(old)?;
+        self.keep_folder_of(old)?;
         Ok(None)
+    }
+
+    /// An upload is over, one way or the other.
+    pub(crate) fn gone_with(&mut self, key: &str) -> Result<(), Stop> {
+        self.known.went(key)?;
+        self.going.remove(key);
+        Ok(())
     }
 
     fn gave(
@@ -346,18 +347,16 @@ impl Engine {
                 };
                 self.agreed(known)
             }
-            To::New { folder, .. } => {
+            To::New { folder, name } => {
                 let bytes = (revision, sha256);
                 let agreed = Agreed {
+                    // The name it was sent with. Where it has another one by now, that is still to be brought here.
+                    name: name.clone(),
                     numbered: false,
                     ..self.agreement(&entry, folder, path, bytes, seen, false)
                 };
-                let id = entry.id.clone();
                 self.agreed(agreed)?;
-                self.known.went(key)?;
-                self.going.remove(key);
-                lock(&self.carrier.becoming).remove(&id);
-                Ok(())
+                self.gone_with(key)
             }
         }
     }

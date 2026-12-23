@@ -6,14 +6,14 @@ use crate::{
     files::{Files, Seen, Source},
     known::Going,
     names::HOLD,
-    remote::{Entry, Id, Remote, To},
+    remote::{Entry, Remote, Sending, To},
     report::{Moving, Why},
     tree::{Inner, on_disk, split},
 };
 use ows_client::CallError;
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::BTreeMap,
     io::{self, Read, Write},
     path::{Path, PathBuf},
     sync::{
@@ -53,6 +53,8 @@ pub enum Job {
         /// The revision both agreed on, for an entry that is there.
         agreed: Option<i64>,
         going: Option<Going>,
+        /// `going` began a moment ago, and nothing was sent.
+        begun: bool,
     },
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,10 +67,8 @@ pub struct There {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Meets {
     pub here: String,
-    /// What both agreed on, and its revision.
-    pub agreed: Option<(String, i64)>,
-    /// What this computer sent, where nobody confirmed that it arrived.
-    pub sent: Option<String>,
+    /// What both agreed on.
+    pub agreed: Option<String>,
 }
 
 impl Job {
@@ -91,14 +91,8 @@ impl Job {
     }
     /// Whether these are bytes that meet the ones here and are no news.
     pub fn is_ours(&self, sha256: &str) -> bool {
-        self.meets().is_some_and(|meets| {
-            meets.here == sha256
-                || meets.sent.as_deref() == Some(sha256)
-                || meets
-                    .agreed
-                    .as_ref()
-                    .is_some_and(|(hash, _)| hash == sha256)
-        })
+        self.meets()
+            .is_some_and(|meets| meets.here == sha256 || meets.agreed.as_deref() == Some(sha256))
     }
     pub fn size(&self) -> u64 {
         match self {
@@ -126,8 +120,6 @@ pub enum Outcome {
         job: Job,
         revision: i64,
         sha256: String,
-        /// They are the ones this computer sent, and another's version was replaced by them.
-        replaced: bool,
     },
     Gave {
         job: Job,
@@ -139,9 +131,16 @@ pub enum Outcome {
         /// Someone else's version came in between and was replaced.
         replaced: bool,
     },
+    /// An upload began. It is kept before any bytes go, so that a start after a break knows about it.
+    Began {
+        job: Job,
+        going: Going,
+    },
     /// Something moved on in the meantime, here or in Drive. Both are looked at again.
     Overtaken {
         job: Job,
+        /// The upload is over. Another one has to begin.
+        over: bool,
     },
     Failed {
         job: Job,
@@ -174,10 +173,6 @@ pub struct Carrier {
     /// Set while nothing may move: jobs end at their next part.
     pub halted: Arc<AtomicBool>,
     pub moving: Arc<Mutex<BTreeMap<String, Moving>>>,
-    /// Files in Drive that a new file here is just becoming, before both agreed on them.
-    pub becoming: Arc<Mutex<HashSet<Id>>>,
-    /// Uploads that began, for the engine to keep.
-    pub began: Arc<Mutex<Vec<(String, Going)>>>,
 }
 
 pub fn lock<T>(shared: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -187,6 +182,8 @@ pub fn lock<T>(shared: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// What a job ends with, besides an outcome.
 enum End {
     Overtaken,
+    /// Overtaken, and the upload with it.
+    Over,
     Failed(Failure),
 }
 impl<T: Into<Failure>> From<T> for End {
@@ -203,8 +200,6 @@ impl Carrier {
             root,
             halted: Arc::default(),
             moving: Arc::default(),
-            becoming: Arc::default(),
-            began: Arc::default(),
         }
     }
 
@@ -234,7 +229,8 @@ impl Carrier {
         lock(&self.moving).remove(job.key());
         match end {
             Ok(outcome) => outcome,
-            Err(End::Overtaken) => Outcome::Overtaken { job },
+            Err(End::Overtaken) => Outcome::Overtaken { job, over: false },
+            Err(End::Over) => Outcome::Overtaken { job, over: true },
             Err(End::Failed(why)) => Outcome::Failed { job, why },
         }
     }
@@ -293,21 +289,14 @@ impl Carrier {
         else {
             unreachable!("only for what is taken")
         };
-        if let Some(meets) = job.meets()
+        if job.meets().is_some()
             && let Some(hash) = self.remote.hash(&entry.id, entry.revision)?
             && job.is_ours(&hash)
         {
-            let replaced = match &meets.agreed {
-                Some((_, agreed)) if meets.sent.as_ref() == Some(&hash) => {
-                    !self.remote.follows(&entry.id, entry.revision, *agreed)?
-                }
-                _ => false,
-            };
             return Ok(Outcome::Equal {
                 job: job.clone(),
                 revision: entry.revision,
                 sha256: hash,
-                replaced,
             });
         }
         let waits = self.hold(name);
@@ -384,6 +373,41 @@ impl Carrier {
         })
     }
 
+    /// An upload that began before, where it still leads somewhere. One that arrived did so with the bytes this file
+    /// had then, and it gets the ones it has now next. Any other goes on where it has the same bytes and the same
+    /// goal, and nobody else was at that.
+    fn sent_before(
+        &self,
+        going: &Going,
+        aim: &str,
+        sha256: &str,
+        agreed: Option<i64>,
+    ) -> Result<Option<Sending>, End> {
+        let sending = match self.remote.send_again(&going.sending.upload) {
+            Err(error @ (CallError::Offline | CallError::SignedOut)) => return Err(error.into()),
+            Err(_) => None,
+            Ok(sending) if sending.finished => return Ok(Some(sending)),
+            Ok(sending) => Some(sending),
+        };
+        let still = self.is_still(&going.sending.file, agreed)?;
+        if let Some(sending) = sending {
+            if still && going.to == aim && going.sha256 == sha256 {
+                return Ok(Some(sending));
+            }
+            self.remote.send_end(&sending.upload);
+        }
+        if still { Ok(None) } else { Err(End::Over) }
+    }
+
+    /// Whether an entry in Drive is the one both agreed on. A new file has none.
+    fn is_still(&self, id: &str, agreed: Option<i64>) -> Result<bool, End> {
+        let Some(agreed) = agreed else {
+            return Ok(true);
+        };
+        let now = self.remote.one(id)?;
+        Ok(now.is_some_and(|now| !now.trashed && now.revision == agreed))
+    }
+
     fn give(&self, job: &Job) -> Result<Outcome, End> {
         let Job::Give {
             key,
@@ -393,6 +417,7 @@ impl Carrier {
             to,
             agreed,
             going,
+            begun,
         } = job
         else {
             unreachable!("only for what is given")
@@ -408,46 +433,32 @@ impl Carrier {
             None => self.read(path, seen)?,
         };
         let aim = aim(to);
-        let mut sent = None;
-        if let Some(going) = going {
-            sent = match self.remote.send_again(&going.sending.upload) {
-                Err(CallError::Offline) => return Err(CallError::Offline.into()),
-                Err(CallError::SignedOut) => return Err(CallError::SignedOut.into()),
-                again => again.ok(),
+        let sent = match going {
+            Some(going) if *begun => Some(going.sending.clone()),
+            Some(going) => self.sent_before(going, &aim, &sha256, *agreed)?,
+            None => None,
+        };
+        let (Some(mut sending), Some(going)) = (sent, going) else {
+            let going = Going {
+                sending: self.remote.send_begin(to, seen.size, &sha256)?,
+                to: aim,
+                sha256: sha256.clone(),
             };
-            // It goes on where it has the same bytes and the same goal. A new file that arrived with the bytes it had
-            // before is that file all the same, and gets the new ones next.
-            let arrived = agreed.is_none() && sent.as_ref().is_some_and(|sent| sent.finished);
-            if !arrived && (going.to != aim || going.sha256 != sha256) {
-                if sent.take().is_some() {
-                    self.remote.send_end(&going.sending.upload);
-                }
-                lock(&self.becoming).remove(&going.sending.file);
+            let mut job = job.clone();
+            if let Job::Give {
+                sha256: hash,
+                going: kept,
+                begun,
+                ..
+            } = &mut job
+            {
+                (*hash, *begun) = (Some(sha256), true);
+                *kept = Some(going.clone());
             }
-        }
-        let bytes = match (&sent, going) {
-            (Some(_), Some(going)) => going.sha256.clone(),
-            _ => sha256.clone(),
+            return Ok(Outcome::Began { job, going });
         };
-        let stale = bytes != sha256;
-        let sha256 = bytes;
-        let mut sending = match sent {
-            Some(sending) => sending,
-            None => {
-                let sending = self.remote.send_begin(to, seen.size, &sha256)?;
-                let going = Going {
-                    to: aim,
-                    sha256: sha256.clone(),
-                    sending: sending.clone(),
-                };
-                lock(&self.began).push((key.clone(), going));
-                sending
-            }
-        };
-        if agreed.is_none() {
-            // Before the last byte makes it a file that both could see.
-            lock(&self.becoming).insert(sending.file.clone());
-        }
+        let stale = going.sha256 != sha256;
+        let sha256 = going.sha256.clone();
         let mut heard = |done| self.going_on(key, done);
         if !sending.finished {
             let last = sending.last;
@@ -459,12 +470,9 @@ impl Carrier {
             }
             // Drive takes bytes over whatever is there. So the last moment is the one to look whether that is still
             // what both agreed on; what remains between this answer and the last part is Drive's to close.
-            if let Some(agreed) = agreed {
-                let now = self.remote.one(&sending.file)?;
-                if now.is_none_or(|now| now.trashed || now.revision != *agreed) {
-                    self.remote.send_end(&sending.upload);
-                    return Err(End::Overtaken);
-                }
+            if !self.is_still(&sending.file, *agreed)? {
+                self.remote.send_end(&sending.upload);
+                return Err(End::Over);
             }
             let size = sending.size;
             if !self
@@ -475,7 +483,7 @@ impl Carrier {
             }
         }
         let Some(entry) = self.remote.one(&sending.file)? else {
-            return Err(End::Overtaken);
+            return Err(End::Over);
         };
         // The version these bytes are, which is not the newest where someone was at it right after.
         let revision = match self.remote.revision_of(&entry.id, &sha256)? {

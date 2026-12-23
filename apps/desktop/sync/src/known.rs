@@ -202,8 +202,15 @@ impl Known {
         &self.entries
     }
 
-    /// Both agree on an entry. What brought it here or there is done with it.
+    /// Both agree on where an entry is and what it is called.
     pub fn agree(&mut self, entry: Agreed) -> Done {
+        self.write(|store| put(store, "entries", &entry.id, &entry))?;
+        self.entries.insert(entry.id.clone(), entry);
+        Ok(())
+    }
+
+    /// Both agree on an entry's bytes too. What brought them here or there is done with.
+    pub fn agree_on_bytes(&mut self, entry: Agreed) -> Done {
         self.write(|store| {
             put(store, "entries", &entry.id, &entry)?;
             store.execute("DELETE FROM coming WHERE id = ?1", [&entry.id])?;

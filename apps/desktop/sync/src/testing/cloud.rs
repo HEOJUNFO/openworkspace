@@ -62,10 +62,7 @@ pub struct Cloud {
     random: Mutex<fastrand::Rng>,
     /// What changed, as the live channel would say it.
     news: Mutex<Vec<Id>>,
-    /// Called before the engine's calls: what others do at the worst moment.
-    pub meanwhile: Mutex<Option<Meanwhile>>,
 }
-pub type Meanwhile = Box<dyn FnMut(&Cloud, &str) + Send>;
 
 fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
     shared.lock().unwrap_or_else(PoisonError::into_inner)
@@ -101,7 +98,6 @@ impl Cloud {
             }),
             random: Mutex::new(fastrand::Rng::with_seed(seed)),
             news: Mutex::default(),
-            meanwhile: Mutex::default(),
         }
     }
     fn next(&self) -> i64 {
@@ -168,13 +164,9 @@ impl Cloud {
     }
 
     fn call<T>(&self, name: &str, act: impl FnOnce() -> Answer<T>) -> Answer<T> {
+        self.fuse.pause(name);
         if !self.fuse.burn() {
             return Err(CallError::Offline);
-        }
-        let meanwhile = lock(&self.meanwhile).take();
-        if let Some(mut meanwhile) = meanwhile {
-            meanwhile(self, name);
-            lock(&self.meanwhile).get_or_insert(meanwhile);
         }
         let options = lock(&self.options).clone();
         if options.offline {

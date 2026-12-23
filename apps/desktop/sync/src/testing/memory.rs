@@ -285,6 +285,9 @@ impl World {
     fn put(&mut self, number: u64, bytes: &[u8]) -> Done {
         let clock = self.clock;
         let node = self.nodes.get_mut(&number).expect("the file is there");
+        if node.kind != Kind::File {
+            return Err(io::ErrorKind::IsADirectory.into());
+        }
         if node.read_only {
             return Err(io::ErrorKind::PermissionDenied.into());
         }

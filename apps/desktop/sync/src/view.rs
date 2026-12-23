@@ -3,6 +3,7 @@
 
 use crate::{
     known::TOP,
+    names::{System, encode, passed_over},
     remote::{Entry, Id, MINE, Rights, Sort},
 };
 use std::collections::HashMap;
@@ -26,7 +27,17 @@ pub enum Where<'a> {
 
 impl<'a> View<'a> {
     /// `places` are the ids of the folders that are kept here, and `my_files` the name of the person's own Drive.
-    pub fn new(all: &'a HashMap<Id, Entry>, places: &'a [Id], my_files: &str) -> Self {
+    pub fn new(
+        all: &'a HashMap<Id, Entry>,
+        places: &'a [Id],
+        my_files: &str,
+        system: System,
+    ) -> Self {
+        // A folder that is called like something temporary is not made here, so nothing in it can be here either.
+        let hides = |id: &str| {
+            let entry = all.get(id);
+            entry.is_some_and(|entry| passed_over(&encode(&entry.name, system)))
+        };
         let mut parent: HashMap<&str, &str> = HashMap::new();
         let mut settled: HashMap<&str, bool> = HashMap::new();
         for place in places {
@@ -40,9 +51,9 @@ impl<'a> View<'a> {
             // Up until a folder whose answer is known, and then down again with it.
             let mut chain: Vec<&str> = vec![];
             let mut at = id.as_str();
-            let answer = loop {
+            let mut answer = loop {
                 if let Some(answer) = settled.get(at) {
-                    break *answer;
+                    break *answer && !hides(at);
                 }
                 let Some(entry) = all.get(at) else {
                     break false;
@@ -56,11 +67,12 @@ impl<'a> View<'a> {
                     _ => break false,
                 }
             };
-            for id in chain {
+            for id in chain.into_iter().rev() {
                 settled.insert(id, answer);
                 if answer && let Some(above) = all[id].parent.as_deref() {
                     parent.insert(id, above);
                 }
+                answer &= !hides(id);
             }
         }
         let mut children: HashMap<&str, Vec<&str>> = HashMap::new();
@@ -175,9 +187,11 @@ mod tests {
             ("lone", Some("unseen"), false),
             ("trash", Some("b"), true),
             ("in-trash", Some("trash"), false),
+            ("later.tmp", Some("b"), false),
+            ("in-later", Some("later.tmp"), false),
         ]);
         let places = ["b".to_owned(), "shared".to_owned()];
-        let view = View::new(&all, &places, "My files");
+        let view = View::new(&all, &places, "My files", System::Mac);
         for (id, expected) in [
             ("a", "away"),
             ("b", "in /"),
@@ -188,6 +202,8 @@ mod tests {
             ("lone", "away"),
             ("trash", "gone"),
             ("in-trash", "gone"),
+            ("later.tmp", "in b"),
+            ("in-later", "away"),
             ("nowhere", "gone"),
             (MINE, "away"),
         ] {
@@ -195,7 +211,7 @@ mod tests {
         }
         // A chosen folder in another chosen one stands at the top alone.
         let places = [MINE.to_owned(), "b".to_owned()];
-        let view = View::new(&all, &places, "My files");
+        let view = View::new(&all, &places, "My files", System::Mac);
         assert_eq!(shape(&view, "b"), "in /");
         assert_eq!(shape(&view, "a"), "in ");
         let ids = |folder| {

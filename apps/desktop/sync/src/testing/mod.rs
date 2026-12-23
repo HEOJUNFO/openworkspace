@@ -7,8 +7,14 @@ pub mod memory;
 
 use std::{
     io,
-    sync::atomic::{AtomicBool, AtomicI64, Ordering},
+    sync::{
+        Mutex, PoisonError,
+        atomic::{AtomicBool, AtomicI64, Ordering},
+    },
 };
+
+/// What others do right before the engine's next step, whatever that is. It hears a name of the step.
+pub type Meanwhile = Box<dyn FnMut(&str) + Send>;
 
 /// Ends everything at one step, as a crash does: whatever the engine still tries fails until the next start.
 #[derive(Default)]
@@ -18,6 +24,7 @@ pub struct Fuse {
     /// How many steps there were.
     burnt: AtomicI64,
     blown: AtomicBool,
+    pub meanwhile: Mutex<Option<Meanwhile>>,
 }
 impl Fuse {
     pub fn new() -> Self {
@@ -41,6 +48,19 @@ impl Fuse {
     pub fn burnt(&self) -> i64 {
         self.burnt.load(Ordering::SeqCst)
     }
+    /// Lets the others do something.
+    pub fn pause(&self, step: &str) {
+        let shared = || {
+            self.meanwhile
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+        };
+        let meanwhile = shared().take();
+        if let Some(mut meanwhile) = meanwhile {
+            meanwhile(step);
+            shared().get_or_insert(meanwhile);
+        }
+    }
     /// Asked before every step that changes something. Answers whether it still happens.
     pub fn burn(&self) -> bool {
         if self.is_blown() {
@@ -58,6 +78,7 @@ impl Fuse {
         true
     }
     fn step(&self) -> io::Result<()> {
+        self.pause("disk");
         if self.burn() {
             Ok(())
         } else {
@@ -65,6 +86,7 @@ impl Fuse {
         }
     }
     fn alive(&self) -> io::Result<()> {
+        self.pause("disk");
         if self.is_blown() {
             Err(io::Error::other("the fuse has blown"))
         } else {
