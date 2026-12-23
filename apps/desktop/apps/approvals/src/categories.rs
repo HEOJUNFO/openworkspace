@@ -454,6 +454,7 @@ impl Render for Categories {
             .mx_auto()
             .gap(px(12.))
             .p(px(20.))
+            .pb(px(88.))
             .child(quiet(cx.text("approvals.catalog.lead"), cx))
             .child(body)
             .child(quiet(cx.text("approvals.catalog.history"), cx));

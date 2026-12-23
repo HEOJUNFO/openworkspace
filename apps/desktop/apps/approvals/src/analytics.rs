@@ -137,7 +137,7 @@ impl Analytics {
     ) -> Self {
         let filter = cx.new(|cx| Filter::counting(about, window, cx));
         let heard = [
-            cx.subscribe_in(&filter, window, |this, filter, _: &Narrowed, window, cx| {
+            cx.subscribe_in(&filter, window, |this, filter, _: &Narrowed, _, cx| {
                 // Another filter is no longer the saved report.
                 let filter = filter.update(cx, |filter, cx| filter.counted(cx));
                 if !this
@@ -740,6 +740,7 @@ impl Render for Analytics {
             .mx_auto()
             .gap(px(14.))
             .p(px(20.))
+            .pb(px(88.))
             .child(quiet(cx.text("approvals.report.lead"), cx))
             .child(body);
         let export = Button::new("export")

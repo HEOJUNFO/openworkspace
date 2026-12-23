@@ -20,7 +20,7 @@ use gpui_component::{
 use ows_api::approvals as api;
 use ows_ui::palette::Paint;
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Route, When, Words, Workspace,
+    Calls, Loaded, Named, Paints, Route, When, Words,
     formatted::unformatted,
     money::money,
     open_link,
@@ -763,12 +763,17 @@ impl Inbox {
             }
             Loaded::Ready(items) => {
                 let lines: Vec<_> = items.iter().map(|item| self.draw_line(item, cx)).collect();
-                column()
+                let list = column()
                     .id("requests")
                     .size_full()
                     .track_scroll(&self.scroll)
                     .overflow_y_scroll()
-                    .children(lines)
+                    .children(lines);
+                div()
+                    .relative()
+                    .size_full()
+                    .child(list)
+                    .named("requests")
                     .into_any_element()
             }
         }
@@ -780,12 +785,20 @@ impl Inbox {
         Some(
             row()
                 .flex_none()
-                .justify_end()
                 .gap(px(8.))
                 .px(px(16.))
                 .py(px(10.))
                 .border_t_1()
                 .border_color(cx.paint().outline_variant)
+                .child(
+                    Button::new("approve-chosen")
+                        .outline()
+                        .label(approve)
+                        .loading(self.busy)
+                        .disabled(count == 0 || self.busy)
+                        .on_click(cx.listener(|this, _, window, cx| this.ask_batch(window, cx)))
+                        .named("approve-chosen"),
+                )
                 .child(
                     Button::new("stop-choosing")
                         .ghost()
@@ -795,15 +808,6 @@ impl Inbox {
                             cx.notify();
                         }))
                         .named("stop-choosing"),
-                )
-                .child(
-                    Button::new("approve-chosen")
-                        .outline()
-                        .label(approve)
-                        .loading(self.busy)
-                        .disabled(count == 0 || self.busy)
-                        .on_click(cx.listener(|this, _, window, cx| this.ask_batch(window, cx)))
-                        .named("approve-chosen"),
                 ),
         )
     }
@@ -842,9 +846,4 @@ impl Render for Inbox {
 /// A route of this app.
 pub fn place(part: &str) -> Route {
     Route::of(["approvals", part])
-}
-
-/// Whether a person is the one who is signed in.
-pub fn is_me(id: &str, cx: &App) -> bool {
-    Workspace::of(cx).me.user.id == id
 }

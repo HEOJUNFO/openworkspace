@@ -12,7 +12,7 @@ use gpui_component::checkbox::Checkbox;
 use ows_api::approvals as api;
 use ows_ui::{
     Calls, Named, Paints, When, Words,
-    parts::{column, field, quiet, row},
+    parts::{column, field, pointed, quiet},
     pick::{Chosen, People, Someone},
 };
 
@@ -64,7 +64,7 @@ impl Render for Scope {
                         cx.emit(Changed);
                         cx.notify();
                     }));
-                row().relative().child(tick).named(format!("cover {name}"))
+                pointed(tick, format!("cover {name}"))
             });
             let ticks: Vec<_> = ticks.collect();
             let none = self
@@ -89,9 +89,9 @@ impl Render for Scope {
             }));
         column()
             .gap(px(8.))
-            .child(row().relative().child(limited).named("cover-limit"))
+            .child(pointed(limited, "cover-limit"))
             .children(templates)
-            .child(row().relative().child(pending).named("cover-pending"))
+            .child(pointed(pending, "cover-pending"))
     }
 }
 
@@ -126,6 +126,7 @@ impl LeaveCover {
         });
         let person = cx.new(|cx| {
             People::new(hint, window, cx)
+                .patient()
                 .one()
                 .having(chosen.into_iter().collect())
         });
@@ -204,7 +205,7 @@ impl Render for LeaveCover {
             .border_1()
             .border_color(paint.outline_variant)
             .rounded(px(8.))
-            .child(row().relative().child(tick).named("cover"))
+            .child(pointed(tick, "cover"))
             .children(rest)
     }
 }

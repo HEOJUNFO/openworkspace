@@ -27,7 +27,7 @@ use ows_ui::{
     drive::ask_files,
     formatted::Writing,
     money::number,
-    parts::{chip, column, icon_button, quiet, row, symbol},
+    parts::{chip, column, icon_button, pointed, quiet, row, symbol},
     pick::{Chosen, People, Someone, choice_button},
 };
 use serde_json::json;
@@ -467,7 +467,7 @@ impl Form {
                     .on_click(cx.listener(move |this, given: &usize, _, cx| {
                         this.set(&id, (*given).into(), cx)
                     }));
-                row().relative().child(stars).named(name).into_any_element()
+                pointed(stars, name).into_any_element()
             }
             ("multiple_choice_grid" | "checkbox_grid", _) => {
                 let this = cx.entity();
@@ -491,7 +491,7 @@ impl Form {
                     .on_click(
                         cx.listener(move |this, on: &bool, _, cx| this.set(&id, (*on).into(), cx)),
                     );
-                row().relative().child(tick).named(name).into_any_element()
+                pointed(tick, name).into_any_element()
             }
             (_, Some(Control::Line(state))) => {
                 // What is added up out of rows is no answer of its own.
@@ -595,7 +595,7 @@ impl Form {
                 .on_click(cx.listener(move |this, _: &bool, _, cx| {
                     this.set(&id, label.clone().into(), cx)
                 }));
-            row().relative().child(radio).named(name).into_any_element()
+            pointed(radio, name).into_any_element()
         });
         let choices: Vec<_> = choices.collect();
         let other = field.allow_other.then(|| {
@@ -646,7 +646,7 @@ impl Form {
                     }
                     this.set(&id, next.into(), cx);
                 }));
-            row().relative().child(tick).named(name).into_any_element()
+            pointed(tick, name).into_any_element()
         });
         let boxes: Vec<_> = boxes.collect();
         let other = field.allow_other.then(|| {
@@ -739,10 +739,12 @@ impl Form {
             .clone()
             .map_or_else(|| cx.text("approvals.form.selectDepartment"), Into::into);
         let mut choices = vec![(String::new(), none)];
-        choices.extend(about.departments.iter().map(|one| {
-            let path = one.display_path.as_ref().unwrap_or(&one.name);
-            (one.id.clone(), SharedString::from(path.clone()))
-        }));
+        choices.extend(
+            about
+                .departments
+                .iter()
+                .map(|one| (one.id.clone(), SharedString::from(one.path().to_owned()))),
+        );
         let (this, id) = (cx.entity(), field.id.clone());
         let button = choice_button(
             format!("field {}", field.label),

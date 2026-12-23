@@ -138,7 +138,7 @@ impl Paper {
             .into_iter()
             .map(|(id, name)| Someone::person(id, name))
             .collect();
-        let copy_to = cx.new(|cx| People::new(hint, window, cx).having(copied));
+        let copy_to = cx.new(|cx| People::new(hint, window, cx).patient().having(copied));
         let hint = cx.text("approvals.detail.resubmitNotePlaceholder");
         let note = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let mut heard = vec![
@@ -569,20 +569,11 @@ impl Render for Paper {
                         .child(
                             row()
                                 .flex_none()
-                                .justify_end()
                                 .gap(px(8.))
                                 .px(px(16.))
                                 .py(px(10.))
                                 .border_t_1()
                                 .border_color(paint.outline_variant)
-                                .child(
-                                    Button::new("cancel-paper")
-                                        .outline()
-                                        .label(cx.text("approvals.action.cancel"))
-                                        .disabled(self.busy)
-                                        .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Left)))
-                                        .named("cancel-paper"),
-                                )
                                 .child(
                                     Button::new("send")
                                         .primary()
@@ -595,6 +586,14 @@ impl Render for Paper {
                                             }),
                                         )
                                         .named("send"),
+                                )
+                                .child(
+                                    Button::new("cancel-paper")
+                                        .outline()
+                                        .label(cx.text("approvals.action.cancel"))
+                                        .disabled(self.busy)
+                                        .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Left)))
+                                        .named("cancel-paper"),
                                 ),
                         ),
                 )

@@ -1,0 +1,9 @@
+//! Approvals, walked through as a person: `OWS_TOUR=… OWS_TOUR_COOKIE=… cargo test -p ows-approvals --test tour --
+//! --ignored`.
+
+mod acts;
+mod common;
+mod design;
+mod lists;
+mod manage;
+mod paper;

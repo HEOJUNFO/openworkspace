@@ -28,8 +28,8 @@ use ows_ui::{
     money::money,
     open,
     parts::{
-        column, confirm, failed, field, heading, main_head, quiet, row, toast, toast_problem,
-        waiting_rows,
+        column, confirm, failed, field, heading, main_head, pointed, quiet, row, toast,
+        toast_problem, waiting_rows,
     },
     pick::{Chosen, People, Someone, choice_button},
 };
@@ -49,7 +49,7 @@ pub struct Delegations {
     most: Entity<InputState>,
     currency: Entity<InputState>,
     busy: bool,
-    heard: Vec<Subscription>,
+    _heard: Vec<Subscription>,
 }
 
 impl Delegations {
@@ -98,7 +98,7 @@ impl Delegations {
             most,
             currency,
             busy: false,
-            heard,
+            _heard: heard,
         };
         this.show(None, window, cx);
         this.read(window, cx);
@@ -455,7 +455,7 @@ impl Delegations {
                     set(this, *on);
                     cx.notify();
                 }));
-            row().relative().child(tick).named(id)
+            pointed(tick, id)
         };
         let most = self.most.read(cx).value().trim().replace(',', "");
         let fits = most.is_empty() || most.parse::<f64>().is_ok_and(|most| most >= 0.);
@@ -646,6 +646,7 @@ impl Render for Delegations {
             .mx_auto()
             .gap(px(20.))
             .p(px(20.))
+            .pb(px(88.))
             .child(away)
             .child(agent);
         column()

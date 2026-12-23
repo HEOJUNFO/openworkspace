@@ -35,13 +35,8 @@ answers! {
     TemplateStarters => Starters,
     TemplateList => Templates,
     TemplateGet => TemplateWithVersions,
-    TemplateCreate => Template,
-    TemplateUpdate => Template,
     TemplatePublish => Template,
     TemplateArchive => Template,
-    TemplateReview => Review,
-    TemplateSimulate => Review,
-    TemplateGenerate => Review,
     CategoryList => Catalog,
     CategoryChange => Catalog,
     ReportGet => Report,
@@ -50,6 +45,26 @@ answers! {
     DelegateSet => Away,
     AgentDelegationList => AgentDelegations,
     AgentDelegationSet => Value,
+}
+
+/// The same where a design goes in as a whole: it is kept as the server has it, so it is not taken apart here.
+macro_rules! designs {
+    ($($name:ident => $answer:ty,)*) => {$(
+        pub struct $name;
+        impl Capability for $name {
+            const ID: &'static str = <api::$name as Capability>::ID;
+            type Input = Value;
+            type Output = $answer;
+        }
+    )*};
+}
+designs! {
+    TemplateCreate => Template,
+    TemplateUpdate => Template,
+    TemplateReview => Review,
+    TemplateSimulate => Review,
+    TemplateGenerate => Review,
+    ReportingSync => Synced,
 }
 
 /// What other modules answer, with the fields that are shown here.
@@ -64,6 +79,26 @@ impl Capability for Members {
     const ID: &'static str = "organization.member.list";
     type Input = Value;
     type Output = Vec<Member>;
+}
+
+pub struct GroupList;
+impl Capability for GroupList {
+    const ID: &'static str = "organization.group.list";
+    type Input = Value;
+    type Output = Vec<Named>;
+}
+pub struct RoleList;
+impl Capability for RoleList {
+    const ID: &'static str = "organization.role.list";
+    type Input = Value;
+    type Output = Roles;
+}
+/// The files of the person, of which only the names are read.
+pub struct FileList;
+impl Capability for FileList {
+    const ID: &'static str = "drive.file.list";
+    type Input = Value;
+    type Output = Vec<Named>;
 }
 
 /// Types that are read as the contract writes them. What a server of another version leaves out is empty.
@@ -225,7 +260,7 @@ shapes! {
     Money { amount: f64, currency: String, }
 
     Templates { templates: Vec<Template>, can_manage_templates: bool, }
-    TemplateWithVersions { template: Template, versions: Vec<Version>, }
+    TemplateWithVersions { template: Template, versions: Vec<Value>, }
     Template {
         id: String,
         slug: String,
@@ -243,10 +278,9 @@ shapes! {
         chain_spec: Value,
         special_cases: Value,
         reporting_base_file_id: Option<String>,
-        template_admin_ids: Vec<String>,
+        reporting_base_table_id: Option<String>,
         updated_at: i64,
     }
-    Version { version_number: i64, name: String, created_at: i64, }
     Starters { starters: Vec<Starter>, }
     Starter {
         slug: String,
@@ -314,6 +348,8 @@ shapes! {
     }
     Preset { id: String, name: String, filter: api::report_save::Filter, frequency: String, }
     Saved { id: String, }
+    Synced { table_id: String, synced_count: i64, }
+    Roles { roles: Vec<Named>, }
 
     Away { delegate: Option<Delegate>, }
     Delegate {
@@ -462,6 +498,14 @@ impl Field {
     }
     pub fn currency(&self) -> Option<&str> {
         self.currency_code.as_deref().or(self.currency.as_deref())
+    }
+}
+
+impl Department {
+    /// Where it stands among the departments. The slash the server begins with says nothing to a reader.
+    pub fn path(&self) -> &str {
+        let path = self.display_path.as_ref().unwrap_or(&self.name);
+        path.trim_start_matches('/')
     }
 }
 

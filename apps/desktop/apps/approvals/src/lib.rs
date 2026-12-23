@@ -11,7 +11,10 @@ mod chooser;
 mod cover;
 mod decide;
 mod delegate;
+mod designer;
 mod draft;
+mod edit;
+mod fields;
 mod filter;
 mod form;
 mod inbox;
@@ -19,10 +22,15 @@ mod lines;
 mod linked;
 mod materials;
 mod model;
+mod outline;
 mod paper;
+mod policy;
 mod preview;
 mod request;
+mod route;
 mod starters;
+mod templates;
+mod tools;
 mod way;
 
 use about::About;
@@ -31,8 +39,8 @@ use categories::Categories;
 use chooser::Chooser;
 use delegate::Delegations;
 use gpui::{
-    AnyView, AppContext, Context, Div, Entity, IntoElement, Render, Subscription, Window, div,
-    prelude::*, px,
+    AnyView, AppContext, Context, Div, Entity, IntoElement, Render, SharedString, Subscription,
+    Window, div, prelude::*, px,
 };
 use gpui_component::scroll::ScrollableElement;
 use inbox::Inbox;
@@ -42,6 +50,7 @@ use ows_ui::{
 };
 use paper::Paper;
 use request::RequestView;
+use templates::Templates;
 
 pub fn entry() -> Entry {
     ows_ui::texts::add(
@@ -74,6 +83,7 @@ enum Place {
     View(&'static str),
     Records,
     New,
+    Templates,
     Delegations,
     Categories,
     Analytics,
@@ -104,6 +114,21 @@ impl Page for Approvals {
                 Some(template) => self.begin(template.to_owned(), window, cx),
                 None => self.choose(window, cx),
             },
+            Some("templates") => {
+                let wanted = route
+                    .get("edit")
+                    .or(route.get("starter"))
+                    .map(str::to_owned);
+                let page = cx.new(|cx| Templates::new(wanted, self.about.clone(), window, cx));
+                let heard = cx.subscribe_in(
+                    &page,
+                    window,
+                    |_, _, templates::Said::Begin(id), window, cx| {
+                        open(inbox::place("new").with("template", id), window, cx);
+                    },
+                );
+                self.put(Place::Templates, page.into(), Some(heard), cx);
+            }
             Some("records") => self.show(Place::Records, window, cx),
             Some("delegations") => {
                 let page = cx.new(|cx| Delegations::new(self.about.clone(), window, cx));
@@ -202,8 +227,8 @@ impl Approvals {
         let heard = cx.subscribe_in(&view, window, |this, _, said, window, cx| match said {
             request::Said::Close => open(Route::of(["approvals"]), window, cx),
             request::Said::Changed => this.renew(cx),
-            request::Said::Decided(id) => {
-                this.offer_next(id, window, cx);
+            request::Said::Decided(id, done) => {
+                this.offer_next(id, done.clone(), window, cx);
                 this.renew(cx);
             }
         });
@@ -220,14 +245,20 @@ impl Approvals {
         self.inbox.update(cx, |inbox, cx| inbox.read(cx));
         self.about.update(cx, |about, cx| about.read(cx));
     }
-    /// After a decision, a way on to the next request that waits.
-    fn offer_next(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    /// Says that a decision is made, with a way on to the next request that waits.
+    fn offer_next(
+        &mut self,
+        id: &str,
+        done: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(next) = self.inbox.read(cx).next_after(id) else {
-            return;
+            return ows_ui::parts::toast(done, window, cx);
         };
         let route = Route::of(["approvals", &next]);
         ows_ui::parts::toast_with(
-            cx.text("approvals.next.waits"),
+            format!("{done} {}", cx.text("approvals.next.waits")),
             cx.text("approvals.action.next"),
             move |window, cx| open(route.clone(), window, cx),
             window,
@@ -310,6 +341,14 @@ impl Approvals {
             0,
             cx,
         );
+        let templates = line(
+            "templates",
+            "edit_document",
+            "approvals.nav.templates",
+            Place::Templates,
+            0,
+            cx,
+        );
         let categories = order.then(|| {
             line(
                 "categories",
@@ -359,6 +398,7 @@ impl Approvals {
                         .children(views)
                         .child(away)
                         .child(side_section(cx.text("approvals.manage")))
+                        .child(templates)
                         .children(categories)
                         .children(records)
                         .children(analytics),
@@ -373,6 +413,7 @@ impl Approvals {
             }
             Place::Records => open(inbox::place("records"), window, cx),
             Place::New => open(inbox::place("new"), window, cx),
+            Place::Templates => open(inbox::place("templates"), window, cx),
             Place::Delegations => open(inbox::place("delegations"), window, cx),
             Place::Categories => open(inbox::place("categories"), window, cx),
             Place::Analytics => open(inbox::place("analytics"), window, cx),
@@ -444,6 +485,13 @@ mod tests {
                 include_str!("paper.rs"),
                 include_str!("preview.rs"),
                 include_str!("request.rs"),
+                include_str!("tools.rs"),
+                include_str!("templates.rs"),
+                include_str!("route.rs"),
+                include_str!("policy.rs"),
+                include_str!("outline.rs"),
+                include_str!("fields.rs"),
+                include_str!("designer.rs"),
             ],
             &["approvals."],
         );

@@ -37,8 +37,8 @@ pub enum Said {
     Close,
     /// Something changed that lists show.
     Changed,
-    /// This person decided, and what waits next may follow.
-    Decided(String),
+    /// This person decided, said with the words given, and what waits next may follow.
+    Decided(String, SharedString),
 }
 
 pub struct RequestView {
@@ -153,12 +153,13 @@ impl RequestView {
                 self.summary = None;
                 self.note.clear();
                 self.show(request, cx);
-                toast(cx.text(done), window, cx);
-                cx.emit(if decided {
-                    Said::Decided(self.id.clone())
+                let done = cx.text(done);
+                if decided {
+                    cx.emit(Said::Decided(self.id.clone(), done));
                 } else {
-                    Said::Changed
-                });
+                    toast(done, window, cx);
+                    cx.emit(Said::Changed);
+                }
             }
             Err(error) if decide::moved_on(&error) => {
                 self.read(cx);
@@ -823,28 +824,7 @@ impl RequestView {
                 .on_click(cx.listener(move |this, _, window, cx| act(this, window, cx)))
         };
         let mut acts: Vec<AnyElement> = vec![];
-        if request.can_return {
-            acts.push(
-                act(
-                    "return",
-                    "undo",
-                    "approvals.action.return",
-                    Self::ask_return,
-                    cx,
-                )
-                .named("return")
-                .into_any_element(),
-            );
-        }
         if request.can_decide {
-            let decline = act(
-                "decline",
-                "close",
-                "approvals.action.decline",
-                |this, window, cx| this.ask_decision(false, window, cx),
-                cx,
-            );
-            acts.push(decline.named("decline").into_any_element());
             let approve = act(
                 "approve",
                 "check",
@@ -859,6 +839,24 @@ impl RequestView {
                     .named("approve")
                     .into_any_element(),
             );
+            let decline = act(
+                "decline",
+                "close",
+                "approvals.action.decline",
+                |this, window, cx| this.ask_decision(false, window, cx),
+                cx,
+            );
+            acts.push(decline.named("decline").into_any_element());
+        }
+        if request.can_return {
+            let back = act(
+                "return",
+                "undo",
+                "approvals.action.return",
+                Self::ask_return,
+                cx,
+            );
+            acts.push(back.named("return").into_any_element());
         }
         if request.can_resubmit {
             acts.push(
@@ -875,9 +873,9 @@ impl RequestView {
             );
         }
         (!acts.is_empty()).then(|| {
+            // Messages come up in the right corner. What decides stands on the left, where none of them covers it.
             row()
                 .flex_none()
-                .justify_end()
                 .flex_wrap()
                 .gap(px(8.))
                 .px(px(16.))
@@ -923,9 +921,11 @@ impl Render for RequestView {
                 )
                 .child(
                     div()
+                        .relative()
                         .flex_1()
                         .min_h_0()
-                        .child(self.draw_request(request, cx)),
+                        .child(self.draw_request(request, cx))
+                        .named(format!("open {}", request.title)),
                 )
                 .children(self.draw_acts(request, cx)),
         }
