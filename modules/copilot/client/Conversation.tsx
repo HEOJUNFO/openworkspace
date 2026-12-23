@@ -542,8 +542,8 @@ interface PrivateThread {
   recorder(selection: RunSourceSelection[], sent: () => void): ReactNode;
 }
 
-export function Conversation({ wide = false, tools, setupStore, privateThread }: {
-  wide?: boolean; tools?: { menu: HTMLDivElement; close(): void }; setupStore?: typeof conversationStore; privateThread?: PrivateThread;
+export function Conversation({ admin = false, wide = false, tools, setupStore, privateThread }: {
+  admin?: boolean; wide?: boolean; tools?: { menu: HTMLDivElement; close(): void }; setupStore?: typeof conversationStore; privateThread?: PrivateThread;
 }) {
   const store = privateThread?.store ?? setupStore ?? conversationStore;
   const { say, stop, dismissError, uploadFolder, useConversation } = store;
@@ -1217,7 +1217,10 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
   // Summaries open their own history, while a reply draft writes to the current one.
   const chatShortcuts = page.resolved?.moduleId === "chat" ? suggestionsFor(page.resolved).filter(key =>
     surfaceAction(key)?.field === "chatAction" && (key !== "draftChatReply" || active.resolved)) : [];
-  const suggestions = currentProject ? ["summarizeProject", "projectChanges", "projectRisks", "projectReview"] : setupStore ? ["setupSite", "setupGroups", "setupPolicy"] : chatShortcuts.length ? chatShortcuts : suggestionsFor(active.resolved);
+  const suggestions = currentProject ? ["summarizeProject", "projectChanges", "projectRisks", "projectReview"]
+    : setupStore ? ["setupSite", "setupGroups", "setupPolicy"]
+    : admin && !explicit && !conversation.binding ? ["adminPage", "adminAi", "adminReview"]
+    : chatShortcuts.length ? chatShortcuts : suggestionsFor(active.resolved);
   const first = who?.principal?.user.name.split(" ")[0];
   const voiceSelection: RunSourceSelection[] = going ? [] : selection.map(item =>
     item.kind === "project" ? { kind: "project", projectId: item.projectId, linkedSince: item.linkedSince } : item);

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { agentColors } from "../platform/core/src/agent-face.ts";
-import { chooseInitialLayout, CORE, fillAdministrator, freshServer, makeAdministrator, openAgentSetup, WITH_AI } from "./support/first-run";
+import { chooseInitialLayout, CORE, fillAdministrator, freshServer, makeAdministrator, openAgentSetup, skipStarterPack, WITH_AI } from "./support/first-run";
+import { expectReadableHover } from "./support/contrast";
 import { menuItem, row, side } from "./support/workspace";
 import { STUB_KEY, startModelStub } from "./support/model-stub.mjs";
 
@@ -170,6 +171,136 @@ test("Skip AI setup opens starter packs and keeps the selected layout without an
     await expect(page.getByTestId("interface-pack-card-slack")).toHaveAccessibleName("Slack Active Switch apps from the left sidebar.");
     await expect(page.getByText("To choose which app opens first, go to Account › Start page.")).toBeVisible();
   } finally {
+    await server.stop();
+  }
+});
+
+test("after skipping AI, Admin verifies the provider, resumes suggested roles and records the first Copilot call", async ({ page }) => {
+  test.setTimeout(120_000);
+  const server = await freshServer(WITH_AI, "embedded");
+  const model = await startModelStub();
+  const admin = server.origin + "/#/admin/p/models.ai";
+  const read = async (id: string) => {
+    const response = await page.request.post(server.origin + "/workspace-api/capabilities/" + id, { data: {} });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  try {
+    await page.goto(server.link);
+    await makeAdministrator(page);
+    await page.getByRole("button", { name: "Skip AI setup for now" }).click();
+    await skipStarterPack(page);
+    await page.getByRole("button", { name: "Open the workspace" }).click();
+    await expect(page).toHaveURL(server.origin + "/#/");
+    const header = page.locator('button[data-panel="copilot"]');
+    const panel = page.locator('aside.side-panel[data-panel="copilot"]');
+    await page.goto(server.origin + "/#/admin/copilot");
+    await expect(header).toHaveCount(0);
+    await page.getByRole("link", { name: "Open AI models and policies" }).click();
+    const setup = page.getByRole("button", { name: "Set up AI", exact: true });
+    await expectReadableHover(setup);
+    await setup.click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Provider").selectOption("openai-compatible");
+    await dialog.getByLabel("Address").fill(model.url);
+    await dialog.getByLabel("API key").fill("incorrect");
+    await dialog.getByRole("button", { name: "Connect and continue" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("refused the key");
+    expect(await read("models.connection.list")).toEqual([]);
+
+    await dialog.getByLabel("API key").fill(STUB_KEY);
+    await dialog.getByRole("button", { name: "Connect and continue" }).click();
+    await expect(dialog.getByLabel("Main model")).toHaveValue(/\/gpt-4\.1$/);
+    await expect(dialog.getByRole("combobox")).toHaveCount(1);
+    await dialog.getByText("Advanced settings", { exact: false }).click();
+    await expect(dialog.getByLabel("Fast model")).toHaveValue(/\/gpt-4\.1-mini$/);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await read("models.connection.list")).toHaveLength(1);
+    expect((await read("models.role.list")).roles.some((role: { model?: object }) => role.model)).toBe(false);
+
+    await page.goto(server.origin + "/#/admin/copilot");
+    await page.reload();
+    await page.getByRole("link", { name: "Set up Copilot" }).click();
+    await expect(dialog.getByLabel("Main model")).toHaveValue(/\/gpt-4\.1$/);
+    await dialog.getByRole("button", { name: "Save roles and continue" }).click();
+    await expect(dialog.getByRole("button", { name: "Enable recommended features" })).toBeVisible();
+    await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+    await expect(header).toHaveCount(0);
+    expect((await read("models.feature.list")).features.some((feature: { enabled: boolean }) => feature.enabled)).toBe(false);
+    await dialog.getByRole("button", { name: "Choose features myself" }).click();
+    await expect(dialog.getByRole("listitem").filter({ has: page.getByText("Copilot", { exact: true }) }).getByRole("checkbox")).toBeChecked();
+    await dialog.getByRole("button", { name: "Select all on-demand", exact: true }).click();
+    await expect(dialog.getByRole("button", { name: "Enable recommended features" })).toHaveCount(0);
+    const selected = await dialog.getByRole("checkbox", { checked: true }).count();
+    await dialog.getByRole("button", { name: "Turn on the ticked features" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("status").filter({ hasText: selected + " AI features enabled" })).toBeVisible();
+    // Neither a reload nor a window focus change should be needed to refresh the panel.
+    await expect(header).toBeVisible();
+    await page.getByRole("button", { name: "Try Copilot" }).click();
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText("Which AI features still need a model?", { exact: true })).toBeVisible();
+    const organizationSetup = panel.getByRole("button", { name: "Set up the organization" });
+    await expectReadableHover(organizationSetup);
+    await organizationSetup.focus();
+    await organizationSetup.press("Enter");
+    await expect(panel.getByText("What would you like to set up? You approve each change.")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Help me create groups and invite people from my list." })).toBeVisible();
+    await panel.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(organizationSetup).toBeVisible();
+    await header.click();
+    await expect(panel).toBeHidden();
+    const enabled = (await read("models.feature.list")).features.filter((feature: { enabled: boolean }) => feature.enabled);
+    expect(enabled).toHaveLength(selected);
+    expect(enabled.every((feature: { runs: string }) => feature.runs === "asked")).toBe(true);
+    await page.getByRole("tab", { name: "Usage" }).click();
+    await expect(page.getByText("Connection tests and setup greetings", { exact: false })).toBeVisible();
+    await page.getByRole("combobox", { name: "Outcome" }).selectOption("failed");
+    await expect(page.getByText("No calls match these filters.")).toBeVisible();
+
+    await page.getByRole("tab", { name: "Advanced settings", exact: true }).click();
+    await expect(page.locator(".ad-setting").first()).toBeVisible();
+    await page.locator(".ad-nav").getByRole("link", { name: "Copilot for employees", exact: true }).click();
+    await page.reload();
+    await expect(header).toBeVisible();
+    const navigation = page.locator(".ad-nav");
+    await expect(navigation.locator('a[href="#/admin/p/copilot.setup"], a[href="#/admin/models"]')).toHaveCount(0);
+    await expect(navigation.getByRole("link", { name: "Shared agents", exact: true, includeHidden: true })).toHaveCount(1);
+    await expect(page.getByRole("link", { name: "My preferences" })).toHaveAttribute("href", "#/agent/profile");
+    const style = page.locator('[data-setting-key="copilot.profile.style"]');
+    await expect(style).toContainText("Default · members can change");
+    await style.getByRole("button", { name: "Change", exact: true }).click();
+    await style.getByRole("combobox").selectOption("formal");
+    await style.getByRole("checkbox", { name: "Require this value for everyone" }).check();
+    const save = style.getByRole("button", { name: "Save", exact: true });
+    await expect(save).toBeDisabled();
+    await style.getByLabel("Lock reason").fill("Company style guide");
+    await save.click();
+    await expect(style).toContainText("Locked for everyone");
+    expect((await read("copilot.profile.read")).profile.items.style).toMatchObject({ value: "formal", locked: "Company style guide" });
+    await page.getByRole("tab", { name: "Employee assistants" }).click();
+    await expect(page.getByRole("tab", { name: "Employee assistants", selected: true })).toBeVisible();
+    await page.getByRole("tab", { name: "Organization settings", exact: true }).click();
+    const open = page.getByRole("button", { name: "Open Copilot", exact: true });
+    await expectReadableHover(open);
+    await open.click();
+    const input = panel.locator(".cp-composer").getByRole("textbox");
+    await page.request.post(`http://127.0.0.1:${model.port}/stub/script`, {
+      data: { model: "gpt-4.1", responses: [{ text: "Hello from your assistant." }] },
+    });
+    await input.fill("Say hello");
+    await input.press("Enter");
+    await expect(panel.getByText("Hello from your assistant.", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => read("models.usage.list"), { timeout: 20_000 }).toContainEqual(
+      expect.objectContaining({ use: "copilot.chat", model: "gpt-4.1", outcome: "done" }),
+    );
+    await header.click();
+    await page.goto(admin + "/usage");
+    await expect(page.getByRole("table", { name: "Usage" })).toContainText("copilot.chat");
+    await expect(page.getByText("Some calls have no cost estimate.", { exact: false })).toBeVisible();
+  } finally {
+    await model.close();
     await server.stop();
   }
 });

@@ -1,6 +1,6 @@
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { useEffect, useState, type ReactNode } from "react";
-import { sessionScope, useSession } from "@open-workspace/client-core/account";
+import { refreshSession, sessionScope, useSession } from "@open-workspace/client-core/account";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { COPILOT_FEATURE } from "@open-workspace/copilot-contracts";
 import { useT } from "@open-workspace/client-core/i18n";
@@ -37,6 +37,7 @@ export function SetupModelConsent({ children, identity = false }: { identity?: b
     setFailure("");
     try {
       await callCapability("models.feature.enable", { feature: feature.id, expectedVersion: feature.version, uses: uses.map(use => ({ use: use.id, model: use.proposal })) });
+      await refreshSession();
       setReload(count => count + 1);
     } catch (error) { setFailure(error instanceof Error ? error.message : String(error)); }
     finally { setBusy(false); }

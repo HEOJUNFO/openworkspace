@@ -115,6 +115,8 @@ Type `@` and choose a project in **Projects**, browse with `@Projects`, or open 
 
 In the employee's private Chat, **Chat highlights** lets them opt into direct messages, individual mentions and replies in threads they follow. They choose a one-, five-, fifteen- or sixty-minute digest interval. Each card identifies the sender and opens the original message. Dismissing it persists across outbox replay. Snoozing schedules one new private notification in working hours. The employee's Chat permissions, current message text, and whether they already replied are checked when the card is displayed. The secretary stores Chat notification identifiers in the delivery receipt. Select a personal task, Doc, Sheet or presentation to make an editable copy. The original messages are read again before creation, and another click opens the saved output. The task links to its source while the underlying Chat message is accessible.
 
+In Admin, organization administrators can choose **Set up the organization** in the regular side panel. The view uses the same isolated setup conversation as first run, including its limited tools and confirmation of each change (SUT-07). Back returns to the regular conversation. An old setup-help bookmark opens this view. The employee directory is under **Copilot for employees**. Shared profiles, meeting and space controls, and delegation activity are under **Shared agents**.
+
 ## Owns
 
 Secretary conversations share an [answer format](DESIGN.md#interactive-answers-and-private-notices-cop-08-cop-11-wsa-025) for illustrated Markdown, visualizations, editable replies and sandboxed page previews. A review, a change to a document or the creation of a Sites draft still requires its own workspace action.

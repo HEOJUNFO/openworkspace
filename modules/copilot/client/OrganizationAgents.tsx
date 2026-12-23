@@ -5,14 +5,15 @@ import { errorText } from "@open-workspace/client-core/shell";
 import { agentPersonaIds, firstFace, type AgentPersona } from "@open-workspace/core/agent-face";
 import { sharedAgentCapabilities, type SharedAgent } from "@open-workspace/core/service-account";
 import { AgentAvatar } from "@open-workspace/client-core/AgentAvatar";
+import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import { FaceControls } from "./FaceControls";
 
 interface Space { id: string; name: string }
 
-export function OrganizationAgents() {
+export function OrganizationAgents({ manage }: { manage?: string }) {
   const t = useT();
-  const [accounts, setAccounts] = useState<SharedAgent[]>([]);
+  const [accounts, setAccounts] = useState<SharedAgent[]>();
   const [editing, setEditing] = useState<SharedAgent>();
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -24,14 +25,16 @@ export function OrganizationAgents() {
     }, failure => { if (here) setError(errorText(failure)); });
     return () => { here = false; };
   }, [reload]);
-  return <section className="ad-section" aria-labelledby="cp-organization-agents">
+  return <section className="ad-section ad-card" aria-labelledby="cp-organization-agents">
     <h2 id="cp-organization-agents">{t("copilot.organizationAgents.title")}</h2>
-    <a href="#/agents/shared">{t("copilot.organizationAgents.manage")}</a>
+    <p className="ad-lead">{t("copilot.adminAgents.manageHint")}</p>
+    <div className="ad-actions"><a className="ad-button primary" href={manage ?? "#/agents/shared"}>{t("copilot.organizationAgents.manage")}</a></div>
+    {!accounts && !error && <LoadingBar label={t("copilot.loading")}/>}
     {error && <p className="ad-error" role="alert">{error}</p>}
     {saved && <p role="status">{t("copilot.agent.saved")}</p>}
     {editing ? <Editor key={editing.id} account={editing} close={(updated) => {
       setEditing(undefined); setSaved(updated); setReload(value => value + 1);
-    }}/> : <label className="cp-field cp-org-agent-picker">{t("copilot.organizationAgents.account")}
+    }}/> : accounts && accounts.length > 0 && <label className="cp-field cp-org-agent-picker">{t("copilot.organizationAgents.account")}
       <SelectControl value="" onChange={event => { setEditing(accounts.find(account => account.id === event.target.value)); setSaved(false); }}>
         <option value="">{t("copilot.organizationAgents.select")}</option>
         {accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}

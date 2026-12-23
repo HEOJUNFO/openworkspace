@@ -9,9 +9,10 @@ import type { Events } from "@open-workspace/server-core/events";
 import { isReasoningEffort, type ModelKind, type ReasoningEffort, type TranscriptResult } from "@open-workspace/server-core/models";
 import type { SetupProbes } from "@open-workspace/server-core/setup";
 import type { Calls } from "./calls.ts";
-import { entryOf, geminiLiveTranscriber, qwenAsr, scribeRealtime, serves } from "./catalog.ts";
+import { entryOf, proposalOf, qwenAsr, serves } from "./catalog.ts";
 import { speechEngineFor as sdkSpeech, type SpeechEngine } from "./engines/index.ts";
 import { synthesisEngineFor as sdkSynthesis, type SynthesisEngine } from "./engines/speak.ts";
+import { refusalMessages } from "./refusals.ts";
 import { presetOf, presets } from "./presets.ts";
 import { failureOf, providerFor as sdkProvider, type Endpoint, type FoundModel, type Provider } from "./providers/index.ts";
 import type { ModelConnection, ModelEntry, ModelRef, ModelsRepository } from "./repository.ts";
@@ -62,20 +63,7 @@ const MODEL_ID = /^[^\s\x00-\x1f\x7f?#\\]+$/;
 const FIRST_ANSWER_MS = 60_000;
 /** 0.5 seconds of silent 16 kHz mono 16-bit PCM (8,000 samples × 2 bytes) used for live transcription probing. */
 const SPEECH_PROBE_PCM_BYTES = 16_000;
-/** A model's id that names a smaller, quicker one. */
-const SMALL = /mini|nano|flash|haiku|small|lite|turbo|fast/i;
 const same = (left?: ModelRef, right?: ModelRef) => Boolean(left && right && left.connection === right.connection && left.model === right.model);
-
-/** The models to propose from what a connection offers: the most capable chat model, a quick one, one for speech. */
-export function proposalOf(entries: ModelEntry[]) {
-  const ref = (entry: ModelEntry | undefined): ModelRef | undefined => entry && { connection: entry.connection, model: entry.model };
-  const chat = entries.filter((entry) => entry.enabled && serves(entry, "chat"));
-  const main = chat.find((entry) => serves(entry, "chat", ["tools"]) && !SMALL.test(entry.model)) ?? chat.find((entry) => !SMALL.test(entry.model)) ?? chat[0];
-  const fast = chat.find((entry) => SMALL.test(entry.model) && entry !== main);
-  const vision = main && serves(main, "vision") ? main : chat.find((entry) => serves(entry, "vision"));
-  const speech = entries.find((entry) => entry.enabled && entry.model !== scribeRealtime && !geminiLiveTranscriber.test(entry.model) && serves(entry, "transcription"));
-  return { main: ref(main), fast: ref(fast), vision: ref(vision), speech: ref(speech) };
-}
 
 const greetingPrompt = (language: string) => [
   { role: "system" as const, content: "You are the Workspace Agent of a new Open Workspace: an assistant that lives in the workspace and takes work off its person's hands. You are meeting the person who is setting the workspace up." },
@@ -162,7 +150,14 @@ export function setupCapabilitiesOf(options: {
       const id = `c${randomBytes(6).toString("hex")}`;
       const provider = providerFor({ preset: preset.id, family: preset.family, address: address ?? preset.address!, ...(key ? { key } : {}) });
       // Nothing is kept until a model answered: a wrong key leaves no connection, no models and no sealed secret (SUT-03).
-      const refused = (error: unknown) => new WorkspaceError("precondition_failed", `${failureOf(error).message} Nothing was kept: check the key or the address and try again.`);
+      const t = await refusalMessages(context);
+      const refused = (error: unknown) => {
+        const { status } = failureOf(error);
+        if (status === 401) return new WorkspaceError("precondition_failed", t("models.connect.key"));
+        if (status === 403) return new WorkspaceError("precondition_failed", t("models.connect.denied"));
+        if (status === 429) return new WorkspaceError("precondition_failed", t("models.connect.limit"));
+        return new WorkspaceError("precondition_failed", status ? t("models.connect.status", { status }) : t("models.connect.failed"));
+      };
       let listed: FoundModel[];
       try {
         listed = await provider.listModels(AbortSignal.timeout(FIRST_ANSWER_MS));
@@ -170,15 +165,15 @@ export function setupCapabilitiesOf(options: {
         throw refused(error);
       }
       const entries = listed.map((found) => entryOf(id, found));
-      const proposal = proposalOf(entries);
-      if (!proposal.main) throw new WorkspaceError("precondition_failed", `${preset.name} answered, and offers no model that holds a conversation. Nothing was kept.`);
+      const proposal = proposalOf(entries, preset.id);
+      if (!proposal.main) throw new WorkspaceError("precondition_failed", t("models.connect.noChat", { provider: preset.name }));
       let greeting: string;
       try {
         greeting = (await provider.generate(proposal.main.model, { messages: greetingPrompt(input.language?.trim() || "en"), maxOutputTokens: 200 }, AbortSignal.timeout(FIRST_ANSWER_MS))).text.trim();
       } catch (error) {
         throw refused(error);
       }
-      if (!greeting) throw new WorkspaceError("precondition_failed", `${proposal.main.model} answered with nothing. Nothing was kept: try another model or provider.`);
+      if (!greeting) throw new WorkspaceError("precondition_failed", t("models.connect.noAnswer", { model: proposal.main.model }));
       const at = now();
       const keyRef = key ? await secrets.write(key) : undefined;
       const connection: ModelConnection = {

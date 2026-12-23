@@ -1,4 +1,11 @@
 export default {
+  "models.connect.key": "服务商拒绝了密钥（401）。连接未保存，请检查 API 密钥后重试。",
+  "models.connect.denied": "服务商拒绝了访问（403）。连接未保存，请检查密钥是否有权使用该模型。",
+  "models.connect.limit": "服务商限制了请求频率（429）。连接未保存，请稍后重试。",
+  "models.connect.status": "服务商返回 HTTP {status}。连接未保存，请检查 API 地址和模型访问权限。",
+  "models.connect.failed": "无法验证模型连接。连接未保存，请检查 API 地址和网络后重试。",
+  "models.connect.noChat": "{provider} 未提供对话模型。连接未保存，请更换服务商或手动添加连接。",
+  "models.connect.noAnswer": "{model} 返回了空回复。连接未保存，请更换服务商或手动添加连接。",
   "models.feature.changed": "推荐配置已更新，请重新查看可用的 AI 功能。",
   "models.member.denied": "个人模型访问已停用或授权已更新，请重新打开设置。",
   "models.member.failed": "暂时无法验证或调用个人模型，请检查密钥和模型。",

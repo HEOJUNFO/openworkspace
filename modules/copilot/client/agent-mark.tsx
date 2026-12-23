@@ -10,7 +10,7 @@ export function PersonalIdentity({ children }: IdentityProps) {
   return children(agent && { id: agent.id, name: agent.name, active: agent.state === "active" });
 }
 
-function watchRoute(changed: () => void) {
+export function watchRoute(changed: () => void) {
   window.addEventListener("hashchange", changed);
   return () => window.removeEventListener("hashchange", changed);
 }

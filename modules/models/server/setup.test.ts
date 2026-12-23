@@ -121,6 +121,15 @@ test("setup step declarations carry updated scopes and order (features before ag
   assert.equal(featuresStep.deployment, undefined);
 });
 
+test("Bailian proposes general chat and speech models even when other providers or snapshots come first", async () => {
+  const listed = ["deepseek-chat", "qwen-coder-flash", "qwen-plus-2025-07-28", "qwen-audio-3.1-asr-flash", "qwen-plus", "qwen-flash", "qwen3-asr-flash"];
+  const { run } = makeFixture({ listed: listed.map(id => ({ id })) });
+  const { proposal } = await run<{ proposal: Record<string, { model: string }> }>("models.setup.connect", { preset: "qwen", key: "test" });
+  assert.equal(proposal.main.model, "qwen-plus");
+  assert.equal(proposal.fast.model, "qwen-flash");
+  assert.equal(proposal.speech.model, "qwen3-asr-flash");
+});
+
 test("models.setup.main persists reasoningEffort on the chat role binding", async () => {
   const { repository, published, run } = makeFixture();
   await repository.putConnection({

@@ -81,7 +81,7 @@ test("Admin configures Meetings & Spaces agent controls, budgets, Activity + Und
 
   // 1. Open Admin › Apps › Workspace Agent › Meetings
   await visit(hedy, "#/admin/p/copilot.agents/meetings");
-  await expect(hedy.getByRole("heading", { name: "Workspace Agent", level: 1 })).toBeVisible();
+  await expect(hedy.getByRole("heading", { name: "Shared agents", level: 1 })).toBeVisible();
   await expect(hedy.getByRole("tab", { name: "Meetings", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(hedy.getByRole("heading", { name: "Meeting hosting rules", level: 2 })).toBeVisible();
 

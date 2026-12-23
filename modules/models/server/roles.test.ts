@@ -179,6 +179,29 @@ async function fixture(pendingRoleMoves: string[] = [], allowedModels?: string[]
   return { repository, roles, published, run };
 }
 
+test("first role suggestions respect policy, the tested connection and previous choices without changing a binding", async () => {
+  const { repository, run } = await fixture([], ["c1/model-text", "c1/model-disabled", "c1/model-audio"]);
+  const list = async () => (await run<{ roles: { role: string; suggestion?: { model: string }; model?: object }[] }>("models.role.list")).roles;
+  const connection = (await repository.connection("c1"))!;
+  assert.ok((await list()).every(role => !role.suggestion));
+  await repository.putConnection({ ...connection, health: { at: NOW, ok: true } });
+  const roles = await list();
+  assert.equal(roles.find(role => role.role === "chat")?.suggestion?.model, "model-text");
+  assert.equal(roles.find(role => role.role === "fast")?.suggestion?.model, "model-text");
+  assert.equal(roles.find(role => role.role === "transcription")?.suggestion?.model, "model-audio");
+  assert.ok(roles.every(role => !role.model));
+  assert.deepEqual(await repository.roles(adminContext.workspace), []);
+
+  await run("models.role.update", { role: "fast", model: null });
+  assert.equal((await list()).find(role => role.role === "fast")?.suggestion, undefined);
+  const second = (await repository.connection("c-off"))!;
+  await repository.putConnection({ ...second, enabled: true, health: { at: NOW, ok: true } });
+  assert.ok((await list()).every(role => !role.suggestion));
+  await repository.putConnection(second);
+  await run("models.role.update", { role: "chat", model: { connection: "c1", model: "model-text" } });
+  assert.ok((await list()).every(role => !role.suggestion));
+});
+
 test("models.role.list returns 8 roles, hides Images in when Main model has vision, and reveals it for text-only Main model", async () => {
   const { run } = await fixture();
   await run("models.role.update", { role: "chat", model: { connection: "c1", model: "model-vision" } });

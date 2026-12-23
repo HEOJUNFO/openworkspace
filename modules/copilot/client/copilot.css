@@ -951,6 +951,8 @@ button.cp-skill-flow:hover { background: var(--ow-color-secondary-container); }
 .cp-time-hint { display: block; }
 
 .cp-setup-help { min-width: 0; }
+.cp-panel .cp-setup-shortcut { display: flex; align-items: center; gap: 10px; flex: none; margin: 8px 12px; width: auto; min-height: var(--ow-control-height-40); color: var(--ow-color-primary); }
+.cp-setup-shortcut > svg { flex: none; }
 .cp-setup-help .cp-conversation { min-height: 320px; }
 
 .cp-setup-appearance { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }

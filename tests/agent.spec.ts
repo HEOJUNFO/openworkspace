@@ -155,6 +155,7 @@ test("an administrator chooses a calendar interval for the checks employees see 
   const original = await setting();
   try {
     await page.goto("/#/admin/copilot");
+    await page.getByRole("tab", { name: "Agent actions", exact: true }).click();
     const row = page.getByRole("region", { name: "Scheduled agent checks" });
     await row.getByRole("button", { name: "Change", exact: true }).click();
     await row.getByRole("combobox", { name: "Repeat unit" }).selectOption("WEEKLY");

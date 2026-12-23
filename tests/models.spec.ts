@@ -94,8 +94,11 @@ async function connect(page: Page) {
   const row = page.getByRole("table", { name: "Connections" }).getByRole("row").filter({ hasText: "Stand-in" });
   await expect(row).toContainText("Not tested");
   await expect(row).toContainText("Set");
+  const testHint = page.getByText("Test the connection to load its models.", { exact: false });
+  await expect(testHint).toBeVisible();
   await page.getByRole("button", { name: "Test Stand-in" }).click();
   await expect(row).toContainText("Working · 6 models");
+  await expect(testHint).toBeHidden();
   await expect(row).toContainText(/Direct connection · model list in [\d,]+ ms/);
   return row;
 }

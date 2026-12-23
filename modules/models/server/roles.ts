@@ -11,7 +11,7 @@ import {
   type ModelKind, type ModelRolesPort, type ReasoningEffort, type ReleaseModelOverride, type ReleaseModelResolver, type ResolvedModelBinding,
 } from "@open-workspace/server-core/models";
 import { hasConfiguredModel, type DeclaredUse } from "./calls.ts";
-import { serves } from "./catalog.ts";
+import { proposalOf, serves } from "./catalog.ts";
 import type { DeclaredFeature } from "./features.ts";
 import { policyKeys, refKey } from "./policy.ts";
 import type {
@@ -111,6 +111,7 @@ const roleViewSchema: JsonSchema = {
     hiddenReason: { type: "string" },
     mainSupportsVision: { type: "boolean", description: "Present on the chat role when the configured Main model also supports reading images." },
     model: refSchema,
+    suggestion: { ...refSchema, description: "A first set-up suggestion for an unassigned role. Has no effect until saved." },
     fallback: refSchema,
     reasoningEffort: { enum: [...reasoningEfforts], description: "Optional reasoning effort level applied to reasoning-capable models following this role." },
     source: { enum: ["organization", "deployment_default", "main_model", "unset"] },
@@ -496,6 +497,23 @@ export function createRoles(options: RolesOptions): RolesService {
     return configuration.value<string[]>(policyKeys.allowedModels, placesOf(workspace));
   }
 
+  /** Avoid choosing between providers or undoing a previous administrator's decision to clear a role. */
+  async function setupSuggestions(workspace: string, snap: RoleSnapshot): Promise<Partial<Record<ModelKind, ModelRef>>> {
+    const connections = [...snap.connections.values()].filter(connection => connection.enabled);
+    if (connections.length !== 1 || !connections[0].health?.ok || snap.bindings.has("chat") || snap.defaults.has("chat")) return {};
+    const connection = connections[0];
+    const allowed = await allowedModelsFor(workspace);
+    const entries = [...snap.models.values()].filter(entry => entry.connection === connection.id && entry.enabled && (!allowed || allowed.includes(refKey(entry))));
+    const { main, fast, speech } = proposalOf(entries, connection.preset);
+    if (!main) return {};
+    const suggestions: Partial<Record<ModelKind, ModelRef>> = { chat: main, fast: fast ?? main, transcription: speech };
+    for (const role of ["vision", "embedding", "speech", "image", "translation"] as const) {
+      const matches = entries.filter(entry => role === "translation" ? entry.capabilities.includes("translation") : serves(entry, role));
+      if (matches.length === 1) suggestions[role] = { connection: connection.id, model: matches[0].model };
+    }
+    return suggestions;
+  }
+
   async function requireValidModelForRole(
     ref: ModelRef,
     role: ModelKind,
@@ -802,7 +820,12 @@ export function createRoles(options: RolesOptions): RolesService {
       const roles = await Promise.all(
         modelRoleOrder.map((role) => buildRoleView(context.workspace, role, snap, useMap, featureMap, usageSummary)),
       );
-      return { roles };
+      const suggestions = await setupSuggestions(context.workspace, snap);
+      return { roles: roles.map(role => {
+        const suggestion = suggestions[role.role];
+        if (!suggestion || role.model || role.version || role.fallback) return role;
+        return { ...role, suggestion };
+      }) };
     }),
 
     capability<{ role: ModelKind }>({

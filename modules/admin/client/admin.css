@@ -71,6 +71,12 @@
 .ad-main > h1 + .ad-settings-group { margin-top: 16px; }
 .ad-lead { margin: 0 0 24px; max-width: 78ch; color: var(--ow-color-on-surface-variant); font-size: var(--ow-font-size-14); line-height: var(--ow-font-line-20); }
 .ad-card > .ad-lead { margin-bottom: 4px; }
+.ad-ai-status { padding: 16px 20px; background: var(--ow-color-surface-container-low); border-radius: var(--ow-radius-12); color: var(--ow-color-on-surface); font-size: var(--ow-font-size-14); line-height: var(--ow-font-line-20); }
+.ad-ai-status p { margin: 0; }
+.ad-ai-status .ad-actions { margin-top: 8px; }
+.ad-ai-status .ad-message { flex: 1 1 300px; }
+.ad-setting-head .ad-preference-scope { display: inline-block; margin-block: 0 6px; font-size: var(--ow-font-size-12); line-height: var(--ow-font-line-20); }
+.ad-setting-head:has(.ad-preference-scope) h3 { display: inline; margin-inline-end: 8px; }
 .ad-message { color: var(--ow-color-on-surface-variant); font-size: var(--ow-font-size-14); line-height: var(--ow-font-line-20); }
 .ad-main > .ad-message:where(:not([role])):last-child,
 .ad-section > .ad-message:where(:not([role])):last-child,

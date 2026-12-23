@@ -1,5 +1,5 @@
 import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
-import { useAssistantAvailable } from "@open-workspace/client-core/panels";
+import { ensurePanelOpen, useAssistantAvailable } from "@open-workspace/client-core/panels";
 import { Activity, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { frequencies, parseRepeatInterval, repeatIntervalLabel, type Frequency } from "@open-workspace/intl/recurrence";
 import { intlZoneRules } from "@open-workspace/intl/time";
@@ -345,6 +345,7 @@ function settingCategory(page: string | undefined, key: string) {
     return "admin.category.review";
   }
   if (page === "copilot") {
+    if (/^copilot\.(profile(\.|$)|policy$)/.test(key)) return "admin.category.defaults";
     if (/^copilot\.(agentHost|agentHear|call|meeting)/.test(key)) return "admin.category.meetings";
     if (/^copilot\.agent(OrganizationAgent)?Space/.test(key)) return "admin.category.spaces";
     if (/^copilot\.(agent|pendingChanges)/.test(key)) return "admin.category.agent";
@@ -371,7 +372,8 @@ function SettingsList({ settings, policy, panel, panelOf, picker, provider, ...r
     ? ["admin.category.general", "admin.category.storage", "admin.category.signIn", "admin.category.runtime", "admin.category.services"]
         .filter(id => available.has(id))
     : [...available];
-  const [category, setCategory] = useState(row.page === "workspace" ? categories[0] ?? "" : "");
+  const [category, setCategory] = useState(row.page === "workspace" ? categories[0] ?? ""
+    : row.page === "copilot" && available.has("admin.category.defaults") ? "admin.category.defaults" : "");
   const [service, setService] = useState("");
   const settingGroup = useSettingGroup(settings);
   const services = new Map<string, string>();
@@ -541,7 +543,9 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
   }
   const blocked = !installation && setting.deployment?.allowed === false;
   const editable = Boolean(own) && setting.scopes.includes(scope) && (!effective.locked || lockedHere);
-  const canLock = localization || setting.scopes.includes("group") || setting.scopes.includes("department");
+  const assistantSetting = setting.module === "copilot" && scope === "organization" && setting.scopes.includes(scope);
+  const personalDefault = assistantSetting && setting.scopes.includes("user") && !setting.narrows;
+  const canLock = localization || personalDefault || setting.scopes.includes("group") || setting.scopes.includes("department");
   const kept = configuredHere(setting);
   const targetParams = installation ? { deployment: true } : departmentId ? { departmentId } : groupId ? { groupId } : {};
 
@@ -628,6 +632,8 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
     <div className="ad-setting-head">
       {context && <span className="ad-setting-context">{context}</span>}
       <h3 id={headingId}>{name}</h3>
+      {assistantSetting && <span className="ad-preference-scope">{t(effective.locked ? "admin.assistant.enforced"
+        : setting.narrows ? "admin.assistant.limit" : personalDefault ? "admin.assistant.default" : "admin.assistant.policy")}</span>}
       <p>{help()}</p>
       {deploymentSwitch && !own && <p>{t("admin.deploymentSwitchHost", { variable: setting.variable })}</p>}
       {blocked && <p>{t("admin.deploymentSwitchOff")}</p>}
@@ -722,7 +728,7 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
             setLock(event.target.checked ? own?.lock ?? "" : undefined);
             setPreview(undefined);
           }}/>
-          <Lock size={16}/>{t("admin.lockSetting")}
+          <Lock size={16}/>{t(personalDefault ? "admin.assistant.lock" : "admin.lockSetting")}
         </label>}
         {lock !== undefined && <label className="ad-hint">{t("admin.settingLockReason")}
           <TextField required className="ad-input" disabled={busy} value={lock} placeholder={t("admin.lockReasonHelp")}
@@ -852,6 +858,50 @@ function ConfigurationSummary({ settings }: { settings: Setting[] }) {
   </div>;
 }
 
+const employeePages = ["members", "cadence", "pending"];
+
+function EmployeeTabs({ value, settings }: { value: string; settings: boolean }) {
+  const t = useT();
+  const items = settings ? ["settings", ...employeePages] : employeePages;
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    bar.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [value, settings]);
+  return <div className="ad-panel-tabs" ref={bar}>
+    <Tabs aria-label={t("admin.assistant.title")} value={value}
+      items={items.map(id => ({ value: id, label: t(`admin.assistant.${id}`) }))}
+      onValueChange={id => { location.hash = id === "settings" ? "#/admin/copilot" : `#/admin/p/copilot.agents/${id}`; }}/>
+  </div>;
+}
+
+/** The settings below control how the assistant behaves. Opening it follows the same checks as the header. */
+function AssistantStatus({ offers, canSetUp }: { offers: (href: string) => boolean; canSetUp: boolean }) {
+  const t = useT();
+  const who = useSession();
+  const ready = useAssistantAvailable();
+  if (!who) return null;
+  const models = "#/admin/p/models.ai";
+  const suites = "#/admin/p/workspace.featureSuites";
+  const setup = canSetUp && offers(models);
+  const connect = who.principal?.scopes.includes("admin") && offers(models);
+  if (who.servicesOff?.includes("copilot")) return <p className="ad-lead">{t("admin.assistant.serviceOff")}</p>;
+  if (!who.modelsConfigured) return <div className="ad-actions">
+    <span className="ad-message">{t(connect ? "admin.assistant.connect" : "admin.assistant.askDeployment")}</span>
+    {connect && <a className="ad-button primary" href={models + "/connections"}>{t("admin.noModelPage.action")}</a>}
+  </div>;
+  if (!isSuiteEnabled(who, FEATURE_SUITES.aiAssistant)) return <div className="ad-actions">
+    <span className="ad-message">{t("admin.assistant.suiteOff")}</span>
+    {offers(suites) && <a className="ad-button primary" href={suites}>{t("admin.disabledSuitePage.action")}</a>}
+  </div>;
+  return <div className="ad-actions">
+    <span className="ad-message" role="status">{t(ready ? "admin.assistant.ready" : setup ? "admin.assistant.check" : "admin.assistant.askAdmin")}</span>
+    {ready ? <button type="button" className="ad-button primary" onClick={() => ensurePanelOpen("copilot")}>
+      <AgentEntryMark size={16}/>{t("admin.assistant.open")}
+    </button> : setup && <a className="ad-button primary" href={models + "/features/setup/copilot.assistant"}>{t("admin.assistant.setup")}</a>}
+    {ready && <a className="ad-button" href="#/agent/profile">{t("admin.assistant.mine")}</a>}
+  </div>;
+}
+
 function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: AdminGrants }) {
   const t = useT();
   const locale = useLocale();
@@ -895,6 +945,7 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
     return map;
   }, [settings]);
   const moduleName = useCallback((id: string) => {
+    if (id === "copilot") return t("admin.assistant.title");
     if (id === "nextcloud") return t("admin.externalDrives");
     return moduleLabel(id, displayByModule.get(id), locale);
   }, [displayByModule, locale, t]);
@@ -969,7 +1020,12 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
   const hiddenBySuite = pageId && !contributed && !hiddenByNoModel
     ? adminPages().find((entry) => entry.id === pageId && entry.requiresSuite && !isSuiteEnabled(who, entry.requiresSuite) && mayOpen(entry))
     : undefined;
-  const current = page ?? pages.find((entry) => entry.href === `#/admin/${settingGroup(module)}`);
+  const employeePage = page?.href === "#/admin/p/copilot.agents" && employeePages.find(id => id === routePath.split("/")[4]);
+  const employeeSettings = pages.find(entry => entry.href === "#/admin/copilot");
+  const current = (employeePage && employeeSettings)
+    || (routePath === "/admin/p/identity.sharedagents" && pages.find(entry => entry.href === "#/admin/p/copilot.agents"))
+    || (module === "models" && pages.find(entry => entry.href === "#/admin/p/models.ai"))
+    || page || pages.find(entry => entry.href === `#/admin/${settingGroup(module)}`);
   const name = (entry: (typeof pages)[number]) => {
     if (entry.href === "#/admin/p/contacts.external") return t("admin.nav.sharedContacts");
     return entry.href.startsWith("#/admin/p/") ? entryName(entry) : moduleName(entry.href.split("/")[2]);
@@ -991,12 +1047,14 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
   const matches = words ? pages.filter((entry) => name(entry).toLocaleLowerCase(locale).includes(words)) : [];
   const navigation = <Navigation key={current?.id} pages={pages} name={name} current={words ? undefined : current} home={!module && !words}/>;
   const offers = (href: string) => contributedPages.some((entry) => `#/admin/p/${entry.id}` === href);
-  const moduleSettings = contributed && settings && settingsModuleOf(contributed.id) && <SettingsList key={contributed.id} panel={panel} panelOf={contributed.panels?.setting}
+  const formModule = contributed && settingsModuleOf(contributed);
+  const fields = formModule && contributed ? settings?.filter(setting => settingGroup(setting.module) === formModule
+    && !contributed.managedSettings?.includes(setting.key) && !minuteFallbacks.has(setting.key)) : undefined;
+  const moduleSettings = contributed && fields?.length ? <SettingsList key={contributed.id} panel={panel} panelOf={contributed.panels?.setting}
     provider={new URLSearchParams(routeQuery).get("provider")}
     picker={contributed.panels?.items.find(item => item.id === panel)?.picker}
-    settings={settings.filter(setting => settingGroup(setting.module) === settingsModuleOf(contributed.id)
-      && !contributed.managedSettings?.includes(setting.key) && !minuteFallbacks.has(setting.key))}
-    onSaved={() => { setSettingsRevision(value => value + 1); load(); }} workspace={principal?.workspace?.id} page={contributed.id} onSelect={setFocusedSetting}/>;
+    settings={fields}
+    onSaved={() => { setSettingsRevision(value => value + 1); load(); }} workspace={principal?.workspace?.id} page={contributed.id} onSelect={setFocusedSetting}/> : undefined;
   const nonAdminKnowledgeReview = module === "knowledge" && !words && !pageId && Boolean(principal?.workspace)
     && (settings ? assigned && !listed.length : forbiddenSettings);
   return <ConsoleShell app={app} page={routePath} search={{ label: t("admin.searchSettings"), value: query, onChange: setQuery }} navigation={navigation}>
@@ -1020,6 +1078,7 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
       </div>
     </>}
     <Activity mode={words ? "hidden" : "visible"}>
+      {employeePage && <><h1>{t("admin.assistant.title")}</h1><EmployeeTabs value={employeePage} settings={!!employeeSettings}/></>}
       {pageId && !policyPage && (contributed ? <><PanelHeading page={contributed} panel={panel}/><contributed.Page route={pageRoute} panel={panel} settings={contributed.settingsInPage ? moduleSettings : undefined} settingsRevision={settingsRevision} delegatedScopes={grants?.scopes} roleAssignments={grants?.roleAssignments}/></>
         : hiddenByNoModel ? <section className="ad-section" data-testid="admin-no-model-page">
             <h1>{entryName({ id: hiddenByNoModel.id, name: hiddenByNoModel.name, messages: hiddenByNoModel.messages })}</h1>
@@ -1042,6 +1101,15 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
       {deploymentLanguages && <DeploymentLanguage/>}
       {settings && !nonAdminKnowledgeReview && !pageId && !deploymentLanguages && module && <>
         <h1>{moduleName(module)}</h1>
+        {module === "copilot" && listed.length > 0 && <>
+          {offers("#/admin/p/copilot.agents") && <EmployeeTabs value="settings" settings/>}
+          <div className="ad-ai-status">
+            <p>{t("admin.assistant.scope")}</p>
+            <AssistantStatus offers={offers} canSetUp={deployment || !grants || [
+              adminPrivilegeIds.modelsConnectionsManage, adminPrivilegeIds.modelsBudgetManage, adminPrivilegeIds.modelsFeaturesManage,
+            ].every(privilege => holdsPrivilege(grants, privilege))}/>
+          </div>
+        </>}
         {module === "localization" && <>
           <p className="ad-lead">{t("admin.preferencesLead")}</p>
           <div className="ad-actions">

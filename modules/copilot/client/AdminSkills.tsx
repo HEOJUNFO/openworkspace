@@ -164,12 +164,12 @@ export default function AdminSkills() {
   return <>
     <h1>{t("copilot.adminSkills.title")}</h1>
     <p className="ad-lead">{t("copilot.adminSkills.lead")}</p>
-    <p className="ad-message cp-skills-switch"><a href="#/admin/copilot">{t("copilot.adminSkills.switch")}</a></p>
+    <p className="ad-message cp-skills-switch"><a className="ad-button" href="#/admin/copilot">{t("copilot.adminSkills.switch")}</a></p>
     {error && <p className="ad-error" role="alert">{error}</p>}
     {status && <p className="cp-outcome" role="status">{status}</p>}
     {(!skills || !roles) && !error && <LoadingBar/>}
-    {skills && !skills.length && <p className="ad-message">{t("copilot.adminSkills.empty")}</p>}
-    {skills && skills.length > 0 && <table className="cp-admin-agents" aria-label={t("copilot.adminSkills.title")}>
+    {skills && !skills.length && <div className="ad-card"><p className="ad-message">{t("copilot.adminSkills.empty")}</p></div>}
+    {skills && skills.length > 0 && <div className="ad-scroll"><table className="cp-admin-agents" aria-label={t("copilot.adminSkills.title")}>
       <thead>
         <tr>
           <th scope="col">{t("copilot.skills.name")}</th>
@@ -250,7 +250,7 @@ export default function AdminSkills() {
           </td>
         </tr>;
       })}</tbody>
-    </table>}
+    </table></div>}
     {roles && roles.length > 0 && <section className="cp-role-skills" aria-label={t("copilot.adminSkills.rolesTitle")}>
       <h2>{t("copilot.adminSkills.rolesTitle")}</h2>
       <p className="ad-lead">{t("copilot.adminSkills.rolesLead")}</p>

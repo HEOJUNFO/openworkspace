@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { capabilitiesOf, entryOf, serves, supportsReasoningEffort } from "./catalog.ts";
+import { capabilitiesOf, entryOf, proposalOf, serves, supportsReasoningEffort } from "./catalog.ts";
 import { reasoningProviderOptions } from "./providers/index.ts";
 
 /* What the module's catalog says the models a connection lists can do (catalog.ts). */
+
+test("setup proposes the same roles from the provider response and the reordered saved catalog", () => {
+  const entries = ["gpt-4o", "gpt-4o-mini", "gpt-4.1", "gpt-4.1-mini"].map(id => entryOf("provider", { id }));
+  const proposal = proposalOf(entries, "openai");
+  assert.equal(proposal.main?.model, "gpt-4.1");
+  assert.equal(proposal.fast?.model, "gpt-4.1-mini");
+  assert.deepEqual(proposalOf(entries.toReversed(), "openai"), proposal);
+});
 
 test("the catalog knows the families it keeps, through a relay's prefix, and takes an unknown model for chat", () => {
   const of = (id: string, extra = {}) => capabilitiesOf({ id, ...extra });

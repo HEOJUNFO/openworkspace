@@ -204,10 +204,10 @@ test("the agent's rules show who set each, a rule the organization fixed overrid
   }
 });
 
-test("Admin › Apps › Workspace Agent lists every agent with its state (WSA-041)", async ({ page, request }) => {
+test("Admin › Copilot for employees lists every agent with its state (WSA-041)", async ({ page, request }) => {
   const agent = (await capability(request, "copilot.agent.get")).body as { label: string };
-  await page.goto("/#/admin/p/copilot.agents");
-  await expect(page.getByRole("heading", { name: "Workspace Agent", level: 1 })).toBeVisible();
+  await page.goto("/#/admin/p/copilot.agents/members");
+  await expect(page.getByRole("heading", { name: "Copilot for employees", level: 1 })).toBeVisible();
   const table = page.getByRole("table", { name: "Workspace Agent" });
   await expect(table.getByRole("row", { name: new RegExp(`${agent.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.*Active`) })).toBeVisible();
 });

@@ -701,6 +701,31 @@ export function RecommendedFeatures({ features, busy, onEnable }: {
   </div>;
 }
 
+export function useMissingNote(roles: RoleSummary[]) {
+  const t = useT();
+  const rolesByKind = useMemo(() => new Map(roles.map((entry) => [entry.role, entry])), [roles]);
+  return (feature: Feature): string => {
+    if (feature.setupIssue) return feature.setupIssue;
+    const missingUses = feature.uses.filter((use) => use.enabled !== false && !use.proposal);
+    if (!missingUses.length) return t("models.setup.features.noModel");
+    const notes: string[] = [];
+    for (const use of missingUses) {
+      const roleKind = use.role ?? use.kind ?? "chat";
+      const roleName = t(`models.roles.${roleKind}`);
+      const bound = rolesByKind.get(roleKind);
+      const note = bound?.model && use.needs && use.needs.length > 0
+        ? t("models.setup.features.missingCapabilities", {
+          role: roleName,
+          model: bound.model.model,
+          needs: use.needs.map((need) => t(`models.capability.${need}`)).join(", "),
+        })
+        : t("models.setup.features.missingRole", { role: roleName });
+      if (!notes.includes(note)) notes.push(note);
+    }
+    return notes.join(" · ");
+  };
+}
+
 /** Organization AI features & safety boundaries (models.features): only ready, ticked features are turned on. */
 export function Features({ done, later }: SetupStepProps) {
   const t = useT();
@@ -758,7 +783,7 @@ export function Features({ done, later }: SetupStepProps) {
     void loadBoundaries();
   }, [loadBoundaries]);
 
-  const rolesByKind = useMemo(() => new Map(roles.map((entry) => [entry.role, entry])), [roles]);
+  const missingNote = useMissingNote(roles);
   const readyOnDemand = useMemo(() => (features ?? []).filter((feature) => isFeatureReady(feature) && feature.runs === "asked"), [features]);
   const readyBackground = useMemo(() => (features ?? []).filter((feature) => isFeatureReady(feature) && feature.runs === "itself"), [features]);
   const readyTotal = readyOnDemand.length + readyBackground.length;
@@ -785,27 +810,6 @@ export function Features({ done, later }: SetupStepProps) {
     for (const item of items) next.delete(item.id);
     return next;
   });
-
-  function missingNote(feature: Feature): string {
-    if (feature.setupIssue) return feature.setupIssue;
-    const missingUses = feature.uses.filter((use) => use.enabled !== false && !use.proposal);
-    if (!missingUses.length) return t("models.setup.features.noModel");
-    const notes: string[] = [];
-    for (const use of missingUses) {
-      const roleKind = use.role ?? use.kind ?? "chat";
-      const roleName = t(`models.roles.${roleKind}`);
-      const bound = rolesByKind.get(roleKind);
-      const note = bound?.model && use.needs && use.needs.length > 0
-        ? t("models.setup.features.missingCapabilities", {
-          role: roleName,
-          model: bound.model.model,
-          needs: use.needs.map((need) => t(`models.capability.${need}`)).join(", "),
-        })
-        : t("models.setup.features.missingRole", { role: roleName });
-      if (!notes.includes(note)) notes.push(note);
-    }
-    return notes.join(" · ");
-  }
 
   async function changeBoundaryDraft(setting: OrgSetting, nextValue: string) {
     setBoundaryDrafts((current) => ({ ...current, [setting.key]: nextValue }));

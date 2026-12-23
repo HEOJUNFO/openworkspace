@@ -135,9 +135,12 @@ test("Roles is the first tab, hides Images in when Main model supports vision, p
   await expect(summariesRow).toContainText("Follows Main model");
 
   const copilotRow = page.locator("tbody tr[data-feature='copilot.assistant']");
+  const assistant = page.locator('button[data-panel="copilot"]');
+  await expect(assistant).toHaveCount(0);
   await copilotRow.getByRole("switch", { name: "Turn on Copilot" }).click();
   await page.getByRole("dialog", { name: "Turn on Copilot" }).getByRole("button", { name: "Turn on", exact: true }).click();
   await expect(copilotRow).toContainText("Follows Main model");
+  await expect(assistant).toBeVisible();
 
   const docsRow = page.locator("tbody tr[data-feature='modelsfixture.documents']");
   await docsRow.getByRole("switch", { name: "Turn on Test document summaries" }).click();
@@ -220,6 +223,15 @@ test("Roles is the first tab, hides Images in when Main model supports vision, p
   await tab(page, "Policies").click();
   await expect(page.getByLabel("Monthly sandbox replay budget (USD)")).toBeVisible();
   await expect(page.getByLabel("Redacted call trace retention (days)")).toBeVisible();
+  await tab(page, "Features").click();
+  await copilotRow.getByRole("switch").click();
+  await expect(assistant).toHaveCount(0);
+  await page.goto("/#/admin/copilot");
+  await page.getByRole("link", { name: "Set up Copilot" }).click();
+  const confirm = page.getByRole("dialog", { name: "Turn on Copilot" });
+  await expect(confirm).toContainText("gpt-4.1-mini");
+  await confirm.getByRole("button", { name: "Turn on", exact: true }).click();
+  await expect(assistant).toBeVisible();
 });
 
 test("Quick set-up configures Roles first without turning anything on, and Roles UI renders completely in zh-CN", async ({ page, request }) => {
@@ -229,13 +241,14 @@ test("Quick set-up configures Roles first without turning anything on, and Roles
   // Quick set-up Step 1 sets Main model, turns NOTHING on yet; Step 2 enables proposed features following their roles.
   await page.getByRole("button", { name: "Quick set-up" }).click();
   const dialog = page.getByRole("dialog", { name: "Quick set-up" });
-  await expect(dialog).toContainText("Step 1 of 2: Set model roles");
+  await expect(dialog).toContainText("Step 1 of 2: Confirm models");
   await dialog.getByLabel("Main model").selectOption({ label: "gpt-4.1 · Stand-in" });
   await dialog.getByRole("button", { name: "Save roles and continue" }).click();
   await expect(dialog).toContainText("Step 2 of 2: Choose features");
   // Before confirming Step 2, still zero features are turned on!
   const midFeatures = ((await capability(request, "models.feature.list")).body.features ?? []) as { enabled: boolean }[];
   expect(midFeatures.filter((entry) => entry.enabled)).toHaveLength(0);
+  await dialog.getByRole("button", { name: "Choose features myself" }).click();
   await expect(dialog.getByRole("listitem").filter({ hasText: "Test summaries" })).toContainText("Follows Main model (gpt-4.1 · Stand-in)");
   await dialog.getByRole("button", { name: "Turn on the ticked features" }).click();
   await expect(dialog).toBeHidden();

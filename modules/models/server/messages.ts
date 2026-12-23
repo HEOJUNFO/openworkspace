@@ -1,4 +1,11 @@
 export default {
+  "models.connect.key": "The provider refused the key (401). Nothing was kept. Check the API key and try again.",
+  "models.connect.denied": "The provider denied access (403). Nothing was kept. Check the key’s model permissions.",
+  "models.connect.limit": "The provider is limiting requests (429). Nothing was kept. Try again later.",
+  "models.connect.status": "The provider returned HTTP {status}. Nothing was kept. Check the API address and model access.",
+  "models.connect.failed": "The model connection could not be verified. Nothing was kept. Check the API address and network, then try again.",
+  "models.connect.noChat": "{provider} offered no chat model. Nothing was kept. Choose another provider or add the connection manually.",
+  "models.connect.noAnswer": "{model} returned an empty reply. Nothing was kept. Try another provider or add the connection manually.",
   "models.feature.changed": "Recommendations changed. Review the available AI features again.",
   "models.member.denied": "Personal model access is unavailable. Check your organization’s policy or reopen settings.",
   "models.member.failed": "The personal model could not be verified or reached. Check the key and model.",

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { isSuiteEnabled, useSession } from "./account";
+import { isSuiteEnabled, subscribeSession, useSession } from "./account";
 import { appById, modelFeature, turnedOff, type AppManifest } from "./apps";
 import { useLiveEvents } from "./live";
 
@@ -16,8 +16,13 @@ export function useOffered<T extends Candidate>(candidates: readonly T[]) {
   // A different window may have changed the configuration without sending this person an event.
   useEffect(() => {
     if (!watched) return;
+    // A refresh clears even in-flight availability checks. Feature changes can leave the session object identical.
+    const unsubscribe = subscribeSession(refresh);
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("focus", refresh);
+    };
   }, [watched, refresh]);
 
   useEffect(() => {

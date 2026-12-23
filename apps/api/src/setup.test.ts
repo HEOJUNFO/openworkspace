@@ -211,14 +211,14 @@ for (const engine of engines) {
       const { who } = await administrator(server);
       const wrong = await server.capability("models.setup.connect", { preset: "openai-compatible", name: "Stand-in", address: stub.url, key: "not-the-key" }, who);
       assert.equal(wrong.status, 412, JSON.stringify(wrong.body));
-      assert.match(wrong.body.message, /refused the key/);
-      assert.match(wrong.body.message, /Nothing was kept/);
+      assert.match(wrong.body.message, /拒绝了密钥（401）/);
+      assert.match(wrong.body.message, /连接未保存/);
       assert.deepEqual(await server.ok("models.connection.list", {}, who), [], "no connection was kept");
       // Over MCP the same refusal, as a tool's error.
       await server.openAdministration(who);
       const viaTool = await server.tool("models_setup_connect", { preset: "openai-compatible", address: stub.url, key: "not-the-key" }, who);
       assert.equal(viaTool.error, true);
-      assert.match(String(viaTool.body), /refused the key/);
+      assert.match(String(viaTool.body), /拒绝了密钥（401）/);
       assert.deepEqual(await server.ok("models.connection.list", {}, who), []);
       assert.equal((await server.step(who, "models.connection")).state, "todo");
 

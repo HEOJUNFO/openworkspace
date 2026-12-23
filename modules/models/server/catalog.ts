@@ -1,6 +1,7 @@
 import type { ModelKind, ModelNeed } from "@open-workspace/server-core/models";
+import { presetOf } from "./presets.ts";
 import type { Family, FoundModel } from "./providers/index.ts";
-import type { ModelCapability, ModelEntry, ModelsRepository } from "./repository.ts";
+import type { ModelCapability, ModelEntry, ModelRef, ModelsRepository } from "./repository.ts";
 
 /*
  * What the models a connection lists can do. Providers' lists name their models and little else, so the module keeps
@@ -112,3 +113,24 @@ export const serves = (model: Pick<ModelEntry, "capabilities">, kind: ModelKind,
   needs.includes("live-voice") || needs.includes("live-interpretation")
     ? kind === "speech" && needs.every(need => model.capabilities.includes(need)) :
   [...(kind === "translation" && model.capabilities.includes("chat") ? ["chat"] : kindNeeds[kind]), ...needs].every((capability) => model.capabilities.includes(capability as ModelCapability));
+
+const SMALL = /mini|nano|flash|haiku|small|lite|turbo|fast/i;
+
+/** First run and Admin both start from one provider. Its catalog order can change on every refresh. */
+export function proposalOf(entries: ModelEntry[], preset: string) {
+  const ref = (entry: ModelEntry | undefined): ModelRef | undefined => entry && { connection: entry.connection, model: entry.model };
+  const enabled = entries.filter(entry => entry.enabled).sort((a, b) => a.model < b.model ? -1 : a.model > b.model ? 1 : 0);
+  const chat = enabled.filter(entry => serves(entry, "chat"));
+  // Bailian also lists other providers, dated snapshots and specialized endpoints alongside its general chat models.
+  const tools = chat.filter(entry => serves(entry, "chat", ["tools"]));
+  const candidates = tools.length ? tools : chat;
+  const preferred = preset === "qwen" ? tools.find(entry => entry.model === "qwen-plus") : undefined;
+  const main = preferred ?? candidates.find(entry => !SMALL.test(entry.model)) ?? candidates[0];
+  const quick = chat.filter(entry => entry !== main && SMALL.test(entry.model));
+  const fast = preset === "qwen" ? quick.find(entry => entry.model === "qwen-flash") ?? quick[0] : quick[0];
+  const vision = main && serves(main, "vision") ? main : chat.find(entry => serves(entry, "vision"));
+  const recognizers = enabled.filter(entry => entry.model !== scribeRealtime && !geminiLiveTranscriber.test(entry.model) && serves(entry, "transcription"));
+  const recommended = presetOf(preset)?.speechModels?.find(model => model.recommended);
+  const speech = recognizers.find(entry => entry.model === recommended?.id) ?? recognizers[0];
+  return { main: ref(main), fast: ref(fast), vision: ref(vision), speech: ref(speech) };
+}

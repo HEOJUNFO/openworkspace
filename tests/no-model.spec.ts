@@ -137,7 +137,7 @@ test("BP70 Part P.3 without a model: AI pages/tabs hidden, approval due today P0
     await expect(adminNav.getByRole("link", { name: "AI models and policies", exact: true })).toBeVisible();
     await expect(adminNav.getByRole("link", { name: "Processes", exact: true, includeHidden: true })).toHaveCount(0);
     await expect(adminNav.getByRole("link", { name: "Skills", exact: true, includeHidden: true })).toHaveCount(0);
-    await expect(adminNav.getByRole("link", { name: "Workspace Agent", exact: true, includeHidden: true })).toHaveCount(0);
+    await expect(adminNav.locator('a[href="#/admin/p/copilot.agents"]')).toHaveCount(0);
     await expect(adminNav.getByRole("link", { name: "Setup help", exact: true, includeHidden: true })).toHaveCount(0);
 
     await adminNav.getByRole("link", { name: "AI models and policies", exact: true }).click();
