@@ -1,3 +1,5 @@
+import { useAdminList } from "@open-workspace/client-core/admin";
+import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { displayDate } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -134,6 +136,10 @@ export default function Regions() {
   const sent = (line: Line) => !line.limited ? t("admin.regions.noLimit") : line.permitted.length ? line.permitted.join(", ") : t("admin.regions.nowhere");
   const others = (regions ?? []).filter((region) => region.id !== assignment?.region.id);
 
+  const [departmentFilter, setDepartmentFilter] = useState("");
+  const regionDepartments = compliance?.departments.map(dept => ({ ...dept, id: dept.departmentId })) ?? [];
+  const term = departmentFilter.trim().toLowerCase();
+  const page = useAdminList(regionDepartments.filter(dept => dept.displayPath.toLowerCase().includes(term)), term);
   return <>
     <h1>{t("admin.regions.title")}</h1>
     <p className="ad-lead">{t("admin.regions.lead")}</p>
@@ -201,6 +207,12 @@ export default function Regions() {
       {compliance.departments.length === 0
         ? <p className="ad-message">{t("admin.regions.departments.empty")}</p>
         : <>
+          <div className="ad-filters">
+            <input type="search" className="ad-input" aria-label={t("admin.filterDepartments")} placeholder={t("admin.filterDepartments")}
+              value={departmentFilter} onChange={event => setDepartmentFilter(event.target.value)}/>
+            {page.controls}
+          </div>
+          {!page.rows.length && <p role="status">{t("admin.noDepartments")}</p>}
           <div className="ad-scroll"><table className="ad-table ad-records" aria-labelledby="rg-departments">
             <thead><tr>
               <th>{t("admin.regions.departments.department")}</th>
@@ -208,7 +220,7 @@ export default function Regions() {
               <th>{t("admin.regions.departments.source")}</th>
               <th><span className="ad-hidden">{t("admin.tasks.actions")}</span></th>
             </tr></thead>
-            <tbody>{compliance.departments.map((dept) => (
+            <tbody>{page.rows.map((dept) => (
               <tr key={dept.departmentId}>
                 <td className="ad-record-title"><strong>{dept.displayPath}</strong>{dept.note && <div className="ad-hint">{dept.note}</div>}</td>
                 <td data-label={t("admin.regions.departments.effective")}><code className="ad-code">{dept.effectiveRegionId}</code></td>
@@ -228,10 +240,8 @@ export default function Regions() {
             <h3>{t("admin.regions.departments.assign")}</h3>
             <div className="rg-fields">
               <label>{t("admin.regions.departments.department")}
-                <SelectControl className="ad-input" required value={deptId} onChange={(event) => setDeptId(event.target.value)}>
-                  <option value="">{t("admin.regions.departments.chooseDept")}</option>
-                  {compliance.departments.map((dept) => <option key={dept.departmentId} value={dept.departmentId}>{dept.displayPath}</option>)}
-                </SelectControl></label>
+                <DepartmentSelect label={t("admin.regions.departments.department")} className="ad-input" required value={deptId}
+                  items={regionDepartments} empty={t("admin.regions.departments.chooseDept")} onChange={setDeptId}/></label>
               <label>{t("admin.regions.region")}
                 <SelectControl className="ad-input" required value={deptRegion} onChange={(event) => setDeptRegion(event.target.value)}>
                   <option value="">{t("admin.regions.choose")}</option>
@@ -262,10 +272,8 @@ export default function Regions() {
           {checkAction === "send" && <label>{t("admin.regions.tester.destination")}
             <input className="ad-input" value={checkDestination} placeholder={t("admin.regions.tester.destinationHint")} onChange={(event) => setCheckDestination(event.target.value)}/></label>}
           {compliance && compliance.departments.length > 0 && <label>{t("admin.regions.departments.department")}
-            <SelectControl className="ad-input" value={checkDept} onChange={(event) => setCheckDept(event.target.value)}>
-              <option value="">{t("admin.regions.tester.orgWide")}</option>
-              {compliance.departments.map((dept) => <option key={dept.departmentId} value={dept.departmentId}>{dept.displayPath}</option>)}
-            </SelectControl></label>}
+            <DepartmentSelect label={t("admin.regions.departments.department")} className="ad-input" value={checkDept}
+              items={regionDepartments} empty={t("admin.regions.tester.orgWide")} onChange={setCheckDept}/></label>}
         </div>
         <div className="ad-actions">
           <button type="submit" className="ad-button" disabled={busy}>{t("admin.regions.tester.run")}</button>

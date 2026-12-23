@@ -1,3 +1,4 @@
+import { useAdminList } from "@open-workspace/client-core/admin";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useSession } from "@open-workspace/client-core/account";
@@ -53,6 +54,30 @@ function parseBytesInput(raw: string, unit: SizeUnit): number | null {
   return Math.round(num * unitMultiplier[unit]);
 }
 
+// The API filters the whole organization before applying its response limit.
+const usageLimit = 500;
+
+function useUsageList<T>(capabilityId: string, overview: StoragePoolOverview | undefined) {
+  const [query, setQuery] = useState("");
+  const term = query.trim();
+  const [answer, setAnswer] = useState<{ term: string; overview: StoragePoolOverview; rows: T[]; failure?: string }>();
+  useEffect(() => {
+    if (!overview) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(() => {
+      void capability<T[]>(capabilityId, { limit: usageLimit, ...(term ? { query: term } : {}) }, { signal }).then(
+        rows => { if (!signal.aborted) setAnswer({ term, overview, rows }); },
+        error => { if (!signal.aborted) setAnswer({ term, overview, rows: [], failure: errorText(error) }); },
+      );
+    }, term ? 250 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [term, capabilityId, overview]);
+  const result = answer && answer.term === term && answer.overview === overview ? answer : undefined;
+  return { query, setQuery, busy: !result, failure: result?.failure, rows: result?.rows ?? [],
+    atLimit: result?.rows.length === usageLimit };
+}
+
 export default function Storage() {
   const t = useT();
   const workspace = useSession()?.principal?.workspace?.id;
@@ -61,8 +86,10 @@ export default function Storage() {
   const cleanupHeadingId = useId();
 
   const [overview, setOverview] = useState<StoragePoolOverview>();
-  const [users, setUsers] = useState<StorageUserUsage[]>([]);
-  const [drives, setDrives] = useState<StorageDriveUsage[]>([]);
+  const users = useUsageList<StorageUserUsage>(adminStorageCapabilities.usersList.id, overview);
+  const drives = useUsageList<StorageDriveUsage>(adminStorageCapabilities.drivesList.id, overview);
+  const userPage = useAdminList(users.rows, users.query);
+  const drivePage = useAdminList(drives.rows, drives.query);
   const [failure, setFailure] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -109,14 +136,8 @@ export default function Storage() {
 
   const load = useCallback(async () => {
     try {
-      const [ov, listedUsers, listedDrives] = await Promise.all([
-        capability<StoragePoolOverview>(adminStorageCapabilities.overview.id, {}),
-        capability<StorageUserUsage[]>(adminStorageCapabilities.usersList.id, { limit: 100 }),
-        capability<StorageDriveUsage[]>(adminStorageCapabilities.drivesList.id, { limit: 100 }),
-      ]);
+      const ov = await capability<StoragePoolOverview>(adminStorageCapabilities.overview.id, {});
       setOverview(ov);
-      setUsers(listedUsers);
-      setDrives(listedDrives);
       syncForm(ov);
       setFailure("");
     } catch (error) {
@@ -360,9 +381,14 @@ export default function Storage() {
       <section className="stg-card stg-card-full" aria-labelledby={usersHeadingId}>
         <div className="stg-card-head">
           <h2 id={usersHeadingId}>{t("admin.storage.usersHeading")}</h2>
+          <input type="search" className="ad-input" maxLength={120} aria-label={t("admin.storage.searchUsers")}
+            placeholder={t("admin.storage.searchUsers")} value={users.query} onChange={event => users.setQuery(event.target.value)}/>
         </div>
-        {users.length === 0
-          ? <p className="stg-muted">{t("admin.storage.noUsers")}</p>
+        {userPage.controls}
+        {users.atLimit && <p className="ad-hint">{t("admin.storage.firstPage", { count: usageLimit })}</p>}
+        {users.busy ? <LoadingBar label={t("admin.loading")}/>
+          : users.failure ? <p role="alert" className="ad-error">{users.failure}</p>
+          : !users.rows.length ? <p className="stg-muted" role="status">{t(users.query.trim() ? "workspace.admin.noMatches" : "admin.storage.noUsers")}</p>
           : <div className="stg-scroll">
             <table className="ad-table ad-records" aria-label={t("admin.storage.usersHeading")}>
               <thead>
@@ -379,7 +405,7 @@ export default function Storage() {
                 </tr>
               </thead>
               <tbody>
-                {users.map((user) => (
+                {userPage.rows.map((user) => (
                   <tr key={user.userId}>
                     <td className="ad-record-title">
                       <div><PersonChip id={user.userId} name={user.name} size={22}/></div>
@@ -407,9 +433,14 @@ export default function Storage() {
       <section className="stg-card stg-card-full" aria-labelledby={drivesHeadingId}>
         <div className="stg-card-head">
           <h2 id={drivesHeadingId}>{t("admin.storage.drivesHeading")}</h2>
+          <input type="search" className="ad-input" maxLength={120} aria-label={t("admin.storage.searchDrives")}
+            placeholder={t("admin.storage.searchDrives")} value={drives.query} onChange={event => drives.setQuery(event.target.value)}/>
         </div>
-        {drives.length === 0
-          ? <p className="stg-muted">{t("admin.storage.noDrives")}</p>
+        {drivePage.controls}
+        {drives.atLimit && <p className="ad-hint">{t("admin.storage.firstPage", { count: usageLimit })}</p>}
+        {drives.busy ? <LoadingBar label={t("admin.loading")}/>
+          : drives.failure ? <p role="alert" className="ad-error">{drives.failure}</p>
+          : !drives.rows.length ? <p className="stg-muted" role="status">{t(drives.query.trim() ? "workspace.admin.noMatches" : "admin.storage.noDrives")}</p>
           : <div className="stg-scroll">
             <table className="ad-table ad-records" aria-label={t("admin.storage.drivesHeading")}>
               <thead>
@@ -424,7 +455,7 @@ export default function Storage() {
                 </tr>
               </thead>
               <tbody>
-                {drives.map((drive) => (
+                {drivePage.rows.map((drive) => (
                   <tr key={drive.driveId}>
                     <td className="ad-record-title">{drive.name}</td>
                     <td data-label={t("admin.storage.col.files")}>{drive.fileCount}</td>

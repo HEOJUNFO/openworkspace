@@ -1,3 +1,4 @@
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { useAssistantAvailable } from "@open-workspace/client-core/panels";
 import { Activity, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { frequencies, parseRepeatInterval, repeatIntervalLabel, type Frequency } from "@open-workspace/intl/recurrence";
@@ -5,7 +6,7 @@ import { intlZoneRules } from "@open-workspace/intl/time";
 import { routes } from "@open-workspace/core/api";
 import { localizationSettingKeys } from "@open-workspace/core/localization-settings";
 import type { ConfigLayer, ConfigValue, EffectiveSetting, GroupExceptionOrder, ServiceDisplay, SettingTranslation, StoredSettingState } from "@open-workspace/core/configuration";
-import { departmentCapabilities, type Department } from "@open-workspace/core/departments";
+import { departmentCapabilities, departmentSettingKeys, type Department } from "@open-workspace/core/departments";
 import { administers, type Group } from "@open-workspace/core/organization";
 import { AgentEntryMark } from "@open-workspace/client-core/AgentEntryMark";
 import { isSuiteEnabled, refreshSession, sessionScope, useSession } from "@open-workspace/client-core/account";
@@ -16,7 +17,7 @@ import {
 import { FEATURE_SUITES } from "@open-workspace/core/feature-suites";
 import { adminPrivilegeIds } from "@open-workspace/core/admin-privileges";
 import { aiopsCapabilities, type SettingExplanation } from "@open-workspace/core/aiops";
-import type { AppPageProps } from "@open-workspace/client-core/apps";
+import { appName, startPageApps, type AppPageProps } from "@open-workspace/client-core/apps";
 import { useFormFactor } from "@open-workspace/client-core/form-factor";
 import { PhoneDrawer } from "@open-workspace/client-core/home/dialogs";
 import { PageSurface, SurfaceSearchBox } from "@open-workspace/client-core/frames/PageSurface";
@@ -28,6 +29,7 @@ import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { ArrowLeft, ChevronRight, Layers, Lock, Menu, Pencil, Search } from "@open-workspace/client-core/ui/icons";
 import { Tabs } from "@open-workspace/client-core/ui/Tabs";
 import { TextField } from "@open-workspace/client-core/ui/TextField";
+import { Checkbox } from "@open-workspace/client-core/ui/Checkbox";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import { entries, entryName, Overview, overview, Planned, sectionName, settingsModuleOf, settingsPageOf } from "./console";
 import { Navigation, NavigationSection, OrganizationSwitcher, SectionCard } from "./navigation";
@@ -39,6 +41,7 @@ import Indexing from "./indexing";
 import KnowledgeConflicts from "./knowledge-conflicts";
 import Ontology from "./ontology";
 import SearchBackend from "./search-backend";
+import { ChoiceList, StartPageOptions, useSettingChoices, workspaceSettingKey } from "./setting-choices";
 import "./admin.css";
 
 /*
@@ -110,6 +113,11 @@ function shown(setting: Setting, value: ConfigValue | undefined, locale: string,
   if (typeof value === "boolean") return value ? t("admin.on") : t("admin.off");
   if (setting.repeatInterval && typeof value === "string") return t("admin.repeat.every", { interval: repeatIntervalLabel(value, locale) });
   if (Array.isArray(value)) return value.length ? value.join(", ") : t("admin.none");
+  if (setting.key === workspaceSettingKey("startPage")) {
+    if (value === "company") return t("admin.startPage.companyHome");
+    const app = startPageApps().find(item => item.id === value);
+    return app ? appName(app, locale) : String(value);
+  }
   if (setting.key === localizationSettingKeys.uiLocale) return localeNames[value] ?? String(value);
   if (setting.key === localizationSettingKeys.formatLocale) return formatRegionChoices(locale).find(region => region.tag === value)?.name ?? String(value);
   return setting.type === "enum" ? optionLabel(setting, String(value), locale) : String(value);
@@ -159,6 +167,12 @@ function Field({ setting, name, value, disabled, onChange }: { setting: Setting;
       <span>{checked ? t("admin.on") : t("admin.off")}</span>
     </label>;
   }
+  if (setting.key === workspaceSettingKey("startPage")) {
+    return <SelectControl autoFocus className="ad-input" required disabled={disabled} aria-label={name} value={value} onChange={event => onChange(event.target.value)}>
+      <option value="" disabled>{t("admin.startPage.selectTarget")}</option>
+      <StartPageOptions value={value}/>
+    </SelectControl>;
+  }
   if (setting.key === localizationSettingKeys.uiLocale) {
     return <SelectControl autoFocus className="ad-input" disabled={disabled} aria-label={name} value={value} onChange={event => onChange(event.target.value)}>
       {locales.map(tag => <option key={tag} value={tag} lang={tag}>{localeNames[tag] ?? tag}</option>)}
@@ -191,10 +205,12 @@ const asText = (setting: Setting) => {
   if (setting.type === "secret" || value === undefined) return setting.type === "boolean" ? "false" : "";
   return Array.isArray(value) ? value.join(", ") : String(value);
 };
+const listItems = (text: string) => text.split(",").map(item => item.trim()).filter(Boolean);
+
 function fromText(setting: Setting, text: string): unknown {
   if (setting.type === "boolean") return text === "true";
   if (setting.type === "integer" || setting.type === "number") return text.trim() === "" ? undefined : Number(text);
-  if (setting.type === "list") return text.split(",").map((item) => item.trim()).filter(Boolean);
+  if (setting.type === "list") return listItems(text);
   return text;
 }
 
@@ -280,10 +296,8 @@ function ExceptionOrderEditor({ settingKey, workspace, groups, groupsById, onSav
           </li>)}
         </ol>}
     {remaining.length > 0 && <div className="ad-actions">
-      <SelectControl className="ad-input" aria-label={t("admin.exceptionOrderAdd")} value={picked} onChange={(event) => setPicked(event.target.value)}>
-        <option value="">{t("admin.exceptionOrderAdd")}</option>
-        {remaining.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-      </SelectControl>
+      <PeopleSelect className="ad-input" label={t("admin.exceptionOrderAdd")} value={picked}
+        groups={remaining} empty={t("admin.exceptionOrderAdd")} onChange={setPicked}/>
       <button type="button" className="ad-button" disabled={!picked || busy} onClick={add}>{t("admin.exceptionOrderAdd")}</button>
     </div>}
     <div className="ad-actions">
@@ -296,8 +310,30 @@ function matchesSetting(setting: Setting, locale: Locale, words: string) {
   return `${label(setting, locale)} ${description(setting, locale)} ${setting.key}`.toLocaleLowerCase(locale).includes(words);
 }
 
-/** Keep drafts mounted when an administrator filters a long list or looks up a related policy. */
+function configuredHere({ own }: Setting) {
+  return Boolean(own && (own.value !== undefined || own.set || own.lock));
+}
+
+function useSettingGroup(settings: Setting[] | undefined) {
+  const hasFilesModule = useMemo(() => (settings ?? []).some((setting) => setting.module === "files"), [settings]);
+  // The files and drive server modules both belong to Drive in Admin (matching Overview in console.tsx),
+  // so group `drive.*` settings under `#/admin/files` instead of rendering two identical "Drive" links.
+  return useCallback((id: string) => (id === "drive" && hasFilesModule ? "files" : id), [hasFilesModule]);
+}
+
+function moduleLabel(id: string, display: ServiceDisplay | undefined, locale: Locale) {
+  const english = display?.name ?? (id ? id[0].toUpperCase() + id.slice(1) : "");
+  return pickLocalized(english, display?.translations, locale, `admin.module.${id}`);
+}
+
 function settingCategory(page: string | undefined, key: string) {
+  if (page === "workspace") {
+    if (/^workspace\.(database|data|s3|storage|searchEngine)/.test(key)) return "admin.category.storage";
+    if (/^workspace\.(auth|oidc|trusted|embedOrigins|secretKey|mcpAdministration)/.test(key)) return "admin.category.signIn";
+    if (/^workspace\.(events|bus|worker|chat|live|gateway|journal|log|metrics|drain|requestLife)/.test(key)) return "admin.category.runtime";
+    if (/^workspace\.(mail|nativeMail|ocr|covers|renderPage|modelProxies|feedback|webhooks)/.test(key)) return "admin.category.services";
+    return "admin.category.general";
+  }
   if (page === "files") {
     if (/sharedDrive/i.test(key)) return "admin.category.drives";
     if (/^files\.(max|newPart)/.test(key)) return "admin.category.upload";
@@ -317,6 +353,7 @@ function settingCategory(page: string | undefined, key: string) {
   return "";
 }
 
+/** Keep drafts mounted when an administrator filters a long list or looks up a related policy. */
 function SettingsList({ settings, policy, panel, panelOf, picker, provider, ...row }: Omit<ComponentProps<typeof SettingRow>, "setting"> & {
   settings: Setting[]; policy?: boolean; panel?: string; panelOf?: (key: string) => string;
   provider?: string | null;
@@ -328,13 +365,38 @@ function SettingsList({ settings, policy, panel, panelOf, picker, provider, ...r
   const input = useRef<HTMLInputElement>(null);
   const words = filter.trim().toLocaleLowerCase(locale);
   const scoped = panelOf ? settings.filter(setting => panelOf(setting.key) === panel) : settings;
-  const [category, setCategory] = useState("");
+  const available = new Set<string>(scoped.map(setting => settingCategory(row.page, setting.key)).filter(Boolean));
+  // Keep the initial tab in view on a phone, independent of the order settings arrive in.
+  const categories = row.page === "workspace"
+    ? ["admin.category.general", "admin.category.storage", "admin.category.signIn", "admin.category.runtime", "admin.category.services"]
+        .filter(id => available.has(id))
+    : [...available];
+  const [category, setCategory] = useState(row.page === "workspace" ? categories[0] ?? "" : "");
+  const [service, setService] = useState("");
+  const settingGroup = useSettingGroup(settings);
+  const services = new Map<string, string>();
+  if (policy) {
+    for (const item of scoped) {
+      const id = settingGroup(item.module);
+      if (services.has(id)) continue;
+      if (id === "nextcloud") services.set(id, t("admin.externalDrives"));
+      else if (id === "workspace" && row.groupId) services.set(id, t("admin.startPage.title"));
+      else services.set(id, moduleLabel(id, item.moduleDisplay, locale));
+    }
+  }
   const pickerBar = useRef<HTMLDivElement>(null);
-  const categories = [...new Set(scoped.map(setting => settingCategory(row.page, setting.key)).filter(Boolean))];
   const options = Object.entries(picker?.options ?? {}).filter(([id]) => scoped.some(item => picker?.group(item.key) === id));
   const picked = options.find(([id]) => id === provider)?.[0] ?? options[0]?.[0];
   const matching = new Set(scoped.filter(setting => {
-    if (words) return matchesSetting(setting, locale, words);
+    if (words) {
+      const serviceName = services.get(settingGroup(setting.module));
+      return matchesSetting(setting, locale, words) || serviceName?.toLocaleLowerCase(locale).includes(words)
+        || (row.groupId && setting.key === workspaceSettingKey("servicesOff") && t("admin.excludedStartPages").toLocaleLowerCase(locale).includes(words));
+    }
+    if (policy) {
+      if (!service) return configuredHere(setting);
+      return service === "*" || settingGroup(setting.module) === service;
+    }
     if (category && settingCategory(row.page, setting.key) !== category) return false;
     const group = picker?.group(setting.key);
     return !group || group === picked;
@@ -354,10 +416,16 @@ function SettingsList({ settings, policy, panel, panelOf, picker, provider, ...r
         items={["", ...categories].map(value => ({ value, label: t(value || "admin.category.all") }))}
         onValueChange={value => { setFilter(""); setCategory(value); }}/>
     </div>}
-    {(scoped.length > 1 || filter || options.length > 0) && <div ref={pickerBar} className="ad-setting-filter">
+    {(policy || scoped.length > 1 || filter || options.length > 0) && <div ref={pickerBar} className="ad-setting-filter">
+      {policy && <SelectControl className="ad-input" aria-label={t("admin.policyView")} value={words ? "*" : service}
+        onChange={event => { setService(event.target.value); setFilter(""); }}>
+        <option value="">{t(row.groupId ? "admin.groupOverrides" : "admin.departmentOverrides")}</option>
+        <option value="*">{t("admin.allPolicies")}</option>
+        {[...services].sort(([, a], [, b]) => a.localeCompare(b, locale)).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </SelectControl>}
       <div className="ad-filter-input">
         <Search size={20}/>
-        <TextField inputRef={input} type="search" aria-label={prompt} placeholder={prompt} value={filter}
+        <TextField inputRef={input} type="search" aria-label={prompt} placeholder={policy ? t("admin.searchAllPolicies") : prompt} value={filter}
           onChange={event => setFilter(event.target.value)}/>
       </div>
       {picker && options.length > 0 && !words && <label className="ad-field">{t(picker.label)}
@@ -367,12 +435,18 @@ function SettingsList({ settings, policy, panel, panelOf, picker, provider, ...r
           {options.map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
         </SelectControl>
       </label>}
-      <span className="ad-hint" aria-live="polite" aria-atomic="true">{t("admin.settingCount", { count: matching.size })}</span>
+      {(!policy || matching.size > 0 || words) && <span className="ad-hint" aria-live="polite" aria-atomic="true">{t("admin.settingCount", { count: matching.size })}</span>}
     </div>}
-    {!matching.size && <div className="ad-filter-empty">
-      {t("admin.noSettings")}
-      <button type="button" className="ad-text-button" onClick={() => { setFilter(""); input.current?.focus(); }}>{t("admin.clearFilter")}</button>
-    </div>}
+    {!matching.size && policy && !words && !service
+      ? <div className="ad-policy-empty">
+          <Layers size={20}/>
+          <span>{t(row.groupId ? "admin.noGroupOverrides" : "admin.noDepartmentOverrides")}</span>
+          <button type="button" className="ad-text-button" onClick={() => setService("*")}>{t("admin.browsePolicies")}</button>
+        </div>
+      : !matching.size && <div className="ad-filter-empty">
+          {t("admin.noSettings")}
+          <button type="button" className="ad-text-button" onClick={() => { setFilter(""); input.current?.focus(); }}>{t("admin.clearFilter")}</button>
+        </div>}
     <div className="ad-setting-rows" hidden={!matching.size}>
       {settings.map(setting => <Activity key={setting.key} mode={matching.has(setting) ? "visible" : "hidden"}>
         {/* Saving group priority changes provenance without replacing the group's own setting. */}
@@ -428,7 +502,7 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
     setText(asText(setting));
   }
   const [text, setText] = useState(() => asText(setting));
-  const [lock, setLock] = useState(setting.own?.lock ?? "");
+  const [lock, setLock] = useState<string | undefined>(setting.own?.lock ?? undefined);
   const [error, setError] = useState<{ code: string; message: string }>();
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<EffectiveSetting & {
@@ -439,16 +513,36 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
   const [showOrder, setShowOrder] = useState(false);
   const { effective, own } = setting;
   const localization = setting.module === "localization";
+  const services = setting.key === workspaceSettingKey("servicesOff");
+  const languages = setting.key === localizationSettingKeys.allowedUiLocales;
+  const { choices, pending, failed, retry } = useSettingChoices(setting.key,
+    editing || Boolean(history) || (Array.isArray(effective.value) && effective.value.length > 0), Boolean(groupId));
+  const display = (value: ConfigValue | undefined) => {
+    if (choices && Array.isArray(value) && value.length) return value.map(id => choices.get(id) ?? id).join(", ");
+    return shown(setting, value, locale, t);
+  };
+  const missingLanguage = languages && !listItems(text).some(tag => locales.includes(tag));
+  const invalid = pending || missingLanguage || (lock !== undefined && !lock.trim()) || (setting.key === workspaceSettingKey("startPage") && !text);
+  const changeText = (value: string) => { setText(value); setPreview(undefined); };
   const scope = installation ? "installation" : departmentId ? "department" : groupId ? "group" : "organization";
   const lockedHere = Boolean(effective.locked) && effective.locked!.by === scope
     && (scope !== "department" || !effective.locked!.departmentId || effective.locked!.departmentId === departmentId)
     && (scope !== "group" || !effective.locked!.groupId || effective.locked!.groupId === groupId);
   const deploymentSwitch = installation && setting.deployment;
-  const name = deploymentSwitch ? t("admin.deploymentSwitch", { label: label(setting, locale) }) : label(setting, locale);
+  const heading = services && groupId ? t("admin.excludedStartPages") : label(setting, locale);
+  const name = deploymentSwitch ? t("admin.deploymentSwitch", { label: heading }) : heading;
+  function help() {
+    if (deploymentSwitch) return t("admin.deploymentSwitchHint");
+    if (services) return t(groupId ? "admin.groupServicesHint" : "admin.servicesHint");
+    if (languages) return t("admin.languagesHint");
+    if (setting.key === departmentSettingKeys.directoryVisibleDepartments) return t("admin.visibleDepartmentsHint");
+    if (setting.key === workspaceSettingKey("startPage")) return t("admin.startPage.organizationDefaultHint");
+    return description(setting, locale);
+  }
   const blocked = !installation && setting.deployment?.allowed === false;
   const editable = Boolean(own) && setting.scopes.includes(scope) && (!effective.locked || lockedHere);
   const canLock = localization || setting.scopes.includes("group") || setting.scopes.includes("department");
-  const kept = Boolean(own && (own.value !== undefined || own.set));
+  const kept = configuredHere(setting);
   const targetParams = installation ? { deployment: true } : departmentId ? { departmentId } : groupId ? { groupId } : {};
 
   async function save(change: { value?: unknown; lock?: string | null }) {
@@ -468,7 +562,7 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
   }
   function draft() {
     const value = fromText(setting, text);
-    return canLock ? { value: localization && text === asText(setting) && own?.value === undefined ? undefined : value, lock: lock.trim() || null } : { value };
+    return canLock ? { value: localization && text === asText(setting) && own?.value === undefined ? undefined : value, lock: lock?.trim() || null } : { value };
   }
   async function inspect(action: "preview" | "history") {
     setBusy(true); setError(undefined);
@@ -483,6 +577,7 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
   }
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (busy || invalid) return;
     // An empty secret field leaves the secret as it is.
     if (setting.type === "secret" && !text) { cancel(); return; }
     void save(draft());
@@ -533,26 +628,28 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
     <div className="ad-setting-head">
       {context && <span className="ad-setting-context">{context}</span>}
       <h3 id={headingId}>{name}</h3>
-      <p>{deploymentSwitch ? t("admin.deploymentSwitchHint") : description(setting, locale)}</p>
+      <p>{help()}</p>
       {deploymentSwitch && !own && <p>{t("admin.deploymentSwitchHost", { variable: setting.variable })}</p>}
       {blocked && <p>{t("admin.deploymentSwitchOff")}</p>}
     </div>
     <div className="ad-setting-body">
       {!editing && <>
-        <div className="ad-value" data-state={setting.type === "boolean" && typeof effective.value === "boolean" ? String(effective.value) : undefined}>{shown(setting, effective.value, locale, t)}</div>
+        <div className="ad-value" data-state={setting.type === "boolean" && typeof effective.value === "boolean" ? String(effective.value) : undefined}>{display(effective.value)}</div>
         <div className="ad-source">
           <span>{provenanceLabel()}</span>
           {effective.locked && <span className="ad-locked"><Lock size={16}/>{t("admin.lockedBy", { layer: lockLayerLabel(), reason: effective.locked.reason })}</span>}
           {setting.floor && <span className="ad-floor-badge">{t("admin.safetyFloor")}</span>}
-          {!installation && setting.narrows && !setting.floor && <span>{t("admin.narrows")}</span>}
+          {!installation && !languages && setting.narrows && !setting.floor && <span>{t("admin.narrows")}</span>}
           {effective.pending && <span className="ad-pending">{t("admin.pending")}</span>}
           {!setting.scopes.length && <span>{t("admin.deploymentOnly", { variable: setting.variable })}</span>}
           {localization && !own && setting.scopes.length > 0 && <span>{t("admin.deploymentOnly", { variable: setting.variable })}</span>}
-          {localization && own && <span>{t("admin.settingVersion", { version: own.version })}</span>}
+          {localization && own && !effective.locked && <span className="ad-preference-scope">
+            {t(setting.scopes.includes("user") ? "admin.memberPreference" : "admin.managedPreference")}
+          </span>}
         </div>
         <div className="ad-actions">
-          {editable && !blocked && <button ref={changeButton} type="button" className="ad-button" disabled={busy} onClick={() => { if (!installation) onSelect?.(setting); setText(asText(setting)); setLock(own?.lock ?? ""); setError(undefined); setPreview(undefined); setEditing(true); }}><Pencil size={16}/>{t("admin.change")}</button>}
-          {editable && kept && <button type="button" className="ad-button" disabled={busy} onClick={() => void save({})}>{t("admin.inherit")}</button>}
+          {editable && !blocked && <button ref={changeButton} type="button" className="ad-button" disabled={busy} onClick={() => { if (!installation) onSelect?.(setting); setText(services && groupId && !kept ? "" : asText(setting)); setLock(own?.lock ?? undefined); setError(undefined); setPreview(undefined); setEditing(true); }}><Pencil size={16}/>{t("admin.change")}</button>}
+          {editable && kept && <button type="button" className="ad-button" disabled={busy} onClick={() => void save(own?.lock ? { lock: null } : {})}>{t(own?.lock ? "admin.unlockAndInherit" : "admin.inherit")}</button>}
           {(departmentId || groupId) && <button type="button" className="ad-button" disabled={busy} aria-expanded={Boolean(history)}
             onClick={() => history ? setHistory(undefined) : void inspect("history")}>{t("admin.groupHistory")}</button>}
           {groupId && !setting.floor && allGroups && groupsById && <button type="button" className="ad-button" disabled={busy} aria-expanded={showOrder}
@@ -603,7 +700,7 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
         {showOrder && groupId && !setting.floor && allGroups && groupsById && <ExceptionOrderEditor
           settingKey={setting.key} workspace={workspace} groups={allGroups} groupsById={groupsById} onSaved={onSaved}/>}
         {history && (history.length ? <ol>{history.map((change) => <li key={change.version}>
-          {t("admin.settingVersion", { version: change.version })} · {change.value === undefined ? t("admin.inherit") : shown(setting, change.value, locale, t)}
+          {t("admin.settingVersion", { version: change.version })} · {change.value === undefined ? t("admin.inherit") : display(change.value)}
           {change.lock && <span> · {change.lock}</span>}
         </li>)}</ol> : <p>{t("admin.noGroupHistory")}</p>)}
       </>}
@@ -613,22 +710,36 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
           cancel();
         }
       }}>
-        <Field setting={setting} name={name} value={text} disabled={busy} onChange={(value) => { setText(value); setPreview(undefined); }}/>
-        {canLock && <label className="ad-hint">{t("admin.settingLockReason")}
-          <input className="ad-input" disabled={busy} value={lock} onChange={(event) => { setLock(event.target.value); setPreview(undefined); }}/>
+        {pending && failed && <div className="ad-error" role="alert">
+          {t("admin.choicesFailed")} <button type="button" className="ad-text-button" onClick={retry}>{t("admin.reload")}</button>
+        </div>}
+        {pending && !failed && <LoadingBar label={t("admin.loading")}/>}
+        {choices && <ChoiceList choices={choices} name={name} selected={listItems(text)} settingKey={setting.key} disabled={busy} onChange={changeText}/>}
+        {!choices && !pending && <Field setting={setting} name={name} value={text} disabled={busy} onChange={changeText}/>}
+        {missingLanguage && <p className="ad-error" role="alert">{t("admin.languageRequired")}</p>}
+        {canLock && (!languages || own?.lock) && <label className="ad-lock-option">
+          <Checkbox disabled={busy} checked={lock !== undefined} onChange={event => {
+            setLock(event.target.checked ? own?.lock ?? "" : undefined);
+            setPreview(undefined);
+          }}/>
+          <Lock size={16}/>{t("admin.lockSetting")}
+        </label>}
+        {lock !== undefined && <label className="ad-hint">{t("admin.settingLockReason")}
+          <TextField required className="ad-input" disabled={busy} value={lock} placeholder={t("admin.lockReasonHelp")}
+            onChange={event => { setLock(event.target.value); setPreview(undefined); }}/>
         </label>}
         {setting.type === "secret" && <p className="ad-hint">{t("admin.secretHint")}</p>}
         {preview?.impact && <div className="ad-hint" role="status">
           <strong>{t("admin.policyImpact", { changed: preview.impact.changed, count: preview.impact.evaluated })}</strong>
           {preview.impact.sample.map(({ name, before, after }, i) => <div key={i}>
-            {name} · {shown(setting, before.value, locale, t)} {before.locked?.reason} → {shown(setting, after.value, locale, t)} {after.locked?.reason}
+            {name} · {display(before.value)} {before.locked?.reason} → {display(after.value)} {after.locked?.reason}
           </div>)}
         </div>}
-        {preview && <p role="status">{t("admin.previewValue", { value: shown(setting, preview.value, locale, t) })}</p>}
+        {preview && <p role="status">{t("admin.previewValue", { value: display(preview.value) })}</p>}
         <div className="ad-actions">
-          {(departmentId || groupId || (workspace && canLock && setting.type !== "secret")) && <button type="button" className="ad-button" disabled={busy} onClick={() => void inspect("preview")}>{t("admin.previewGroupPolicy")}</button>}
+          {(departmentId || groupId || (workspace && canLock && setting.type !== "secret")) && <button type="button" className="ad-button" disabled={busy || invalid} onClick={() => void inspect("preview")}>{t("admin.previewGroupPolicy")}</button>}
           <button type="button" className="ad-button" disabled={busy} onClick={cancel}>{t("admin.cancel")}</button>
-          <button type="submit" className="ad-button primary" disabled={busy}>{t("admin.save")}</button>
+          <button type="submit" className="ad-button primary" disabled={busy || invalid}>{t("admin.save")}</button>
         </div>
       </form>}
       {error && <div className="ad-error" role="alert">
@@ -785,15 +896,10 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
   }, [settings]);
   const moduleName = useCallback((id: string) => {
     if (id === "nextcloud") return t("admin.externalDrives");
-    const display = displayByModule.get(id);
-    const english = display?.name ?? (id ? id[0].toUpperCase() + id.slice(1) : "");
-    return pickLocalized(english, display?.translations, locale, `admin.module.${id}`);
+    return moduleLabel(id, displayByModule.get(id), locale);
   }, [displayByModule, locale, t]);
 
-  const hasFilesModule = useMemo(() => (settings ?? []).some((setting) => setting.module === "files"), [settings]);
-  // The files and drive server modules both belong to Drive in Admin (matching Overview in console.tsx),
-  // so group `drive.*` settings under `#/admin/files` instead of rendering two identical "Drive" links.
-  const settingGroup = useCallback((id: string) => (id === "drive" && hasFilesModule ? "files" : id), [hasFilesModule]);
+  const settingGroup = useSettingGroup(settings);
 
   const who = useSession();
   const projectsEnabled = isSuiteEnabled(who, FEATURE_SUITES.projectsCore);
@@ -841,6 +947,8 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
   const rawPageId = module === "p" ? routePath.split("/")[3] ?? "" : module === "projects" ? settingsPageOf(module) : "";
   const pageId = rawPageId === legacyChatOverviewPageId ? settingsPageOf("chat") : rawPageId;
   const routeDeptId = pageId === departmentPageId ? departmentFromRoute(routePath) : undefined;
+  const canEditPolicies = !grants || editsDepartmentPolicies(grants);
+  const policyPage = Boolean(routeDeptId && canEditPolicies && routePath.endsWith("/policies"));
   const routeGroupId = pageId === groupPageId ? groupFromRoute(routePath) : undefined;
   useEffect(() => provideAdminSurface({
     app: "admin",
@@ -912,7 +1020,7 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
       </div>
     </>}
     <Activity mode={words ? "hidden" : "visible"}>
-      {pageId && (contributed ? <><PanelHeading page={contributed} panel={panel}/><contributed.Page route={pageRoute} panel={panel} settings={contributed.settingsInPage ? moduleSettings : undefined} settingsRevision={settingsRevision} delegatedScopes={grants?.scopes} roleAssignments={grants?.roleAssignments}/></>
+      {pageId && !policyPage && (contributed ? <><PanelHeading page={contributed} panel={panel}/><contributed.Page route={pageRoute} panel={panel} settings={contributed.settingsInPage ? moduleSettings : undefined} settingsRevision={settingsRevision} delegatedScopes={grants?.scopes} roleAssignments={grants?.roleAssignments}/></>
         : hiddenByNoModel ? <section className="ad-section" data-testid="admin-no-model-page">
             <h1>{entryName({ id: hiddenByNoModel.id, name: hiddenByNoModel.name, messages: hiddenByNoModel.messages })}</h1>
             <p className="ad-message" role="status">{t("admin.noModelPage.body")}</p>
@@ -930,11 +1038,17 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
       {/* A module's own settings page: what it contributes, then its settings as the console draws any module's. */}
       {!contributed?.settingsInPage && moduleSettings}
       {pageId === groupPageId && groupFromRoute(route) && (!grants || holdsPrivilege(grants, adminPrivilegeIds.adminSettingsManage, adminPrivilegeIds.settingsDepartment)) && <GroupPolicy key={route} groupId={groupFromRoute(route)!} workspace={principal?.workspace?.id}/>}
-      {pageId === departmentPageId && departmentFromRoute(route) && (!grants || editsDepartmentPolicies(grants)) && <DepartmentPolicy key={route} departmentId={departmentFromRoute(route)!} workspace={principal?.workspace?.id}/>}
+      {routeDeptId && canEditPolicies && <DepartmentPolicy key={routeDeptId} departmentId={routeDeptId} workspace={principal?.workspace?.id} standalone={policyPage}/>}
       {deploymentLanguages && <DeploymentLanguage/>}
       {settings && !nonAdminKnowledgeReview && !pageId && !deploymentLanguages && module && <>
         <h1>{moduleName(module)}</h1>
-        {module === "localization" && deployment && <div className="ad-actions"><a className="ad-button" href="#/admin/localization/deployment">{t("admin.deploymentLanguages")}</a></div>}
+        {module === "localization" && <>
+          <p className="ad-lead">{t("admin.preferencesLead")}</p>
+          <div className="ad-actions">
+            <a className="ad-button" href="#/settings">{t("admin.myPreferences")}</a>
+            {deployment && <a className="ad-button" href="#/admin/localization/deployment">{t("admin.deploymentLanguages")}</a>}
+          </div>
+        </>}
         {module === "knowledge" && principal?.workspace && <div key={principal.workspace.id}>
           {/* The index and the organization's ontology are its administrators' own; a role reaches the settings. */}
           {listed.length > 0 && !grants && <>
@@ -1011,9 +1125,9 @@ function segmentAfter(route: string, prefix: string) {
 }
 
 const groupFromRoute = (route: string) => segmentAfter(route, groupPath);
-const departmentFromRoute = (route: string) => segmentAfter(route, departmentPath);
+const departmentFromRoute = (route: string) => segmentAfter(route.replace(/\/policies$/, ""), departmentPath);
 
-function DepartmentPolicy({ departmentId, workspace }: { departmentId: string; workspace?: string }) {
+function DepartmentPolicy({ departmentId, workspace, standalone }: { departmentId: string; workspace?: string; standalone?: boolean }) {
   const t = useT();
   const [settings, setSettings] = useState<Setting[]>();
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -1040,10 +1154,18 @@ function DepartmentPolicy({ departmentId, workspace }: { departmentId: string; w
     [departments],
   );
 
-  return <section className="ad-policy-section" aria-label={t("admin.departmentPolicies")}>
-    <h2>{t("admin.departmentPolicies")}</h2>
+  const path = departmentsById.get(departmentId);
+  return <section className={standalone ? "ad-section" : "ad-policy-section"} aria-label={t("admin.departmentPolicies")}>
+    {standalone ? <>
+      <a className="ad-text-button" href={`#${departmentPath}/${encodeURIComponent(departmentId)}`}>
+        <ArrowLeft size={18}/>{t("admin.backToDepartment")}
+      </a>
+      <h1>{t("admin.departmentPolicies")}</h1>
+      {path && <p className="ad-department-path">{path}</p>}
+    </> : <h2>{t("admin.departmentPolicies")}</h2>}
     <p className="ad-lead">{t("admin.departmentPoliciesLead")}</p>
     {error && <p className="ad-error" role="alert">{error}</p>}
+    {!error && !settings && <LoadingBar label={t("admin.loading")}/>}
     {settings && <SettingsList policy settings={settings} workspace={workspace} departmentId={departmentId} departmentsById={departmentsById}
       onSaved={() => setRevision((previous) => previous + 1)}/>}
   </section>;
@@ -1074,7 +1196,9 @@ function GroupPolicy({ groupId, workspace }: { groupId: string; workspace?: stri
 
   return <section className="ad-policy-section" aria-label={t("admin.groupPolicies")}>
     <h2>{t("admin.groupPolicies")}</h2>
+    <p className="ad-lead">{t("admin.groupPoliciesLead")}</p>
     {error && <p className="ad-error" role="alert">{error}</p>}
+    {!error && !settings && <LoadingBar label={t("admin.loading")}/>}
     {settings && <SettingsList policy settings={settings} workspace={workspace} groupId={groupId} groupsById={groupsById} allGroups={groups}
       onSaved={() => setRevision((previous) => previous + 1)}/>}
   </section>;
@@ -1106,6 +1230,7 @@ function DelegatedConsole({ app, route, identity, workspace, grants }: AppPagePr
   const active = available.find((page) => page.id === activePageId);
   const hiddenBySuite = active ? undefined : reached.find((page) => page.id === activePageId && page.requiresSuite && !isSuiteEnabled(who, page.requiresSuite));
   const selectedDeptId = activePageId === departmentPageId ? departmentFromRoute(normalized) : undefined;
+  const policyPage = Boolean(selectedDeptId && grants && editsDepartmentPolicies(grants) && normalized.endsWith("/policies"));
 
   useEffect(() => provideAdminSurface({
     app: "admin",
@@ -1131,10 +1256,12 @@ function DelegatedConsole({ app, route, identity, workspace, grants }: AppPagePr
         </section>
       : !grants || !active ? <p role="alert">{t("admin.noGroupAccess")}</p>
       : <>
-          <PanelHeading page={active} panel={currentPanel(active, pageRoute)}/>
-          <active.Page route={pageRoute} panel={currentPanel(active, pageRoute)} delegatedScopes={grants.scopes} roleAssignments={grants.roleAssignments}/>
+          {!policyPage && <>
+            <PanelHeading page={active} panel={currentPanel(active, pageRoute)}/>
+            <active.Page route={pageRoute} panel={currentPanel(active, pageRoute)} delegatedScopes={grants.scopes} roleAssignments={grants.roleAssignments}/>
+          </>}
           {selectedDeptId && editsDepartmentPolicies(grants)
-            && <DepartmentPolicy key={selectedDeptId} departmentId={selectedDeptId} workspace={workspace}/>}
+            && <DepartmentPolicy key={selectedDeptId} departmentId={selectedDeptId} workspace={workspace} standalone={policyPage}/>}
         </>}
   </ConsoleShell>;
 }

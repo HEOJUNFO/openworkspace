@@ -95,7 +95,12 @@ export function Planned({ entry }: { entry: Entry }) {
 }
 
 /** A module as the host's list of modules answers it. */
-interface Listed { id: string; name?: string; translations?: Record<string, string>; version: string; state: "running" | "not_loaded" | "planned"; on?: boolean; essential?: boolean }
+export interface Listed { id: string; name?: string; translations?: Record<string, string>; version: string; state: "running" | "not_loaded" | "planned"; on?: boolean; essential?: boolean }
+
+export function visibleServices(listed: Listed[]) {
+  // The files service represents Drive here, including the Team Drive runtime and its events.
+  return listed.some(({ id }) => id === "files") ? listed.filter(({ id }) => id !== "drive") : listed;
+}
 
 const call = (address: string, input: object) => fetch(address, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), cache: "no-store" });
 
@@ -116,8 +121,7 @@ export function Overview() {
     .then(async (response) => {
       if (!response.ok) throw new Error(t("admin.noServer"));
       const listed = await response.json() as Listed[];
-      // The files service represents Drive here, including the Team Drive runtime and its events.
-      setModules(listed.some(({ id }) => id === "files") ? listed.filter(({ id }) => id !== "drive") : listed);
+      setModules(visibleServices(listed));
     })
     .catch((error: unknown) => setFailure(errorText(error)));
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -138,7 +142,7 @@ export function Overview() {
     }
   }
   const words = filter.trim().toLocaleLowerCase(locale);
-  const matches = modules?.filter(module => serviceName(module).toLocaleLowerCase(locale).includes(words));
+  const matches = modules?.filter(module => serviceName(module).toLocaleLowerCase(locale).includes(words) || module.id.includes(words));
   const order = { running: 0, not_loaded: 1, planned: 2 };
   return <>
     <h1>{entryName({ ...overview, messages: "admin" })}</h1>
@@ -156,7 +160,7 @@ export function Overview() {
       <tbody>
         {matches.sort((left, right) => order[left.state] - order[right.state] || serviceName(left).localeCompare(serviceName(right), locale)).map((module) =>
           <tr key={module.id} className={module.state === "planned" ? "planned" : undefined}>
-            <td className="ad-record-title">{serviceName(module)}</td>
+            <td className="ad-record-title" aria-label={serviceName(module)}>{serviceName(module)}<code className="ad-service-id">{module.id}</code></td>
             <td className="ad-record-status"><span className={`ad-status ${module.state}`}>{t(`admin.status.${module.state}`)}</span></td>
             <td>{module.state === "running" && <label className="ad-switch" title={module.essential ? t("admin.overview.essential") : undefined}>
               <input type="checkbox" role="switch" aria-label={t("admin.overview.turn", { service: serviceName(module) })}

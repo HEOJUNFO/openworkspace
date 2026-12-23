@@ -1,3 +1,4 @@
+import { useAdminList } from "@open-workspace/client-core/admin";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { useEffect, useState } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
@@ -16,14 +17,23 @@ export function DeveloperEvents() {
       .catch(error => { if (current) setFailure(errorText(error)); });
     return () => { current = false; };
   }, []);
+  const [query, setQuery] = useState("");
+  const filter = query.trim().toLowerCase();
+  const matches = events?.filter(event => [event.type, event.module, event.description].join(" ").toLowerCase().includes(filter));
+  const page = useAdminList(matches, filter);
   return <section className="ad-section">
     <h2>{t("admin.developer.events")}</h2>
+    <div className="ad-filters">
+      <input type="search" className="ad-input" value={query} aria-label={t("admin.developer.findEvent")}
+        placeholder={t("admin.developer.findEvent")} onChange={event => { setQuery(event.target.value); setOpened(undefined); }}/>
+      {page.controls}
+    </div>
     {failure && <p className="ad-error" role="alert">{failure}</p>}
     {!events && !failure && <LoadingBar label={t("admin.loading")}/>}
-    {events && (events.length ? <div className="ad-developer-scroll">
+    {matches && (matches.length ? <div className="ad-developer-scroll">
       <table className="ad-table ad-records ad-developer-catalog" aria-label={t("admin.developer.events")}>
         <thead><tr><th>{t("admin.developer.eventType")}</th><th>{t("admin.developer.availability")}</th></tr></thead>
-        <tbody>{events.map(event => <tr key={event.type}>
+        <tbody>{page.rows.map(event => <tr key={event.type}>
           <td><details open={opened === event.type}><summary onClick={click => { click.preventDefault(); setOpened(current => current === event.type ? undefined : event.type); }}><code>{event.type}</code></summary>
             {opened === event.type && <div className="ad-developer-details">
               <p>{t("admin.developer.eventVersion", { module: event.module, version: event.version })}</p>
@@ -35,6 +45,6 @@ export function DeveloperEvents() {
           <td><span className={event.on ? "ad-status" : "ad-status not_loaded"}>{t(event.on ? "admin.developer.state.ready" : "admin.developer.state.not_enabled")}</span></td>
         </tr>)}</tbody>
       </table>
-    </div> : <p>{t("admin.developer.noEvents")}</p>)}
+    </div> : <p>{t(filter ? "workspace.admin.noMatches" : "admin.developer.noEvents")}</p>)}
   </section>;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "@open-workspace/client-core/account";
-import type { AdminPageProps } from "@open-workspace/client-core/admin";
+import { useAdminList, type AdminPageProps } from "@open-workspace/client-core/admin";
 import { capabilityLabel } from "@open-workspace/client-core/capabilities";
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
@@ -55,18 +55,20 @@ function Catalog() {
   })).sort((left, right) => left.entry.id.localeCompare(right.entry.id, locale)), [entries, locale, t]);
   const matches = catalog?.filter(({ entry, label }) =>
     `${entry.id} ${label} ${entry.description}`.toLocaleLowerCase(locale).includes(search));
+  const page = useAdminList(matches, search);
   return <section className="ad-section">
     <h2>{t("admin.developer.capabilities")}</h2>
     <div className="ad-filters">
       <input className="ad-input" type="search" aria-label={t("admin.developer.search")} placeholder={t("admin.developer.search")}
         value={query} onChange={(event) => { setQuery(event.target.value); setOpened(undefined); }}/>
+      {page.controls}
     </div>
     {failure && <p className="ad-error" role="alert">{failure}</p>}
     {!entries && !failure && <LoadingBar label={t("admin.loading")}/>}
     {matches && (matches.length ? <div className="ad-developer-scroll">
       <table className="ad-table ad-records ad-developer-catalog" aria-label={t("admin.developer.capabilities")}>
         <thead><tr><th>{t("admin.audit.capability")}</th><th>{t("admin.developer.availability")}</th></tr></thead>
-        <tbody>{matches.map(({ entry, label }) => <tr key={entry.id}>
+        <tbody>{page.rows.map(({ entry, label }) => <tr key={entry.id}>
           <td><details open={opened === entry.id}>
             <summary onClick={(event) => { event.preventDefault(); setOpened((id) => id === entry.id ? undefined : entry.id); }}>
               <code className="ad-code">{entry.id}</code>

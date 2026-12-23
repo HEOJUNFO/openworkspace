@@ -1,3 +1,4 @@
+import { PersonFilter } from "./person-filter";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { AgentEntryMark } from "@open-workspace/client-core/AgentEntryMark";
 import { displayDate } from "@open-workspace/client-core/model";
@@ -62,6 +63,7 @@ export default function AlertCenter() {
   const [openIncidentId, setOpenIncidentId] = useState<string>();
   const [triageStatus, setTriageStatus] = useState<SecurityAlertStatus>("acknowledged");
   const [assignee, setAssignee] = useState("");
+  const [findingAssignee, setFindingAssignee] = useState(false);
   const [resolutionNote, setResolutionNote] = useState("");
 
   useEffect(() => provideAdminSurface({
@@ -115,6 +117,7 @@ export default function AlertCenter() {
     setSelected(alert);
     setTriageStatus(alert.status === "open" ? "acknowledged" : alert.status);
     setAssignee(alert.assignee ?? "");
+    setFindingAssignee(false);
     setResolutionNote(alert.resolutionNote ?? "");
     setFailure("");
     setNotice("");
@@ -122,7 +125,7 @@ export default function AlertCenter() {
 
   async function saveTriage(event: FormEvent) {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || findingAssignee) return;
     setBusy(true);
     setFailure("");
     setNotice("");
@@ -252,10 +255,8 @@ export default function AlertCenter() {
               {securityAlertStatuses.map((status) => <option key={status} value={status}>{t(`admin.alerts.status.${status}`)}</option>)}
             </SelectControl>
           </label>
-          <label className="ad-field">
-            {t("admin.alerts.assignee")}
-            <input className="ad-input" aria-label={t("admin.alerts.assignee")} placeholder={t("admin.alerts.assigneeHint")} value={assignee} onChange={(event) => setAssignee(event.target.value)} />
-          </label>
+          <PersonFilter label={t("admin.alerts.assignee")} value={assignee} onChange={setAssignee}
+            manualHint={t("admin.alerts.assigneeHint")} onPending={setFindingAssignee}/>
           <label className="ad-field">
             {t("admin.alerts.resolutionNote")}
             <textarea className="ad-input" aria-label={t("admin.alerts.resolutionNote")} placeholder={t("admin.alerts.resolutionNoteHint")} value={resolutionNote} onChange={(event) => setResolutionNote(event.target.value)} />
@@ -274,7 +275,7 @@ export default function AlertCenter() {
             </button>}
             <a className="ad-button" href={investigationHref(selected)} onClick={() => setSelected(undefined)}>{t("admin.alerts.openAudit")}</a>
             <button type="button" className="ad-button" onClick={() => setSelected(undefined)}>{t("admin.cancel")}</button>
-            <button type="submit" className="ad-button primary" disabled={busy}>{t("admin.save")}</button>
+            <button type="submit" className="ad-button primary" disabled={busy || findingAssignee}>{t("admin.save")}</button>
           </div>
         </form>
       </Dialog>

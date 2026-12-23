@@ -1,3 +1,5 @@
+import { useAdminList } from "@open-workspace/client-core/admin";
+import { PersonFilter } from "./person-filter";
 import { DateRangeFields } from "@open-workspace/client-core/ui/DateRangeField";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { activityCalendar, displayDate } from "@open-workspace/client-core/model";
@@ -341,7 +343,9 @@ export function Audit({ route }: { route?: string } = {}) {
     if (next !== "groups" && next !== "profile") setChangeKind("");
     if (next) setKind("");
   };
-  const page = 100;
+  const pageSize = 20;
+  const pending = useRef<AbortController | undefined>(undefined);
+  const [loadingMore, setLoadingMore] = useState(false);
   const filter = useMemo(() => {
     const calendar = activityCalendar();
     const start = calendar.bounds(from)?.start;
@@ -367,11 +371,31 @@ export function Audit({ route }: { route?: string } = {}) {
     };
   }, [outcome, search, queryText, kind, actedBy, person, file, task, operation, grant, family, sender, recipient, messageId, deliveryStatus, ruleId, exportStage, exportScope, searchScope, changeKind, from, to]);
   const load = useCallback((before?: string) => {
-    capability<AuditRecord[]>("admin.audit.list", { ...filter, ...(before ? { before } : {}), limit: page })
-      .then((found) => { setRecords((shown) => before ? [...(shown ?? []), ...found] : found); setMore(found.length === page); setFailure(""); })
-      .catch((error: unknown) => setFailure(errorText(error)));
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    const { signal } = controller;
+    if (!before) {
+      setRecords(undefined);
+      setMore(false);
+    }
+    setLoadingMore(!!before);
+    // Keep one extra row to distinguish a full last page from a page with a successor.
+    void capability<AuditRecord[]>("admin.audit.list", { ...filter, ...(before ? { before } : {}), limit: pageSize + 1 }, { signal })
+      .then(found => {
+        if (signal.aborted) return;
+        const rows = found.slice(0, pageSize);
+        setRecords(shown => before ? [...(shown ?? []), ...rows] : rows);
+        setMore(found.length > pageSize);
+        setFailure("");
+      })
+      .catch((error: unknown) => { if (!signal.aborted) setFailure(errorText(error)); })
+      .finally(() => { if (!signal.aborted) setLoadingMore(false); });
   }, [filter]);
-  useEffect(() => load(), [load]);
+  useEffect(() => {
+    load();
+    return () => pending.current?.abort();
+  }, [load]);
   const download = (format: "csv" | "json") => {
     setExporting(true);
     capability<{ name: string; mediaType: string; content: string }>("admin.audit.export", { ...filter, format })
@@ -456,7 +480,7 @@ export function Audit({ route }: { route?: string } = {}) {
           <option value="person">{t("admin.audit.actedBy.person")}</option>
           <option value="agent">{t("admin.audit.actedBy.agent")}</option>
         </SelectControl></label>
-        <label className="ad-field">{t("admin.audit.person")}<input className="ad-input" aria-label={t("admin.audit.person")} placeholder={t("admin.audit.personHint")} value={person} onChange={(event) => setPerson(event.target.value)}/></label>
+        <PersonFilter label={t("admin.audit.person")} value={person} onChange={setPerson}/>
         <label className="ad-field">{t("admin.audit.file")}<input className="ad-input" aria-label={t("admin.audit.file")} placeholder={t("admin.audit.fileHint")} value={file} onChange={(event) => setFile(event.target.value)}/></label>
         <label className="ad-field">{t("admin.audit.task")}<input className="ad-input" aria-label={t("admin.audit.task")} placeholder={t("admin.audit.taskHint")} value={task} onChange={(event) => setTask(event.target.value)}/></label>
         <label className="ad-field">{t("admin.audit.operation")}<input className="ad-input" aria-label={t("admin.audit.operation")} placeholder={t("admin.audit.operationHint")} value={operation} onChange={(event) => setOperation(event.target.value)}/></label>
@@ -523,7 +547,7 @@ export function Audit({ route }: { route?: string } = {}) {
       </tr>;
       })}</tbody>
     </table></div>)}
-    {more && records && <button type="button" className="ad-button ad-more" onClick={() => load(records[records.length - 1].id)}>{t("admin.more")}</button>}
+    {more && records && <button type="button" className="ad-button ad-more" disabled={loadingMore} onClick={() => load(records[records.length - 1].id)}>{t("admin.more")}</button>}
     {inspecting && (
       <Dialog title={inspecting.capability} focus={closeDetails} onClose={() => setInspecting(undefined)}>
         <dl className="ad-detail-list">
@@ -589,6 +613,10 @@ export function Tasks() {
   const when = useWhen();
   const deployment = Boolean(useSession()?.principal?.scopes.includes("admin"));
   const [tasks, setTasks] = useState<TaskView[]>();
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const page = useAdminList(tasks?.filter(task => [task.kind, task.actor.name, task.state, t(`admin.task.state.${task.state}`)]
+    .join(" ").toLowerCase().includes(term)), term);
   const [queues, setQueues] = useState<QueueStats[]>();
   const [failure, setFailure] = useState("");
   const load = useCallback(() => {
@@ -622,9 +650,14 @@ export function Tasks() {
       </table></div>
     </section>}
     {!tasks && !failure && <LoadingBar label={t("admin.loading")}/>}
-    {tasks && (tasks.length === 0 ? <p className="ad-message">{t("admin.tasks.none")}</p> : <div className="ad-scroll"><table className="ad-table ad-records" aria-label={t("admin.tasks.title")}>
+    {tasks && tasks.length > 0 && <div className="ad-filters">
+      <input className="ad-input" type="search" aria-label={t("admin.tasks.search")} placeholder={t("admin.tasks.search")}
+        value={query} onChange={event => setQuery(event.target.value)}/>
+      {page.controls}
+    </div>}
+    {tasks && (page.rows.length === 0 ? <p className="ad-message">{t(term ? "workspace.admin.noMatches" : "admin.tasks.none")}</p> : <div className="ad-scroll"><table className="ad-table ad-records" aria-label={t("admin.tasks.title")}>
       <thead><tr><th>{t("admin.tasks.what")}</th><th>{t("admin.tasks.state")}</th><th>{t("admin.audit.who")}</th><th>{t("admin.tasks.asked")}</th><th>{t("admin.tasks.attempts")}</th><th><span className="ad-hidden">{t("admin.tasks.actions")}</span></th></tr></thead>
-      <tbody>{tasks.map((task) => <tr key={task.id}>
+      <tbody>{page.rows.map((task) => <tr key={task.id}>
         <td className="ad-record-title"><code className="ad-code">{task.kind}</code>{task.error && <div className="ad-hint">{task.error.message}</div>}</td>
         <td className="ad-record-status"><span className={`ad-status task-${task.state}`}>{t(`admin.task.state.${task.state}`)}</span>
           {task.position !== undefined && <div className="ad-hint">{t("admin.tasks.position", { position: task.position + 1 })}</div>}

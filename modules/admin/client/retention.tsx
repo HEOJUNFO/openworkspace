@@ -1,3 +1,5 @@
+import { PeoplePicker, type PickerEntry } from "@open-workspace/client-core/people/PeoplePicker";
+import { PersonFilter } from "./person-filter";
 import { displayDate } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useSession } from "@open-workspace/client-core/account";
@@ -292,10 +294,7 @@ export default function Retention() {
             {t("admin.retention.checkContainer")}
             <input type="text" className="ad-input" value={checkContainerId} onChange={(event) => setCheckContainerId(event.target.value)} placeholder={t("admin.retention.optionalPlaceholder")} />
           </label>
-          <label className="ad-field">
-            {t("admin.retention.checkUser")}
-            <input type="text" className="ad-input" value={checkUserId} onChange={(event) => setCheckUserId(event.target.value)} placeholder={t("admin.retention.optionalPlaceholder")} />
-          </label>
+          <PersonFilter label={t("admin.retention.checkMember")} value={checkUserId} onChange={setCheckUserId}/>
           <label className="ad-field">
             {t("admin.retention.checkAgeDays")}
             <input type="number" className="ad-input" min={0} max={RETENTION_MAX_DAYS} value={checkAgeDays} onChange={(event) => setCheckAgeDays(Number(event.target.value))} />
@@ -450,6 +449,8 @@ function HoldDialog({ workspace, onClose, onCreated }: { workspace?: string; onC
   const t = useT();
   const [name, setName] = useState("");
   const [app, setApp] = useState<RetentionApp>("chat");
+  const [picked, setPicked] = useState<PickerEntry[]>([]);
+  const [query, setQuery] = useState("");
   const [targetUsers, setTargetUsers] = useState("");
   const [targetResources, setTargetResources] = useState("");
   const [reason, setReason] = useState("");
@@ -460,13 +461,13 @@ function HoldDialog({ workspace, onClose, onCreated }: { workspace?: string; onC
     setBusy(true);
     setFailure("");
     try {
-      const users = parseCsvIds(targetUsers);
+      const users = [...new Set([...picked.map(entry => entry.id), ...parseCsvIds(targetUsers) ?? []])];
       const resources = parseCsvIds(targetResources);
       await capability<LegalHold>(retentionCapabilities.holdCreate.id, {
         name: name.trim(),
         app,
         reason: reason.trim(),
-        ...(users ? { targetUsers: users } : {}),
+        ...(users.length ? { targetUsers: users } : {}),
         ...(resources ? { targetResources: resources } : {}),
         ...(workspace ? { expectedWorkspace: workspace } : {}),
       });
@@ -490,10 +491,25 @@ function HoldDialog({ workspace, onClose, onCreated }: { workspace?: string; onC
           {retentionApps.map((entry) => <option key={entry} value={entry}>{t(`admin.retention.app.${entry}`)}</option>)}
         </SelectControl>
       </label>
-      <label className="ad-field">
-        {t("admin.retention.targetUsers")}
-        <input type="text" className="ad-input" value={targetUsers} disabled={busy} onChange={(event) => setTargetUsers(event.target.value)} placeholder={t("admin.retention.csvPlaceholder")} />
-      </label>
+      <div className="ad-field ad-person-filter">
+        <span>{t("admin.retention.pickUsers")}</span>
+        <PeoplePicker searchOnFocus={false} kinds={["person"]} label={t("admin.retention.pickUsers")} placeholder={t("admin.people.nameHint")} floating
+          disabled={busy} value={query} onValueChange={setQuery} exclude={picked.map(person => person.id)}
+          onPick={entry => { setPicked([...picked, entry]); setQuery(""); }}/>
+        {query.trim() && <span className="ad-hint">{t("admin.people.pickFirst")}</span>}
+        {picked.map(entry => <button key={entry.id} type="button" className="ad-button" disabled={busy}
+          aria-label={t("workspace.recipients.remove", { name: entry.name })}
+          onClick={() => setPicked(picked.filter(item => item.id !== entry.id))}>
+          <bdi>{[entry.name, entry.email].filter(Boolean).join(" · ")}</bdi><span aria-hidden="true">×</span>
+        </button>)}
+      </div>
+      <details>
+        <summary>{t("admin.people.byId")}</summary>
+        <label className="ad-field">
+          {t("admin.retention.targetUsers")}
+          <input type="text" className="ad-input" value={targetUsers} disabled={busy} onChange={(event) => setTargetUsers(event.target.value)} placeholder={t("admin.retention.csvPlaceholder")} />
+        </label>
+      </details>
       <label className="ad-field">
         {t("admin.retention.targetResources")}
         <input type="text" className="ad-input" value={targetResources} disabled={busy} onChange={(event) => setTargetResources(event.target.value)} placeholder={t("admin.retention.csvPlaceholder")} />
@@ -505,7 +521,7 @@ function HoldDialog({ workspace, onClose, onCreated }: { workspace?: string; onC
       {failure && <p className="ad-error" role="alert">{failure}</p>}
       <div className="ret-dialog-actions">
         <button type="button" className="ad-button" disabled={busy} onClick={onClose}>{t("admin.cancel")}</button>
-        <button type="button" className="ad-button primary" disabled={busy || !name.trim() || !reason.trim()} onClick={() => void submit()}>
+        <button type="button" className="ad-button primary" disabled={busy || !!query.trim() || !name.trim() || !reason.trim()} onClick={() => void submit()}>
           {t("admin.retention.createHoldConfirm")}
         </button>
       </div>

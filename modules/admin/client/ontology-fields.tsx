@@ -1,3 +1,4 @@
+import { PersonFilter } from "./person-filter";
 import { useEffect, useId, useState } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { useT } from "@open-workspace/client-core/i18n";
@@ -97,7 +98,8 @@ export default function OntologyFields({ item, update, sources, remove }: EditPr
       <label>{t("admin.mappings.source")}<SelectControl className="ad-input" value={item.source} onChange={e => update({ source: e.target.value, topic: undefined })}>
         {sources.map(id => <option key={id}>{id}</option>)}
       </SelectControl></label>
-      {type && <label>{t("admin.mappings.ownerId")}<input className="ad-input" placeholder={t("admin.mappings.ownerHint")} maxLength={128} value={item.ownerId ?? ""} onChange={e => update({ ownerId: e.target.value.trim() || undefined })}/></label>}
+      {type && <PersonFilter label={t("admin.mappings.ownerId")} manualHint={t("admin.mappings.ownerHint")}
+        value={item.ownerId ?? ""} onChange={id => update({ ownerId: id.trim() || undefined })}/>}
       {type && !item.outside && item.source === "Topic" && <label>{t("admin.mappings.topicMatch")}<input className="ad-input" maxLength={120} value={item.topic ?? ""} onChange={e => update({ topic: e.target.value || undefined })}/></label>}
       <p className="ad-map-wide ad-map-note" id={hint}>{t(type ? "admin.mappings.typeHint" : "admin.mappings.relationHint")}</p>
       <label className="ad-map-wide">{t("admin.mappings.description")}<input className="ad-input" value={item.description} onChange={e => update({ description: e.target.value })}/></label>

@@ -1,3 +1,4 @@
+import { PersonFilter } from "./person-filter";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { displayDate } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState } from "react";
@@ -169,10 +170,7 @@ export default function OrganizationReports() {
             <option value="members">{t("admin.reports.role.members")}</option>
           </SelectControl>
         </label>
-        <label className="ad-field">
-          {t("admin.reports.actorFilter")}
-          <input className="ad-input" aria-label={t("admin.reports.actorFilter")} placeholder={t("admin.audit.personHint")} value={actorFilter} onChange={(event) => setActorFilter(event.target.value)} />
-        </label>
+        <PersonFilter label={t("admin.reports.actorFilter")} value={actorFilter} onChange={setActorFilter}/>
         <label className="ad-field">
           {t("admin.reports.kindFilter")}
           <input className="ad-input" aria-label={t("admin.reports.kindFilter")} placeholder={t("admin.reports.kindHint")} value={kindFilter} onChange={(event) => setKindFilter(event.target.value)} />

@@ -1,9 +1,9 @@
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { useSession } from "@open-workspace/client-core/account";
+import { useStartPageOptions } from "./setting-choices";
 import type { AdminPageProps } from "@open-workspace/client-core/admin";
-import { appName, startPageApps } from "@open-workspace/client-core/apps";
 import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
-import { useLocale, useT } from "@open-workspace/client-core/i18n";
+import { useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
@@ -39,17 +39,8 @@ interface GroupSummary {
   name: string;
 }
 
-interface StartPageOption {
-  id: string;
-  label: string;
-}
-
 export default function StartPageAdmin(_props: AdminPageProps) {
   const t = useT();
-  const locale = useLocale();
-  const who = useSession();
-  const servicesOff = who?.servicesOff;
-
   const [view, setView] = useState<StartPageView>();
   const [groups, setGroups] = useState<GroupSummary[]>([]);
   const [orgTarget, setOrgTarget] = useState<string>("");
@@ -81,26 +72,15 @@ export default function StartPageAdmin(_props: AdminPageProps) {
 
   useEffect(() => { void load(); }, [load]);
 
-  const options = useMemo<StartPageOption[]>(() => {
-    const list: StartPageOption[] = [];
-    if (view?.companyHomeAvailable) {
-      list.push({ id: "company", label: t("admin.startPage.companyHome") });
-    }
-    const eligible = startPageApps(servicesOff);
-    for (const app of eligible) {
-      list.push({ id: app.id, label: appName(app, locale) });
-    }
-    return list;
-  }, [view?.companyHomeAvailable, servicesOff, locale, t]);
-
+  const options = useStartPageOptions(view?.companyHomeAvailable);
   const optionLabels = useMemo(() => new Map(options.map((item) => [item.id, item.label])), [options]);
   const overrides = view?.groupOverrides ?? [];
   const overriddenIds = useMemo(() => new Set(overrides.map((entry) => entry.groupId)), [overrides]);
   const availableGroups = useMemo(() => groups.filter((group) => !overriddenIds.has(group.id)), [groups, overriddenIds]);
 
   useEffect(() => {
-    if (!availableGroups.some((group) => group.id === newGroupId)) {
-      setNewGroupId(availableGroups[0]?.id ?? "");
+    if (newGroupId && !availableGroups.some((group) => group.id === newGroupId)) {
+      setNewGroupId("");
     }
   }, [availableGroups, newGroupId]);
 
@@ -329,17 +309,8 @@ export default function StartPageAdmin(_props: AdminPageProps) {
 
           {availableGroups.length > 0 && (
             <form className="ad-actions" onSubmit={(event) => void addGroupOverride(event)}>
-              <SelectControl
-                className="ad-input"
-                aria-label={t("admin.startPage.selectGroup")}
-                value={newGroupId}
-                disabled={busy}
-                onChange={(event) => setNewGroupId(event.target.value)}
-              >
-                {availableGroups.map((group) => (
-                  <option key={group.id} value={group.id}>{group.name}</option>
-                ))}
-              </SelectControl>
+              <PeopleSelect className="ad-input" label={t("admin.startPage.selectGroup")} value={newGroupId} disabled={busy} required
+                groups={availableGroups} empty={t("admin.startPage.selectGroup")} onChange={setNewGroupId}/>
               <SelectControl
                 className="ad-input"
                 aria-label={t("admin.startPage.selectTarget")}

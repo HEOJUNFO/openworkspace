@@ -1,3 +1,4 @@
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { displayDate } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -5,7 +6,6 @@ import { callCapability as capability } from "@open-workspace/client-core/capabi
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
-import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import type { NoticeChannel, NoticeView } from "@open-workspace/core/notification";
 import "./mail.css";
 
@@ -91,16 +91,12 @@ export default function Notices() {
         </label>)}
       </fieldset>
       {kind === "group" && <label className="ad-field">{t("admin.notices.group")}
-        <SelectControl className="ad-input" required value={target} onChange={(event) => setTarget(event.target.value)}>
-          <option value="">{t("admin.notices.chooseGroup")}</option>
-          {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-        </SelectControl>
+        <PeopleSelect label={t("admin.notices.group")} className="ad-input" required value={target}
+          groups={groups} empty={t("admin.notices.chooseGroup")} onChange={setTarget}/>
       </label>}
       {kind === "person" && <label className="ad-field">{t("admin.notices.person")}
-        <SelectControl className="ad-input" required value={target} onChange={(event) => setTarget(event.target.value)}>
-          <option value="">{t("admin.notices.choosePerson")}</option>
-          {members.map((member) => <option key={member.userId} value={member.userId}>{member.name}{member.email ? ` (${member.email})` : ""}</option>)}
-        </SelectControl>
+        <PeopleSelect label={t("admin.notices.person")} className="ad-input" required value={target}
+          members={members} empty={t("admin.notices.choosePerson")} onChange={setTarget}/>
       </label>}
       <label className="ad-field">{t("admin.notices.subject")}
         <input className="ad-input" required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)}/>
