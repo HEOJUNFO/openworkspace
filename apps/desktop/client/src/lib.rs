@@ -8,6 +8,7 @@ pub mod handover;
 pub mod http;
 pub mod link;
 pub mod live;
+pub mod release;
 pub mod session;
 pub mod store;
 #[cfg(any(test, feature = "testing"))]
@@ -20,13 +21,14 @@ pub use api::{Api, CallError};
 pub use handover::Handover;
 pub use http::{Client, Failure, Found, Refusal};
 pub use link::Link;
+pub use release::Release;
 pub use session::Session;
 pub use store::Store;
 pub use vault::{Keychain, Unavailable, Vault};
 
 /// How the client names itself. The server reads the part before the slash.
-pub const AGENT: &str = concat!("OpenWorkspaceDesktop/", env!("CARGO_PKG_VERSION"));
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const AGENT: &str = concat!("OpenWorkspaceDesktop/", env!("OWS_VERSION"));
+pub const VERSION: &str = env!("OWS_VERSION");
 /// The version of what an address must speak: `DESKTOP_PROTOCOL` in the contract.
 pub const PROTOCOL: u32 = 1;
 

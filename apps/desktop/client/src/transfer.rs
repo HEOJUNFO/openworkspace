@@ -136,10 +136,20 @@ pub fn download(
     api: &Api,
     route: &str,
     to: &Path,
+    progress: impl FnMut(u64, Option<u64>) -> bool,
+) -> Answer<bool> {
+    let (length, from) = api.open(route)?;
+    save(from, length, to, progress)
+}
+
+/// Writes what arrives into a file. False where `progress` wanted no more of it: nothing is then left.
+pub(crate) fn save(
+    mut from: impl Read,
+    length: Option<u64>,
+    to: &Path,
     mut progress: impl FnMut(u64, Option<u64>) -> bool,
 ) -> Answer<bool> {
     let failed = |error: io::Error| CallError::Unreadable(format!("{}: {error}", to.display()));
-    let (length, mut from) = api.open(route)?;
     let folder = to.parent().unwrap_or(Path::new("."));
     let name = to.file_name().unwrap_or_default().to_string_lossy();
     let partial = folder.join(format!(".{name}.{}.part", crate::random::<6>()));

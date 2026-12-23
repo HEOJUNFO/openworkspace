@@ -4625,6 +4625,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ows-computer"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "getrandom 0.4.4",
+ "ows-client",
+ "ring",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "windows-registry",
+]
+
+[[package]]
 name = "ows-desktop"
 version = "0.1.0"
 dependencies = [
@@ -4635,6 +4650,7 @@ dependencies = [
  "gpui_platform",
  "gpui_platform_apple",
  "ows-client",
+ "ows-computer",
  "ows-shell",
  "ows-todos",
  "ows-ui",
@@ -4648,10 +4664,12 @@ dependencies = [
  "gpui-component",
  "ows-api",
  "ows-client",
+ "ows-computer",
  "ows-shell",
  "ows-ui",
  "serde",
  "serde_json",
+ "url",
 ]
 
 [[package]]

@@ -1,0 +1,168 @@
+//! Starting with the computer, each system's own way: an agent of the person's on macOS, their `Run` key on Windows,
+//! an autostart entry on Linux. Nothing of it needs an administrator.
+
+use std::{io, path::Path};
+
+/// Started with this, the client shows no window until it is asked to.
+pub const BACKGROUND: &str = "--background";
+#[cfg(any(target_os = "macos", test))]
+const NAME: &str = "io.openworkspace.desktop";
+
+#[cfg(target_os = "macos")]
+mod system {
+    use super::*;
+    use crate::home;
+    use std::{fs, path::PathBuf};
+
+    fn place() -> io::Result<PathBuf> {
+        let home = home().ok_or(io::ErrorKind::NotFound)?;
+        Ok(home.join(format!("Library/LaunchAgents/{NAME}.plist")))
+    }
+    pub fn starts() -> bool {
+        place().is_ok_and(|place| place.exists())
+    }
+    pub fn set(program: Option<&Path>) -> io::Result<()> {
+        let place = place()?;
+        match program {
+            Some(program) => {
+                fs::create_dir_all(place.parent().expect("a folder"))?;
+                fs::write(place, agent(program))
+            }
+            None => fs::remove_file(place),
+        }
+    }
+}
+
+#[cfg(windows)]
+mod system {
+    use super::*;
+    use windows_registry::CURRENT_USER;
+
+    const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+    const VALUE: &str = "Open Workspace";
+
+    pub fn starts() -> bool {
+        let run = CURRENT_USER.open(RUN);
+        run.is_ok_and(|run| run.get_string(VALUE).is_ok())
+    }
+    pub fn set(program: Option<&Path>) -> io::Result<()> {
+        let run = CURRENT_USER.create(RUN).map_err(io::Error::other)?;
+        match program {
+            Some(program) => {
+                run.set_string(VALUE, format!("\"{}\" {BACKGROUND}", program.display()))
+            }
+            None => run.remove_value(VALUE),
+        }
+        .map_err(io::Error::other)
+    }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+mod system {
+    use super::*;
+    use crate::home;
+    use std::{fs, path::PathBuf};
+
+    fn place() -> io::Result<PathBuf> {
+        let chosen = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
+        let folder = chosen.or_else(|| home().map(|home| home.join(".config")));
+        let folder = folder.ok_or(io::ErrorKind::NotFound)?;
+        Ok(folder.join("autostart/open-workspace.desktop"))
+    }
+    pub fn starts() -> bool {
+        place().is_ok_and(|place| place.exists())
+    }
+    pub fn set(program: Option<&Path>) -> io::Result<()> {
+        let place = place()?;
+        match program {
+            Some(program) => {
+                fs::create_dir_all(place.parent().expect("a folder"))?;
+                fs::write(place, entry(program))
+            }
+            None => fs::remove_file(place),
+        }
+    }
+}
+
+/// Whether the client starts when the person signs in to the computer.
+pub fn starts() -> bool {
+    system::starts()
+}
+
+pub fn set(on: bool) -> io::Result<()> {
+    if !on {
+        return match system::set(None) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            _ if !starts() => Ok(()),
+            other => other,
+        };
+    }
+    system::set(Some(&std::env::current_exe()?))
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn agent(program: &Path) -> String {
+    let program = program.to_string_lossy();
+    let program = program
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>{NAME}</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>{program}</string>
+		<string>{BACKGROUND}</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+</dict>
+</plist>
+"#
+    )
+}
+
+#[cfg(any(all(unix, not(target_os = "macos")), test))]
+fn entry(program: &Path) -> String {
+    // A desktop entry reads these within quotes as its own.
+    let program = program
+        .to_string_lossy()
+        .chars()
+        .fold(String::new(), |mut quoted, letter| {
+            match letter {
+                '\\' => quoted.push_str(r"\\\\"),
+                '"' | '`' | '$' => quoted.extend([r"\\", &letter.to_string()]),
+                '%' => quoted.push_str("%%"),
+                other => quoted.push(other),
+            }
+            quoted
+        });
+    format!(
+        "[Desktop Entry]\nType=Application\nName=Open Workspace\nIcon=open-workspace\n\
+         Exec=\"{program}\" {BACKGROUND}\nX-GNOME-Autostart-enabled=true\n"
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_programs_place_is_written_as_each_system_reads_it() {
+        let agent = agent(Path::new("/Applications/R&D/ows-desktop"));
+        assert!(agent.contains("<string>/Applications/R&amp;D/ows-desktop</string>"));
+        assert!(agent.contains(&format!("<string>{BACKGROUND}</string>")));
+        let entry = entry(Path::new("/opt/50% $off/ows-desktop"));
+        assert!(
+            entry.contains("Exec=\"/opt/50%% \\\\$off/ows-desktop\" --background"),
+            "{entry}"
+        );
+    }
+}
