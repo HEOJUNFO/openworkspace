@@ -365,8 +365,10 @@ impl<'a> Planner<'a, '_> {
 
         let Some((at, node)) = self.node(id) else {
             if facts.found.hidden.contains(id) {
-                if remote.is_none() {
-                    // Whatever it is called next, it is a new file.
+                let folder = facts.view.find(&entry.parent);
+                if remote.is_none() || (entry.parent != TOP && matches!(folder, Where::Gone)) {
+                    // Whatever it is called next, it is a new file. So is all that is in a folder that is gone from
+                    // Drive, which waits for this one to leave it.
                     self.plan.acts.push(Act::Forget { id: id.into() });
                     return Some(Do::Forget);
                 }

@@ -31,12 +31,18 @@ impl Engine {
                 job,
                 revision,
                 sha256,
-            } => self.took(&job, revision, sha256)?,
+            } => {
+                self.saw(&job, revision);
+                self.took(&job, revision, sha256)?;
+            }
             Outcome::Equal {
                 job,
                 revision,
                 sha256,
-            } => self.equal(&job, revision, sha256)?,
+            } => {
+                self.saw(&job, revision);
+                self.equal(&job, revision, sha256)?;
+            }
             Outcome::Gave {
                 job,
                 entry,
@@ -64,6 +70,19 @@ impl Engine {
             Outcome::Failed { job, why } => self.failed(&job, why)?,
         }
         Ok(())
+    }
+
+    /// Drive gave a newer version than the one that was asked for. Until the entry is read again this is what is known
+    /// of it, so that the same bytes are not fetched once more.
+    fn saw(&mut self, job: &Job, revision: i64) {
+        if let Job::Take { entry, .. } = job
+            && entry.revision != revision
+            && let Some(now) = self.all.get_mut(&entry.id)
+            && now.revision == entry.revision
+        {
+            now.revision = revision;
+            self.changed_there(Some(&entry.id));
+        }
     }
 
     /// Something changed under a job. Both ends are looked at again.

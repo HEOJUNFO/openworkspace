@@ -8,6 +8,10 @@ use ows_sync::{
     report::{Answer, Question, State, Why},
     testing::{cloud::ALL, desk::Desk},
 };
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 
 fn desk() -> Desk {
     Desk::new(System::Mac, 1)
@@ -152,6 +156,47 @@ fn a_name_given_in_drive_while_the_file_moves_comes_here() {
         Some("plan")
     );
     assert!(desk.there("Team/Plan of May.txt").is_some());
+}
+
+#[test]
+fn a_newer_version_than_was_asked_for_is_fetched_once() {
+    let mut desk = with(&[("Plan.txt", "plan")]);
+    let id = desk.there("Plan.txt").unwrap();
+    let (mut once, cloud) = (Some(id.clone()), desk.cloud.clone());
+    let fetched = Arc::new(AtomicUsize::new(0));
+    let count = fetched.clone();
+    *desk.fuse.meanwhile.lock().unwrap() = Some(Box::new(move |call| {
+        if call == "fetch" {
+            count.fetch_add(1, Ordering::SeqCst);
+            // She saves again before the first of the two versions is on its way, and the live channel misses it.
+            if let Some(id) = once.take() {
+                cloud.save(&id, b"second");
+                cloud.news();
+            }
+        }
+    }));
+    desk.cloud.save(&id, b"first");
+    even(&mut desk);
+    assert_eq!(desk.text("My files/Plan.txt").as_deref(), Some("second"));
+    assert_eq!(fetched.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_file_with_a_temporary_name_holds_up_no_new_folder() {
+    let mut desk = with(&[("Team/Plan.txt", "plan"), ("Team/b.txt", "b")]);
+    let (plan, team) = (
+        desk.there("Team/Plan.txt").unwrap(),
+        desk.there("Team").unwrap(),
+    );
+    // A program has it under another name, while Grace takes it out of the folder and removes that.
+    desk.rename("My files/Team/Plan.txt", "My files/Team/Plan.tmp");
+    desk.save("My files/Team/New.txt", "new");
+    desk.cloud.change(&plan, |item| item.parent = MINE.into());
+    desk.cloud.change(&team, |item| item.trashed = true);
+    desk.run();
+    assert_eq!(drive(&desk, "Team/New.txt").unwrap(), "new");
+    assert_eq!(desk.text("My files/Plan.txt").as_deref(), Some("plan"));
+    assert_eq!(desk.text("My files/Team/Plan.tmp").as_deref(), Some("plan"));
 }
 
 #[test]
