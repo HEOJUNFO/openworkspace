@@ -58,7 +58,8 @@ impl Gantt {
             let day = axis.at(at);
             let first = day.day() == 1;
             let over = if first {
-                clock.month_of(day, false)
+                // Three letters are the short name in English, and no month is longer in Chinese.
+                clock.month_of(day, false).chars().take(3).collect()
             } else {
                 clock.weekday(day.weekday(), true)
             };
@@ -280,6 +281,7 @@ impl Gantt {
             .gap(px(6.))
             .child(
                 Button::new("timeline-today")
+                    .outline()
                     .small()
                     .label(cx.text("projects.month.today"))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -382,6 +384,7 @@ pub fn list_day(goal: &Entity<Goal>, day: Date, all: Vec<Item>, window: &mut Win
     let (goal, all) = (goal.clone(), Arc::new(all));
     Ask::new(cx.clock().date_of(day), cx.text("projects.panel.close"))
         .width(440.)
+        .closes()
         .open(
             move |_, cx| {
                 let paint = cx.paint();

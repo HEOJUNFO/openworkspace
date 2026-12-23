@@ -87,11 +87,11 @@ pub fn facts(seen: &Seen) -> Vec<Fact> {
     all.extend(late.take(6 - all.len()));
     let mut first = vec![];
     let progress = place(&seen.goal.id, "progress");
-    if seen.goal.active() {
-        if let Some(due) = seen.goal.deadline().filter(|due| *due < seen.now) {
-            let words = "projects.brief.deadline";
-            first.push(Fact::risk(words, "", progress.clone(), due));
-        }
+    if seen.goal.active()
+        && let Some(due) = seen.goal.deadline().filter(|due| *due < seen.now)
+    {
+        let words = "projects.brief.deadline";
+        first.push(Fact::risk(words, "", progress.clone(), due));
     }
     if let Some(back) = requests(seen.asked)
         .into_iter()

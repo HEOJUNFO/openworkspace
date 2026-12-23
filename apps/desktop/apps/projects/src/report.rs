@@ -112,12 +112,6 @@ impl Draft {
         }
     }
     fn make(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // The button of the dialog opens what was made, once it is there.
-        if let Some(made) = &self.made {
-            let link = made.href.clone();
-            window.close_dialog(cx);
-            return open_link(&link, window, cx);
-        }
         if self.busy {
             return;
         }
@@ -145,6 +139,21 @@ impl Draft {
                 Ok(report) => {
                     this.made = Some(report);
                     this.goal.update(cx, |goal, cx| goal.read(cx));
+                    // Nothing is left to ask: what was made has a dialog with one button.
+                    let made = cx.entity();
+                    window.close_dialog(cx);
+                    window.defer(cx, move |window, cx| {
+                        let title = cx.text("projects.workspace.reportsHeading");
+                        Ask::new(title, cx.text("projects.workspace.done"))
+                            .width(560.)
+                            .closes()
+                            .open(
+                                move |_, _| made.clone().into_any_element(),
+                                |_, _| true,
+                                window,
+                                cx,
+                            );
+                    });
                 }
                 Err(error) => toast_problem(&error, window, cx),
             }
@@ -168,6 +177,7 @@ impl Draft {
         };
         let link = report.href.clone();
         let see = Button::new("open-report")
+            .outline()
             .icon(symbol(format_icon(&report.format)).size(px(16.)))
             .label(cx.text("projects.head.open"))
             .on_click(move |_, window, cx| {
@@ -180,6 +190,7 @@ impl Draft {
                 .ghost()
                 .label(cx.text("projects.head.retry"))
                 .on_click(cx.listener(|this, _, window, cx| {
+                    window.close_dialog(cx);
                     this.made = None;
                     this.make(window, cx);
                 }))
@@ -252,7 +263,7 @@ impl Render for Draft {
         let prompt = (self.models && self.assists).then(|| {
             field(
                 cx.text("projects.workspace.reportPromptLabel"),
-                written(&self.prompt, "report-prompt", self.busy, cx),
+                written(&self.prompt, "report-prompt", self.busy),
                 cx,
             )
         });
@@ -279,7 +290,7 @@ impl Render for Draft {
             .child(row().items_stretch().gap(px(10.)).children(formats))
             .child(field(
                 cx.text("projects.workspace.reportAudienceLabel"),
-                written(&self.audience, "report-audience", self.busy, cx),
+                written(&self.audience, "report-audience", self.busy),
                 cx,
             ))
             .child(assist)

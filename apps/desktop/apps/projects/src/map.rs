@@ -140,6 +140,9 @@ pub enum Said {
     Choose(String),
 }
 
+/// A line as it is painted: from where to where, in which color, how wide, and whether it is a guess.
+type Stroke = ((f32, f32), (f32, f32), Hsla, f32, bool);
+
 pub struct Map {
     drawn: Drawn,
     places: Vec<(f32, f32)>,
@@ -200,15 +203,15 @@ impl Map {
         self.pan = Point::default();
         let wide = f32::from(self.shown.size.width).max(560.);
         let (mut x, mut y) = (220_f32, 160_f32);
-        for place in &self.places {
-            (x, y) = (x.max(place.0.abs() + 70.), y.max(place.1.abs() + 50.));
+        for place in self.places.iter().chain(&self.roots()) {
+            (x, y) = (x.max(place.0.abs() + 110.), y.max(place.1.abs() + 50.));
         }
         self.zoom = (wide / 2. / x).min(self.high / 2. / y).clamp(0.12, 1.3);
     }
     fn zoom(&mut self, by: f32, cx: &mut Context<Self>) {
         let zoom = (self.zoom * by).clamp(0.1, 3.);
         // What is in the middle stays there.
-        self.pan = self.pan * (zoom / self.zoom);
+        self.pan *= zoom / self.zoom;
         self.zoom = zoom;
         cx.notify();
     }
@@ -238,7 +241,7 @@ impl Map {
         let (faint, plain, strong) = (paint.outline_variant, paint.outline, paint.primary);
         let guess = paint.warning;
         let chosen = self.chosen();
-        let mut lines: Vec<((f32, f32), (f32, f32), Hsla, f32, bool)> = vec![];
+        let mut lines: Vec<Stroke> = vec![];
         for (root, project) in self.roots().into_iter().zip(&self.drawn.projects) {
             for (group, place) in self.drawn.groups.iter().zip(&self.places) {
                 if group.of(&project.0) {
@@ -480,7 +483,7 @@ impl Render for Map {
                     if event.pressed_button.is_none() {
                         this.hold = None;
                     } else {
-                        this.pan = this.pan + (event.position - from);
+                        this.pan += event.position - from;
                         this.hold = Some(event.position);
                     }
                     cx.notify();

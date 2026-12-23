@@ -20,7 +20,7 @@ use ows_api::{
 };
 use ows_client::CallError;
 use ows_ui::{
-    Calls, Named, Off, Paints, Route, When, Words, Workspace, open,
+    Calls, Named, Paints, Route, When, Words, Workspace, open,
     parts::{Ask, Pressed, column, field, pointed, quiet, row, toast, toast_problem},
     people::person,
     pick::{People, time_button},
@@ -39,6 +39,8 @@ type Made = Result<(Project, Option<groups::Failure>), CallError>;
 
 /// What the fields say: the words, the day it is due and who takes part.
 type Said = ([SharedString; 4], Option<i64>, Vec<String>);
+/// What follows once a project was saved.
+type Changed = Rc<dyn Fn(&mut Window, &mut App)>;
 
 pub struct Form {
     /// The project that is changed. There is none where one begins.
@@ -188,12 +190,7 @@ impl Form {
         Some(at.timestamp().as_millisecond())
     }
 
-    fn save(
-        &mut self,
-        changed: Rc<dyn Fn(&mut Window, &mut App)>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn save(&mut self, changed: Changed, window: &mut Window, cx: &mut Context<Self>) {
         let read =
             |words: SharedString, most: usize| words.trim().chars().take(most).collect::<String>();
         let title = read(self.title.read(cx).value(), 240);
@@ -415,28 +412,18 @@ pub fn say(missed: &groups::Failure, name: &str, window: &mut Window, cx: &mut A
 }
 
 /// A line to write in, with the name the tour finds it by.
-pub fn written(
-    line: &Entity<InputState>,
-    name: &'static str,
-    busy: bool,
-    cx: &App,
-) -> impl IntoElement {
+pub fn written(line: &Entity<InputState>, name: &'static str, busy: bool) -> impl IntoElement {
     div()
         .relative()
-        .child(Input::new(line).off(busy, cx))
+        .child(Input::new(line).disabled(busy))
         .named(name)
 }
 
 /// Fields of several lines, named for the tour.
-pub fn long(
-    lines: &Entity<TextareaState>,
-    name: &'static str,
-    busy: bool,
-    cx: &App,
-) -> impl IntoElement {
+pub fn long(lines: &Entity<TextareaState>, name: &'static str, busy: bool) -> impl IntoElement {
     div()
         .relative()
-        .child(Textarea::new(lines).off(busy, cx))
+        .child(Textarea::new(lines).disabled(busy))
         .named(name)
 }
 
@@ -492,10 +479,10 @@ impl Render for Form {
                 .child(quiet(cx.text("projects.form.calendar"), cx))
                 .child(self.draw_group(cx))
         });
-        let name = written(&self.title, "project-name", self.busy, cx);
-        let summary = long(&self.summary, "project-summary", self.busy, cx);
-        let objective = written(&self.objective, "project-objective", self.busy, cx);
-        let criteria = long(&self.criteria, "project-criteria", self.busy, cx);
+        let name = written(&self.title, "project-name", self.busy);
+        let summary = long(&self.summary, "project-summary", self.busy);
+        let objective = written(&self.objective, "project-objective", self.busy);
+        let criteria = long(&self.criteria, "project-criteria", self.busy);
         let lines = [
             field(cx.text("projects.name"), name, cx),
             field(cx.text("projects.summary"), summary, cx),

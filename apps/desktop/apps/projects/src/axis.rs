@@ -280,8 +280,10 @@ mod tests {
 
     #[test]
     fn the_axis_holds_today_and_every_near_date() {
-        let mut goal = Project::default();
-        goal.deadline_at = Some("2026-04-10T00:00:00Z".into());
+        let mut goal = Project {
+            deadline_at: Some("2026-04-10T00:00:00Z".into()),
+            ..Project::default()
+        };
         let today = date(2026, 3, 2);
         let axis = Axis::of(&goal, &[], today, &TimeZone::UTC);
         assert_eq!(axis.at(axis.today), today);

@@ -62,6 +62,7 @@ pub fn open(goal: &Entity<Goal>, window: &mut Window, cx: &mut App) {
         cx.text("projects.workspace.done"),
     )
     .width(620.)
+    .closes()
     .open(
         move |_, _| share.clone().into_any_element(),
         |_, _| true,
@@ -284,7 +285,10 @@ impl Share {
                 } else {
                     "projects.workspace.allNotice"
                 };
-                quiet(cx.text(words), cx).flex_1().into_any_element()
+                quiet(cx.text(words), cx)
+                    .flex_1()
+                    .min_w_0()
+                    .into_any_element()
             }
             "user" => div()
                 .relative()
@@ -327,6 +331,7 @@ impl Share {
         let asks = self.whom == "members" || self.role == "manager";
         let none = self.subject(cx).is_none() || (self.whom == "members" && open_to_all);
         let give = Button::new("give-access")
+            .outline()
             .label(cx.text(if asks {
                 "projects.head.next"
             } else {
