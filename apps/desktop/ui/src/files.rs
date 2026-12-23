@@ -1,8 +1,8 @@
 //! Files of the person's computer: the ones they choose, and the place they choose for one that is saved. The system's
 //! own dialogs ask. The tour, which has no screen, says beforehand what the person would answer.
 
-use gpui::{Context, PathPromptOptions, Window};
-use std::path::PathBuf;
+use gpui::{App, Context, PathPromptOptions, Window};
+use std::path::{Path, PathBuf};
 
 /// Asks which files to take. `then` is not called where the person chooses none.
 pub fn choose<V: 'static>(
@@ -43,6 +43,19 @@ pub fn place<V: 'static>(
     cx: &mut Context<V>,
     then: impl FnOnce(&mut V, PathBuf, &mut Window, &mut Context<V>) + 'static,
 ) {
+    let view = cx.weak_entity();
+    ask_place(name, window, cx, move |path, window, cx| {
+        let _ = view.update(cx, |view, cx| then(view, path, window, cx));
+    });
+}
+
+/// The same for what no view waits for, such as an entry of a menu.
+pub fn ask_place(
+    name: &str,
+    window: &Window,
+    cx: &App,
+    then: impl FnOnce(PathBuf, &mut Window, &mut App) + 'static,
+) {
     #[cfg(feature = "testing")]
     let said = crate::tour::answered().and_then(|mut paths| paths.pop());
     #[cfg(not(feature = "testing"))]
@@ -51,16 +64,28 @@ pub fn place<V: 'static>(
     let asked = said
         .is_none()
         .then(|| cx.prompt_for_new_path(&folder, Some(&plain(name))));
-    cx.spawn_in(window, async move |view, cx| {
-        let path = match asked {
-            Some(asked) => asked.await.ok().and_then(|answer| answer.ok()).flatten(),
-            None => said,
-        };
-        if let Some(path) = path {
-            let _ = view.update_in(cx, |view, window, cx| then(view, path, window, cx));
-        }
-    })
-    .detach();
+    window
+        .spawn(cx, async move |cx| {
+            let path = match asked {
+                Some(asked) => asked.await.ok().and_then(|answer| answer.ok()).flatten(),
+                None => said,
+            };
+            if let Some(path) = path {
+                let _ = cx.update(|window, cx| then(path, window, cx));
+            }
+        })
+        .detach();
+}
+
+/// Opens a file in the program the system has for it. Only for kinds that cannot run anything. The tour, which leaves
+/// the person's programs alone, hears its path.
+pub fn view(path: &Path, cx: &App) {
+    #[cfg(feature = "testing")]
+    crate::tour::heard(&path.display().to_string());
+    #[cfg(feature = "testing")]
+    let _ = cx;
+    #[cfg(not(feature = "testing"))]
+    cx.open_with_system(path);
 }
 
 /// The person's folder for downloads, or their own folder where there is none.
