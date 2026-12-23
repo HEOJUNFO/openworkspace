@@ -169,6 +169,7 @@
   "drive.deleteForeverLead": "“{name}” will be deleted forever. You can’t undo this.",
   "drive.deleteForeverLeads": "{count, plural, one {# item} other {# items}} will be deleted forever. You can’t undo this.",
   "drive.details.created": "Created",
+  "drive.details.folder": "Folder",
   "drive.details.location": "Location",
   "drive.details.modified": "Modified",
   "drive.details.opened": "Opened",

@@ -357,10 +357,7 @@ impl Drive {
             cx.text("drive.name.label"),
             String::new(),
             |_, name, window, cx| {
-                let input = DriveCreateInput {
-                    name,
-                    ..Default::default()
-                };
+                let input = DriveCreateInput { name };
                 cx.call_in::<DriveCreate>(window, input, |this, answer, window, cx| {
                     match answer {
                         Ok(drive) => {

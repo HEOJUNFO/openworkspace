@@ -517,7 +517,7 @@ impl Render for Review {
                 body.child(quiet(cx.text("drive.approvals.none"), cx))
             })
             .children(approvals)
-            .children(self.draw_versions(known, cx).map(|versions| versions))
+            .children(self.draw_versions(known, cx))
     }
 }
 

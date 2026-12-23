@@ -30,6 +30,11 @@ fn shared_drive(look: &str, language: Language) {
     tour.wait(&line);
     tour.shot("named");
     tour.click(&line);
+    tour.click("do info");
+    tour.wait("close-details");
+    tour.pass(Duration::from_millis(500));
+    tour.shot("details");
+    tour.click("close-details");
     tour.click("do manage");
     tour.wait("new-member");
     tour.pass(Duration::from_millis(500));

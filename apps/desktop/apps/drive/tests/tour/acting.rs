@@ -132,6 +132,13 @@ fn acting(look: &str, language: Language) {
     let ready = ready.join(id.as_str().unwrap()).join(&beta);
     assert!(std::fs::read_to_string(ready).unwrap().contains("Second"));
 
+    tour.click("file Trip");
+    tour.click("do info");
+    tour.wait("close-details");
+    tour.pass(SETTLE);
+    tour.shot("folder-details");
+    tour.click("close-details");
+
     // To the computer: a file, and a folder with what is in it.
     let into = std::env::temp_dir().join(format!("{mark} downloads"));
     std::fs::create_dir_all(&into).unwrap();

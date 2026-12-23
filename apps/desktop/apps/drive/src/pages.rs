@@ -81,7 +81,7 @@ fn paint(pdf: &Pdf, page: usize, scale: f32) -> Option<Arc<RenderImage>> {
     let (width, height) = (pixmap.width().into(), pixmap.height().into());
     let mut bytes = pixmap.data_as_u8_slice().to_vec();
     // The window takes blue first.
-    for pixel in bytes.chunks_exact_mut(4) {
+    for pixel in bytes.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
     let picture = RgbaImage::from_raw(width, height, bytes)?;

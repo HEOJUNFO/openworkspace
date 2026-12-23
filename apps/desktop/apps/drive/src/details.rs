@@ -170,7 +170,7 @@ impl Details {
     fn draw_facts(&self, cx: &mut Context<Self>) -> Div {
         let file = &self.file;
         let at = |time: Option<i64>, cx: &App| -> SharedString {
-            time.map_or_else(|| "\u{2014}".into(), |time| cx.long(time).into())
+            time.map_or_else(|| "\u{2014}".into(), |time| cx.long(time))
         };
         let kind = if file.is_drive() {
             cx.text("drive.kind.project")
@@ -319,6 +319,9 @@ impl Details {
 
 /// The name of what a file is: `typeLabel` of the page.
 pub fn kind_of(file: &File, cx: &App) -> SharedString {
+    if file.kind == "folder" {
+        return cx.text("drive.details.folder");
+    }
     if file.kind != "upload" {
         return cx.text(&format!("drive.kind.{}", file.kind));
     }

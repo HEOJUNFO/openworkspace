@@ -169,6 +169,7 @@
   "drive.deleteForeverLead": "“{name}”将被永久删除，此操作无法撤销。",
   "drive.deleteForeverLeads": "将永久删除 {count, plural, other {# 项}}，此操作无法撤销。",
   "drive.details.created": "创建时间",
+  "drive.details.folder": "文件夹",
   "drive.details.location": "位置",
   "drive.details.modified": "修改时间",
   "drive.details.opened": "打开时间",
