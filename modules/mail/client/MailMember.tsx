@@ -1,3 +1,4 @@
+import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
 import { useEffect, useState } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { useT } from "@open-workspace/client-core/i18n";
@@ -56,11 +57,9 @@ export function MailMember({ label, value, onChange, exclude = [] }: {
     <label className="ad-field">{t("mail.admin.findMember")}
       <input type="search" className="ad-input" maxLength={200} value={query} onChange={event => { reset(); setQuery(event.target.value); }}/>
     </label>
-    {departments.length > 0 && <SelectControl className="ad-input" aria-label={t("mail.admin.department")} value={department}
-      onChange={event => { reset(); setDepartment(event.target.value); }}>
-      <option value="">{t("mail.admin.allDepartments")}</option>
-      {departments.map(item => <option key={item.id} value={item.id}>{item.displayPath || item.name}</option>)}
-    </SelectControl>}
+    {departments.length > 0 && <DepartmentSelect className="ad-input" label={t("mail.admin.department")} value={department}
+      items={departments} empty={t("mail.admin.allDepartments")}
+      onChange={next => { reset(); setDepartment(next); }}/>}
     {loading && <LoadingBar label={t("mail.admin.loading")}/>}
     <label className="ad-field">{label}
       <SelectControl className="ad-input" required value={value} onChange={event => onChange(event.target.value)}>

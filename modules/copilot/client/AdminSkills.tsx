@@ -1,3 +1,4 @@
+import { DepartmentPicker } from "@open-workspace/client-core/people/DepartmentPicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { useEffect, useMemo, useState } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
@@ -202,6 +203,9 @@ export default function AdminSkills() {
           <td>
             {!isWelcome ? <span className="cp-dept-none">—</span>
               : departments.length === 0 || !welcomeDepts?.own ? <span className="cp-dept-summary">{t("copilot.adminSkills.allMembers")}</span>
+              : departments.length > 50 ? <DepartmentPicker multiple items={departments} ids={targeted}
+                label={t("copilot.adminSkills.departmentsNamed", { name: skill.name })} empty={t("copilot.adminSkills.allMembers")}
+                disabled={Boolean(deptLocked) || saving} onChange={ids => void setSkillDepartments(skill.id, ids)}/>
               : <details className="cp-dept-picker">
                 <summary aria-label={t("copilot.adminSkills.departmentsNamed", { name: skill.name })}>{summaryLabel}</summary>
                 <div className="cp-dept-menu">

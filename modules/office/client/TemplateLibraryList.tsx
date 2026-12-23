@@ -1,3 +1,4 @@
+import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
 import { useState } from "react";
 import {
   STARTER_KINDS, type HiddenStarter, type LibraryManagement, type LibraryType, type StarterKind, type OrgTemplateSummary, type TemplateCover,
@@ -134,9 +135,9 @@ export function TemplateLibraryList({ library, templates, hidden, edit, refresh,
     <div className="odm-list-head">
       <h2 id="odm-templates-heading">{t("office.admin.docMgmt.templatesTitle")}</h2>
       <label className="odm-inline">{t("office.admin.library.manageFor")}
-        <SelectControl className="ad-input" value={selected?.id ?? ""} onChange={event => { setTarget(event.target.value); setPage(0); }}>
-          {destinations.map(place => <option key={place.id} value={place.id}>{place.name}</option>)}
-        </SelectControl>
+        <DepartmentSelect label={t("office.admin.library.manageFor")} className="ad-input" value={selected?.id ?? ""} required
+          items={destinations}
+          onChange={next => { setTarget(next); setPage(0); }}/>
       </label>
     </div>
     {!library.organization && !library.types.some(type => type.kind !== "form" && !type.defaultCategory && !type.archived) && <p className="ad-message">{t("office.admin.library.empty")}</p>}

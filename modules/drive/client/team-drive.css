@@ -15,6 +15,7 @@
 .td-protect-form select.ad-input { min-height: var(--ow-control-height-40); height: auto; padding-block: 8px; line-height: 1.35; }
 .td-protect-form .ad-switch { height: var(--ow-control-height-40); }
 .td-section > .td-form { margin-top: 12px; }
+.td-form > .pp-select { flex: 1 1 260px; }
 .td-form :is(input, select) { min-width: 0; }
 .td-table th[scope=row] { font-weight: var(--ow-font-weight-medium); }
 .td-table td p { margin: 0; overflow-wrap: anywhere; }

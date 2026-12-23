@@ -1,3 +1,4 @@
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { useCallback, useEffect, useId, useState } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { Dialog } from "@open-workspace/client-core/home/dialogs";
@@ -189,10 +190,9 @@ export default function Authentication() {
       <p className="ad-lead">{t("identity.auth.groupsLead")}</p>
       <div className="id-form">
         <label htmlFor={`${id}-group`}>{t("identity.auth.group")}</label>
-        <SelectControl id={`${id}-group`} className="ad-input" value={group} onChange={(event) => { setSaved(""); setGroup(event.target.value); }}>
-          <option value="">{t("identity.auth.chooseGroup")}</option>
-          {groups.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-        </SelectControl>
+        <PeopleSelect label={t("identity.auth.group")} id={`${id}-group`} className="ad-input" value={group}
+          groups={groups} empty={t("identity.auth.chooseGroup")}
+          onChange={next => { setSaved(""); setGroup(next); }}/>
         {!groups.length && <p className="id-note">{t("identity.auth.noGroups")}</p>}
         {chosenGroup && groupSettings && <>
           {requirement(authenticationKeys.secondStep, t("identity.auth.groupTwoStep", { group: chosenGroup.name }), groupSettings, group)}
@@ -211,10 +211,9 @@ export default function Authentication() {
       <p className="ad-lead">{t("identity.auth.helpLead")}</p>
       <div className="id-form">
         <label htmlFor={`${id}-member`}>{t("identity.sessions.members.member")}</label>
-        <SelectControl id={`${id}-member`} className="ad-input" value={member} onChange={(event) => { setSaved(""); setMember(event.target.value); }}>
-          <option value="">{t("identity.sessions.members.choose")}</option>
-          {members.map((entry) => <option key={entry.userId} value={entry.userId}>{entry.email ? `${entry.name} (${entry.email})` : entry.name}</option>)}
-        </SelectControl>
+        <PeopleSelect label={t("identity.sessions.members.member")} id={`${id}-member`} className="ad-input" value={member}
+          members={members} empty={t("identity.sessions.members.choose")}
+          onChange={next => { setSaved(""); setMember(next); }}/>
       </div>
       <div className="ad-actions">
         <button type="button" className="ad-button" disabled={!member || busy} aria-describedby={member ? undefined : `${id}-pick`} onClick={() => setConfirming(true)}>{t("identity.auth.reset")}</button>

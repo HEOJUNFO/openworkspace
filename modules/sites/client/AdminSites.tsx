@@ -1,3 +1,4 @@
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { displayDateTime } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -271,10 +272,9 @@ function PeopleRow({ list, settings, members, groups, onSaved }: {
       ? callCapability<CompanyHomeSettings>("sites.home.audience.set", { subjects: chosen }) : callCapability<CompanyHomeSettings>("sites.home.publishers.set", { subjects: chosen })); }}>
       {list === "audience" && <label className="ad-switch"><input type="checkbox" checked={everyone} disabled={busy}
         onChange={(event) => event.target.checked ? add({ kind: "members" }) : setChosen((entries) => entries.filter((entry) => entry.kind !== "members"))}/>{t("sites.admin.everyoneHint")}</label>}
-      <SelectControl className="ad-input" aria-label={t("sites.admin.addGroup")} value="" disabled={busy} onChange={(event) => { if (event.target.value) add({ kind: "group", id: event.target.value }); }}>
-        <option value="">{t("sites.admin.addGroup")}</option>
-        {groups.filter((group) => !has({ kind: "group", id: group.id })).map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-      </SelectControl>
+      <PeopleSelect className="ad-input" label={t("sites.admin.addGroup")} value="" disabled={busy}
+        groups={groups.filter(group => !has({ kind: "group", id: group.id }))} empty={t("sites.admin.addGroup")}
+        onChange={next => { if (next) add({ kind: "group", id: next }); }}/>
       <input type="search" className="ad-input" aria-label={t("sites.admin.findPerson")} placeholder={t("sites.admin.findPerson")} value={query} maxLength={200}
         onChange={event => { setQuery(event.target.value); setOffset(0); }}/>
       <SelectControl className="ad-input" aria-label={t("sites.admin.addPerson")} value="" disabled={busy} onChange={(event) => { const person = options.find(item => item.userId === event.target.value);

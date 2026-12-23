@@ -1,3 +1,4 @@
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useAdminGrants } from "@open-workspace/client-core/admin";
 import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
@@ -166,10 +167,9 @@ export default function SessionControl() {
       <p className="ad-lead">{t("identity.sessions.members.lead")}</p>
       <div className="id-form">
         <label htmlFor={`${id}-member`}>{t("identity.sessions.members.member")}</label>
-        <SelectControl id={`${id}-member`} className="ad-input" value={member} disabled={!members} onChange={(event) => { setEnded(""); setMember(event.target.value); }}>
-          <option value="">{t("identity.sessions.members.choose")}</option>
-          {members?.map((entry) => <option key={entry.userId} value={entry.userId}>{entry.email ? `${entry.name} (${entry.email})` : entry.name}</option>)}
-        </SelectControl>
+        <PeopleSelect label={t("identity.sessions.members.member")} id={`${id}-member`} className="ad-input" value={member} disabled={!members}
+          members={members ?? []} empty={t("identity.sessions.members.choose")}
+          onChange={next => { setEnded(""); setMember(next); }}/>
       </div>
       {listFailure && <p className="ad-error" role="alert">{t(listFailure)}</p>}
       {ended && !listFailure && <p className="ad-message" role="status">{ended}</p>}

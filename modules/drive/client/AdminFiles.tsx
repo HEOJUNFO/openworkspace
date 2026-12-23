@@ -1,3 +1,4 @@
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { displayDate } from "@open-workspace/client-core/model";
 import { useEffect, useState } from "react";
 import { accessSettingKeys, type AccessSetting, type Role, type SettingInEffect, type Subject } from "@open-workspace/core/access";
@@ -163,11 +164,9 @@ function FileDetails({ file, access, busy, failure, who, nameOf, members, date, 
       <h2 className="df-heading">{t("drive.adminFiles.transfer")}</h2>
       <p className="ad-lead">{t("drive.adminFiles.transferLead")}</p>
       <form className="ad-filters" onSubmit={(event) => { event.preventDefault(); if (to) void onTransfer(to); }}>
-        <SelectControl className="ad-input" aria-label={t("drive.adminFiles.newOwner")} value={to} onChange={(event) => setTo(event.target.value)}>
-          <option value="">{t("drive.adminFiles.choosePerson")}</option>
-          {members.filter((member) => member.state === "active" && member.userId !== access.owner).map((member) =>
-            <option key={member.userId} value={member.userId}>{member.name}{member.email ? ` (${member.email})` : ""}</option>)}
-        </SelectControl>
+        <PeopleSelect className="ad-input" label={t("drive.adminFiles.newOwner")} value={to}
+          members={members.filter(member => member.state === "active" && member.userId !== access.owner)} empty={t("drive.adminFiles.choosePerson")}
+          onChange={setTo}/>
         <button type="submit" className="ad-button primary" disabled={busy || !to}>{t("drive.adminFiles.transferButton")}</button>
       </form>
     </>}

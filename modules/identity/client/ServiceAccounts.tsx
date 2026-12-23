@@ -1,3 +1,4 @@
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { Dialog } from "@open-workspace/client-core/home/dialogs";
@@ -153,10 +154,8 @@ function Details({ account, members, onClose, onDone }: { account?: ServiceAccou
       <label htmlFor={`${id}-purpose`}>{t("identity.sa.purpose")}</label>
       <textarea id={`${id}-purpose`} value={draft.purpose} maxLength={500} rows={2} required onChange={(event) => set({ purpose: event.target.value })}/>
       <label htmlFor={`${id}-responsible`}>{t("identity.sa.responsible")}</label>
-      <SelectControl id={`${id}-responsible`} value={draft.responsible} required onChange={(event) => set({ responsible: event.target.value })}>
-        <option value="">{t("identity.sa.chooseResponsible")}</option>
-        {choices.map((member) => <option key={member.userId} value={member.userId}>{member.name}</option>)}
-      </SelectControl>
+      <PeopleSelect label={t("identity.sa.responsible")} id={`${id}-responsible`} value={draft.responsible} required
+        members={choices} empty={t("identity.sa.chooseResponsible")} onChange={next => set({ responsible: next })}/>
       <fieldset>
         <legend>{t("identity.sa.may")}</legend>
         {serviceScopes.map((scope) => <label key={scope} className="id-check">

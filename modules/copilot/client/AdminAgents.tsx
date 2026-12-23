@@ -1,3 +1,5 @@
+import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { errorCodes } from "@open-workspace/core/errors";
 import { pendingButton } from "@open-workspace/client-core/ui/usePendingAction";
 import { displayMoney, displayNumber } from "@open-workspace/client-core/localization";
@@ -291,16 +293,12 @@ function PolicyControlsPanel({
         </SelectControl>
       </label>
       {scope === "department" && <label className="ad-field">{t("copilot.adminControls.cadence.department")}
-        <SelectControl className="ad-input" aria-label={t("copilot.adminControls.cadence.department")} value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
-          <option value="">{t("copilot.adminControls.cadence.chooseDepartment")}</option>
-          {departments.map((dept) => <option key={dept.id} value={dept.id}>{dept.displayPath ?? dept.name}</option>)}
-        </SelectControl>
+        <DepartmentSelect className="ad-input" label={t("copilot.adminControls.cadence.department")} value={departmentId}
+          items={departments} empty={t("copilot.adminControls.cadence.chooseDepartment")} onChange={setDepartmentId}/>
       </label>}
       {scope === "group" && <label className="ad-field">{t("copilot.adminControls.group")}
-        <SelectControl className="ad-input" aria-label={t("copilot.adminControls.group")} value={groupId} onChange={(event) => setGroupId(event.target.value)}>
-          <option value="">{t("copilot.adminControls.chooseGroup")}</option>
-          {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-        </SelectControl>
+        <PeopleSelect className="ad-input" label={t("copilot.adminControls.group")} value={groupId}
+          groups={groups} empty={t("copilot.adminControls.chooseGroup")} onChange={setGroupId}/>
       </label>}
       <label className="ad-field ad-field-wide">{t("copilot.adminControls.lockReason")}
         <input className="ad-input" aria-label={t("copilot.adminControls.lockReason")} placeholder={t("copilot.adminControls.lockReasonHint")} value={lockReason} onChange={(event) => setLockReason(event.target.value)}/>
@@ -609,16 +607,12 @@ function WakeCadencePanel() {
         </SelectControl>
       </label>
       {scope === "department" && <label className="ad-field">{t("copilot.adminControls.cadence.department")}
-        <SelectControl className="ad-input" aria-label={t("copilot.adminControls.cadence.department")} value={targetId} onChange={(event) => setTargetId(event.target.value)}>
-          <option value="">{t("copilot.adminControls.cadence.chooseDepartment")}</option>
-          {departments.map((dept) => <option key={dept.id} value={dept.id}>{dept.displayPath ?? dept.name}</option>)}
-        </SelectControl>
+        <DepartmentSelect className="ad-input" label={t("copilot.adminControls.cadence.department")} value={targetId}
+          items={departments} empty={t("copilot.adminControls.cadence.chooseDepartment")} onChange={setTargetId}/>
       </label>}
       {scope === "group" && <label className="ad-field">{t("copilot.adminControls.group")}
-        <SelectControl className="ad-input" aria-label={t("copilot.adminControls.group")} value={targetId} onChange={(event) => setTargetId(event.target.value)}>
-          <option value="">{t("copilot.adminControls.chooseGroup")}</option>
-          {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-        </SelectControl>
+        <PeopleSelect className="ad-input" label={t("copilot.adminControls.group")} value={targetId}
+          groups={groups} empty={t("copilot.adminControls.chooseGroup")} onChange={setTargetId}/>
       </label>}
     </div>
     {error && <p className="ad-error" role="alert">{error}</p>}

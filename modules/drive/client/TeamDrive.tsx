@@ -30,7 +30,8 @@ import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/c
 import { Dialog } from "@open-workspace/client-core/home/dialogs";
 import { useT } from "@open-workspace/client-core/i18n";
 import { displayNumber } from "@open-workspace/client-core/localization";
-import { PeoplePicker } from "@open-workspace/client-core/people/PeoplePicker";
+import { DepartmentPicker, DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
+import { PeoplePicker, PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { errorText } from "@open-workspace/client-core/shell";
 import { filesChanged } from "@open-workspace/client-core/storage";
@@ -103,6 +104,7 @@ export function TeamDrivePanel({ id, administration = false, showSettings = fals
   const [feedback, setFeedback] = useState("");
   const [govFeedback, setGovFeedback] = useState("");
   const [person, setPerson] = useState("");
+  const [chooseService, setChooseService] = useState(false);
   const [role, setRole] = useState<TeamDriveRole>("viewer");
   const [reasons, setReasons] = useState<Partial<Record<TeamDriveSetting, string>>>({});
   const [storageStatus, setStorageStatus] = useState<SharedDriveStorageStatus>();
@@ -333,6 +335,7 @@ export function TeamDrivePanel({ id, administration = false, showSettings = fals
     && !(administration && member.userId === me) && !drive?.members?.some(({ userId }) => userId === member.userId));
   const eligibleServices = (serviceAccounts ?? []).filter((account) => !drive?.members?.some(({ userId }) => userId === account.id));
   const hasCandidates = eligible.length > 0 || eligibleServices.length > 0;
+  const splitCandidates = eligible.length > 20 && eligibleServices.length > 0;
   const validChoice = eligible.some(({ userId }) => userId === person) || eligibleServices.some(({ id: accountId }) => accountId === person);
   const nameOf = (userId: string) => pickedNames[userId]
     || people?.find((member) => member.userId === userId)?.name
@@ -407,17 +410,27 @@ export function TeamDrivePanel({ id, administration = false, showSettings = fals
           event.preventDefault();
           if (validChoice) void changeMember(person, role, true);
         }}>
-          <SelectControl className="ad-input" aria-label={t("drive.teamDrives.choosePerson")} value={person} onChange={(event) => setPerson(event.target.value)}>
-            <option value="">{t("drive.teamDrives.choosePerson")}</option>
-            {eligibleServices.length > 0 ? <>
-              {eligible.length > 0 && <optgroup label={t("drive.teamDrives.people")}>
-                {eligible.map((member) => <option key={member.userId} value={member.userId}>{member.name || member.userId}{member.email ? ` (${member.email})` : ""}</option>)}
-              </optgroup>}
-              <optgroup label={t("drive.teamDrives.serviceAccounts")}>
-                {eligibleServices.map((account) => <option key={account.id} value={account.id}>{t("drive.teamDrives.serviceAccountOption", { name: account.name })}</option>)}
-              </optgroup>
-            </> : eligible.map((member) => <option key={member.userId} value={member.userId}>{member.name || member.userId}{member.email ? ` (${member.email})` : ""}</option>)}
-          </SelectControl>
+          {splitCandidates && <SelectControl className="ad-input" aria-label={t("drive.teamDrives.choosePerson")}
+            value={chooseService ? "service" : "person"} onChange={event => {
+              setChooseService(event.target.value === "service");
+              setPerson("");
+            }}>
+            <option value="person">{t("drive.teamDrives.people")}</option>
+            <option value="service">{t("drive.teamDrives.serviceAccounts")}</option>
+          </SelectControl>}
+          {!eligibleServices.length || (splitCandidates && !chooseService)
+            ? <PeopleSelect className="ad-input" label={t(splitCandidates ? "drive.teamDrives.people" : "drive.teamDrives.choosePerson")}
+                empty={t("drive.teamDrives.people")} members={eligible} value={person} onChange={setPerson}/>
+            : <SelectControl className="ad-input" aria-label={t(splitCandidates ? "drive.teamDrives.serviceAccounts" : "drive.teamDrives.choosePerson")}
+                value={person} onChange={event => setPerson(event.target.value)}>
+                <option value="">{t(splitCandidates ? "drive.teamDrives.serviceAccounts" : "drive.teamDrives.choosePerson")}</option>
+                {!splitCandidates && eligible.length > 0 && <optgroup label={t("drive.teamDrives.people")}>
+                  {eligible.map((member) => <option key={member.userId} value={member.userId}>{member.name || member.userId}{member.email ? ` (${member.email})` : ""}</option>)}
+                </optgroup>}
+                <optgroup label={t("drive.teamDrives.serviceAccounts")}>
+                  {eligibleServices.map((account) => <option key={account.id} value={account.id}>{t("drive.teamDrives.serviceAccountOption", { name: account.name })}</option>)}
+                </optgroup>
+              </SelectControl>}
           <SelectControl className="ad-input" aria-label={t("drive.teamDrives.newRole")} value={role}
             onChange={(event) => setRole(event.target.value as TeamDriveRole)}>{options}</SelectControl>
           <button className={administration ? "ad-button primary" : button} type="submit"
@@ -504,18 +517,12 @@ export function TeamDrivePanel({ id, administration = false, showSettings = fals
           <div className="td-gov-grid">
             <label className="td-gov-field">
               <span>{t("drive.teamDrives.governance.ownerDepartment")}</span>
-              <SelectControl
+              <DepartmentSelect items={departments} empty={t("drive.teamDrives.governance.ownerDeptNone")}
                 className={administration ? "ad-input" : "td-gov-input"}
-                aria-label={t("drive.teamDrives.governance.ownerDepartment")}
+                label={t("drive.teamDrives.governance.ownerDepartment")}
                 value={governance.ownerDepartmentId ?? ""}
                 disabled={busy}
-                onChange={(event) => setGovernance((current) => ({ ...current, ownerDepartmentId: event.target.value || null }))}
-              >
-                <option value="">{t("drive.teamDrives.governance.ownerDeptNone")}</option>
-                {departments.map((dept) => (
-                  <option key={dept.id} value={dept.id}>{dept.displayPath || dept.name}</option>
-                ))}
-              </SelectControl>
+                onChange={next => setGovernance((current) => ({ ...current, ownerDepartmentId: next || null }))}/>
             </label>
 
             <label className="td-gov-field">
@@ -542,6 +549,10 @@ export function TeamDrivePanel({ id, administration = false, showSettings = fals
               <legend>{t("drive.teamDrives.governance.selectDepartments")}</legend>
               {departments.length === 0 ? (
                 <p className="td-gov-hint">{t("drive.teamDrives.governance.noDepartments")}</p>
+              ) : departments.length > 50 ? (
+                <DepartmentPicker multiple items={departments} ids={governance.defaultDepartmentIds} disabled={busy}
+                  label={t("drive.teamDrives.governance.selectDepartments")}
+                  onChange={ids => setGovernance(current => ({ ...current, defaultDepartmentIds: ids }))}/>
               ) : (
                 <div className="td-gov-dept-list">
                   {departments.map((dept) => (
@@ -628,24 +639,18 @@ export function TeamDrivePanel({ id, administration = false, showSettings = fals
             {governance.accessApproval.approverSource === "department_heads" && departments.length > 0 && (
               <label className="td-gov-field">
                 <span>{t("drive.teamDrives.governance.approverDepartment")}</span>
-                <SelectControl
+                <DepartmentSelect items={departments} empty={t("drive.teamDrives.governance.useOwnerDepartment")}
                   className={administration ? "ad-input" : "td-gov-input"}
-                  aria-label={t("drive.teamDrives.governance.approverDepartment")}
+                  label={t("drive.teamDrives.governance.approverDepartment")}
                   value={governance.accessApproval.departmentId ?? ""}
                   disabled={busy}
-                  onChange={(event) => setGovernance((current) => ({
+                  onChange={next => setGovernance((current) => ({
                     ...current,
                     accessApproval: {
                       ...current.accessApproval,
-                      departmentId: event.target.value || null,
+                      departmentId: next || null,
                     },
-                  }))}
-                >
-                  <option value="">{t("drive.teamDrives.governance.useOwnerDepartment")}</option>
-                  {departments.map((dept) => (
-                    <option key={dept.id} value={dept.id}>{dept.displayPath || dept.name}</option>
-                  ))}
-                </SelectControl>
+                  }))}/>
               </label>
             )}
 
@@ -787,24 +792,18 @@ export function TeamDrivePanel({ id, administration = false, showSettings = fals
               {governance.publishApproval.approverSource === "department_heads" && departments.length > 0 && (
                 <label className="td-gov-field">
                   <span>{t("drive.teamDrives.governance.approverDepartment")}</span>
-                  <SelectControl
+                  <DepartmentSelect items={departments} empty={t("drive.teamDrives.governance.useOwnerDepartment")}
                     className={administration ? "ad-input" : "td-gov-input"}
-                    aria-label={t("drive.teamDrives.governance.approverDepartment")}
+                    label={t("drive.teamDrives.governance.approverDepartment")}
                     value={governance.publishApproval.departmentId ?? ""}
                     disabled={busy}
-                    onChange={(event) => setGovernance((current) => ({
+                    onChange={next => setGovernance((current) => ({
                       ...current,
                       publishApproval: {
                         ...current.publishApproval,
-                        departmentId: event.target.value || null,
+                        departmentId: next || null,
                       },
-                    }))}
-                  >
-                    <option value="">{t("drive.teamDrives.governance.useOwnerDepartment")}</option>
-                    {departments.map((dept) => (
-                      <option key={dept.id} value={dept.id}>{dept.displayPath || dept.name}</option>
-                    ))}
-                  </SelectControl>
+                    }))}/>
                 </label>
               )}
 

@@ -1,3 +1,5 @@
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
+import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import type { AdminPageProps } from "@open-workspace/client-core/admin";
@@ -444,7 +446,7 @@ function CreateConnectionModal({
 }) {
   const t = useT();
   const [layer, setLayer] = useState<"organization" | "department">(isOrgAdmin ? "organization" : "department");
-  const [departmentId, setDepartmentId] = useState(departments[0]?.id ?? "");
+  const [departmentId, setDepartmentId] = useState(departments.length === 1 ? departments[0].id : "");
   const { target, fields, picker, kind, valid: complete, readOnly } = useDataTarget(false);
   const [mode, setMode] = useState<DataConnectionAccessMode>("read_only");
   const [name, setName] = useState("");
@@ -481,10 +483,8 @@ function CreateConnectionModal({
       {picker}
     </div>
     {layer === "department" && <label className="fl-conn-field">{t("flows.datasync.department")}
-      <SelectControl value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-        <option value="">{t("flows.panel.choose")}</option>
-        {departments.map((d) => <option key={d.id} value={d.id}>{d.displayPath ?? d.name}</option>)}
-      </SelectControl>
+      <DepartmentSelect required label={t("flows.datasync.department")} value={departmentId}
+        items={departments} empty={t("flows.panel.choose")} onChange={setDepartmentId}/>
     </label>}
     <label className="fl-conn-field">{t("flows.mine.name")}<input value={name} maxLength={120} onChange={(e) => setName(e.target.value)}/></label>
     {fields}
@@ -639,7 +639,7 @@ function NodeGrantsModal({
   const [grants, setGrants] = useState<DataNodeGrantView[]>();
   const [orgRoles, setOrgRoles] = useState<OrganizationRole[]>([]);
   const [subjectKind, setSubjectKind] = useState<DataNodeGrantSubjectKind>("department");
-  const [subjectId, setSubjectId] = useState(departments[0]?.id ?? "");
+  const [subjectId, setSubjectId] = useState("");
   const [includeDescendants, setIncludeDescendants] = useState(true);
   const [canRegrant, setCanRegrant] = useState(false);
   const [allowAdhocSql, setAllowAdhocSql] = useState(false);
@@ -707,12 +707,7 @@ function NodeGrantsModal({
           <SelectControl value={subjectKind} onChange={(e) => {
             const next = e.target.value as DataNodeGrantSubjectKind;
             setSubjectKind(next);
-            setSubjectId(
-              next === "department" ? (departments[0]?.id ?? "")
-              : next === "group" ? (groups[0]?.id ?? "")
-              : next === "organization.role" ? (orgRoles[0]?.id ?? "")
-              : (members[0]?.userId ?? ""),
-            );
+            setSubjectId("");
           }}>
             <option value="department">{t("flows.datasync.principal.department")}</option>
             {isOrgAdmin && <option value="group">{t("flows.datasync.principal.group")}</option>}
@@ -721,13 +716,14 @@ function NodeGrantsModal({
           </SelectControl>
         </label>
         <label className="fl-conn-field">{t("flows.datasync.principalTarget")}
-          <SelectControl value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
-            <option value="">{t("flows.panel.choose")}</option>
-            {subjectKind === "department" && departments.map((d) => <option key={d.id} value={d.id}>{d.displayPath ?? d.name}</option>)}
-            {subjectKind === "group" && groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-            {subjectKind === "organization.role" && orgRoles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            {subjectKind === "user" && members.map((m) => <option key={m.userId} value={m.userId}>{m.name} ({m.email ?? m.userId})</option>)}
-          </SelectControl>
+          {subjectKind === "department" ? <DepartmentSelect required label={t("flows.datasync.principalTarget")} items={departments}
+            value={subjectId} empty={t("flows.panel.choose")} onChange={setSubjectId}/>
+            : subjectKind === "organization.role" ? <SelectControl value={subjectId} onChange={e => setSubjectId(e.target.value)}>
+              <option value="">{t("flows.panel.choose")}</option>
+              {orgRoles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </SelectControl>
+            : <PeopleSelect key={subjectKind} label={t("flows.datasync.principalTarget")} value={subjectId}
+              {...(subjectKind === "group" ? { groups } : { members })} empty={t("flows.panel.choose")} onChange={setSubjectId}/>}
         </label>
       </div>
       {subjectKind === "department" && <>

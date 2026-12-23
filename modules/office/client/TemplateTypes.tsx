@@ -1,3 +1,4 @@
+import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
 import { useState } from "react";
 import {
   defaultCategoryPosition, STARTER_KINDS, type HiddenStarter, type LibraryManagement, type LibraryType, type OrgTemplateSummary, type StarterKind,
@@ -69,9 +70,8 @@ export function TemplateTypes(props: Props) {
       </label>
       <div className="odm-scope-select">
         <label htmlFor="odm-audience">{t("office.admin.library.audience")}</label>
-        <SelectControl id="odm-audience" className="ad-input" value={destination.id} onChange={event => setTarget(event.target.value)}>
-          {destinations.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </SelectControl>
+        <DepartmentSelect label={t("office.admin.library.audience")} id="odm-audience" className="ad-input" value={destination.id} required
+          items={destinations} onChange={setTarget}/>
       </div>
     </div>
     <CategoryBrowser key={kind + ":" + destination.id} {...props} kind={kind} destination={destination}/>

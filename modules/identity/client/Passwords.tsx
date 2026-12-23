@@ -1,3 +1,4 @@
+import { useAdminList } from "@open-workspace/client-core/admin";
 import { useCallback, useEffect, useId, useState } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
@@ -31,6 +32,9 @@ export default function Passwords() {
   const when = (time: number) => displayFormats()?.dateTime(time, { dateStyle: "medium" }) ?? new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(time);
   const [settings, setSettings] = useState<Record<string, Setting>>();
   const [report, setReport] = useState<{ policy: PasswordPolicy; accounts: PasswordReportRow[] }>();
+  const [search, setSearch] = useState("");
+  const term = search.trim().toLowerCase();
+  const page = useAdminList(report?.accounts.filter(row => [row.name, row.email].join(" ").toLowerCase().includes(term)), term);
   const [lengths, setLengths] = useState({ min: "", max: "" });
   const [failure, setFailure] = useState("");
   const [saved, setSaved] = useState("");
@@ -140,19 +144,25 @@ export default function Passwords() {
     <section className="ad-section" aria-labelledby={`${id}-report`}>
       <h2 id={`${id}-report`}>{t("identity.passwords.report")}</h2>
       <p className="ad-lead">{t("identity.passwords.reportLead")}</p>
+      {report && report.accounts.length > 0 && <div className="ad-filters">
+        <input type="search" className="ad-input" aria-label={t("workspace.people.findMember")} placeholder={t("workspace.people.findMember")}
+          value={search} onChange={event => setSearch(event.target.value)}/>
+        {page.controls}
+      </div>}
+      {term && !page.rows.length && <p role="status">{t("workspace.admin.noMatches")}</p>}
       {report && !report.accounts.length && <p className="ad-message">{t("identity.passwords.none")}</p>}
-      {report && report.accounts.length > 0 && <div className="id-scroll"><table className="ad-table" aria-label={t("identity.passwords.report")}>
+      {!!page.rows.length && <div className="id-scroll"><table className="ad-table ad-records" aria-label={t("identity.passwords.report")}>
         <thead><tr>
           <th>{t("identity.passwords.member")}</th><th>{t("identity.passwords.lengthColumn")}</th><th>{t("identity.passwords.changed")}</th>
           <th>{t("identity.passwords.expiredColumn")}</th><th>{t("identity.auth.twoStep")}</th><th>{t("identity.auth.keys")}</th>
         </tr></thead>
-        <tbody>{report.accounts.map((row) => <tr key={row.userId}>
-          <td><strong>{row.name}</strong><br/><span className="id-note">{row.email}</span></td>
-          <td><span className={`ad-status${row.password && row.length !== "compliant" ? " not_loaded" : ""}`}>{lengthText(row)}</span></td>
-          <td>{row.changedAt === undefined ? "" : when(row.changedAt)}</td>
-          <td>{t(row.expired ? "identity.passwords.yes" : "identity.passwords.no")}</td>
-          <td>{t(row.secondStep ? "identity.passwords.on" : "identity.passwords.off")}</td>
-          <td>{row.securityKey ? t("identity.passwords.on") : t("identity.passwords.off")}</td>
+        <tbody>{page.rows.map((row) => <tr key={row.userId}>
+          <td className="ad-record-title"><strong>{row.name}</strong><br/><span className="id-note">{row.email}</span></td>
+          <td data-label={t("identity.passwords.lengthColumn")}><span className={`ad-status${row.password && row.length !== "compliant" ? " not_loaded" : ""}`}>{lengthText(row)}</span></td>
+          <td data-label={t("identity.passwords.changed")}>{row.changedAt === undefined ? "" : when(row.changedAt)}</td>
+          <td data-label={t("identity.passwords.expiredColumn")}>{t(row.expired ? "identity.passwords.yes" : "identity.passwords.no")}</td>
+          <td data-label={t("identity.auth.twoStep")}>{t(row.secondStep ? "identity.passwords.on" : "identity.passwords.off")}</td>
+          <td data-label={t("identity.auth.keys")}>{row.securityKey ? t("identity.passwords.on") : t("identity.passwords.off")}</td>
         </tr>)}</tbody>
       </table></div>}
     </section>

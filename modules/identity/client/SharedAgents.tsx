@@ -1,3 +1,4 @@
+import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { useCallback, useEffect, useState } from "react";
 import { firstFace, randomFace, agentPersonaIds, type AgentPersona } from "@open-workspace/core/agent-face";
@@ -159,8 +160,10 @@ function Details({ account, data, unit, busy, onDirty, save }: {
   const t = useT();
   const [name, setName] = useState(account?.name ?? "");
   const [purpose, setPurpose] = useState(account?.purpose ?? "");
-  const [departmentId, setDepartment] = useState(data.organization ? "" : data.departments[0]?.id ?? "");
+  const initialDepartment = !data.organization && data.departments.length === 1 ? data.departments[0].id : "";
+  const [departmentId, setDepartment] = useState(initialDepartment);
   const [person, setPerson] = useState<Person>();
+  const missingOwner = !account && (!person || (!data.organization && !departmentId));
   const [transfer, setTransfer] = useState(false);
   const [activity, setActivity] = useState(false);
   const [confirm, setConfirm] = useState<{ title: string; detail: string; patch: Change }>();
@@ -172,7 +175,7 @@ function Details({ account, data, unit, busy, onDirty, save }: {
   const dirty = name !== (account?.name ?? "") || purpose !== (account?.purpose ?? "") ||
     persona !== (account?.agentProfile?.persona ?? "precise") || home !== (account?.agentProfile?.homeSpace ?? "") ||
     face !== initialFace ||
-    (!account && Boolean(person || departmentId !== (data.organization ? "" : data.departments[0]?.id ?? "")));
+    (!account && Boolean(person || departmentId !== initialDepartment));
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   function reset() {
     setName(account?.name ?? "");
@@ -208,16 +211,15 @@ function Details({ account, data, unit, busy, onDirty, save }: {
     <div className="id-shared-layout">
       <form className="id-shared-block" onSubmit={event => {
         event.preventDefault();
-        if (!dirty || !account && !person) return;
+        if (!dirty || missingOwner) return;
         save({ name: name.trim(), purpose: purpose.trim(), agentProfile: { face, persona, ...(home && { homeSpace: home }) },
           ...(!account && person && { responsible: person.id, ...(departmentId && { departmentId }) }) });
       }}>
         {!account && <>
           <p>{t("identity.shared.application")}</p>
-          <label>{t("identity.shared.unit")}<SelectControl value={departmentId} onChange={event => setDepartment(event.target.value)}>
-            {data.organization && <option value="">{t("identity.shared.root")}</option>}
-            {data.departments.map(entry => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-          </SelectControl></label>
+          <label>{t("identity.shared.unit")}<DepartmentSelect label={t("identity.shared.unit")} value={departmentId}
+            required={!data.organization} items={data.departments} onChange={setDepartment}
+            empty={data.organization ? t("identity.shared.root") : initialDepartment ? undefined : t("workspace.departments.select")}/></label>
           <strong>{t("identity.shared.owner")}</strong>{picker}
         </>}
         <fieldset disabled={busy || account?.state === "disabled" && !account.canManage}>
@@ -236,7 +238,7 @@ function Details({ account, data, unit, busy, onDirty, save }: {
           <div className="id-shared-row">
             <Button onClick={() => setFace(randomFace())}>{t("identity.shared.newFace")}</Button>
             {account && dirty && <Button onClick={reset}>{t("identity.sa.cancel")}</Button>}
-            <Button variant="filled" type="submit" disabled={!dirty || !name.trim() || !purpose.trim() || !account && !person}>{t(account ? "identity.sa.save" : "identity.shared.create")}</Button>
+            <Button variant="filled" type="submit" disabled={!dirty || !name.trim() || !purpose.trim() || missingOwner}>{t(account ? "identity.sa.save" : "identity.shared.create")}</Button>
           </div>
         </fieldset>
       </form>

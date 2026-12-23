@@ -1,3 +1,4 @@
+import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { forwardCopySettings, forwardDestinationKey, forwardPolicySettings, setForwardDepartment } from "@open-workspace/chat-contracts";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { useT } from "@open-workspace/client-core/i18n";
@@ -102,10 +103,9 @@ export function ForwardPolicy({ conversations, onBind, onConflict }: {
         <label className="ch-label">{t("chat.rules.bindingSource")}<SelectControl value={bound.id} onChange={event => setBindingSource(event.target.value)}>
           {rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}
         </SelectControl></label>
-        <label className="ch-label">{t("chat.rules.department")}<SelectControl value={bound.department ?? ""} onChange={event => void bind(bound, event.target.value || null)}>
-          <option value="">{t("chat.rules.unbound")}</option>
-          {groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
-        </SelectControl></label>
+        <label className="ch-label">{t("chat.rules.department")}<PeopleSelect label={t("chat.rules.department")} value={bound.department ?? ""}
+          groups={groups} empty={t("chat.rules.unbound")}
+          onChange={next => void bind(bound, next || null)}/></label>
       </fieldset>}
       <label className="ch-check"><input type="checkbox" role="switch" checked={guests.effective.value === true} disabled={Boolean(guests.effective.locked)}
         onChange={event => void save(guests, event.target.checked)}/>{t("chat.rules.withGuests")}</label>
