@@ -48,6 +48,7 @@ pub fn icon(kind: &str) -> &'static str {
 }
 
 type Write = Rc<dyn Fn(&mut Editor, Option<Value>, &mut Context<Editor>)>;
+type Add = Rc<dyn Fn(&mut Editor, Value, &mut Context<Editor>)>;
 
 impl Editor {
     fn files(&mut self, cx: &mut Context<Self>) -> Fact {
@@ -278,7 +279,7 @@ impl Editor {
         key: &str,
         target: Target,
         chosen: &[Value],
-        add: Rc<dyn Fn(&mut Self, Value, &mut Context<Self>)>,
+        add: Add,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {

@@ -81,11 +81,9 @@ fn edit(look: &str, language: Language) {
     tour.click(&rule);
     tour.pass(Duration::from_millis(300));
     tour.shot("condition");
-    let drop = tour
-        .names()
-        .into_iter()
-        .filter(|name| name.starts_with("drop "));
-    let drop = drop.last().expect("a second rule");
+    let names = tour.names();
+    let drop = names.iter().rfind(|name| name.starts_with("drop "));
+    let drop = drop.expect("a second rule").clone();
     tour.click(&drop);
     saved(&mut tour);
     tour.shot("branches");

@@ -1,6 +1,6 @@
 //! What a person does with the flows they have: a favorite, on and off, what the list shows, an approval, and a trace.
 
-use crate::{Server, begin, choose, fill, go, own_name};
+use crate::{Server, begin, choose, confirm, fill, go, own_name};
 use ows_ui::Language;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -33,11 +33,13 @@ fn keeping(look: &str, language: Language) {
     assert_eq!(flow()["enabled"], true);
     // A run is started by hand from the list, and waits for an answer.
     tour.click(&format!("run {name}"));
+    confirm(&mut tour);
     tour.wait("approve");
     go(&mut tour, ["flows", "activity"]);
-    tour.wait("approve");
+    let approve = format!("approve May {name} go on?");
+    tour.wait(&approve);
     tour.shot("asked");
-    tour.click("approve");
+    tour.click(&approve);
     tour.pass(Duration::from_millis(2000));
     tour.shot("answered");
     let runs = server.call(

@@ -283,8 +283,7 @@ impl Editor {
                    label: &str,
                    act: fn(&mut Chart, &mut Context<Chart>)| {
             let chart: Entity<Chart> = chart.clone();
-            icon_button(id, icon, cx.text(label))
-                .on_click(move |_, _, cx| chart.update(cx, |chart, cx| act(chart, cx)))
+            icon_button(id, icon, cx.text(label)).on_click(move |_, _, cx| chart.update(cx, act))
         };
         let out = act(
             "zoom-out",

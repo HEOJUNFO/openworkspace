@@ -185,7 +185,7 @@ impl Activity {
                     } else {
                         button.outline()
                     };
-                    button.named(key)
+                    button.named(format!("{key} {}", decision.message))
                 };
                 card(cx).p(px(14.)).child(
                     row()

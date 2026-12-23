@@ -125,6 +125,13 @@ fn named(tour: &Tour, start: &str) -> String {
     let name = names.iter().find(|name| name.starts_with(start)).cloned();
     name.unwrap_or_else(|| panic!("no {start} among {names:?}"))
 }
+/// Presses the button of a dialog that does what it says, once the dialog stands still.
+fn confirm(tour: &mut Tour) {
+    tour.wait("confirm");
+    tour.pass(Duration::from_millis(400));
+    tour.click("confirm");
+    tour.wait_gone("confirm");
+}
 /// Takes something out of a dialog that lists what there is, once the dialog stands still.
 fn take(tour: &mut Tour, value: &str) {
     let option = format!("option {value}");
