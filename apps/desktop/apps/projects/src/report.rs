@@ -137,8 +137,11 @@ impl Draft {
             this.busy = false;
             match answer {
                 Ok(report) => {
-                    this.made = Some(report);
+                    let again = this.made.replace(report).is_some();
                     this.goal.update(cx, |goal, cx| goal.read(cx));
+                    if again {
+                        return cx.notify();
+                    }
                     // Nothing is left to ask: what was made has a dialog with one button.
                     let made = cx.entity();
                     window.close_dialog(cx);
@@ -157,7 +160,13 @@ impl Draft {
                 }
                 Err(error) => toast_problem(&error, window, cx),
             }
+            cx.notify();
         });
+    }
+    /// Says that a report is being written, which takes a model a while.
+    fn draw_making(&self, cx: &App) -> Option<gpui::Div> {
+        self.busy
+            .then(|| quiet(cx.text("projects.workspace.generating"), cx))
     }
     fn draw_made(&self, report: &Report, cx: &mut Context<Self>) -> gpui::Div {
         let paint = cx.paint();
@@ -177,8 +186,10 @@ impl Draft {
         };
         let link = report.href.clone();
         let see = Button::new("open-report")
+            .outline()
             .icon(symbol(format_icon(&report.format)).size(px(16.)))
             .label(cx.text("projects.head.open"))
+            .disabled(self.busy)
             .on_click(move |_, window, cx| {
                 window.close_dialog(cx);
                 open_link(&link, window, cx);
@@ -188,11 +199,8 @@ impl Draft {
             Button::new("retry-report")
                 .ghost()
                 .label(cx.text("projects.head.retry"))
-                .on_click(cx.listener(|this, _, window, cx| {
-                    window.close_dialog(cx);
-                    this.made = None;
-                    this.make(window, cx);
-                }))
+                .disabled(self.busy)
+                .on_click(cx.listener(|this, _, window, cx| this.make(window, cx)))
                 .named("retry-report")
         });
         column()
@@ -208,6 +216,7 @@ impl Draft {
             .child(div().child(report.title.clone()))
             .child(quiet(cx.text(lead), cx))
             .child(row().gap(px(8.)).child(see).children(again))
+            .children(self.draw_making(cx))
             .named("report-made")
     }
 }
@@ -262,7 +271,7 @@ impl Render for Draft {
         let prompt = (self.models && self.assists).then(|| {
             field(
                 cx.text("projects.workspace.reportPromptLabel"),
-                written(&self.prompt, "report-prompt", self.busy, cx),
+                written(&self.prompt, "report-prompt", self.busy),
                 cx,
             )
         });
@@ -275,9 +284,6 @@ impl Render for Draft {
             };
             quiet(cx.text(words), cx)
         });
-        let making = self
-            .busy
-            .then(|| quiet(cx.text("projects.workspace.generating"), cx));
         column()
             .gap(px(14.))
             .child(
@@ -289,13 +295,13 @@ impl Render for Draft {
             .child(row().items_stretch().gap(px(10.)).children(formats))
             .child(field(
                 cx.text("projects.workspace.reportAudienceLabel"),
-                written(&self.audience, "report-audience", self.busy, cx),
+                written(&self.audience, "report-audience", self.busy),
                 cx,
             ))
             .child(assist)
             .children(prompt)
             .children(keeps)
             .child(quiet(cx.text("projects.head.private"), cx))
-            .children(making)
+            .children(self.draw_making(cx))
     }
 }
