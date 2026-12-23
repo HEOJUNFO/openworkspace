@@ -464,6 +464,10 @@ pub fn toast_with(
         .autohide(true);
     window.push_notification(note, cx);
 }
+/// Says why something is not done as it was asked.
+pub fn toast_note(text: impl Into<SharedString>, window: &mut Window, cx: &mut App) {
+    window.push_notification(Notification::warning(text.into()), cx);
+}
 /// Says that something did not work, and why. The same problem again takes the place of the one that is there.
 pub fn toast_problem(error: &CallError, window: &mut Window, cx: &mut App) {
     struct Problem;
