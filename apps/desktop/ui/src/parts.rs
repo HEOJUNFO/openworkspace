@@ -378,11 +378,11 @@ pub fn waiting_rows(rows: usize) -> Div {
 
 /// An entry of a menu, with an icon and a name the tour finds.
 pub fn menu_item(
-    name: &'static str,
+    name: impl Into<SharedString>,
     icon: &'static str,
     label: impl Into<SharedString>,
 ) -> PopupMenuItem {
-    let label = label.into();
+    let (name, label) = (name.into(), label.into());
     let read = label.clone();
     PopupMenuItem::element(move |_, _| {
         row()
@@ -390,7 +390,7 @@ pub fn menu_item(
             .gap(px(10.))
             .child(symbol(icon).size(px(18.)))
             .child(label.clone())
-            .named(name)
+            .named(name.clone())
     })
     .accessibility_label(read)
 }

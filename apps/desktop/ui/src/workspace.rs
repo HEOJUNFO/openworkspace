@@ -369,6 +369,13 @@ pub trait Calls<V: 'static> {
         work: impl FnOnce(Api) -> T + Send + 'static,
         then: impl FnOnce(&mut V, T, &mut Context<V>) + 'static,
     );
+    /// The same, with the window for what the answer opens or says.
+    fn work_in<T: Send + 'static>(
+        &mut self,
+        window: &Window,
+        work: impl FnOnce(Api) -> T + Send + 'static,
+        then: impl FnOnce(&mut V, T, &mut Window, &mut Context<V>) + 'static,
+    );
 }
 
 impl<V: 'static> Calls<V> for Context<'_, V> {
@@ -392,18 +399,14 @@ impl<V: 'static> Calls<V> for Context<'_, V> {
         input: C::Input,
         then: impl FnOnce(&mut V, Answer<C::Output>, &mut Window, &mut Context<V>) + 'static,
     ) {
-        let api = Workspace::of(self).api.clone();
-        let answer = work::aside(move || api.call::<C>(&input));
-        self.spawn_in(window, async move |view, cx| {
-            if let Ok(answer) = answer.await {
-                let _ = view.update_in(cx, |view, window, cx| {
-                    heed(&answer, cx);
-                    then(view, answer, window, cx);
-                    cx.notify();
-                });
-            }
-        })
-        .detach();
+        self.work_in(
+            window,
+            move |api| api.call::<C>(&input),
+            move |view, answer, window, cx| {
+                heed(&answer, cx);
+                then(view, answer, window, cx);
+            },
+        );
     }
 
     fn read<C: Capability>(
@@ -493,6 +496,25 @@ impl<V: 'static> Calls<V> for Context<'_, V> {
             if let Ok(answer) = answer.await {
                 let _ = view.update(cx, |view, cx| {
                     then(view, answer, cx);
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn work_in<T: Send + 'static>(
+        &mut self,
+        window: &Window,
+        work: impl FnOnce(Api) -> T + Send + 'static,
+        then: impl FnOnce(&mut V, T, &mut Window, &mut Context<V>) + 'static,
+    ) {
+        let api = Workspace::of(self).api.clone();
+        let answer = work::aside(move || work(api));
+        self.spawn_in(window, async move |view, cx| {
+            if let Ok(answer) = answer.await {
+                let _ = view.update_in(cx, |view, window, cx| {
+                    then(view, answer, window, cx);
                     cx.notify();
                 });
             }
