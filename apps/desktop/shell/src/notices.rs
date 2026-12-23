@@ -2,7 +2,7 @@
 //! front. The server decides who is told what, by the person's preferences; here is only how it is shown.
 
 use gpui::{
-    Context, FontWeight, IntoElement, Render, Role, Subscription, SystemNotification,
+    Anchor, Context, FontWeight, IntoElement, Render, Role, Subscription, SystemNotification,
     SystemNotificationResponse, Window, div, prelude::*, px,
 };
 use gpui_component::{
@@ -280,7 +280,9 @@ fn show(notice: &Notification, window: &mut Window, cx: &mut gpui::App) {
     let link = notice.link.clone().unwrap_or_default();
     if window.is_window_active() {
         let title = notice.title.clone();
+        // Under the bell: at the foot it would cover the button that sends what is being written.
         let toast = Toast::new()
+            .placement(Anchor::TopRight)
             .title(title)
             .on_click(move |_, window, cx| open_link(&link, window, cx));
         let toast = match &notice.body {
