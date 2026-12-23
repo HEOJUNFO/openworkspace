@@ -245,6 +245,7 @@ test("select dates on the timeline, create a planned task and schedule one Calen
   const rect = (await baseline.boundingBox())!;
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
   await page.mouse.down();
+  await expect(baseline).toHaveAttribute("data-drag", "true");
   await page.mouse.move(rect.x + rect.width / 2 - a.width, rect.y + rect.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => (await read()).plan.baselines[0].start).toBe(addDays(from, -1));

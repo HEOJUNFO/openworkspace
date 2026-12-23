@@ -73,6 +73,8 @@
 .pm-details a { font-size: 14px; white-space: normal; padding: 10px 14px; margin: 6px; }
 .pt-table {
   --pt-name: clamp(215px, 22cqw, 304px);
+  /* Keep the last baseline clear of the workspace scrollbar's drag area. */
+  padding-block-end: 12px;
   overflow: auto; max-height: clamp(300px, calc(100dvh - 440px), 720px);
   background: var(--pt-base); border: 1px solid var(--pt-rule); border-radius: 16px; position: relative;
   isolation: isolate; font-variant-numeric: tabular-nums; overscroll-behavior: contain;
