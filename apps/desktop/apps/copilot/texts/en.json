@@ -1,0 +1,19 @@
+{
+  "copilot.ask.change": "Change…",
+  "copilot.askAgain": "Ask again",
+  "copilot.changeHint": "Say what should be different. The request is declined with it",
+  "copilot.copyQuestion": "Copy question",
+  "copilot.delete": "Delete",
+  "copilot.deleteConversation.lead": "The questions and answers of this conversation are deleted. Files it made stay.",
+  "copilot.downloaded": "Downloaded",
+  "copilot.editQuestion": "Change and ask again",
+  "copilot.flowDraft.open": "Open the flow it drafted",
+  "copilot.history": "Conversations",
+  "copilot.name": "Copilot",
+  "copilot.output.saved": "File in Drive",
+  "copilot.pageInBrowser": "Show it in the browser",
+  "copilot.readInBrowser": "Read aloud in the browser",
+  "copilot.source.sites": "Sites",
+  "copilot.voiceInBrowser": "Speak in the browser",
+  "copilot.voiceOpened": "Voice opens in your browser."
+}

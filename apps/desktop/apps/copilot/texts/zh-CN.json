@@ -1,0 +1,19 @@
+{
+  "copilot.ask.change": "修改…",
+  "copilot.askAgain": "重新提问",
+  "copilot.changeHint": "说明需要改动的地方，发送后会同时拒绝当前请求",
+  "copilot.copyQuestion": "复制问题",
+  "copilot.delete": "删除",
+  "copilot.deleteConversation.lead": "此对话中的问题和回答将被删除，生成的文件会保留。",
+  "copilot.downloaded": "已下载",
+  "copilot.editQuestion": "修改后重新提问",
+  "copilot.flowDraft.open": "打开起草的流程",
+  "copilot.history": "对话",
+  "copilot.name": "智能助手",
+  "copilot.output.saved": "云端硬盘中的文件",
+  "copilot.pageInBrowser": "在浏览器中查看",
+  "copilot.readInBrowser": "在浏览器中朗读",
+  "copilot.source.sites": "网站",
+  "copilot.voiceInBrowser": "在浏览器中使用语音",
+  "copilot.voiceOpened": "语音功能将在浏览器中打开。"
+}
