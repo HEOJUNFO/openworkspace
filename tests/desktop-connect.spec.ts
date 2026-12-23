@@ -116,16 +116,16 @@ test("The account menu opens the place on the screen in the desktop, and says wh
   }
 });
 
-test("The page reads in both languages, in light and dark, on a desktop and a phone", async ({}, testInfo) => {
+test("The page reads in both languages, in both packs, in light and dark, on a desktop and a phone", async ({}, testInfo) => {
   const [, grace] = accounts;
   const words = { "en-US": ["Connect this computer?", "Connect", "Cancel"], "zh-CN": ["\u8fde\u63a5\u8fd9\u53f0\u7535\u8111\uff1f", "\u8fde\u63a5", "\u53d6\u6d88"] } as const;
   try {
     for (const [language, [title, connect, cancel]] of Object.entries(words)) {
       await setAccountLanguage(grace, language);
-      for (const colorScheme of ["light", "dark"] as const) for (const width of [1440, 390]) {
+      for (const pack of ["google", "slack"]) for (const colorScheme of ["light", "dark"] as const) for (const width of [1440, 390]) {
         await grace.emulateMedia({ colorScheme });
         await grace.setViewportSize({ width, height: 844 });
-        await visit(grace, ask().route);
+        await visit(grace, `?pack=${pack}${ask().route}`);
         await expect(grace.getByRole("heading", { name: title })).toBeVisible();
         const accept = grace.getByRole("button", { name: connect, exact: true });
         await accept.hover();
@@ -134,7 +134,7 @@ test("The page reads in both languages, in light and dark, on a desktop and a ph
           await expectContrast(part);
         }
         expect(await grace.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        await grace.screenshot({ path: testInfo.outputPath(`${language}-${colorScheme}-${width}.png`) });
+        await grace.screenshot({ path: testInfo.outputPath(`${pack}-${language}-${colorScheme}-${width}.png`) });
       }
     }
   } finally {
