@@ -460,6 +460,7 @@ pub fn confirm(
         action: action.into(),
         width: 440.,
         danger,
+        careful: false,
     };
     ask.open(
         move |_, _| div().child(lead.clone()).into_any_element(),
@@ -482,6 +483,8 @@ pub struct Ask {
     pub width: f32,
     /// What it does destroys something.
     pub danger: bool,
+    /// What it does reaches others, such as a decision: it waits for a click, as what destroys does.
+    pub careful: bool,
 }
 impl Ask {
     pub fn new(title: impl Into<SharedString>, action: impl Into<SharedString>) -> Self {
@@ -490,10 +493,16 @@ impl Ask {
             action: action.into(),
             width: 480.,
             danger: false,
+            careful: false,
         }
     }
     pub fn width(mut self, width: f32) -> Self {
         self.width = width;
+        self
+    }
+    /// For what reaches others: Enter does not do it, and Cancel has the focus.
+    pub fn careful(mut self) -> Self {
+        self.careful = true;
         self
     }
 
@@ -515,7 +524,7 @@ impl Ask {
             } else {
                 agree.primary()
             };
-            let danger = self.danger;
+            let waits = self.danger || self.careful;
             dialog
                 .w(px(self.width))
                 .title(self.title.clone())
@@ -528,7 +537,7 @@ impl Ask {
                         .child(
                             // The first in the order of Tab has the focus: the action, unless it destroys.
                             Button::new("cancel")
-                                .tab_index(if danger { 0 } else { 1 })
+                                .tab_index(if waits { 0 } else { 1 })
                                 .outline()
                                 .label(cancel.clone())
                                 .on_click(|_, window, cx| window.close_dialog(cx))
@@ -540,7 +549,7 @@ impl Ask {
                             }
                         })),
                 )
-                .on_ok(move |_, window, cx| !danger && entered(window, cx))
+                .on_ok(move |_, window, cx| !waits && entered(window, cx))
         });
     }
 }

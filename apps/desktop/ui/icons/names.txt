@@ -131,3 +131,10 @@ hard_drive
 article
 # To tell of a problem: report.rs.
 flag
+table
+slideshow
+draw
+ballot
+movie
+music_note
+picture_as_pdf
