@@ -149,6 +149,17 @@ impl Tour {
         tour
     }
 
+    /// Goes on in another window of the client, counted from 0 in the order they were opened. What is clicked, typed
+    /// and pictured is there from now on.
+    pub fn turn_to(&mut self, window: usize) {
+        let window = self.until("the window", |cx| cx.windows().get(window).copied());
+        if window != self.window {
+            self.window = window;
+            self.cx.simulate_window_scale_factor_change(window, 2.);
+        }
+        self.settle();
+    }
+
     pub fn update<R>(&mut self, act: impl FnOnce(&mut Window, &mut App) -> R) -> R {
         let answer = self
             .cx

@@ -25,7 +25,7 @@ use ows_ui::{
     people::person,
     texts::Language,
     when::Clock,
-    workspace::{Here, Me, Opened, open_in_browser, speak},
+    workspace::{Here, Me, Opened, open_in_browser, overs, speak},
 };
 use std::{collections::HashMap, rc::Rc};
 
@@ -146,6 +146,8 @@ pub struct Shell {
     settings: Entity<Settings>,
     updates: Entity<Updates>,
     notices_open: bool,
+    /// What stands under every app, such as a call that goes on.
+    over: Vec<AnyView>,
     _subscriptions: Vec<Subscription>,
 }
 impl EventEmitter<Ended> for Shell {}
@@ -225,8 +227,10 @@ impl Shell {
             settings,
             updates,
             notices_open: false,
+            over: vec![],
             _subscriptions,
         };
+        this.over = overs().into_iter().map(|make| make(window, cx)).collect();
         let starts = |entry: &Entry| begin.offers.get(entry.id).is_some_and(|offer| offer.first);
         let first = this.entries.iter().position(starts);
         match first.or_else(|| this.entries.iter().position(|entry| entry.pinned)) {
@@ -268,6 +272,12 @@ impl Shell {
     }
 
     fn show(&mut self, at: At, route: Option<Route>, window: &mut Window, cx: &mut Context<Self>) {
+        if let At::App(before) = self.at
+            && self.at != at
+            && let Some(page) = self.pages.get(&before)
+        {
+            page.shown(false, window, cx);
+        }
         self.at = at;
         self.notices_open = false;
         if let At::App(entry) = self.at {
@@ -278,6 +288,7 @@ impl Shell {
                 let route = route.unwrap_or_else(|| Route::of([self.entries[entry].routes[0]]));
                 page.go(&route, window, cx);
             }
+            page.shown(true, window, cx);
         }
         cx.notify();
     }
@@ -670,6 +681,7 @@ impl Render for Shell {
                         None => div().flex_1().min_w_0().h_full().child(self.all(cx)),
                     }),
             )
+            .children(self.over.clone())
     }
 }
 

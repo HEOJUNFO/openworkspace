@@ -24,6 +24,7 @@ use std::{
     cell::Cell,
     collections::{HashMap, HashSet},
     rc::Rc,
+    sync::Mutex,
     time::Duration,
 };
 
@@ -274,12 +275,15 @@ pub trait Page: gpui::Render + 'static {
     fn waiting(&self, _cx: &App) -> usize {
         0
     }
+    /// The person came to the app, or went elsewhere in the workspace. The page is kept either way.
+    fn shown(&mut self, _shown: bool, _window: &mut Window, _cx: &mut Context<Self>) {}
 }
 
 pub trait Opened {
     fn view(&self) -> AnyView;
     fn go(&self, route: &Route, window: &mut Window, cx: &mut App);
     fn waiting(&self, cx: &App) -> usize;
+    fn shown(&self, shown: bool, window: &mut Window, cx: &mut App);
 }
 impl<P: Page> Opened for Entity<P> {
     fn view(&self) -> AnyView {
@@ -291,6 +295,27 @@ impl<P: Page> Opened for Entity<P> {
     fn waiting(&self, cx: &App) -> usize {
         self.read(cx).waiting(cx)
     }
+    fn shown(&self, shown: bool, window: &mut Window, cx: &mut App) {
+        self.update(cx, |page, cx| page.shown(shown, window, cx));
+    }
+}
+
+/// Makes a view that is there whichever app is open.
+pub type Over = fn(&mut Window, &mut App) -> AnyView;
+static OVER: Mutex<Vec<Over>> = Mutex::new(vec![]);
+
+/// Puts a view at the foot of the window, under whichever app is open: for what goes on while the person is
+/// elsewhere, such as a call. The shell makes it once for each workspace that is opened. It takes the height it needs,
+/// or none, and what it places absolutely stands over the content.
+pub fn over(view: Over) {
+    let mut all = OVER.lock().unwrap();
+    if !all.iter().any(|known| std::ptr::fn_addr_eq(*known, view)) {
+        all.push(view);
+    }
+}
+/// The views of `over`, for the shell.
+pub fn overs() -> Vec<Over> {
+    OVER.lock().unwrap().clone()
 }
 
 /// `Entry::page` for a page that is made with `new(window, cx)`.
