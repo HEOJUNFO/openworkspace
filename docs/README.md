@@ -200,6 +200,7 @@ A record number identifies a decision. Its context describes the system at that 
 | [0137](decisions/0137-native-phone-service.md) | Optional native Rust phone service for Meet calls, company extensions and SIP lines |
 | [0138](decisions/0138-native-desktop-client.md) | The desktop client in this repository, in Rust with GPUI: signed in with the person's own session through a one-time code, one arrangement, the calls' engine, updates |
 | [0139](decisions/0139-command-line-in-rust.md) | The `ows` that the desktop client brings, in Rust beside `apps/cli`: no Node.js in the package, one set of tests for both |
+| [0140](decisions/0140-web-views-in-the-desktop-client.md) | The desktop client's web views: the system's own, beneath the client on macOS and beside it on Windows and Linux, locked to the workspace |
 
 ## Rules
 

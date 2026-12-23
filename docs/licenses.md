@@ -138,9 +138,13 @@ The [desktop client](../apps/desktop/README.md) (DT1, [decision 0138](decisions/
 | `jiff` 1 | Times in the person's time zone, as `gpui-component` has them | MIT or Unlicense, used under MIT |
 | `image` 0.25, `anyhow` 1, `futures-channel`, `futures-util` 0.3 | The tour's pictures; errors of the icon source; answers on their way to the window | MIT or Apache-2.0 |
 | `keyring` 4.2 | The system's keychain | MIT or Apache-2.0 |
+| `objc2-web-kit` 0.3 | The system's web view on macOS ([decision 0140](decisions/0140-web-views-in-the-desktop-client.md)) | Zlib, Apache-2.0 or MIT |
+| `gpui-webview` 1.1.0, `wry` 0.57, `webkit2gtk` 2.0 | The system's web view on Windows and Linux | Apache-2.0; Apache-2.0 or MIT; MIT |
 | `sha2`, `base64`, `getrandom`, `url`, `serde`, `serde_json`, `sys-locale`, `futures-channel`, `futures-util` | The hand-over's secret, addresses, JSON, the system's language | MIT or Apache-2.0 |
 
 The client's `ring`, `semver` and `windows-registry`, which others bring too, check updates and register the client on Windows (Apache-2.0 and ISC; MIT or Apache-2.0). `winresource` 0.1 (MIT) puts the icon into the program for Windows when it is built. Each package holds the texts of the licenses its programs are made of, in `THIRD-PARTY-LICENSES.txt`. NSIS (zlib) makes the Windows installer in the workflow, and its small runtime is in the installer.
+
+WebView2 on Windows and WebKitGTK (LGPL) on Linux are parts of the system. The client calls them and no package holds them.
 
 Three crates they bring are MPL-2.0 and are used unmodified as published: `cbindgen` (build tool on macOS), `dwrote` (fonts on Windows) and `option-ext` (directories).
 

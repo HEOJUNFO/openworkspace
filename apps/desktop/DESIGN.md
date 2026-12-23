@@ -11,6 +11,7 @@ The choices and their reasons are in [decision 0138](../../docs/decisions/0138-n
 | `ows-ui` | What every app is drawn with and works through: colors, texts, times, faces, fields for people, parts, routes, the workspace, and the tour that tests drive | `ows-api`, `ows-client` |
 | `ows-computer` | What the client does to the computer it is installed on: one client at a time, starting with the computer, the command line, reports of an unexpected end, and updates. No interface | `ows-client` |
 | `ows-command` in `command/` | The command line `ows`, a program of its own beside the client | `ows-client` |
+| `ows-web` in `web/` | What is made of web content: a place of the workspace's page, and given text with a layout of its own | `ows-client`, `ows-ui`; the shell only in its tests |
 | `ows-shell` | The window around the apps: the bar, the rail, search, notices, settings, and the way from place to place | `ows-api`, `ows-client`, `ows-ui`, `ows-computer` |
 | `ows-<app>` in `apps/` | One app each | `ows-ui`, `ows-api`, `ows-client`; the shell only in its tests |
 | `ows-desktop` | The program: the first run, the window, the system's integration, the list of apps | all of them |
@@ -78,6 +79,15 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 - **Search** (Command or Control with K) finds apps and commands on the computer at once, and people, chat, files and mail in the workspace as the person may read them.
 - **Notices** are the workspace's own list: who is told what, and when it is quiet, is the server's decision. In front, a new one shows in the window; behind, as the system's own notification. Which apps notify is the same setting as on the page.
 - **Settings** hold the palette, light or dark or the system's, the language, notifications, and the account with signing out.
+
+## Pages in the client
+
+`ows-web` shows what is made of web content ([decision 0140](../../docs/decisions/0140-web-views-in-the-desktop-client.md)): `WebPage`, a place of the workspace's own page for the editors, Sites, Forms and the company home, and `WebText`, given text such as a complex mail. macOS is in `mac/`, Windows and Linux in `other.rs`.
+
+- **Files** open in tabs. Four stay awake; one that was not looked at longest saves and is put to sleep, and comes back where it was.
+- **Beneath the client on macOS.** Elsewhere the view covers the client and is hidden while a menu, a dialog or the search lies over it.
+- **Before the client goes**, `offer::leave` in `ows-ui` asks everything that was registered with `before_leaving`. Closing the window, quitting, taking an update and signing out go through it.
+- **Offers.** An app that is there for some people alone, as the company home, names the capability that answers it (`offer::asks`). The shell asks before it lists the app, and starts on it where the answer says so.
 
 ## On the computer
 
