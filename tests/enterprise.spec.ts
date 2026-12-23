@@ -50,10 +50,14 @@ test("the audit shows who downloaded a file, filtered by kind and file, and expo
   const [json] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export JSON", exact: true }).click()]);
   expect(json.suggestedFilename()).toMatch(/\.json$/);
   await record.first().getByRole("button", { name: "Inspect" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Filter by actor" }).click();
-  await expect(page.getByLabel("Person", { exact: true })).toHaveValue(/.+/);
+  const details = page.getByRole("dialog");
+  const actor = await details.locator("dd code").first().innerText();
+  await details.getByRole("button", { name: "Filter by actor" }).click();
+  await expect(page.locator(".ad-person-selected")).toHaveText(/.+/);
+  await page.getByRole("button", { name: "Enter an ID", exact: true }).click();
+  await expect(page.getByLabel("Person", { exact: true })).toHaveValue(actor);
   await page.getByRole("button", { name: "Clear advanced filters" }).click();
-  await expect(page.getByLabel("Person", { exact: true })).toHaveValue("");
+  await expect(page.getByRole("combobox", { name: "Person", exact: true })).toHaveValue("");
   await expect(page.getByLabel("File", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Kind", { exact: true })).toHaveValue("");
 });

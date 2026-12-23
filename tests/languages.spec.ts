@@ -26,8 +26,10 @@ test("administrator roles and the privilege picker translate registered names an
   await page.goto("/#/admin/p/console.roles");
   await expect(page.getByText("超级管理员", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "创建自定义角色" }).click();
-  await expect(page.getByText("语言包", { exact: true }).last()).toBeVisible();
-  await expect(page.getByText("验证、发布和回滚语言包，管理组织翻译术语表。")).toBeVisible();
+  const localization = page.getByRole("dialog").getByRole("group", { name: "本地化", exact: true });
+  await localization.getByRole("button", { expanded: false }).click();
+  await expect(localization.getByText("语言包", { exact: true })).toBeVisible();
+  await expect(localization.getByText("验证、发布和回滚语言包，管理组织翻译术语表。")).toBeVisible();
   expect(await missing(page)).toEqual([]);
 });
 
@@ -94,8 +96,9 @@ test("shows Drive, the app homes and every editor in Chinese with no text missin
     await expect(page.locator(".ad-main :is([role=status], .ow-loading-bar)")).toHaveCount(0);
     if (address === "/#/admin/p/console.apps") {
       const running = page.locator(".ad-table tbody tr").filter({ has: page.locator(".ad-status.running") });
-      const names = await running.locator("td:first-child").allTextContents();
+      const names = (await running.locator("td:first-child").allInnerTexts()).map(text => text.split("\n")[0]);
       expect(names).toContain("云端硬盘");
+      await expect(running.getByRole("cell", { name: "云端硬盘", exact: true }).locator("code")).toHaveText("files");
       expect(names).toEqual([...names].sort((left, right) => left.localeCompare(right, "zh-CN")));
     }
     for (const entry of await missing(page)) found.set(entry.id, entry);
