@@ -68,8 +68,14 @@ impl Settings {
             .py(px(10.))
             .border_b_1()
             .border_color(cx.paint().outline_variant)
-            .child(column().flex_1().child(label).child(quiet(lead, cx)))
-            .child(div().relative().child(switch).named(name))
+            .child(
+                column()
+                    .flex_1()
+                    .min_w_0()
+                    .child(label)
+                    .child(quiet(lead, cx)),
+            )
+            .child(div().relative().flex_none().child(switch).named(name))
             .into_any_element()
     }
     fn prefer(&self, change: chat::PreferenceUpdateInput, window: &Window, cx: &mut Context<Self>) {

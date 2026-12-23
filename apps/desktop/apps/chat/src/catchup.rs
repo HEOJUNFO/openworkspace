@@ -113,6 +113,7 @@ impl CatchUp {
             "chat.catchUp.offer"
         });
         let button = Button::new("catch-up")
+            .outline()
             .small()
             .icon(symbol("wand_stars"))
             .label(label)
@@ -178,7 +179,11 @@ impl CatchUp {
                     .text_color(paint.on_surface_variant)
                     .size(px(14.)),
             )
-            .child(quiet(cx.text("chat.catchUp.private"), cx).flex_1())
+            .child(
+                quiet(cx.text("chat.catchUp.private"), cx)
+                    .flex_1()
+                    .min_w_0(),
+            )
             .child(close);
         card(cx)
             .relative()

@@ -384,8 +384,14 @@ impl SpaceAgent {
         row()
             .items_start()
             .gap(px(12.))
-            .child(column().flex_1().child(title).child(quiet(means, cx)))
-            .children(may.then(|| div().relative().child(switch).named("managed")))
+            .child(
+                column()
+                    .flex_1()
+                    .min_w_0()
+                    .child(title)
+                    .child(quiet(means, cx)),
+            )
+            .children(may.then(|| div().relative().flex_none().child(switch).named("managed")))
             .into_any_element()
     }
     fn duties(&self, draft: &Draft, may: bool, cx: &mut Context<Self>) -> AnyElement {
@@ -437,7 +443,7 @@ impl SpaceAgent {
             .cursor_pointer()
             .hover(|head| head.bg(paint.surface_hover))
             .child(symbol(icon).size(px(18.)))
-            .child(div().flex_1().child(cx.text(title)))
+            .child(div().flex_1().min_w_0().child(cx.text(title)))
             .child(symbol(arrow).size(px(18.)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if !this.open.remove(name) {

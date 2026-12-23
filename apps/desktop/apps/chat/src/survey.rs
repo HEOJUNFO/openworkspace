@@ -222,7 +222,13 @@ impl Draft {
             .child(
                 row()
                     .gap(px(8.))
-                    .child(div().flex_1().font_weight(FontWeight::MEDIUM).child(title))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(title),
+                    )
                     .child(kind)
                     .children(remove),
             )
