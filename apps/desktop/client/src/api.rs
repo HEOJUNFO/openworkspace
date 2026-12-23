@@ -273,6 +273,16 @@ impl Api {
         request: ureq::http::request::Builder,
         body: SendBody<'static>,
     ) -> Answer<Response<Body>> {
+        self.send_for(request, body, None)
+    }
+
+    /// The same with the longest its answer may take to arrive.
+    pub(crate) fn send_for(
+        &self,
+        request: ureq::http::request::Builder,
+        body: SendBody<'static>,
+        longest: Option<Duration>,
+    ) -> Answer<Response<Body>> {
         let request = request
             .body(body)
             .map_err(|error| CallError::Unreadable(error.to_string()))?;
@@ -283,6 +293,7 @@ impl Api {
             .configure_request(request)
             .timeout_global(None)
             .timeout_recv_response(Some(Duration::from_secs(60)))
+            .timeout_recv_body(longest)
             .build();
         let mut response = self.0.agent.run(request).map_err(|_| CallError::Offline)?;
         let status = response.status();

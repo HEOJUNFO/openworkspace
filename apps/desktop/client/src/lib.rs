@@ -4,6 +4,7 @@
 
 pub mod address;
 pub mod api;
+pub mod follow;
 pub mod handover;
 pub mod http;
 pub mod link;
