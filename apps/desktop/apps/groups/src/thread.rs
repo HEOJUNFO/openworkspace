@@ -6,7 +6,7 @@ use crate::{
 };
 use gpui::Subscription;
 use gpui_component::{
-    input::{InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, Textarea, TextareaState},
     menu::DropdownMenu,
     scroll::ScrollableElement,
 };
