@@ -751,9 +751,11 @@ impl<R: Send + Clone + 'static> Records<R> {
             .collect();
         let menu = (!acts.is_empty()).then(|| {
             let record = record.clone();
+            // As wide as the room that the titles keep for it, and a row without one.
             div()
                 .relative()
                 .flex_none()
+                .w(px(28.))
                 .named(format!("menu {}", label.clone().unwrap_or_default()))
                 .child(
                     icon_button(("menu", at), "more_vert", cx.text("ui.more"))

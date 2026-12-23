@@ -56,6 +56,10 @@ pub trait Sheet: Sized + 'static {
     fn tabs(&self, _read: &Self::Read) -> Vec<(&'static str, &'static str)> {
         vec![]
     }
+    /// The tab that an address is in. A page whose addresses begin with something else than the tab says which.
+    fn tab_of<'a>(&self, at: &'a Route) -> &'a str {
+        at.part(0).unwrap_or_default()
+    }
     /// What can be done with all of it, at the right of the head.
     fn actions(_board: &Board<Self>, _read: &Self::Read, _cx: &mut Context<Board<Self>>) -> Parts {
         vec![]
@@ -135,7 +139,7 @@ impl<S: Sheet> Board<S> {
     pub fn tab(&self) -> &str {
         let tabs = self.read.ready().map(|read| self.sheet.tabs(read));
         let tabs = tabs.unwrap_or_default();
-        let asked = self.at.part(0).unwrap_or_default();
+        let asked = self.sheet.tab_of(&self.at);
         tabs.iter()
             .find(|(tab, _)| *tab == asked)
             .or(tabs.first())

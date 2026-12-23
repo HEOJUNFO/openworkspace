@@ -394,7 +394,12 @@ pub fn waiting_rows(rows: usize) -> Div {
         .children((0..rows).map(|at| {
             row()
                 .gap(px(10.))
-                .child(Skeleton::new().size(px(32.)).rounded_full().flex_none())
+                .child(
+                    div()
+                        .flex_none()
+                        .child(Skeleton::new().size(px(32.)).rounded_full())
+                        .named("waiting"),
+                )
                 .child(
                     Skeleton::new()
                         .h(px(14.))
