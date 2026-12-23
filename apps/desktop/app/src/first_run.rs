@@ -1,22 +1,24 @@
 //! The first window: which workspace, who the person is there, and what is connected. What it does is in
 //! `apps/desktop/DESIGN.md`, "Finding a workspace" and "Handing the session over".
 
-use crate::{
-    look::{Look, hsla},
-    texts::Language,
-};
 use futures_channel::oneshot;
 use gpui::{
-    AnyElement, App, Context, Div, Entity, FontWeight, Render, Role, SharedString, Stateful,
-    Subscription, Window, div, prelude::*, px,
+    AnyElement, App, Context, Div, Entity, EventEmitter, FontWeight, Render, Role, SharedString,
+    Stateful, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     button::{Button, ButtonVariants},
     input::{Input, InputEvent, InputState},
 };
+use ows_client::CallError;
 use ows_client::{
     Address, AddressError, Client, Failure, Handover, Link, Refusal, Session, Vault,
     handover::{Answer, PATIENCE, Stop},
+};
+use ows_ui::{
+    Named,
+    look::{Look, hsla},
+    texts::Language,
 };
 use std::{sync::Arc, thread};
 
@@ -47,12 +49,16 @@ enum Step {
     Connected(Box<Connected>),
 }
 
-struct Connected {
-    address: Address,
+/// Someone is connected. It is also the event that opens the workspace.
+#[derive(Clone)]
+pub struct Connected {
+    pub address: Address,
     /// None where the workspace has no accounts.
-    session: Option<Session>,
-    notice: Option<&'static str>,
+    pub session: Option<Session>,
+    /// What the person has to know about it.
+    pub notice: Option<&'static str>,
 }
+impl EventEmitter<Connected> for FirstRun {}
 
 /// An error: a text, and the address it names where it names one.
 struct Problem {
@@ -66,6 +72,8 @@ pub struct FirstRun {
     services: Services,
     input: Entity<InputState>,
     step: Step,
+    /// The workspace that stays open while a link asks to connect to another.
+    before: Option<Box<Connected>>,
     problem: Option<Problem>,
     /// Raised by whatever the person does. An answer to an earlier turn is dropped.
     turn: usize,
@@ -102,7 +110,7 @@ fn problem_of(failure: Failure, address: &Address) -> Problem {
 
 /// A button the tests find by its id.
 fn button(id: &'static str) -> Button {
-    Button::new(id).debug_selector(|| id.to_owned())
+    Button::new(id).debug_selector(|| id.to_owned()).named(id)
 }
 
 impl FirstRun {
@@ -124,6 +132,7 @@ impl FirstRun {
             services,
             input,
             step: Step::Address,
+            before: None,
             problem: None,
             turn: 0,
             stop: None,
@@ -330,14 +339,71 @@ impl FirstRun {
         notice: Option<&'static str>,
         cx: &mut Context<Self>,
     ) {
-        self.go(
-            Step::Connected(Box::new(Connected {
-                address,
-                session,
-                notice,
-            })),
+        let connected = Connected {
+            address,
+            session,
+            notice,
+        };
+        self.before = None;
+        cx.emit(connected.clone());
+        self.go(Step::Connected(Box::new(connected)), cx);
+    }
+
+    /// The page the person is asked on, while they are.
+    #[cfg(test)]
+    pub fn page(&self) -> Option<String> {
+        match &self.step {
+            Step::Browser { page, .. } => Some(page.clone()),
+            _ => None,
+        }
+    }
+
+    /// Whether the window is the first run's: always, but for someone who is connected.
+    pub fn asks(&self) -> bool {
+        !matches!(self.step, Step::Connected(_))
+    }
+
+    /// The workspace could not be opened, and nothing of it was kept from the last time.
+    pub fn not_opened(&mut self, error: &CallError, cx: &mut Context<Self>) {
+        match (&mut self.step, error) {
+            (Step::Connected(_), CallError::SignedOut) => self.expired(cx),
+            (Step::Connected(connected), _) => {
+                connected.notice = Some("connected.offline");
+                cx.notify();
+            }
+            _ => {}
+        }
+    }
+
+    /// The session ended while the workspace was open.
+    pub fn expired(&mut self, cx: &mut Context<Self>) {
+        let Step::Connected(connected) = &self.step else {
+            return;
+        };
+        let address = connected.address.name();
+        self.go(Step::Waiting { text: "working" }, cx);
+        self.aside(
+            |services| {
+                let _ = services.vault.forget();
+            },
+            |this, (), cx| {
+                let problem = Problem {
+                    text: "error.expired",
+                    address,
+                    plain: None,
+                };
+                this.fail(problem, cx)
+            },
             cx,
         );
+    }
+
+    /// Back to the workspace that is open, or to the address.
+    fn cancel(&mut self, cx: &mut Context<Self>) {
+        match self.before.take() {
+            Some(before) => self.go(Step::Connected(before), cx),
+            None => self.go(Step::Address, cx),
+        }
     }
 
     /// A link of the page. It is shown and asked about, unless the client is at that address already: then its code
@@ -350,7 +416,19 @@ impl FirstRun {
                     cx.open_url(&connected.address.at(&format!("/{place}")));
                 }
             }
+            Step::Connected(connected) => {
+                self.before = Some(connected.clone());
+                self.go(Step::Link(link), cx)
+            }
             _ => self.go(Step::Link(link), cx),
+        }
+    }
+
+    fn again(&mut self, cx: &mut Context<Self>) {
+        if let Step::Connected(connected) = &mut self.step {
+            connected.notice = None;
+            cx.emit(Connected::clone(connected));
+            cx.notify();
         }
     }
 
@@ -360,7 +438,7 @@ impl FirstRun {
         self.exchange(address, code, None, cx);
     }
 
-    fn sign_out(&mut self, cx: &mut Context<Self>) {
+    pub fn sign_out(&mut self, cx: &mut Context<Self>) {
         let Step::Connected(connected) = &self.step else {
             return;
         };
@@ -378,13 +456,12 @@ impl FirstRun {
     }
 
     fn text(&self, id: &str) -> SharedString {
-        self.services.language.text(id).into()
+        self.services.language.text(id)
     }
     fn text_at(&self, id: &str, address: &str) -> SharedString {
         self.services
             .language
-            .text_with(id, "address", address)
-            .into()
+            .text_with(id, &[("address", address.into())])
     }
 
     fn head(&self, title: &str, lead: Option<SharedString>, cx: &App) -> Div {
@@ -448,7 +525,7 @@ impl FirstRun {
                 button("cancel")
                     .ghost()
                     .label(self.text("cancel"))
-                    .on_click(cx.listener(|this, _, _, cx| this.go(Step::Address, cx))),
+                    .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
             )
         })
     }
@@ -483,6 +560,8 @@ impl FirstRun {
                                 .font_weight(FontWeight::MEDIUM)
                                 .child(self.text("address.label")),
                         )
+                        .relative()
+                        .named("address")
                         .child(
                             Input::new(&self.input)
                                 .aria_label(self.text("address.label"))
@@ -491,7 +570,7 @@ impl FirstRun {
                 )
                 .children(self.problem(cx))
                 .child(
-                    self.actions(false, cx).child(
+                    self.actions(self.before.is_some(), cx).child(
                         button("continue")
                             .primary()
                             .label(self.text("address.continue"))
@@ -562,12 +641,19 @@ impl FirstRun {
                 )
                 .into_any_element(),
             Step::Connected(connected) => {
-                let page = connected.address.to_string();
                 let person = connected.session.as_ref().map(Session::person);
                 let colors = cx.global::<Look>().colors();
                 let lead = person.is_none().then(|| self.text("connected.everyone"));
                 column
-                    .child(self.head("connected.title", lead, cx))
+                    .child(self.head(
+                        if connected.notice.is_some() {
+                            "connected.title"
+                        } else {
+                            "connected.opening"
+                        },
+                        lead,
+                        cx,
+                    ))
                     .children(person.map(|person| {
                         self.field("connected.account", person.account().to_owned().into(), cx)
                     }))
@@ -602,8 +688,9 @@ impl FirstRun {
                             .child(
                                 button("open")
                                     .primary()
+                                    .loading(connected.notice.is_none())
                                     .label(self.text("connected.open"))
-                                    .on_click(move |_, _, cx| cx.open_url(&page)),
+                                    .on_click(cx.listener(|this, _, _, cx| this.again(cx))),
                             ),
                     )
                     .into_any_element()

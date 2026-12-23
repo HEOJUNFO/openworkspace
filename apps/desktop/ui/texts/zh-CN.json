@@ -1,0 +1,10 @@
+{
+  "ui.cancel": "取消",
+  "ui.error.offline": "暂时连不上工作区。",
+  "ui.error.other": "没有成功，请重试。",
+  "ui.error.signedOut": "登录已失效，请重新登录。",
+  "ui.remove": "移除",
+  "ui.retry": "重试",
+  "ui.today": "今天",
+  "ui.yesterday": "昨天"
+}

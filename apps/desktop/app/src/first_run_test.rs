@@ -48,6 +48,7 @@ fn open(
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);
+        crate::texts();
         Look::parse("google:light").unwrap().apply(cx);
     });
     let services = Services {
@@ -160,9 +161,7 @@ fn a_person_connects_in_the_browser_and_signs_out(cx: &mut TestAppContext) {
     assert!(asked.recv().unwrap().contains(CODE));
     assert!(vault.kept.lock().unwrap().is_some());
 
-    click(cx, "open");
-    assert_eq!(cx.opened_url().unwrap(), address.to_string());
-    click(cx, "sign-out");
+    view.update(cx, |view, cx| view.sign_out(cx));
     until(&view, cx, |view| matches!(view.step, Step::Address));
     assert!(asked.recv().unwrap().contains("ow_session=secret"));
     assert!(vault.kept.lock().unwrap().is_none());
@@ -356,7 +355,7 @@ fn pictures() {
         let fonts = gpui_platform::current_platform(true).text_system();
         let mut cx = gpui::HeadlessAppContext::with_platform(
             fonts,
-            Arc::new(()),
+            Arc::new(ows_ui::assets::Assets),
             gpui_platform::current_headless_renderer,
         );
         cx.allow_parking();

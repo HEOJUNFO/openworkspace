@@ -1,0 +1,295 @@
+//! The tour: the client itself, drawn by the system's own fonts and renderer without a screen, clicked and typed into
+//! as a person does, against a workspace that runs. Each stop is a picture. It is how a screen is looked at and how
+//! it is shown that what it does reaches the server.
+//!
+//! `OWS_TOUR=<address>` names the workspace, `OWS_TOUR_COOKIE=<file>` holds the session's cookie of whoever tours,
+//! and `OWS_PICTURES=<directory>` takes the pictures.
+
+use crate::{assets::Assets, look::Look, texts::Language, workspace::speak};
+use gpui::{
+    AnyWindowHandle, App, Bounds, Entity, KeyUpEvent, Keystroke, Modifiers, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, Render,
+    ScrollDelta, ScrollEvent, Window, point, px, size,
+};
+use gpui_component::Root;
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    path::PathBuf,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+/// How long a stop waits for what it needs, such as an answer of the server.
+const PATIENCE: Duration = Duration::from_secs(20);
+
+thread_local! {
+    /// Where each named element stood when the window was last drawn, and in which drawing.
+    static STANDS: RefCell<HashMap<String, (Bounds<Pixels>, usize)>> = RefCell::default();
+    static DRAWN: RefCell<usize> = const { RefCell::new(0) };
+}
+
+pub(crate) fn stands(name: String, bounds: Bounds<Pixels>, window: &Window) {
+    // Something scrolled out of its list is no longer there to be clicked.
+    let seen = bounds.intersect(&window.content_mask().bounds);
+    let drawn = DRAWN.with_borrow(|drawn| *drawn);
+    if seen.size.width > px(1.) && seen.size.height > px(1.) {
+        STANDS.with_borrow_mut(|stands| stands.insert(name, (seen, drawn)));
+    }
+}
+
+pub struct Tour {
+    cx: gpui::HeadlessAppContext,
+    window: AnyWindowHandle,
+    folder: PathBuf,
+    prefix: String,
+}
+
+impl Tour {
+    /// The workspace to tour, and the cookie to tour it with. None where the test is not asked to.
+    pub fn at() -> Option<(String, String)> {
+        let cookie = std::env::var("OWS_TOUR_COOKIE").ok()?;
+        let cookie = std::fs::read_to_string(cookie).expect("OWS_TOUR_COOKIE names a file");
+        Some((std::env::var("OWS_TOUR").ok()?, cookie.trim().to_owned()))
+    }
+
+    /// Opens a window of `width` × `height` with what `build` makes. `look` is a palette and mode, `slack.plum:dark`.
+    pub fn open<V: Render + 'static>(
+        name: &str,
+        look: &str,
+        language: Language,
+        (width, height): (f32, f32),
+        build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+    ) -> Self {
+        // The Mac's platform exists on the main thread alone, and a test runs on another.
+        #[cfg(target_os = "macos")]
+        let fonts = Arc::new(gpui_platform_apple::AppleTextSystem::new());
+        #[cfg(not(target_os = "macos"))]
+        let fonts = gpui_platform::current_platform(true).text_system();
+        let mut cx = gpui::HeadlessAppContext::with_platform(
+            fonts,
+            Arc::new(Assets),
+            gpui_platform::current_headless_renderer,
+        );
+        cx.allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            speak(language, cx);
+            Look::parse(look).expect("a palette and a mode").apply(cx);
+        });
+        let window = cx
+            .open_window(size(px(width), px(height)), |window, cx| {
+                window.activate_window();
+                let view = build(window, cx);
+                gpui::AppContext::new(cx, |cx| Root::new(view, window, cx))
+            })
+            .expect("a window without a screen")
+            .into();
+        cx.simulate_window_scale_factor_change(window, 2.);
+        let folder = PathBuf::from(std::env::var("OWS_PICTURES").unwrap_or_else(|_| {
+            std::env::temp_dir()
+                .join("ows-pictures")
+                .display()
+                .to_string()
+        }));
+        std::fs::create_dir_all(&folder).unwrap();
+        let tag = if language == Language::Chinese {
+            "zh"
+        } else {
+            "en"
+        };
+        let mut tour = Self {
+            cx,
+            window,
+            folder,
+            prefix: format!("{name}-{}-{tag}", look.replace([':', '.'], "-")),
+        };
+        tour.settle();
+        tour
+    }
+
+    pub fn update<R>(&mut self, act: impl FnOnce(&mut Window, &mut App) -> R) -> R {
+        let answer = self
+            .cx
+            .update_window(self.window, |_, window, cx| act(window, cx))
+            .expect("the window is open");
+        self.settle();
+        answer
+    }
+
+    /// Lets what is under way come to an end, for a moment, and draws.
+    fn settle(&mut self) {
+        self.cx.advance_clock(Duration::from_millis(40));
+        self.cx.run_until_parked();
+        DRAWN.with_borrow_mut(|drawn| *drawn += 1);
+        self.cx
+            .update_window(self.window, |_, window, cx| window.draw(cx).clear(cx))
+            .expect("the window is open");
+        self.cx.run_until_parked();
+    }
+
+    /// Passes time as it is, for the server and for whatever the client waits with a clock for.
+    pub fn pass(&mut self, time: Duration) {
+        let until = Instant::now() + time;
+        while Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+            self.settle();
+        }
+    }
+
+    /// Works on until `done` answers something.
+    pub fn until<T>(&mut self, what: &str, mut done: impl FnMut(&mut App) -> Option<T>) -> T {
+        let until = Instant::now() + PATIENCE;
+        loop {
+            if let Some(answer) = self.update(|_, cx| done(cx)) {
+                return answer;
+            }
+            if Instant::now() > until {
+                self.picture("lost");
+                panic!("{what} did not come; there are {:?}", self.names());
+            }
+            self.pass(Duration::from_millis(60));
+        }
+    }
+
+    pub fn sees(&self, name: &str) -> bool {
+        self.place(name).is_some()
+    }
+    fn place(&self, name: &str) -> Option<Bounds<Pixels>> {
+        let drawn = DRAWN.with_borrow(|drawn| *drawn);
+        STANDS.with_borrow(|stands| {
+            stands
+                .get(name)
+                .and_then(|(bounds, at)| (*at == drawn).then_some(*bounds))
+        })
+    }
+    /// The names that are on the screen, for a stop that does not find its own.
+    pub fn names(&self) -> Vec<String> {
+        let drawn = DRAWN.with_borrow(|drawn| *drawn);
+        STANDS.with_borrow(|stands| {
+            let mut names: Vec<_> = stands
+                .iter()
+                .filter(|(_, (_, at))| *at == drawn)
+                .map(|(name, _)| name.clone())
+                .collect();
+            names.sort();
+            names
+        })
+    }
+
+    /// Waits until something is on the screen.
+    pub fn wait(&mut self, name: &str) -> Bounds<Pixels> {
+        let until = Instant::now() + PATIENCE;
+        loop {
+            if let Some(place) = self.place(name) {
+                return place;
+            }
+            if Instant::now() > until {
+                self.picture("lost");
+                panic!("{name} is not on the screen; there are {:?}", self.names());
+            }
+            self.pass(Duration::from_millis(60));
+        }
+    }
+    pub fn wait_gone(&mut self, name: &str) {
+        let until = Instant::now() + PATIENCE;
+        while self.sees(name) {
+            assert!(Instant::now() < until, "{name} is still on the screen");
+            self.pass(Duration::from_millis(60));
+        }
+    }
+
+    fn send(&mut self, event: PlatformInput) {
+        self.update(|window, cx| {
+            window.dispatch_event(event, cx);
+        });
+    }
+    fn press(&mut self, at: Point<Pixels>, button: MouseButton) {
+        self.send(PlatformInput::MouseMove(MouseMoveEvent {
+            position: at,
+            modifiers: Modifiers::default(),
+            pressed_button: None,
+        }));
+        self.send(PlatformInput::MouseDown(MouseDownEvent {
+            position: at,
+            button,
+            modifiers: Modifiers::default(),
+            click_count: 1,
+            first_mouse: false,
+        }));
+        self.send(PlatformInput::MouseUp(MouseUpEvent {
+            position: at,
+            button,
+            modifiers: Modifiers::default(),
+            click_count: 1,
+        }));
+    }
+    pub fn click(&mut self, name: &str) {
+        let at = self.wait(name).center();
+        self.press(at, MouseButton::Left);
+    }
+    pub fn right_click(&mut self, name: &str) {
+        let at = self.wait(name).center();
+        self.press(at, MouseButton::Right);
+    }
+    pub fn hover(&mut self, name: &str) {
+        let position = self.wait(name).center();
+        self.send(PlatformInput::MouseMove(MouseMoveEvent {
+            position,
+            modifiers: Modifiers::default(),
+            pressed_button: None,
+        }));
+    }
+    pub fn scroll(&mut self, name: &str, down: f32) {
+        let position = self.wait(name).center();
+        self.send(PlatformInput::Scroll(ScrollEvent {
+            position,
+            delta: ScrollDelta::Pixels(point(px(0.), px(-down))),
+            ..Default::default()
+        }));
+    }
+
+    /// Types into whatever has the focus.
+    pub fn write(&mut self, text: &str) {
+        for letter in text.chars() {
+            let keystroke = Keystroke {
+                modifiers: Modifiers::default(),
+                key: if letter == ' ' {
+                    "space".into()
+                } else {
+                    letter.to_string()
+                },
+                key_char: Some(letter.to_string()),
+            };
+            self.cx
+                .update_window(self.window, |_, window, cx| {
+                    window.dispatch_keystroke(keystroke, cx);
+                })
+                .expect("the window is open");
+        }
+        self.settle();
+    }
+    /// Presses keys as the platform names them: `enter`, `escape`, `secondary-k`.
+    pub fn keys(&mut self, keys: &str) {
+        let os = self.cx.update(|cx| cx.platform_info().os);
+        for key in keys.split(' ') {
+            let keystroke = Keystroke::parse_with_os(key, os).expect("a key");
+            self.update(|window, cx| {
+                window.dispatch_keystroke(keystroke.clone(), cx);
+                window.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx);
+            });
+        }
+    }
+
+    /// Takes a picture, once pictures and answers that are on their way had a moment to arrive.
+    pub fn shot(&mut self, name: &str) {
+        self.pass(Duration::from_millis(700));
+        self.picture(name);
+    }
+    fn picture(&mut self, name: &str) {
+        let file = self.folder.join(format!("{}-{name}.png", self.prefix));
+        let picture = self.cx.capture_screenshot(self.window).expect("a picture");
+        picture.save(&file).expect("the directory takes pictures");
+        println!("{}", file.display());
+    }
+}

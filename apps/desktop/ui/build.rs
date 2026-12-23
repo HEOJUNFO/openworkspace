@@ -6,14 +6,14 @@ use std::{collections::BTreeMap, env, fmt::Write, fs, path::Path};
 
 /// The palettes: the pack, and the palette's file where it is not the pack's own.
 const PALETTES: [(&str, Option<&str>); 5] = [
-    ("google", None),
     ("slack", None),
     ("slack", Some("slate")),
     ("slack", Some("emerald")),
     ("slack", Some("plum")),
+    ("google", None),
 ];
 /// The roles the client draws with, as the packs name them.
-const ROLES: [&str; 17] = [
+const ROLES: [&str; 33] = [
     "page",
     "surface",
     "surface-hover",
@@ -31,6 +31,22 @@ const ROLES: [&str; 17] = [
     "on-error-container",
     "chrome",
     "on-chrome",
+    "chrome-container",
+    "on-chrome-container",
+    "chrome-selected",
+    "on-chrome-selected",
+    "chrome-hover",
+    "surface-container",
+    "surface-container-high",
+    "secondary-container",
+    "on-secondary-container",
+    "success",
+    "success-container",
+    "on-success-container",
+    "warning",
+    "warning-container",
+    "on-warning-container",
+    "tertiary-container",
 ];
 
 fn main() {
@@ -40,6 +56,17 @@ fn main() {
     for role in ROLES {
         writeln!(out, "    pub {}: u32,", role.replace('-', "_")).unwrap();
     }
+    // The same as the renderer takes them, for one palette and mode at a time.
+    out.push_str("}\n#[derive(Clone, Copy)]\npub struct Paint {\n");
+    for role in ROLES {
+        writeln!(out, "    pub {}: gpui::Hsla,", role.replace('-', "_")).unwrap();
+    }
+    out.push_str("}\nimpl From<&Colors> for Paint {\n    fn from(colors: &Colors) -> Self {\n        Self {\n");
+    for role in ROLES {
+        let role = role.replace('-', "_");
+        writeln!(out, "            {role}: gpui::rgba(colors.{role}).into(),").unwrap();
+    }
+    out.push_str("        }\n    }\n");
     writeln!(
         out,
         "}}\npub const PALETTES: [Palette; {}] = [",
@@ -86,6 +113,43 @@ fn main() {
     out.push_str("];\n");
     fs::write(
         Path::new(&env::var("OUT_DIR").unwrap()).join("palettes.rs"),
+        out,
+    )
+    .unwrap();
+    icons();
+}
+
+/// The icons of `icons/`, built into the client. `scripts/desktop-icons.mjs` copies them from Material Symbols.
+fn icons() {
+    println!("cargo:rerun-if-changed=icons");
+    let folder = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("icons");
+    let mut names: Vec<_> = fs::read_dir(&folder)
+        .unwrap()
+        .filter_map(|entry| {
+            Some(
+                entry
+                    .unwrap()
+                    .file_name()
+                    .to_str()?
+                    .strip_suffix(".svg")?
+                    .to_owned(),
+            )
+        })
+        .collect();
+    names.sort();
+    let mut out = String::from("pub static ICONS: &[(&str, &[u8])] = &[\n");
+    for name in names {
+        let path = folder.join(format!("{name}.svg"));
+        writeln!(
+            out,
+            "    ({name:?}, include_bytes!({:?})),",
+            path.display().to_string()
+        )
+        .unwrap();
+    }
+    out.push_str("];\n");
+    fs::write(
+        Path::new(&env::var("OUT_DIR").unwrap()).join("icons.rs"),
         out,
     )
     .unwrap();

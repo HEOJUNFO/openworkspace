@@ -1,0 +1,25 @@
+//! What every app of the desktop client is drawn with and works through: colors, texts, times, parts, and the
+//! workspace itself. An app is a crate that depends on this one and on no other app.
+
+pub mod assets;
+pub mod look;
+pub mod palette;
+pub mod parts;
+pub mod people;
+pub mod pick;
+pub mod picture;
+pub mod route;
+pub mod texts;
+#[cfg(feature = "testing")]
+pub mod tour;
+pub mod when;
+pub mod work;
+pub mod workspace;
+
+pub use look::{Look, Paints};
+pub use ows_client::{CallError, api::Answer};
+pub use parts::Named;
+pub use route::Route;
+pub use texts::Language;
+pub use when::When;
+pub use workspace::{Calls, Entry, Loaded, News, Page, Words, Workspace, open, open_link, speak};

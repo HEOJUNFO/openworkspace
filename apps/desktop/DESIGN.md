@@ -6,10 +6,14 @@ The choices and their reasons are in [decision 0138](../../docs/decisions/0138-n
 
 | Crate | Holds | May depend on |
 | --- | --- | --- |
-| `ows-client` | The address, the hand-over, the session and calls to the workspace. No interface | nothing of ours |
-| `ows-desktop` | The application: windows, colors, texts, the system's integration | `ows-client` |
+| `ows-api` | The types of the capabilities the client calls, made from the server's description when it is built | nothing of ours |
+| `ows-client` | The address, the hand-over, the session, calls, the live channel, moving files and the store on the computer. No interface | `ows-api` |
+| `ows-ui` | What every app is drawn with and works through: colors, texts, times, faces, fields for people, parts, routes, the workspace, and the tour that tests drive | `ows-api`, `ows-client` |
+| `ows-shell` | The window around the apps: the bar, the rail, search, notices, settings, and the way from place to place | the three above |
+| `ows-<app>` in `apps/` | One app each | `ows-ui`, `ows-api`, `ows-client`; the shell only in its tests |
+| `ows-desktop` | The program: the first run, the window, the system's integration, the list of apps | all of them |
 
-DT3 adds the cache and the components, DT6 the sync engine and DT8 the calls, each as a crate that knows no window, so that its tests run without a screen.
+DT6 adds the sync engine and DT8 the calls, each as a crate that knows no window, so that its tests run without a screen. [AGENTS.md](AGENTS.md) says how an app is written.
 
 ## Finding a workspace
 
@@ -52,11 +56,32 @@ A deployment without accounts has one person and no session. `signIn` is false t
 
 The token is kept in the system's keychain under the workspace's address and sent as the cookie the server named. It goes to that origin alone and follows no redirect. When the server says that nobody is signed in, the client forgets it and shows the page's sign-in again. Signing out calls `POST /workspace-api/sign-out` first.
 
+## Calls
+
+The client calls capabilities, as programs do: `POST /workspace-api/capabilities/<id>`, with the session's cookie. There is no hand-written list of their shapes. `api/used/<module>.txt` names the ones the client calls; `pnpm desktop:api` takes their schemas out of the server's OpenAPI description into `api/schema/`, and `build.rs` writes a type for each. A capability that changes shows itself in the review as a changed file, and in the build where the client reads what is no longer there. `pnpm desktop:api --check` refuses a schema that is out of date.
+
+- An object that several capabilities of a module answer is one type. Alternatives become one type with every field of them. Where a list may hold an id in place of the object, it is `OrId<T>`.
+- In an input, a field left out keeps what is there and `null` takes it away: `Option<Option<T>>` tells the two apart.
+- A refusal carries the server's message in the person's language, and the code and details an app reacts to. "Nobody is signed in" ends the session, whoever asked.
+
+**The live channel** is the page's own: a WebSocket at `/workspace-api/live`, one for the client. It resumes where it left off, and tells the apps to read again where it cannot. Events are hints: an app reads what it shows again, by the same rules as at first.
+
+**The store** is one SQLite file per computer: the last answers of what was read, by account, so that the client opens with what was there and then takes what is new, and shows it while the workspace cannot be reached. Signing out empties it. What the person wrote and could not send is kept by the app that sends it.
+
+## The shell
+
+One arrangement (decision 0138, item 6): a bar over the whole window with back, forward, search, the connection, the bell and the person; a rail of apps with their names; an app's own list beside it; and its content. "All apps" lists every app the organization has on. An app that this version does not draw opens in the browser.
+
+- **Places are the page's addresses.** `#/chat/c/<id>` means the same in a notification, a search result, a message and a link from the browser. The shell gives it to the app that takes its first part, and to the browser where none does.
+- **Search** (Command or Control with K) finds apps and commands on the computer at once, and people, chat, files and mail in the workspace as the person may read them.
+- **Notices** are the workspace's own list: who is told what, and when it is quiet, is the server's decision. In front, a new one shows in the window; behind, as the system's own notification. Which apps notify is the same setting as on the page.
+- **Settings** hold the palette, light or dark or the system's, the language, notifications, and the account with signing out.
+
 ## Colors and texts
 
 `build.rs` reads the token files of the installed packs and writes one table of colors per palette and mode. The client knows the packs' roles, not their values. The components of `gpui-component` get these colors by role in `look.rs`; nothing else names a color. Texts are `texts/en.json` and `texts/zh-CN.json`, with the same ids; a test refuses an id that one of them lacks, or whose arguments differ. The first of the system's languages that has texts is used, and English where none has.
 
-Light or dark follows the system. DT3 brings the choice of a palette, with the settings that keep it.
+Light or dark follows the system until the person chooses. The choice is the computer's, and the language the account's. Times follow the account's time zone and format.
 
 ## Acceptance
 
@@ -67,8 +92,11 @@ Light or dark follows the system. DT3 brings the choice of a palette, with the s
 | DAT-03 | A hand-over neither lengthens a session nor stands in for a second step. An administrator's sign-out and `identity.desktopAccess` end the desktop's session at its next call |
 | DAT-04 | From the page, at a domain or an IP address with a port, "Open in the desktop app" opens the same place after one click. Before the click nothing is sent to the address the link names |
 | DAT-05 | The client builds, starts and shows its first window on macOS, Windows and Linux, in English and in Chinese, in a light and a dark palette |
+| DAT-09 | The client calls the capabilities of its list with types made from the description, says a refusal in the person's language, and shows a change made elsewhere without being asked to |
+| DAT-10 | With the workspace out of reach, the client opens with what it last read and says that it is not connected; when it is back, what is shown is read again. Signing out leaves nothing on the computer |
+| DAT-11 | The person goes from a notice, a search result and a link to its place and back, by mouse and by keyboard, in English and in Chinese, in light and in dark, and finds the look and language they chose at the next start |
 
-The scenarios of DT2 to DT9 are written here when their package starts.
+The scenarios of the packages after DT3 are written here when their package starts.
 
 ## Open
 

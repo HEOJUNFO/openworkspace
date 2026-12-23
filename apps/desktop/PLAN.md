@@ -10,6 +10,12 @@ The packages and their order are in the [roadmap](../../docs/roadmap.md#the-desk
 4. **The client.** `ows-client` with the address, the hand-over and the session, tested against a stand-in server; `ows-desktop` with the first window, colors and texts. The client's half of DAT-04, and DAT-05.
 5. **The workflow.** Formatting, lints, tests, licenses and a build on macOS, Windows and Linux, run when `apps/desktop` or a pack's tokens change.
 
+## DT3, the shell
+
+1. **Calls.** `ows-api` from the server's description, with `pnpm desktop:api`; `ows-client` with calls, refusals, the live channel, the store, uploads and downloads, tested against a stand-in server. The client's half of DAT-09 and DAT-10.
+2. **The shell.** `ows-ui` with the packs' colors, texts, times, faces, parts and the tour; `ows-shell` with the bar, the rail, going from place to place, search, notices and settings; the first run leads into it. DAT-09 to DAT-11.
+3. **The first app.** To-dos, as the example the others follow, and [the guide](AGENTS.md) for them.
+
 ## After DT1
 
 DT2 and DT3 start side by side. DT2 writes its measurements here, with the computer, the versions and the date.

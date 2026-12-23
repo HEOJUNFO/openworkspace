@@ -1,0 +1,10 @@
+{
+  "ui.cancel": "Cancel",
+  "ui.error.offline": "The workspace cannot be reached right now.",
+  "ui.error.other": "That didn't work. Try again.",
+  "ui.error.signedOut": "Your session has ended. Sign in again.",
+  "ui.remove": "Remove",
+  "ui.retry": "Try again",
+  "ui.today": "Today",
+  "ui.yesterday": "Yesterday"
+}

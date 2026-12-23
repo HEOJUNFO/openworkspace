@@ -1,0 +1,447 @@
+//! Fields that choose something out of the workspace or the day: people, and a time.
+
+use crate::{
+    look::Paints,
+    parts::{Named, column, icon_button, quiet, row, symbol},
+    people::{Face, agent, person},
+    workspace::{Calls, Words},
+};
+use gpui::{
+    AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    InteractiveElement, IntoElement, ParentElement, Render, Role, SharedString, Styled,
+    Subscription, Window, deferred, div, prelude::*, px,
+};
+use gpui_component::{
+    Sizable,
+    button::Button,
+    input::{Input, InputEvent, InputState},
+    menu::{DropdownMenu, PopupMenuItem},
+};
+use jiff::civil::Time;
+use ows_api::contacts::{AddressbookSearch, AddressbookSearchInput, Result2 as Found};
+use std::time::Duration;
+
+/// Someone who was chosen.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Someone {
+    /// `person`, `group`, `agent` or `label`; `address` for an e-mail address that was typed.
+    pub kind: String,
+    pub id: String,
+    pub name: String,
+    pub email: Option<String>,
+    pub picture: Option<String>,
+    pub face: Option<Face>,
+    pub title: Option<String>,
+}
+impl Someone {
+    pub fn person(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Self {
+            kind: "person".into(),
+            id: id.into(),
+            name: name.into(),
+            ..Self::default()
+        }
+    }
+    pub fn face(&self, size: f32, cx: &App) -> AnyElement {
+        match self.kind.as_str() {
+            "person" => person(&self.id, self.name.clone(), self.picture.clone(), size, cx)
+                .into_any_element(),
+            "agent" => agent(&self.id, self.name.clone(), self.face.clone(), "idle", size)
+                .into_any_element(),
+            kind => row()
+                .justify_center()
+                .size(px(size))
+                .flex_none()
+                .rounded_full()
+                .bg(cx.paint().surface_container_high)
+                .child(
+                    symbol(match kind {
+                        "group" => "group",
+                        "label" => "label",
+                        _ => "mail",
+                    })
+                    .size(px(size * 0.6)),
+                )
+                .into_any_element(),
+        }
+    }
+}
+impl From<Found> for Someone {
+    fn from(found: Found) -> Self {
+        Self {
+            kind: found.kind,
+            id: found.id,
+            name: found.name,
+            email: found.email,
+            picture: found.picture,
+            face: found.face.map(|face| Face {
+                shape: face.shape,
+                color: face.color,
+                eyes: face.eyes,
+            }),
+            title: found.title,
+        }
+    }
+}
+
+/// Said when who is chosen changes.
+pub struct Chosen;
+
+/// A field for people: type, and choose from who is found with the arrows and Enter, or a click.
+pub struct People {
+    input: Entity<InputState>,
+    chosen: Vec<Someone>,
+    found: Vec<Someone>,
+    at: usize,
+    open: bool,
+    turn: usize,
+    kinds: Vec<String>,
+    sources: Vec<String>,
+    /// How many may be chosen.
+    most: usize,
+    addresses: bool,
+    without: Vec<String>,
+    _heard: Subscription,
+}
+impl EventEmitter<Chosen> for People {}
+impl Focusable for People {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.input.focus_handle(cx)
+    }
+}
+
+impl People {
+    /// Finds members of the organization. What else it finds, and how many it takes, the methods after this say.
+    pub fn new(
+        placeholder: impl Into<SharedString>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder.into()));
+        let heard = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
+            InputEvent::Change => this.look(cx),
+            InputEvent::Focus => this.look(cx),
+            InputEvent::Blur => {
+                // A click on someone found takes the focus first.
+                cx.spawn(async move |this, cx| {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(150))
+                        .await;
+                    let _ = this.update(cx, |this, cx| {
+                        this.open = false;
+                        cx.notify();
+                    });
+                })
+                .detach();
+            }
+            InputEvent::PressEnter { .. } => this.enter(window, cx),
+        });
+        Self {
+            input,
+            chosen: vec![],
+            found: vec![],
+            at: 0,
+            open: false,
+            turn: 0,
+            kinds: vec!["person".into()],
+            sources: vec!["directory".into()],
+            most: usize::MAX,
+            addresses: false,
+            without: vec![],
+            _heard: heard,
+        }
+    }
+    /// What it finds: `person`, `group`, `agent`, `label`, out of `directory`, `group`, `agent`, `contact`, `other`,
+    /// `external`, `label`.
+    pub fn finds(mut self, kinds: &[&str], sources: &[&str]) -> Self {
+        self.kinds = kinds.iter().map(|kind| kind.to_string()).collect();
+        self.sources = sources.iter().map(|source| source.to_string()).collect();
+        self
+    }
+    pub fn one(mut self) -> Self {
+        self.most = 1;
+        self
+    }
+    /// Takes an e-mail address nobody is found for.
+    pub fn addresses(mut self) -> Self {
+        self.addresses = true;
+        self
+    }
+    pub fn without(mut self, ids: impl IntoIterator<Item = String>) -> Self {
+        self.without = ids.into_iter().collect();
+        self
+    }
+    pub fn having(mut self, chosen: Vec<Someone>) -> Self {
+        self.chosen = chosen;
+        self
+    }
+    pub fn chosen(&self) -> &[Someone] {
+        &self.chosen
+    }
+    pub fn ids(&self) -> Vec<String> {
+        self.chosen.iter().map(|one| one.id.clone()).collect()
+    }
+    pub fn set(&mut self, chosen: Vec<Someone>, cx: &mut Context<Self>) {
+        self.chosen = chosen;
+        cx.notify();
+    }
+    pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.chosen.clear();
+        self.input
+            .update(cx, |input, cx| input.set_value("", window, cx));
+        cx.notify();
+    }
+
+    fn look(&mut self, cx: &mut Context<Self>) {
+        self.turn += 1;
+        let turn = self.turn;
+        let query = self.input.read(cx).value().trim().to_owned();
+        let input = AddressbookSearchInput {
+            query: Some(query),
+            sources: Some(self.sources.clone()),
+            kinds: Some(self.kinds.clone()),
+            limit: Some(8),
+            ..Default::default()
+        };
+        self.open = true;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(120))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.turn != turn {
+                    return;
+                }
+                cx.call::<AddressbookSearch>(input, move |this, answer, cx| {
+                    if let Ok(answer) = answer
+                        && this.turn == turn
+                    {
+                        let known = |one: &Someone| {
+                            this.without.contains(&one.id)
+                                || this.chosen.iter().any(|chosen| chosen.id == one.id)
+                        };
+                        this.found = answer
+                            .results
+                            .into_iter()
+                            .map(Someone::from)
+                            .filter(|one| !known(one))
+                            .collect();
+                        this.at = 0;
+                        cx.notify();
+                    }
+                });
+            });
+        })
+        .detach();
+    }
+
+    fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(one) = self.found.get(self.at).cloned().filter(|_| self.open) {
+            return self.choose(one, window, cx);
+        }
+        let typed = self.input.read(cx).value().trim().to_owned();
+        if self.addresses
+            && typed
+                .split_once('@')
+                .is_some_and(|(_, host)| host.contains('.'))
+        {
+            let one = Someone {
+                kind: "address".into(),
+                id: typed.clone(),
+                name: typed.clone(),
+                email: Some(typed),
+                ..Default::default()
+            };
+            self.choose(one, window, cx);
+        }
+    }
+
+    fn choose(&mut self, one: Someone, window: &mut Window, cx: &mut Context<Self>) {
+        while self.chosen.len() >= self.most {
+            self.chosen.remove(0);
+        }
+        self.chosen.push(one);
+        self.found.clear();
+        self.open = false;
+        self.input.update(cx, |input, cx| {
+            input.set_value("", window, cx);
+            input.focus(window, cx);
+        });
+        self.turn += 1;
+        cx.emit(Chosen);
+        cx.notify();
+    }
+
+    fn step(&mut self, by: isize, cx: &mut Context<Self>) {
+        if !self.found.is_empty() {
+            self.at = (self.at as isize + by).rem_euclid(self.found.len() as isize) as usize;
+            cx.notify();
+        }
+    }
+}
+
+impl Render for People {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let paint = cx.paint();
+        let chips: Vec<_> = self
+            .chosen
+            .iter()
+            .enumerate()
+            .map(|(at, one)| {
+                row()
+                    .gap(px(4.))
+                    .h(px(26.))
+                    .pl(px(3.))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(paint.outline_variant)
+                    .child(one.face(20., cx))
+                    .child(div().max_w(px(180.)).truncate().child(one.name.clone()))
+                    .child(
+                        icon_button(("without", at), "close", cx.text("ui.remove"))
+                            .xsmall()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.chosen.remove(at);
+                                cx.emit(Chosen);
+                                cx.notify();
+                            })),
+                    )
+                    .named(format!("chosen {}", one.name))
+            })
+            .collect();
+        let found = (self.open && !self.found.is_empty()).then(|| {
+            let rows: Vec<_> = self
+                .found
+                .iter()
+                .enumerate()
+                .map(|(at, one)| {
+                    let chosen = one.clone();
+                    row()
+                        .id(("found", at))
+                        .role(Role::ListBoxOption)
+                        .relative()
+                        .gap(px(10.))
+                        .px(px(10.))
+                        .py(px(5.))
+                        .cursor_pointer()
+                        .when(at == self.at, |row| row.bg(paint.surface_container))
+                        .hover(|row| row.bg(paint.surface_container))
+                        .child(one.face(28., cx))
+                        .child(
+                            column()
+                                .min_w_0()
+                                .child(div().truncate().child(one.name.clone()))
+                                .children(
+                                    one.title
+                                        .clone()
+                                        .or(one.email.clone())
+                                        .map(|lead| quiet(lead, cx).truncate()),
+                                ),
+                        )
+                        .on_mouse_down(
+                            gpui::MouseButton::Left,
+                            cx.listener(move |this, _, window, cx| {
+                                this.choose(chosen.clone(), window, cx);
+                            }),
+                        )
+                        .named(format!("found {}", one.name))
+                })
+                .collect();
+            deferred(
+                column()
+                    .id("found")
+                    .role(Role::ListBox)
+                    .absolute()
+                    .top_full()
+                    .left_0()
+                    .w_full()
+                    .min_w(px(260.))
+                    .max_h(px(300.))
+                    .overflow_y_scroll()
+                    .occlude()
+                    .mt(px(4.))
+                    .py(px(4.))
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(paint.outline_variant)
+                    .bg(paint.surface)
+                    .shadow_lg()
+                    .children(rows),
+            )
+            .with_priority(3)
+        });
+        column()
+            .w_full()
+            .gap(px(6.))
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                match event.keystroke.key.as_str() {
+                    "down" => this.step(1, cx),
+                    "up" => this.step(-1, cx),
+                    "escape" if this.open => {
+                        this.open = false;
+                        cx.stop_propagation();
+                        cx.notify();
+                    }
+                    "backspace"
+                        if this.input.read(cx).value().is_empty()
+                            && this.chosen.pop().is_some() =>
+                    {
+                        cx.emit(Chosen);
+                        cx.notify();
+                    }
+                    _ => {}
+                }
+            }))
+            .when(!chips.is_empty(), |field| {
+                field.child(row().flex_wrap().gap(px(6.)).children(chips))
+            })
+            .child(
+                div()
+                    .relative()
+                    .child(Input::new(&self.input))
+                    .children(found),
+            )
+    }
+}
+
+/// A button that chooses a time of the day out of the half hours, or none where `none` names that.
+pub fn time_button(
+    id: &'static str,
+    value: Option<Time>,
+    none: Option<SharedString>,
+    chosen: impl Fn(Option<Time>, &mut Window, &mut App) + Clone + 'static,
+) -> impl IntoElement {
+    let label = value.map_or_else(
+        || none.clone().unwrap_or_default(),
+        |time| SharedString::from(time.strftime("%H:%M").to_string()),
+    );
+    div()
+        .relative()
+        .named(id)
+        .child(
+            Button::new(id)
+                .outline()
+                .label(label)
+                .dropdown_menu(move |menu, _, _| {
+                    let half_hours =
+                        (0..48).map(|half| Time::constant(half / 2, half % 2 * 30, 0, 0));
+                    let times = none
+                        .is_some()
+                        .then_some(None)
+                        .into_iter()
+                        .chain(half_hours.map(Some));
+                    times.fold(menu.scrollable(true).max_h(px(280.)), |menu, time| {
+                        let chosen = chosen.clone();
+                        let label = time.map_or_else(
+                            || none.clone().unwrap_or_default(),
+                            |time| time.strftime("%H:%M").to_string().into(),
+                        );
+                        menu.item(
+                            PopupMenuItem::new(label)
+                                .checked(time == value)
+                                .on_click(move |_, window, cx| chosen(time, window, cx)),
+                        )
+                    })
+                }),
+        )
+}

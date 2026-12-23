@@ -1,7 +1,7 @@
 //! The packs' colors on the components' roles (decision 0138, item 6).
 
-use crate::palette::{Colors, PALETTES, Palette};
-use gpui::{App, Global, Hsla, WindowAppearance, rgba};
+use crate::palette::{Colors, PALETTES, Paint, Palette};
+use gpui::{Anchor, App, Global, Hsla, WindowAppearance, px, rgba};
 use gpui_component::{Theme, ThemeMode};
 
 /// The palette in use, and light or dark.
@@ -12,11 +12,33 @@ pub struct Look {
 }
 impl Global for Look {}
 
+struct Painted(Paint);
+impl Global for Painted {}
+
+/// The colors in use, by role, wherever there is an `App`. Nothing else names a color.
+pub trait Paints {
+    fn paint(&self) -> Paint;
+}
+impl Paints for App {
+    fn paint(&self) -> Paint {
+        self.global::<Painted>().0
+    }
+}
+
 pub fn hsla(color: u32) -> Hsla {
     rgba(color).into()
 }
 
 impl Look {
+    /// A palette by its id, or the first where there is none of that name.
+    pub fn new(palette: &str, dark: bool) -> Self {
+        let palette = PALETTES.iter().find(|known| known.id == palette);
+        Self {
+            palette: palette.unwrap_or(&PALETTES[0]),
+            dark,
+        }
+    }
+
     /// The first palette, light or dark as the system is.
     pub fn of_system(appearance: WindowAppearance) -> Self {
         let dark = matches!(
@@ -89,7 +111,13 @@ impl Look {
             theme.caret = hsla(colors.primary);
             // A field shows its focus once: by its border (docs/ui/frontend-standards.md).
             theme.focus_ring = false;
+            theme.font_size = px(14.);
+            // What was done is said at the foot: over the content's head it would cover its buttons.
+            theme.notification.placement = Anchor::BottomRight;
+            theme.selection = hsla(colors.primary).opacity(0.22);
         });
         cx.set_global(self);
+        cx.set_global(Painted(colors.into()));
+        cx.refresh_windows();
     }
 }
