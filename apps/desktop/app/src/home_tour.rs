@@ -3,7 +3,7 @@
 
 use super::*;
 use gpui::AppContext;
-use ows_client::{Client, Session, Unavailable, Vault};
+use ows_client::{Client, Session, Unavailable, Vault, testing::Relay};
 use ows_ui::{Language, tour::Tour};
 use std::{
     process::Command,
@@ -94,5 +94,46 @@ fn from_the_address_to_the_workspace_and_out() {
         vault.0.lock().unwrap().is_none(),
         "the computer forgot the session"
     );
+    drop(home);
+}
+
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn without_a_network() {
+    let Some((address, cookie)) = Tour::at() else {
+        return;
+    };
+    let relay = Relay::to(address.strip_prefix("http://").expect("without encryption"));
+    let session = ows_client::testing::session(relay.address.clone(), &cookie);
+    let (vault, store) = (
+        Arc::new(Memory(Mutex::new(Some(session)))),
+        Store::in_memory(),
+    );
+    let (mut tour, home) = open("offline", Language::English, &vault, &store);
+    tour.wait("online");
+    tour.click("card tasks");
+    tour.wait("list Globex renewal · Demo");
+    tour.click("list Globex renewal · Demo");
+    tour.shot("1-with-network");
+
+    // The network goes: what is shown stays, and the bar says that it is not connected.
+    relay.cut();
+    tour.wait("offline");
+    assert!(tour.sees("list Globex renewal · Demo"));
+    tour.shot("2-network-gone");
+
+    // A start without it shows what was last read.
+    drop((tour, home));
+    let (mut tour, home) = open("offline-start", Language::Chinese, &vault, &store);
+    tour.wait("offline");
+    tour.click("card tasks");
+    tour.wait("list Globex renewal · Demo");
+    tour.shot("3-start");
+
+    // It is back: the client connects by itself.
+    relay.mend();
+    tour.wait("online");
+    tour.pass(std::time::Duration::from_secs(1));
+    tour.shot("4-back");
     drop(home);
 }

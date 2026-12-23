@@ -20,7 +20,12 @@ use ows_client::{
     live::{self, Channel, Event, Live},
 };
 use serde::{Deserialize, Serialize};
-use std::{cell::Cell, collections::HashSet, rc::Rc, time::Duration};
+use std::{
+    cell::Cell,
+    collections::{HashMap, HashSet},
+    rc::Rc,
+    time::Duration,
+};
 
 /// Who is signed in, and where: the principal of `GET /workspace-api/session`.
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
@@ -73,6 +78,8 @@ pub enum News {
 /// Where the news is told. An app subscribes to it: `cx.subscribe(&Workspace::hub(cx), …)`.
 pub struct Hub {
     pub online: bool,
+    /// How often the connection came back.
+    pub(crate) returns: usize,
     _channel: Option<Channel>,
 }
 impl EventEmitter<News> for Hub {}
@@ -103,6 +110,8 @@ pub struct Workspace {
     open: Open,
     /// Which views have read what: only the first time does a kept answer come before the new one.
     shown: HashSet<(EntityId, String)>,
+    /// The pictures that could not be had, and after which return of the connection they were last asked for.
+    pub(crate) missing: HashMap<SharedString, usize>,
 }
 impl Global for Workspace {}
 
@@ -125,6 +134,7 @@ impl Workspace {
                         let online = !matches!(live, Live::Lost);
                         if hub.online != online {
                             hub.online = online;
+                            hub.returns += usize::from(online);
                             cx.emit(News::Online(online));
                             cx.notify();
                         }
@@ -145,6 +155,7 @@ impl Workspace {
             .detach();
             Hub {
                 online: true,
+                returns: 0,
                 _channel: Some(channel),
             }
         });
@@ -158,6 +169,7 @@ impl Workspace {
             hub,
             open: Rc::new(open),
             shown: HashSet::new(),
+            missing: HashMap::new(),
         });
     }
 

@@ -1,10 +1,13 @@
 //! A stand-in for a workspace, for the tests of this crate and of the application.
 
-use crate::Address;
+use crate::{Address, Session};
 use std::{
-    io::{Read, Write},
-    net::TcpListener,
-    sync::mpsc::{Receiver, channel},
+    io::{Read, Write, copy},
+    net::{Shutdown, TcpListener, TcpStream},
+    sync::{
+        Arc, Mutex,
+        mpsc::{Receiver, channel},
+    },
     thread,
 };
 
@@ -53,4 +56,59 @@ pub fn answer(status: &str, headers: &str, body: &str) -> String {
         "HTTP/1.1 {status}\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     )
+}
+
+/// The session of whoever the cookie signs in, without connecting.
+pub fn session(address: Address, cookie: &str) -> Session {
+    let person = serde_json::from_str(PERSON).unwrap();
+    Session::new(address, cookie.to_owned(), person)
+}
+
+/// A way to a workspace that runs, which can be cut and mended: what a computer without a network sees.
+pub struct Relay {
+    pub address: Address,
+    /// The connections that are open, and nothing while the way is cut.
+    open: Arc<Mutex<Option<Vec<TcpStream>>>>,
+}
+
+impl Relay {
+    /// `to` is the host and port of the workspace.
+    pub fn to(to: &str) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = Address::parse(&listener.local_addr().unwrap().to_string()).unwrap();
+        let open = Arc::new(Mutex::new(Some(vec![])));
+        let (to, streams) = (to.to_owned(), open.clone());
+        thread::spawn(move || {
+            for near in listener.incoming().flatten() {
+                let mut streams = streams.lock().unwrap();
+                let Some(streams) = streams.as_mut() else {
+                    continue;
+                };
+                let far = TcpStream::connect(&to).unwrap();
+                streams.push(near.try_clone().unwrap());
+                streams.push(far.try_clone().unwrap());
+                let back = (far.try_clone().unwrap(), near.try_clone().unwrap());
+                for (mut from, mut to) in [(near, far), back] {
+                    thread::spawn(move || {
+                        let _ = copy(&mut from, &mut to);
+                        let _ = to.shutdown(Shutdown::Write);
+                    });
+                }
+            }
+        });
+        Self {
+            address: address.unencrypted(),
+            open,
+        }
+    }
+
+    pub fn cut(&self) {
+        for stream in self.open.lock().unwrap().take().unwrap_or_default() {
+            let _ = stream.shutdown(Shutdown::Both);
+        }
+    }
+
+    pub fn mend(&self) {
+        self.open.lock().unwrap().get_or_insert_default();
+    }
 }

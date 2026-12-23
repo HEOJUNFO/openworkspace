@@ -9,11 +9,12 @@ const MOST: u64 = 32 * 1024 * 1024;
 
 pub enum Pictures {}
 
-/// A picture's path, and whose it is.
+/// A picture's path, whose it is, and after which return of the connection it is asked for again.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Place {
     account: String,
     path: SharedString,
+    turn: usize,
 }
 
 impl Asset for Pictures {
@@ -60,10 +61,20 @@ fn format(kind: &str, bytes: &[u8]) -> Option<ImageFormat> {
 /// A picture that is there, or none while it is fetched and where it cannot be had.
 pub fn picture(path: &str, window: &mut Window, cx: &mut App) -> Option<Img> {
     let workspace = Workspace::try_of(cx)?;
+    let path = SharedString::from(path.to_owned());
     let place = Place {
         account: workspace.account(),
-        path: path.to_owned().into(),
+        turn: workspace.missing.get(&path).copied().unwrap_or(0),
+        path,
     };
-    let image = window.use_asset::<Pictures>(&place, cx)??;
+    let Some(image) = window.use_asset::<Pictures>(&place, cx)? else {
+        let returns = Workspace::hub(cx).read(cx).returns;
+        if place.turn != returns {
+            let missing = &mut cx.global_mut::<Workspace>().missing;
+            missing.insert(place.path, returns);
+            window.request_animation_frame();
+        }
+        return None;
+    };
     Some(img(ImageSource::Image(image)))
 }
