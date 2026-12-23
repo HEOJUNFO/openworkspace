@@ -18,7 +18,7 @@ fn access((look, language): (&str, Language)) {
     tour.click("policies");
     tour.wait("search");
     tour.later("policies");
-    tour.click("tab group");
+    tour.click("tab subject");
     tour.wait("choose");
     tour.step("choose", "confirm", "choose-subject");
     tour.click("cancel");

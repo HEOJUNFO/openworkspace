@@ -290,10 +290,18 @@ impl Sheet for Access {
     fn tabs(&self, _: &Found) -> Vec<(&'static str, &'static str)> {
         vec![
             ("person", "admin.organization.accessReview.tabPerson"),
-            ("group", "admin.organization.accessReview.tabSubject"),
+            ("subject", "admin.organization.accessReview.tabSubject"),
             ("resource", "admin.organization.accessReview.byResource"),
             ("policies", "admin.organization.groups.policies"),
         ]
+    }
+    /// The address names the kind of subject, and all kinds share a tab.
+    fn tab_of<'a>(&self, at: &'a Route) -> &'a str {
+        match at.part(0) {
+            Some(tab @ ("resource" | "policies")) => tab,
+            None | Some("person") => "person",
+            _ => "subject",
+        }
     }
     fn actions(_: &Board<Self>, read: &Found, cx: &mut Context<Board<Self>>) -> Parts {
         if !matches!(read, Found::Person(_) | Found::Subject(_)) {
@@ -335,12 +343,7 @@ impl Sheet for Access {
         _: &mut Window,
         cx: &mut Context<Board<Self>>,
     ) -> Body {
-        // The tabs of the address: the kinds of subjects share one.
-        let tab = match board.at.part(0) {
-            Some(tab @ ("resource" | "policies")) => tab,
-            None | Some("person") => "person",
-            _ => "subject",
-        };
+        let tab = board.tab();
         let choose = match tab {
             "resource" => press_first("choose", "admin.access.chooseResource", cx)
                 .on_click(cx.listener(|board, _, window, cx| ask_resource(board, window, cx))),
@@ -454,6 +457,7 @@ fn draw_person(found: &ReviewByPersonOutput, parts: &mut Parts, cx: &mut Context
             ],
         );
         Button::new("more")
+            .outline()
             .label(words)
             .on_click(cx.listener(|board, _, _, cx| {
                 board.sheet.limit += 100;
@@ -500,17 +504,23 @@ fn titles(first: &str, cx: &App) -> Vec<(SharedString, Option<f32>)> {
 /// A resource by its name, that leads to who else reaches it.
 fn resource_cell(resource: &Resource, name: Option<&String>, cx: &App) -> AnyElement {
     let kind = kind_name(&resource.r#type, cx);
-    let part = resource.part.as_ref().map(|part| part.name.clone());
-    let title = part
-        .or_else(|| name.cloned())
-        .filter(|name| !name.is_empty());
+    let title = match &resource.part {
+        Some(part) if part.name.is_empty() => {
+            Some(cx.text("admin.organization.accessReview.unnamedPart"))
+        }
+        Some(part) => Some(part.name.clone().into()),
+        // Where a resource has no name of its own, the server repeats its id.
+        None => name
+            .filter(|name| !name.is_empty() && **name != resource.id)
+            .map(SharedString::from),
+    };
     let (kind_id, id) = (resource.r#type.clone(), resource.id.clone());
     let under = if title.is_some() {
         kind.clone()
     } else {
         id.clone().into()
     };
-    let title = title.map_or(kind, SharedString::from);
+    let title = title.unwrap_or(kind);
     div()
         .id(SharedString::from(format!("{kind_id} {id}")))
         .relative()
