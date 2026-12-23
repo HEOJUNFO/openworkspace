@@ -81,12 +81,15 @@ automation.health.probe
 automation.health.resetBreaker
 automation.judgment.list
 automation.mentiontask.get
+automation.outcomes.summary
 automation.outsideAgents.telemetry.summary
 automation.run.cancel
 automation.run.get
 automation.run.list
 automation.run.resume
+automation.runs.prune
 automation.schedule.preview
+automation.stages.summary
 automation.starter.list
 automation.step.suggest
 automation.template.list
