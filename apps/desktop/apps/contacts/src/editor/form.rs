@@ -1,6 +1,7 @@
 //! How the form looks: the picture, the names, every way to reach the contact, and the rest.
 
 use super::{Editor, Save, Written};
+use crate::known::{NewAddress, Phone};
 use gpui::{
     App, Context, Div, Entity, Focusable, IntoElement, Render, SharedString, Window, div,
     prelude::*, px,
@@ -12,7 +13,6 @@ use gpui_component::{
     scroll::ScrollableElement,
     select::Select,
 };
-use ows_api::contacts::{batch_create::Address, contact_get::Phone};
 use ows_ui::{
     Named, Paints, Words,
     parts::{avatar, chip, column, field, heading, icon_button, main_head, row, symbol},
@@ -208,7 +208,7 @@ impl Editor {
         column().gap(px(12.)).children(addresses).child(row().child(
             small("add-address", "add", cx.text("contacts.addAddress")).on_click(cx.listener(
                 |this, _, window, cx| {
-                    this.add_address(Address::default(), window, cx);
+                    this.add_address(NewAddress::default(), window, cx);
                     cx.notify();
                 },
             )),

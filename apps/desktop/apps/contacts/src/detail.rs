@@ -3,6 +3,7 @@
 
 mod told;
 
+use crate::known::{Contact, Entry, Match, Name, NewContact, NewPhone};
 use crate::{
     Contacts, facts,
     others::{reach, reasons},
@@ -16,9 +17,6 @@ use ows_api::contacts::{
     AddressbookResolve, AddressbookResolveInput, ContactCreate, ContactCreateInput,
     ContactDuplicates, ContactDuplicatesInput, ContactGet, ContactGetInput, OtherPromote,
     OtherPromoteInput,
-    addressbook_resolve::Entry,
-    batch_create::{Batch, Contact, Name, Phone},
-    contact_duplicates::Contact as Contact2,
 };
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
@@ -38,10 +36,10 @@ pub struct Shown {
     who: Who,
     /// The member of the organization they are, for chat and calls.
     member: Option<Entry>,
-    matches: Vec<Contact2>,
+    matches: Vec<Match>,
 }
 enum Who {
-    Own(Loaded<Box<Batch>>),
+    Own(Loaded<Box<Contact>>),
     Card(Loaded<Box<Entry>>),
 }
 impl Shown {
@@ -167,7 +165,7 @@ impl Contacts {
     /// Takes a contact as a change answered it.
     pub(crate) fn took_contact(
         &mut self,
-        answer: Answer<Batch>,
+        answer: Answer<Contact>,
         said: Option<&str>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -244,7 +242,7 @@ impl Contacts {
             .into_any_element()
     }
 
-    fn draw_tools(&self, contact: &Batch, cx: &mut Context<Self>) -> Div {
+    fn draw_tools(&self, contact: &Contact, cx: &mut Context<Self>) -> Div {
         let starred = contact.starred == Some(true);
         let (stars, edits, own) = (contact.clone(), contact.clone(), contact.clone());
         let this = cx.entity();
@@ -421,7 +419,7 @@ impl Contacts {
         );
     }
 
-    fn draw_own(&self, shown: &Shown, contact: &Batch, cx: &mut Context<Self>) -> Div {
+    fn draw_own(&self, shown: &Shown, contact: &Contact, cx: &mut Context<Self>) -> Div {
         let language = cx.language();
         let lead = [contact.title.clone(), contact.company.clone()];
         let lead: Vec<_> = lead
@@ -483,7 +481,7 @@ impl Contacts {
             )
     }
 
-    fn draw_matches(&self, kept: &Batch, matches: &[Contact2], cx: &mut Context<Self>) -> Div {
+    fn draw_matches(&self, kept: &Contact, matches: &[Match], cx: &mut Context<Self>) -> Div {
         let matches: Vec<_> = matches
             .iter()
             .map(|found| {
@@ -672,12 +670,12 @@ impl Contacts {
             .emails
             .clone()
             .or(entry.email.clone().map(|email| vec![email]));
-        let phones = entry.phones.iter().flatten().map(|phone| Phone {
+        let phones = entry.phones.iter().flatten().map(|phone| NewPhone {
             value: phone.value.clone(),
             e164: phone.e164.clone(),
             kind: phone.kind.clone(),
         });
-        let contact = Contact {
+        let contact = NewContact {
             name: Name {
                 full: Some(entry.name.clone()),
                 ..Default::default()
@@ -693,7 +691,7 @@ impl Contacts {
             this.took_card(answer, window, cx);
         });
     }
-    fn took_card(&mut self, answer: Answer<Batch>, window: &mut Window, cx: &mut Context<Self>) {
+    fn took_card(&mut self, answer: Answer<Contact>, window: &mut Window, cx: &mut Context<Self>) {
         match answer {
             Ok(_) => toast(cx.text("contacts.promoted"), window, cx),
             Err(error) => toast_problem(&error, window, cx),

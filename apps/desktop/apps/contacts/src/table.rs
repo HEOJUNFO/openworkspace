@@ -1,6 +1,7 @@
 //! The person's own contacts as a table: a letter where a new one begins, the columns the person wants, and what can
 //! be done with those that are chosen.
 
+use crate::known::Contact;
 use crate::{Contacts, facts};
 use gpui::{
     AnyElement, App, ClipboardItem, Context, Div, IntoElement, Role, SharedString, Window, div,
@@ -14,8 +15,7 @@ use gpui_component::{
     scroll::ScrollableElement,
 };
 use ows_api::contacts::{
-    ContactHide, ContactHideInput, ContactList, ContactListInput, ContactUpdate,
-    ContactUpdateInput, batch_create::Batch,
+    ContactHide, ContactHideInput, ContactList, ContactListInput, ContactUpdate, ContactUpdateInput,
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words, open,
@@ -370,7 +370,7 @@ impl Contacts {
     }
 
     /// What stands at the end of a line: copy the address, edit, and a menu with the rest.
-    fn draw_contact_tools(&self, contact: &Batch, cx: &mut Context<Self>) -> Div {
+    fn draw_contact_tools(&self, contact: &Contact, cx: &mut Context<Self>) -> Div {
         let name = contact.name.full.clone();
         let copied = contact.emails.first().cloned();
         let has_email = copied.is_some();
@@ -470,7 +470,7 @@ impl Contacts {
         );
     }
 
-    pub(crate) fn star(&mut self, contact: &Batch, window: &Window, cx: &mut Context<Self>) {
+    pub(crate) fn star(&mut self, contact: &Contact, window: &Window, cx: &mut Context<Self>) {
         let mut changes = facts::changes_of(contact);
         changes.starred = Some(contact.starred != Some(true));
         let input = ContactUpdateInput {
@@ -483,7 +483,7 @@ impl Contacts {
         });
     }
 
-    pub(crate) fn hide(&mut self, contact: &Batch, window: &Window, cx: &mut Context<Self>) {
+    pub(crate) fn hide(&mut self, contact: &Contact, window: &Window, cx: &mut Context<Self>) {
         let input = ContactHideInput {
             id: contact.id.clone(),
             expected_version: contact.version,
@@ -503,10 +503,10 @@ impl Contacts {
 pub fn contact_menu(
     menu: gpui_component::menu::PopupMenu,
     this: &gpui::Entity<Contacts>,
-    contact: &Batch,
+    contact: &Contact,
     cx: &App,
 ) -> gpui_component::menu::PopupMenu {
-    let act = |then: fn(&mut Contacts, &Batch, &mut Window, &mut Context<Contacts>)| {
+    let act = |then: fn(&mut Contacts, &Contact, &mut Window, &mut Context<Contacts>)| {
         let (this, contact) = (this.clone(), contact.clone());
         move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
             this.update(cx, |this, cx| then(this, &contact, window, cx));

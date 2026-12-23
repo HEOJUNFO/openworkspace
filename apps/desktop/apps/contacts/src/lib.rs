@@ -6,10 +6,12 @@ mod detail;
 mod editor;
 mod exchange;
 mod facts;
+mod known;
 mod others;
 mod side;
 mod table;
 
+use crate::known::{Colleague, Contact, Department, External, Frequent, Group, Label, Pair, Trash};
 use detail::Shown;
 use editor::Editor;
 use gpui::{
@@ -22,14 +24,6 @@ use ows_api::contacts::{
     ContactListOutput, DirectoryList, DirectoryListInput, ExternalList, ExternalListInput,
     FrequentList, FrequentListInput, LabelList, LabelListInput, OtherList, OtherListInput,
     OtherListOutput, TrashList, TrashListInput,
-    addressbook_search::Result,
-    batch_create::Batch,
-    contact_duplicates_all::Pair,
-    directory_list::{Department, Group},
-    external_get::External,
-    frequent_list::Frequent,
-    label_list::Label as Label2,
-    trash_list::Trash,
 };
 use ows_ui::{
     Answer, Calls, Entry, Loaded, Page, Route, Words, Workspace, page,
@@ -79,7 +73,7 @@ impl Place {
 
 /// The organization, as far as it was read.
 struct Directory {
-    entries: Vec<Result>,
+    entries: Vec<Colleague>,
     departments: Vec<Department>,
     groups: Vec<Group>,
     restricted: bool,
@@ -91,13 +85,13 @@ pub struct Contacts {
     search: Entity<InputState>,
     lookup: Entity<People>,
     query: String,
-    book: Loaded<Vec<Batch>>,
+    book: Loaded<Vec<Contact>>,
     next: Option<String>,
     /// How many fit the search, where the server says.
     fitting: Option<i64>,
     /// How many contacts the person has.
     total: Option<i64>,
-    labels: Vec<Label2>,
+    labels: Vec<Label>,
     pairs: Loaded<Vec<Pair>>,
     frequent: Loaded<Vec<Frequent>>,
     others: Loaded<OtherListOutput>,
@@ -382,10 +376,10 @@ impl Contacts {
         }
     }
 
-    fn people(&self) -> &[Batch] {
+    fn people(&self) -> &[Contact] {
         self.book.ready().map_or(&[], Vec::as_slice)
     }
-    fn label(&self, id: &str) -> Option<&Label2> {
+    fn label(&self, id: &str) -> Option<&Label> {
         self.labels.iter().find(|label| label.id == id)
     }
     fn label_names(&self, ids: Option<&Vec<String>>) -> String {
@@ -396,10 +390,10 @@ impl Contacts {
         names.join(", ")
     }
     /// The chosen contacts of the book or of the trash.
-    fn chosen_people(&self) -> Vec<Batch> {
+    fn chosen_people(&self) -> Vec<Contact> {
         let trash = self.trash.ready().into_iter().flatten();
         let trash = trash.map(|row| &row.contact);
-        let all: Vec<&Batch> = match self.place {
+        let all: Vec<&Contact> = match self.place {
             Place::Trash => trash.collect(),
             _ => self.people().iter().collect(),
         };

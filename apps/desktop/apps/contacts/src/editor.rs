@@ -3,6 +3,9 @@
 
 mod form;
 
+use crate::known::{
+    Contact, ExtraField, Label, NewAddress, NewBirthday, NewContact, NewPhone, Phone, Phonetic,
+};
 use crate::{
     Contacts,
     facts::{Region, changes_of, join_number, region, regions, split_number},
@@ -18,12 +21,7 @@ use gpui_component::{
     searchable_list::{SearchableListItem, SearchableVec},
     select::SelectState,
 };
-use ows_api::contacts::{
-    ContactCreate, ContactCreateInput, ContactUpdate, ContactUpdateInput,
-    batch_create::{Address, Batch, Birthday, Contact, ExtraField, Phone as Phone2, Phonetic},
-    contact_get::Phone,
-    label_list::Label as Label2,
-};
+use ows_api::contacts::{ContactCreate, ContactCreateInput, ContactUpdate, ContactUpdateInput};
 use ows_ui::{
     Calls, Language, Words, files, main_key,
     parts::{confirm, toast_problem},
@@ -99,7 +97,7 @@ struct PhoneForm {
     rest: Entity<InputState>,
 }
 struct AddressForm {
-    was: Address,
+    was: NewAddress,
     country: Entity<Regions>,
     lines: Entity<TextareaState>,
     locality: Entity<InputState>,
@@ -108,11 +106,11 @@ struct AddressForm {
 }
 
 pub struct Editor {
-    contact: Option<Batch>,
-    base: Contact,
+    contact: Option<Contact>,
+    base: NewContact,
     /// What the form said when it was opened, to know whether something changed.
-    first: Option<Contact>,
-    labels: Vec<Label2>,
+    first: Option<NewContact>,
+    labels: Vec<Label>,
     photo: String,
     starred: bool,
     chosen: Vec<String>,
@@ -136,15 +134,15 @@ pub struct Editor {
 
 /// What the page is told.
 pub enum Written {
-    Saved(Box<Batch>, Option<Box<Batch>>),
+    Saved(Box<Contact>, Option<Box<Contact>>),
     Left,
 }
 impl EventEmitter<Written> for Editor {}
 
 impl Editor {
     pub fn new(
-        contact: Option<Batch>,
-        labels: Vec<Label2>,
+        contact: Option<Contact>,
+        labels: Vec<Label>,
         label: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -279,7 +277,7 @@ impl Editor {
             rest,
         });
     }
-    fn add_address(&mut self, address: Address, window: &mut Window, cx: &mut Context<Self>) {
+    fn add_address(&mut self, address: NewAddress, window: &mut Window, cx: &mut Context<Self>) {
         let lines = address.lines.clone().unwrap_or_default().join("\n");
         let form = AddressForm {
             country: choose_region(Some(&address.country.to_uppercase()), false, window, cx),
@@ -307,7 +305,7 @@ impl Editor {
     }
 
     /// The contact as the form has it now.
-    fn written(&self, cx: &App) -> Contact {
+    fn written(&self, cx: &App) -> NewContact {
         let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
         let some = |input: &Entity<InputState>| Some(text(input)).filter(|text| !text.is_empty());
         let mut contact = self.base.clone();
@@ -331,13 +329,13 @@ impl Editor {
             let rest = text(&form.rest);
             let (was_region, was_rest) = split_number(&form.was);
             if code == was_region.map(|region| region.code) && rest == was_rest {
-                return Phone2 {
+                return NewPhone {
                     value: form.was.value.clone(),
                     e164: form.was.e164.clone(),
                     kind: form.was.kind.clone(),
                 };
             }
-            Phone2 {
+            NewPhone {
                 value: join_number(code.and_then(region), &rest),
                 e164: None,
                 kind: form.was.kind.clone(),
@@ -349,7 +347,7 @@ impl Editor {
             let lines = lines.lines().map(|line| line.trim().to_owned());
             let lines: Vec<_> = lines.filter(|line| !line.is_empty()).collect();
             let country = form.country.read(cx).selected_value().copied();
-            let written = Address {
+            let written = NewAddress {
                 country: country.unwrap_or_default().to_owned(),
                 lines: Some(lines),
                 locality: some(&form.locality),
@@ -359,13 +357,13 @@ impl Editor {
             };
             // The line its sender wrote is no longer right once a part of it is changed.
             let formatted = form.was.formatted.clone().filter(|_| written == form.was);
-            Address {
+            NewAddress {
                 formatted,
                 ..written
             }
         });
         contact.addresses = Some(addresses.collect());
-        contact.birthday = self.month.zip(self.day).map(|(month, day)| Birthday {
+        contact.birthday = self.month.zip(self.day).map(|(month, day)| NewBirthday {
             month,
             day,
             year: text(&self.year).parse().ok(),
@@ -403,8 +401,8 @@ impl Editor {
         let contact = self.written(cx);
         let before = self.contact.clone().map(Box::new);
         let took = |this: &mut Self,
-                    answer: ows_ui::Answer<Batch>,
-                    before: Option<Box<Batch>>,
+                    answer: ows_ui::Answer<Contact>,
+                    before: Option<Box<Contact>>,
                     window: &mut Window,
                     cx: &mut Context<Self>| {
             this.saving = false;
@@ -494,7 +492,7 @@ fn carried(path: &PathBuf) -> Option<String> {
 impl Contacts {
     pub(crate) fn edit(
         &mut self,
-        contact: Option<Batch>,
+        contact: Option<Contact>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {

@@ -1,6 +1,7 @@
 //! The lists beside the person's own contacts: who they are often in touch with, whom else they were in touch with,
 //! the organization, its shared contacts, what may be the same person twice, and the trash.
 
+use crate::known::{Contact, Pair};
 use crate::{Contacts, Place, facts, table::lead};
 use gpui::{
     AnyElement, App, Context, Div, IntoElement, Role, SharedString, Stateful, Window, div,
@@ -14,8 +15,7 @@ use gpui_component::{
 };
 use ows_api::contacts::{
     ContactMerge, ContactMergeInput, DuplicatesDismiss, DuplicatesDismissInput, OtherDismiss,
-    OtherDismissInput, OtherPromote, OtherPromoteInput, batch_create::Batch,
-    contact_duplicates_all::Pair,
+    OtherDismissInput, OtherPromote, OtherPromoteInput,
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, Workspace, open_link,
@@ -91,7 +91,7 @@ fn together(parts: [Option<String>; 2], between: &str) -> String {
     parts.join(between)
 }
 /// How a contact is told apart from another: its addresses, or its number.
-pub fn reach(contact: &Batch) -> String {
+pub fn reach(contact: &Contact) -> String {
     if contact.emails.is_empty() {
         contact
             .phones
@@ -480,7 +480,7 @@ impl Contacts {
         })
     }
     fn draw_pair(&self, pair: &Pair, cx: &mut Context<Self>) -> AnyElement {
-        let side = |one: &Batch, cx: &mut Context<Self>| {
+        let side = |one: &Contact, cx: &mut Context<Self>| {
             let id = one.id.clone();
             row()
                 .id(SharedString::from(id.clone()))
@@ -552,8 +552,8 @@ impl Contacts {
     }
     pub(crate) fn merge_pair(
         &mut self,
-        kept: &Batch,
-        duplicate: &Batch,
+        kept: &Contact,
+        duplicate: &Contact,
         window: &Window,
         cx: &mut Context<Self>,
     ) {

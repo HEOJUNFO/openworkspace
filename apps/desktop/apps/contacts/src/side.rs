@@ -1,9 +1,9 @@
 //! The list on the left, and the head over the content.
 
+use crate::known::Label;
 use crate::{Contacts, Place};
 use gpui::{AnyElement, App, Context, Div, IntoElement, SharedString, div, prelude::*, px};
 use gpui_component::{menu::DropdownMenu, scroll::ScrollableElement};
-use ows_api::contacts::label_list::Label as Label2;
 use ows_ui::{
     Named, Paints, Words,
     parts::{
@@ -123,7 +123,7 @@ impl Contacts {
             )
     }
 
-    fn draw_label(&self, label: &Label2, cx: &mut Context<Self>) -> AnyElement {
+    fn draw_label(&self, label: &Label, cx: &mut Context<Self>) -> AnyElement {
         let place = Place::Label(label.id.clone());
         let open = self.place == place;
         let (this, own) = (cx.entity(), label.clone());

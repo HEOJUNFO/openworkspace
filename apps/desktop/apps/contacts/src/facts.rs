@@ -1,19 +1,14 @@
 //! What is known about contacts, without a window: what a change sends, how dates and addresses read, which contacts
 //! are merged with which, and the regions with their calling codes.
 
-use ows_api::contacts::{
-    batch_create::{Batch, Contact, Name},
-    contact_combine::GroupItem,
-    contact_duplicates_all::Pair,
-    contact_get::{Address, Birthday, Phone},
-};
+use crate::known::{Address, Birthday, Contact, GroupItem, Name, NewContact, Pair, Phone};
 use ows_ui::Language;
 use std::sync::LazyLock;
 
 /// A contact as a change sends it: everything the person can write, with what empties a field said outright.
-pub fn changes_of(contact: &Batch) -> Contact {
+pub fn changes_of(contact: &Contact) -> NewContact {
     let whole = serde_json::to_value(contact).unwrap_or_default();
-    let mut changes: Contact = serde_json::from_value(whole).unwrap_or_default();
+    let mut changes: NewContact = serde_json::from_value(whole).unwrap_or_default();
     changes.starred = Some(contact.starred.unwrap_or_default());
     changes.photo = Some(contact.photo.clone().unwrap_or_default());
     changes.extra_fields = Some(changes.extra_fields.unwrap_or_default());
@@ -21,7 +16,7 @@ pub fn changes_of(contact: &Batch) -> Contact {
     changes
 }
 
-pub fn named(contact: &Batch) -> GroupItem {
+pub fn named(contact: &Contact) -> GroupItem {
     GroupItem {
         id: contact.id.clone(),
         version: contact.version,
@@ -198,8 +193,8 @@ pub fn merge_groups(pairs: &[Pair]) -> Vec<Vec<GroupItem>> {
 }
 
 /// The people somebody wrote down, one to a line: a name, an address, or `name <address>`.
-pub fn written_down(text: &str) -> Vec<Contact> {
-    let contact = |name: &str, email: Option<&str>| Contact {
+pub fn written_down(text: &str) -> Vec<NewContact> {
+    let contact = |name: &str, email: Option<&str>| NewContact {
         name: Name {
             full: Some(name.trim().trim_matches('"').to_owned()),
             ..Default::default()
@@ -277,7 +272,7 @@ mod tests {
 
     #[test]
     fn pairs_that_share_somebody_are_one_group() {
-        let of = |id: &str| Batch {
+        let of = |id: &str| Contact {
             id: id.into(),
             ..Default::default()
         };
@@ -301,7 +296,7 @@ mod tests {
 
     #[test]
     fn a_change_says_what_is_empty() {
-        let changes = changes_of(&Batch {
+        let changes = changes_of(&Contact {
             id: "one".into(),
             emails: vec!["a@b.example".into()],
             ..Default::default()

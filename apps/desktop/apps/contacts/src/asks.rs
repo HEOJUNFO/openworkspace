@@ -1,5 +1,6 @@
 //! What Contacts asks in a dialog: labels, several contacts at once, merging, the trash, and how the table looks.
 
+use crate::known::{Contact, GroupItem, Label};
 use crate::{
     Contacts, Place, facts,
     table::{Column, Looks},
@@ -16,8 +17,7 @@ use ows_api::contacts::{
     BatchCreate, BatchCreateInput, ContactCombine, ContactCombineInput, ContactTrash,
     ContactTrashInput, ContactUpdate, ContactUpdateInput, LabelAssign, LabelAssignInput,
     LabelCreate, LabelCreateInput, LabelDelete, LabelDeleteInput, LabelUpdate, LabelUpdateInput,
-    TrashChange, TrashChangeInput, batch_create::Batch, contact_combine::GroupItem,
-    label_list::Label as Label2,
+    TrashChange, TrashChangeInput,
 };
 use ows_ui::{
     Answer, Calls, Named, Words, Workspace,
@@ -48,8 +48,8 @@ impl Contacts {
     /// Says that a contact is saved, with a way back to what it was.
     pub(crate) fn say_saved(
         &mut self,
-        saved: &Batch,
-        before: Option<&Batch>,
+        saved: &Contact,
+        before: Option<&Contact>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -103,7 +103,7 @@ impl Contacts {
     }
     pub(crate) fn ask_trash(
         &mut self,
-        people: Vec<Batch>,
+        people: Vec<Contact>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -240,7 +240,7 @@ impl Contacts {
     /// Asks for a label's name, to make one or to rename one.
     pub(crate) fn ask_label(
         &mut self,
-        label: Option<Label2>,
+        label: Option<Label>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -282,7 +282,7 @@ impl Contacts {
     }
     pub(crate) fn ask_delete_label(
         &mut self,
-        label: &Label2,
+        label: &Label,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -473,7 +473,7 @@ impl Contacts {
     }
 }
 
-fn save_label(label: Option<&Label2>, name: String, window: &Window, cx: &mut Context<Contacts>) {
+fn save_label(label: Option<&Label>, name: String, window: &Window, cx: &mut Context<Contacts>) {
     match label {
         Some(label) => {
             let input = LabelUpdateInput {
@@ -496,13 +496,13 @@ fn save_label(label: Option<&Label2>, name: String, window: &Window, cx: &mut Co
 
 /// Which label the chosen contacts get, or lose.
 struct Assign {
-    labels: Vec<Label2>,
+    labels: Vec<Label>,
     label: Option<String>,
     name: Entity<InputState>,
     remove: bool,
 }
 impl Assign {
-    fn new(labels: Vec<Label2>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(labels: Vec<Label>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let placeholder = cx.text("contacts.labelName");
         Self {
             label: labels.first().map(|label| label.id.clone()),
