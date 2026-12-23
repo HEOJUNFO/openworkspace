@@ -134,6 +134,27 @@ fn a_version_saved_at_the_last_moment_is_not_written_over() {
 }
 
 #[test]
+fn a_name_given_in_drive_while_the_file_moves_comes_here() {
+    let mut desk = with(&[("Plan.txt", "plan"), ("Team/b.txt", "b")]);
+    let id = desk.there("Plan.txt").unwrap();
+    let (mut once, cloud) = (Some(id), desk.cloud.clone());
+    *desk.fuse.meanwhile.lock().unwrap() = Some(Box::new(move |call| {
+        if call == "shift"
+            && let Some(id) = once.take()
+        {
+            cloud.change(&id, |item| item.name = "Plan of May.txt".into());
+        }
+    }));
+    desk.rename("My files/Plan.txt", "My files/Team/Plan.txt");
+    even(&mut desk);
+    assert_eq!(
+        desk.text("My files/Team/Plan of May.txt").as_deref(),
+        Some("plan")
+    );
+    assert!(desk.there("Team/Plan of May.txt").is_some());
+}
+
+#[test]
 fn moves_and_names_keep_the_file_in_drive() {
     let mut desk = with(&[("a.txt", "a"), ("Team/b.txt", "b"), ("Team/c.txt", "c")]);
     let (a, b, team) = (

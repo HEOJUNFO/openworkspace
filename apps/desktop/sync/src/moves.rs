@@ -122,10 +122,12 @@ impl Engine {
         }
         match self.remote.shift(id, name.as_deref(), folder) {
             Ok(now) => {
-                entry.name = now.name.clone();
-                entry.here = here.to_owned();
+                if name.is_some() {
+                    entry.numbered = lacks_ending(here, &now);
+                    (entry.name, entry.here) = (now.name.clone(), here.to_owned());
+                }
+                // Another name that somebody gave it in Drive just now is not what both agree on: it comes next.
                 entry.parent = parent.to_owned();
-                entry.numbered = lacks_ending(here, &now);
                 self.all.insert(id.to_owned(), now);
                 self.agree(entry)?;
                 Ok(Next::Again)

@@ -472,8 +472,9 @@ fn storm(seed: u64) -> Result<(), String> {
 }
 
 /// Storms that once ended badly, out of some hundred thousand.
-const FOUND: [u64; 12] = [
+const FOUND: [u64; 14] = [
     109413, 109901, 117043, 125817, 125951, 127958, 128627, 233224, 236004, 236978, 239121, 331916,
+    417278, 421349,
 ];
 
 #[test]
