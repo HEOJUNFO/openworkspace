@@ -24,6 +24,7 @@ fn brings_people_and_files() {
         tour.shot("person");
         tour.click("confirm");
         tour.wait("edit Grace Hopper");
+        tour.wait_gone("confirm");
         settle(&mut tour);
         tour.click("link-chat");
         opens(&mut tour, "find-offer");
@@ -36,6 +37,7 @@ fn brings_people_and_files() {
         tour.shot("chat");
         tour.click("confirm");
         tour.wait("unlink Atlas launch");
+        tour.wait_gone("confirm");
         settle(&mut tour);
         tour.click("make-group");
         opens(&mut tour, "group-name");

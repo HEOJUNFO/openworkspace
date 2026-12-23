@@ -142,10 +142,12 @@ pub fn clear(tour: &mut Tour) {
 }
 /// The first thing on the screen whose name begins so, for what is named after the data.
 pub fn first(tour: &mut Tour, begins: &str) -> String {
-    settle(tour);
-    let shown = tour.names();
-    let found = shown.iter().find(|name| name.starts_with(begins));
-    found
-        .unwrap_or_else(|| panic!("nothing begins with {begins}: {shown:?}"))
-        .clone()
+    for _ in 0..20 {
+        settle(tour);
+        let shown = tour.names();
+        if let Some(found) = shown.into_iter().find(|name| name.starts_with(begins)) {
+            return found;
+        }
+    }
+    panic!("nothing begins with {begins}: {:?}", tour.names());
 }

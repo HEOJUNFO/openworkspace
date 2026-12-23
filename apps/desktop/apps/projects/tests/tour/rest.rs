@@ -122,7 +122,7 @@ fn follows_up() {
         settle(&mut tour);
         settle(&mut tour);
         tour.shot("checked");
-        tour.click("tasks late");
+        press(&mut tour, "project overview", "tasks late");
         settle(&mut tour);
         tour.shot("late");
         section(&mut tour, "approvals");

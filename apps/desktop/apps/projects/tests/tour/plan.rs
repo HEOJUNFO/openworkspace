@@ -121,6 +121,7 @@ fn changes_who_takes_part() {
         settle(&mut tour);
         tour.click("confirm");
         tour.wait("edit Grace Hopper");
+        tour.wait_gone("confirm");
         settle(&mut tour);
         tour.click("link-group");
         opens(&mut tour, "group-chosen");
