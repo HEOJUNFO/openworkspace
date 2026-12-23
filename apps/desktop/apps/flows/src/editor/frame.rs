@@ -48,6 +48,7 @@ impl Editor {
         if !self.is_editable() {
             let words = [("name", (&flow.owner.name).into())];
             let copy = Button::new("make-copy")
+                .outline()
                 .small()
                 .label(cx.text("flows.editor.copy"))
                 .on_click(cx.listener(|this, _, window, cx| this.copy(window, cx)))
@@ -67,6 +68,7 @@ impl Editor {
                 let pointer = format!("{}/with/nodeVersion", newer.pointer);
                 let id = SharedString::from(format!("upgrade {at}"));
                 Button::new(id.clone())
+                    .outline()
                     .small()
                     .label(cx.text_with("flows.datasync.upgradeVersion", &words))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -297,6 +299,7 @@ impl Editor {
         let fit = act("fit", "fit_screen", "flows.editor.fit", Chart::fit);
         let testing = self.side == Side::Test && self.adding.is_none();
         let test = Button::new("test")
+            .outline()
             .icon(symbol("science"))
             .disabled(!editable)
             .label(cx.text("flows.editor.test"))
@@ -313,7 +316,11 @@ impl Editor {
                 "flows.editor.turnOn"
             }))
             .on_click(cx.listener(|this, _, window, cx| this.turn(window, cx)));
-        let turn = if flow.enabled { turn } else { turn.primary() };
+        let turn = if flow.enabled {
+            turn.outline()
+        } else {
+            turn.primary()
+        };
         row()
             .flex_none()
             .h(px(56.))
@@ -357,7 +364,7 @@ impl Editor {
             Side::Activity => {
                 let title = cx.text("flows.editor.side.activity");
                 column()
-                    .size_full()
+                    .w_full()
                     .child(
                         div()
                             .p(px(16.))
