@@ -14,13 +14,7 @@ import {
   type ProcessStageSummary,
   type StageTimeClass,
 } from "@open-workspace/core/outcomes-stages";
-
-function formatDurationMs(ms: number): string {
-  if (ms >= 3_600_000) return `${displayNumber(ms / 3_600_000, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}h`;
-  if (ms >= 60_000) return `${displayNumber(ms / 60_000, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}m`;
-  if (ms >= 1000) return `${displayNumber(ms / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}s`;
-  return `${displayNumber(Math.round(ms))}ms`;
-}
+import { runDuration } from "./labels";
 
 /**
  * Separated Stage Times (Y.2) and Graded Outside Outcomes with isolated Unknown pill (Y.3).
@@ -111,7 +105,7 @@ export function StageOutcomesPanel() {
                       key={cls}
                       className={`fl-stage-seg fl-stage-${cls}`}
                       style={{ width: `${Math.max(pct, 2)}%` }}
-                      title={`${t(`flows.stages.class.${cls}`)}: ${formatDurationMs(durationMs)}`}
+                      title={`${t(`flows.stages.class.${cls}`)}: ${runDuration(durationMs, displayNumber)}`}
                     />
                   );
                 })}
@@ -124,7 +118,7 @@ export function StageOutcomesPanel() {
                     <span key={cls} className="fl-stage-legend-item" data-stage-class={cls}>
                       <i className={`fl-stage-dot fl-stage-${cls}`} aria-hidden />
                       <span>{t(`flows.stages.class.${cls}`)}</span>
-                      <strong>{formatDurationMs(durationMs)}</strong>
+                      <strong>{runDuration(durationMs, displayNumber)}</strong>
                     </span>
                   );
                 })}
@@ -133,7 +127,7 @@ export function StageOutcomesPanel() {
               <div className="fl-stage-pills">
                 <span className="fl-badge" data-testid="flows-llmops-error-rate">
                   {t("flows.stages.llmopsRate", {
-                    percent: Math.round(stageSummary.llmOpsQuality.aiErrorRate * 100),
+                    percent: stageSummary.llmOpsQuality.aiErrorRate,
                     count: stageSummary.llmOpsQuality.aiAttributableFailures,
                   })}
                 </span>
@@ -144,7 +138,7 @@ export function StageOutcomesPanel() {
                 </span>
                 <span className="fl-badge">
                   {t("flows.stages.humanWait", {
-                    duration: formatDurationMs(stageSummary.humanWaiting.totalHumanWaitingMs),
+                    duration: runDuration(stageSummary.humanWaiting.totalHumanWaitingMs, displayNumber),
                   })}
                 </span>
               </div>
@@ -158,7 +152,7 @@ export function StageOutcomesPanel() {
                       if (count === 0) return null;
                       return (
                         <span key={fc} className="fl-badge failed" data-failure-class={fc}>
-                          {t(`flows.stages.failure.${fc}`)}: {count}
+                          {t(`flows.stages.failure.${fc}`)}: {displayNumber(count)}
                         </span>
                       );
                     })}
@@ -185,7 +179,7 @@ export function StageOutcomesPanel() {
                   <span className="fl-badge fl-badge-unknown" data-testid="flows-outcomes-unknown-pill">
                     {t("flows.stages.outcomesUnknown", {
                       count: outcomeSummary.unknownCount,
-                      percent: Math.round(outcomeSummary.unknownRate * 100),
+                      percent: outcomeSummary.unknownRate,
                     })}
                   </span>
                 </div>
@@ -199,7 +193,7 @@ export function StageOutcomesPanel() {
                         className={`fl-badge ${g === "unknown" ? "fl-badge-unknown" : g === "completed_in_business_terms" ? "done" : ""}`}
                         data-grade={g}
                       >
-                        {t(`flows.stages.graded.${g}`)}: {count}
+                        {t(`flows.stages.graded.${g}`)}: {displayNumber(count)}
                       </span>
                     );
                   })}

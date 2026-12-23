@@ -39,7 +39,7 @@ export default {
     description: "用于检查数据驻留规则的服务区域。",
   },
   "knowledge.ocrUrl": {
-    label: "文档识别服务地址",
+    label: "Document Intelligence 服务地址",
     description: "部署管理员配置 prebuilt-read 模型的 HTTPS 服务地址。",
   },
   "knowledge.openSearchCredential": {
@@ -76,6 +76,6 @@ export default {
   },
   "knowledge.uploadTextMaxMiB": {
     label: "上传文件的文本提取上限（MiB）",
-    description: "限制本地 PDF 解析和 OCR 的单个文件大小。超过上限仍可按文件名检索。",
+    description: "Office 转换、PDF 文本提取或 OCR 可处理的上传文件大小上限。超过上限仍可按文件名检索。",
   },
 } satisfies Record<string, SettingTranslation>;

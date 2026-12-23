@@ -34,6 +34,42 @@
     "ar-SA": {
       "name": "المعرفة",
       "description": "ابحث في المحتوى الذي يمكنك قراءته واستكشف الروابط بين الأشخاص والمستندات والرسائل."
+    },
+    "zh-HK": {
+      "name": "知識庫",
+      "description": "搜尋目前有權閱讀的內容，探索人員、文件和訊息之間的關係。"
+    },
+    "ca-ES": {
+      "name": "Coneixement",
+      "description": "Cerca el contingut que pots llegir ara i explora les relacions entre persones, documents i missatges."
+    },
+    "it-IT": {
+      "name": "Conoscenza",
+      "description": "Cerca nei contenuti che puoi leggere ed esplora le relazioni tra persone, documenti e messaggi."
+    },
+    "ru-RU": {
+      "name": "База знаний",
+      "description": "Ищите в доступных вам материалах и исследуйте связи между людьми, документами и сообщениями."
+    },
+    "pl-PL": {
+      "name": "Baza wiedzy",
+      "description": "Przeszukuj dostępne treści i odkrywaj powiązania między ludźmi, dokumentami i wiadomościami."
+    },
+    "sk-SK": {
+      "name": "Znalosti",
+      "description": "Prehľadávajte obsah, ktorý môžete čítať, a skúmajte vzťahy medzi ľuďmi, dokumentmi a správami."
+    },
+    "id-ID": {
+      "name": "Pengetahuan",
+      "description": "Telusuri konten yang dapat Anda baca saat ini dan jelajahi hubungan antara orang, dokumen, dan pesan."
+    },
+    "vi-VN": {
+      "name": "Kiến thức",
+      "description": "Tìm trong nội dung bạn có quyền đọc và khám phá mối liên hệ giữa con người, tài liệu và tin nhắn."
+    },
+    "fa-IR": {
+      "name": "دانش",
+      "description": "در محتوایی که اکنون می‌توانید بخوانید جستجو کنید و ارتباط افراد، سندها و پیام‌ها را ببینید."
     }
   }
 }

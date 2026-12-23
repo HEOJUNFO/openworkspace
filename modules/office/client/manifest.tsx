@@ -63,7 +63,8 @@ if (typeof window !== "undefined") {
 
 // The editors share one set of messages under `office.*`: the names of the apps, their files and templates, and
 // what the editors say. The menus' translations are a set of their own, which the editors load when one opens.
-registerMessages("office", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("office", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 export const office: AppManifest[] = officeKinds.map((id) => {
   const { name, ...kind } = products[id];

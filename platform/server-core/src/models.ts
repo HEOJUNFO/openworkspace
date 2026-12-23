@@ -1,6 +1,5 @@
-import { moduleMessages } from "./localization.ts";
+import { texts } from "./texts.ts";
 import english from "./messages.ts";
-import chinese from "./messages.zh-CN.ts";
 import type { PassageEvidence } from "@open-workspace/core/call-artifacts";
 import type { Availability, JsonSchema } from "@open-workspace/core/capability";
 import type { ExecutionContext } from "@open-workspace/core/context";
@@ -644,10 +643,9 @@ export const MODELS = token<ModelService>("workspace.models", "the models, calle
 
 /** Shared user-facing reason returned when a model-dependent capability is checked or invoked without any configured model (BP70 / Part P.3). */
 export const NO_MODEL_CONFIGURED_REASON = english["workspace.models.configure"];
-const modelMessages = moduleMessages(english, { "zh-CN": chinese });
 
 export async function modelSetupReason(context: Pick<ExecutionContext, "localization">) {
-  return (await modelMessages(context))("workspace.models.configure");
+  return (await texts(context))("workspace.models.configure");
 }
 
 /** Whether the workspace has at least one configured, usable model (BP70 / Part P.3). */

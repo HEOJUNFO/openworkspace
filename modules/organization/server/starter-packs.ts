@@ -12,6 +12,7 @@ import { platformSteps, type SetupStepDeclaration } from "@open-workspace/core/s
 import { skillCapabilities } from "@open-workspace/core/skills";
 import {
   DEFAULT_STARTER_PACK_LOCALE,
+  loadStarterPackLanguage,
   localizeStarterPackText,
   previewStarterPack,
   STARTER_PACKS,
@@ -19,11 +20,13 @@ import {
   starterPackCapabilities,
   starterPackComponents,
   starterPackEvents,
+  starterPackTag,
   type AppliedStarterPack,
   type StarterPackAppliedResources,
   type StarterPackComponent,
   type StarterPackDefinition,
   type StarterPackId,
+  type StarterPackLanguage,
   type StarterPackPreview,
 } from "@open-workspace/core/starter-packs";
 import { teamDriveGovernanceOperations, teamDriveOperations } from "@open-workspace/core/team-drives";
@@ -261,8 +264,7 @@ export function createStarterPacks(options: {
 
   // Shared sample content must be the same for administrators with different personal languages.
   async function defaultLocale(workspace: string) {
-    const language = await options.organizationLanguage?.(workspace);
-    return language === "zh-CN" ? language : DEFAULT_STARTER_PACK_LOCALE;
+    return starterPackTag(await options.organizationLanguage?.(workspace));
   }
 
   function hasCapability(id: string): boolean {
@@ -338,7 +340,7 @@ export function createStarterPacks(options: {
 
   async function applyDepartments(
     pack: StarterPackDefinition,
-    locale: string | undefined,
+    locale: StarterPackLanguage,
     context: ExecutionContext,
     resources: StarterPackAppliedResources,
   ): Promise<void> {
@@ -429,7 +431,7 @@ export function createStarterPacks(options: {
 
   async function applyPoliciesDrive(
     pack: StarterPackDefinition,
-    locale: string | undefined,
+    locale: StarterPackLanguage,
     context: ExecutionContext,
     resources: StarterPackAppliedResources,
   ): Promise<void> {
@@ -552,7 +554,7 @@ export function createStarterPacks(options: {
 
   async function applySkills(
     pack: StarterPackDefinition,
-    locale: string | undefined,
+    locale: StarterPackLanguage,
     context: ExecutionContext,
     resources: StarterPackAppliedResources,
   ): Promise<void> {
@@ -651,7 +653,7 @@ export function createStarterPacks(options: {
 
   async function applyApprovals(
     pack: StarterPackDefinition,
-    locale: string | undefined,
+    locale: StarterPackLanguage,
     context: ExecutionContext,
     resources: StarterPackAppliedResources,
   ): Promise<void> {
@@ -690,10 +692,10 @@ export function createStarterPacks(options: {
           "approvals.template.create",
           {
             slug,
-            ...starterSummary(starter, locale),
+            ...starterSummary(starter, locale.tag),
             category: starter.category,
-            formSchema: starterSchema(starter.slug, starter.formSchema, locale),
-            chainSpec: starterChain(starter.slug, starter.chainSpec, locale),
+            formSchema: starterSchema(starter.slug, starter.formSchema, locale.tag),
+            chainSpec: starterChain(starter.slug, starter.chainSpec, locale.tag),
             specialCases: starter.specialCases,
             publish: true,
           },
@@ -724,8 +726,8 @@ export function createStarterPacks(options: {
             name: localizeStarterPackText(custom.name, locale),
             description: localizeStarterPackText(custom.description, locale),
             category: custom.category,
-            formSchema: starterSchema(custom.slug, custom.formSchema, locale),
-            chainSpec: starterChain(custom.slug, custom.chainSpec, locale),
+            formSchema: starterSchema(custom.slug, custom.formSchema, locale.tag),
+            chainSpec: starterChain(custom.slug, custom.chainSpec, locale.tag),
             specialCases: custom.specialCases ?? defaultSpecialCases(),
             publish: true,
           },
@@ -748,7 +750,7 @@ export function createStarterPacks(options: {
 
   async function applySamples(
     pack: StarterPackDefinition,
-    locale: string | undefined,
+    locale: StarterPackLanguage,
     context: ExecutionContext,
     resources: StarterPackAppliedResources,
   ): Promise<void> {
@@ -799,7 +801,12 @@ export function createStarterPacks(options: {
         requireAdmin(context, "list workspace starter packs");
         const input = (rawInput ?? {}) as { locale?: string };
         const organizationLocale = await defaultLocale(context.workspace);
-        const locale = input.locale ?? organizationLocale;
+        const locale = await loadStarterPackLanguage(input.locale ?? organizationLocale);
+        // Keep the bilingual wire format for older clients and include the requested language.
+        const summary = (field: StarterPackDefinition["name"]) =>
+          locale.tag === DEFAULT_STARTER_PACK_LOCALE || locale.tag === "zh-CN"
+            ? field
+            : { ...field, [locale.tag]: locale.text(field) };
         const stored = await repository.starterPacks(context.workspace);
         const byPackId = new Map(stored.map((entry) => [entry.packId, cleanApplied(entry)]));
         const packs: StarterPackSummary[] = STARTER_PACKS.map((pack) => {
@@ -807,10 +814,10 @@ export function createStarterPacks(options: {
           const applied = byPackId.get(pack.id);
           return {
             id: pack.id,
-            name: pack.name,
-            tagline: pack.tagline,
-            description: pack.description,
-            audience: pack.audience,
+            name: summary(pack.name),
+            tagline: summary(pack.tagline),
+            description: summary(pack.description),
+            audience: summary(pack.audience),
             defaultComponents: [...pack.defaultComponents],
             ...(pack.simulatedCompanyId ? { simulatedCompanyId: pack.simulatedCompanyId } : {}),
             counts: preview.counts,
@@ -827,7 +834,7 @@ export function createStarterPacks(options: {
         const input = rawInput as { packId: StarterPackId; components?: StarterPackComponent[]; locale?: string };
         const pack = starterPackById(input.packId);
         if (!pack) throw new WorkspaceError("not_found", `Unknown starter pack "${String(input.packId)}".`);
-        const locale = input.locale ?? await defaultLocale(context.workspace);
+        const locale = await loadStarterPackLanguage(input.locale ?? await defaultLocale(context.workspace));
         return previewStarterPack(pack, input.components ?? pack.defaultComponents, locale);
       },
     },
@@ -838,7 +845,7 @@ export function createStarterPacks(options: {
         const input = rawInput as { packId: StarterPackId; components?: StarterPackComponent[]; locale?: string; withTeam?: boolean };
         const pack = starterPackById(input.packId);
         if (!pack) throw new WorkspaceError("not_found", `Unknown starter pack "${String(input.packId)}".`);
-        const locale = input.locale ?? await defaultLocale(context.workspace);
+        const locale = await loadStarterPackLanguage(input.locale ?? await defaultLocale(context.workspace));
         const requested = pack.id === "blank"
           ? []
           : starterPackComponents.filter((component) => (input.components ?? pack.defaultComponents).includes(component));

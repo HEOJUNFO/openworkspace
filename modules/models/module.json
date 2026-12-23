@@ -38,6 +38,42 @@
     "ar-SA": {
       "name": "نماذج الذكاء الاصطناعي",
       "description": "أدِر موفري النماذج والنماذج المتاحة والاستخدامات التي تحددها الوحدات. تمر جميع الاستدعاءات عبر خدمة واحدة تطبّق سياسات المؤسسة وميزانياتها."
+    },
+    "zh-HK": {
+      "name": "AI 模型",
+      "description": "透過同一服務管理模型供應商連接、可用模型及各模組申報的用途，並遵守機構的政策和預算。"
+    },
+    "ca-ES": {
+      "name": "Models d’IA",
+      "description": "Connexions amb proveïdors, models disponibles i usos declarats pels mòduls en un sol servei, d’acord amb les polítiques i els pressupostos de l’organització."
+    },
+    "it-IT": {
+      "name": "Modelli IA",
+      "description": "Connessioni ai fornitori, modelli disponibili e utilizzi dichiarati dai moduli in un unico servizio, nel rispetto delle regole e dei budget dell’organizzazione."
+    },
+    "ru-RU": {
+      "name": "Модели ИИ",
+      "description": "Подключения к поставщикам, доступные модели и заявленные модулями сценарии использования в одной службе с учётом политик и бюджетов организации."
+    },
+    "pl-PL": {
+      "name": "Modele AI",
+      "description": "Połączenia z dostawcami, dostępne modele i zastosowania zgłoszone przez moduły w jednej usłudze zgodnej z zasadami i budżetami organizacji."
+    },
+    "sk-SK": {
+      "name": "Modely AI",
+      "description": "Pripojenia k poskytovateľom, dostupné modely a použitia určené modulmi v jednej službe podľa pravidiel a rozpočtov organizácie."
+    },
+    "id-ID": {
+      "name": "Model AI",
+      "description": "Koneksi penyedia, model yang tersedia, dan penggunaan yang dinyatakan modul dalam satu layanan sesuai kebijakan dan anggaran organisasi."
+    },
+    "vi-VN": {
+      "name": "Mô hình AI",
+      "description": "Kết nối nhà cung cấp, các mô hình và mục đích sử dụng do mô-đun khai báo trong một dịch vụ tuân thủ chính sách và ngân sách của tổ chức."
+    },
+    "fa-IR": {
+      "name": "مدل‌های هوش مصنوعی",
+      "description": "اتصال به ارائه‌دهندگان، مدل‌های موجود و کاربردهای اعلام‌شدهٔ ماژول‌ها در یک سرویس مشترک، مطابق سیاست‌ها و بودجهٔ سازمان."
     }
   }
 }

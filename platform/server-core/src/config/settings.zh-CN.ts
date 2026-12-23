@@ -377,7 +377,7 @@ export default {
   },
   "workspace.s3.endpoint": {
     label: "对象存储地址",
-    description: "S3 兼容服务的地址。使用 Amazon S3 时留空。",
+    description: "S3 兼容服务的地址，例如 http://seaweedfs:8333。使用 Amazon S3 时留空。",
   },
   "workspace.s3.pathStyle": {
     label: "在路径中指定存储桶",

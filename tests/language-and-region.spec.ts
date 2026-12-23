@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { preferences, resetOrganizationLanguage, resetPreferences } from "./support/localization";
+import { interfaceLanguages } from "../platform/core/src/localization";
+import { preferences, resetOrganizationLanguage, resetPreferences, setLanguage } from "./support/localization";
 import { openAccountSettings, row, SERVER, startEmpty, tool } from "./support/workspace";
 
 test.beforeEach(startEmpty);
@@ -7,6 +8,46 @@ test.beforeEach(resetOrganizationLanguage);
 test.beforeEach(resetPreferences);
 test.afterEach(resetPreferences);
 test.afterEach(resetOrganizationLanguage);
+
+test("every offered interface language loads its own settings, direction and accessible label (GAT-03)", async ({ page, request }) => {
+  test.slow();
+  await page.goto("/#/settings");
+  await page.getByLabel("Interface language").click();
+  const choices = page.getByRole("dialog").locator("button[lang]");
+  await expect(choices).toHaveCount(interfaceLanguages.length);
+  for (const { tag, name, direction, state } of interfaceLanguages) {
+    const group = page.getByRole("dialog").getByRole("group", { name: state === "complete" ? "Complete" : "Awaiting review" });
+    const option = group.locator(`button[lang="${tag}"]`);
+    await expect(option).toHaveText(name);
+    await expect(option).toHaveAttribute("dir", direction);
+  }
+  await page.keyboard.press("Escape");
+  const titles = new Set<string>();
+  for (const { tag, direction } of interfaceLanguages) {
+    await setLanguage(request, tag);
+    await page.goto(`/?languageTest=${tag}#/settings`);
+    await expect(page.locator("html")).toHaveAttribute("lang", tag);
+    await expect(page.locator("html")).toHaveAttribute("dir", direction);
+    const title = page.locator(".lr-settings h1");
+    await expect(title).toBeVisible();
+    const label = await title.innerText();
+    expect(label).not.toContain("localization.");
+    if (tag !== "en-US") expect(label).not.toBe("Language and region");
+    if (tag !== "en-US") {
+      const gaps = await page.evaluate(locale => {
+        const { openWorkspaceMessages } = globalThis as unknown as { openWorkspaceMessages: { missing(tag: string): { id: string }[] } };
+        return openWorkspaceMessages.missing(locale).map(({ id }) => id);
+      }, tag);
+      expect(gaps, tag).toEqual([]);
+    }
+    titles.add(label);
+    const control = page.locator("#uiLocale");
+    await expect(control).toHaveAccessibleName(/\S/);
+    if (tag !== "en-US") await expect(control).not.toHaveAccessibleName("Interface language");
+  }
+  // Hong Kong and Taiwan may share the same heading.
+  expect(titles.size).toBeGreaterThanOrEqual(interfaceLanguages.length - 1);
+});
 
 test("Drive selection counts follow the saved format region in the same interface language (GAT-09)", async ({ page, request }) => {
   await tool(request, "office_document_create", { kind: "doc", name: "Regional format check" });
@@ -27,6 +68,26 @@ test("Drive selection counts follow the saved format region in the same interfac
   await page.goto("/#/settings");
   await region.selectOption("de-DE");
   await saveAndSelectFile("1 selected");
+});
+
+test("security scores use the selected digits on screen and in the accessible name, as do reports (BP31, BP16, GAT-09)", async ({ page, request }) => {
+  const { preferences: current } = await preferences(request);
+  const saved = await request.post(SERVER + "/workspace-api/capabilities/localization.preferences.update", {
+    data: { changes: {
+      uiLocale: { value: "ja-JP", expectedVersion: current.uiLocale.version },
+      formatLocale: { value: "en-US-u-nu-arab", expectedVersion: current.formatLocale.version },
+    } },
+  });
+  expect(saved.ok()).toBeTruthy();
+  await page.goto("/#/admin/p/console.posture");
+  const score = page.locator(".sp-gauge-value");
+  await expect(score).toHaveText(/^[\u0660-\u0669]+$/);
+  await expect(page.locator(".sp-gauge")).toHaveAccessibleName("セキュリティ スコア：\u0661\u0660\u0660 点中 " + await score.textContent() + " 点");
+  await expect(page.locator(".sp-metric strong").first()).toHaveText(/^[\u0660-\u0669]+$/);
+
+  await page.goto("/#/admin/p/console.reports");
+  await expect(page.locator(".rp-private")).toContainText("このグループは \u0661\u0660 人未満です。");
+  await expect(page.getByRole("option", { name: "過去 \u0661\u0664 日間" })).toHaveCount(1);
 });
 
 test("saves independent language, format and zone preferences, and can opt out of following the device (GAT-01, GAT-07)", async ({ browser, page, request }) => {
@@ -230,8 +291,33 @@ test("currency policy changes the display of the original amount independently o
   expect([context.uiLocale, context.currencyDisplay]).toEqual(["en-US", "code"]);
 });
 
+test("the organization language picker stores the original language tags (GAT-06)", async ({ page, request }) => {
+  await page.goto("/#/admin/localization");
+  const list = page.locator('[data-setting-key="localization.allowedUiLocales"]');
+  await list.getByRole("button", { name: "Change", exact: true }).click();
+  const choices = list.getByRole("checkbox");
+  await expect(choices).toHaveCount(19);
+  for (const box of await choices.all()) await box.uncheck();
+  for (const tag of ["en-US", "zh-CN", "ja-JP", "ar-SA"]) {
+    await list.getByRole("checkbox", { name: new RegExp(tag) }).check();
+  }
+  await list.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(list.getByRole("button", { name: "Change", exact: true })).toBeVisible();
+  const allowed = ["ar-SA", "en-US", "ja-JP", "zh-CN"];
+  expect((await preferences(request)).allowedUiLocales.toSorted()).toEqual(allowed);
+  await page.goto("/#/help");
+  await page.reload();
+  const language = page.getByTestId("help-language-switch");
+  await expect(language.locator("option")).toHaveCount(allowed.length);
+  await language.selectOption("ar-SA");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await language.selectOption("ja-JP");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja-JP");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+});
+
 test("shows deployment defaults read-only and rejects a stale organization save (GAT-06, GAT-08)", async ({ context, page }) => {
-  const second = await context.newPage();
+  let second: typeof page | undefined;
   try {
     await page.goto("/#/admin/localization");
     await expect(page.getByRole("heading", { name: "Language and region" })).toBeVisible();
@@ -252,6 +338,8 @@ test("shows deployment defaults read-only and rejects a stale organization save 
     await expect(page.getByText(/WORKSPACE_TIME_DEFAULT_ZONE/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Change", exact: true })).toHaveCount(0);
     await page.getByRole("link", { name: "Organization language and region", exact: true }).click();
+    // Keep the picker in the foreground while exercising all 19 checkboxes.
+    second = await context.newPage();
     await second.goto(page.url());
     const setting = (tab: typeof page) => tab.getByRole("region", { name: "Time zone", exact: true });
     for (const tab of [page, second]) await setting(tab).getByRole("button", { name: "Change", exact: true }).click();
@@ -275,6 +363,48 @@ test("shows deployment defaults read-only and rejects a stale organization save 
     await page.getByRole("link", { name: "My language and region" }).click();
     await expect(page.getByLabel("Time zone", { exact: true })).toBeEnabled();
   } finally {
-    await second.close();
+    await second?.close();
   }
+});
+
+test("a failed language download keeps the previous preference and other drafts until retry (GAT-11)", async ({ page, request }) => {
+  await page.goto("/#/settings");
+  await page.getByLabel("Interface language").click();
+  const chooser = page.getByRole("dialog", { name: "Choose a language" });
+  await chooser.locator('button[lang="de-DE"]').click();
+  await chooser.getByRole("button", { name: "Save" }).click();
+  const format = page.getByLabel("Format region", { exact: true });
+  await format.selectOption("fr-FR");
+  await page.route("**/de-DE-*.js", route => route.abort(), { times: 1 });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const feedback = page.locator(".ow-language-progress");
+  await expect(feedback.getByRole("status")).toContainText("Deutsch");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+  await expect(format).toHaveValue("fr-FR");
+  expect((await preferences(request)).context.uiLocale).toBe("en-US");
+  await feedback.getByRole("button", { name: "Retry" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "de-DE");
+  await expect(feedback).toHaveCount(0);
+  const result = (await preferences(request)).context;
+  expect([result.uiLocale, result.formatLocale]).toEqual(["de-DE", "fr-FR"]);
+});
+
+test("an inherited language retries without writing the organization setting twice (GAT-06, GAT-11)", async ({ page, request }) => {
+  await page.goto("/#/admin/localization");
+  const setting = page.locator('[data-setting-key="localization.uiLocale"]');
+  await setting.getByRole("button", { name: "Change", exact: true }).click();
+  await setting.locator("select").selectOption("ja-JP");
+  let writes = 0;
+  page.on("request", request => {
+    if (request.url().endsWith("/admin.setting.change")) writes++;
+  });
+  await page.route("**/ja-JP-*.js", route => route.abort(), { times: 1 });
+  await setting.getByRole("button", { name: "Save", exact: true }).click();
+  const feedback = page.locator(".ow-language-progress");
+  await expect(feedback.getByRole("status")).toContainText("日本語");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+  await feedback.getByRole("button", { name: "Retry" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja-JP");
+  expect((await preferences(request)).preferences.uiLocale.own).toBeUndefined();
+  expect(writes).toBe(1);
 });

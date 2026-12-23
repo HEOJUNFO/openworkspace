@@ -3,6 +3,7 @@ import { createSocket } from "node:dgram";
 import { lookup } from "node:dns/promises";
 import { connect as tcp, type Socket } from "node:net";
 import { connect as tls } from "node:tls";
+import { texts } from "./texts.ts";
 import { iceUrlSafetyProblem, isBlockedRelayIp, parseIceUrl, turnCredential, type IceAddress } from "./turn.ts";
 
 /*
@@ -172,6 +173,7 @@ async function open(address: IceAddress, ip: string, family: number, timeoutMs: 
 }
 
 export interface ProbeOptions {
+  t?: Awaited<ReturnType<typeof texts>>;
   /** The shared secret the deployment's TURN servers check credentials with. */
   secret?: string;
   now?: number;
@@ -184,27 +186,28 @@ export interface ProbeOptions {
 
 /** Asks one STUN or TURN address what a browser would, and says how far it got. */
 export async function probeIceServer(url: string, options: ProbeOptions = {}): Promise<IceProbe> {
+  const t = options.t ?? await texts({});
   const startedAt = performance.now();
   const elapsed = () => Math.max(0, Math.round(performance.now() - startedAt));
   const address = parseIceUrl(url);
-  if (!address) return { url, relay: false, transport: "udp", ok: false, step: "address", latencyMs: elapsed(), detail: "This is not a STUN or TURN address." };
+  if (!address) return { url, relay: false, transport: "udp", ok: false, step: "address", latencyMs: elapsed(), detail: t("rtc.probe.invalid") };
   const safety = iceUrlSafetyProblem(url, { allowLoopback: options.allowLoopback });
-  if (safety) return { url: address.url, relay: address.relay, transport: address.transport, ok: false, step: "address", latencyMs: elapsed(), detail: safety };
+  if (safety) return { url: address.url, relay: address.relay, transport: address.transport, ok: false, step: "address", latencyMs: elapsed(), detail: t(safety) };
   const timeoutMs = options.timeoutMs ?? 5000;
   const way = address.transport.toUpperCase();
   const result = (ok: boolean, detail: string, step?: ProbeStep): IceProbe => ({ url: address.url, relay: address.relay, transport: address.transport, ok, ...(step ? { step } : {}), latencyMs: elapsed(), detail });
   let resolved: { address: string; family: number }[];
-  try { resolved = await lookup(address.host, { all: true }); } catch { return result(false, `Its host name does not resolve.`, "address"); }
-  if (!resolved.length) return result(false, `Its host name does not resolve.`, "address");
+  try { resolved = await lookup(address.host, { all: true }); } catch { return result(false, t("rtc.probe.dns"), "address"); }
+  if (!resolved.length) return result(false, t("rtc.probe.dns"), "address");
   if (resolved.some((record) => isBlockedRelayIp(record.address, { allowLoopback: options.allowLoopback }))) {
-    return result(false, "Relay addresses cannot target link-local, cloud metadata, unspecified, or loopback addresses.", "address");
+    return result(false, t("rtc.probe.blocked"), "address");
   }
   const { address: ip, family } = resolved[0];
   let wire: Wire;
   try { wire = await open(address, ip, family, timeoutMs, options.ca); } catch (error) {
-    return result(false, error instanceof Unanswered ? `It cannot be reached over ${way} within ${timeoutMs / 1000} s.`
-      : address.transport === "tls" && /certificate|self.signed|altname/i.test(String((error as Error)?.message)) ? "Its TLS certificate is not valid for its host name."
-      : `It refused the connection over ${way}.`, "connect");
+    return result(false, error instanceof Unanswered ? t("rtc.probe.timeout", { way, seconds: timeoutMs / 1000 })
+      : address.transport === "tls" && /certificate|self.signed|altname/i.test(String((error as Error)?.message)) ? t("rtc.probe.certificate")
+      : t("rtc.probe.refused", { way }), "connect");
   }
   const ask = async (type: number, attributes: [number, Buffer][], key?: Buffer) => {
     const transaction = randomBytes(12);
@@ -213,19 +216,19 @@ export async function probeIceServer(url: string, options: ProbeOptions = {}): P
   try {
     if (!address.relay) {
       const answer = await ask(TYPE.binding, []);
-      if (answer.type !== TYPE.bindingOk) return result(false, "It answered a Binding request with an error.", "answer");
+      if (answer.type !== TYPE.bindingOk) return result(false, t("rtc.probe.binding"), "answer");
       const seen = xorAddress(answer.attributes.get(ATTRIBUTE.mapped), answer.transaction);
-      return result(true, `It answers over ${way}${seen ? `, and sees the workspace's server at ${seen}` : ""}.`);
+      return result(true, t("rtc.probe.answers", { way, mapped: seen ? "yes" : "no", address: seen ?? "" }));
     }
     const requested: [number, Buffer] = [ATTRIBUTE.transport, Buffer.from([UDP_PROTOCOL, 0, 0, 0])];
     const challenge = await ask(TYPE.allocate, [requested]);
     if (challenge.type === TYPE.allocateOk) {
-      return result(false, "It gave a relay without any credentials: anyone who finds it can use it. Turn on its authentication (coturn: use-auth-secret).", "credentials");
+      return result(false, t("rtc.probe.open"), "credentials");
     }
     const refused = errorOf(challenge);
     const realm = challenge.attributes.get(ATTRIBUTE.realm), nonce = challenge.attributes.get(ATTRIBUTE.nonce);
-    if (refused?.code !== 401 || !realm || !nonce) return result(false, `It refused an allocation${refused ? ` with ${refused.code}` : ""} before asking for credentials.`, "answer");
-    if (!options.secret) return result(false, "It asks for credentials, and no TURN secret is set to make them (WORKSPACE_RTC_TURN_SECRET).", "credentials");
+    if (refused?.code !== 401 || !realm || !nonce) return result(false, t("rtc.probe.allocation", { coded: refused ? "yes" : "no", status: String(refused?.code ?? "") }), "answer");
+    if (!options.secret) return result(false, t("rtc.probe.secret"), "credentials");
     const { username, credential } = turnCredential(options.secret, "deployment-check", Math.floor((options.now ?? Date.now()) / 1000) + 60);
     const key = stunKey(username, realm.toString("utf8"), credential);
     const signed = (more: [number, Buffer][], fresh: Buffer) => [...more, [ATTRIBUTE.username, Buffer.from(username)], [ATTRIBUTE.realm, realm], [ATTRIBUTE.nonce, fresh]] as [number, Buffer][];
@@ -235,17 +238,19 @@ export async function probeIceServer(url: string, options: ProbeOptions = {}): P
     if (stale?.code === 438 && allocated.attributes.get(ATTRIBUTE.nonce)) allocated = await ask(TYPE.allocate, signed([requested], allocated.attributes.get(ATTRIBUTE.nonce)!), key);
     if (allocated.type !== TYPE.allocateOk) {
       const error = errorOf(allocated);
-      if (error?.code === 401) return result(false, "It refused the credentials the workspace makes: its secret (coturn: static-auth-secret) is not the workspace's (WORKSPACE_RTC_TURN_SECRET).", "credentials");
-      return result(false, `It refused to relay${error ? `: ${error.code}${error.reason ? ` ${error.reason}` : ""}` : ""}. A quota or its capacity may be reached.`, "relay");
+      if (error?.code === 401) return result(false, t("rtc.probe.mismatch"), "credentials");
+      return result(false, t("rtc.probe.quota", {
+        coded: error ? "yes" : "no", status: error ? [error.code, error.reason].filter(Boolean).join(" ") : "",
+      }), "relay");
     }
     const relayed = xorAddress(allocated.attributes.get(ATTRIBUTE.relayed), allocated.transaction);
     // The allocation is given back at once: a check uses no relay for longer than it takes.
     const lifetime = Buffer.alloc(4);
     await ask(TYPE.refresh, signed([[ATTRIBUTE.lifetime, lifetime]], allocated.attributes.get(ATTRIBUTE.nonce) ?? nonce), key).catch(() => undefined);
-    return result(true, `It relays over ${way} with the workspace's credentials${relayed ? `, from ${relayed}` : ""}.`);
+    return result(true, t("rtc.probe.relays", { way, mapped: relayed ? "yes" : "no", address: relayed ?? "" }));
   } catch (error) {
-    if (error instanceof Unanswered) return result(false, `It does not answer over ${way} within ${timeoutMs / 1000} s: a firewall may block it, or nothing listens there.`, "answer");
-    return result(false, `It could not be asked over ${way}.`, "answer");
+    if (error instanceof Unanswered) return result(false, t("rtc.probe.silent", { way, seconds: timeoutMs / 1000 }), "answer");
+    return result(false, t("rtc.probe.failed", { way }), "answer");
   } finally {
     wire.close();
   }

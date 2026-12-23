@@ -23,8 +23,8 @@ import { LIVE_USE, liveRecognition } from "./live.ts";
 import { subtitles } from "./subtitles.ts";
 import { TRANSCRIPTS } from "./repository.ts";
 import { followId, followKind, meetingTranscripts, processKind, speechUse } from "./service.ts";
-import featuresZhCN from "./features.zh-CN.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import featuresTranslations from "./features.translations.ts";
+import settingsTranslations from "./settings.translations.ts";
 
 const id = { type: "string", minLength: 1, maxLength: 256 } as const;
 const revision = { type: "integer", minimum: 1 } as const;
@@ -39,14 +39,14 @@ export const transcription: ServerModule = {
       key: "transcription.fileInDrive", version: 1, type: "boolean", default: false, effect: "live", scopes: ["organization"],
       label: "Automatically file transcripts in Drive",
       description: "Save an organizer's finished automatic meeting transcript as a document in their Drive › Meet Recordings folder.",
-    }], { "zh-CN": settingsZhCN }),
+    }], settingsTranslations),
     models: [{ id: speechUse, kind: "transcription", label: "Meeting transcription", description: "Recognize speech on recorded microphones and return its timestamps.",
       priority: "batch", sends: ["recordings"] },
     { id: LIVE_USE, kind: "transcription", label: "Live captions", description: "Recognize what each person says on their microphone in a call, as they say it.", priority: "interactive", sends: ["recordings"] }],
     aiFeatures: translateFeatures([{ id: "transcription.meetings", name: "Transcribe meeting recordings", description: "Sends recorded microphone audio to the chosen speech model on request or automatically when the organization enables transcription after recording.",
       uses: [speechUse], runs: "itself" },
     { id: LIVE_USE, name: "Live captions in calls", description: "Sends microphone audio to the chosen speech recognition model for live captions, spoken interpretation or an authorized meeting agent. Caption translation and spoken interpretation use separate models.",
-      uses: [LIVE_USE], runs: "asked", proposed: true }], { "zh-CN": featuresZhCN }),
+      uses: [LIVE_USE], runs: "asked", proposed: true }], featuresTranslations),
     events: [...["changed", "ready"].map(state => ({
       type: "transcription.transcript." + state, version: 1, resource: "transcription.transcript",
       description: state === "ready" ? "All microphone tracks have been processed. Read the transcript with current permission." : "A private recording transcript was queued or a microphone track was checkpointed.",

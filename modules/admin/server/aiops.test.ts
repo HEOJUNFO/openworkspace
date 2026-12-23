@@ -5,19 +5,24 @@ import {
   aiopsEvents,
   type EmergencyStopState,
   type Incident,
+  type IncidentDiagnosisResult,
   type IncidentRemediationResult,
   type PatrolRun,
   type RunbookEffectivenessStat,
+  type SettingExplanation,
 } from "@open-workspace/core/aiops";
 import type { ExecutionContext } from "@open-workspace/core/context";
+import { interfaceLanguages } from "@open-workspace/core/localization";
+import { CREDENTIAL_ISSUE_KINDS } from "@open-workspace/core/outside-health-telemetry";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import { Unrecorded, type AuditRepository } from "@open-workspace/server-core/audit";
 import type { AiopsRepository } from "@open-workspace/server-core/aiops";
 import type { CapabilityRegistry } from "@open-workspace/server-core/capabilities";
-import { memoryConfig } from "@open-workspace/server-core/config/memory";
+import { memoryConfig, memoryConfiguration } from "@open-workspace/server-core/config/memory";
 import { sealedSecrets } from "@open-workspace/server-core/config/secrets";
 import { createConfiguration } from "@open-workspace/server-core/config/service";
 import type { Events } from "@open-workspace/server-core/events";
+import { productLocalization } from "@open-workspace/server-core/localization";
 import type { MonitoringHealthSnapshot } from "@open-workspace/server-core/monitoring";
 import type { Notifications } from "@open-workspace/server-core/notifications";
 import type { Tasks } from "@open-workspace/server-core/tasks";
@@ -222,20 +227,51 @@ test("admin.incident.remediate executes real capability, runs live post-verifica
     stepId: "mail.restore-dns-dkim",
     confirmed: true,
     verificationOutcome: "pass",
-  }, ctx) as IncidentRemediationResult;
+  }, { ...ctx, localization: { ...productLocalization, uiLocale: "ja-JP" } }) as IncidentRemediationResult;
 
   assert.ok(executed.some((e) => e.cap === "outbound.message.test"), "must dispatch outbound.message.test");
   assert.equal(mRes.verified, false, "production mode must NEVER fake verified=true when capability fails");
   assert.equal(mRes.incident.state, "investigating");
   assert.match(mRes.action.error ?? "", /no outbound mail route|not configured/i);
+  assert.match(mRes.verificationSummary, /outbound\.message\.test.*推奨/);
+  assert.doesNotMatch(mRes.verificationSummary, /no outbound mail route|not configured|Recommended next step/i);
   assert.match(mRes.fallbackNextStep ?? "", /mail\.renew-tls-cert/, "must propose next runbook step on failure");
+});
+
+test("connection diagnosis localizes known issues without changing evidence, contacts or commands (BP79, GLB-021)", async () => {
+  const service = aiopsService({ configuration: makeConfig(), repository: memoryAiopsRepo() });
+  const correlate = service.capabilities.find(c => c.definition.id === aiopsCapabilities.incidentCorrelate.id)!;
+  const diagnose = service.capabilities.find(c => c.definition.id === aiopsCapabilities.incidentDiagnose.id)!;
+  for (const kind of [...CREDENTIAL_ISSUE_KINDS, "vendor.customCode"]) {
+    if (kind === "none") continue;
+    const details = {
+      connectionId: "id-" + kind, credentialIssueKind: kind, connectionName: "Microsoft 365 · OpenAI",
+      outsideContact: { name: "Ada", email: "ada@example.test" }, heldRunsCount: 1200,
+    };
+    const { incident } = await correlate.run({
+      signals: [{ kind: "outside.connection.open", title: "OpenAI", severity: "p1", details }],
+    }, ownerCtx()) as { incident: Incident };
+    for (const { tag } of interfaceLanguages) {
+      const result = await diagnose.run({ id: incident.id }, {
+        ...ownerCtx(), localization: { ...productLocalization, uiLocale: tag, formatLocale: "de-DE" },
+      }) as IncidentDiagnosisResult;
+      assert.equal(result.incident.evidence.at(-1)?.details?.credentialIssueKind, kind);
+      assert.ok(result.readOnlyChecks[0].summary.includes(details.connectionName), tag);
+      assert.match(result.readOnlyChecks[0].summary, /1\.200/);
+      assert.equal(result.readOnlyChecks[1].summary.includes(kind), kind === "vendor.customCode", tag);
+      assert.equal(result.likelyCauses[0].includes(kind), kind === "vendor.customCode", tag);
+      assert.ok(result.likelyCauses.some(cause => cause.includes(details.outsideContact.email)), tag);
+      assert.match(result.proposedPlan[0].verifyCheck, /automation\.health\.get.*breakerState === 'closed'/);
+      if (kind === "oauth_refresh_error") assert.match(result.readOnlyChecks[1].summary, /OAuth/);
+    }
+  }
 });
 
 test("daily patrol reads real ports, computes disk projection from persisted runs, notifies predictions, and Emergency Stop emits live event + P0 notice", async () => {
   const repo = memoryAiopsRepo();
   const configuration = makeConfig();
   const publishedEvents: { type: string; data: unknown }[] = [];
-  const notified: { kind?: string; level?: string; recipients: string[]; key: string }[] = [];
+  const notified: { lines?: string[]; kind?: string; level?: string; reason?: string; recipients: string[]; key: string }[] = [];
   let clockMs = Date.UTC(2026, 11, 1, 8, 0, 0);
   let diskUsed = 500_000_000;
 
@@ -248,8 +284,8 @@ test("daily patrol reads real ports, computes disk projection from persisted run
 
   const notifications = {
     catalog() {},
-    async notify(_ctx: ExecutionContext, req: { key: string; recipients: string[]; attention?: { kind?: string; level?: string } }) {
-      notified.push({ kind: req.attention?.kind, level: req.attention?.level, recipients: req.recipients, key: req.key });
+    async notify(_ctx: ExecutionContext, req: { key: string; recipients: string[]; attention?: { kind?: string; level?: string; levelReason?: string; facts?: { summaryLines?: string[] } } }) {
+      notified.push({ lines: req.attention?.facts?.summaryLines, kind: req.attention?.kind, level: req.attention?.level, reason: req.attention?.levelReason, recipients: req.recipients, key: req.key });
       return { told: req.recipients };
     },
     async withdraw() {},
@@ -269,6 +305,12 @@ test("daily patrol reads real ports, computes disk projection from persisted run
     adminPrivileges: adminPrivileges as never,
     events,
     notifications,
+    localization: {
+      resolve: async ({ user }) => user === "ada"
+        ? { ...productLocalization, uiLocale: "fr-FR", formatLocale: "de-DE", timeZone: "Pacific/Honolulu" }
+        : productLocalization,
+      defaultLanguage: async () => assert.fail("The patrol resolves the language for each recipient."),
+    },
     audit: { add: async () => undefined } as unknown as AuditRepository,
     monitoring: { snapshot: async () => makeSnapshot({ diskUsed, diskTotal: 1_000_000_000 }) },
     backupStatus: {
@@ -305,10 +347,31 @@ test("daily patrol reads real ports, computes disk projection from persisted run
   const diskPred = latest.predictions.find((p) => p.kind === "disk_full");
   assert.ok(diskPred, "must project disk_full date from persisted historical patrol runs without synthetic diskSamples");
   assert.equal(diskPred.daysRemaining, 8);
+
+  // The stored projection is an instant. Its date in Honolulu is the day before the UTC date.
+  const list = service.capabilities.find(c => c.definition.id === aiopsCapabilities.patrolList.id)!;
+  const localized = await list.run({}, {
+    ...ownerCtx(),
+    localization: { ...productLocalization, uiLocale: "fr-FR", formatLocale: "de-DE", timeZone: "Pacific/Honolulu" },
+  }) as PatrolRun[];
+  const checks = localized[0].checks;
+  assert.match(checks.find(c => c.id === "patrol.backups")?.summary ?? "", /sauvegarde vérifiée.*12 h/);
+  assert.match(checks.find(c => c.id === "patrol.disk")?.summary ?? "", /60\s%.*8 jours/);
+  assert.match(checks.find(c => c.id === "patrol.flows")?.summary ?? "", /flux.*2/);
+  assert.match(checks.find(c => c.id === "patrol.data_sync")?.summary ?? "", /synchronisation.*1/);
+  const disk = localized[0].predictions.find(p => p.kind === "disk_full");
+  assert.equal(disk?.projectedAt, diskPred.projectedAt);
+  assert.match(disk?.summary ?? "", /8 jours.*10\. Dez\. 2026/);
+  const budget = localized[0].predictions.find(p => p.kind === "budget_exhaustion");
+  assert.match(budget?.summary ?? "", /90\s% du budget/);
   assert.ok(
     notified.some((n) => n.kind === "admin.patrol.prediction" && n.recipients.includes("ada")),
     "must emit admin.patrol.prediction notification to privilege holders",
   );
+
+  const alert = notified.findLast(n => n.key.includes(":disk_full:") && n.recipients.includes("ada"));
+  assert.match(alert?.reason ?? "", /disque plein le 10\. Dez\. 2026/);
+  assert.ok(notified.every(n => !n.reason?.includes("budget_exhaustion")));
 
   // Emergency Stop activate -> live event + P0 admin.emergencystop notification + scheduled patrol skips workspace!
   const activateCap = service.capabilities.find((c) => c.definition.id === aiopsCapabilities.emergencyStopActivate.id)!;
@@ -331,11 +394,17 @@ test("daily patrol reads real ports, computes disk projection from persisted run
     "activate must emit P0 admin.emergencystop notification",
   );
 
+  const stop = notified.findLast(n => n.kind === "admin.emergencystop" && n.recipients.includes("ada"));
+  assert.match(stop?.reason ?? "", /arrêt d’urgence/);
+  assert.deepEqual(stop?.lines, ["État : actif", "Activé par : Ada", "Motif : Unit test stop"]);
+
   const skippedRun = await service.runScheduledPatrol();
   assert.equal(skippedRun.ran, 0);
   assert.equal(skippedRun.skipped, 1, "scheduled patrol must skip workspace while Emergency Stop is active");
 
   await liftCap.run({ note: "Cleared" }, ownerCtx());
+  const lift = notified.findLast(n => n.kind === "admin.emergencystop" && n.recipients.includes("ada"));
+  assert.deepEqual(lift?.lines, ["État : levé", "Levé par : Ada", "Note : Cleared"]);
   assert.ok(
     publishedEvents.some((e) => {
       const data = e.data as Record<string, unknown>;
@@ -461,4 +530,42 @@ test("Round 1 Findings #6 & #10d: mail/sign-in live probes read real schema fiel
     },
   });
   assert.deepEqual(await errorPatrolService.runScheduledPatrol(), { ran: 0, skipped: 0 });
+});
+
+test("BP63: setting explanations localize each layer without translating keys, lock reasons or secret values", async () => {
+  const configuration = await memoryConfiguration([
+    {
+      key: "test.quota", version: 1, type: "integer", default: 3000, scopes: ["organization", "user"], effect: "live",
+      label: "Quota", description: "Storage quota", translations: { "ja-JP": { label: "上限", description: "保存容量の上限" } },
+    },
+    {
+      key: "test.secret", version: 1, type: "secret", scopes: ["organization"], effect: "live",
+      label: "Credential", description: "Connection credential",
+    },
+  ]);
+  const at = { organization: "default" };
+  const lock = "OpenAI {quota} / Microsoft";
+  await configuration.change("test.quota", "organization", at, { value: 1500, lock, actor: "ada", expectedVersion: 0 });
+  await configuration.change("test.secret", "organization", at, { value: "private-test-value", actor: "ada", expectedVersion: 0 });
+  const service = aiopsService({ configuration, repository: memoryAiopsRepo() });
+  const explain = service.capabilities.find(c => c.definition.id === aiopsCapabilities.explainSetting.id)!;
+  for (const { tag } of interfaceLanguages) {
+    const context = { ...ownerCtx(), localization: { ...productLocalization, uiLocale: tag, formatLocale: "de-DE" } };
+    const result = await explain.run({ key: "test.quota", scope: "user" }, context) as SettingExplanation;
+    assert.equal(result.effectiveValue, 1500);
+    assert.equal(result.effectiveSource, "organization");
+    assert.equal(result.lockReason, lock);
+    assert.ok(result.reason.includes(lock));
+    assert.ok(result.reason.includes("test.quota"));
+    assert.ok(result.reason.includes("1.500"));
+    assert.ok(result.layers.some(layer => layer.active && layer.note.includes(lock)));
+    if (tag !== "en-US") assert.doesNotMatch(result.reason, /is locked by/);
+    if (tag === "ja-JP") {
+      assert.equal(result.label, "上限");
+      assert.match(result.reason, /ロックされています/);
+    }
+    const secret = await explain.run({ key: "test.secret" }, context) as SettingExplanation;
+    assert.equal(secret.effectiveSet, true);
+    assert.doesNotMatch(JSON.stringify(secret), /private-test-value/);
+  }
 });

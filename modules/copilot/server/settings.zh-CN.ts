@@ -128,15 +128,15 @@ export default {
   },
   "copilot.callUnpromptedCooldownSeconds": {
     label: "主持智能体主动发言冷却时间（秒）",
-    description: "主持智能体在通话中两次主动发言之间的最短间隔秒数。",
+    description: "主持智能体在通话中两次主动发言之间的最短间隔秒数（AGH-032）。",
   },
   "copilot.callUnpromptedPerHour": {
     label: "主持智能体每小时主动发言次数上限",
-    description: "主持智能体在单场通话中每小时最多主动发言的次数。直接点名提问仍会回答。",
+    description: "主持智能体在单场通话中每小时最多主动发言的次数（AGH-032）。直接点名提问仍会回答。",
   },
   "copilot.maxTurns": {
     label: "每次回答的模型调用次数",
-    description: "智能助手回答一个问题时最多调用模型的次数，每次之后执行它请求的工具。默认 10，与 OpenAI Agents SDK 的 max_turns 相同；组织可以调低。",
+    description: "Copilot 回答一个问题时最多调用模型的次数，每次之后执行它请求的工具。默认 10，与 OpenAI Agents SDK 的 max_turns 相同；组织可以调低。",
   },
   "copilot.meetingRecaps": {
     label: "缺席会议要点回顾",
@@ -169,7 +169,7 @@ export default {
   },
   "copilot.retentionDays": {
     label: "对话保留天数",
-    description: "与智能助手的对话在最后一轮之后保留多久。默认 548 天，即 Google 在个人未另行选择时保留 Gemini 应用活动的 18 个月。",
+    description: "与 Copilot 的对话在最后一轮之后保留多久。默认 548 天，即 Google 在个人未另行选择时保留 Gemini 应用活动的 18 个月。",
   },
   "copilot.pendingChanges.ownRequests": {
     label: "个人直接请求的文档修改方式",
@@ -191,16 +191,16 @@ export default {
   },
   "copilot.personalSkills": {
     label: "成员自建技能",
-    description: "是否允许成员在智能助手与工作流“询问”步骤中使用自己编写的智能体技能。关闭后，个人技能仍保留在云端硬盘中但不会生效；组织发布的技能不受影响。",
+    description: "是否允许成员在 Copilot 与工作流“询问”步骤中使用自己编写的智能体技能。关闭后，个人技能仍保留在云端硬盘中但不会生效；组织发布的技能不受影响。",
   },
   "copilot.agentAutonomy": {
     label: "智能体自主权限",
-    description: "可选择仅提建议、自动执行只影响本人的操作，或按个人规则执行涉及他人的操作。上级可限制选择范围或锁定设置。默认只自动执行影响本人的操作。",
+    description: "选择智能体的自主权限（WSA-011）。suggest 仅提建议，forMe 只执行影响本人的操作，其余先提议，forMeAndOthers 还可按个人规则执行涉及他人的操作。上级可限制选择范围或锁定设置。个人未选择时默认为 forMe。",
     options: { suggest: "仅提建议", forMe: "只为我执行", forMeAndOthers: "也可为他人执行" },
   },
   "copilot.agentProactive": {
     label: "智能体主动工作",
-    description: "允许智能体按计划或由事件触发主动工作，也可在智能助手中回答问题。上级未关闭时默认开启。",
+    description: "允许智能体按计划或由事件触发主动工作，也可在 Copilot 中回答问题。上级未关闭时默认开启。",
   },
   "copilot.agentMemory": {
     label: "智能体记忆",
@@ -319,7 +319,7 @@ export default {
   },
   "copilot.agentDailyBudget": {
     label: "智能体每日模型调用预算",
-    description: "按成员所在时区限制智能体每天自主调用模型的次数。用尽后暂停自主工作。",
+    description: "按成员所在时区计算智能体每天自主调用模型的次数。用尽后暂停自主工作至次日，仍可在 Copilot 中回答问题。默认 250 次，参考 Google 的 Gemini API 免费层中 Gemini 2.5 Flash 的每日请求额度。",
   },
   "copilot.prepareMyMeetings": {
     label: "准备我的会议",

@@ -127,18 +127,18 @@ export function isBlockedRelayIp(ip: string, options: RelaySafetyOptions = {}): 
 }
 
 /** Rejects non-STUN/TURN URLs and known metadata, link-local, multicast, unspecified, or (by default) loopback host targets. */
-export function iceUrlSafetyProblem(url: string, options: RelaySafetyOptions = {}): string | undefined {
+export function iceUrlSafetyProblem(url: string, options: RelaySafetyOptions = {}): "rtc.probe.format" | "rtc.probe.host" | "rtc.probe.loopback" | "rtc.probe.blocked" | undefined {
   const parsed = parseIceUrl(url);
-  if (!parsed) return "Use a valid RFC 7064/7065 STUN or TURN URL (stun:, stuns:, turn:, or turns:).";
+  if (!parsed) return "rtc.probe.format";
   const host = parsed.host.toLowerCase().replace(/\.+$/, "");
   if (!host || BLOCKED_METADATA_HOSTS.has(host)) {
-    return "Relay addresses cannot target link-local, cloud metadata, or unspecified addresses.";
+    return "rtc.probe.host";
   }
   if (!options.allowLoopback && (host === "localhost" || host.endsWith(".localhost"))) {
-    return "Relay addresses cannot target loopback hosts.";
+    return "rtc.probe.loopback";
   }
   if (isIP(host) !== 0 && isBlockedRelayIp(host, options)) {
-    return "Relay addresses cannot target link-local, cloud metadata, unspecified, or loopback addresses.";
+    return "rtc.probe.blocked";
   }
   return undefined;
 }

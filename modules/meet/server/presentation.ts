@@ -24,6 +24,8 @@ import { callerOf, type Documents } from "@open-workspace/server-core/documents"
 import type { Events } from "@open-workspace/server-core/events";
 import type { Memberships } from "@open-workspace/server-core/memberships";
 import type { ModelService } from "@open-workspace/server-core/models";
+import { messageLocalization } from "@open-workspace/server-core/localization";
+import { texts, type Text } from "./texts.ts";
 import type { AgentAppointmentRecord, MeetingRecord } from "./repository.ts";
 import { presentationPeers } from "./presentation-peers.ts";
 import { MEET_AGENT_SPEECH_USE } from "./speech.ts";
@@ -158,27 +160,15 @@ function fallbackNarrationText(
   kind: PresentableKind,
   page: PresentationPageContent,
   totalPages: number,
-  language?: string,
+  t: Text,
 ): string {
-  const isZh = Boolean(language?.toLowerCase().startsWith("zh"));
   const body = page.text.replace(/\s+/g, " ").trim();
-  const title = page.title?.trim();
-  if (!body && !title) {
-    return isZh
-      ? `\u8fd9\u662f\u300a${fileName}\u300b\u7684\u7b2c ${page.number} \u9875\uff0c\u5171 ${totalPages} \u9875\u3002`
-      : `This is ${kind === "slide" ? "slide" : kind === "sheet" ? "sheet" : "page"} ${page.number} of ${totalPages} in ${fileName}.`;
-  }
+  const title = page.title?.trim() ?? "";
+  const number = page.number;
+  if (!body && !title) return t("meet.narration.empty", { fileName, kind, number, totalPages });
   const cleanBody = title && body.startsWith(title) ? body.slice(title.length).trim() : body;
-  const parts = isZh
-    ? [
-        `\u7b2c ${page.number} \u9875${title ? `\uff1a${title}` : ""}\u3002`,
-        ...(cleanBody ? [cleanBody] : []),
-      ]
-    : [
-        `${kind === "slide" ? "Slide" : kind === "sheet" ? "Sheet" : "Page"} ${page.number}${title ? `: ${title}` : ""}.`,
-        ...(cleanBody ? [cleanBody] : []),
-      ];
-  return parts.join(" ").slice(0, CALL_AGENT_DEFAULTS.sayCharacters);
+  const intro = t("meet.narration.page", { kind, number, hasTitle: title ? "yes" : "no", title });
+  return cleanBody ? [intro, cleanBody].join(" ") : intro;
 }
 
 export function createPresentationService(options: PresentationServiceOptions) {
@@ -899,7 +889,8 @@ export function createPresentationService(options: PresentationServiceOptions) {
         text: page.text,
         ...(language ? { language } : {}),
       }, combinedSignal).catch(() => undefined);
-      text = (drafted?.trim() || fallbackNarrationText(doc.name, doc.kind, page, totalPages, language))
+      text = (drafted?.trim() || fallbackNarrationText(doc.name, doc.kind, page, totalPages,
+        await texts({ localization: messageLocalization(language, context.localization) })))
         .slice(0, CALL_AGENT_DEFAULTS.sayCharacters);
     }
 

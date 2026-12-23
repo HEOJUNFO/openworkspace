@@ -41,6 +41,42 @@
     "ar-SA": {
       "name": "محرر الصور",
       "description": "قص الصور المحفوظة في Drive وتدويرها من دون تغيير الأصل."
+    },
+    "zh-HK": {
+      "name": "圖片編輯器",
+      "description": "裁剪及旋轉雲端硬碟中的圖片，保留原圖不變。"
+    },
+    "ca-ES": {
+      "name": "Editor d’imatges",
+      "description": "Retalla i gira les imatges de la unitat sense modificar-ne l’original."
+    },
+    "it-IT": {
+      "name": "Editor di immagini",
+      "description": "Ritaglia e ruota le immagini di Drive senza modificare gli originali."
+    },
+    "ru-RU": {
+      "name": "Редактор изображений",
+      "description": "Обрезайте и поворачивайте изображения на Диске, не меняя оригиналы."
+    },
+    "pl-PL": {
+      "name": "Edytor obrazów",
+      "description": "Przycinaj i obracaj obrazy na Dysku bez zmiany oryginałów."
+    },
+    "sk-SK": {
+      "name": "Editor obrázkov",
+      "description": "Orezávajte a otáčajte obrázky na Disku bez zmeny originálov."
+    },
+    "id-ID": {
+      "name": "Editor gambar",
+      "description": "Pangkas dan putar gambar di Drive tanpa mengubah aslinya."
+    },
+    "vi-VN": {
+      "name": "Trình chỉnh sửa hình ảnh",
+      "description": "Cắt và xoay hình ảnh trong Drive mà không thay đổi bản gốc."
+    },
+    "fa-IR": {
+      "name": "ویرایشگر تصویر",
+      "description": "تصاویر درایو را بدون تغییر اصل آن‌ها برش دهید و بچرخانید."
     }
   }
 }

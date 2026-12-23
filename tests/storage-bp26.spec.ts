@@ -135,6 +135,18 @@ test("STG-AT-03: an administrator manages pooled 5 TB storage, expands the pool,
     await hedy.setViewportSize({ width: 390, height: 844 });
     const mobileDriveOverflow = await hedy.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(mobileDriveOverflow).toBe(false);
+
+    const prefs = await call<{ preferences: { formatLocale: { version: number } } }>(hedy, "localization.preferences.get", {});
+    await call(hedy, "localization.preferences.update", {
+      changes: { formatLocale: { value: "en-US-u-nu-arab", expectedVersion: prefs.preferences.formatLocale.version } },
+    });
+    await hedy.reload();
+    await expect(hedy.locator(".dr-usage")).toContainText("٢ KB");
+    await hedy.setViewportSize({ width: 1440, height: 900 });
+    await visit(hedy, "#/admin");
+    await openAdminPage(hedy, "Billing", "Storage");
+    await expect(hedy.getByRole("region", { name: "Organization storage pool" })).toContainText("٧ TB");
+    await expect(hedy.getByRole("table", { name: "Shared drive storage usage" })).toContainText("Team Media");
   } finally {
     await closeAccounts(pages);
   }

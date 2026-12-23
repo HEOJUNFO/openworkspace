@@ -72,7 +72,7 @@ export function StepDetail({ run, pointer, node, onChanged, mine }: { run: FlowR
     {steps.map((step, index) => <section key={index} className="fl-step-detail" aria-label={step.name ?? pointer}>
       <div className="fl-panel-head"><h2>{branch ? t("flows.step.checkIf") : step.name}{step.iteration ? ` · ${t("flows.run.iteration", { number: step.iteration.map((value) => String(value + 1)).join(".") })}` : ""}</h2>
         <span className={`fl-badge ${step.preview ? "preview" : step.confirm ? "confirm" : step.state}`}>{t(`flows.state.${step.preview && step.state === "done" ? "preview" : step.confirm && step.state === "waiting" ? "confirm" : step.state}`)}</span></div>
-      <p className="fl-panel-lead">{t("flows.run.attempt", { count: String(step.attempt) })}{step.durationMs !== undefined ? ` · ${t("flows.run.took", { ms: String(step.durationMs) })}` : ""}{step.path ? ` · ${t("flows.run.path", { name: branch?.paths.find(path => path.caseName === step.path)?.label ?? step.path })}` : ""}</p>
+      <p className="fl-panel-lead">{t("flows.run.attempt", { count: step.attempt })}{step.durationMs !== undefined ? ` · ${t("flows.run.took", { ms: step.durationMs })}` : ""}{step.path ? ` · ${t("flows.run.path", { name: branch?.paths.find(path => path.caseName === step.path)?.label ?? step.path })}` : ""}</p>
       {step.error && <div className="fl-failure" role="alert">
         <p className="fl-failure-message">{failureMessage(step.error, t)}</p>
         <p>{hintText(step.error, run.actor?.name ?? "", t)}</p>
@@ -99,7 +99,7 @@ export function StepDetail({ run, pointer, node, onChanged, mine }: { run: FlowR
         const summary = dataSyncSummaryOf(step.outputValue)!;
         return <div className="fl-ds-run-summary" role="region" aria-label={t("flows.datasync.runSummaryTitle")}>
           <p className="fl-ds-run-meta">
-            <strong>{t("flows.datasync.runCounts", { total: String(summary.rowCount), sample: String(summary.sampleRows.length) })}</strong>
+            <strong>{t("flows.datasync.runCounts", { total: summary.rowCount, sample: summary.sampleRows.length })}</strong>
             {summary.appliedLabelName && <span className="fl-badge">{t("flows.datasync.labelApplied", { name: summary.appliedLabelName })}</span>}
           </p>
           {summary.columnNames.length > 0 && summary.sampleRows.length > 0 && <div className="fl-ds-table-wrap">

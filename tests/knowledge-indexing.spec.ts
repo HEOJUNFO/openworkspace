@@ -15,7 +15,7 @@ test("Admin previews, publishes and restores an organization ontology mapping", 
   await editor.getByLabel("Meaning").fill("A reviewed report.");
   await editor.getByText("Business terms and connections").click();
   await editor.getByLabel("Aliases").fill("Briefing, Summary");
-  await editor.getByLabel("Business states").fill("Draft, Final");
+  await editor.getByLabel("Business states").fill("Draft\u060C Final");
   await editor.getByLabel("States to watch").fill("Review");
   await expect(editor.getByRole("alert")).toContainText("Review");
   await expect(editor.getByRole("button", { name: "Save mapping draft" })).toBeDisabled();
@@ -55,6 +55,7 @@ test("Admin previews, publishes and restores an organization ontology mapping", 
   await expect(editor.getByLabel("Meaning")).toHaveValue("A reviewed report.");
   await editor.getByText("Business terms and connections").click();
   await expect(editor.getByLabel("Aliases")).toHaveValue("Briefing, Summary");
+  await expect(editor.getByLabel("Business states")).toHaveValue("Draft, Final");
   await expect(editor.getByLabel("States to watch")).toHaveValue("Draft");
   await editor.getByRole("button", { name: "Add relation" }).click();
   await editor.getByLabel("Organization term").fill("org.precedes");

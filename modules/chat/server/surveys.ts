@@ -8,7 +8,7 @@ import type { EventDefinition, EventEnvelope } from "@open-workspace/core/event"
 import { instantSchema } from "@open-workspace/core/localization";
 import type { ResourceRef } from "@open-workspace/core/resource";
 import {
-  chatSurveyQuestionSchema, chatSurveyViewSchema, formatSurveySummary,
+  chatSurveyQuestionSchema, chatSurveyViewSchema,
   POLL_OPTION_MAX, POLL_OPTION_MIN, SURVEY_QUESTION_MAX,
   type ChatSurveyQuestion, type ChatSurveyQuestionSummary, type ChatSurveyView,
 } from "@open-workspace/core/space-async";
@@ -21,6 +21,8 @@ import { systemContext } from "./projection.ts";
 import type { ChatRepository, StoredSpaceAgent, StoredSurvey, StoredSurveyAnswer, StoredSurveyResponse } from "./repository.ts";
 import type { Chat } from "./service.ts";
 import type { SpaceAgents } from "./space-agent.ts";
+import { formatSurveySummary, surveyOpening } from "./space-async-messages.ts";
+import { roomLocalization } from "./summary-messages.ts";
 
 /*
  * Short surveys with true anonymity in Chat (CA7; requirements-agent-host, AGH-261; HAT-97):
@@ -106,10 +108,9 @@ export function spaceSurveys(deps: SurveysDeps) {
   const now = () => (deps.now ? deps.now() : Date.now());
   const readingOf = audienceReading({ audiences: deps.audiences });
 
-  async function localeOf(context: ExecutionContext): Promise<string> {
-    if (context.localization?.uiLocale) return context.localization.uiLocale;
+  async function localeOf(context: ExecutionContext) {
     const resolved = await deps.localization?.(context.workspace).catch(() => undefined);
-    return resolved?.uiLocale ?? "en-US";
+    return roomLocalization(resolved ?? context.localization ?? { uiLocale: "en-US", timeZone: "UTC" });
   }
 
   function buildSurveyView(survey: StoredSurvey, responseCount: number, hasAnswered: boolean): ChatSurveyView {
@@ -317,7 +318,7 @@ export function spaceSurveys(deps: SurveysDeps) {
           // Send ONLY anonymized prompt/text arrays — NEVER any respondent identifiers.
           const payload = {
             title: survey.title,
-            language: locale,
+            language: locale.uiLocale,
             questions: textQuestions.map((item) => ({ questionId: item.questionId, prompt: item.prompt, answers: item.textAnswers })),
           };
           const generated = await models.generate({
@@ -374,10 +375,7 @@ export function spaceSurveys(deps: SurveysDeps) {
     }
 
     const locale = await localeOf(context);
-    const zh = locale.toLowerCase().startsWith("zh");
-    const surveyText = zh
-      ? `**${anonymous ? "匿名问卷" : "问卷"}**：${title}（共 ${questions.length} 题，请私密作答）`
-      : `**${anonymous ? "Anonymous survey" : "Survey"}**: ${title} (${questions.length} ${questions.length === 1 ? "question" : "questions"} — answers are submitted privately)`;
+    const surveyText = await surveyOpening(title, questions.length, anonymous, locale);
 
     let messageId: string;
     let createdBy: string;
@@ -472,7 +470,7 @@ export function spaceSurveys(deps: SurveysDeps) {
 
     const view = buildSurveyView(closed, responses.length, await repository.hasSurveyReceipt(survey.workspace, survey.id, context.actor.id));
     const locale = await localeOf(context);
-    const summaryText = formatSurveySummary(view, locale);
+    const summaryText = await formatSurveySummary(view, locale);
     const targetThread = survey.thread ?? survey.messageId;
     let resultMessageId: string | undefined;
 

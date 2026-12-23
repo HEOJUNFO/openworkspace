@@ -38,6 +38,42 @@
     "ar-SA": {
       "name": "المشاريع",
       "description": "نظّم المشاريع وأشِر إلى إصدارات محددة من الملفات."
+    },
+    "zh-HK": {
+      "name": "項目",
+      "description": "整理項目並引用指定的檔案版本。"
+    },
+    "ca-ES": {
+      "name": "Projectes",
+      "description": "Organitza projectes i fes referència a versions concretes dels fitxers."
+    },
+    "it-IT": {
+      "name": "Progetti",
+      "description": "Organizza i progetti e fai riferimento a versioni specifiche dei file."
+    },
+    "ru-RU": {
+      "name": "Проекты",
+      "description": "Организуйте проекты и ссылайтесь на конкретные версии файлов."
+    },
+    "pl-PL": {
+      "name": "Projekty",
+      "description": "Organizuj projekty i odwołuj się do wybranych wersji plików."
+    },
+    "sk-SK": {
+      "name": "Projekty",
+      "description": "Organizujte projekty a odkazujte na konkrétne verzie súborov."
+    },
+    "id-ID": {
+      "name": "Proyek",
+      "description": "Atur proyek dan rujuk versi file tertentu."
+    },
+    "vi-VN": {
+      "name": "Dự án",
+      "description": "Sắp xếp dự án và tham chiếu đến các phiên bản tệp cụ thể."
+    },
+    "fa-IR": {
+      "name": "پروژه‌ها",
+      "description": "پروژه‌ها را سازمان‌دهی کنید و به نسخه‌های مشخص فایل‌ها ارجاع دهید."
     }
   }
 }

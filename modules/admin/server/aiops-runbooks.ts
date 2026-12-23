@@ -7,6 +7,7 @@ import type {
   OpsRunbookSkillId,
   RemediationStepProposal,
 } from "@open-workspace/core/aiops";
+import { CREDENTIAL_ISSUE_KINDS } from "@open-workspace/core/outside-health-telemetry";
 import type { MonitoringHealthSnapshot } from "@open-workspace/server-core/monitoring";
 
 /*
@@ -485,6 +486,8 @@ export const runbookRegistry: Record<OpsRunbookSkillId, RunbookDescriptor> = {
       const credentialIssue = typeof latestDetails.credentialIssueKind === "string" && latestDetails.credentialIssueKind !== "none"
         ? latestDetails.credentialIssueKind
         : undefined;
+      const issue = CREDENTIAL_ISSUE_KINDS.find(kind => kind === credentialIssue);
+      const issueLabel = issue && issue !== "none" ? t(`admin.runbook.credential.${issue}`) : credentialIssue;
       const outsideContact = latestDetails.outsideContact as { name?: string; email?: string; note?: string } | undefined;
       const heldRunsCount = typeof latestDetails.heldRunsCount === "number" ? latestDetails.heldRunsCount : undefined;
 
@@ -506,15 +509,15 @@ export const runbookRegistry: Record<OpsRunbookSkillId, RunbookDescriptor> = {
           id: "outside.check.credentials",
           title: t("admin.runbook.credentials"),
           status: credentialIssue || hasEvidence(incident, /credential|refused_signin|oauth_refresh_error|aging_key|overdue|lag/i) ? "fail" : "pass",
-          summary: credentialIssue
-            ? t("admin.runbook.credentialIssue", { issue: credentialIssue })
+          summary: issueLabel
+            ? t("admin.runbook.credentialIssue", { issue: issueLabel })
             : t("admin.runbook.accepted"),
         },
       ];
 
       const likelyCauses: string[] = [];
-      if (credentialIssue) {
-        likelyCauses.push(t("admin.runbook.credentialCause", { issue: credentialIssue }));
+      if (issueLabel) {
+        likelyCauses.push(t("admin.runbook.credentialCause", { issue: issueLabel }));
       } else {
         likelyCauses.push(t("admin.runbook.outsideCause", { name: connectionName }));
       }
@@ -650,7 +653,11 @@ export const runbookRegistry: Record<OpsRunbookSkillId, RunbookDescriptor> = {
           title: t("admin.runbook.upgrade"),
           status: snapshot && !snapshot.ready || hasEvidence(incident, /upgrade|migration|rollback|hold/i) ? "fail" : "warn",
           summary: snapshot
-            ? t("admin.runbook.version", { version: snapshot.version, status: snapshot.status, worker: snapshot.worker.state })
+            ? t("admin.runbook.version", {
+              version: snapshot.version,
+              status: t(`admin.runbook.state.${snapshot.status}`),
+              worker: t(`admin.runbook.state.${snapshot.worker.state}`),
+            })
             : t("admin.runbook.upgradeState"),
         },
       ];

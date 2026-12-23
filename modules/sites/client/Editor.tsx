@@ -2,12 +2,12 @@ import { workspaceLink } from "@open-workspace/client-core/server";
 import { useAssistantAvailable } from "@open-workspace/client-core/panels";
 import { attribute } from "./html";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CELL_ADDRESS, isPage, siteEventTypes, type SiteNavigationItem } from "@open-workspace/sites-contracts";
+import { CELL_ADDRESS, isPage, pageLanguage, siteEventTypes, type SiteNavigationItem } from "@open-workspace/sites-contracts";
 import { AgentEntryMark } from "@open-workspace/client-core/AgentEntryMark";
 import type { FileViewProps } from "@open-workspace/client-core/apps";
 import { PageSurface } from "@open-workspace/client-core/frames/PageSurface";
 import { CapabilityRefusal } from "@open-workspace/client-core/capabilities";
-import { useT } from "@open-workspace/client-core/i18n";
+import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { useLiveEvents } from "@open-workspace/client-core/live";
 import { appPath, errorText, Popover, ProductIcon } from "@open-workspace/client-core/shell";
@@ -59,8 +59,8 @@ export function inserted(html: string, piece: string) {
 }
 
 /** A new page's HTML, in the Site's own style. */
-export const newPage = (title: string) => `<!doctype html>
-<html lang="en">
+export const newPage = (title: string, locale?: string) => `<!doctype html>
+<html ${pageLanguage(locale)}>
 <head>
 <meta charset="utf-8">
 <meta name="workspace-navigation" content="managed">
@@ -78,6 +78,7 @@ export const newPage = (title: string) => `<!doctype html>
 
 export default function SiteEditor({ file, files, returnTo }: FileViewProps) {
   const t = useT();
+  const locale = useLocale();
   const site = file.id;
   const [project, setProject] = useState<Project>();
   const [failure, setFailure] = useState("");
@@ -384,7 +385,7 @@ export default function SiteEditor({ file, files, returnTo }: FileViewProps) {
     }}/>}
     {dialog === "page" && <NewPageDialog taken={pages} onClose={() => setDialog(undefined)} onCreate={(path, title) => {
       setDialog(undefined);
-      void save({ put: [{ path, content: newPage(title) }], settings: { navigation: [...navigation, { label: title, target: { page: path } }] } }).then((done) => { if (done) openPage(path); });
+      void save({ put: [{ path, content: newPage(title, locale) }], settings: { navigation: [...navigation, { label: title, target: { page: path } }] } }).then((done) => { if (done) openPage(path); });
     }}/>}
     {dialog === "settings" && <SettingsDialog project={project} onClose={() => setDialog(undefined)} onProjectChanged={() => void load()} onSave={async (settings) => { if (await save({ settings })) setDialog(undefined); }}/>}
     {dialog === "history" && <HistoryPanel project={project} onClose={() => setDialog(undefined)} onChanged={() => { void load(); setReload((count) => count + 1); }}/>}

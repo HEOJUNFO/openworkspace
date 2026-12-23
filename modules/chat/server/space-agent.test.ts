@@ -4,6 +4,7 @@ import { after, before, test } from "node:test";
 import type { ChatMessage, ConversationView } from "@open-workspace/chat-contracts";
 import type { AgentDelegation } from "@open-workspace/core/agent-delegation";
 import type { ExecutionContext } from "@open-workspace/core/context";
+import { deriveContext } from "@open-workspace/intl/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import { SPACE_ROLE_ACTS, type SpaceAgentOffers, type SpaceAgentView } from "@open-workspace/core/space-agent";
 import { withAppointment } from "@open-workspace/server-core/agent-delegations";
@@ -58,7 +59,13 @@ test("a manager can customize only the dedicated assistant without changing its 
   const update = (revision: number, settings: object, actor = "ada") =>
     world.call<Answer>("chat.agent.update", { conversation, revision, ...settings }, as(actor));
   assert.equal((await refusal(appoint({ displayName: "New name" }))).code, "invalid_input");
+  const readName = async (uiLocale: string) => {
+    const localization = deriveContext({ uiLocale, formatLocale: "en-US", timeZone: "UTC" }).context;
+    const view = await world.call<Read>("chat.agent.get", { conversation }, { ...as("grace"), localization });
+    return view.agent?.agent.name;
+  };
   const appointed = await appoint({ agent, displayName: "  Studio Guide  ", face });
+  assert.equal(await readName("ja-JP"), "Studio Guide");
   assert.deepEqual((await world.read("grace")).agent?.agent, { kind: "space", id: agent, name: "Studio Guide", face });
   assert.equal((await refusal(update(1, { displayName: "New name" }, "grace"))).code, "forbidden");
   assert.equal((await refusal(update(1, { face: { ...face, shape: "unknown" } }))).code, "invalid_input");
@@ -70,6 +77,9 @@ test("a manager can customize only the dedicated assistant without changing its 
   assert.equal((await refusal(update(1, { displayName: "Stale" }))).code, "conflict");
   const reset = await update(2, { displayName: "" });
   assert.deepEqual(reset.agent.agent, { kind: "space", id: agent, name: "Group Assistant", face });
+  assert.equal(await readName("ja-JP"), "グループ アシスタント");
+  assert.equal(await readName("zh-TW"), "群組助理");
+  assert.equal(await readName("zh-CN"), "群助手");
 });
 
 test("a manager appoints their own agent: the space, its list and a notice show it, in the mode mentioned (HAT-71)", async () => {

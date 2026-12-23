@@ -1,10 +1,10 @@
-import type { CSSProperties } from "react";
+import { use, type CSSProperties } from "react";
 import type { StarterGallery } from "@open-workspace/core/document-management";
 import { kindById } from "@open-workspace/client-core/apps";
 import { TemplateRow, useTemplateChoices } from "@open-workspace/client-core/home/templates";
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { NewMark } from "@open-workspace/client-core/shell";
-import { FORM_KIND, localizeStarter, templateById } from "@open-workspace/forms-contracts";
+import { FORM_KIND, localizeStarter, starterCatalog, templateById } from "@open-workspace/forms-contracts";
 import { TemplatePreview } from "./TemplatePreview";
 
 export function TemplateGallery({ busy, gallery, expanded, onBlank, onCreate }: {
@@ -15,7 +15,7 @@ export function TemplateGallery({ busy, gallery, expanded, onBlank, onCreate }: 
   onCreate: (id: string, title: string) => void;
 }) {
   const t = useT();
-  const locale = useLocale();
+  const catalog = use(starterCatalog(useLocale()));
   const made = kindById(FORM_KIND)!;
   const { shown } = useTemplateChoices(made, gallery, undefined, "", "");
   const summary = (choice: typeof shown[number]) => t("forms.gallery.summary", {
@@ -38,7 +38,7 @@ export function TemplateGallery({ busy, gallery, expanded, onBlank, onCreate }: 
       <span className="fm-template-sub">{t("forms.home.blankSubtitle")}</span>
     </button>
     {shown.slice(0, 5).map(choice => {
-      const tpl = localizeStarter(templateById(choice.id)!, locale);
+      const tpl = localizeStarter(templateById(choice.id)!, catalog);
       return <button
         key={choice.id}
         type="button"

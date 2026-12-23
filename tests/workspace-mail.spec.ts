@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { call, closeAccounts, prepareAccounts, visit } from "./support/accounts";
+import { api, call, closeAccounts, prepareAccounts, setAccountLanguage, visit } from "./support/accounts";
 
 /*
  * The workspace's own mail and administrators' notices as a person sees them (K3).
@@ -10,7 +10,7 @@ import { call, closeAccounts, prepareAccounts, visit } from "./support/accounts"
  * relay out of reach does.
  */
 
-type Setting = { key: string; own?: { version: number } };
+type Setting = { key: string; own?: { version: number; value?: unknown } };
 /** Sets the organization's settings as Admin does, each against the version it has now. */
 async function settle(hedy: Page, values: Record<string, unknown>) {
   const kept = await call<Setting[]>(hedy, "admin.setting.list", { scope: "organization" });
@@ -64,8 +64,38 @@ test("Apps › Workspace mail: nothing leaves until a way is chosen, the domain'
       await hedy.getByRole("button", { name: "Check again" }).click();
       return await state.textContent();
     }, { timeout: 20_000 }).toContain("Last message failed");
-    await expect(state).toContainText("could not be reached");
+    await state.getByText("Technical details", { exact: true }).click();
+    await expect(state.locator("details code")).toContainText("could not be reached");
+
+    await setAccountLanguage(hedy, "ja-JP");
+    await visit(hedy, "#/admin/p/outbound.settings");
+    const dns = hedy.getByRole("table", { name: "DNS レコード" });
+    for (const value of ["selector._domainkey.example.com", "_dmarc.example.com", "v=spf1 include:_spf.google.com ~all"]) {
+      await expect(dns).toContainText(value);
+    }
+    const guide = hedy.locator(".om-steps");
+    for (const value of ["smtp-relay.gmail.com", "smtp.office365.com", "Microsoft 365", "STARTTLS", "587", "no-reply"]) {
+      await expect(guide).toContainText(value);
+    }
+    const status = hedy.getByRole("table", { name: "ステータス" });
+    await expect(status).toContainText("直前のメール送信に失敗");
+    await status.getByText("技術情報", { exact: true }).click();
+    await expect(status.locator("details code")).toContainText("127.0.0.1");
+
+    const route = hedy.locator('[data-setting-key="outbound.route"]');
+    const label = "ワークスペースのメール送信方法";
+    await expect(route.getByRole("heading", { name: label })).toBeVisible();
+    await route.getByRole("button", { name: "変更", exact: true }).click();
+    const choices = route.getByRole("combobox", { name: label });
+    await expect(choices).toHaveValue("smtp");
+    await expect(choices.locator('option[value="smtp"]')).toHaveText("SMTP リレー");
+    await choices.selectOption({ label: "送信しない" });
+    await route.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(route.locator(".ad-value")).toHaveText("送信しない");
+    const settings = await call<Setting[]>(hedy, "admin.setting.list", { scope: "organization" });
+    expect(settings.find(entry => entry.key === "outbound.route")?.own?.value).toBe("off");
   } finally {
+    await setAccountLanguage(hedy, "en-US").catch(() => undefined);
     await settle(hedy, off).catch(() => undefined);
     await closeAccounts([hedy]);
   }
@@ -77,7 +107,7 @@ test("Directory › Notices: a notice to a group reaches each member under the b
   const [hedy, ada, grace] = await prepareAccounts(browser, "Ada Lovelace", "Grace Hopper");
   type Preferences = { preferences: Record<"uiLocale", { version: number }> };
   try {
-    const id = async (page: Page) => (await (await page.request.get("http://127.0.0.1:4383/workspace-api/session")).json()).principal.user.id as string;
+    const id = async (page: Page) => (await (await page.request.get(api("session"))).json()).principal.user.id as string;
     const group = await call<{ id: string }>(hedy, "organization.group.save", { name: `Engineering ${stamp}` });
     for (const page of [ada, grace]) await call(hedy, "organization.group.add", { id: group.id, kind: "user", member: await id(page) });
     const before = (await call<Preferences>(grace, "localization.preferences.get", {})).preferences;
@@ -97,7 +127,7 @@ test("Directory › Notices: a notice to a group reaches each member under the b
     await expect(form.getByRole("status")).toHaveText("The notice is on its way.");
     const sent = hedy.getByRole("table", { name: "Notices sent" }).getByRole("row").filter({ hasText: `Server maintenance ${stamp}` });
     await expect(sent).toContainText(`Group: Engineering ${stamp}`);
-    await expect(sent).toContainText("In notifications, By mail");
+    await expect(sent).toContainText("In notifications and By mail");
     await expect(sent).toContainText("Sent to 2 people", { timeout: 20_000 });
 
     // Ada reads English, Grace Chinese: the same words, with the organization's name and the app in each one's language.

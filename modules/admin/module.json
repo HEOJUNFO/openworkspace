@@ -9,28 +9,72 @@
       "description": "工作区的设置与管理。"
     },
     "zh-TW": {
-      "name": "管理控制台"
+      "name": "管理控制台",
+      "description": "設定及管理工作區。"
     },
     "ja-JP": {
-      "name": "管理コンソール"
+      "name": "管理コンソール",
+      "description": "ワークスペースの設定と管理を行います。"
     },
     "ko-KR": {
-      "name": "관리 콘솔"
+      "name": "관리 콘솔",
+      "description": "워크스페이스를 설정하고 관리합니다."
     },
     "de-DE": {
-      "name": "Verwaltungskonsole"
+      "name": "Verwaltungskonsole",
+      "description": "Arbeitsbereich einrichten und verwalten."
     },
     "fr-FR": {
-      "name": "Console d’administration"
+      "name": "Console d’administration",
+      "description": "Configurez et administrez l’espace de travail."
     },
     "es-ES": {
-      "name": "Consola de administración"
+      "name": "Consola de administración",
+      "description": "Configura y administra el espacio de trabajo."
     },
     "pt-BR": {
-      "name": "Console de administração"
+      "name": "Console de administração",
+      "description": "Configure e administre o espaço de trabalho."
     },
     "ar-SA": {
-      "name": "وحدة تحكم المشرف"
+      "name": "وحدة تحكم المشرف",
+      "description": "إعداد مساحة العمل وإدارتها."
+    },
+    "zh-HK": {
+      "name": "管理控制台",
+      "description": "設定及管理工作區。"
+    },
+    "ca-ES": {
+      "name": "Consola d’administració",
+      "description": "Configura i administra l’espai de treball."
+    },
+    "it-IT": {
+      "name": "Console di amministrazione",
+      "description": "Configura e amministra l’area di lavoro."
+    },
+    "ru-RU": {
+      "name": "Консоль администратора",
+      "description": "Настройка рабочего пространства и управление им."
+    },
+    "pl-PL": {
+      "name": "Konsola administracyjna",
+      "description": "Konfiguracja obszaru roboczego i zarządzanie nim."
+    },
+    "sk-SK": {
+      "name": "Správcovská konzola",
+      "description": "Nastavenia a správa pracovného priestoru."
+    },
+    "id-ID": {
+      "name": "Konsol admin",
+      "description": "Atur dan kelola ruang kerja."
+    },
+    "vi-VN": {
+      "name": "Bảng điều khiển quản trị",
+      "description": "Cài đặt và quản trị không gian làm việc."
+    },
+    "fa-IR": {
+      "name": "کنسول مدیریت",
+      "description": "تنظیم و مدیریت فضای کاری."
     }
   }
 }

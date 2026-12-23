@@ -42,6 +42,9 @@ test("CHAT-010: preserve literal code, URLs and joined emoji and cap the artwork
 });
 
 test("CHAT-010: colon suggestions respect the caret, Chinese text, times, code and URLs", () => {
+  for (const query of ["دست‌ها", "مُبتسم", "château"]) {
+    assert.deepEqual(emojiQuery(":" + query, 1 + query.length), { start: 0, query });
+  }
   assert.deepEqual(emojiQuery(":", 1), { start: 0, query: "" });
   assert.deepEqual(emojiQuery("hi :3d_fire more", 11), { start: 3, query: "3d_fire" });
   assert.deepEqual(emojiQuery(":3d_fire::wave", 14), { start: 9, query: "wave" });

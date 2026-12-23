@@ -587,6 +587,13 @@ test(database + ": the workspace's own mail leaves only as the organization chos
   assert.ok((await until(() => received, (mail) => mail.some(isTest))).some(isTest));
   await until(() => ok<MailSenderView>("outbound.sender.get", {}, hedy), (answer) => answer.state === "ready" && answer.lastSent !== undefined);
 
+  await ok("localization.preferences.update", { changes: { uiLocale: { value: "ja-JP", expectedVersion: 0 } } }, hedy);
+  await ok("outbound.message.test", { to: "localized@example.com" }, hedy);
+  const japanese = await until(() => received.find(entry => entry.to === "localized@example.com"), Boolean);
+  assert.match(japanese!.data, /^Content-Language: ja-JP/m);
+  assert.match(mailText(japanese!.data), /ワークスペースのメール送信/);
+  assert.match(mailText(japanese!.data), /no-reply@acme\.test/);
+
   // Every message is a declared event without its words, and in the audit log.
   const events = await store.work.outbox.list({ workspace: "default", limit: 100 });
   const sent = events.filter((event) => event.type === "outbound.message.sent");

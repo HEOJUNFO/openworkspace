@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { installerMessages, recorderPrompt } from "./installer-messages.ts";
 import { DEPLOYMENT_FILE, INSTALLATION_FILE, InstallerError, modulesOf, prepareStart, type Feature, type InstallerIo, type ServerEntry } from "./installer.ts";
 
 /*
@@ -132,10 +133,27 @@ test("the first-run terminal uses the messages locale for all choices and keeps 
   assert.deepEqual(JSON.parse(readFileSync(join(data, INSTALLATION_FILE), "utf8")).features, run.features);
   await assert.rejects(prepareStart({ data, features: "unknown", env, catalog: translated, modules, io: chinese.io }), /没有这些功能：unknown/);
 
-  for (const setting of ["C", "en_US.UTF-8", "it_IT.UTF-8", "zh-Hant-CN"]) {
+  const italian = person([""]);
+  await prepareStart({ data: join(root, "it"), interactive: true, env: { ...env, LC_ALL: "it_IT.UTF-8" }, catalog: translated, modules, io: italian.io });
+  assert.match(italian.said[0], /^Scegli le funzionalità.* Drive\./);
+  for (const setting of ["C", "en_US.UTF-8", "nl_NL.UTF-8", "zh-Hant-CN"]) {
     const english = person([""]);
     await prepareStart({ data: join(root, setting), interactive: true, env: { ...env, LC_ALL: setting }, catalog: translated, modules, io: english.io });
     assert.match(english.said[0], /^Choose the features .* Drive\./);
     assert.ok(english.said.some(line => line.includes("Office: The office.")));
   }
+});
+
+test("each recorder prompt preserves its command, codec attribution and explicit opt-in", () => {
+  const notice = "OpenH264 Video Codec provided by Cisco Systems, Inc.";
+  const prompts = new Set<string>();
+  for (const locale of Object.keys(installerMessages)) {
+    const prompt = recorderPrompt(locale, "pnpm recorder:install", notice);
+    for (const literal of [notice, "pnpm recorder:install", "Open Workspace", "FFmpeg", "ffprobe", "LGPL", "GitHub"]) {
+      assert.ok(prompt.includes(literal), locale + " " + literal);
+    }
+    assert.ok(prompt.endsWith(" [y/N] "));
+    prompts.add(prompt);
+  }
+  assert.equal(prompts.size, Object.keys(installerMessages).length);
 });

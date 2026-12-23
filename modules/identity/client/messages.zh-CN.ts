@@ -20,6 +20,8 @@ export default {
   "identity.request.definition.empty": "无",
   "identity.request.definition.missing": "未能加载变更内容，请重新打开申请核对。",
   "identity.request.definition.base": "版本 {version}",
+  "identity.setup.administrator.title": "管理员和组织",
+  "identity.setup.administrator.description": "设置工作区管理员及其登录方式、组织名称、语言、格式和时区。",
   "identity.request.file.confirmDecline": "确认拒绝",
   "identity.request.file.confirmApprove": "确认同意",
   "identity.request.file.declineTitle": "确认拒绝这项申请？",

@@ -8,7 +8,7 @@ import type { EventDefinition, EventEnvelope } from "@open-workspace/core/event"
 import { instantSchema } from "@open-workspace/core/localization";
 import type { ResourceRef } from "@open-workspace/core/resource";
 import {
-  asksToClosePoll, asksToCreatePoll, chatPollViewSchema, formatPollSummary, parsePollRequest,
+  asksToClosePoll, asksToCreatePoll, chatPollViewSchema, parsePollRequest,
   POLL_OPTION_MAX, POLL_OPTION_MIN, type ChatPollView,
 } from "@open-workspace/core/space-async";
 import type { Audiences } from "@open-workspace/server-core/audiences";
@@ -19,6 +19,8 @@ import { systemContext } from "./projection.ts";
 import type { ChatRepository, StoredConversation, StoredPoll, StoredPollAnonVote, StoredPollVote, StoredSpaceAgent } from "./repository.ts";
 import type { Chat } from "./service.ts";
 import type { SpaceAgents } from "./space-agent.ts";
+import { formatPollSummary, pollOpening } from "./space-async-messages.ts";
+import { chatMessages, roomLocalization } from "./summary-messages.ts";
 
 /*
  * Polls in Chat (CA7; requirements-agent-host, AGH-260; HAT-96):
@@ -82,10 +84,9 @@ export function spacePolls(deps: PollsDeps) {
   const now = () => (deps.now ? deps.now() : Date.now());
   const readingOf = audienceReading({ audiences: deps.audiences });
 
-  async function localeOf(context: ExecutionContext): Promise<string> {
-    if (context.localization?.uiLocale) return context.localization.uiLocale;
+  async function localeOf(context: ExecutionContext) {
     const resolved = await deps.localization?.(context.workspace).catch(() => undefined);
-    return resolved?.uiLocale ?? "en-US";
+    return roomLocalization(resolved ?? context.localization ?? { uiLocale: "en-US", timeZone: "UTC" });
   }
 
   function buildPollView(
@@ -278,11 +279,7 @@ export function spacePolls(deps: PollsDeps) {
     }
 
     const locale = await localeOf(context);
-    const zh = locale.toLowerCase().startsWith("zh");
-    const pollText = [
-      zh ? `**投票**：${question}` : `**Poll**: ${question}`,
-      ...options.map((opt, idx) => `${idx + 1}. ${opt}`),
-    ].join("\n");
+    const pollText = await pollOpening(question, options, locale);
 
     let messageId: string;
     let createdBy: string;
@@ -376,7 +373,7 @@ export function spacePolls(deps: PollsDeps) {
 
     const view = await viewOf(closed, context.actor.id);
     const locale = await localeOf(context);
-    const summaryText = formatPollSummary(view, locale);
+    const summaryText = await formatPollSummary(view, locale);
     const targetThread = poll.thread ?? poll.messageId;
     let resultMessageId: string | undefined;
 
@@ -552,10 +549,8 @@ export function spacePolls(deps: PollsDeps) {
     if (!nonVoters.length) return { reminded: [], pendingCount: 0 };
 
     const locale = await localeOf(context);
-    const zh = locale.toLowerCase().startsWith("zh");
-    const reminderText = zh
-      ? `提醒：投票「${poll.question}」仍在进行中，还有 ${nonVoters.length} 位成员尚未投票。`
-      : `Reminder: the poll "${poll.question}" is still open — ${nonVoters.length} ${nonVoters.length === 1 ? "member has" : "members have"} not voted yet.`;
+    const t = await chatMessages({ localization: locale });
+    const reminderText = t("chat.poll.reminder", { question: poll.question, count: nonVoters.length });
 
     const targetThread = poll.thread ?? poll.messageId;
     let messageId: string | undefined;

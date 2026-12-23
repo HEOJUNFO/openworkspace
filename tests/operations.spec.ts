@@ -1,4 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import type { RestoreReport } from "../platform/core/src/operations";
+import { preferences, resetPreferences, setLanguage } from "./support/localization";
 import { openAdminPage } from "./support/admin";
 import { SERVER, startEmpty } from "./support/workspace";
 
@@ -33,6 +35,39 @@ test("Backup and restore says the deployment was never restored, how to back it 
   await expect(page.getByRole("button", { name: "Release the hold" })).toHaveCount(0);
 });
 
+test("a restore report translates actions and skipped steps without changing journal identifiers (ENT-043)", async ({ page, request }) => {
+  const at = Date.UTC(2026, 11, 21, 8);
+  const step = { workspace: "default", at, type: "authorization.access.changed", summary: "Original diagnostic" };
+  const report: RestoreReport = {
+    id: "restore-1", state: "held", restoredAt: at, backup: { id: "backup-123", takenAt: at - 60_000, database: "sqlite" },
+    journal: { read: 2, source: "journal.jsonl", problems: [{ kind: "gap", from: 11, to: 12, message: "Gap diagnostic" }] },
+    applied: [{ ...step, seq: 10, action: "access", parameters: { subject: "OpenAI", resource: "drive.file 234" } }],
+    passedOver: [{ ...step, seq: 13, action: "suspend", parameters: { user: "Microsoft" }, skipped: "noMember", reason: "Skip diagnostic" }],
+    invalidated: { sessions: 23 }, paused: 0,
+  };
+  await page.route("**/workspace-api/capabilities/workspace.restore.get", route => route.fulfill({ json: report }));
+  try {
+    const { preferences: current } = await preferences(request);
+    const saved = await request.post(SERVER + "/workspace-api/capabilities/localization.preferences.update", { data: { changes: {
+      uiLocale: { value: "ja-JP", expectedVersion: current.uiLocale.version },
+      formatLocale: { value: "en-US-u-nu-arab", expectedVersion: current.formatLocale.version },
+    } } });
+    expect(saved.ok()).toBeTruthy();
+    await page.goto("/#/admin/p/console.restore");
+    await expect(page.getByRole("table", { name: "復元の内容" })).toContainText("セッション：\u0662\u0663");
+    await expect(page.getByText("項目 11 ～ 12 がありません。")).toBeVisible();
+    const applied = page.getByRole("table", { name: "再適用した項目" });
+    await expect(applied).toContainText("OpenAI の drive.file 234 へのアクセス権を取り消す。");
+    await expect(applied).toContainText("authorization.access.changed");
+    const skipped = page.getByRole("table", { name: "スキップした項目" });
+    await expect(skipped).toContainText("Microsoft の利用を停止する。");
+    await expect(skipped).toContainText("バックアップにこのメンバー登録がありません。");
+    await expect(page.locator("body")).not.toContainText("diagnostic");
+  } finally {
+    await resetPreferences({ request });
+  }
+});
+
 test("Why can or cannot explains, for a person and a file, each of open, change, download and share with its reasons (ENT-045)", async ({ page, request }) => {
   const id = await upload(request, "Budget 2027.txt", "Budget: 42");
   await page.goto("/#/admin");
@@ -61,6 +96,26 @@ test("Why can or cannot explains, for a person and a file, each of open, change,
   await form.getByLabel("File").fill("not-a-file");
   await form.getByRole("button", { name: "Explain" }).click();
   await expect(page.getByRole("alert")).toBeVisible();
+});
+
+test("access reasons translate roles and sources while preserving setting keys (ENT-045)", async ({ page, request }) => {
+  const file = await upload(request, "OpenAI Microsoft.txt", "Univer");
+  try {
+    await setLanguage(request, "ja-JP");
+    await page.goto("/#/admin/p/console.access");
+    const form = page.getByRole("form", { name: "ユーザーとファイルを指定して確認" });
+    await form.getByLabel("ユーザー", { exact: true }).selectOption({ index: 1 });
+    await form.getByLabel("ファイル", { exact: true }).fill(file);
+    await form.getByRole("button", { name: "理由を表示" }).click();
+    const actions = page.getByRole("table", { name: "各操作とその理由" });
+    await expect(actions).toContainText("組織の有効なメンバーです。");
+    await expect(actions).toContainText("このユーザーはファイルのオーナーです。");
+    const settings = page.getByRole("table", { name: "このファイルの設定" });
+    await expect(settings.getByText("take_out", { exact: true })).toHaveAttribute("dir", "ltr");
+    await expect(settings).not.toContainText(/\b(?:editor|manager|viewer|commenter|default)\b/);
+  } finally {
+    await resetPreferences({ request });
+  }
 });
 
 test("Why can or cannot is in the command line's catalog, for the organization's administrators (ENT-045)", async ({ request }) => {

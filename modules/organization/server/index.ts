@@ -21,7 +21,7 @@ import { EVENTS, type Events } from "@open-workspace/server-core/events";
 import { DOCUMENTS } from "@open-workspace/server-core/documents";
 import { AUTHORIZATION } from "@open-workspace/server-core/authorization";
 import { CONFIGURATION, type ConfigurationService } from "@open-workspace/server-core/config/service";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 import { invitationDestinations, partnerAccess } from "./destinations.ts";
 import { SKILLS } from "@open-workspace/server-core/skills";
 import { memberIntroduction, welcomeSettings } from "./welcome.ts";
@@ -1274,7 +1274,7 @@ export const organization: ServerModule = {
   manifest: {
     id: "organization", version: "0.1.0", platform: PLATFORM_API, essential: true, requires: [ORGANIZATION_REPOSITORY], provides: [MEMBERSHIPS, SCIM_DIRECTORY, DIRECTORY, ADDRESS_BOOK_DIRECTORY, TRUSTED_DOMAINS, ORGANIZATION_ROLES, MINIMUM_GROUP_SIZE],
     setup: [starterPackStep],
-    configuration: translateSettings([...welcomeSettings, ...trustedDomainSettings, ...departmentSettings, ...groupBusinessSettings, ...seatSettings, ...directoryAdminSettings, ...privacySettings, ...departedSettings], { "zh-CN": settingsZhCN }),
+    configuration: translateSettings([...welcomeSettings, ...trustedDomainSettings, ...departmentSettings, ...groupBusinessSettings, ...seatSettings, ...directoryAdminSettings, ...privacySettings, ...departedSettings], settingsTranslations),
     privileges: [
       // BP51's nine department-scopable privileges join the privilege catalog under organization (ROL-BP-001).
       {

@@ -6,7 +6,10 @@ import type { NotificationRequest } from "@open-workspace/core/notification";
 import { argumentsOf, compareCatalogs } from "@open-workspace/intl/messages";
 import { createTimeService } from "@open-workspace/intl/time";
 import type { Notifications } from "@open-workspace/server-core/notifications";
-import { createInvitations, invitationTexts } from "./invitations.ts";
+import { createInvitations } from "./invitations.ts";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
+import { interfaceLanguages } from "@open-workspace/core/localization";
 
 /*
  * What the calendar hands the notifications module for an invitation (G7; GLB-025, GLB-028, GAT-12): a message id and
@@ -98,9 +101,17 @@ test("one occurrence is told on its own: its own keys and texts, and an iTIP obj
   assert.deepEqual(withdrawn, ["calendar:e5:invited:2026-12-10T09:00:00"]);
 });
 
-test("the invitation texts have Chinese for every English message, with the same arguments (GLB-021)", async () => {
-  assert.deepEqual(await compareCatalogs(invitationTexts["en-US"], invitationTexts["zh-CN"]), []);
-  for (const [id, text] of Object.entries(invitationTexts["en-US"])) assert.ok((await argumentsOf(text)).size > 0, id);
+test("invitation texts keep their arguments in every interface language (GLB-021)", async () => {
+  const invitations = (entries: Record<string, string>) =>
+    Object.fromEntries(Object.entries(entries).filter(([id]) => /^calendar\.(?:reconnect|syncConflict|reminder|invitation)\./.test(id)));
+  const source = invitations(english);
+  assert.ok(source["calendar.invitation.new"]);
+  for (const [id, text] of Object.entries(source)) assert.ok((await argumentsOf(text)).size > 0, id);
+  for (const { tag } of interfaceLanguages) {
+    if (tag === "en-US") continue;
+    const translations = tag === "zh-CN" ? chinese : (await import(`./locales/${tag}.ts`)).default;
+    assert.deepEqual(await compareCatalogs(source, invitations(translations)), [], tag);
+  }
 });
 
 test("hiding the guest list sends each invitee only their own iTIP attendee", async () => {

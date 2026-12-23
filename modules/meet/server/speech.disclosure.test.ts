@@ -183,6 +183,9 @@ test("BP65 Scenario 2: Meet voice agent self-announces as AI on first speech onl
   playedMs = 1200;
   for (const [language, label] of [
     ["en", "I'm Mochi, Ada's AI assistant."],
+    ["ja", "私はAdaのAIアシスタント、Mochiです。"],
+    ["fr-CA", "Je suis Mochi, l’assistant IA qui accompagne Ada."],
+    ["zh-HK", "我是Ada的 AI 助理Mochi。"],
     ["zh-CN", "\u6211\u662fAda\u7684 AI \u52a9\u624bMochi\u3002"],
   ]) {
     await say.run({ call: "call-1", language, text: "5" }, host);

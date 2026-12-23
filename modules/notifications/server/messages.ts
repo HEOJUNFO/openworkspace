@@ -1,6 +1,13 @@
 // The texts of the notifications this module writes itself, in English, their source (ICU MessageFormat): for the
 // events it listens to, which carry no text of their own, and for its test notification.
 export default {
+  "notifications.outbound.problem.off": "No way to send is chosen: choose the organization's own mail server or an SMTP relay.",
+  "notifications.outbound.problem.unavailable": "No app offers the organization's own mail server for the workspace's mail yet. Choose an SMTP relay instead.",
+  "notifications.outbound.problem.notReady": "The organization's mail server is not ready.",
+  "notifications.outbound.problem.host": "The SMTP relay's host is not set.",
+  "notifications.outbound.problem.tls": "Without TLS a relay is reached only on this machine: choose STARTTLS or TLS.",
+  "notifications.outbound.problem.password": "The SMTP relay's password is not set.",
+  "notifications.outbound.problem.address": "There is no sender's address: verify a domain of the organization, or set the sender's address.",
   "notifications.fileShared": "{actor} shared a file or folder with you",
   "notifications.commentReply": "{actor} replied to your comment",
   "notifications.commentAdded": "{actor} added a comment to a file you follow",
@@ -8,6 +15,7 @@ export default {
   "notifications.delegateNeedsAccess": "Choose a colleague who has permission to handle this item.",
   "notifications.unavailable": "Notification details are unavailable.",
   "notifications.someone": "Someone",
+  "notifications.labelCount": "{label} ({count, number})",
   "notifications.time.origin": "{time} ({origin})",
   "notifications.mention.title": "{where, select, comment {{actor} mentioned you in a comment} message {{actor} mentioned you in a message} todo {{actor} mentioned you in a to-do} other {{actor} mentioned you}}",
   "notifications.mention.hidden": "You cannot open where it was written yet. Ask {actor} to share it with you.",

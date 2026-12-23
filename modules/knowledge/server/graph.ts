@@ -327,7 +327,7 @@ export function knowledgeGraph({ store, sources, ontology, visiblePassages, peop
   }
 
   async function describe(context: ExecutionContext): Promise<OntologyDescription> {
-    return ontology.describe(await off(context.workspace));
+    return ontology.describe(await off(context.workspace), context);
   }
 
   /** For a search limited to an entity: refuses one the caller may not see before any passage is looked for. */

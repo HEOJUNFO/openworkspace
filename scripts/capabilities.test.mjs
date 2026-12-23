@@ -8,11 +8,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { removeTestDirectory } from "../platform/database/src/testing/directory.ts";
 import { applyLocale, getLocale, registerMessages } from "../platform/client-core/src/i18n/index.ts";
 import { actionDescription, inputText } from "../modules/automation/client/labels.ts";
+import { interfaceLanguages } from "../platform/core/src/localization.ts";
 import { driveLabel, driveTarget } from "../modules/automation/client/drive-fields.ts";
 import english from "../platform/client-core/src/i18n/messages.ts";
 import chinese from "../platform/client-core/src/i18n/zh-CN.ts";
 import flowsEnglish from "../modules/automation/client/messages.ts";
 import flowsChinese from "../modules/automation/client/messages.zh-CN.ts";
+import descriptions from "../modules/automation/client/actions/messages.zh-CN.ts";
+import inputs from "../modules/automation/client/inputs/messages.zh-CN.ts";
+import "../modules/automation/client/action-catalogs.ts";
 import { capabilityProblems, checkCapabilities, eventProblems, loadCatalog } from "./capabilities.mjs";
 
 /* What programs and agents need of every capability and event (scripts/capabilities.mjs, AGF-011, AGT-01). */
@@ -66,14 +70,40 @@ test("Studio, agent and notification labels cover the installed registry in both
       if (locale === "en-US") assert.equal(actionDescription(capability), description, id);
       else {
         const key = `flows.actionDescription.${id}`;
-        check(flows, key, id);
-        assert.notEqual(flows[key], description, id);
-        assert.notEqual(flows[key], workspace[`workspace.capability.${id}`], id);
+        check(descriptions, key, id);
+        assert.notEqual(descriptions[key], description, id);
+        assert.notEqual(descriptions[key], workspace[`workspace.capability.${id}`], id);
       }
     }
     for (const { type } of events) check(flows, `flows.event.${type}`, type);
     for (const { id } of attentionKinds) check(workspace, `workspace.attention.kindName.${id}`, id);
     assert.deepEqual(missing, [], locale);
+  }
+});
+
+test("flow input labels keep field meanings separate and preserve external schemas in every language", async t => {
+  const initial = getLocale();
+  t.after(() => applyLocale(initial));
+  registerMessages("flows", {
+    "en-US": () => import("../modules/automation/client/messages.ts"),
+    "zh-CN": () => import("../modules/automation/client/messages.zh-CN.ts"),
+  }, tag => import(`../modules/automation/client/locales/${tag}.ts`));
+  for (const { tag } of interfaceLanguages) {
+    await applyLocale(tag);
+    const labels = tag === "en-US" ? {} : tag === "zh-CN" ? inputs :
+      (await import(`../modules/automation/client/inputs/locales/${tag}.ts`)).default;
+    for (const field of ["subject", "theme", "topic"]) {
+      const expected = tag === "en-US" ? field : labels["flows.actionInput.label." + field];
+      assert.ok(expected, tag + " " + field);
+      assert.equal(inputText("example." + field, "label", field), expected);
+      assert.equal(inputText(undefined, "label", field), field);
+    }
+    if (tag === "de-DE") {
+      assert.equal(inputText("mail.message.send.subject", "label", "subject"), "Betreff");
+      assert.equal(inputText("example.theme", "label", "theme"), "Design");
+      assert.equal(inputText("example.topic", "label", "topic"), "Thema");
+    }
+    assert.equal(inputText(undefined, "option.OpenAI", "OpenAI"), "OpenAI");
   }
 });
 

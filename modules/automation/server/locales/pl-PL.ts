@@ -1,0 +1,21 @@
+export default {
+  "automation.breaker.openedBody": "Zadziałało zabezpieczenie połączenia {connection}. Liczba kolejnych niepowodzeń: {failures, number}. Powiązane uruchomienia wstrzymano do przywrócenia połączenia. Kontakt zewnętrzny (tylko ręcznie): {contact}.",
+  "automation.breaker.openedNoContact": "Zadziałało zabezpieczenie połączenia {connection}. Liczba kolejnych niepowodzeń: {failures, number}. Powiązane uruchomienia wstrzymano do przywrócenia połączenia.",
+  "automation.breaker.openedTitle": "Zadziałało zabezpieczenie połączenia zewnętrznego ({connection})",
+  "automation.connector.poisoningAcknowledged": "Oznaczone narzędzie MCP zatwierdzone po potwierdzeniu ryzyka ({connector})",
+  "automation.connector.poisoningAcknowledgedBody": "Administrator potwierdził wykrycie wstrzyknięcia polecenia ({rules}) i zezwolił na używanie {tools} w {connector}.",
+  "automation.connector.poisoningDetected": "Oznaczono narzędzie MCP z powodu ryzyka wstrzyknięcia polecenia ({connector})",
+  "automation.connector.poisoningDetectedBody": "Wykryto wzorce wstrzyknięcia polecenia ({rules}). Użycie narzędzi {tools} w {connector} wstrzymano do czasu sprawdzenia.",
+  "automation.datasync.schemadrift": "Przepływ wstrzymano z powodu zmiany schematu",
+  "automation.datasync.schemadriftBody": "Wstrzymano przepływ „{flow}”, ponieważ zmienił się schemat źródłowy. Przed wznowieniem sprawdź i zatwierdź nowy schemat.",
+  "automation.notify.announcement": "Ogłoszenie organizacji czeka na Twoje sprawdzenie",
+  "automation.notify.answerKept": "Prywatna odpowiedź od {app}",
+  "automation.notify.answerKeptBody": "Nie wszyscy uczestnicy rozmowy mogą mieć dostęp do odpowiedzi, dlatego zapisano ją na stronie zadania.",
+  "automation.notify.review": "Twój osobisty przepływ czeka na sprawdzenie",
+  "automation.review.announcement": "Opublikować jako {service} w pokoju „{space}” ({id}) dla obecnych członków ({count, number})?",
+  "flows.missingEvent": "Zdarzenie {event} nie jest tu publikowane.",
+  "flows.missingStep": "Tutaj {step} nie jest zainstalowany lub dostępny dla przepływów.",
+  "flows.restart": "Upłynął czas logowania lub nie można odczytać danych. Zaloguj się ponownie w sekcji Ustawienia › Połączenia.",
+  "flows.timeout": "Upłynął limit czasu logowania. Zaloguj się ponownie.",
+  "flows.untitled": "Przepływ bez tytułu"
+};

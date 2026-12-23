@@ -218,7 +218,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
 
     // The new routes: this deployment no longer keeps the organization's data, and what asks is told where it lives.
     const here = await app.capability("regionfixture.data.handle", { service: "search", action: "store" }, grace);
-    assert.deepEqual([here.status, here.body.message], [403, "This organization's data lives in region ap-northeast, and this deployment is region eu-central. Nothing of it is stored here."]);
+    assert.deepEqual([here.status, here.body.code, here.body.message], [403, "forbidden", "组织数据位于区域 ap-northeast，本部署位于区域 eu-central，无法在此存储组织数据。"]);
     assert.equal((await tool("regionfixture.data.handle", { service: "search", action: "store", region: "ap-northeast" })).refused, false);
     const again = await app.capability("region.migration.plan", { target: "eu-central" }, hedy);
     assert.deepEqual([again.status, again.body.code], [403, "forbidden"]);
@@ -307,8 +307,9 @@ for (const engine of ["sqlite", "postgres"] as const) {
     assert.deepEqual(report.region, { id: "eu-central", registered: false, moves: true });
     assert.deepEqual([report.runtime.node, report.runtime.icu, report.runtime.tzdb], [process.version, process.versions.icu, process.versions.tz]);
     assert.ok(report.timeZones.authoritative && report.timeZones.zones > 300 && report.timeZones.tzdb === report.runtime.tzdb);
-    assert.deepEqual(report.languages.filter((language) => language.texts !== "fallback").map((language) => language.tag), ["en-US", "zh-CN"]);
+    assert.deepEqual(report.languages.filter((language) => language.texts === "complete").map((language) => language.tag), ["en-US", "zh-CN"]);
     assert.equal(report.languages.length, 19);
+    assert.equal(report.languages.filter((language) => language.texts === "partial").length, 17);
     assert.deepEqual(report.providers.map((provider) => [provider.id, provider.region, provider.allowed]),
       [
         ["organization.groups", "eu-central", true],
@@ -317,7 +318,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
         ["regionfixture.archive", "eu-central", true],
         ["regionfixture.relay", undefined, false],
       ]);
-    // A missing pack and an unmanaged font are declared, and only change what is shown. What decides work is never "degraded".
+    // Partial packs and unmanaged fonts are declared, and only change what is shown. What decides work is never "degraded".
     const state = (id: string) => { const check = report.checks.find((entry) => entry.id === id)!; return [check.state, check.affects]; };
     assert.deepEqual([state("languages"), state("fonts")], [["degraded", "display"], ["degraded", "display"]]);
     assert.deepEqual([state("residency"), state("timeZones"), state("providers"), state("moves")], [["ok", "business"], ["ok", "business"], ["ok", "business"], ["ok", "business"]]);

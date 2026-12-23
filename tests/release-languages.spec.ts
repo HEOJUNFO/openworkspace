@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { named, prepareStart, type Feature } from "../apps/cli/src/installer";
-import { installerMessages } from "../apps/cli/src/installer-messages";
+import { installerLanguage, installerMessages } from "../apps/cli/src/installer-messages";
 import { interfaceLanguages } from "../platform/core/src/localization";
 import { featureMenuMessages } from "../scripts/feature-menu-messages";
 import { choose, loadFeatures } from "../scripts/features.mjs";
@@ -13,38 +13,31 @@ test("GAT-03: shipped interface languages distinguish module fallback and bundle
   expect(languages).toEqual(interfaceLanguages.map(row => row.tag));
   expect(languages).toEqual(expect.arrayContaining([...firstTen]));
   expect(report.languages[0].modules.map(row => row.name)).toEqual(expect.arrayContaining(["workspace", "drive", "office", "chat", "calendar", "mail"]));
-  expect(report.inline).toContain("office.menu");
+  expect(report.inline).toEqual(expect.arrayContaining(["office.menu", "flows.actionDescription", "flows.actionInput"]));
   for (const row of report.languages) {
     expect(row.source).toBeGreaterThan(0);
     expect(row.sdk.absent).toHaveLength(row.sdk.total - row.sdk.installed);
     expect(row.sdk.total).toBeGreaterThan(0);
     expect(row.sdk.bundled).toBeLessThanOrEqual(row.sdk.installed);
-    if (row.sdk.selected === row.locale) {
-      expect(row.sdk.bundled, row.locale + " selected editor packs").toBe(row.sdk.installed);
-      const missing = ["de-DE", "pt-BR", "ar-SA"].includes(row.locale) ? ["@univerjs-pro/docs-sdt-ui/locale"] : [];
-      expect(row.sdk.absent).toEqual(missing);
-    }
+    expect(row.sdk.selected).toBe(row.locale);
+    expect(row.sdk.bundled, row.locale + " selected editor packs").toBe(row.sdk.installed);
+    const missing = ["de-DE", "pt-BR", "ar-SA", "zh-HK", "it-IT", "pl-PL", "id-ID"].includes(row.locale) ? ["@univerjs-pro/docs-sdt-ui/locale"] : [];
+    expect(row.sdk.absent).toEqual(missing);
     for (const module of row.modules) expect(module.invalid, row.locale + " " + module.name).toEqual([]);
-    if (row.declared === "complete") {
-      expect(row.sdk.selected).toBe(row.locale);
-      expect(row.fallback, row.locale + " declared complete").toBe(0);
-    } else if (row.declared === "partial") {
-      expect(row.source - row.fallback, row.locale + " declared partial").toBeGreaterThan(0);
-    } else if (row.declared === "fallback") {
-      expect(row.fallback, row.locale + " declared fallback").toBe(row.source);
-    }
+    expect(row.fallback, row.locale + " missing bundled messages").toBe(0);
   }
   for (const locale of ["ar-SA", "fa-IR"]) expect(report.languages.find(row => row.locale === locale)?.direction).toBe("rtl");
 });
 
-test("GAT-03: the first ten message locales display every offered first-run installer choice", async ({}, info) => {
+test("GAT-03: all interface languages display every offered first-run installer choice", async ({}, info) => {
   const catalog: Feature[] = loadFeatures(process.cwd());
   const offered = catalog.filter(feature => !feature.planned);
   const core = offered.filter(feature => feature.core);
   const optional = offered.filter(feature => !feature.core);
   const coverage = [];
-  for (const locale of [...firstTen, "it-IT"] as const) {
-    const language = locale === "it-IT" ? "en-US" : locale;
+  for (const { tag: locale } of interfaceLanguages) {
+    const language = installerLanguage(locale);
+    expect(language).toBe(locale);
     const words = installerMessages[language];
     const data = info.outputPath(locale);
     const lines: string[] = [], prompts: string[] = [];
@@ -89,7 +82,7 @@ test("GAT-03: the first ten message locales display every offered first-run inst
       expect(lines[index + 1]).toContain(words.option(name, description));
       expect(screen.split("\n").some(line => line.includes(name) && line.includes(description))).toBe(true);
     }
-    coverage.push({ locale, language, core: core.map(feature => ({ id: feature.id, name: label(feature, "name") })),
+    coverage.push({ locale, language, core: core.map(feature => ({ id: feature.id, name: label(feature, "name"), description: label(feature, "description") })),
       optional: optional.map(feature => ({ id: feature.id, name: label(feature, "name"), description: label(feature, "description") })) });
   }
   await info.attach("release-installer-coverage", { body: JSON.stringify(coverage, null, 2), contentType: "application/json" });

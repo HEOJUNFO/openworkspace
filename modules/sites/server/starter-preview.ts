@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
+import { interfaceLanguages } from "@open-workspace/core/localization";
 import { dashboards, HOME_PAGE, type SiteFile } from "@open-workspace/sites-contracts";
 import { dashboardHome } from "./dashboard-starter.ts";
-import words from "./starter-words.ts";
+import { starterWords } from "./starter-catalog.ts";
 import { templateFiles, templateIds } from "./templates.ts";
 
 /**
@@ -21,10 +22,16 @@ export function starterPreview(template: string | undefined, name: string, files
       const hash = createHash("sha256").update(input.content, input.encoding ?? "utf8").digest("hex");
       if (hash !== file.hash) return;
     }
-    return starter;
+    return { starter, locale };
   };
-  const starter = matches("en-US") ?? (id === "blank" ? matches("zh-CN") : undefined);
-  if (!starter) return;
+  // The creator's language is part of the saved bytes. Never use the current viewer's preference here.
+  let match;
+  for (const { tag } of interfaceLanguages) {
+    match = matches(tag);
+    if (match) break;
+  }
+  if (!match) return;
+  const { starter, locale } = match;
 
   // Relative URLs in srcdoc resolve against the editor. Keep jumps inside this document.
   let html = starter.find(file => file.path === HOME_PAGE)!.content!.replaceAll('href="#', 'href="about:srcdoc#');
@@ -36,7 +43,7 @@ export function starterPreview(template: string | undefined, name: string, files
     html = html.replaceAll(`src="${file.path}"`, `src="${url}"`);
   }
   const dashboard = dashboards.find(value => value === id);
-  const script = dashboard ? dashboardHome(dashboard, words.dashboard, true).assets[0].content
+  const script = dashboard ? dashboardHome(dashboard, starterWords(locale).starter.dashboard, locale, true).assets[0].content
     : starter.find(file => file.path === "search.js")?.content;
   const source = script ? `'sha256-${createHash("sha256").update(script).digest("base64")}'` : "'none'";
   const policy = `default-src 'none'; script-src ${source}; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'`;

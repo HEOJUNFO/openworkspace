@@ -232,25 +232,17 @@ export function storagePercent(usedBytes: number, limitBytes: number | null): nu
 }
 
 /** Formats a byte quantity into a concise human-readable storage label (B, KB, MB, GB, TB). */
-export function formatStorageBytes(bytes: number): string {
+export function formatStorageBytes(bytes: number, number = (value: number, digits: number) => value.toFixed(digits)): string {
   const safe = Math.max(0, Number.isFinite(bytes) ? bytes : 0);
-  if (safe >= BYTES_PER_TB) {
-    const tb = safe / BYTES_PER_TB;
-    return `${tb >= 10 || Number.isInteger(tb) ? tb.toFixed(0) : tb.toFixed(1)} TB`;
+  function scaled(divisor: number, unit: string) {
+    const value = safe / divisor;
+    return `${number(value, value >= 10 || Number.isInteger(value) ? 0 : 1)} ${unit}`;
   }
-  if (safe >= BYTES_PER_GB) {
-    const gb = safe / BYTES_PER_GB;
-    return `${gb >= 10 || Number.isInteger(gb) ? gb.toFixed(0) : gb.toFixed(1)} GB`;
-  }
-  if (safe >= BYTES_PER_MB) {
-    const mb = safe / BYTES_PER_MB;
-    return `${mb >= 10 || Number.isInteger(mb) ? mb.toFixed(0) : mb.toFixed(1)} MB`;
-  }
-  if (safe >= BYTES_PER_KB) {
-    const kb = safe / BYTES_PER_KB;
-    return `${kb >= 10 || Number.isInteger(kb) ? kb.toFixed(0) : kb.toFixed(1)} KB`;
-  }
-  return `${Math.round(safe)} B`;
+  if (safe >= BYTES_PER_TB) return scaled(BYTES_PER_TB, "TB");
+  if (safe >= BYTES_PER_GB) return scaled(BYTES_PER_GB, "GB");
+  if (safe >= BYTES_PER_MB) return scaled(BYTES_PER_MB, "MB");
+  if (safe >= BYTES_PER_KB) return scaled(BYTES_PER_KB, "KB");
+  return `${number(Math.round(safe), 0)} B`;
 }
 
 export function emptyAppBreakdown(): StorageAppBreakdown {

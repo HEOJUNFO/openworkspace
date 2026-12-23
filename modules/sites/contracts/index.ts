@@ -1,5 +1,6 @@
 import type { Subject } from "@open-workspace/core/access";
 import { routes } from "@open-workspace/core/api";
+import { interfaceLanguages } from "@open-workspace/core/localization";
 import type { ResourceRef } from "@open-workspace/core/resource";
 
 /*
@@ -15,6 +16,13 @@ import type { ResourceRef } from "@open-workspace/core/resource";
  */
 export const SITE_KIND = "site";
 export { dashboards, dashboardScript, sampleColumns, sampleRows, type Dashboard } from "./dashboard.ts";
+
+/** Keep existing English starter hashes stable. Only built-in tags can enter the HTML. */
+export function pageLanguage(locale?: string) {
+  const language = interfaceLanguages.find(({ tag }) => tag === locale);
+  if (!language || language.tag === "en-US") return 'lang="en"';
+  return `lang="${language.tag}"${language.direction === "rtl" ? ' dir="rtl"' : ""}`;
+}
 
 /**
  * The resource of a Site's published site, as authorization knows it, by the Site's id: a viewer sees the published

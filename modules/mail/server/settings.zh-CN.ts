@@ -22,7 +22,7 @@ export default {
   },
   "mail.native.secret": {
     label: "邮件服务器内部密钥",
-    description: "用于调用 open-workspace-mail 内部 API 的共享身份验证密钥。密钥在服务器上加密保存，不会显示在页面或日志中。",
+    description: "用于调用 open-workspace-mail 内部 API 的共享 Bearer 密钥。密钥在服务器上加密保存，不会显示在页面或日志中。",
   },
   "mail.import.personal": {
     label: "允许成员导入自己的邮件",
@@ -51,7 +51,7 @@ export default {
   },
   "mail.connect.providers": {
     label: "允许连接的邮箱类型",
-    description: "可选 gmail、microsoft（Microsoft 365）或 imap（通过 IMAP 和 SMTP 连接）。使用前两项还需在下方配置组织的应用。",
+    description: "可选 gmail（Gmail）、microsoft（Microsoft 365）或 imap（通过 IMAP 和 SMTP 连接）。使用前两项还需在下方配置组织的应用。",
   },
   "mail.imap.preset": {
     label: "推荐的邮件服务器",
@@ -59,11 +59,11 @@ export default {
   },
   "mail.imap.servers": {
     label: "允许使用的 IMAP 和 SMTP 服务器",
-    description: "填写主机名（如 imap.example.com）或网域通配符（如 *.example.com）。默认列表为空，无法连接未列出的服务器。",
+    description: "填写 IMAP 和 SMTP 主机名（如 imap.example.com）或网域通配符（如 *.example.com）。默认列表为空，无法连接未列出的服务器。",
   },
   "mail.google.clientId": {
     label: "Google 应用客户端 ID",
-    description: "填写组织在 Google 注册的内部 Web 应用的 OAuth 客户端 ID。请使用“管理控制台 › 应用 › 邮件”显示的重定向 URI。",
+    description: "填写组织在 Google 注册的内部 Web 应用的 OAuth 客户端 ID。内部应用无需审核 Gmail 受限权限。请使用“管理控制台 › 应用 › 邮件”显示的重定向 URI。",
   },
   "mail.google.clientSecret": {
     label: "Google 应用客户端密钥",
@@ -71,7 +71,7 @@ export default {
   },
   "mail.microsoft.clientId": {
     label: "Microsoft 应用客户端 ID",
-    description: "组织在 Microsoft Entra 注册的应用程序（客户端）ID。请使用“管理控制台 › 应用 › 邮件”显示的重定向 URI。",
+    description: "组织在 Microsoft Entra 注册的应用程序（客户端）ID。请使用“管理控制台 › 应用 › 邮件”显示的重定向 URI，并由管理员同意委托权限 Mail.ReadWrite、Mail.Send、Mail.ReadWrite.Shared、Mail.Send.Shared 和 User.Read。",
   },
   "mail.microsoft.tenant": {
     label: "Microsoft 租户",
@@ -83,15 +83,15 @@ export default {
   },
   "mail.google.serviceAccount": {
     label: "委托邮箱的 Google 服务账号密钥",
-    description: "填写由 Google Workspace 管理员为 https://www.googleapis.com/auth/gmail.modify 授予全网域委托的服务账号 JSON 密钥。工作区会向 Google 确认用户已接受委托。未配置时不提供委托邮箱。密钥加密保存在服务器上，不会显示在页面或日志中。",
+    description: "填写由 Google Workspace 管理员为 https://www.googleapis.com/auth/gmail.modify 授予全网域委托的服务账号 JSON 密钥。工作区会向 Google 确认用户已接受 Gmail 委托，只为该用户访问委托邮箱。未配置时不提供委托邮箱。密钥加密保存在服务器上，不会显示在页面或日志中。",
   },
   "mail.microsoft.sharedMailboxes": {
     label: "可查找的 Microsoft 365 共享邮箱",
-    description: "填写地址或“名称 <地址>”。工作区会用成员本人的身份逐一查询，仅显示其有权打开的邮箱。成员仍可通过地址打开未列出的共享邮箱。",
+    description: "填写地址或“名称 <地址>”。Microsoft Graph 不提供共享邮箱列表，因此工作区会用成员本人的身份逐一查询，仅显示其有权打开的邮箱。成员仍可通过地址打开未列出的共享邮箱。",
   },
   "mail.imap.oauth.authorizeEndpoint": {
     label: "IMAP 服务器 OAuth 登录地址",
-    description: "组织的 IMAP 和 SMTP 服务器使用的 OAuth 2.0 授权端点。请使用 HTTPS 或本机地址。",
+    description: "组织的 IMAP 和 SMTP 服务器使用的 OAuth 2.0 授权端点，例如 https://sso.example.com/oauth2/authorize。配合令牌地址和客户端 ID，成员可在此登录，无需应用密码。服务器登录使用 OAUTHBEARER（RFC 7628）或 XOAUTH2。请使用 HTTPS 或本机地址。",
   },
   "mail.imap.oauth.tokenEndpoint": {
     label: "IMAP 服务器 OAuth 令牌地址",
@@ -107,15 +107,15 @@ export default {
   },
   "mail.imap.oauth.scope": {
     label: "IMAP 服务器 OAuth 授权范围",
-    description: "允许使用令牌登录 IMAP 和 SMTP 服务器的权限范围，以空格分隔。例如 Gmail 使用 https://mail.google.com/。",
+    description: "允许使用令牌登录 IMAP 和 SMTP 服务器的权限范围，以空格分隔。例如 Gmail 使用 https://mail.google.com/，Exchange Online 使用 https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send offline_access。若服务器要求显式申请刷新令牌，请包含 offline_access。",
   },
   "mail.google.region": {
     label: "Gmail 数据区域",
-    description: "填写“管理控制台 › 账号 › 数据区域”中对应的 Google Workspace 邮件存储区域。留空表示未声明，限制邮件存储区域的政策将阻止连接。",
+    description: "填写“管理控制台 › 账号 › 数据区域”中对应的 Gmail（Google Workspace）邮件存储区域。留空表示未声明，限制邮件存储区域的政策将阻止连接。",
   },
   "mail.microsoft.region": {
     label: "Microsoft 365 数据区域",
-    description: "填写“管理控制台 › 账号 › 数据区域”中对应的 Exchange Online 邮箱存储区域。留空表示未声明，限制邮件存储区域的政策将阻止连接。",
+    description: "填写“管理控制台 › 账号 › 数据区域”中对应的 Exchange Online（Microsoft 365）邮箱存储区域。留空表示未声明，限制邮件存储区域的政策将阻止连接。",
   },
   "mail.imap.region": {
     label: "IMAP 服务器数据区域",
@@ -160,11 +160,11 @@ export default {
   },
   "mail.attachments.maxOutboundBytes": {
     label: "外发邮件附件大小上限（字节）",
-    description: "每封外发邮件的附件总大小上限。默认为 25 MB（26,214,400 字节）。",
+    description: "每封外发邮件的附件总大小上限。与 Google Workspace 一样，默认为 25 MB（26,214,400 字节）。",
   },
   "mail.attachments.maxInboundBytes": {
     label: "接收邮件附件大小上限（字节）",
-    description: "每封来信的附件总大小上限。默认为 50 MB（52,428,800 字节）。",
+    description: "每封来信的附件总大小上限。与 Google Workspace 一样，默认为 50 MB（52,428,800 字节）。",
   },
   "mail.gateway.enabled": {
     label: "组织外发邮件网关",

@@ -211,6 +211,10 @@ copilotScenario("Ada shares her skill with Bob, who takes a copy that is off; th
   const shared = (await ok<SkillView[]>("copilot.skill.list", {}, bob)).find((entry) => entry.id === weekly.id)!;
   assert.deepEqual([shared.mine, shared.state, shared.active, shared.owner.id], [false, "off", false, "ada"]);
   assert.match(shared.reason!, /^ada shared this skill with you\. Make a copy/);
+  await ok("localization.preferences.update", { changes: { uiLocale: { value: "ja-JP", expectedVersion: 0 } } }, bob);
+  const localized = await ok<SkillView>("copilot.skill.get", { id: weekly.id }, bob);
+  assert.match(localized.reason!, /^ada がこのスキルを共有しました/);
+  assert.equal(localized.instructions, weekly.instructions);
   assert.equal((await capability("copilot.skill.turnon", { id: weekly.id }, bob)).status, 403);
   const bobs = await app("Bob's assistant", bob);
   assert.equal((await tools(bobs.headers)).includes("copilot_skill_share"), false, "sharing is not offered to agents");

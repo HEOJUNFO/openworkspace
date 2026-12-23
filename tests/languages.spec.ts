@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { startEmpty } from "./support/workspace";
-import { resetOrganizationLanguage, resetPreferences, setLanguage } from "./support/localization";
+import { preferences, resetOrganizationLanguage, resetPreferences, setLanguage } from "./support/localization";
 
 /*
  * The interface languages (docs/design/globalization.md, section 5). English and Simplified Chinese are complete:
  * a page in Chinese has a text of its own for every message it can show, in Drive, on each app's home page and in
- * every editor's menus and toolbar, whether a menu has been opened or not. The other languages are in place and
- * show English until their texts are finalized.
+ * every editor's menus and toolbar, whether a menu has been opened or not. The release inventory covers
+ * all 19 languages independently of linguistic review.
  */
 test.beforeEach(startEmpty);
 test.beforeEach(resetOrganizationLanguage);
@@ -55,6 +55,30 @@ test("administrator reports use the current language for server findings", async
   await page.goto("/#/admin/p/region.operations");
   await expect(page.getByText(/运行环境支持全部 .* 种界面语言/)).toBeVisible();
   await expect(page.getByText(/IANA 时区数据库版本/)).toBeVisible();
+});
+
+test("operations translates built-in provider types and keeps vendor names and custom types", async ({ page, request }) => {
+  await setLanguage(request, "ja-JP");
+  await page.route("**/workspace-api/capabilities/region.operations.get", async route => {
+    const response = await route.fetch();
+    const report = await response.json();
+    report.providers.push(
+      { id: "models.custom", name: "OpenAI / Microsoft 365", kind: "model", processes: true, allowed: true },
+      { id: "partner.archive", name: "Gmail", kind: "partner.custom", stores: true, allowed: true },
+    );
+    await route.fulfill({ response, json: report });
+  });
+  await page.goto("/#/admin/p/region.operations");
+  const rows = page.getByRole("row");
+  const audit = rows.filter({ hasText: "admin.audit" });
+  await expect(audit).toContainText("監査ログ");
+  await expect(audit).toContainText("データベース");
+  const model = rows.filter({ hasText: "models.custom" });
+  await expect(model).toContainText("OpenAI / Microsoft 365");
+  await expect(model).toContainText("モデル");
+  const partner = rows.filter({ hasText: "partner.archive" });
+  await expect(partner).toContainText("Gmail");
+  await expect(partner).toContainText("partner.custom");
 });
 
 test("dynamic group examples translate the job title and preserve CEL identifiers", async ({ page, request }) => {
@@ -170,12 +194,73 @@ test("switches between English and Chinese without reloading", async ({ page }) 
   await expect(page.getByRole("combobox", { name: "字体", exact: true })).toContainText("Arial");
 });
 
-test("Chinese Sites offers the shared collection, localized blank drafts and localized flow cards", async ({ page, request }) => {
+test("a native Docs language failure leaves the current editor open until retry (GAT-11)", async ({ page, request }) => {
+  test.slow();
+  await page.goto("/#/doc");
+  await page.locator(".ph-template").first().click();
+  const file = page.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true });
+  await expect(file).toBeVisible({ timeout: 60_000 });
+  const host = page.locator(".univer-host").first();
+  await host.evaluate(element => element.setAttribute("data-language-test", "original"));
+  let failed = false;
+  // Identify a native Docs bundle by a key, independent of the build hash and request order.
+  await page.route("**/de-DE-*.js", async route => {
+    if (failed) return route.continue();
+    const response = await route.fetch();
+    if (!failed && (await response.text()).includes("docs-drawing-ui")) {
+      failed = true;
+      return route.fulfill({ status: 503, body: "" });
+    }
+    await route.fulfill({ response });
+  });
+  await file.click();
+  await page.getByRole("menu").locator(".ow-menu-label").getByText("Language", { exact: true }).click();
+  await page.getByRole("menu").locator(".ow-menu-label").getByText("Deutsch", { exact: true }).click();
+  const feedback = page.locator(".ow-language-progress");
+  await expect(feedback.getByRole("status")).toContainText("Deutsch");
+  expect(failed).toBe(true);
+  await expect(file).toBeVisible();
+  await expect(host).toHaveAttribute("data-language-test", "original");
+  expect((await preferences(request)).context.uiLocale).toBe("en-US");
+  await feedback.getByRole("button", { name: "Retry" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "de-DE");
+  await expect(page.getByRole("menubar").getByRole("menuitem", { name: "Datei", exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(feedback).toHaveCount(0);
+});
+
+test("Studio loads its registry labels on first use and keeps them across navigation (GLB-021)", async ({ page, request }) => {
+  await setLanguage(request, "de-DE");
+  const scripts: Promise<string>[] = [];
+  page.on("response", response => {
+    if (response.request().resourceType() === "script" && response.ok()) scripts.push(response.text());
+  });
+  // Inspect stable keys in the downloaded modules. Chunk names and the bundler's grouping can change.
+  const labels = async () => {
+    const sources = await Promise.all(scripts);
+    return ["flows.actionDescription.mail.message.send", "flows.actionInput.label.subject"]
+      .map(id => sources.filter(source => source.includes(id)).length);
+  };
+  await page.goto("/#/settings");
+  await expect(page.locator("html")).toHaveAttribute("lang", "de-DE");
+  await expect(page.locator("#uiLocale")).toBeVisible();
+  expect(await labels()).toEqual([0, 0]);
+  await page.goto("/#/flows");
+  await expect(page.locator(".fl-template").first()).toBeVisible();
+  expect(await labels()).toEqual([1, 1]);
+  await page.goto("/#/settings");
+  await expect(page.locator("#uiLocale")).toBeVisible();
+  await page.goto("/#/flows");
+  await expect(page.locator(".fl-template").first()).toBeVisible();
+  expect(await labels()).toEqual([1, 1]);
+});
+
+test("Chinese Sites offers localized gallery titles, blank drafts and flow cards", async ({ page, request }) => {
   await setLanguage(request, "zh-CN");
   await page.goto("/#/sites");
   const cards = page.locator(".ph-template");
   await expect(cards).toHaveCount(21);
-  await expect(cards.filter({ hasText: "Architecture studio" })).toHaveCount(1);
+  await expect(cards.filter({ hasText: "建筑设计工作室" })).toHaveCount(1);
+  await expect(cards.filter({ hasText: "Architecture studio" })).toHaveCount(0);
   await expect(cards.filter({ hasText: "活动" })).toHaveCount(0);
   await cards.first().click();
   await expect(page.frameLocator("iframe.ss-frame").getByRole("heading", { name: "您的网页标题" })).toBeVisible();

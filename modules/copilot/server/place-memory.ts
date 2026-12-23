@@ -11,6 +11,9 @@ import {
 import { readableNow, type Audiences } from "@open-workspace/server-core/audiences";
 import type { Events } from "@open-workspace/server-core/events";
 import type { PlaceMemoryAccess, PlaceMemoryPolicy, PlaceMemoryService } from "@open-workspace/server-core/place-memory";
+import { formatters } from "@open-workspace/intl/format";
+import { messageLocalization } from "@open-workspace/server-core/localization";
+import { copilotMessages } from "./run-messages.ts";
 import type { CopilotRepository, StoredPlaceMemory } from "./repository.ts";
 
 /*
@@ -156,35 +159,21 @@ export function formatPlaceMemoryForPrompt(placeKind: PlaceMemoryKind, entries: 
 }
 
 /** Formats a concise opening recall for a recurring meeting occurrence (AGH-016, HAT-09). */
-export function formatOpeningRecap(entries: readonly PlaceMemoryEntry[], language?: string): string | undefined {
+export async function formatOpeningRecap(entries: readonly PlaceMemoryEntry[], language?: string): Promise<string | undefined> {
   if (!entries.length) return undefined;
-  const zh = Boolean(language?.toLowerCase().startsWith("zh"));
-  const decisions = entries.filter((entry) => entry.category === "decision");
-  const openItems = entries.filter((entry) => entry.category === "action_item" || entry.category === "open_item");
-  const parked = entries.filter((entry) => entry.category === "parked");
-  const other = entries.filter((entry) => !["decision", "action_item", "open_item", "parked"].includes(entry.category));
+  const localization = messageLocalization(language);
+  const t = await copilotMessages({ localization });
+  const display = formatters({ ...localization, formatLocale: localization.uiLocale });
+  const list = (items: readonly PlaceMemoryEntry[]) => display.list(items.map(entry => entry.text));
+  const decisions = entries.filter(entry => entry.category === "decision");
+  const openItems = entries.filter(entry => entry.category === "action_item" || entry.category === "open_item");
+  const parked = entries.filter(entry => entry.category === "parked");
   const parts: string[] = [];
-  if (decisions.length) {
-    parts.push(zh
-      ? `\u4e0a\u6b21\u51b3\u8bae\uff1a${decisions.map((entry) => entry.text).join("\uff1b")}`
-      : `Last decisions: ${decisions.map((entry) => entry.text).join("; ")}`);
-  }
-  if (openItems.length) {
-    parts.push(zh
-      ? `\u5f85\u8ddf\u8fdb\u4e8b\u9879\uff1a${openItems.map((entry) => entry.text).join("\uff1b")}`
-      : `Open action items: ${openItems.map((entry) => entry.text).join("; ")}`);
-  }
-  if (parked.length) {
-    parts.push(zh
-      ? `\u6682\u6401\u8bae\u9898\uff1a${parked.map((entry) => entry.text).join("\uff1b")}`
-      : `Parked items: ${parked.map((entry) => entry.text).join("; ")}`);
-  }
-  if (!parts.length && other.length) {
-    parts.push(zh
-      ? `\u4f1a\u8bae\u7cfb\u5217\u8bb0\u5fc6\uff1a${other.map((entry) => entry.text).join("\uff1b")}`
-      : `Series notes: ${other.map((entry) => entry.text).join("; ")}`);
-  }
-  return parts.length ? parts.join(" ") : undefined;
+  if (decisions.length) parts.push(t("copilot.call.decisions", { items: list(decisions) }));
+  if (openItems.length) parts.push(t("copilot.call.openItems", { items: list(openItems) }));
+  if (parked.length) parts.push(t("copilot.call.parked", { items: list(parked) }));
+  if (!parts.length) return t("copilot.call.notes", { items: list(entries) });
+  return parts.join(" ");
 }
 
 export function createPlaceMemory(options: PlaceMemoryOptions) {

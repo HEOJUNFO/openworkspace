@@ -3,7 +3,7 @@ import type { MailSecurity } from "./index.ts";
 
 /*
  * BP23: Mail import jobs (MIG-001 to MIG-005).
- * Bulk organization IMAP migrations (<100-person wizard) and member self-service personal imports (IMAP, MBOX, EML),
+ * Bulk organization IMAP migrations (up to 100 mailboxes per job) and member self-service personal imports (IMAP, MBOX, EML),
  * with per-mailbox folder/label progress, idempotent resumption, partial error reporting, and zero credential exposure.
  */
 
@@ -120,7 +120,7 @@ export function sanitizeFolderName(raw: string | undefined): string {
 }
 
 /**
- * Parses CSV lines of `sourceAddress,targetAddress[,sourceUser[,password]]` for the <100-person migration wizard.
+ * Parses CSV lines of `sourceAddress,targetAddress[,sourceUser[,password]]` for the bulk migration wizard.
  * Skips blank lines and an optional header row starting with `source`.
  */
 export function parseMailboxMappingCsv(csv: string): ParsedMailboxMapping[] {

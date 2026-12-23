@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/context";
+import { definitionSubmission } from "@open-workspace/core/knowledge";
 import type { NotificationRequest } from "@open-workspace/core/notification";
 import {
   capPriorityForProvenance,
@@ -32,7 +33,8 @@ export function requestNotification({ what, request, recipients }: RequestNews):
     key: `request:${request.id}:${asking ? `stage:${request.stage}` : what}`,
     title: asking ? { id: "notifications.request.review", params: { who, name } }
       : { id: "notifications.request.ended", params: { state: request.state, kind: request.kind, name, named: name ? "yes" : "no" } },
-    ...(!asking && request.description ? { body: { id: "notifications.request.about", params: { text: request.description } } } : {}),
+    ...(!asking && request.capability === definitionSubmission ? { body: { id: "knowledge.definition.title", params: { name } } }
+      : !asking && request.description ? { body: { id: "notifications.request.about", params: { text: request.description } } } : {}),
     link: requestPage(request.id), resource: { type: REQUEST_RESOURCE, id: request.id },
     actor: asking ? request.asker.id : request.decidedBy?.id,
     ...(asking ? { expiresAt: request.expiresAt } : {}),

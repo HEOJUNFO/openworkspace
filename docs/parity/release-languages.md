@@ -1,5 +1,15 @@
 # Private release language qualification
 
+## Current coverage
+
+The picker and the first-run feature menu offer all 19 languages in Univer's locale registry. The workspace loads the selected language and its fallbacks for registered modules. Studio loads capability descriptions and input labels when its page, a flow file or the Chat panel opens. The browser reuses them on subsequent visits. English and Simplified Chinese are complete. The other 17 have translations for all registered keys and display “Awaiting review” until a human reviewer has checked them. Only a reviewed language can be a deployment fallback.
+
+[The release test](../../tests/release-languages.spec.ts) requires zero missing English-source messages per language and checks the editor menu labels separately. It also exercises the installer and source feature menus in all 19 languages. The build checks client and server messages and derived labels against the owning catalog, including ICU arguments. The [service registry test](../../apps/api/src/service-labels.test.ts) checks settings, options, AI features and product identifiers. These checks measure coverage. Linguistic review and broader font and layout testing remain open.
+
+Office requests each installed editor package in the selected language. Seven languages lack the SDK's structured-field export. The workspace supplies local catalogs for these controls, checked against the English SDK keys and placeholders. Run `node tests/verification/office-locales/qualify.mts` for the native Sheets and Docs browser checks.
+
+## Historical baseline
+
 GAT-03 covers the first ten interface languages in GLB-004, module by module. Decision 0009 sets the full release target at nineteen languages. Its release decision also requires human review, font and layout checks, and real operating states. This report measures which message entries and editor packs are shipped. The numbers are from the private qualification of main `b373abf4`. No package, language pack or container was published.
 
 | Requested language | Registered English-source messages | Messages with no local translation | Installed SDK locale exports | Locale paths referenced by the editor | Locale selected by Office |

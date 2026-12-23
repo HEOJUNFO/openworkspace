@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useModelsConfigured } from "@open-workspace/client-core/account";
 import { callCapability } from "@open-workspace/client-core/capabilities";
+import { FALLBACK_LANGUAGE } from "@open-workspace/core/localization";
+import { negotiate } from "@open-workspace/intl/negotiate";
 import type { SkillTemplate, SkillView } from "@open-workspace/core/skills";
 
 /*
@@ -35,14 +37,8 @@ export function localizedSkillTemplate(template: SkillTemplate, locale: string |
     instructions: template.instructions,
   };
   if (!locale || !template.translations) return base;
-  const normalized = locale.trim().toLowerCase();
-  if (!normalized) return base;
-  const entries = Object.entries(template.translations);
-  const matched = entries.find(([tag]) => tag.toLowerCase() === normalized)?.[1]
-    ?? entries.find(([tag]) => {
-      const primary = tag.toLowerCase().split("-")[0];
-      return normalized === primary || normalized.startsWith(`${primary}-`);
-    })?.[1];
+  const { locale: tag } = negotiate([locale], Object.keys(template.translations), FALLBACK_LANGUAGE);
+  const matched = template.translations[tag];
   if (!matched) return base;
   const name = matched.name ?? base.name;
   const description = matched.description ?? base.description;

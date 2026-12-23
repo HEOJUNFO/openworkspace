@@ -27,8 +27,13 @@ export interface SecurityAlertTriagePatch {
   updatedAt: number;
 }
 
+/** Keep the original rendering for earlier readers and the arguments for each administrator's locale. */
+export interface StoredSecurityAlert extends SecurityAlert {
+  display?: { variant: string; parameters: Record<string, string | number> };
+}
+
 export interface UpsertSecurityAlertResult {
-  alert: SecurityAlert;
+  alert: StoredSecurityAlert;
   created: boolean;
 }
 
@@ -37,10 +42,10 @@ export interface SecurityAlertRepository {
    * Inserts a new alert or updates the existing alert matching `(workspace, dedupeKey)` with the higher eventCount,
    * latest `lastSeenAt`, and refreshed summary/auditFilter without overwriting administrator triage fields.
    */
-  upsert(alert: SecurityAlert): Promise<UpsertSecurityAlertResult>;
-  get(workspace: string, id: string): Promise<SecurityAlert | undefined>;
-  list(workspace: string, filter?: SecurityAlertListFilter): Promise<SecurityAlert[]>;
-  update(workspace: string, id: string, patch: SecurityAlertTriagePatch): Promise<SecurityAlert | undefined>;
+  upsert(alert: StoredSecurityAlert): Promise<UpsertSecurityAlertResult>;
+  get(workspace: string, id: string): Promise<StoredSecurityAlert | undefined>;
+  list(workspace: string, filter?: SecurityAlertListFilter): Promise<StoredSecurityAlert[]>;
+  update(workspace: string, id: string, patch: SecurityAlertTriagePatch): Promise<StoredSecurityAlert | undefined>;
   countOpen(workspace: string): Promise<number>;
 }
 
@@ -53,7 +58,7 @@ const clone = <T>(value: T): T => structuredClone(value);
 
 /** In-memory SecurityAlertRepository for unit tests. */
 export function memorySecurityAlerts(): SecurityAlertRepository {
-  const byId = new Map<string, SecurityAlert>();
+  const byId = new Map<string, StoredSecurityAlert>();
   const byDedupe = new Map<string, string>();
   const idKey = (workspace: string, id: string) => `${workspace}\0${id}`;
   const dedupeKey = (workspace: string, key: string) => `${workspace}\0${key}`;
@@ -64,9 +69,10 @@ export function memorySecurityAlerts(): SecurityAlertRepository {
       const existingId = byDedupe.get(dk);
       if (existingId) {
         const existing = byId.get(idKey(incoming.workspace, existingId))!;
-        const merged: SecurityAlert = {
+        const merged: StoredSecurityAlert = {
           ...existing,
           summary: incoming.summary,
+          display: clone(incoming.display),
           eventCount: Math.max(existing.eventCount, incoming.eventCount),
           firstSeenAt: Math.min(existing.firstSeenAt, incoming.firstSeenAt),
           lastSeenAt: Math.max(existing.lastSeenAt, incoming.lastSeenAt),
@@ -101,7 +107,7 @@ export function memorySecurityAlerts(): SecurityAlertRepository {
       const key = idKey(workspace, id);
       const existing = byId.get(key);
       if (!existing) return undefined;
-      const updated: SecurityAlert = {
+      const updated: StoredSecurityAlert = {
         ...existing,
         status: patch.status,
         updatedBy: patch.updatedBy,
@@ -132,7 +138,7 @@ export function memorySecurityAlerts(): SecurityAlertRepository {
 export function securityAlertRepositoryContract(name: string, open: () => Promise<SecurityAlertRepository> | SecurityAlertRepository) {
   test(`${name}: upserts, deduplicates, filters, triages and isolates security alerts by workspace`, async () => {
     const repo = await open();
-    const base: SecurityAlert = {
+    const base: StoredSecurityAlert = {
       id: "alert-1",
       workspace: "org-a",
       kind: "brute_force_signin",
@@ -140,6 +146,7 @@ export function securityAlertRepositoryContract(name: string, open: () => Promis
       status: "open",
       title: "Repeated failed sign-ins",
       summary: "5 failed sign-ins in 60 minutes.",
+      display: { variant: "attempts", parameters: { name: "Eve", id: "u-eve", count: 5, minutes: 60 } },
       dedupeKey: "brute_force_signin:u-eve:100",
       actorId: "u-eve",
       actorName: "Eve",
@@ -153,12 +160,14 @@ export function securityAlertRepositoryContract(name: string, open: () => Promis
     const first = await repo.upsert(base);
     assert.equal(first.created, true);
     assert.equal(first.alert.id, "alert-1");
+    assert.deepEqual((await repo.get("org-a", first.alert.id))?.display, base.display);
 
     // Same dedupeKey merges without creating a duplicate or changing the original id.
     const second = await repo.upsert({
       ...base,
       id: "alert-duplicate",
       summary: "7 failed sign-ins in 60 minutes.",
+      display: { variant: "attempts", parameters: { ...base.display!.parameters, count: 7 } },
       eventCount: 7,
       lastSeenAt: 2500,
       updatedAt: 2500,
@@ -166,6 +175,8 @@ export function securityAlertRepositoryContract(name: string, open: () => Promis
     assert.equal(second.created, false);
     assert.equal(second.alert.id, "alert-1");
     assert.equal(second.alert.eventCount, 7);
+    assert.equal(second.alert.display?.parameters.count, 7);
+    assert.equal(second.alert.summary, "7 failed sign-ins in 60 minutes.");
     assert.equal(second.alert.lastSeenAt, 2500);
 
     // Second alert in org-a and one in org-b.
@@ -180,6 +191,9 @@ export function securityAlertRepositoryContract(name: string, open: () => Promis
       title: "Data export requested", summary: "Export queued.", dedupeKey: "export:exp-9",
       eventCount: 1, firstSeenAt: 4000, lastSeenAt: 4000, updatedAt: 4000, auditFilter: { kind: "admin.export." },
     });
+
+    assert.equal((await repo.get("org-a", "alert-2"))?.summary, "Invalid signature.");
+    assert.equal((await repo.get("org-a", "alert-2"))?.display, undefined);
 
     // Strict workspace isolation.
     assert.equal(await repo.get("org-b", "alert-1"), undefined);
@@ -199,6 +213,7 @@ export function securityAlertRepositoryContract(name: string, open: () => Promis
       status: "acknowledged", assignee: "u-ada", resolutionNote: "Investigating login attempts.", updatedBy: "u-ada", updatedAt: 5000,
     });
     assert.equal(acked?.status, "acknowledged");
+    assert.deepEqual(acked?.display, second.alert.display);
     assert.equal(acked?.assignee, "u-ada");
     assert.equal(acked?.resolutionNote, "Investigating login attempts.");
     assert.equal(await repo.countOpen("org-a"), 2); // acknowledged still counts as open/active

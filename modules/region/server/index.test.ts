@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import type { WorkspaceError } from "@open-workspace/core/errors";
+import { interfaceLanguages } from "@open-workspace/core/localization";
+import { productLocalization } from "@open-workspace/server-core/localization";
 import { memoryAudit } from "@open-workspace/server-core/audit";
 import { memoryConfiguration } from "@open-workspace/server-core/config/memory";
 import { createEvents } from "@open-workspace/server-core/events";
@@ -149,6 +151,36 @@ test("regions are registered by the deployment's administrators alone, against t
   assert.deepEqual(await eventTypes(), ["region.region.registered", "region.region.registered", "region.region.registered", "region.region.registered", "region.region.removed"]);
 });
 
+test("GAT-30: residency refusals follow the caller and keep destinations and policy ids intact", async () => {
+  const { call, limit, register } = await setup({ env: { WORKSPACE_REGION_ID: "eu-central" } });
+  await register("eu-west");
+  await limit("region.storeRegions", ["eu-west"]);
+  await limit("region.processRegions", []);
+  await limit("region.sendDestinations", ["api.example.com"]);
+  for (const { tag } of interfaceLanguages) {
+    const who = { ...grace, localization: { ...productLocalization, uiLocale: tag } };
+    const check = (action: string, target: object) => call<ResidencyDecision>(ops.checkResidency, { action, ...target }, who);
+    const store = await check("store", { region: "us-east" });
+    const process = await check("process", { region: "us-east" });
+    const send = await check("send", { destination: "partner.example" });
+    for (const decision of [store, process, send]) {
+      assert.equal(decision.code, "forbidden");
+      assert.ok(decision.reason);
+      assert.doesNotMatch(decision.reason, /[{}]/);
+      if (tag !== "en-US") assert.doesNotMatch(decision.reason, /This organization's data/);
+    }
+    assert.deepEqual(store.permitted, ["eu-west"]);
+    assert.match(store.reason!, /eu-west/);
+    assert.match(process.reason!, /us-east/);
+    assert.doesNotMatch(process.reason!, /eu-west/);
+    assert.notEqual(store.reason, process.reason);
+    assert.match(send.reason!, /partner\.example/);
+    assert.match(send.reason!, /api\.example\.com/);
+    if (tag === "ja-JP") assert.match(send.reason!, /送信できません/);
+    if (tag === "zh-CN") assert.match(store.reason!, /存储组织数据/);
+  }
+});
+
 test("GAT-30: storing, processing and sending are limited separately, refused before anything runs, and each refusal is recorded", async () => {
   const { residency, limit, recorded, call, register } = await setup({ env: { WORKSPACE_REGION_ID: "eu-central" } });
   await register("eu-west");
@@ -247,6 +279,14 @@ test("GAT-31: a move is planned, authorized, copied, switched in one step and fo
   assert.deepEqual([plan.state, plan.source, plan.target, plan.ready, plan.version, plan.oldCopiesDays, plan.note, plan.requestedBy], ["planned", "local-primary", "eu-central", true, 1, 7, "Before the audit", { id: "hedy", name: "Hedy" }]);
   assert.deepEqual(plan.findings.map((finding) => [finding.check, finding.state]), [["source", "passed"], ["target", "passed"], ["policy", "passed"], ["tasks", "passed"], ["providers", "passed"], ["storage", "passed"]]);
   assert.deepEqual(plan.inventory, [{ kind: "database", items: 30 }]);
+  const reviewer = { ...hedy, localization: { ...productLocalization, uiLocale: "ja-JP" } };
+  const localized = await call<MigrationView>(ops.getMigration, { id: plan.id }, reviewer);
+  assert.equal(localized.note, "Before the audit");
+  assert.match(localized.findings[0].message, /local-primary/);
+  assert.match(localized.findings[0].message, /データ/);
+  assert.equal(localized.findings.some((entry) => "display" in entry), false);
+  assert.deepEqual(localized.findings.at(-1), plan.findings.at(-1));
+  assert.deepEqual((await call<MigrationView>(ops.getMigration, { id: plan.id })).findings, plan.findings);
   assert.deepEqual([(await assignment()).region.id, (await assignment()).migration], ["local-primary", { id: plan.id, state: "planned", target: "eu-central" }]);
   await assert.rejects(call(ops.planMigration, { target: "eu-central" }), refused("conflict", /A move to region eu-central is planned/));
 
@@ -457,7 +497,8 @@ test("GAT-32: the operations view says what the server runs on, and which shortc
   assert.equal(report.runtime.node, process.version);
   assert.equal(report.runtime.tzdb, process.versions.tz);
   assert.equal(report.languages.length, 19);
-  assert.deepEqual(report.languages.slice(0, 3).map((language) => [language.tag, language.texts]), [["en-US", "complete"], ["zh-CN", "complete"], ["zh-TW", "fallback"]]);
+  assert.deepEqual(report.languages.slice(0, 3).map((language) => [language.tag, language.texts]), [["en-US", "complete"], ["zh-CN", "complete"], ["zh-TW", "partial"]]);
+  assert.match(report.checks.find((check) => check.id === "languages")!.message, /17 of the 19 interface languages await review/);
   assert.deepEqual(report.fonts, { managed: false, families: [] });
   // Where each provider keeps and computes data, and whether the organization's policy allows it.
   assert.deepEqual(report.providers.map((provider) => [provider.id, provider.region, provider.allowed]), [["models.openai", "us-east", false], ["models.local", "eu-central", true], ["models.unknown", undefined, false]]);

@@ -14,7 +14,9 @@ import { personalWork, requirePrivateChat, updatePersonalWork } from "./conversa
 import { effectiveWorkingHours, localParts } from "./hours.ts";
 import type { Policy } from "./policy.ts";
 import type { CopilotRepository } from "./repository.ts";
-import { secretaryTexts } from "./secretary-texts.ts";
+import { formatters } from "@open-workspace/intl/format";
+import { productLocalization } from "@open-workspace/server-core/localization";
+import { copilotMessages } from "./run-messages.ts";
 import type { Work } from "./work.ts";
 
 const text = { type: "string", minLength: 1, maxLength: 256 } as const;
@@ -76,7 +78,7 @@ export function dailyReportCapabilities({ registry, repository, time, work, poli
     return hours.rules ? isWorkingDay(hours.rules, local.date) : hours.workingDays.includes(local.weekDay);
   }
   async function compose(context: ExecutionContext, rule: DailyReportRule, day: string, at: string) {
-    const words = secretaryTexts(context.localization?.uiLocale);
+    const t = await copilotMessages(context);
     const from = time.dayBounds(day, rule.timeZone).start;
     let titles: string[];
     if (rule.source === "completedTasks") {
@@ -90,7 +92,8 @@ export function dailyReportCapabilities({ registry, repository, time, work, poli
       const { occurrences } = await registry.execute("calendar.event.list", { from, to: at }, context) as { occurrences: { calendar: string; title: string; hidden?: boolean; response?: string }[] };
       titles = occurrences.filter(event => mine.has(event.calendar) && !event.hidden && event.response !== "declined").map(event => event.title);
     }
-    return [words.daily + " · " + day, words[rule.source], ...titles.slice(0, 12).map(title => "• " + title.slice(0, 180)), ...(titles.length ? [] : [words.none])].join("\n");
+    const date = formatters(context.localization ?? productLocalization).plainDate(day);
+    return [t("copilot.secretary.daily") + " · " + date, t(`copilot.secretary.${rule.source}`), ...titles.slice(0, 12).map(title => "• " + title.slice(0, 180)), ...(titles.length ? [] : [t("copilot.secretary.none")])].join("\n");
   }
   async function confirm(input: DailyReportSelection & { expectedVersion: number }, context: ExecutionContext) {
     person(context);
@@ -106,8 +109,8 @@ export function dailyReportCapabilities({ registry, repository, time, work, poli
     const sourceAccess = await registry.check(input.source === "completedTasks" ? "todos.item.list" : "calendar.calendar.list", {}, sourceActor);
     if (sourceAccess.refusal) throw new WorkspaceError(sourceAccess.refusal.code, sourceAccess.refusal.message);
     const [hour, minute] = input.time.split(":").map(Number);
-    const words = secretaryTexts(context.localization?.uiLocale);
-    const definition = { document: { dsl: "1.0.0", namespace: "default", name: "personal-daily-report", version: "1.0.0", title: words.daily,
+    const t = await copilotMessages(context);
+    const definition = { document: { dsl: "1.0.0", namespace: "default", name: "personal-daily-report", version: "1.0.0", title: t("copilot.secretary.daily"),
       metadata: { schedule: { timeZone: input.timeZone } } }, schedule: { cron: minute + " " + hour + " * * *" },
       do: [{ deliver: { call: "copilot.routine.daily:1@default", with: {} } }] };
     const made = await registry.execute("automation.flow.create", { definition }, context) as { id: string; draftRevision: number };
@@ -148,10 +151,10 @@ export function dailyReportCapabilities({ registry, repository, time, work, poli
       await check();
       if (!await scheduledDay(sourceContext, rule, Date.parse(tick.at)) || await compose(sender, rule, local.date, tick.at) !== body) throw conflict();
     });
-    const words = secretaryTexts(context.localization?.uiLocale);
-    await work.record(sourceContext, { capability: "chat.message.send", effect: "write", outcome: "done", title: words.daily + " · " + rule.recipientName,
-      source: { kind: "routine", id: rule.flow, name: words.daily }, rule: { key: "copilot.dailyreport." + saved.version, level: "user" },
-      reason: [rule.recipientName, words[rule.source], words[rule.frequency === "workingDays" ? "workingDays" : "everyDay"], rule.time, rule.timeZone, rule.through].join(" · "),
+    const t = await copilotMessages(context);
+    await work.record(sourceContext, { capability: "chat.message.send", effect: "write", outcome: "done", title: t("copilot.secretary.daily") + " · " + rule.recipientName,
+      source: { kind: "routine", id: rule.flow, name: t("copilot.secretary.daily") }, rule: { key: "copilot.dailyreport." + saved.version, level: "user" },
+      reason: [rule.recipientName, t(`copilot.secretary.${rule.source}`), t(rule.frequency === "workingDays" ? "copilot.secretary.workingDays" : "copilot.secretary.everyDay"), rule.time, rule.timeZone, rule.through].join(" · "),
       resource: { workspace: context.workspace, type: "chat.conversation", id: sent.conversation } }, { task: delivery, firstHour: false });
     return { delivered: true };
   }

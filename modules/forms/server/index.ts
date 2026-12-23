@@ -1,4 +1,6 @@
 import { createHmac } from "node:crypto";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import { join } from "node:path";
 import type { Role } from "@open-workspace/core/access";
 import { translateSettings } from "@open-workspace/core/configuration";
@@ -30,12 +32,12 @@ import { RETENTION_PORT } from "@open-workspace/server-core/retention";
 import { SERVER_SKILLS } from "@open-workspace/server-core/server-skills";
 import { formsAiFeatures, formsModelUses } from "./ai.ts";
 import { formCapabilities } from "./capabilities.ts";
-import featuresZhCN from "./features.zh-CN.ts";
+import featuresTranslations from "./features.translations.ts";
 import { FORMS_REPOSITORY, type StoredForm, type StoredFormResponse } from "./repository.ts";
 import { formsResourceLinkResolver, formsResourceLinks } from "./resource-links.ts";
 import { registerFormsRoutes } from "./routes.ts";
 import { createFormsService } from "./service.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 
 /*
  * BP56 Forms server module:
@@ -173,11 +175,11 @@ export const forms: ServerModule = {
       { ...RETENTION_PORT, lookup: "on-use" },
       { ...AI_DISCLOSURE_PORT, lookup: "on-use" },
     ],
-    configuration: translateSettings(formsSettings, { "zh-CN": settingsZhCN }),
+    configuration: translateSettings(formsSettings, settingsTranslations),
     resourceLinks: [formsResourceLinks],
     events: [...allFormEvents],
     models: formsModelUses,
-    aiFeatures: translateFeatures(formsAiFeatures, { "zh-CN": featuresZhCN }),
+    aiFeatures: translateFeatures(formsAiFeatures, featuresTranslations),
     privileges: [
       {
         id: "forms.policy.manage",
@@ -285,24 +287,7 @@ export const forms: ServerModule = {
       },
     });
 
-    notifications?.catalog("forms", {
-      "en-US": {
-        "forms.notify.newResponse.title": "New response to {title}",
-        "forms.notify.newResponse.body": "A new response was recorded for {title}.",
-        "forms.notify.responseCopy.title": "Copy of your response to {title}",
-        "forms.notify.responseCopy.body": "Your response to {title} has been saved. Open the link to view it.",
-        "forms.notify.gradeReleased.title": "Quiz grade released: {title}",
-        "forms.notify.gradeReleased.body": "Your score for {title} is {score} / {possible}.",
-      },
-      "zh-CN": {
-        "forms.notify.newResponse.title": "表单《{title}》收到新答复",
-        "forms.notify.newResponse.body": "表单《{title}》已记录一条新的提交答复。",
-        "forms.notify.responseCopy.title": "您在《{title}》的答复副本",
-        "forms.notify.responseCopy.body": "您提交的《{title}》答复已保存，点击链接即可查看。",
-        "forms.notify.gradeReleased.title": "测验成绩已发布：{title}",
-        "forms.notify.gradeReleased.body": "您在《{title}》中的得分为 {score} / {possible}。",
-      },
-    });
+    notifications?.catalog("forms", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
 
     // Register `forms.form` and `forms.response` with the single workspace authorization service (decision 0076 / A.3.6).
     // Derives caller capabilities from the bound smart table (`drive.file`) via `boundary.role` (matching sites/access.ts).

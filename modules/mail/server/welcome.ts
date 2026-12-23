@@ -1,28 +1,30 @@
 import { createHash, randomUUID } from "node:crypto";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import { SYSTEM_ACTOR } from "@open-workspace/core/context";
+import type { LocalizationContext } from "@open-workspace/core/localization";
 import { administers } from "@open-workspace/core/organization";
 import { setupStepChanged } from "@open-workspace/core/setup";
 import type { Events } from "@open-workspace/server-core/events";
-import type { LocalizationResolver } from "@open-workspace/server-core/localization";
+import { productLocalization, type LocalizationResolver } from "@open-workspace/server-core/localization";
 import type { Memberships } from "@open-workspace/server-core/memberships";
 import type { OutboundMail } from "@open-workspace/server-core/outbound-mail";
 import type { Tasks } from "@open-workspace/server-core/tasks";
 import type { MailRepository } from "./repository.ts";
 import type { MailSettings } from "./settings.ts";
+import { texts } from "./texts.ts";
 
-const copy = {
-  "en-US": {
-    subject: "Welcome to your Open Workspace", hello: "I'm your Workspace Agent.",
-    work: "When your administrator has connected a model, open Agent to read a file you upload, plan this week's calendar, or draft a note inviting your team.",
-    guide: "Read the getting-started guide", invite: "Invite a colleague", people: "Find your colleagues", phone: "Open your workspace on your phone",
-  },
-  "zh-CN": {
-    subject: "欢迎来到你的 Open Workspace", hello: "我是你的工作区智能体。",
-    work: "管理员连接模型后，打开智能体即可让它帮你阅读上传的文件、安排本周日程，或起草邀请团队成员的消息。",
-    guide: "阅读入门指南", invite: "邀请同事", people: "查找同事", phone: "在手机上打开工作区",
-  },
-} as const;
+export async function welcomeMessage(page: string, workspace: string, admin: boolean, localization: LocalizationContext = productLocalization) {
+  const t = await texts({ localization });
+  const base = page + "/#/first-day/" + encodeURIComponent(workspace) + "/";
+  const text = [
+    t("mail.welcome.hello"),
+    t("mail.welcome.work"),
+    t("mail.welcome.guide") + "\n" + base + "guide",
+    t(admin ? "mail.welcome.invite" : "mail.welcome.people") + "\n" + base + "people",
+    t("mail.welcome.phone") + "\n" + base + "home",
+  ].join("\n\n");
+  return { subject: t("mail.welcome.subject"), text, language: localization.uiLocale };
+}
 
 /** A local-only installation can place the same message in its own native mail server without enabling outside mail. */
 export function welcomeNewMailboxes(events: Events, options: {
@@ -45,12 +47,7 @@ export function welcomeNewMailboxes(events: Events, options: {
     const current = await recipient(workspace, input.user);
     if (!current || current.address !== input.address) return { skipped: input.source };
     const ui = await options.localize?.({ workspace, user: input.user });
-    const language = ui?.uiLocale === "zh-CN" ? "zh-CN" : "en-US";
-    const words = copy[language];
-    const base = options.page + "/#/first-day/" + encodeURIComponent(workspace) + "/";
-    const text = [words.hello, words.work, words.guide + "\n" + base + "guide",
-      (administers(current.member.role) ? words.invite : words.people) + "\n" + base + "people", words.phone + "\n" + base + "home"].join("\n\n");
-    const message = { subject: words.subject, text, language };
+    const message = await welcomeMessage(options.page, workspace, administers(current.member.role), ui);
     const id = createHash("sha256").update(JSON.stringify([workspace, input.user])).digest("hex");
     if (input.externalRoute) {
       if (!options.sender) throw new WorkspaceError("not_configured", "The organization's original mail sender is unavailable.");

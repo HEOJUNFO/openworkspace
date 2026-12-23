@@ -12,28 +12,72 @@
       "description": "组织的数据存放在哪里、可以去往哪里。"
     },
     "zh-TW": {
-      "name": "資料存放地區"
+      "name": "資料存放地區",
+      "description": "管理機構資料的儲存位置和允許傳送的地區。"
     },
     "ja-JP": {
-      "name": "データの保存地域"
+      "name": "データの保存地域",
+      "description": "組織のデータの保存先と転送を許可する地域を管理します。"
     },
     "ko-KR": {
-      "name": "데이터 저장 지역"
+      "name": "데이터 저장 지역",
+      "description": "조직 데이터를 저장하는 위치와 전송할 수 있는 지역을 관리합니다."
     },
     "de-DE": {
-      "name": "Datenspeicherregionen"
+      "name": "Datenspeicherregionen",
+      "description": "Festlegen, wo die Daten der Organisation gespeichert und wohin sie übertragen werden dürfen."
     },
     "fr-FR": {
-      "name": "Régions de stockage des données"
+      "name": "Régions de stockage des données",
+      "description": "Définissez où les données de l’organisation sont stockées et où elles peuvent être transférées."
     },
     "es-ES": {
-      "name": "Regiones de almacenamiento de datos"
+      "name": "Regiones de almacenamiento de datos",
+      "description": "Define dónde se guardan los datos de la organización y adónde pueden transferirse."
     },
     "pt-BR": {
-      "name": "Regiões de armazenamento de dados"
+      "name": "Regiões de armazenamento de dados",
+      "description": "Defina onde os dados da organização são armazenados e para onde podem ser transferidos."
     },
     "ar-SA": {
-      "name": "مناطق تخزين البيانات"
+      "name": "مناطق تخزين البيانات",
+      "description": "تحديد مكان حفظ بيانات المؤسسة والوجهات المسموح بنقلها إليها."
+    },
+    "zh-HK": {
+      "name": "資料區域",
+      "description": "管理機構資料的儲存位置和允許傳送的地區。"
+    },
+    "ca-ES": {
+      "name": "Regions de dades",
+      "description": "Defineix on es desen les dades de l’organització i on es poden transferir."
+    },
+    "it-IT": {
+      "name": "Aree geografiche dei dati",
+      "description": "Definisci dove vengono conservati i dati dell’organizzazione e dove possono essere trasferiti."
+    },
+    "ru-RU": {
+      "name": "Регионы хранения данных",
+      "description": "Определите, где хранятся данные организации и куда их можно передавать."
+    },
+    "pl-PL": {
+      "name": "Regiony danych",
+      "description": "Określ, gdzie są przechowywane dane organizacji i dokąd można je przesyłać."
+    },
+    "sk-SK": {
+      "name": "Oblasti údajov",
+      "description": "Určte, kde sa údaje organizácie ukladajú a kam sa môžu prenášať."
+    },
+    "id-ID": {
+      "name": "Wilayah data",
+      "description": "Tentukan lokasi penyimpanan data organisasi dan tujuan transfer yang diizinkan."
+    },
+    "vi-VN": {
+      "name": "Khu vực dữ liệu",
+      "description": "Xác định nơi lưu trữ dữ liệu của tổ chức và những nơi được phép chuyển dữ liệu đến."
+    },
+    "fa-IR": {
+      "name": "مناطق ذخیرهٔ داده",
+      "description": "تعیین محل نگهداری داده‌های سازمان و مقصدهای مجاز برای انتقال آن‌ها."
     }
   }
 }

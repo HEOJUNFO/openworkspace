@@ -31,7 +31,7 @@ export const chatPlatformNotices: ServerModule = {
   start(_context, services) {
     const notifications = services.find(NOTIFICATIONS);
     const tasks = services.get(TASKS), registry = services.get(CAPABILITIES);
-    notifications?.catalog("identity", { "en-US": english, "zh-CN": chinese });
+    notifications?.catalog("identity", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
     tasks.define({ kind: revokedNotice, queue: OUTSIDE_QUEUE, description: "Tell the organization's active administrators that a bot token was revoked.",
       async run({ platform, installation }: { platform: string; installation: string }, { context, task }) {
         if (!notifications) throw new WorkspaceError("not_configured", "Enable Notifications to deliver the chat installation notice.");

@@ -3,9 +3,9 @@ import { texts } from "./texts.ts";
 import { offeredFunction, offeredStarter } from "./flow-catalog.ts";
 import { DATA_SYNC_STEP } from "@open-workspace/automation-contracts/data-sync";
 import { addressedGoalPlan } from "./addressed-goals.ts";
-import { chineseMeetingPlans, meetingTemplates } from "./meeting-templates.ts";
-import { englishStarterWords } from "./starter-words.ts";
-import { allRequired, chineseStarterWords, deferredChat, draftActionNames, draftKeywords, externalObservation, numericCondition, outsideChange, requiredInput } from "./starter-words.zh-CN.ts";
+import { meetingTemplates } from "./meeting-templates.ts";
+import { meetingCatalogs, starterWords } from "./starter-catalog.ts";
+import { allRequired, deferredChat, draftActionNames, draftKeywords, externalObservation, numericCondition, outsideChange, requiredInput } from "./starter-words.zh-CN.ts";
 import { secretaryTemplates } from "./secretary-templates.ts";
 import { knowledgeGraphCapabilities, type GraphContext } from "@open-workspace/core/knowledge";
 import { Ajv } from "ajv";
@@ -181,7 +181,8 @@ const reportCatalog: PlanCatalog = {
   functions: new Map(["office.doc.read", "mail.message.send"].map(id => [id, { id, version: 1 }])),
   events: new Map(), steps: 2,
 };
-const reportPlans = [meetingTemplates.find(template => template.id === reportTemplate)!.plan, chineseMeetingPlans.get(reportTemplate)!]
+// The input schema includes the four field descriptions. Only exact shipped schemas qualify.
+const reportPlans = meetingCatalogs.map(copy => meetingTemplates(copy).find(template => template.id === reportTemplate)!.plan)
   .map(plan => buildPlan(plan, reportCatalog, "workspace").definition!);
 
 export function isReportDelivery(definition: FlowDocument) {
@@ -656,22 +657,26 @@ export function startDrafts(options: DraftOptions) {
     const { catalog, available } = await catalogFor(context);
     // A step that is listed and not ready is named with its reason, rather than as if it were not installed.
     const all = new Map(available.map((entry) => [entry.id, entry]));
-    const starters = context.localization?.uiLocale === "zh-CN" ? chineseFlowTemplates : flowTemplates;
-    const untitled = (await texts(context))("flows.untitled");
+    const words = starterWords(context.localization?.uiLocale);
+    const starters = starterTemplates(words);
+    const t = await texts(context);
+    const untitled = t("flows.untitled");
     const templates = starters.map((template): FlowTemplate => {
       const { plan, ...shown } = template;
       const built = buildPlan(plan, catalog, context.workspace, untitled);
       if (built.definition) {
-        if (template.id === "meeting-report-delivery") built.definition.document.metadata = { ...built.definition.document.metadata, meetingReportDelivery: true };
+        // The DSL name stays stable across languages. Only the displayed title belongs to the creator.
+        if (words.labels) built.definition.document.title = template.name;
+        if (template.id === reportTemplate) built.definition.document.metadata = { ...built.definition.document.metadata, meetingReportDelivery: true };
         return { ...shown, definition: built.definition };
       }
-      const missing = [...new Set(walkPlan(plan.steps).flatMap((step) => step.kind === "step" && !catalog.functions.has(step.function) ? [all.get(step.function)?.availability.reason ?? `${step.function} is not installed or not offered to flows here.`] : []))];
-      if (plan.starter.kind === "event" && !catalog.events.has(plan.starter.event)) missing.push(`The event ${plan.starter.event} is not published here.`);
+      const missing = [...new Set(walkPlan(plan.steps).flatMap((step) => step.kind === "step" && !catalog.functions.has(step.function) ? [all.get(step.function)?.availability.reason ?? t("flows.missingStep", { step: step.function })] : []))];
+      if (plan.starter.kind === "event" && !catalog.events.has(plan.starter.event)) missing.push(t("flows.missingEvent", { event: plan.starter.event }));
       return { ...shown, missing: missing.length ? missing : built.problems };
     });
     const review = await explore(context, catalog);
     if (review?.risks.length && catalog.functions.has("todos.item.create")) {
-      const copy = context.localization?.uiLocale === "zh-CN" ? chineseStarterWords : englishStarterWords;
+      const copy = words.starter;
       // An agent proposal binds an opaque entity, never its label or a copy of the observation.
       // A related record with another risk must not keep this reminder alive.
       const focus = context.actor.agent?.onItsOwn ? review.risks[0] : undefined;
@@ -729,10 +734,17 @@ function walkPlan(steps: FlowPlanStep[]): FlowPlanStep[] {
 
 /**
  * The flows the workspace ships to start from (FLW-010), as plans. Each is built for its reader from what they may
- * use, and is offered only where every step and its starter are there. Their words are English here; the page
- * translates the name, the description and the steps by the template's id.
+ * use, and is offered only where every step and its starter are there. Bind the creator's language before saving
+ * the plan. Reading a saved flow never rewrites its instructions, expressions or prompts.
  */
-const starterTemplates = (copy: typeof englishStarterWords): (Omit<FlowTemplate, "definition" | "missing"> & { plan: FlowPlan })[] => [
+export function starterTemplates(words: ReturnType<typeof starterWords>) {
+  const labels: Record<string, Pick<FlowTemplate, "name" | "description" | "steps">> | undefined = words.labels;
+  const plans = starterPlans(words);
+  if (!labels) return plans;
+  return plans.map(template => ({ ...template, ...labels[template.id] }));
+}
+
+const starterPlans = ({ starter: copy, meeting }: ReturnType<typeof starterWords>): (Omit<FlowTemplate, "definition" | "missing"> & { plan: FlowPlan })[] => [
   {
     id: "summarize", category: "ai", name: "Summarize a text into a document",
     description: "Paste a long text when you run it, and get its summary as a new document in your Drive.",
@@ -880,11 +892,8 @@ const starterTemplates = (copy: typeof englishStarterWords): (Omit<FlowTemplate,
       ],
     },
   },
-  ...meetingTemplates,
+  ...meetingTemplates(meeting),
   ...secretaryTemplates,
 ];
 
-export const flowTemplates = starterTemplates(englishStarterWords);
-export const chineseFlowTemplates = starterTemplates(chineseStarterWords).map(template => ({
-  ...template, plan: chineseMeetingPlans.get(template.id) ?? template.plan,
-}));
+export const flowTemplates = starterTemplates(starterWords());

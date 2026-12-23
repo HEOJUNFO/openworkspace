@@ -61,7 +61,8 @@ import { transcriptionAfter } from "./settings.ts";
  *   then on its access is the Drive file's, and its owner and starter are told. Without Drive, the first point above holds.
  */
 
-const recordingMessages = moduleMessages(english, { "zh-CN": chinese });
+const recordingMessages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 
 /** How long a recorder session's exits go on without a renewal, in seconds. The sweep renews them every `SWEEP_MS`. */
 export const EXIT_LEASE_SECONDS = 10;

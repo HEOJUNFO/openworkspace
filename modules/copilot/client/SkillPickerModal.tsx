@@ -14,6 +14,7 @@ import {
   skillProblem,
   skillSlug,
   skillTemplateCategories,
+  type SkillProblemMessage,
   type SkillTemplate,
   type SkillTemplateCategory,
   type SkillText,
@@ -99,15 +100,16 @@ export default function SkillPickerModal({
 
   const parsedImport = useMemo<{ skill?: SkillText; error?: string }>(() => {
     if (!importText.trim()) return {};
+    const explain: SkillProblemMessage = (issue, params) => t(`copilot.skillValidation.${issue}`, params);
     try {
-      const skill = readSkillMarkdown(importText);
-      const problem = skillProblem(skill);
+      const skill = readSkillMarkdown(importText, explain);
+      const problem = skillProblem(skill, explain);
       if (problem) return { error: problem };
       return { skill };
     } catch (failure) {
       return { error: failure instanceof Error ? failure.message : String(failure) };
     }
-  }, [importText]);
+  }, [importText, t]);
 
   const importExcerpt = useMemo(() => {
     const body = parsedImport.skill?.instructions ?? "";

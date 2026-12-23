@@ -6,7 +6,8 @@ import { CircleCheckBig } from "@open-workspace/client-core/ui/icons";
 registerMessages("approvals", {
   "en-US": () => import("./messages"),
   "zh-CN": () => import("./messages.zh-CN"),
-});
+},
+  locale => import(`./locales/${locale}.ts`));
 
 /**
  * Approvals Hub & Templates (BP55 Step 2; Part B.2–B.4): unified list across template approvals,

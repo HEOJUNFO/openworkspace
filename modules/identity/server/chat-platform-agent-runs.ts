@@ -23,8 +23,7 @@ import { PLATFORM_GRANT_REPOSITORY } from "./chat-platform-grants-repository.ts"
 import { CHAT_PRIVATE_SEND } from "./chat-platform-links.ts";
 import { CHAT_PLATFORM_REPOSITORY, platformTaskInputHours } from "./chat-platform-repository.ts";
 import { stopWaitingRun } from "./chat-platform-task-page.ts";
-import english from "./messages.ts";
-import chinese from "./messages.zh-CN.ts";
+import { texts } from "./texts.ts";
 
 export const platformAgentRunServices = [AGENT_RUNS, AGENT_ACCOUNTS, INSIDE_AGENT_FEED, MEMBERSHIPS, CONFIGURATION, { ...AI_FEEDBACK_PORT, lookup: "on-use" as const }];
 const verifiedMention = Symbol("received platform mention");
@@ -125,9 +124,9 @@ export function registerPlatformAgentRuns(server: ServerContext, services: Servi
             await grants.claimLapseNotice(input.installationId, input.deliveryId);
         });
         if (notify) {
-          const catalog = context.localization?.uiLocale === "zh-CN" ? chinese : english;
+          const t = await texts(context);
           const { conversation, thread, speaker } = original.mention;
-          const request = connector.private({ conversation, thread }, speaker, catalog["identity.platformAgent.replyEnded"]);
+          const request = connector.private({ conversation, thread }, speaker, t("identity.platformAgent.replyEnded"));
           if (request.kind === "request") await sendPrivate(original.row, request, context.requestId);
         }
         throw error;

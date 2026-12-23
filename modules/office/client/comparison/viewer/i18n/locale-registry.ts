@@ -3,6 +3,8 @@ import type {
   IUnitComparisonViewerMessages,
   UnitComparisonViewerMessageOverrides,
 } from "./types.js";
+import { arSAUnitComparisonViewerMessages } from "./locales/ar-SA.js";
+import { faIRUnitComparisonViewerMessages } from "./locales/fa-IR.js";
 import { caESUnitComparisonViewerMessages } from "./locales/ca-ES.js";
 import { deDEUnitComparisonViewerMessages } from "./locales/de-DE.js";
 import { enUSUnitComparisonViewerMessages } from "./locales/en-US.js";
@@ -39,9 +41,13 @@ export const UNIT_COMPARISON_VIEWER_LOCALES = [
   LocaleType.IT_IT,
   LocaleType.ID_ID,
   LocaleType.PL_PL,
+  LocaleType.AR_SA,
+  LocaleType.FA_IR,
 ] as const;
 
 const MESSAGES_BY_LOCALE: Readonly<Partial<Record<LocaleType, IUnitComparisonViewerMessages>>> = {
+  [LocaleType.AR_SA]: arSAUnitComparisonViewerMessages,
+  [LocaleType.FA_IR]: faIRUnitComparisonViewerMessages,
   [LocaleType.CA_ES]: caESUnitComparisonViewerMessages,
   [LocaleType.DE_DE]: deDEUnitComparisonViewerMessages,
   [LocaleType.EN_US]: enUSUnitComparisonViewerMessages,

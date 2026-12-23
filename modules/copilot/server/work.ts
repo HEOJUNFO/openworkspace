@@ -16,7 +16,7 @@ import type { EventEnvelope } from "@open-workspace/core/event";
 import { isWorkspaceError, WorkspaceError, type ErrorCode } from "@open-workspace/core/errors";
 import { administers } from "@open-workspace/core/organization";
 import {
-  AGENT_PAGE, AUTONOMOUS_USE, DAILY_BUDGET_SETTING, FAILURES_BEFORE_PAUSE, MEMORY_RULE, PROACTIVE_RULE, TRIAGE_USE, WAKE_CONCURRENCY_SETTING, WAKE_MIN_MINUTES_SETTING, WAKE_MINUTES_SETTING, WAKE_SCHEDULE_SETTING,
+  AGENT_PAGE, AUTONOMOUS_USE, DAILY_BUDGET_SETTING, FAILURES_BEFORE_PAUSE, MEMORY_RULE, PROACTIVE_RULE, TRIAGE_USE, WAKE_CONCURRENCY_SETTING, WAKE_MIN_MINUTES_SETTING, WAKE_MINUTES_SETTING, WAKE_SCHEDULE_SETTING, wakeConcurrency, wakeIntervalMinutes,
   type ActivityOutcome, type ActivityView, type AgentStatus, type CurrentWork, type FailureAction, type FailureKind, type FailureView,
   type WakePreview, type WorkSource, type WorkState,
 } from "@open-workspace/copilot-contracts";
@@ -27,7 +27,7 @@ import { agentClient, type Requests } from "@open-workspace/server-core/requests
 import { placesOf, type ConfigContext, type ConfigReader, type ConfigurationService } from "@open-workspace/server-core/config/service";
 import type { ServerConfigDefinition } from "@open-workspace/server-core/config/values";
 import type { Events } from "@open-workspace/server-core/events";
-import { subjectOf, type LocalizationResolver } from "@open-workspace/server-core/localization";
+import { messageLocalization, subjectOf, type LocalizationResolver } from "@open-workspace/server-core/localization";
 import type { Memberships } from "@open-workspace/server-core/memberships";
 import type { GenerateResult, ModelService } from "@open-workspace/server-core/models";
 import type { Notifications } from "@open-workspace/server-core/notifications";
@@ -37,7 +37,8 @@ import { callerOf, type Documents } from "@open-workspace/server-core/documents"
 import type { MeetingMinutesSource } from "@open-workspace/server-core/call-permissions";
 import type { EmergencyStopPort } from "@open-workspace/server-core/aiops";
 import type { PendingChangesPort } from "@open-workspace/server-core/pending-changes";
-import { firstDayNoteTexts, issuedFirstHourRequest, personalUpload, withinFirstHour } from "./first-hour.ts";
+import { copilotMessages } from "./run-messages.ts";
+import { issuedFirstHourRequest, personalUpload, withinFirstHour } from "./first-hour.ts";
 import { invitationEntered, type InvitationDestination } from "@open-workspace/core/organization";
 import { fileSavedEvent } from "@open-workspace/core/files";
 import { FILE_RESOURCE } from "@open-workspace/core/surface";
@@ -72,7 +73,7 @@ const JOINT_TASK = "todos.item.create";
 interface PartnerWork { invitee: string; arrival: string; destination: InvitationDestination }
 const FIRST_HOUR = "copilot.upload.propose"; // Persisted task kind, including uploads queued before the note option.
 const FIRST_HOUR_NOTE = "copilot.first-hour.check";
-type FirstDayNote = { note: "copilot.policy.changed" | "copilot.agent.created"; event: string; happened: number; locale?: keyof typeof firstDayNoteTexts };
+type FirstDayNote = { note: "copilot.policy.changed" | "copilot.agent.created"; event: string; happened: number; locale?: string };
 type FirstHourInput = FirstDayNote | { id: string; event: string; happened: number };
 const CREATE_DOC = "office.document.create";
 export const WAKE = "copilot.agent.wake";
@@ -92,9 +93,9 @@ export const workDefaults = {
   /** Model calls a day: the requests a day Google's Gemini API gives Gemini 2.5 Flash on its free tier. */
   dailyBudget: 250,
   /** The minute interval inherited until an organization, department, group, or person chooses another (K.7: default stays 10). */
-  wakeMinutes: 10,
+  wakeMinutes: wakeIntervalMinutes.default,
   /** Published per-organization queue concurrency default for `copilot.agents` (K.7). */
-  wakeConcurrency: 4,
+  wakeConcurrency: wakeConcurrency.default,
 };
 
 /** The settings of the agent's work, each a published default administrators change. */
@@ -105,17 +106,17 @@ export const workSettings: ServerConfigDefinition[] = [
     description: "How many model calls each person's agent may make in a day on its own, counted on its person's day; spent, it stops acting on its own until the next day and still answers in Copilot. 250 by default, the requests a day Google's Gemini API gives Gemini 2.5 Flash on its free tier.",
   },
   {
-    key: WAKE_MINUTES_SETTING, version: 1, type: "integer", default: workDefaults.wakeMinutes, minimum: 1, maximum: 1440, scopes: ["organization", "department", "group", "user"], effect: "live",
+    key: WAKE_MINUTES_SETTING, version: 1, type: "integer", default: workDefaults.wakeMinutes, minimum: wakeIntervalMinutes.minimum, maximum: wakeIntervalMinutes.maximum, scopes: ["organization", "department", "group", "user"], effect: "live",
     label: "Agent check interval in minutes",
     description: "How often personal agents check within working hours (1 to 1,440 minutes; default 10). Lower scopes may choose less frequent checks, never more frequent unless allowed above.",
   },
   {
-    key: WAKE_MIN_MINUTES_SETTING, version: 1, type: "integer", default: workDefaults.wakeMinutes, minimum: 1, maximum: 1440, scopes: ["organization", "department", "group"], narrows: true, higherIsStricter: true, floor: true, organizationMayLoosenDefault: true, effect: "live",
+    key: WAKE_MIN_MINUTES_SETTING, version: 1, type: "integer", default: workDefaults.wakeMinutes, minimum: wakeIntervalMinutes.minimum, maximum: wakeIntervalMinutes.maximum, scopes: ["organization", "department", "group"], narrows: true, higherIsStricter: true, floor: true, organizationMayLoosenDefault: true, effect: "live",
     label: "Minimum allowed wake interval (minutes)",
     description: "Fastest proactive check interval lower scopes may select (1 to 1,440 minutes; default 10). Lower scopes may only tighten this floor (choose a larger minimum), never weaken it. Set this at organization scope (for example to 1) to allow departments, groups, or people to choose faster wakes down to this floor.",
   },
   {
-    key: WAKE_CONCURRENCY_SETTING, version: 1, type: "integer", default: workDefaults.wakeConcurrency, minimum: 1, maximum: 64, scopes: ["organization"], effect: "live",
+    key: WAKE_CONCURRENCY_SETTING, version: 1, type: "integer", default: workDefaults.wakeConcurrency, minimum: wakeConcurrency.minimum, maximum: wakeConcurrency.maximum, scopes: ["organization"], effect: "live",
     label: "Concurrent proactive wakes per organization",
     description: "Maximum proactive agent wake tasks this organization may run concurrently on the copilot.agents queue (default 4, up to 64). Increase when teams use 1-minute wake intervals.",
   },
@@ -726,9 +727,9 @@ export function createWork(options: WorkOptions) {
       if (prior && (await options.requests?.standing(prior))?.state === "waiting") await options.requests?.cancel(context, prior);
       return;
     }
-    const zh = (await options.localize?.(subjectOf(context)))?.uiLocale === "zh-CN";
-    const title = zh ? "一起确定下一步工作" : "Choose our first next step together";
-    const why = zh ? "你邀请的同事已进入共享内容。创建一个双方都能跟进的待办事项。" : "Your invited colleague has arrived. Create a to-do you can both follow.";
+    const t = await copilotMessages({ localization: await options.localize?.(subjectOf(context)) ?? context.localization });
+    const title = t("copilot.firstHour.partner");
+    const why = t("copilot.firstHour.partnerReason");
     const resource = { workspace: context.workspace, ...input.destination };
     return propose(context, {
       capability: JOINT_TASK, input: { title, related: [input.invitee], source: input.destination }, effect: "write", why, title,
@@ -756,12 +757,12 @@ export function createWork(options: WorkOptions) {
     await options.agents.prepare(acting);
     const file = await eligibleFile(acting, input.id);
     const locale = context.localization ?? await options.localize?.(subjectOf(context));
-    const copy = firstDayNoteTexts[locale?.uiLocale === "zh-CN" ? "zh-CN" : "en-US"];
+    const t = await copilotMessages({ localization: locale });
     let title: string;
     if (issued) {
       // Finish linking an already published proposal even when this retry falls after the first hour. Never ask again.
       const previous = await options.requests.get(context, issued);
-      title = previous.description ?? "Star the uploaded file";
+      title = previous.description ?? t("copilot.firstHour.starUpload");
       if (previous.state === "waiting" && (!file || !await mayPropose(acting, "drive.file.update"))) {
         await options.requests.cancel(acting, issued);
       }
@@ -780,12 +781,12 @@ export function createWork(options: WorkOptions) {
         }).catch(() => ({ allowed: true }));
         if (!checked.allowed) return;
       }
-      title = copy.star(file.name);
+      title = t("copilot.firstHour.star", { name: file.name });
     }
     const source = { workspace: context.workspace, type: FILE_RESOURCE, id: input.id };
     return propose(context, {
       capability: "drive.file.update", input: { id: input.id, starred: true }, effect: "write",
-      why: copy.starReason, title,
+      why: t("copilot.firstHour.starReason"), title,
       source: { kind: "event", name: fileSavedEvent.type, id: input.event, resource: source }, sources: [source],
     }, { run, issued });
   }
@@ -818,9 +819,10 @@ export function createWork(options: WorkOptions) {
     const allowed = await mayPropose(acting, CREATE_DOC);
     if (!allowed && !prior) return;
     if (!allowed && prior && (await options.requests!.get(context, prior)).state === "waiting") await options.requests!.cancel(acting, prior);
-    const copy = firstDayNoteTexts[input.locale ?? "en-US"];
+    const t = await copilotMessages({ localization: messageLocalization(input.locale, context.localization) });
     return propose(context, {
-      capability: CREATE_DOC, input: { kind: "doc", name: copy.name, text: copy.text }, effect: "write", title: copy.title, why: copy.why,
+      capability: CREATE_DOC, input: { kind: "doc", name: t("copilot.firstHour.name"), text: t("copilot.firstHour.text") },
+      effect: "write", title: t("copilot.firstHour.title"), why: t("copilot.firstHour.why"),
       source: { kind: "event", name: input.note, id: input.event },
     }, { run, issued: prior });
   }
@@ -1365,7 +1367,7 @@ export function createWork(options: WorkOptions) {
         await options.agents.prepare(acting);
         if (!await mayPropose(acting, CREATE_DOC)) return;
         // Use the upload's reservation, so simultaneous sources and replay cannot publish a second proposal.
-        await queueFirstHour(agent.id, { ...input, locale: run.context.localization?.uiLocale === "zh-CN" ? "zh-CN" : "en-US" }, run.context);
+        await queueFirstHour(agent.id, { ...input, locale: run.context.localization?.uiLocale }, run.context);
       } });
       if (options.requests) events?.subscribe({
         name: "copilot.first-hour-note", types: ["copilot.policy.changed", "copilot.agent.created"],
@@ -1534,7 +1536,7 @@ export function createWork(options: WorkOptions) {
       if (context.role === "guest") {
         throw new WorkspaceError("forbidden", "Guests do not have a personal Workspace Agent wake schedule.");
       }
-      if (input.wakeMinutes !== null && (!Number.isInteger(input.wakeMinutes) || input.wakeMinutes < 1 || input.wakeMinutes > 1440)) {
+      if (input.wakeMinutes !== null && (!Number.isInteger(input.wakeMinutes) || input.wakeMinutes < wakeIntervalMinutes.minimum || input.wakeMinutes > wakeIntervalMinutes.maximum)) {
         throw new WorkspaceError("invalid_input", "wakeMinutes must be an integer between 1 and 1440, or null to inherit.");
       }
       const target = at(context);
@@ -1596,7 +1598,7 @@ export function createWork(options: WorkOptions) {
           throw new WorkspaceError("forbidden", "Only organization administrators can preview organization, department, or group wake capacity.");
         }
       }
-      if (!Number.isInteger(input.wakeMinutes) || input.wakeMinutes < 1 || input.wakeMinutes > 1440) {
+      if (!Number.isInteger(input.wakeMinutes) || input.wakeMinutes < wakeIntervalMinutes.minimum || input.wakeMinutes > wakeIntervalMinutes.maximum) {
         throw new WorkspaceError("invalid_input", "wakeMinutes must be an integer between 1 and 1440.");
       }
       let affectedPeople = 1;
@@ -1648,7 +1650,7 @@ export function createWork(options: WorkOptions) {
         ?? workDefaults.wakeConcurrency;
       const avgWakeSeconds = 2;
       const capacityPerMinute = Math.max(1, (currentConcurrency * 60) / avgWakeSeconds);
-      const recommendedConcurrency = Math.min(64, Math.max(2, Math.ceil((peakWakesPerMinute * avgWakeSeconds) / 60 * 1.5)));
+      const recommendedConcurrency = Math.min(wakeConcurrency.maximum, Math.max(2, Math.ceil((peakWakesPerMinute * avgWakeSeconds) / 60 * 1.5)));
       const utilization = peakWakesPerMinute / capacityPerMinute;
       const estimatedQueueWaitSeconds = utilization < 0.7 ? 0 : Number(((utilization / Math.max(0.1, 1 - Math.min(0.95, utilization))) * avgWakeSeconds).toFixed(1));
 

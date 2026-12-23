@@ -90,6 +90,42 @@ const localePacks = {
     import("@univerjs/design/locale/ar-SA"), import("@univerjs/ui/locale/ar-SA"), import("@univerjs/docs-ui/locale/ar-SA"),
     import("@univerjs-pro/pdfs-ui/locale/ar-SA"), import("@univerjs-pro/pdfs-print/locale/ar-SA"),
   ]),
+  "zh-HK": () => Promise.all([
+    import("@univerjs/design/locale/zh-HK"), import("@univerjs/ui/locale/zh-HK"), import("@univerjs/docs-ui/locale/zh-HK"),
+    import("@univerjs-pro/pdfs-ui/locale/zh-HK"), import("@univerjs-pro/pdfs-print/locale/zh-HK"),
+  ]),
+  "ca-ES": () => Promise.all([
+    import("@univerjs/design/locale/ca-ES"), import("@univerjs/ui/locale/ca-ES"), import("@univerjs/docs-ui/locale/ca-ES"),
+    import("@univerjs-pro/pdfs-ui/locale/ca-ES"), import("@univerjs-pro/pdfs-print/locale/ca-ES"),
+  ]),
+  "it-IT": () => Promise.all([
+    import("@univerjs/design/locale/it-IT"), import("@univerjs/ui/locale/it-IT"), import("@univerjs/docs-ui/locale/it-IT"),
+    import("@univerjs-pro/pdfs-ui/locale/it-IT"), import("@univerjs-pro/pdfs-print/locale/it-IT"),
+  ]),
+  "ru-RU": () => Promise.all([
+    import("@univerjs/design/locale/ru-RU"), import("@univerjs/ui/locale/ru-RU"), import("@univerjs/docs-ui/locale/ru-RU"),
+    import("@univerjs-pro/pdfs-ui/locale/ru-RU"), import("@univerjs-pro/pdfs-print/locale/ru-RU"),
+  ]),
+  "pl-PL": () => Promise.all([
+    import("@univerjs/design/locale/pl-PL"), import("@univerjs/ui/locale/pl-PL"), import("@univerjs/docs-ui/locale/pl-PL"),
+    import("@univerjs-pro/pdfs-ui/locale/pl-PL"), import("@univerjs-pro/pdfs-print/locale/pl-PL"),
+  ]),
+  "sk-SK": () => Promise.all([
+    import("@univerjs/design/locale/sk-SK"), import("@univerjs/ui/locale/sk-SK"), import("@univerjs/docs-ui/locale/sk-SK"),
+    import("@univerjs-pro/pdfs-ui/locale/sk-SK"), import("@univerjs-pro/pdfs-print/locale/sk-SK"),
+  ]),
+  "id-ID": () => Promise.all([
+    import("@univerjs/design/locale/id-ID"), import("@univerjs/ui/locale/id-ID"), import("@univerjs/docs-ui/locale/id-ID"),
+    import("@univerjs-pro/pdfs-ui/locale/id-ID"), import("@univerjs-pro/pdfs-print/locale/id-ID"),
+  ]),
+  "vi-VN": () => Promise.all([
+    import("@univerjs/design/locale/vi-VN"), import("@univerjs/ui/locale/vi-VN"), import("@univerjs/docs-ui/locale/vi-VN"),
+    import("@univerjs-pro/pdfs-ui/locale/vi-VN"), import("@univerjs-pro/pdfs-print/locale/vi-VN"),
+  ]),
+  "fa-IR": () => Promise.all([
+    import("@univerjs/design/locale/fa-IR"), import("@univerjs/ui/locale/fa-IR"), import("@univerjs/docs-ui/locale/fa-IR"),
+    import("@univerjs-pro/pdfs-ui/locale/fa-IR"), import("@univerjs-pro/pdfs-print/locale/fa-IR"),
+  ]),
 };
 
 type PdfAlign = "left" | "center" | "right" | "justify";
@@ -121,6 +157,7 @@ export interface PdfSession extends EditorSession {
 }
 
 export const phone = true;
+export const prepareLocale = (locale: string) => localePacks[packLanguage(locale)]();
 
 function anchorToAlign(anchor: PdfTextAnchor | undefined): Exclude<PdfAlign, "justify"> {
   if (anchor === PdfTextAnchor.MIDDLE) return "center";
@@ -331,7 +368,7 @@ export const mount: MountEditor<PdfSession> = async (container, file, data, opti
   const together = options.collaboration ? await import("./collaboration") : undefined;
   const joined = together && await together.collaborationPlugins("pdf", container, false, file.protected, file.id, options.view, options.presentation, file.capabilities);
   const mobile = options.review ? undefined : await phoneFor(options.formFactor, () => import("./phone.pdf"));
-  const { univer, newAPI } = await createProUniver(locale, localePacks[packLanguage(locale)](), mobile, Boolean(together), together ? file.id : undefined);
+  const { univer, newAPI } = await createProUniver(locale, prepareLocale(locale), mobile, Boolean(together), together ? file.id : undefined);
   let stopTheme: (() => void) | undefined;
   try {
     // Like Sheets, Docs and Slides, the PDF editor uses the application's menu bar and toolbar.

@@ -46,7 +46,7 @@ export function displayCheck(t: Text, check: Omit<PatrolCheckResult, "title" | "
 
 export function displayPrediction(t: Text, prediction: PatrolPrediction, checks: PatrolCheckResult[]): PatrolPrediction {
   const days = prediction.daysRemaining;
-  const date = prediction.projectedAt.slice(0, 10);
+  const date = Date.parse(prediction.projectedAt);
   switch (prediction.kind) {
     case "certificate_expiry":
       return { ...prediction, title: t("admin.patrol.approaching"), summary: t("admin.patrol.prediction", { days, date }) };

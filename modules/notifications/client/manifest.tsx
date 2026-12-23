@@ -13,7 +13,8 @@ import {
   P0_ESCALATION_MINUTES_SETTING,
 } from "@open-workspace/core/attention";
 
-registerMessages("notifications", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("notifications", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 export const adminNotifications: AdminPage = {
   id: "notifications.settings",

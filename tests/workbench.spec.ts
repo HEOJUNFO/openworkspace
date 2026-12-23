@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { instant } from "../platform/intl/src/time";
 import { expectContrast } from "./support/contrast";
-import { preferences, resetPreferences } from "./support/localization";
+import { preferences, resetPreferences, setLanguage } from "./support/localization";
 import { SERVER, madeSheet, offerMailbox, openProduct, startEmpty, tool } from "./support/workspace";
 
 test.beforeEach(startEmpty);
@@ -60,6 +60,29 @@ test("workbench and project counts and date ranges follow the format region inde
     const missing = await page.evaluate(() =>
       (globalThis as unknown as { openWorkspaceMessages: { missing(locale: string): { id: string }[] } }).openWorkspaceMessages.missing("zh-CN"));
     expect(missing.filter(({ id }) => /^(workbench|projects)\./.test(id))).toEqual([]);
+  } finally {
+    await resetPreferences({ request });
+  }
+});
+
+test("Japanese metric details keep a task title intact when switching from history to open tasks", async ({ page, request }) => {
+  const title = "Microsoft 365 / OpenAI API";
+  await tool(request, "todos_item_create", { title });
+  try {
+    await setLanguage(request, "ja-JP");
+    // Completion history can outlive the task that produced it.
+    await page.route("**/capabilities/workbench.activity.list", route => route.fulfill({ json: {
+      facts: [], partial: [], retentionDays: 90,
+    } }));
+    await page.goto("/#/workbench");
+    await page.getByRole("region", { name: "個人の概要" }).getByRole("button", { name: /完了したタスク/ }).click();
+    const panel = page.getByRole("dialog");
+    await expect(panel.getByText("この期間に完了したタスクはありません")).toBeVisible();
+    await expect(panel).toContainText("タスクを再度開いても完了履歴は残ります。");
+    await panel.getByRole("tab", { name: /未完了/ }).click();
+    await expect(panel).toContainText("期限切れや期限のないタスクも含まれます。");
+    await expect(panel.getByText(title, { exact: true })).toBeVisible();
+    await expect(panel.getByRole("link", { name: "タスクを開く" })).toHaveAttribute("href", "#/calendar/tasks");
   } finally {
     await resetPreferences({ request });
   }

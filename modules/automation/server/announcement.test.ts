@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { deriveContext } from "@open-workspace/intl/context";
 import type { ChatAnnouncements } from "@open-workspace/server-core/chat-posts";
 import type { OrganizationTaskReview } from "@open-workspace/server-core/service-accounts";
 import { reviewedAnnouncement } from "./announcement.ts";
@@ -30,10 +31,13 @@ test("a queued announcement rechecks the actual deciding human and assignment im
       return "item";
     },
   };
-  const { engine } = reviewedAnnouncement(() => chat, async (_step, binding) => {
+  const messages: string[] = [];
+  const { engine } = reviewedAnnouncement(() => chat, async (review, binding) => {
+    messages.push((review.input as { message: string }).message);
     wait.announcement = binding;
     return { output: { approved: true } };
-  }, async () => wait, { forRun: async () => route });
+  }, async () => wait, { forRun: async () => route }, async ({ user }) =>
+    deriveContext({ uiLocale: user === "bob" ? "ja-JP" : "zh-CN", formatLocale: "en-US", timeZone: "UTC" }).context);
   await assert.rejects(engine(step), { code: "forbidden" });
   route.version = 3;
   delete route.owner;
@@ -41,5 +45,9 @@ test("a queued announcement rechecks the actual deciding human and assignment im
   wait.body = { approved: true, version: 3 };
   change = () => { route.approvers = ["ana"]; };
   await assert.rejects(engine(step), { code: "forbidden" });
+  assert.deepEqual(messages, [
+    "Atlas として Team（room）の現在のメンバー 2 人に投稿しますか？\n\nSynthetic announcement",
+    "是否以Atlas的名义在Team（room）向当前的 2 位成员发布以下公告？\n\nSynthetic announcement",
+  ]);
   assert.equal(sent, 0);
 });

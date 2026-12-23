@@ -87,7 +87,7 @@ export default function AdminConnections() {
   };
   const who = (connection: ConnectionView) => connection.users.everyone ? t("flows.connections.everyone")
     : connection.users.people.length + connection.users.groups.length === 0 ? t("flows.connections.nobody")
-    : t("flows.connections.some", { people: String(connection.users.people.length), groups: String(connection.users.groups.length) });
+    : t("flows.connections.some", { people: connection.users.people.length, groups: connection.users.groups.length });
   const failure = connections.error ?? approvals.error;
 
   return <section className="fl-admin">

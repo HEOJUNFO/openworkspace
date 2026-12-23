@@ -194,14 +194,19 @@ export function skillMarkdown(skill: SkillText): string {
   ].join("\n");
 }
 
+export type SkillProblemMessage = (
+  issue: "frontmatter" | "name" | "nameLength" | "description" | "descriptionLength" | "instructions" | "instructionsLength",
+  params?: { limit: number },
+) => string;
+
 /** Why a skill's parts cannot be kept, or nothing when they can. */
-export function skillProblem(skill: Partial<SkillText>): string | undefined {
-  if (!skill.name?.trim()) return "A skill needs a name.";
-  if (skill.name.trim().length > SKILL_LIMITS.name) return `A skill's name is at most ${SKILL_LIMITS.name} characters.`;
-  if (!skill.description?.trim()) return "A skill needs a line that says when it applies.";
-  if (skill.description.length > SKILL_LIMITS.description) return `A skill's line is at most ${SKILL_LIMITS.description} characters.`;
-  if (!skill.instructions?.trim()) return "A skill needs its instructions.";
-  if (skill.instructions.length > SKILL_LIMITS.instructions) return `A skill's instructions are at most ${SKILL_LIMITS.instructions} characters.`;
+export function skillProblem(skill: Partial<SkillText>, explain?: SkillProblemMessage): string | undefined {
+  if (!skill.name?.trim()) return explain?.("name") ?? "A skill needs a name.";
+  if (skill.name.trim().length > SKILL_LIMITS.name) return explain?.("nameLength", { limit: SKILL_LIMITS.name }) ?? `A skill's name is at most ${SKILL_LIMITS.name} characters.`;
+  if (!skill.description?.trim()) return explain?.("description") ?? "A skill needs a line that says when it applies.";
+  if (skill.description.length > SKILL_LIMITS.description) return explain?.("descriptionLength", { limit: SKILL_LIMITS.description }) ?? `A skill's line is at most ${SKILL_LIMITS.description} characters.`;
+  if (!skill.instructions?.trim()) return explain?.("instructions") ?? "A skill needs its instructions.";
+  if (skill.instructions.length > SKILL_LIMITS.instructions) return explain?.("instructionsLength", { limit: SKILL_LIMITS.instructions }) ?? `A skill's instructions are at most ${SKILL_LIMITS.instructions} characters.`;
   return undefined;
 }
 
@@ -210,9 +215,9 @@ export function skillProblem(skill: Partial<SkillText>): string | undefined {
  * the instructions. A file that is not one is refused with why. The name is the title where there is one, since the
  * slug is only how the format writes it.
  */
-export function readSkillMarkdown(text: string): SkillText {
+export function readSkillMarkdown(text: string, explain?: SkillProblemMessage): SkillText {
   const found = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text.replace(/^\uFEFF/, "").trimStart());
-  if (!found) throw new Error("A SKILL.md starts with its frontmatter between --- lines.");
+  if (!found) throw new Error(explain?.("frontmatter") ?? "A SKILL.md starts with its frontmatter between --- lines.");
   const values: Record<string, string> = {};
   const lines = found[1].split(/\r?\n/);
   let section = "";

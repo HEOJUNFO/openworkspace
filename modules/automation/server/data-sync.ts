@@ -1320,7 +1320,7 @@ export function startDataSync(options: DataSyncOptions) {
               category: "mention",
               key: `automation.datasync.schemadrift:${flow.id}:${stepKey}:${runId ?? at}`,
               title: { id: "automation.datasync.schemadrift" },
-              body: { id: "automation.datasync.schemadriftBody", params: { flow: flow.name, reason } },
+              body: { id: "automation.datasync.schemadriftBody", params: { flow: flow.name } },
               link: `/#/flows/f/${flow.id}`,
             }).catch(() => undefined);
           }

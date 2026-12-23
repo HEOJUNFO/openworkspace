@@ -3,7 +3,7 @@ import { chatFlowSend, chatFlowSource } from "@open-workspace/core/recipient";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { FLOW_SCHEDULE_METADATA, type FlowDocument, type FlowFinding, type FlowFunction, type FlowSchedule, type FlowScheduleSettings, type FlowStarter, type FlowTask } from "@open-workspace/automation-contracts";
 import { displayTimeZone } from "@open-workspace/client-core/localization";
-import type { DstPolicy } from "@open-workspace/core/localization";
+import { FALLBACK_LANGUAGE, type DstPolicy } from "@open-workspace/core/localization";
 import { expressionBody, isExpression, parse, pathOf, piecesOf, valueOf, writePath, type Piece } from "@open-workspace/automation-contracts/expression";
 import {
   addPath, listFilterOf, readFlow, removePath, replaceTask, schemaOfValue, setPathCondition, slotOf, taskAt, unfinishedCondition, withListFilter, type FlowNode, type ListFilter, type Slot, type Variable,
@@ -40,7 +40,7 @@ import { NewFlowConnection } from "./AdminConnections";
 import { ChatSendAction } from "./ChatSendAction";
 import { IncomingWebhookPanel } from "./IncomingWebhookPanel";
 import { SkillChoice } from "./SkillChoice";
-import { actionDescription, actionHint, displayProperties, eventName, inputChoices, inputLabel, inputOption, inputText, type InputSchema as Schema } from "./labels";
+import { actionDescription, actionHint, displayProperties, eventDetails, eventName, inputChoices, inputLabel, inputOption, inputText, type InputSchema as Schema } from "./labels";
 import { CapabilityPicker, Filter } from "./CapabilityPicker";
 import { MarkIcon, nodeMark, starterMark } from "./FlowMarks";
 import { DriveField } from "./DriveField";
@@ -58,7 +58,7 @@ import { durationText, isTimed, scheduleLine, stepName, STARTER, valueLine } fro
  * starter. Every change is a change of the definition, saved as a draft and checked again.
  */
 
-type T = (id: string, params?: Record<string, string>) => string;
+type T = ReturnType<typeof useT>;
 
 /** Text with chips in it. A value that is a computation is shown as the expression it is. */
 function PiecesInput({ value, onChange, variables, label, schema, id }: { id?: string; value: unknown; onChange(value: unknown): void; variables: Variable[]; label: string; schema?: Schema }) {
@@ -1695,6 +1695,7 @@ function StarterPanel({ file, definition, starters, editable, onChange, findings
   const webhook = startsOnIncomingWebhook(definition);
   const type = judged ? JUDGED : webhook ? INCOMING_WEBHOOK : timed ? TIMED : filter?.type as string | undefined;
   const starter = starters.find((entry) => entry.type === type);
+  const details = starter && eventDetails(starter, t);
   const input = definition.input?.schema?.document as Schema | undefined;
   const properties = (input?.properties ?? {}) as Record<string, Schema>;
   const { names, rememberRename } = useFieldOrder(Object.keys(properties));
@@ -1744,10 +1745,14 @@ function StarterPanel({ file, definition, starters, editable, onChange, findings
         </SelectControl>
         {filter && <button type="button" className="fl-text-button" onClick={() => setChoosing(true)}>{t("flows.catalog.changeEvent")}</button>}
         {choosing && <EventDialog starters={starters} onChange={selectStarter} onClose={() => setChoosing(false)}/>}
-        {starter && <details className="fl-field-hint">
+        {starter && details && <details className="fl-field-hint">
           <summary>{t("flows.panel.eventDetails")}</summary>
-          <p>{starter.description}</p>
+          <p>{details.summary}</p>
           <code>{starter.type}</code>
+          {details.technical && <details>
+            <summary>{t("flows.panel.technicalDetails")}</summary>
+            <p lang={FALLBACK_LANGUAGE}>{details.technical}</p>
+          </details>}
         </details>}
         {timed && <p className="fl-field-hint">{scheduleLine(definition, t)}</p>}
         {problem && <p className="fl-field-problem" role="note">{problem.message} {problem.fix}</p>}

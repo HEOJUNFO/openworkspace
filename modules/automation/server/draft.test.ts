@@ -12,7 +12,10 @@ import { WorkspaceError } from "@open-workspace/core/errors";
 import type { EventDefinition } from "@open-workspace/core/event";
 import type { CapabilityRegistry } from "@open-workspace/server-core/capabilities";
 import type { GenerateInput, ModelService } from "@open-workspace/server-core/models";
-import { buildPlan, chineseFlowTemplates, flowTemplates, startDrafts, type PlanCatalog } from "./draft.ts";
+import { interfaceLanguages } from "@open-workspace/core/localization";
+import { productLocalization } from "@open-workspace/server-core/localization";
+import { buildPlan, flowTemplates, isReportDelivery, starterTemplates, startDrafts, type PlanCatalog } from "./draft.ts";
+import { starterWords } from "./starter-catalog.ts";
 import { workflowSchemaError } from "./schema.ts";
 
 /*
@@ -252,7 +255,7 @@ test("the templates are plans built for their reader: offered where every step i
   assert.deepEqual(shown.templates.find((template) => template.id === "brief")!.missing, [`${aiSteps.document.id} is not installed or not offered to flows here.`]);
   // Every template is a plan of the schema a drafted one is held to, and builds where its steps exist.
   const everything: PlanCatalog = { functions: new Map(["automation.announcement.review", "automation.connection.read", ...Object.values(aiSteps).map((step) => step.id), "office.document.create", "chat.message.send", "minutes.summary.generate", "office.minutes.create", "minutes.summary.notify", "calendar.event.get", "calendar.event.create", "calendar.scheduling.personal", "calendar.scheduling.reserve", "minutes.summary.get", "minutes.summary.propose", "automation.decision.ask", "automation.datanode.read", "automation.datasync.sync", "mail.mailbox.list", "mail.draft.save", "office.doc.read", "mail.message.send"].map((id) => [id, { id, version: 1 }])), events: new Map([["chat.organizationgoal.addressed", { type: "chat.organizationgoal.addressed" }], ["calendar.event.created", { type: "calendar.event.created" }], ["files.file.created", { type: "files.file.created" }], ["transcription.transcript.ready", { type: "transcription.transcript.ready" }], ["minutes.summary.ready", { type: "minutes.summary.ready" }], ["minutes.actions.available", { type: "minutes.actions.available" }]]), steps: 500 };
-  for (const template of [...flowTemplates, ...chineseFlowTemplates]) {
+  for (const { tag } of interfaceLanguages) for (const template of starterTemplates(starterWords(tag))) {
     const functions = new Map(everything.functions);
     for (const id of ["copilot.routine.weekly", "copilot.routine.mail"]) functions.set(id, { id, version: 1 });
     const built = buildPlan(template.plan, { ...everything, functions }, "default");
@@ -261,10 +264,44 @@ test("the templates are plans built for their reader: offered where every step i
   }
 });
 
+test("discovery localizes saved prompts and keeps the reviewed delivery operation exact in every language", async () => {
+  const { discover } = drafts([], { entries: [entry(aiSteps.document.id), entry("office.doc.read"), entry("mail.message.send")] });
+  const saved: FlowDocument[] = [];
+  for (const { tag } of interfaceLanguages) {
+    const words = starterWords(tag);
+    const { templates } = await discover({ ...ada, localization: { ...productLocalization, uiLocale: tag } });
+    assert.deepEqual(templates.map(t => t.id), flowTemplates.map(t => t.id), tag);
+    if (tag !== "en-US") {
+      assert.ok(words.labels, tag);
+      const labels: Record<string, { name: string; description: string; steps: string[] }> = words.labels;
+      for (const template of templates) {
+        const expected = labels[template.id];
+        assert.ok(expected, template.id);
+        assert.deepEqual([template.name, template.description, template.steps], [expected.name, expected.description, expected.steps]);
+        assert.equal(template.steps.length, flowTemplates.find(source => source.id === template.id)!.steps.length);
+      }
+      assert.ok(templates.find(t => t.id === "new-file")!.missing?.every(reason => !reason.includes("here.")), tag);
+    }
+    const brief = templates.find(t => t.id === "brief")!;
+    assert.equal(brief.definition?.document.title, brief.name, tag);
+    assert.equal(brief.definition?.document.name, "write-a-one-page-brief");
+    assert.ok(JSON.stringify(brief.definition).includes(words.starter.briefInstructions), tag);
+    const delivery = templates.find(t => t.id === "meeting-report-delivery")!.definition!;
+    assert.ok(JSON.stringify(delivery).includes(words.meeting.reportRecipient), tag);
+    assert.equal(isReportDelivery(delivery), true, tag);
+    assert.equal(isReportDelivery({ ...delivery, do: delivery.do.slice(1) }), false);
+    assert.equal(isReportDelivery({ ...delivery, input: {} }), false);
+    saved.push(delivery);
+  }
+  for (const [index, { tag }] of interfaceLanguages.entries()) {
+    assert.ok(JSON.stringify(saved[index]).includes(starterWords(tag).meeting.reportRecipient), tag);
+  }
+});
+
 test("localized starter inputs keep editable variable chips in the flow editor", () => {
   for (const [templates, brief, alert] of [
     [flowTemplates, "Brief: ", "A new spreadsheet was made: "],
-    [chineseFlowTemplates, "简报：", "新建了一个电子表格："],
+    [starterTemplates(starterWords("zh-CN")), "简报：", "新建了一个电子表格："],
   ] as const) {
     const input = (id: string) => {
       const step = templates.find(template => template.id === id)!.plan.steps[0];

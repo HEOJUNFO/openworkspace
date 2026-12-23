@@ -9,6 +9,7 @@ import { callCapability as capability } from "@open-workspace/client-core/capabi
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { ChevronDown } from "@open-workspace/client-core/ui/icons";
 import { Dialog } from "@open-workspace/client-core/home/dialogs";
+import { displayFormats, displayNumber } from "@open-workspace/client-core/localization";
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
@@ -152,6 +153,12 @@ const GROUP_CHANGE_OPTIONS: readonly [string, string][] = [
   ["role_change", "admin.audit.changeKind.role_change"],
   ["nesting_add", "admin.audit.changeKind.nesting_add"],
   ["nesting_remove", "admin.audit.changeKind.nesting_remove"],
+  ["join", "admin.audit.changeKind.join"],
+  ["leave", "admin.audit.changeKind.leave"],
+  ["topic_create", "admin.audit.changeKind.topic_create"],
+  ["post_create", "admin.audit.changeKind.post_create"],
+  ["topic_manage", "admin.audit.changeKind.topic_manage"],
+  ["audience_change", "admin.audit.changeKind.audience_change"],
   ["join_request", "admin.audit.changeKind.join_request"],
   ["join_decision", "admin.audit.changeKind.join_decision"],
   ["moderation", "admin.audit.changeKind.moderation"],
@@ -160,6 +167,7 @@ const GROUP_CHANGE_OPTIONS: readonly [string, string][] = [
 ];
 
 const PROFILE_CHANGE_OPTIONS: readonly [string, string][] = [
+  ["admin_scope", "admin.audit.changeKind.admin_scope"],
   ["profile_fields", "admin.audit.changeKind.profile_fields"],
   ["departments", "admin.audit.changeKind.departments"],
   ["manager", "admin.audit.changeKind.manager"],
@@ -214,26 +222,69 @@ function parseFamily(value: string | null): AuditFamily | "" {
   return value && (auditFamilies as readonly string[]).includes(value) ? (value as AuditFamily) : "";
 }
 
-function recordMetaSummary(record: AuditRecord): string | undefined {
+type AuditOptions = readonly (readonly [string, string])[];
+
+// The log can contain older or provider-specific values. Translate only known codes.
+function auditLabels(t: ReturnType<typeof useT>) {
+  function label(options: AuditOptions) {
+    return (value: string) => {
+      const option = options.find(([code]) => code === value);
+      return option ? t(option[1]) : value;
+    };
+  }
+  const scope = label(SEARCH_SCOPE_OPTIONS);
+  return {
+    delivery: label(DELIVERY_STATUS_OPTIONS),
+    change: label(GROUP_CHANGE_OPTIONS),
+    profile: label(PROFILE_CHANGE_OPTIONS),
+    stage: label(TAKEOUT_STAGE_OPTIONS),
+    scope: label(TAKEOUT_SCOPE_OPTIONS),
+    scopes: (values: string[]) => displayFormats()?.list(values.map(scope)) ?? values.map(scope).join(", "),
+    role: label([["owner", "admin.reports.role.owner"], ["member", "admin.reports.role.member"], ["manager", "admin.audit.role.manager"]]),
+    actor: label([
+      ["person", "admin.reports.role.person"], ["service", "admin.reports.role.service"],
+      ["agent", "admin.reports.role.agent"], ["system", "admin.reports.role.system"],
+    ]),
+    source: (value: string) => {
+      if (value === "admin") return t("admin.reports.role.admin");
+      if (value === "self") return t("admin.audit.source.self");
+      if (value === "scim") return "SCIM";
+      if (value === "csv") return "CSV";
+      return value;
+    },
+    engine: label([
+      ["mail_rule", "admin.audit.engine.mail_rule"], ["retention_rule", "admin.audit.engine.retention_rule"],
+      ["security_alert", "admin.audit.engine.security_alert"], ["automation_flow", "admin.audit.engine.automation_flow"],
+    ]),
+    outcome: label([
+      ["done", "admin.task.state.done"], ["failed", "admin.task.state.failed"], ["cancelled", "admin.task.state.cancelled"],
+      ["enabled", "admin.retention.enabled"], ["disabled", "admin.retention.disabled"],
+      ["active", "admin.retention.holdState.active"], ["released", "admin.retention.holdState.released"],
+      ["allowed", "admin.operations.allowed"], ["blocked", "admin.audit.deliveryStatus.blocked"], ["applied", "admin.audit.ruleApplied"],
+    ]),
+  };
+}
+
+function recordMetaSummary(record: AuditRecord, labels: ReturnType<typeof auditLabels>): string | undefined {
   const op = record.operation;
   if (!op) return undefined;
   if (op.mail) {
-    return [op.mail.sender, op.mail.deliveryStatus, op.mail.messageId].filter(Boolean).join(" · ") || undefined;
+    return [op.mail.sender, op.mail.deliveryStatus && labels.delivery(op.mail.deliveryStatus), op.mail.messageId].filter(Boolean).join(" · ") || undefined;
   }
   if (op.groupChange) {
-    return [op.groupChange.action, op.groupChange.groupName ?? op.groupChange.groupId, op.groupChange.role].filter(Boolean).join(" · ") || undefined;
+    return [labels.change(op.groupChange.action), op.groupChange.groupName ?? op.groupChange.groupId, op.groupChange.role && labels.role(op.groupChange.role)].filter(Boolean).join(" · ") || undefined;
   }
   if (op.search) {
-    return [op.search.scope.join(", "), `${op.search.resultCount}`, op.search.queryPreview].filter(Boolean).join(" · ") || undefined;
+    return [labels.scopes(op.search.scope), displayNumber(op.search.resultCount), op.search.queryPreview].filter(Boolean).join(" · ") || undefined;
   }
   if (op.profileChange) {
-    return [op.profileChange.changeKind, op.profileChange.targetUserId ?? op.profileChange.departmentId, op.profileChange.source].filter(Boolean).join(" · ") || undefined;
+    return [labels.profile(op.profileChange.changeKind), op.profileChange.targetUserId ?? op.profileChange.departmentId, op.profileChange.source && labels.source(op.profileChange.source)].filter(Boolean).join(" · ") || undefined;
   }
   if (op.ruleExecution) {
-    return [op.ruleExecution.engine, op.ruleExecution.ruleId, op.ruleExecution.action, op.ruleExecution.outcome].filter(Boolean).join(" · ") || undefined;
+    return [labels.engine(op.ruleExecution.engine), op.ruleExecution.ruleId, op.ruleExecution.action, labels.outcome(op.ruleExecution.outcome)].filter(Boolean).join(" · ") || undefined;
   }
   if (op.takeout) {
-    return [op.takeout.scope, op.takeout.stage, op.takeout.apps.join(", ")].filter(Boolean).join(" · ") || undefined;
+    return [labels.scope(op.takeout.scope), labels.stage(op.takeout.stage), op.takeout.apps.join(", ")].filter(Boolean).join(" · ") || undefined;
   }
   return undefined;
 }
@@ -263,6 +314,7 @@ function keep(name: string, mediaType: string, content: string) {
 export function Audit({ route }: { route?: string } = {}) {
   const t = useT();
   const when = useWhen();
+  const labels = auditLabels(t);
   const initial = useMemo(() => parseAuditRoute(route), [route]);
   const [records, setRecords] = useState<AuditRecord[]>();
   const [more, setMore] = useState(false);
@@ -507,6 +559,7 @@ export function Audit({ route }: { route?: string } = {}) {
       <thead><tr><th>{t("admin.audit.when")}</th><th>{t("admin.audit.who")}</th><th>{t("admin.audit.capability")}</th><th>{t("admin.audit.about")}</th><th>{t("admin.audit.ids")}</th><th>{t("admin.audit.through")}</th><th>{t("admin.audit.outcome")}</th><th><span className="ad-hidden">{t("admin.audit.details")}</span></th></tr></thead>
       <tbody>{records.map((record) => {
         const attr = auditAttributionOf(record);
+        const summary = recordMetaSummary(record, labels);
         const knownKind = attr.agentKind && (AGENT_KINDS as readonly string[]).includes(attr.agentKind) ? attr.agentKind : undefined;
         return <tr key={record.id}>
         <td className="ad-record-title ad-audit-when">{when(record.at)}</td>
@@ -534,7 +587,7 @@ export function Audit({ route }: { route?: string } = {}) {
         <td><code className="ad-code" title={record.correlationId ? t("admin.audit.chain", { id: record.correlationId }) : undefined}>{record.capability}</code></td>
         <td>
           {record.operation?.resource && <button type="button" className="ad-link" onClick={() => { setFile(record.operation!.resource!.id); setAdvanced(true); }}><code className="ad-code">{record.operation.resource.id}</code></button>}
-          {recordMetaSummary(record) && <div className="ad-audit-meta">{recordMetaSummary(record)}</div>}
+          {summary && <div className="ad-audit-meta">{summary}</div>}
         </td>
         <td className="ad-audit-ids">
           {record.task && <button type="button" className="ad-link" data-label={t("admin.audit.task")} aria-label={t("admin.audit.taskOf", { id: record.task })} title={t("admin.audit.taskOf", { id: record.task })} onClick={() => { setTask(record.task!); setAdvanced(true); }}><code className="ad-code">{record.task}</code></button>}
@@ -555,7 +608,7 @@ export function Audit({ route }: { route?: string } = {}) {
       <Dialog title={inspecting.capability} focus={closeDetails} onClose={() => setInspecting(undefined)}>
         <dl className="ad-detail-list">
           <dt>{t("admin.audit.when")}</dt><dd>{when(inspecting.at)}</dd>
-          <dt>{t("admin.audit.who")}</dt><dd>{inspecting.actor.kind === "person" ? <PersonChip id={inspecting.actor.id} name={inspecting.actor.name}/> : inspecting.actor.name} (<code className="ad-code">{inspecting.actor.id}</code> · {inspecting.actor.kind})</dd>
+          <dt>{t("admin.audit.who")}</dt><dd>{inspecting.actor.kind === "person" ? <PersonChip id={inspecting.actor.id} name={inspecting.actor.name}/> : inspecting.actor.name} (<code className="ad-code">{inspecting.actor.id}</code> · {labels.actor(inspecting.actor.kind)})</dd>
           {(() => {
             const attr = auditAttributionOf(inspecting);
             const knownKind = attr.agentKind && (AGENT_KINDS as readonly string[]).includes(attr.agentKind) ? attr.agentKind : undefined;
@@ -576,27 +629,27 @@ export function Audit({ route }: { route?: string } = {}) {
             {inspecting.operation.mail.sender && <><dt>{t("admin.audit.mail.sender")}</dt><dd><code className="ad-code">{inspecting.operation.mail.sender}</code></dd></>}
             {inspecting.operation.mail.recipients?.length ? <><dt>{t("admin.audit.mail.recipient")}</dt><dd><code className="ad-code">{inspecting.operation.mail.recipients.join(", ")}</code></dd></> : null}
             {inspecting.operation.mail.messageId && <><dt>{t("admin.audit.mail.messageId")}</dt><dd><code className="ad-code">{inspecting.operation.mail.messageId}</code></dd></>}
-            {inspecting.operation.mail.deliveryStatus && <><dt>{t("admin.audit.mail.deliveryStatus")}</dt><dd>{inspecting.operation.mail.deliveryStatus}</dd></>}
+            {inspecting.operation.mail.deliveryStatus && <><dt>{t("admin.audit.mail.deliveryStatus")}</dt><dd>{labels.delivery(inspecting.operation.mail.deliveryStatus)}</dd></>}
           </>}
           {inspecting.operation?.groupChange && <>
-            <dt>{t("admin.audit.changeKind")}</dt><dd>{inspecting.operation.groupChange.action}{inspecting.operation.groupChange.role ? ` (${inspecting.operation.groupChange.role})` : ""}</dd>
+            <dt>{t("admin.audit.changeKind")}</dt><dd>{labels.change(inspecting.operation.groupChange.action)}{inspecting.operation.groupChange.role ? ` (${labels.role(inspecting.operation.groupChange.role)})` : ""}</dd>
             {inspecting.operation.groupChange.memberId && <><dt>{t("admin.audit.detail.member")}</dt><dd><code className="ad-code">{inspecting.operation.groupChange.memberId}</code></dd></>}
           </>}
           {inspecting.operation?.search && <>
-            <dt>{t("admin.audit.searchScope")}</dt><dd>{inspecting.operation.search.scope.join(", ")}</dd>
-            <dt>{t("admin.audit.detail.resultCount")}</dt><dd>{inspecting.operation.search.resultCount}</dd>
+            <dt>{t("admin.audit.searchScope")}</dt><dd>{labels.scopes(inspecting.operation.search.scope)}</dd>
+            <dt>{t("admin.audit.detail.resultCount")}</dt><dd>{displayNumber(inspecting.operation.search.resultCount)}</dd>
             {inspecting.operation.search.queryPreview && <><dt>{t("admin.audit.detail.queryPreview")}</dt><dd><code className="ad-code">{inspecting.operation.search.queryPreview}</code></dd></>}
           </>}
           {inspecting.operation?.profileChange && <>
-            <dt>{t("admin.audit.changeKind")}</dt><dd>{inspecting.operation.profileChange.changeKind}{inspecting.operation.profileChange.source ? ` (${inspecting.operation.profileChange.source})` : ""}</dd>
+            <dt>{t("admin.audit.changeKind")}</dt><dd>{labels.profile(inspecting.operation.profileChange.changeKind)}{inspecting.operation.profileChange.source ? ` (${labels.source(inspecting.operation.profileChange.source)})` : ""}</dd>
             {inspecting.operation.profileChange.fields?.length ? <><dt>{t("admin.audit.detail.fields")}</dt><dd>{inspecting.operation.profileChange.fields.join(", ")}</dd></> : null}
           </>}
           {inspecting.operation?.ruleExecution && <>
             <dt>{t("admin.audit.ruleId")}</dt><dd><code className="ad-code">{inspecting.operation.ruleExecution.ruleId}</code>{inspecting.operation.ruleExecution.ruleName ? ` (${inspecting.operation.ruleExecution.ruleName})` : ""}</dd>
-            <dt>{t("admin.audit.detail.ruleAction")}</dt><dd>{inspecting.operation.ruleExecution.trigger} → {inspecting.operation.ruleExecution.action} ({inspecting.operation.ruleExecution.outcome})</dd>
+            <dt>{t("admin.audit.detail.ruleAction")}</dt><dd>{inspecting.operation.ruleExecution.trigger} → {inspecting.operation.ruleExecution.action} ({labels.outcome(inspecting.operation.ruleExecution.outcome)})</dd>
           </>}
           {inspecting.operation?.takeout && <>
-            <dt>{t("admin.audit.takeoutStage")}</dt><dd>{inspecting.operation.takeout.stage} ({inspecting.operation.takeout.scope})</dd>
+            <dt>{t("admin.audit.takeoutStage")}</dt><dd>{labels.stage(inspecting.operation.takeout.stage)} ({labels.scope(inspecting.operation.takeout.scope)})</dd>
             <dt>{t("admin.audit.detail.apps")}</dt><dd>{inspecting.operation.takeout.apps.join(", ")}</dd>
           </>}
         </dl>

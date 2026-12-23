@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FlowDocument } from "@open-workspace/automation-contracts";
 import { insertTask } from "@open-workspace/automation-contracts/tree";
+import { FALLBACK_LANGUAGE } from "@open-workspace/core/localization";
 import { capabilityCatalog } from "@open-workspace/client-core/capabilities";
 import { translateText, useT } from "@open-workspace/client-core/i18n";
 import { useLiveEvents } from "@open-workspace/client-core/live";
@@ -11,7 +12,7 @@ import { api, useLoaded } from "./api";
 import { CapabilityPicker, useShortcuts } from "./CapabilityPicker";
 import { describeFlow, taskFor, types, type Entry } from "./discovery";
 import { emptyFlow, open } from "./Home";
-import { actionDescription, availabilityHint } from "./labels";
+import { actionDescription, availabilityHint, eventDetails } from "./labels";
 
 type Reference = { id: string; name: string };
 
@@ -91,6 +92,7 @@ function Details({ entry, data, onClose }: { entry: Entry; data: ReturnType<type
   const { choice, label, hint, id, type } = entry;
   const fn = choice.kind === "call" ? choice.fn : undefined;
   const event = choice.kind === "event" ? choice.starter : undefined;
+  const details = event && eventDetails(event, t);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const recent = useShortcuts("recent");
@@ -114,12 +116,13 @@ function Details({ entry, data, onClose }: { entry: Entry; data: ReturnType<type
       <button type="button" className="fl-icon-button" aria-label={t("flows.add.close")} onClick={onClose}><X size={20}/></button>
     </div>
     <div>{[entry.app, t(types[type]), fn && t(`flows.add.effect.${fn.effect}`)].filter(Boolean).join(" · ")}</div>
-    <p>{fn ? actionDescription(fn) : event?.description ?? hint}</p>
+    <p>{fn ? actionDescription(fn) : details?.summary ?? hint}</p>
     {fn && <div>{t("flows.catalog.access", { scopes: access.value?.get(id)?.join(", ") || t("flows.catalog.accessCheck") })}</div>}
     {fn && Boolean(access.error) && <p role="alert">{errorText(access.error)}</p>}
     <details>
       <summary>{t("flows.panel.technicalDetails")}</summary>
       <code>{id}</code>
+      {details?.technical && <p lang={FALLBACK_LANGUAGE}>{details.technical}</p>}
       {fn && <><h3>{t("flows.panel.inputs")}</h3><pre>{JSON.stringify(fn.input, null, 2)}</pre></>}
       {(event || fn) && <><h3>{t("flows.panel.availableOutputs")}</h3><pre>{JSON.stringify(event?.data ?? fn?.output, null, 2)}</pre></>}
     </details>

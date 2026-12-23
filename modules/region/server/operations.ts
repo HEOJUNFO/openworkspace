@@ -1,7 +1,5 @@
 import type { ExecutionContext } from "@open-workspace/core/context";
-import { moduleMessages } from "@open-workspace/server-core/localization";
-import english from "./messages.ts";
-import chinese from "./messages.zh-CN.ts";
+import { regionMessages } from "./localization.ts";
 import type { SettingTranslation } from "@open-workspace/core/configuration";
 import { interfaceLanguages } from "@open-workspace/core/localization";
 import type { ConfigurationService } from "@open-workspace/server-core/config/service";
@@ -46,8 +44,6 @@ const formats = (tag: string) => {
   try { return Intl.DateTimeFormat.supportedLocalesOf([tag]).length === 1 && Intl.NumberFormat.supportedLocalesOf([tag]).length === 1; } catch { return false; }
 };
 
-const operationsMessages = moduleMessages(english, { "zh-CN": chinese });
-
 export function createOperations(options: {
   repository: RegionRepository;
   configuration: ConfigurationService;
@@ -59,7 +55,7 @@ export function createOperations(options: {
 }) {
   const { repository, configuration, residency, home } = options;
   return async function report(workspace: string, context: ExecutionContext): Promise<OperationsReport> {
-    const t = await operationsMessages(context);
+    const t = await regionMessages(context);
     const checks: OperationsCheck[] = [];
     const versions = process.versions as Record<string, string | undefined>;
     const languages = interfaceLanguages.map(({ tag, name, state }) => ({ tag, name, texts: state, formats: formats(tag) }));
@@ -78,9 +74,9 @@ export function createOperations(options: {
       ? { id: "timeZones", state: "ok", affects: "business", message: t("region.operations.timeZones", { version: timeZones.tzdb, count: timeZones.zones }) }
       : { id: "timeZones", state: "failed", affects: "business", message: timeZones.ok ? t("region.operations.unknownZone") : t("region.operations.zoneFailure", { reason: timeZones.failed.join(", ") }) });
 
-    const fallback = languages.filter((language) => language.texts === "fallback");
-    checks.push(fallback.length
-      ? { id: "languages", state: "degraded", affects: "display", message: t("region.operations.languages", { missing: fallback.length, count: languages.length }) }
+    const incomplete = languages.filter((language) => language.texts !== "complete");
+    checks.push(incomplete.length
+      ? { id: "languages", state: "degraded", affects: "display", message: t("region.operations.languages", { missing: incomplete.length, count: languages.length }) }
       : { id: "languages", state: "ok", affects: "display", message: t("region.operations.complete") });
     checks.push({ id: "fonts", state: "degraded", affects: "display", message: t("region.operations.fonts") });
 

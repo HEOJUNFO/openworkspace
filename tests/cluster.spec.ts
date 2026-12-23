@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { openAdminPage } from "./support/admin";
+import { preferences, resetPreferences } from "./support/localization";
 import type { ClusterView } from "@open-workspace/core/cluster";
 import { SERVER } from "./support/workspace";
 
@@ -62,6 +63,7 @@ test("an administrator sees the cluster, makes a token for a media machine that 
   await dialog.getByRole("textbox", { name: "Note" }).fill("The media machine");
   await dialog.getByRole("button", { name: "Make token" }).click();
   const command = dialog.getByRole("textbox", { name: "Command to join" });
+  await expect(command).toHaveAttribute("dir", "ltr");
   await expect(command).toHaveValue(new RegExp(`^ows join \\S+ --token owj_${cluster.id}\\.[A-Za-z0-9_-]+\\.${cluster.fingerprint} --roles media$`));
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
@@ -86,4 +88,26 @@ test("the cluster page fits a phone", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Make a join token" })).toBeVisible();
   // Wide tables scroll inside their section rather than widening the page.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test("cluster counts follow the chosen digits while identifiers and roles remain copyable", async ({ page, request }) => {
+  const cluster = await call<ClusterView>(request, "workspace.cluster.get");
+  const { preferences: current } = await preferences(request);
+  try {
+    const saved = await request.post(SERVER + "/workspace-api/capabilities/localization.preferences.update", {
+      data: { changes: {
+        uiLocale: { value: "ar-SA", expectedVersion: current.uiLocale.version },
+        formatLocale: { value: "en-US-u-nu-arab", expectedVersion: current.formatLocale.version },
+      } },
+    });
+    expect(saved.ok()).toBeTruthy();
+    await page.goto("/#/admin/p/console.cluster");
+    const about = page.getByRole("table", { name: "هذه المجموعة العنقودية" });
+    await expect(about.locator("summary")).toContainText(cluster.features.length.toLocaleString("en-US-u-nu-arab"));
+    await expect(about.getByText(cluster.id, { exact: true })).toHaveAttribute("dir", "ltr");
+    await page.getByRole("button", { name: "إنشاء رمز انضمام" }).click();
+    await expect(page.getByRole("checkbox", { name: "media", exact: true })).toBeEnabled();
+  } finally {
+    await resetPreferences({ request });
+  }
 });

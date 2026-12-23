@@ -11,36 +11,72 @@
       "description": "每个应用旁边的工作区助手。"
     },
     "zh-TW": {
-      "name": "工作區助理",
+      "name": "Copilot",
       "description": "在各應用程式中使用工作區內建的助理。"
     },
     "ja-JP": {
-      "name": "アシスタント",
+      "name": "Copilot",
       "description": "どのアプリからでもワークスペース内蔵のアシスタントを利用できます。"
     },
     "ko-KR": {
-      "name": "어시스턴트",
+      "name": "Copilot",
       "description": "모든 앱에서 워크스페이스에 내장된 어시스턴트를 이용합니다."
     },
     "de-DE": {
-      "name": "Assistent",
+      "name": "Copilot",
       "description": "Der integrierte Assistent des Arbeitsbereichs steht in jeder App bereit."
     },
     "fr-FR": {
-      "name": "Assistant",
+      "name": "Copilot",
       "description": "Retrouvez l’assistant intégré de l’espace de travail dans chaque application."
     },
     "es-ES": {
-      "name": "Asistente",
+      "name": "Copilot",
       "description": "Usa el asistente integrado del espacio de trabajo en cualquier aplicación."
     },
     "pt-BR": {
-      "name": "Assistente",
+      "name": "Copilot",
       "description": "Use o assistente integrado do espaço de trabalho em qualquer aplicativo."
     },
     "ar-SA": {
-      "name": "المساعد",
+      "name": "Copilot",
       "description": "استخدم مساعد مساحة العمل المدمج في أي تطبيق."
+    },
+    "zh-HK": {
+      "name": "Copilot",
+      "description": "每個應用程式旁邊都有工作區專屬的助理。"
+    },
+    "ca-ES": {
+      "name": "Copilot",
+      "description": "L’assistent de l’espai de treball al costat de cada aplicació."
+    },
+    "it-IT": {
+      "name": "Copilot",
+      "description": "L’assistente dell’area di lavoro accanto a ogni app."
+    },
+    "ru-RU": {
+      "name": "Copilot",
+      "description": "Помощник рабочей области в каждом приложении."
+    },
+    "pl-PL": {
+      "name": "Copilot",
+      "description": "Asystent obszaru roboczego dostępny w każdej aplikacji."
+    },
+    "sk-SK": {
+      "name": "Copilot",
+      "description": "Asistent pracovného priestoru dostupný pri každej aplikácii."
+    },
+    "id-ID": {
+      "name": "Copilot",
+      "description": "Asisten ruang kerja di samping setiap aplikasi."
+    },
+    "vi-VN": {
+      "name": "Copilot",
+      "description": "Trợ lý riêng của không gian làm việc bên cạnh mỗi ứng dụng."
+    },
+    "fa-IR": {
+      "name": "Copilot",
+      "description": "دستیار اختصاصی فضای کاری در کنار هر برنامه."
     }
   }
 }

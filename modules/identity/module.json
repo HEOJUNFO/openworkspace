@@ -9,28 +9,72 @@
       "description": "登录、账号和会话，以及用户授权访问其账号的应用。"
     },
     "zh-TW": {
-      "name": "帳戶"
+      "name": "帳戶",
+      "description": "登入、帳戶、工作階段，以及使用者授權存取其帳戶的應用程式。"
     },
     "ja-JP": {
-      "name": "アカウント"
+      "name": "アカウント",
+      "description": "ログイン、アカウント、セッション、ユーザーがアカウントへのアクセスを許可したアプリを管理します。"
     },
     "ko-KR": {
-      "name": "계정"
+      "name": "계정",
+      "description": "로그인, 계정, 세션 및 사용자가 계정 액세스를 허용한 앱을 관리합니다."
     },
     "de-DE": {
-      "name": "Konten"
+      "name": "Konten",
+      "description": "Anmeldung, Konten, Sitzungen und Apps, denen Nutzer Zugriff auf ihr Konto gewähren."
     },
     "fr-FR": {
-      "name": "Comptes"
+      "name": "Comptes",
+      "description": "Gérez les connexions, les comptes, les sessions et les applications autorisées à accéder aux comptes."
     },
     "es-ES": {
-      "name": "Cuentas"
+      "name": "Cuentas",
+      "description": "Gestiona el inicio de sesión, las cuentas, las sesiones y las aplicaciones con acceso autorizado a las cuentas."
     },
     "pt-BR": {
-      "name": "Contas"
+      "name": "Contas",
+      "description": "Gerencie logins, contas, sessões e apps que os usuários autorizam a acessar suas contas."
     },
     "ar-SA": {
-      "name": "الحسابات"
+      "name": "الحسابات",
+      "description": "إدارة تسجيل الدخول والحسابات والجلسات والتطبيقات التي يسمح لها المستخدمون بالوصول إلى حساباتهم."
+    },
+    "zh-HK": {
+      "name": "帳戶",
+      "description": "登入、帳戶、工作階段，以及用戶授權存取其帳戶的應用程式。"
+    },
+    "ca-ES": {
+      "name": "Comptes",
+      "description": "Gestiona l’inici de sessió, els comptes, les sessions i les aplicacions amb accés autoritzat als comptes."
+    },
+    "it-IT": {
+      "name": "Account",
+      "description": "Gestisci accessi, account, sessioni e app a cui gli utenti consentono di accedere ai propri account."
+    },
+    "ru-RU": {
+      "name": "Аккаунты",
+      "description": "Вход в систему, учётные записи, сеансы и приложения, которым пользователи разрешили доступ к своим аккаунтам."
+    },
+    "pl-PL": {
+      "name": "Konta",
+      "description": "Logowanie, konta, sesje i aplikacje, którym użytkownicy udzielili dostępu do swoich kont."
+    },
+    "sk-SK": {
+      "name": "Účty",
+      "description": "Prihlasovanie, účty, relácie a aplikácie, ktorým používatelia povolili prístup k svojim účtom."
+    },
+    "id-ID": {
+      "name": "Akun",
+      "description": "Kelola proses masuk, akun, sesi, dan aplikasi yang diizinkan pengguna untuk mengakses akun mereka."
+    },
+    "vi-VN": {
+      "name": "Tài khoản",
+      "description": "Quản lý đăng nhập, tài khoản, phiên làm việc và ứng dụng mà người dùng cho phép truy cập tài khoản."
+    },
+    "fa-IR": {
+      "name": "حساب‌ها",
+      "description": "مدیریت ورود، حساب‌ها، نشست‌ها و برنامه‌هایی که کاربران به آن‌ها اجازهٔ دسترسی به حسابشان را داده‌اند."
     }
   }
 }

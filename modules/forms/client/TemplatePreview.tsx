@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef } from "react";
+import { use, useEffect, useMemo, useRef } from "react";
 import type { FormCoverContent } from "@open-workspace/core/api";
 import type { MiniatureProps } from "@open-workspace/client-core/apps";
 import { useLocale } from "@open-workspace/client-core/i18n";
 import { PlainMiniature } from "@open-workspace/client-core/Miniature";
-import { localizeStarter, templateById, type FormTemplateDefinition } from "@open-workspace/forms-contracts";
+import { localizeStarter, starterCatalog, templateById, type FormTemplateDefinition } from "@open-workspace/forms-contracts";
 import { coverHeight, coverOf, coverWidth, headerHeight, paintCover } from "@open-workspace/forms-contracts/cover";
 import { artwork, imagePosition, templateName } from "./artwork";
 
@@ -32,10 +32,10 @@ export function CoverPreview({ cover }: { cover: FormCoverContent }) {
 }
 
 export default function FormMiniature({ kind, templateId }: MiniatureProps) {
-  const locale = useLocale();
+  const catalog = use(starterCatalog(useLocale()));
   const template = useMemo(() => {
     const source = templateId && templateById(templateId);
-    return source && localizeStarter(source, locale);
-  }, [locale, templateId]);
+    return source && localizeStarter(source, catalog);
+  }, [catalog, templateId]);
   return template ? <TemplatePreview template={template} /> : <PlainMiniature kind={kind} />;
 }

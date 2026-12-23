@@ -6,6 +6,7 @@ import type { SetupStepProps } from "@open-workspace/client-core/admin";
 import { loadAndInstallPack, persistOrgPack } from "@open-workspace/client-core/boot";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { translateText, useLocale, useT } from "@open-workspace/client-core/i18n";
+import { useLanguageChange } from "@open-workspace/client-core/localization";
 import { SetupLanguage } from "@open-workspace/client-core/setup";
 import { applyPalette, currentPack, installedPackDescriptors, useAppearance } from "@open-workspace/client-core/interface";
 import { errorText } from "@open-workspace/client-core/shell";
@@ -53,7 +54,8 @@ export default function SetupInterface({ done, later, prepareLayout }: SetupStep
   const [selectedPack, setSelectedPack] = useState(initial?.id ?? "");
   const [selectedPalette, setSelectedPalette] = useState(initial?.defaultPalette ?? "");
   const [busy, setBusy] = useState(false);
-  const [changingLanguage, setChangingLanguage] = useState(false);
+  const change = useLanguageChange();
+  const changingLanguage = change && change.state !== "failed";
   const [error, setError] = useState<string>();
 
   const installed = prepareLayout ? descriptors : view?.installed;
@@ -115,7 +117,7 @@ export default function SetupInterface({ done, later, prepareLayout }: SetupStep
 
   return (
     <div className="setup-step ad-interface-setup">
-      {prepareLayout && <SetupLanguage disabled={busy || changingLanguage} onChanging={setChangingLanguage}/>}
+      {prepareLayout && <SetupLanguage disabled={busy}/>}
 
       <h1>{t("admin.setup.interface.title")}</h1>
       <p className="setup-lead">{t("admin.setup.interface.description")}</p>

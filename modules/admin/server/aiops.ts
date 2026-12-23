@@ -1,5 +1,7 @@
 import { displayCheck, displayPrediction } from "./patrol-text.ts";
-import type { LocalizationService } from "@open-workspace/server-core/localization";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
+import { productLocalization, type LocalizationService } from "@open-workspace/server-core/localization";
 import { texts, type Text } from "./texts.ts";
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
@@ -35,6 +37,8 @@ import {
 } from "@open-workspace/core/aiops";
 import { privilegeCoversSettingKey } from "@open-workspace/core/admin-roles";
 import type { CapabilityDefinition } from "@open-workspace/core/capability";
+import type { ConfigLayer, ConfigValue } from "@open-workspace/core/configuration";
+import { formatters } from "@open-workspace/intl/format";
 import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import type { EventEnvelope } from "@open-workspace/core/event";
@@ -94,45 +98,6 @@ function assertBoundedSignalPayload(signal: IncidentSignalInput): void {
   }
 }
 
-const aiopsNotificationCatalog = {
-  "en-US": {
-    "admin.notify.patrol.queue_backlog": "Operational prediction ({severity}): task queue backlog",
-    "admin.notify.patrol.queue_backlog.body": "Task queue backlog projected for {date}.",
-    "admin.notify.incident.opened": "Operational incident ({severity}): {title}",
-    "admin.notify.incident.openedBody": "Component {component} — routed to holders of {privilege}. Open Admin Alert Center to diagnose.",
-    "admin.notify.patrol.prediction": "Operational prediction ({severity}): {title}",
-    "admin.notify.patrol.predictionBody": "{summary}",
-    "admin.notify.patrol.disk_full": "Operational prediction ({severity}): disk full in about {days} days",
-    "admin.notify.patrol.certificate_expiry": "Operational prediction ({severity}): TLS certificate expiry approaching",
-    "admin.notify.patrol.budget_exhaustion": "Operational prediction ({severity}): model monthly budget nearing exhaustion",
-    "admin.notify.patrol.disk_full.body": "Disk full in about {days} days at this rate (projected {date}).",
-    "admin.notify.patrol.certificate_expiry.body": "TLS certificate expires in about {days} days ({date}).",
-    "admin.notify.patrol.budget_exhaustion.body": "Model spend at {percent}% of budget. Exhaustion projected in about {days} days.",
-    "admin.notify.emergencyStop.activated": "P0: Organization Emergency Stop activated",
-    "admin.notify.emergencyStop.activatedBody": "Activated by {actor}: {reason}. Proactive Workspace Agent wakes and automatic AIOps remediations are paused.",
-    "admin.notify.emergencyStop.lifted": "Organization Emergency Stop lifted",
-    "admin.notify.emergencyStop.liftedBody": "Lifted by {actor}{note}. Proactive Workspace Agent wakes and AIOps patrols may resume.",
-  },
-  "zh-CN": {
-    "admin.notify.patrol.queue_backlog": "运维预测预警（{severity}）：任务队列积压",
-    "admin.notify.patrol.queue_backlog.body": "预计 {date} 将出现任务队列积压。",
-    "admin.notify.incident.opened": "运维事件（{severity}）：{title}",
-    "admin.notify.incident.openedBody": "受影响组件 {component} — 已按权限 {privilege} 定向路由。请在管理控制台警报中心查看诊断。",
-    "admin.notify.patrol.prediction": "运维预测预警（{severity}）：{title}",
-    "admin.notify.patrol.predictionBody": "{summary}",
-    "admin.notify.patrol.disk_full": "运维预测预警（{severity}）：磁盘约 {days} 天后将满",
-    "admin.notify.patrol.certificate_expiry": "运维预测预警（{severity}）：TLS 证书即将到期",
-    "admin.notify.patrol.budget_exhaustion": "运维预测预警（{severity}）：模型月度预算即将用尽",
-    "admin.notify.patrol.disk_full.body": "按当前速度，磁盘约 {days} 天后将满（预计 {date}）。",
-    "admin.notify.patrol.certificate_expiry.body": "TLS 证书预计在 {days} 天后（{date}）到期。",
-    "admin.notify.patrol.budget_exhaustion.body": "模型支出已达预算的 {percent}%，预计约 {days} 天后用尽。",
-    "admin.notify.emergencyStop.activated": "P0：组织级紧急停止已启动",
-    "admin.notify.emergencyStop.activatedBody": "由 {actor} 启动：{reason}。主动工作区助手唤醒与自动运维修复已暂停。",
-    "admin.notify.emergencyStop.lifted": "组织级紧急停止已解除",
-    "admin.notify.emergencyStop.liftedBody": "由 {actor} 解除{note}。主动工作区助手唤醒与每日巡检可恢复运行。",
-  },
-};
-
 function systemContext(workspace: string, correlationId?: string): ExecutionContext {
   return {
     workspace,
@@ -191,8 +156,8 @@ export function aiopsService(options: AiopsServiceOptions): {
   async function readers(context: ExecutionContext, recipients: string[]) {
     const groups = new Map<string, { t: Text; recipients: string[] }>();
     for (const user of recipients) {
-      const localization = await options.localization?.resolve({ workspace: context.workspace, user }).catch(() => undefined) ?? context.localization;
-      const key = localization?.uiLocale ?? "en-US";
+      const localization = await options.localization?.resolve({ workspace: context.workspace, user }).catch(() => undefined) ?? context.localization ?? productLocalization;
+      const key = JSON.stringify(localization);
       let group = groups.get(key);
       if (!group) {
         group = { t: await texts({ localization }), recipients: [] };
@@ -204,7 +169,7 @@ export function aiopsService(options: AiopsServiceOptions): {
   }
 
   // Register localized notification templates for incident & patrol routing (K3 + O.6).
-  notifications?.catalog("admin", aiopsNotificationCatalog);
+  notifications?.catalog("admin", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
 
   function requireRepo(): AiopsRepository {
     if (!repository) {
@@ -662,24 +627,25 @@ export function aiopsService(options: AiopsServiceOptions): {
           // routine medium/low alerts (such as admin data export requests) stay in Security Alert Center.
           if (data.severity !== "critical" && data.severity !== "high") return;
           const severity: IncidentSeverity = data.severity === "critical" ? "p0" : "p1";
+          const securityTitle = (t: Text) => {
+            const count = data.eventCount ?? 1;
+            switch (data.kind) {
+              case "brute_force_signin": return t("admin.alertText.signin", { count });
+              case "saml_sso_failure": return t("admin.alertText.saml");
+              case "untrusted_domain_sharing_refused": return t("admin.alertText.refused");
+              case "mass_download": return t("admin.alertText.downloads", { count });
+              case "data_export_requested": return t("admin.alertText.export");
+              case "admin_privilege_granted": return t("admin.alertText.grant");
+              default: return data.title!;
+            }
+          };
           await ingestGenerated(ctx, t, {
             kind: `security.${data.kind ?? "alert"}`,
             component: "identity.signin",
             // The stored alert can carry details (such as the granted role) missing from the event fields.
             originalTitle: data.title,
-            title: t => {
-              const count = data.eventCount ?? 1;
-              switch (data.kind) {
-                case "brute_force_signin": return t("admin.alertText.signin", { count });
-                case "saml_sso_failure": return t("admin.alertText.saml");
-                case "untrusted_domain_sharing_refused": return t("admin.alertText.refused");
-                case "mass_download": return t("admin.alertText.downloads", { count });
-                case "data_export_requested": return t("admin.alertText.export");
-                case "admin_privilege_granted": return t("admin.alertText.grant");
-                default: return data.title!;
-              }
-            },
-            summary: t("admin.incidentText.security", { kind: data.kind ?? "security", count: data.eventCount ?? 1 }),
+            title: securityTitle,
+            summary: t("admin.incidentText.security", { kind: securityTitle(t), count: data.eventCount ?? 1 }),
             severity,
             alertId: data.id,
             source: "alert_center",
@@ -941,7 +907,7 @@ export function aiopsService(options: AiopsServiceOptions): {
           id: randomUUID(),
           kind: "certificate_expiry",
           title: t("admin.patrol.approaching"),
-          summary: t("admin.patrol.prediction", { days, date: projectedAt.slice(0, 10) }),
+          summary: t("admin.patrol.prediction", { days, date: Date.parse(projectedAt) }),
           daysRemaining: days,
           projectedAt,
           requiredPrivilege: certRoute.privilege,
@@ -955,7 +921,7 @@ export function aiopsService(options: AiopsServiceOptions): {
             kind: "certificate.expiring",
             component: "certificates",
             title: t => t("admin.patrol.expiry", { days }),
-            summary: t("admin.patrol.date", { date: projectedAt.slice(0, 10) }),
+            summary: t("admin.patrol.date", { date: Date.parse(projectedAt) }),
             severity: certStatus === "critical" ? "p0" : "p1",
             source: "patrol",
           },
@@ -1043,7 +1009,7 @@ export function aiopsService(options: AiopsServiceOptions): {
       }));
       if (diskDaysRemaining !== undefined && diskProjectedAt && diskDaysRemaining <= 60) {
         const predSeverity: IncidentSeverity = diskDaysRemaining <= 7 ? "p0" : diskDaysRemaining <= 30 ? "p1" : "p2";
-        const predSummary = t("admin.patrol.full", { days: diskDaysRemaining, date: diskProjectedAt.slice(0, 10) });
+        const predSummary = t("admin.patrol.full", { days: diskDaysRemaining, date: Date.parse(diskProjectedAt) });
         predictions.push({
           id: randomUUID(),
           kind: "disk_full",
@@ -1224,18 +1190,18 @@ export function aiopsService(options: AiopsServiceOptions): {
             },
             body: {
               id: `admin.notify.patrol.${pred.kind}.body`,
-              params: { days: pred.daysRemaining, date: pred.projectedAt.slice(0, 10), percent: Math.round((budgetRatio ?? 0) * 100) },
+              params: { days: pred.daysRemaining, date: { instant: pred.projectedAt, style: "date" }, percent: Math.round((budgetRatio ?? 0) * 100) },
             },
             attention: {
               kind: "admin.patrol.prediction",
               level: pred.severity === "p0" ? "P0" : pred.severity === "p1" ? "P1" : "P2",
-              levelReason: t("admin.incidentText.patrol", { kind: pred.kind, date: pred.projectedAt.slice(0, 10) }),
+              levelReason: t(`admin.incidentText.predicted.${pred.kind}`, { date: Date.parse(pred.projectedAt) }),
               decision: false,
               requiredPrivilege: pred.requiredPrivilege,
               facts: {
                 kind: "request",
                 summaryLines: [
-                  t("admin.incidentText.date", { date: pred.projectedAt.slice(0, 10) }),
+                  t("admin.incidentText.date", { date: Date.parse(pred.projectedAt) }),
                   t("admin.incidentText.days", { days: pred.daysRemaining }),
                   t("admin.incidentText.runbook", { skill: pred.runbookSkill }),
                   t("admin.incidentText.privilege", { privilege: pred.requiredPrivilege }),
@@ -1608,7 +1574,8 @@ export function aiopsService(options: AiopsServiceOptions): {
 
         const descriptor = runbookRegistry[existing.runbookSkill];
         const beforeSnapshot = monitoring ? await monitoring.snapshot().catch(() => undefined) : undefined;
-        const { proposedPlan } = descriptor.diagnose(await texts(context), existing, beforeSnapshot);
+        const t = await texts(context);
+        const { proposedPlan } = descriptor.diagnose(t, existing, beforeSnapshot);
         const stepIndex = proposedPlan.findIndex((p) => p.stepId === input.stepId);
         const step = stepIndex >= 0 ? proposedPlan[stepIndex] : undefined;
         if (!step) {
@@ -1704,7 +1671,7 @@ export function aiopsService(options: AiopsServiceOptions): {
                 break;
               }
               case "datasync.pause-and-retest": {
-                const reason = input.note?.trim() || "Paused by AIOps confirmed remediation";
+                const reason = input.note?.trim() || t("admin.verify.paused");
                 if (typeof stepInput.id === "string" && stepInput.id.trim()) {
                   executionResult = await runInner("automation.admin.flow.pause", { id: stepInput.id.trim(), reason });
                 } else {
@@ -1738,7 +1705,7 @@ export function aiopsService(options: AiopsServiceOptions): {
                 }
                 const targetConnectionId = incidentConnectionId ?? providedConnectionId;
                 if (!targetConnectionId) {
-                  executionError = "Incident evidence does not specify a connectionId to probe.";
+                  executionError = t("admin.verify.noConnection");
                 } else {
                   executionResult = await runInner("automation.health.probe", {
                     connectionId: targetConnectionId,
@@ -1766,7 +1733,7 @@ export function aiopsService(options: AiopsServiceOptions): {
                     const listed = await runInner("models.connection.list", {}) as { id: string; enabled?: boolean }[];
                     const firstEnabled = Array.isArray(listed) ? listed.find((c) => c.enabled !== false) : undefined;
                     if (!firstEnabled) {
-                      executionError = "No enabled AI model connection is configured to test.";
+                      executionError = t("admin.verify.noModel");
                     } else {
                       executionResult = await runInner("models.connection.test", { id: firstEnabled.id });
                     }
@@ -1814,11 +1781,10 @@ export function aiopsService(options: AiopsServiceOptions): {
         // Real live post-verification probe comparing before vs after state (Part O.4).
         let verified: boolean;
         let verificationSummary: string;
+        let probeError: string | undefined;
         if (testOutcomeOverride) {
           verified = testOutcomeOverride === "pass";
-          verificationSummary = verified
-            ? `Post-action verification passed (test probe): ${step.verifyCheck}`
-            : `Post-action verification failed (test probe): ${step.verifyCheck}`;
+          verificationSummary = t(verified ? "admin.verify.testPass" : "admin.verify.testFail", { check: step.verifyCheck });
         } else if (postVerifyProbe) {
           const probe = await postVerifyProbe({
             incident: existing,
@@ -1831,9 +1797,13 @@ export function aiopsService(options: AiopsServiceOptions): {
           verificationSummary = probe.summary;
         } else if (executionError) {
           verified = false;
-          verificationSummary = `Remediation capability ${dispatchedCapability ?? step.capability ?? step.stepId} failed: ${executionError}`;
+          verificationSummary = t("admin.verify.failed", { capability: dispatchedCapability ?? step.capability ?? step.stepId });
         } else {
           const afterSnapshot = monitoring ? await monitoring.snapshot().catch(() => undefined) : undefined;
+          const result = (success: boolean, detail: string) =>
+            t(success ? "admin.verify.confirmed" : "admin.verify.unconfirmed", { detail });
+          const ready = () => afterSnapshot ? t(afterSnapshot.ready ? "admin.verify.yes" : "admin.verify.no") : t("admin.verify.unknown");
+          const worker = () => afterSnapshot ? t(`admin.runbook.state.${afterSnapshot.worker.state}`) : t("admin.verify.unknown");
           switch (existing.runbookSkill) {
             case "ops-queues-and-workers": {
               const beforeFailed = beforeSnapshot?.queues.totalFailed ?? 0;
@@ -1845,35 +1815,34 @@ export function aiopsService(options: AiopsServiceOptions): {
                 (afterFailed === 0 && afterQueued < 100 && afterLag <= 60)
                 || (beforeFailed > 0 && afterFailed < beforeFailed)
               );
-              verificationSummary = verified
-                ? `Live queue probe verified recovery: ${afterFailed} failed (was ${beforeFailed}), ${afterQueued} queued, outbox lag ${Math.round(afterLag)}s.`
-                : `Live queue probe did not confirm recovery: ${afterFailed} failed (was ${beforeFailed}), ${afterQueued} queued, outbox lag ${Math.round(afterLag)}s${workerHeld ? ", worker held" : ""}.`;
+              verificationSummary = result(verified, t("admin.verify.queues", {
+                failed: afterFailed, before: beforeFailed, queued: afterQueued, lag: Math.round(afterLag), worker: worker(),
+              }));
               break;
             }
             case "ops-mail-delivery": {
               const certs = afterSnapshot?.tls.certificates ?? [];
               const expiring = certs.filter((c) => c.expiresInSeconds <= 14 * 86_400);
               let senderReady = false;
-              let senderReason: string | undefined;
               if (registry) {
                 try {
                   const sender = await runProbeInner("outbound.sender.get", {}) as { state?: string; reason?: string };
                   senderReady = sender?.state === "ready";
-                  senderReason = sender?.reason ?? (sender?.state && sender.state !== "ready" ? sender.state : undefined);
-                } catch (err) {
-                  senderReason = err instanceof Error ? err.message : String(err);
+                  if (!senderReady) probeError = sender?.reason ?? sender?.state;
+                } catch (error) {
+                  probeError = error instanceof Error ? error.message : String(error);
                 }
               }
               if (step.stepId === "mail.restore-dns-dkim") {
                 verified = senderReady && expiring.length === 0;
-                verificationSummary = verified
-                  ? "Live mail probe verified outbound sender is ready, test delivery queued cleanly, and no TLS certificate expires within 14 days."
-                  : `Live mail probe did not confirm recovery (${!senderReady ? `outbound sender not ready${senderReason ? `: ${senderReason}` : ""}` : `${expiring.length} TLS cert(s) expiring within 14 days`}).`;
+                verificationSummary = result(verified, !senderReady
+                  ? t("admin.verify.senderUnavailable")
+                  : expiring.length ? t("admin.verify.expiring", { count: expiring.length }) : t("admin.verify.sender"));
               } else {
                 verified = certs.length > 0 ? expiring.length === 0 : senderReady;
-                verificationSummary = verified
-                  ? "Live TLS probe verified active transport certificates exceed the 14-day threshold."
-                  : `Live TLS probe did not confirm certificate renewal (${expiring.length > 0 ? `${expiring.length} certificate(s) still expire within 14 days` : "no active TLS certificate or ready mail transport found"}).`;
+                verificationSummary = result(verified, expiring.length
+                  ? t("admin.verify.expiring", { count: expiring.length })
+                  : certs.length ? t("admin.verify.tls") : t(verified ? "admin.verify.senderReady" : "admin.verify.noTls"));
               }
               break;
             }
@@ -1882,13 +1851,11 @@ export function aiopsService(options: AiopsServiceOptions): {
               const afterDisk = afterSnapshot?.storage.disk;
               if (!afterDisk) {
                 verified = false;
-                verificationSummary = "Live disk probe could not read host storage usage.";
+                verificationSummary = t("admin.verify.disk");
               } else {
                 const freed = beforeDisk ? afterDisk.availableBytes > beforeDisk.availableBytes : false;
                 verified = afterDisk.usageRatio < 0.85 || (freed && afterDisk.usageRatio < 0.95);
-                verificationSummary = verified
-                  ? `Live disk probe confirmed safe storage capacity (${Math.round(afterDisk.usageRatio * 100)}% used).`
-                  : `Live disk probe shows disk usage remains high at ${Math.round(afterDisk.usageRatio * 100)}% with no reclaimed space.`;
+                verificationSummary = result(verified, t("admin.patrol.usage", { percent: Math.round(afterDisk.usageRatio * 100) }));
               }
               break;
             }
@@ -1896,17 +1863,17 @@ export function aiopsService(options: AiopsServiceOptions): {
               const certs = afterSnapshot?.tls.certificates ?? [];
               const expiring = certs.filter((c) => c.expiresInSeconds <= 14 * 86_400);
               verified = expiring.length === 0 && (certs.length > 0 || afterSnapshot?.ready === true);
-              verificationSummary = verified
-                ? "Live TLS certificate probe confirmed all monitored certificates expire in more than 14 days."
-                : `Live TLS certificate probe found ${expiring.length} certificate(s) still expiring within 14 days.`;
+              verificationSummary = result(verified, expiring.length
+                ? t("admin.verify.expiring", { count: expiring.length })
+                : t(verified ? "admin.verify.tls" : "admin.verify.noTls"));
               break;
             }
             case "ops-backups": {
               const bStatus = await backupStatus?.latestBackup().catch(() => undefined);
               verified = Boolean(bStatus && !bStatus.held && bStatus.ageHours !== undefined && bStatus.ageHours <= 24);
-              verificationSummary = verified
-                ? `Live backup probe verified fresh backup artifact (${bStatus!.ageHours}h old).`
-                : `Live backup probe did not confirm a recent verified backup (${bStatus?.ageHours !== undefined ? `last backup ${bStatus.ageHours}h old` : "no verified backup artifact found"}${bStatus?.held ? ", server held" : ""}).`;
+              verificationSummary = result(verified, bStatus?.held ? t("admin.patrol.backupHeld")
+                : bStatus?.ageHours === undefined ? t("admin.patrol.backupMissing")
+                : t(verified ? "admin.patrol.backupRecent" : "admin.patrol.backupStale", { hours: bStatus.ageHours }));
               break;
             }
             case "ops-data-sync": {
@@ -1915,17 +1882,17 @@ export function aiopsService(options: AiopsServiceOptions): {
                 beforeAutomation && afterAuto && afterAuto.failingFlowIds.length < beforeAutomation.failingFlowIds.length,
               );
               verified = afterAuto !== undefined && ((afterAuto.failedFlows === 0 && afterAuto.syncErrors === 0) || improved);
-              verificationSummary = verified
-                ? `Live data-sync probe verified recovery (${afterAuto!.failedFlows} failed flows, ${afterAuto!.syncErrors} sync errors).`
-                : `Live data-sync probe did not confirm recovery (${afterAuto ? `${afterAuto.failedFlows} failed flows, ${afterAuto.syncErrors} sync errors` : "automation health port unavailable"}).`;
+              verificationSummary = result(verified, afterAuto
+                ? t("admin.verify.sync", { failed: afterAuto.failedFlows, errors: afterAuto.syncErrors })
+                : t("admin.verify.noSync"));
               break;
             }
             case "ops-outside-connections": {
               const probeRes = executionResult as { ok?: boolean; health?: { breakerState?: string }; resumedRunsCount?: number } | undefined;
               verified = Boolean(probeRes && probeRes.ok === true && probeRes.health?.breakerState === "closed");
-              verificationSummary = verified
-                ? `Live outside-connection probe verified recovery (breaker closed, ${probeRes?.resumedRunsCount ?? 0} held run(s) resumed).`
-                : "Live outside-connection probe did not confirm recovery; circuit breaker remains open to protect flows.";
+              verificationSummary = result(verified, verified
+                ? t("admin.verify.breaker", { count: probeRes?.resumedRunsCount ?? 0 })
+                : t("admin.verify.breakerOpen"));
               break;
             }
             case "ops-model-providers": {
@@ -1934,9 +1901,9 @@ export function aiopsService(options: AiopsServiceOptions): {
                 ? executionResult.every((r) => (r as { ok?: boolean })?.ok === true)
                 : (executionResult as { ok?: boolean } | undefined)?.ok !== false;
               verified = Boolean(afterModels && afterModels.totalConnections > 0 && afterModels.degradedProviders === 0 && testOk);
-              verificationSummary = verified
-                ? `Live model provider probe verified ${afterModels!.totalConnections} enabled connection(s) healthy and 0 degraded providers.`
-                : `Live model provider probe did not confirm recovery (${afterModels ? `${afterModels.degradedProviders} degraded provider(s), ${afterModels.totalConnections} connection(s)` : "models health port unavailable"}).`;
+              verificationSummary = result(verified, afterModels
+                ? t("admin.verify.providers", { count: afterModels.totalConnections, degraded: afterModels.degradedProviders })
+                : t("admin.verify.noProviders"));
               break;
             }
             case "ops-sign-in-anomalies": {
@@ -1945,19 +1912,18 @@ export function aiopsService(options: AiopsServiceOptions): {
                 checks?: { status?: string; severity?: string }[];
               };
               let posture: PostureProbe | undefined;
-              let postureError: string | undefined;
               if (dispatchedCapability === "admin.security.posture.get") {
                 posture = executionResult as PostureProbe | undefined;
               } else if (registry) {
                 try {
                   posture = await runProbeInner("admin.security.posture.get", {}) as PostureProbe | undefined;
-                } catch (err) {
-                  postureError = err instanceof Error ? err.message : String(err);
+                } catch (error) {
+                  probeError = error instanceof Error ? error.message : String(error);
                 }
               }
               if (!posture || !Array.isArray(posture.checks)) {
                 verified = false;
-                verificationSummary = `Live security posture probe could not verify sign-in posture${postureError ? ` (${postureError})` : " (security posture checks unavailable)"}.`;
+                verificationSummary = t("admin.verify.noSecurity");
               } else {
                 const failingHighChecks = posture.checks.filter((c) => c.status === "action_needed" && c.severity === "high").length;
                 const highRiskOpen = Math.max(
@@ -1965,24 +1931,25 @@ export function aiopsService(options: AiopsServiceOptions): {
                   typeof posture.summary?.highRiskOpen === "number" ? posture.summary.highRiskOpen : 0,
                 );
                 verified = highRiskOpen === 0;
-                verificationSummary = verified
-                  ? "Live security posture probe verified sign-in hardening with 0 open high-severity posture checks."
-                  : `Live security posture probe found ${highRiskOpen} high-severity security check(s) still needing action; apply targeted sign-in policy or activate Emergency Stop.`;
+                verificationSummary = result(verified, verified
+                  ? t("admin.verify.secure")
+                  : t("admin.verify.risk", { count: highRiskOpen }));
               }
               break;
             }
             case "ops-collaboration": {
               verified = Boolean(afterSnapshot?.ready === true && afterSnapshot.database.state === "up");
-              verificationSummary = verified
-                ? "Live collaboration probe confirmed readiness and healthy database connectivity."
-                : `Live collaboration probe did not confirm recovery (ready=${String(afterSnapshot?.ready)}, db=${afterSnapshot?.database.state ?? "unknown"}).`;
+              verificationSummary = result(verified, verified ? t("admin.verify.collaboration") : t("admin.verify.notReady", {
+                ready: ready(),
+                database: afterSnapshot ? t(afterSnapshot.database.state === "up" ? "admin.verify.yes" : "admin.verify.no") : t("admin.verify.unknown"),
+              }));
               break;
             }
             case "ops-upgrades": {
               verified = Boolean(afterSnapshot?.ready === true && afterSnapshot.worker.state !== "held");
-              verificationSummary = verified
-                ? `Live upgrade probe confirmed server readiness (version ${afterSnapshot!.version}, worker ${afterSnapshot!.worker.state}).`
-                : `Live upgrade probe did not confirm recovery (ready=${String(afterSnapshot?.ready)}, worker=${afterSnapshot?.worker.state ?? "unknown"}).`;
+              verificationSummary = result(verified, t("admin.verify.upgrade", {
+                version: afterSnapshot?.version ?? t("admin.verify.unknown"), ready: ready(), worker: worker(),
+              }));
               break;
             }
           }
@@ -1990,11 +1957,11 @@ export function aiopsService(options: AiopsServiceOptions): {
 
         const nextPlanStep = proposedPlan[stepIndex + 1];
         const fallbackNextStep = nextPlanStep
-          ? `Next runbook step (${nextPlanStep.stepId}): ${nextPlanStep.title}. Fallback: ${step.fallbackNextStep}`
+          ? t("admin.verify.next", { id: nextPlanStep.stepId, title: nextPlanStep.title, fallback: step.fallbackNextStep })
           : step.fallbackNextStep;
 
-        if (!verified && !verificationSummary.includes("Recommended next step")) {
-          verificationSummary = `${verificationSummary} Recommended next step: ${fallbackNextStep}`;
+        if (!verified) {
+          verificationSummary = t("admin.verify.recommend", { summary: verificationSummary, next: fallbackNextStep });
         }
 
         const action: IncidentActionRecord = {
@@ -2011,7 +1978,7 @@ export function aiopsService(options: AiopsServiceOptions): {
           verificationSummary,
           ...(!verified ? {
             fallbackNextStep,
-            error: executionError ?? "Live post-action recovery probe did not confirm recovery.",
+            error: executionError ?? probeError ?? t("admin.verify.notVerified"),
           } : {}),
         };
 
@@ -2046,13 +2013,16 @@ export function aiopsService(options: AiopsServiceOptions): {
               ? "mitigated"
               : "investigating";
 
+          const execution = { title: step.title, note: input.note?.trim() ? ` (${input.note.trim()})` : "" };
           const timelineEntries: IncidentTimelineEntry[] = [
             {
               id: randomUUID(),
               at,
               kind: "remediation_executed",
               actorId: context.actor.id,
-              summary: `Executed confirmed remediation step "${step.title}"${dispatchedCapability ? ` via ${dispatchedCapability}` : ""}${input.note?.trim() ? ` (${input.note.trim()})` : ""}.`,
+              summary: dispatchedCapability
+                ? t("admin.verify.via", { ...execution, capability: dispatchedCapability })
+                : t("admin.verify.executed", execution),
               detail: {
                 stepId: step.stepId,
                 runbookSkill: current.runbookSkill,
@@ -2192,8 +2162,8 @@ export function aiopsService(options: AiopsServiceOptions): {
         }, { subject: context.workspace }).catch(() => undefined);
         if (notifications) {
           const routing = await resolvePrivilegeRouting(context.workspace, "admin.emergencystop.manage", ["admin.security.manage"]);
-          const recipients = [...new Set([...routing.holderIds, ...(context.actor.kind === "person" ? [context.actor.id] : [])])];
-          if (recipients.length > 0) {
+          const users = [...new Set([...routing.holderIds, ...(context.actor.kind === "person" ? [context.actor.id] : [])])];
+          for (const { t, recipients } of await readers(context, users)) {
             await notifications.notify(context, {
               recipients,
               includeActor: true,
@@ -2211,20 +2181,20 @@ export function aiopsService(options: AiopsServiceOptions): {
               attention: {
                 kind: "admin.emergencystop",
                 level: "P0",
-                levelReason: "Organization-wide emergency stop activated",
+                levelReason: t("admin.notify.emergencyStop.activated"),
                 decision: false,
                 requiredPrivilege: "admin.emergencystop.manage",
                 facts: {
                   kind: "request",
                   summaryLines: [
-                    "Status: Active",
-                    `Activated by: ${context.actor.name || context.actor.id}`,
-                    `Reason: ${trimmed}`,
+                    t("admin.stop.activated"),
+                    t("admin.stop.by", { actor: context.actor.name || context.actor.id }),
+                    t("admin.stop.reason", { reason: trimmed }),
                   ],
                 },
                 secondLevelLinks: [{
                   kind: "other",
-                  label: "Manage Emergency Stop in Admin Alert Center",
+                  label: t("admin.stop.manage"),
                   href: "/#/admin/p/console.alerts",
                 }],
               },
@@ -2275,8 +2245,8 @@ export function aiopsService(options: AiopsServiceOptions): {
         }, { subject: context.workspace }).catch(() => undefined);
         if (notifications) {
           const routing = await resolvePrivilegeRouting(context.workspace, "admin.emergencystop.manage", ["admin.security.manage"]);
-          const recipients = [...new Set([...routing.holderIds, ...(context.actor.kind === "person" ? [context.actor.id] : [])])];
-          if (recipients.length > 0) {
+          const users = [...new Set([...routing.holderIds, ...(context.actor.kind === "person" ? [context.actor.id] : [])])];
+          for (const { t, recipients } of await readers(context, users)) {
             await notifications.notify(context, {
               recipients,
               includeActor: true,
@@ -2297,20 +2267,20 @@ export function aiopsService(options: AiopsServiceOptions): {
               attention: {
                 kind: "admin.emergencystop",
                 level: "P0",
-                levelReason: "Organization-wide emergency stop lifted",
+                levelReason: t("admin.notify.emergencyStop.lifted"),
                 decision: false,
                 requiredPrivilege: "admin.emergencystop.manage",
                 facts: {
                   kind: "request",
                   summaryLines: [
-                    "Status: Lifted",
-                    `Lifted by: ${context.actor.name || context.actor.id}`,
-                    ...(note?.trim() ? [`Note: ${note.trim()}`] : []),
+                    t("admin.stop.lifted"),
+                    t("admin.stop.liftedBy", { actor: context.actor.name || context.actor.id }),
+                    ...(note?.trim() ? [t("admin.stop.note", { note: note.trim() })] : []),
                   ],
                 },
                 secondLevelLinks: [{
                   kind: "other",
-                  label: "Open Admin Alert Center",
+                  label: t("admin.stop.open"),
                   href: "/#/admin/p/console.alerts",
                 }],
               },
@@ -2407,19 +2377,40 @@ export function aiopsService(options: AiopsServiceOptions): {
         const effective = await configuration.resolve(key, at);
         const isSecret = definition.type === "secret";
 
+        const t = await texts(context);
+        const reader = context.localization ?? productLocalization;
+        const display = formatters(reader);
+        const translation = definition.translations?.[reader.uiLocale];
+        const layerName = (layer: ConfigLayer) => t(`admin.explain.layer.${layer}`);
+        const layerNote = (layer: ConfigLayer, active: boolean, reason?: string) => {
+          if (reason) return t("admin.explain.lock", { layer: layerName(layer), reason });
+          return t(active ? "admin.explain.active" : "admin.explain.stored", { layer: layerName(layer) });
+        };
+        function show(value: ConfigValue | undefined): string {
+          if (isSecret) return t(effective.set ? "admin.explain.secretSet" : "admin.explain.notSet");
+          if (value === undefined) return t("admin.explain.notSet");
+          if (typeof value === "number") return display.number(value, { maximumSignificantDigits: 21 });
+          if (typeof value === "boolean") return t(value ? "admin.posture.value.on" : "admin.posture.value.off");
+          if (Array.isArray(value)) return display.list(value);
+          if (definition?.type === "enum" && definition.options?.includes(value)) {
+            return translation?.options?.[value] ?? definition.optionLabels?.[value] ?? value;
+          }
+          return value;
+        }
+
         const layers: SettingExplanationLayer[] = [];
         layers.push({
           layer: "default",
           ...(isSecret ? { set: definition.default !== undefined } : definition.default !== undefined ? { value: definition.default } : {}),
           active: effective.source === "default",
-          note: effective.source === "default" ? "Active default value." : "Built-in default.",
+          note: layerNote("default", effective.source === "default"),
         });
         if (effective.source === "file" || effective.source === "environment") {
           layers.push({
             layer: effective.source,
             ...(isSecret ? { set: effective.set } : { value: effective.value }),
             active: true,
-            note: `Deployment ${effective.source} layer sets the effective value.`,
+            note: layerNote(effective.source, true),
           });
         }
         const orgStored = definition.scopes.includes("organization")
@@ -2432,11 +2423,7 @@ export function aiopsService(options: AiopsServiceOptions): {
             ...(isSecret ? { set: orgStored.set } : orgStored.value !== undefined ? { value: orgStored.value } : {}),
             ...(orgStored.lock ? { lock: orgStored.lock } : {}),
             active: effective.source === "organization",
-            note: orgStored.lock
-              ? `Locked at organization layer: ${orgStored.lock}`
-              : effective.source === "organization"
-                ? "Active organization value."
-                : "Configured at organization layer.",
+            note: layerNote("organization", effective.source === "organization", orgStored.lock),
           });
         }
         let own = orgStored;
@@ -2450,11 +2437,7 @@ export function aiopsService(options: AiopsServiceOptions): {
               ...(isSecret ? { set: deptStored.set } : deptStored.value !== undefined ? { value: deptStored.value } : {}),
               ...(deptStored.lock ? { lock: deptStored.lock } : {}),
               active: effective.source === "department" && effective.sourceDepartment === deptId,
-              note: deptStored.lock
-                ? `Locked at department ${deptId}: ${deptStored.lock}`
-                : effective.source === "department" && effective.sourceDepartment === deptId
-                  ? "Active department policy value."
-                  : "Configured at department layer.",
+              note: layerNote("department", effective.source === "department" && effective.sourceDepartment === deptId, deptStored.lock),
             });
           }
         }
@@ -2468,11 +2451,7 @@ export function aiopsService(options: AiopsServiceOptions): {
               ...(isSecret ? { set: groupStored.set } : groupStored.value !== undefined ? { value: groupStored.value } : {}),
               ...(groupStored.lock ? { lock: groupStored.lock } : {}),
               active: effective.source === "group" && Boolean(effective.sourceGroups?.includes(groupId)),
-              note: groupStored.lock
-                ? `Locked at group ${groupId}: ${groupStored.lock}`
-                : effective.source === "group" && effective.sourceGroups?.includes(groupId)
-                  ? "Active group exception value."
-                  : "Configured at group layer.",
+              note: layerNote("group", effective.source === "group" && Boolean(effective.sourceGroups?.includes(groupId)), groupStored.lock),
             });
           }
         }
@@ -2486,7 +2465,7 @@ export function aiopsService(options: AiopsServiceOptions): {
               scopeId: targetUserId,
               ...(isSecret ? { set: userStored.set } : userStored.value !== undefined ? { value: userStored.value } : {}),
               active: effective.source === "user",
-              note: effective.source === "user" ? "Active personal preference." : "Stored personal preference (overridden by higher layer or lock).",
+              note: layerNote("user", effective.source === "user"),
             });
           }
         }
@@ -2496,7 +2475,9 @@ export function aiopsService(options: AiopsServiceOptions): {
         const lockReason = effective.locked?.reason;
         const ownValue = isSecret ? undefined : own?.value;
         const effectiveValue = isSecret ? undefined : effective.value;
-        const shownEffective = isSecret ? (effective.set ? "[secret set]" : "[not set]") : JSON.stringify(effectiveValue);
+        const sourceId = effective.sourceDepartment ?? (effective.sourceGroups?.length ? display.list(effective.sourceGroups) : undefined);
+        const source = layerName(effective.source);
+        const setting = { key, value: show(effectiveValue), source: sourceId ? `${source} (${sourceId})` : source };
         const overridden = Boolean(
           (locked && lockLayer !== targetScope)
           || (ownValue !== undefined && JSON.stringify(ownValue) !== JSON.stringify(effectiveValue))
@@ -2504,22 +2485,24 @@ export function aiopsService(options: AiopsServiceOptions): {
         );
 
         let reason: string;
-        if (locked && lockLayer && lockLayer !== targetScope) {
-          reason = `Setting "${key}" does not apply at the ${targetScope} layer because it is locked by the ${lockLayer} layer${lockReason ? ` ("${lockReason}")` : ""}. Effective value is ${shownEffective} from ${effective.source}.`;
-        } else if (locked && lockLayer) {
-          reason = `Setting "${key}" is set to ${shownEffective} from the ${effective.source} layer and locked at the ${lockLayer} layer${lockReason ? ` ("${lockReason}")` : ""}, preventing lower layers from overriding it.`;
+        if (locked && lockLayer) {
+          const lock = lockReason ? `${layerName(lockLayer)} (${lockReason})` : layerName(lockLayer);
+          reason = lockLayer === targetScope
+            ? t("admin.explain.locked", { ...setting, lock })
+            : t("admin.explain.blocked", { ...setting, lock, scope: layerName(targetScope) });
         } else if ((definition.floor || definition.narrows) && ownValue !== undefined && JSON.stringify(ownValue) !== JSON.stringify(effectiveValue)) {
-          reason = `Setting "${key}" is a ${definition.floor ? "safety floor" : "narrowing limit"}: the ${targetScope} value (${JSON.stringify(ownValue)}) cannot loosen the stricter effective value ${shownEffective} from the ${effective.source} layer.`;
-        } else if (effective.source !== targetScope) {
-          reason = `Setting "${key}" currently inherits its effective value ${shownEffective} from the ${effective.source} layer${effective.sourceDepartment ? ` (department ${effective.sourceDepartment})` : ""}${effective.sourceGroups?.length ? ` (group ${effective.sourceGroups.join(", ")})` : ""}.`;
+          reason = t("admin.explain.narrowed", {
+            ...setting, own: show(ownValue), scope: layerName(targetScope),
+            rule: t(definition.floor ? "admin.explain.floor" : "admin.explain.limit"),
+          });
         } else {
-          reason = `Setting "${key}" applies directly from the ${effective.source} layer with effective value ${shownEffective}.`;
+          reason = t(effective.source === targetScope ? "admin.explain.direct" : "admin.explain.inherited", setting);
         }
 
         return {
           key: definition.key,
-          label: definition.label,
-          description: definition.description,
+          label: translation?.label ?? definition.label,
+          description: translation?.description ?? definition.description,
           module: definition.key.split(".")[0],
           scope: targetScope,
           ...(isSecret ? { effectiveSet: Boolean(effective.set) } : effectiveValue !== undefined ? { effectiveValue } : {}),

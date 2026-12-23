@@ -19,7 +19,29 @@
       {
         "export": "a2a",
         "feature": "automation",
-        "display": { "name": "A2A adapter", "translations": { "zh-CN": "A2A 适配器" } },
+        "display": {
+          "name": "A2A adapter",
+          "translations": {
+            "zh-CN": { "name": "A2A 适配器" },
+            "zh-TW": { "name": "A2A 介接器" },
+            "zh-HK": { "name": "A2A 配接器" },
+            "ja-JP": { "name": "A2A アダプター" },
+            "ko-KR": { "name": "A2A 어댑터" },
+            "fr-FR": { "name": "Adaptateur A2A" },
+            "de-DE": { "name": "A2A-Adapter" },
+            "es-ES": { "name": "Adaptador de A2A" },
+            "ca-ES": { "name": "Adaptador d’A2A" },
+            "it-IT": { "name": "Adattatore A2A" },
+            "pt-BR": { "name": "Adaptador de A2A" },
+            "ru-RU": { "name": "Адаптер A2A" },
+            "pl-PL": { "name": "Adapter A2A" },
+            "sk-SK": { "name": "Adaptér A2A" },
+            "id-ID": { "name": "Adaptor A2A" },
+            "vi-VN": { "name": "Bộ điều hợp A2A" },
+            "ar-SA": { "name": "محوّل A2A" },
+            "fa-IR": { "name": "رابط A2A" }
+          }
+        },
         "order": 162
       }
     ]

@@ -4,6 +4,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { interfaceLanguages } from "../localization.ts";
 import { fileURLToPath } from "node:url";
 import { defineExtension, extensionText, parseExtension } from "../extensions.ts";
 
@@ -18,6 +19,21 @@ test("an independent extension declares a namespaced action, navigation and a co
   assert.equal(extensionText(label, ["zh-CN", "en-US"]), "审阅副本");
   for (const chain of [["fr-FR", "en-US"], ["zh-TW", "en-US"], ["zh-HK", "zh-TW", "en-US"], ["zh-Hant", "zh-TW", "en-US"]]) {
     assert.equal(extensionText(label, chain), "Review copy");
+  }
+});
+
+test("extensions accept all workspace languages and follow the caller’s ordered fallback chain", () => {
+  const all = Object.fromEntries(interfaceLanguages.map(({ tag }) => [tag, "OpenAI " + tag]));
+  const parsed = parseExtension({ ...extension, name: all, brand: all, fileActions: [{ ...action, label: all, copyNamePrefix: all }] });
+  for (const { tag } of interfaceLanguages) {
+    for (const text of [parsed.name, parsed.brand!, parsed.fileActions![0].label, parsed.fileActions![0].copyNamePrefix]) {
+      assert.equal(extensionText(text, [tag, "en-US"]), "OpenAI " + tag);
+    }
+  }
+  assert.equal(extensionText({ ...label, "zh-TW": "審閱副本" }, ["zh-HK", "zh-TW", "en-US"]), "審閱副本");
+  assert.equal(extensionText(parsed.name, ["en-US", "ja-JP"]), "OpenAI en-US");
+  for (const name of [{ "de-DE": "Kopie" }, { ...label, "de-DE": " " }, { ...label, script: "bad" }]) {
+    assert.throws(() => parseExtension({ ...extension, name }));
   }
 });
 

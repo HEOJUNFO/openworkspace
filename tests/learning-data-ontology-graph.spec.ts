@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
+import { resetPreferences, setLanguage } from "./support/localization";
 import { SERVER, startEmpty } from "./support/workspace";
 
 test.beforeEach(startEmpty);
@@ -220,7 +221,7 @@ test("Admin manages learning capture policy, de-identified release review, TRL e
   }
 });
 
-test("Admin uses Ontology Graph View to inspect Core, Module and org. types, filter, and edit an org. type through draft, preview and publish", async ({ page }) => {
+test("Admin uses Ontology Graph View to inspect Core, Module and org. types, filter, and edit an org. type through draft, preview and publish", async ({ page, request }) => {
   // Resetting Drive leaves published ontology revisions in place across test retries.
   const suffix = Date.now();
   const contract = `org.Contract${suffix}`;
@@ -303,4 +304,21 @@ test("Admin uses Ontology Graph View to inspect Core, Module and org. types, fil
   await editor.getByRole("button").filter({ hasText: contract }).click();
   await expect(page.getByRole("region", { name: "Organization ontology mappings" }).locator(`[data-mapping-id="${contract}"]`).getByLabel("Meaning"))
     .toHaveValue("Contract updated from ontology graph view.");
+
+  try {
+    for (const [language, meaning] of [
+      ["ja-JP", "組織のメンバー、ゲスト、または組織が連絡を取る相手。"],
+      ["zh-CN", "组织成员、访客或组织的通信对象。"],
+    ]) {
+      await setLanguage(request, language);
+      await page.reload();
+      const localized = page.locator(".ad-onto-graph");
+      await localized.locator('[data-node-id="Person"]').click();
+      await expect(localized.getByRole("status")).toContainText(meaning);
+      await localized.locator(`[data-node-id="${contract}"]`).click();
+      await expect(localized.getByRole("status")).toContainText("Contract updated from ontology graph view.");
+    }
+  } finally {
+    await resetPreferences({ request });
+  }
 });

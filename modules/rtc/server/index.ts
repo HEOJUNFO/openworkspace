@@ -44,7 +44,7 @@ import { phoneCapabilities } from "./phone-capabilities.ts";
 import { iceServersFor } from "./turn.ts";
 import { currentRelays, relayCapabilities } from "./relay-settings.ts";
 import { rtcSettings } from "./settings.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 import { serveSignaling } from "./signaling.ts";
 import { rtcStatus, statusCapabilities } from "./status.ts";
 
@@ -55,7 +55,7 @@ export const callsTurnedOff = "Your organization has turned calls off: nobody ca
 
 export function rtcModule(authority?: CallAuthority): ServerModule {
   return {
-    manifest: { id: "rtc", version: "0.1.0", platform: PLATFORM_API, configuration: translateSettings(rtcSettings, { "zh-CN": settingsZhCN }), events: rtcEvents,
+    manifest: { id: "rtc", version: "0.1.0", platform: PLATFORM_API, configuration: translateSettings(rtcSettings, settingsTranslations), events: rtcEvents,
       requires: [CONFIGURATION, JOIN_GRANT_USES, RTC_REPOSITORY, EVENTS], optional: [{ ...MEETING_CAPTURE, lookup: "on-use" }, { ...AGENT_DELEGATIONS, lookup: "on-use" }, { ...CALL_PRESENTATIONS, lookup: "on-use" }, RTC_MEDIA_NODES, KEPT_CONNECTIONS, BUS, MEMBERSHIPS, AUTHORIZATION, AUDIENCES, AGENT_ACCOUNTS, REGION_POLICY, SERVER_SKILLS, SECRETS, TIME],
       provides: [RTC_PERMISSIONS, CALLS, CALL_EXITS, CALL_ATTENDANCE, CALL_AGENTS, CALL_VOICE_SESSIONS],
       privileges: [

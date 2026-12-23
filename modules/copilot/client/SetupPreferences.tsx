@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useModelsConfigured, useSession } from "@open-workspace/client-core/account";
 import { callCapability } from "@open-workspace/client-core/capabilities";
-import { useT } from "@open-workspace/client-core/i18n";
+import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { Lock, SlidersHorizontal, X } from "@open-workspace/client-core/ui/icons";
@@ -25,6 +25,7 @@ interface OrgSettingRow { key: string; effective: EffectiveSetting }
  */
 export function SetupPreferences({ agentId }: { agentId: string }) {
   const t = useT();
+  const locale = useLocale();
   const modelsConfigured = useModelsConfigured();
   const workspace = useSession()?.principal?.workspace;
   const admin = administers(workspace?.role);
@@ -55,7 +56,7 @@ export function SetupPreferences({ agentId }: { agentId: string }) {
 
   useEffect(() => {
     if (workspace) void read().catch((failure) => setError(errorText(failure)));
-  }, [read, workspace?.id]);
+  }, [read, workspace?.id, locale]);
 
   async function runAction(action: () => Promise<void>) {
     setError("");

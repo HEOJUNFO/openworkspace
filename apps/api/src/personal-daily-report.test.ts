@@ -50,11 +50,18 @@ copilotScenario("WAT-04 the confirmed daily Chat names the personal secretary an
   assert.notEqual((await app.capability("copilot.dailyreport.confirm", { expectedVersion: 0, ...choice }, delegated.headers)).status, 200);
   const protocol = await app.mcp("tools/call", { name: "copilot_dailyreport_confirm", arguments: { expectedVersion: 0, ...choice } }, delegated.headers);
   assert.ok(protocol.body.error || protocol.body.result?.isError);
+  async function language(value: string) {
+    const { preferences } = await ok("localization.preferences.get");
+    await ok("localization.preferences.update", { changes: { uiLocale: { value, expectedVersion: preferences.uiLocale.version } } });
+  }
+  await language("ja-JP");
   const saved = await ok("copilot.dailyreport.confirm", { expectedVersion: 0, ...choice });
   assert.equal(saved.rule.recipientName, "Grace");
   assert.equal(saved.rule.frequency, "daily");
   assert.deepEqual(await ok("copilot.dailyreport.get", {}, bob), { version: 0 });
   const f = await ok("automation.flow.get", { id: saved.rule.flow });
+  assert.equal(f.definition.document.title, "日報");
+  assert.equal(f.definition.document.name, "personal-daily-report");
   assert.equal(f.schedule.cron, "0 18 * * *");
   assert.equal((await app.capability("automation.flow.run", { id: f.id, mode: "live", input: { schedule: { at: "2027-01-04T18:00:00.000Z" }, recipient: "Bob" } }, ada)).status, 400);
   const forged = await ok("automation.flow.run", { id: f.id, mode: "live" });
@@ -67,6 +74,7 @@ copilotScenario("WAT-04 the confirmed daily Chat names the personal secretary an
   await until(async () => assert.equal((await messages(direct, grace)).length, 1));
   const [message] = await messages(direct, grace);
   assert.deepEqual([message.sender.id, message.sender.name, message.sender.face], [persona.id, "Mochi · Ada's agent", persona.face]);
+  assert.match(message.text, /^日報 .*\n今日完了した自分のタスク/);
   assert.match(message.text, /Reviewed quote/); assert.doesNotMatch(message.text, /Bob private account/);
   assert.deepEqual(await messages(otherDirect, bob), []);
   await until(async () => {
@@ -75,6 +83,8 @@ copilotScenario("WAT-04 the confirmed daily Chat names the personal secretary an
     assert.match(receipt?.reason ?? "", /Grace.*UTC.*2027-01-05/);
   });
   assert.notEqual((await app.capability("copilot.dailyreport.confirm", { expectedVersion: 0, ...choice, recipient: "Bob" }, ada)).status, 200);
+  await language("en-US");
+  assert.equal((await messages(direct, grace))[0].text, message.text);
   t.mock.timers.setTime(at(5, 59));
   const revised = await ok("copilot.dailyreport.confirm", { ...choice, source: "calendar", recipient: "Bob", expectedVersion: 1 });
   assert.equal((await ok("automation.flow.get", { id: f.id })).enabled, false);

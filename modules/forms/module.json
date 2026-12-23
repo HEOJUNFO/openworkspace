@@ -20,7 +20,7 @@
       "description": "スマートテーブルと1対1で連携するアンケート、フォーム、クイズ。"
     },
     "ko-KR": {
-      "name": "설문지",
+      "name": "양식",
       "description": "스마트 테이블과 1:1로 연동되는 설문조사, 양식 및 퀴즈."
     },
     "de-DE": {
@@ -42,6 +42,42 @@
     "ar-SA": {
       "name": "النماذج",
       "description": "استطلاعات واستبيانات واختبارات مرتبطة واحدًا لواحد بالجداول الذكية."
+    },
+    "zh-HK": {
+      "name": "表格",
+      "description": "問卷調查、表格和測驗，與智能表格一對一連結。"
+    },
+    "ca-ES": {
+      "name": "Formularis",
+      "description": "Enquestes, qüestionaris i proves vinculats un a un a taules intel·ligents."
+    },
+    "it-IT": {
+      "name": "Moduli",
+      "description": "Sondaggi, questionari e quiz collegati uno a uno alle tabelle intelligenti."
+    },
+    "ru-RU": {
+      "name": "Формы",
+      "description": "Опросы, анкеты и тесты, каждый из которых связан с отдельной умной таблицей."
+    },
+    "pl-PL": {
+      "name": "Formularze",
+      "description": "Ankiety, kwestionariusze i testy powiązane z inteligentnymi tabelami w relacji 1:1."
+    },
+    "sk-SK": {
+      "name": "Formuláre",
+      "description": "Prieskumy, dotazníky a kvízy prepojené s inteligentnými tabuľkami v pomere 1 : 1."
+    },
+    "id-ID": {
+      "name": "Formulir",
+      "description": "Survei, kuesioner, dan kuis yang ditautkan satu per satu ke tabel cerdas."
+    },
+    "vi-VN": {
+      "name": "Biểu mẫu",
+      "description": "Khảo sát, bảng câu hỏi và bài kiểm tra liên kết một-một với bảng thông minh."
+    },
+    "fa-IR": {
+      "name": "فرم‌ها",
+      "description": "نظرسنجی‌ها، پرسش‌نامه‌ها و آزمون‌ها با پیوند یک‌به‌یک به جدول‌های هوشمند."
     }
   }
 }

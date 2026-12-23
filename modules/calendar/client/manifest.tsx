@@ -8,7 +8,8 @@ import { registerResourceCardBody } from "@open-workspace/client-core/resource-c
 import { ScheduleCard } from "./ScheduleCard";
 
 registerResourceCardBody("event", ScheduleCard);
-registerMessages("calendar", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("calendar", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 registerPersonAction({
   id: ["calendar", "schedule"].join("."),

@@ -8,7 +8,7 @@
       "description": "管理本人的联系人和导入的通讯录。"
     },
     "zh-TW": {
-      "name": "通訊錄",
+      "name": "聯絡人",
       "description": "管理個人聯絡人和匯入的通訊錄。"
     },
     "ja-JP": {
@@ -38,6 +38,42 @@
     "ar-SA": {
       "name": "جهات الاتصال",
       "description": "أدِر جهات اتصالك الشخصية ودفاتر العناوين المستوردة."
+    },
+    "zh-HK": {
+      "name": "聯絡人",
+      "description": "個人聯絡人，包括匯入的通訊錄。"
+    },
+    "ca-ES": {
+      "name": "Contactes",
+      "description": "Contactes personals, incloses les llibretes d’adreces importades."
+    },
+    "it-IT": {
+      "name": "Contatti",
+      "description": "Contatti personali, comprese le rubriche importate."
+    },
+    "ru-RU": {
+      "name": "Контакты",
+      "description": "Личные контакты, включая импортированные адресные книги."
+    },
+    "pl-PL": {
+      "name": "Kontakty",
+      "description": "Kontakty osobiste wraz z zaimportowanymi książkami adresowymi."
+    },
+    "sk-SK": {
+      "name": "Kontakty",
+      "description": "Osobné kontakty vrátane importovaných adresárov."
+    },
+    "id-ID": {
+      "name": "Kontak",
+      "description": "Kontak pribadi, termasuk buku alamat yang diimpor."
+    },
+    "vi-VN": {
+      "name": "Danh bạ",
+      "description": "Danh bạ cá nhân, bao gồm các sổ địa chỉ đã nhập."
+    },
+    "fa-IR": {
+      "name": "مخاطبین",
+      "description": "مخاطبین شخصی، شامل دفترچه‌های نشانی واردشده."
     }
   },
   "requires": [

@@ -57,7 +57,8 @@ export async function chooseRecorder({ home, env, mode, retry, ask, explicit }: 
   if (env.CI || env.npm_config_offline === "true") return "skip";
   if (hasRecorderTools(home)) return "local";
   if (!ask) return "skip";
-  const answer = await ask(recorderPrompt(retry, codecNotice));
+  const locale = env.LC_ALL || env.LC_MESSAGES || env.LANG || Intl.DateTimeFormat().resolvedOptions().locale;
+  const answer = await ask(recorderPrompt(locale, retry, codecNotice));
   if (answer === undefined) return "skip";
   return /^(y|yes|是)$/i.test(answer.trim()) ? "local" : "off";
 }

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import type { ConfigurationService } from "@open-workspace/server-core/config/service";
 import type { Events } from "@open-workspace/server-core/events";
+import { productLocalization } from "@open-workspace/server-core/localization";
 import { modelRoleOrder, type ModelFeatureDeclaration, type ModelUseDeclaration } from "@open-workspace/server-core/models";
 import type { DeclaredUse } from "./calls.ts";
 import { declaredFeatures } from "./features.ts";
@@ -53,9 +54,13 @@ const featureDecl = (id: string, name: string, uses: string[]): ModelFeatureDecl
 
 const manifests = [
   { id: "copilot", models: [useDecl("copilot.chat", "chat"), useDecl("copilot.imageRead", "vision")], aiFeatures: [featureDecl("copilot.assistant", "Copilot", ["copilot.chat"]), featureDecl("copilot.vision", "Copilot images", ["copilot.imageRead"])] },
-  { id: "mail", models: [useDecl("mail.writing", "chat")], aiFeatures: [featureDecl("mail.writing", "Mail writing", ["mail.writing"])] },
+  { id: "mail", models: [useDecl("mail.writing", "chat")], aiFeatures: [
+    { ...featureDecl("mail.writing", "Mail writing", ["mail.writing"]), translations: { "zh-CN": { name: "邮件撰写" } } },
+  ] },
   { id: "minutes", models: [{ ...useDecl("minutes.summary", "chat"), roleFallback: true }], aiFeatures: [featureDecl("minutes.meetings", "Meeting minutes", ["minutes.summary"])] },
-  { id: "office", models: [useDecl("office.draft", "chat")], aiFeatures: [featureDecl("office.writing", "Office writing", ["office.draft"])] },
+  { id: "office", models: [useDecl("office.draft", "chat")], aiFeatures: [
+    { ...featureDecl("office.writing", "Office writing", ["office.draft"]), translations: { "zh-CN": { name: "文档写作" } } },
+  ] },
   {
     id: "translation",
     models: [
@@ -312,6 +317,22 @@ test("models.role.preview computes affected features, unaffected overrides, and 
   assert.equal(preview.currentCost30dMicros, 6_000_000);
   assert.equal(preview.projectedCost30dMicros, 3_000_000);
   assert.equal(preview.estimatedDeltaMicros, -3_000_000);
+
+  // Localize feature names per request without changing model references or an administrator's own reason.
+  const reader = { ...adminContext, localization: { ...productLocalization, uiLocale: "zh-CN" } };
+  const localized = await run<{
+    followingFeatures: { feature: string; name: string }[];
+    overrides: { featureName: string; model: { model: string }; overrideReason: string }[];
+  }>("models.role.get", { role: "chat" }, reader);
+  assert.equal(localized.followingFeatures.find(item => item.feature === "mail.writing")?.name, "邮件撰写");
+  assert.equal(localized.overrides[0].featureName, "文档写作");
+  assert.equal(localized.overrides[0].model.model, "model-specialist");
+  assert.equal(localized.overrides[0].overrideReason, "Specialist legal model");
+  const translatedPreview = await run<{ affectedFeatures: { feature: string; name: string }[] }>(
+    "models.role.preview", { role: "chat", model: { connection: "c1", model: "model-text" } }, reader,
+  );
+  assert.equal(translatedPreview.affectedFeatures.find(item => item.feature === "mail.writing")?.name, "邮件撰写");
+  assert.equal(translatedPreview.affectedFeatures.find(item => item.feature === "copilot.assistant")?.name, "Copilot");
 
   // Execute the role update in one act with a fallback.
   const updated = await run<{ version: number; affectedUses?: string[]; fallback?: { model: string } }>("models.role.update", {

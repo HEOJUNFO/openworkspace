@@ -4,6 +4,7 @@ import { isWorkspaceError } from "@open-workspace/core/errors";
 import { conversationRoute } from "@open-workspace/core/navigation";
 import { highlightSources, type ChatHighlight, type HighlightPreferences, type HighlightFormat, type HighlightSource } from "@open-workspace/copilot-contracts";
 import type { CapabilityRegistry } from "@open-workspace/server-core/capabilities";
+import type { copilotMessages } from "./run-messages.ts";
 import type { StoredWork } from "./repository.ts";
 
 export const chatNotification = "chat.notification.created";
@@ -42,22 +43,17 @@ export const highlightRevision = (sources: CurrentHighlight[]) => createHash("sh
   sources.map(({ message, text, revision, display }) => [message, text, revision, display]),
 )).digest("hex");
 
-const outputTexts = {
-  en: { name: "Chat highlights", author: "Sender", message: "Message", source: "Original message" },
-  zh: { name: "聊天重点", author: "发言人", message: "消息", source: "原消息" },
-};
-export function highlightDraft(format: HighlightFormat, sources: CurrentHighlight[], locale?: string) {
-  const words = locale === "zh-CN" ? outputTexts.zh : outputTexts.en;
+export function highlightDraft(format: HighlightFormat, sources: CurrentHighlight[], t: Awaited<ReturnType<typeof copilotMessages>>) {
   const rows = sources.map(({ display, text }) => [display.author, text, "#" + display.route]);
-  const name = words.name + " — " + rows[0][0];
+  const name = t("copilot.highlights.name", { author: rows[0][0] });
   const notes = rows.map(([author, message, route]) => author + "\n" + message + "\n" + route).join("\n\n");
   if (format === "todo") return { title: sources[0].display.excerpt.replace(/\s+/g, " "), notes: notes.slice(0, 8192), source: { type: "chat.conversation", id: sources[0].conversation, anchor: { kind: "message", id: sources[0].message, ...(sources[0].thread && { thread: sources[0].thread }) } } };
   if (format === "doc") return { kind: format, name, text: notes };
   if (format === "sheet") {
     // Wrap imported text as literal cell content even when a chat message starts with the formula marker.
-    return { kind: format, name, rows: [[words.author, words.message, words.source], ...rows.map(row => row.map(value => value.startsWith("=") ? "'" + value : value))] };
+    return { kind: format, name, rows: [[t("copilot.highlights.author"), t("copilot.highlights.message"), t("copilot.highlights.source")], ...rows.map(row => row.map(value => value.startsWith("=") ? "'" + value : value))] };
   }
-  return { kind: format, name, slides: rows.map(([author, message, route]) => ({ title: author, body: message, notes: words.source + " " + route })) };
+  return { kind: format, name, slides: rows.map(([author, message, route]) => ({ title: author, body: message, notes: t("copilot.highlights.source") + " " + route })) };
 }
 
 export const highlightId = (context: ExecutionContext, conversation: string, root: string, until: number) =>

@@ -449,6 +449,43 @@ onBothDatabases("BP29: workspace connectors (CRM + uploaded code + fake GitHub),
   assert.ok(textOnlyBriefing.body.briefing.speechUnavailableReason.length > 0);
   assert.ok(textOnlyBriefing.body.briefing.script.length > 0);
 
+  // The fallback is saved in the creator's language. The API keeps app IDs stable across languages.
+  async function chooseLanguage(value: string) {
+    const { preferences } = (await adaCap("localization.preferences.get")).body;
+    const changed = await adaCap("localization.preferences.update", { changes: { uiLocale: { value, expectedVersion: preferences.uiLocale.version } } });
+    assert.equal(changed.status, 200);
+  }
+  await chooseLanguage("ja-JP");
+  const status = (await adaCap("copilot.apps.status")).body;
+  assert.equal(status.apps.find(({ id }: { id: string }) => id === "calendar").name, "カレンダー");
+  await fetch(`http://127.0.0.1:${stub.port}/stub/script`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "gpt-4.1", responses: [{ text: " " }] }),
+  });
+  const daily = await adaCap("copilot.briefing.daily", { day: "2026-12-06", refresh: true });
+  assert.equal(daily.status, 200, JSON.stringify(daily.body));
+  const localized = daily.body.briefing;
+  assert.match(localized.summary, /デイリーブリーフィング/);
+  assert.match(localized.script, /ワークスペース/);
+  assert.equal(localized.day, "2026-12-06");
+  assert.ok(localized.appsIncluded.includes("crm"));
+  assert.match(localized.script, /CRM：/);
+  const topic = "Microsoft 365 / OpenAI";
+  const japanese = await adaCap("copilot.research.create", { ...researchInput, title: topic });
+  assert.equal(japanese.status, 200, JSON.stringify(japanese.body));
+  const documentId = japanese.body.report.exportedFileId;
+  const exported = await adaCap("office.doc.read", { id: documentId });
+  assert.equal(exported.status, 200);
+  assert.match(exported.body, /## ソース/);
+  assert.ok(exported.body.includes(topic));
+  assert.match(exported.body, /Dana Patel/);
+  assert.doesNotMatch(exported.body, /## Sources/);
+  await chooseLanguage("en-US");
+  assert.equal((await adaCap("office.doc.read", { id: documentId })).body, exported.body);
+  const saved = (await adaCap("copilot.briefing.daily", { day: localized.day })).body.briefing;
+  assert.equal(saved.id, localized.id);
+  assert.equal(saved.script, localized.script);
+
   // --- COP-BP-AT-06: Create decks with the assistant ---
   await fetch(`http://127.0.0.1:${stub.port}/stub/script`, {
     method: "POST",

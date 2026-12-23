@@ -1,3 +1,5 @@
+import english from "./messages.ts";
+import type { Text } from "./texts.ts";
 import type { ServerConfigDefinition as ConfigDefinition } from "@open-workspace/server-core/config/values";
 import type { ConfigValue } from "@open-workspace/core/configuration";
 import { WorkspaceError } from "@open-workspace/core/errors";
@@ -204,32 +206,32 @@ export function assertProviderEndpoint(kind: ProviderEndpointKind, rawUrl: strin
 }
 
 /** Validates syntax for `mail.native.url` (`unix:///...`, `http://...`, or `https://...` without embedded credentials). */
-export function nativeUrlSyntaxProblem(raw: string): string | undefined {
-  if (!raw) return "The native mail server address cannot be empty.";
-  if (/\s/.test(raw)) return "The native mail server address must not contain whitespace.";
+export function nativeUrlSyntaxProblem(raw: string, t: Text = id => english[id]): string | undefined {
+  if (!raw) return t("mail.outbound.problem.empty");
+  if (/\s/.test(raw)) return t("mail.outbound.problem.space");
   if (raw.startsWith("unix://")) {
     const socketPath = raw.slice("unix://".length);
     if (!socketPath.startsWith("/") || socketPath.includes("\u0000") || socketPath.includes("?") || socketPath.includes("#") || socketPath.split("/").includes("..")) {
-      return "A unix:// native mail server address must name an absolute socket path such as unix:///var/run/open-workspace-mail.sock.";
+      return t("mail.outbound.problem.socket");
     }
     return undefined;
   }
   let parsed: URL;
-  try { parsed = new URL(raw); } catch { return `${raw} is not an address.`; }
-  if (!["http:", "https:"].includes(parsed.protocol)) return "The native mail server is reached over unix://, HTTP, or HTTPS.";
-  if (parsed.username || parsed.password) return "The native mail server address must not embed credentials.";
+  try { parsed = new URL(raw); } catch { return t("mail.outbound.problem.syntax"); }
+  if (!["http:", "https:"].includes(parsed.protocol)) return t("mail.outbound.problem.protocol");
+  if (parsed.username || parsed.password) return t("mail.outbound.problem.credentials");
   return undefined;
 }
 
 /** Why a native mail endpoint address may not be used in a mode, or nothing when it may. */
-export function nativeAddressProblem(mode: MailMode, url: string): string | undefined {
-  const syntax = nativeUrlSyntaxProblem(url);
+export function nativeAddressProblem(mode: MailMode, url: string, t: Text = id => english[id]): string | undefined {
+  const syntax = nativeUrlSyntaxProblem(url, t);
   if (syntax) return syntax;
   if (url.startsWith("unix://")) return undefined;
   const parsed = new URL(url);
   const local = LOOPBACK.has(parsed.hostname);
-  if (mode === "test" && !local) return "The local test listens only on this machine: its address is 127.0.0.1, localhost, or a unix:// socket.";
-  if (mode === "connected" && !local && parsed.protocol !== "https:") return "An instance on another machine is reached over HTTPS or a unix:// socket.";
+  if (mode === "test" && !local) return t("mail.outbound.problem.local");
+  if (mode === "connected" && !local && parsed.protocol !== "https:") return t("mail.outbound.problem.remote");
   return undefined;
 }
 
@@ -448,7 +450,7 @@ export function mailSettingsOf(reader: SettingsReader, options: MailSettingsOpti
       return (await value<string>(workspace, "mail.native.url"))?.trim() || options.native?.endpoint?.trim() || undefined;
     },
     /** The organization's native `open-workspace-mail` service, or why it cannot be reached, or nothing when off. */
-    async nativeConnection(workspace: string): Promise<NativeMailConnection | { reason: string } | undefined> {
+    async nativeConnection(workspace: string, t: Text = id => english[id]): Promise<NativeMailConnection | { reason: string } | undefined> {
       const current = await mode(workspace);
       if (current === "off") return undefined;
       const orgUrl = (await value<string>(workspace, "mail.native.url"))?.trim() || undefined;
@@ -457,8 +459,8 @@ export function mailSettingsOf(reader: SettingsReader, options: MailSettingsOpti
       const orgSecret = await reader.secret("mail.native.secret", { organization: workspace });
       const envSecret = options.native?.internalSecret?.trim() || undefined;
       const secret = orgSecret ?? envSecret;
-      if (!url) return { reason: "The mail server's address is not set. An administrator sets it in Admin › Apps › Mail." };
-      const problem = nativeAddressProblem(current, url);
+      if (!url) return { reason: t("mail.outbound.problem.unset") };
+      const problem = nativeAddressProblem(current, url, t);
       if (problem) return { reason: problem };
       return { url: url.startsWith("unix://") ? url : url.replace(/\/+$/, ""), ...(secret ? { secret } : {}) };
     },

@@ -4,6 +4,7 @@ import type { ExecutionContext } from "@open-workspace/core/context";
 import { memoryConfig } from "@open-workspace/server-core/config/memory";
 import { sealedSecrets } from "@open-workspace/server-core/config/secrets";
 import { createConfiguration } from "@open-workspace/server-core/config/service";
+import { productLocalization } from "@open-workspace/server-core/localization";
 import { createPolicy, policySettings } from "./policy.ts";
 
 /* The agent's rules at four levels (decision 0042; WSA-011, WSA-060 to WSA-064): composition, autonomy, explanation. */
@@ -67,6 +68,31 @@ test("the strictest rule wins across the levels and across a person's groups, an
   assert.deepEqual(outside.choices, [{ value: "forbidden", available: true }, { value: "ask", available: false, reason: "The deployment forbids it." }, { value: "allowed", available: false, reason: "The deployment forbids it." }]);
   await assert.rejects(policy.change(as("ada"), "copilot.agentSpeaksChat", "allowed", 0), /forbids it|allows at most/);
   await assert.rejects(policy.change(as("ada"), "copilot.notARule", "allowed", 0), /not a rule/);
+});
+
+test("rule choices and refusals follow the reader, preserving identifiers and administrator notes (WSA-062, GLB-019)", async () => {
+  const { policy, change } = setup({ "copilot.agentOutsideMail": "forbidden" }, { ada: ["ops"] });
+  const note = "OpenAI / Microsoft 365 {policy}";
+  await change("copilot.agentAppDrive", "group", { group: "ops" }, "read");
+  await change("copilot.agentAutonomy", "organization", {}, "suggest", note);
+  const english = await policy.rules(as("ada"));
+  for (const [uiLocale, blocked, limit, locked] of [
+    ["en-US", "The deployment forbids it.", "The group ops allows at most “Read only”.", "Locked by the organization: "],
+    ["zh-CN", "部署禁止此操作。", "ops 群组最多允许“只读”。", "组织已锁定："],
+    ["ja-JP", "デプロイ環境で禁止されています。", "グループ「ops」で許可される上限は「読み取り専用」です。", "組織によりロックされています："],
+  ] as const) {
+    const context = { ...as("ada"), localization: { ...productLocalization, uiLocale } };
+    const rules = await policy.rules(context);
+    const choices = (list: typeof rules) => list.map(({ key, value, choices }) =>
+      [key, value, choices.map(option => [option.value, option.available])]);
+    assert.deepEqual(choices(rules), choices(english));
+    const reason = (key: string, value: string) => rules.find(rule => rule.key === key)?.choices.find(choice => choice.value === value)?.reason;
+    assert.equal(reason("copilot.agentOutsideMail", "ask"), blocked);
+    assert.equal(reason("copilot.agentAppDrive", "change"), limit);
+    assert.equal(reason("copilot.agentAutonomy", "forMe"), locked + note);
+    await assert.rejects(policy.change(context, "copilot.agentOutsideMail", "ask", 0),
+      (error: Error) => error.message.includes("copilot.agentOutsideMail") && error.message.includes(blocked));
+  }
 });
 
 test("an app's rule holds for its capabilities and Drive's for the editors' files, and gives the authorization service its limit (WSA-061, WAT-24)", async () => {

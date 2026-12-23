@@ -13,6 +13,8 @@ import type { AiDisclosurePort } from "@open-workspace/server-core/ai-disclosure
 import { LIVE_VOICE_FALLBACK, LIVE_VOICE_USE, liveQuestionOf, spokenPrefixOf, type CallAgents } from "@open-workspace/server-core/call-agents";
 import type { Capability } from "@open-workspace/server-core/capabilities";
 import type { ModelService } from "@open-workspace/server-core/models";
+import { messageLocalization } from "@open-workspace/server-core/localization";
+import { texts } from "./texts.ts";
 import type { AgentAppointmentRecord, CallAnswerRecord, MeetingRecord } from "./repository.ts";
 
 /*
@@ -58,11 +60,6 @@ export interface SpeechCapabilityOptions {
   onAttendeeSpoke?(workspace: string, call: string, person: string, spokenText: string): Promise<void>;
   recordAnswer?(context: ExecutionContext, record: CallAnswerRecord): Promise<CallAnswerRecord>;
   now?: () => number;
-}
-
-function hostIntroduction(name: string, owner: string, locale?: string): string {
-  if (locale?.toLowerCase().startsWith("zh")) return `\u6211\u662f${owner}\u7684 AI \u52a9\u624b${name}\u3002`;
-  return `I'm ${name}, ${owner}'s AI assistant.`;
 }
 
 export function speechCapabilities(options: SpeechCapabilityOptions): { capabilities: Capability[]; forgetCall(workspace: string, call: string): void } {
@@ -232,10 +229,10 @@ export function speechCapabilities(options: SpeechCapabilityOptions): { capabili
     const hosting = isAppointedAgent && delegation.role === "host";
     const prefix = hosting ? spokenPrefixOf(context) : undefined;
     const first = !prefix && (hosting || interactionEnabled) && !announced.has(announceKey);
-    const locale = language ?? context.localization?.uiLocale;
+    const localization = messageLocalization(language, context.localization);
     const announcement = hosting
-      ? hostIntroduction(delegation.agent.name, place.participant.agent?.forName ?? context.actor.name, locale)
-      : formatMeetingAnnouncement(place.participant.user.name, locale);
+      ? (await texts({ localization }))("meet.speech.introduction", { name: delegation.agent.name, owner: place.participant.agent?.forName ?? context.actor.name })
+      : formatMeetingAnnouncement(place.participant.user.name, localization.uiLocale);
     const shouldAnnounce = first && !input.text.trimStart().startsWith(announcement);
     const live = liveQuestionOf(context);
     if (live && (!hosting || first || prefix || input.sources?.length || !input.answer)) {

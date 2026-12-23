@@ -138,7 +138,8 @@ export interface ApprovalsServiceOptions {
   now?: () => number;
 }
 
-const approvalMessages = moduleMessages(english, { "zh-CN": chinese });
+const approvalMessages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 
 async function message(context: ExecutionContext, id: keyof typeof english, params?: Record<string, string | number>) {
   const t = await approvalMessages(context);

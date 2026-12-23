@@ -21,11 +21,10 @@ import type { ChatPlatformServices } from "./chat-platform-installations.ts";
 import { knownInstallation, inAppWorkspace, publicPlatformSettings, type StoredInstallation, type PlatformMessagePair } from "./chat-platform-repository.ts";
 import type { ChatPlatformSender } from "./chat-platform-sender.ts";
 import type { ChatTargetRepository, StoredTarget } from "./chat-targets-repository.ts";
-import english from "./messages.ts";
 import { recordPrivatePair } from "./chat-private-pairs.ts";
 import { channelWriteStatus, chatTargetWrites, findPairedReceipt, validWriteConsent } from "./chat-target-writes.ts";
 import { readTargetMembers } from "./chat-target-members.ts";
-import chinese from "./messages.zh-CN.ts";
+import { texts } from "./texts.ts";
 
 /*
  * Chat targets (BRG-001 to BRG-006, decision 0071): the places on chat platforms an organization's administrators let
@@ -323,9 +322,9 @@ export function chatTargets(chat: ChatTargetServices) {
     }
   }
 
-  function testText(as: ExecutionContext, row: StoredTarget) {
-    const catalog: Record<string, string> = as.localization?.uiLocale === "zh-CN" ? chinese : english;
-    return (catalog["identity.platformTarget.test"] ?? english["identity.platformTarget.test"]).replace("{target}", targetName(displayOf(row)));
+  async function testText(as: ExecutionContext, row: StoredTarget) {
+    const t = await texts(as);
+    return t("identity.platformTarget.test", { target: targetName(displayOf(row)) });
   }
 
   /*
@@ -603,7 +602,7 @@ export function chatTargets(chat: ChatTargetServices) {
         }
         throw new WorkspaceError("forbidden", "Managing this Bot route requires current administrative authority in this organization.");
       };
-      const status = await writes.change(await effective(row), input.action, testText(as, row), authorize);
+      const status = await writes.change(await effective(row), input.action, await testText(as, row), authorize);
       const current = await existing(targets, as, input.id);
       if (current.updatedAt !== row.updatedAt) await changed(as, current, "updated");
       return status;
@@ -639,7 +638,7 @@ export function chatTargets(chat: ChatTargetServices) {
     }),
     admin<{ id: string }>(ops.test, async (input, as) => {
       const row = await existing(targets, as, input.id);
-      const { retryAfterMs: _wait, ...result } = await send(as, row, testText(as, row));
+      const { retryAfterMs: _wait, ...result } = await send(as, row, await testText(as, row));
       return targets.atomically(async store => {
         const current = await store.get(as.workspace, row.id);
         if (!current) return result;

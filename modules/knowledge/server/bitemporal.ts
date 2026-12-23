@@ -1565,14 +1565,14 @@ export function createBitemporalKnowledge({
           key: `knowledge.source.review:${dedupHash}`,
           title: {
             id: "knowledge.notify.sourceReview.title",
-            params: { reason: input.reason === "out_of_date" ? "out of date" : "missing sources" },
+            params: { reason: input.reason },
           },
           body: {
             id: "knowledge.notify.sourceReview.body",
             params: {
               count: cleanedKeys.length,
               conflicts: visibleIssueCount,
-              reason: input.reason === "out_of_date" ? "out of date" : "missing sources",
+              reason: input.reason,
             },
           },
           link: "/#/admin/knowledge",

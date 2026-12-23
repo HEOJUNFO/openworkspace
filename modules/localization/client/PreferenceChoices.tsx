@@ -3,6 +3,7 @@ import { localeNames, useLocale, useT } from "@open-workspace/client-core/i18n";
 import { browserFormatLocale, formatRegionChoices } from "@open-workspace/client-core/localization";
 import { Modal } from "@open-workspace/client-core/shell";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
+import { interfaceLanguages } from "@open-workspace/core/localization";
 
 export function LanguageChooser({ options, value, onChoose, onClose }: {
   options: string[]; value: string; onChoose: (language: string) => void; onClose: () => void;
@@ -18,8 +19,17 @@ export function LanguageChooser({ options, value, onChoose, onClose }: {
   return <Modal className="lr-chooser" labelledBy="lr-choose-title" onClose={onClose} focus={search}>
     <h2 id="lr-choose-title">{t("localization.chooseLanguage")}</h2>
     <input type="search" ref={search} aria-label={t("localization.searchLanguage")} placeholder={t("localization.searchLanguage")} value={query} onChange={event => setQuery(event.target.value)}/>
-    <div className="lr-choices">
-      {matches.map(tag => <button type="button" key={tag} lang={tag} aria-pressed={chosen === tag} onClick={() => setChosen(tag)}>{localeNames[tag] ?? tag}</button>)}
+    <div className="lr-language-results" data-compact={options.length <= 2}>
+      {(["complete", "partial"] as const).map(state => {
+        const group = interfaceLanguages.filter(language => language.state === state && matches.includes(language.tag));
+        if (!group.length) return null;
+        const heading = "lr-choices-" + state;
+        return <div key={state} role="group" aria-labelledby={heading} className="lr-choices">
+          <small id={heading}>{t(`localization.packs.state.${state}`)}</small>
+          {group.map(({ tag, direction, name }) => <button type="button" key={tag} lang={tag} dir={direction}
+            aria-pressed={chosen === tag} onClick={() => setChosen(tag)}>{name}</button>)}
+        </div>;
+      })}
       {!matches.length && <p role="status">{t("localization.noLanguages")}</p>}
     </div>
     <div className="dialog-actions">

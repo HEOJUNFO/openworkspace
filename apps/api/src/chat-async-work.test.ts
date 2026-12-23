@@ -406,7 +406,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
         const found = read.recentRounds.find((r) => r.id === mondayRound.id && r.state === "compiled");
         return found?.messageId ? found : undefined;
       }, "Monday stand-up compiled at cut-off");
-      assert.ok(compiledMonday.digest?.includes("Daily stand-up · 2030-01-07"));
+      assert.ok(compiledMonday.digest?.includes("Daily stand-up · Jan 7, 2030"));
       assert.ok(compiledMonday.digest?.includes("Waiting on staging DB"));
       assert.ok(compiledMonday.digest?.includes("Not checked in"));
       assert.equal(compiledMonday.digest?.includes("ANNUAL_LEAVE_PRIVATE_TITLE"), false, "private calendar title must never leak");

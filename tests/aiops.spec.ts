@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { resetPreferences, setLanguage } from "./support/localization";
 import { offerCapabilities, SERVER, startEmpty } from "./support/workspace";
 
 /*
@@ -147,7 +148,7 @@ test("organization-wide Emergency Stop displays a persistent banner across Admin
   await expect(page.getByTestId("emergency-stop-banner")).toHaveCount(0);
 });
 
-test("Admin settings explain their effective layer & lock and open the secretary with full ContextEnvelope attached", async ({ page }) => {
+test("Admin settings explain their effective layer & lock and open the secretary with full ContextEnvelope attached", async ({ page, request }) => {
   // Lock files.maxUploadMegabytes at the organization layer.
   const listRes = await callCap("admin.setting.list", { scope: "organization" });
   expect(listRes.status).toBe(200);
@@ -187,7 +188,7 @@ test("Admin settings explain their effective layer & lock and open the secretary
     await settingSection.locator('[data-explain-setting="files.maxUploadMegabytes"]').click();
     const explainBox = page.getByTestId("explain-setting-files.maxUploadMegabytes");
     await expect(explainBox).toBeVisible();
-    await expect(explainBox).toContainText("Effective layer: organization");
+    await expect(explainBox).toContainText("Effective layer: the organization");
     await expect(explainBox).toContainText("Security bandwidth ceiling");
 
     // "Ask the secretary" opens the Copilot side panel with the setting's ContextEnvelope and prompt pre-attached.
@@ -198,11 +199,26 @@ test("Admin settings explain their effective layer & lock and open the secretary
     const contextChip = copilotPanel.locator(".cp-context");
     await expect(contextChip).toHaveAttribute("data-admin-setting", "files.maxUploadMegabytes");
     await expect(contextChip).toContainText("files.maxUploadMegabytes");
-    await expect(contextChip).toContainText("locked");
+    await expect(contextChip).toContainText("source: Organization, locked");
 
     const composer = copilotPanel.locator("textarea");
     await expect(composer).toHaveValue(/Why does setting files\.maxUploadMegabytes not apply/);
+
+    for (const [tag, source, reason] of [
+      ["zh-CN", "当前生效层级：组织", "下级设置无法覆盖"],
+      ["ja-JP", "適用元の階層：組織", "下位の階層で"],
+    ]) {
+      await setLanguage(request, tag);
+      await page.reload();
+      await page.goto("/#/admin/files");
+      await settingSection.locator('[data-explain-setting="files.maxUploadMegabytes"]').click();
+      await expect(explainBox).toContainText(source);
+      await expect(explainBox).toContainText(reason);
+      await expect(explainBox).toContainText("Security bandwidth ceiling");
+      await expect(explainBox).not.toContainText("organization");
+    }
   } finally {
+    await resetPreferences({ request });
     await callCap("models.connection.remove", { id: stubConnId }).catch(() => undefined);
     // Restore setting to inherited default so later tests stay clean.
     const latest = await callCap("admin.setting.list", { scope: "organization" });

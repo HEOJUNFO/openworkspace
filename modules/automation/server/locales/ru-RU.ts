@@ -1,0 +1,21 @@
+export default {
+  "automation.breaker.openedBody": "Сработала защита подключения {connection}. Ошибок подряд: {failures, number}. Выполнение затронутых процессов приостановлено до восстановления подключения. Внешний контакт (только вручную): {contact}.",
+  "automation.breaker.openedNoContact": "Сработала защита подключения {connection}. Ошибок подряд: {failures, number}. Выполнение затронутых процессов приостановлено до восстановления подключения.",
+  "automation.breaker.openedTitle": "Сработал предохранитель внешнего подключения ({connection})",
+  "automation.connector.poisoningAcknowledged": "Отмеченный инструмент MCP одобрен после подтверждения риска ({connector})",
+  "automation.connector.poisoningAcknowledgedBody": "Администратор подтвердил признаки внедрения инструкций ({rules}) и разрешил использовать {tools} в {connector}.",
+  "automation.connector.poisoningDetected": "Обнаружен риск внедрения инструкций в инструменте MCP ({connector})",
+  "automation.connector.poisoningDetectedBody": "Из-за признаков внедрения инструкций ({rules}) использование инструментов {tools} в {connector} приостановлено до проверки.",
+  "automation.datasync.schemadrift": "Процесс приостановлен из-за изменения схемы",
+  "automation.datasync.schemadriftBody": "Процесс «{flow}» приостановлен из-за изменения схемы источника. Перед возобновлением проверьте и подтвердите новую схему.",
+  "automation.notify.announcement": "Объявление организации ожидает вашей проверки",
+  "automation.notify.answerKept": "Личный ответ от {app}",
+  "automation.notify.answerKeptBody": "Возможно, не у всех участников беседы есть доступ к ответу, поэтому он сохранён на странице задачи.",
+  "automation.notify.review": "Личный процесс ожидает вашей проверки",
+  "automation.review.announcement": "Опубликовать от имени {service} в пространстве «{space}» ({id}) для всех нынешних участников ({count, number})?",
+  "flows.missingEvent": "Событие {event} здесь не публикуется.",
+  "flows.missingStep": "Здесь {step} не установлен или недоступен для процессов.",
+  "flows.restart": "Время входа истекло или данные входа не читаются. Повторите вход в разделе «Настройки › Подключения».",
+  "flows.timeout": "Время входа истекло. Войдите снова.",
+  "flows.untitled": "Поток без названия"
+};

@@ -27,9 +27,24 @@
         "display": {
           "name": "Workspace mail",
           "translations": {
-            "zh-CN": {
-              "name": "工作区邮件"
-            }
+            "zh-CN": { "name": "工作区邮件" },
+            "zh-TW": { "name": "工作區郵件" },
+            "zh-HK": { "name": "工作區電郵" },
+            "ja-JP": { "name": "ワークスペースのメール" },
+            "ko-KR": { "name": "워크스페이스 메일" },
+            "fr-FR": { "name": "Messagerie de l’espace" },
+            "de-DE": { "name": "E-Mail im Arbeitsbereich" },
+            "es-ES": { "name": "Correo del espacio de trabajo" },
+            "ca-ES": { "name": "Correu de l’espai de treball" },
+            "it-IT": { "name": "Posta dell’area di lavoro" },
+            "pt-BR": { "name": "E-mail do espaço de trabalho" },
+            "ru-RU": { "name": "Почта рабочего пространства" },
+            "pl-PL": { "name": "Poczta obszaru roboczego" },
+            "sk-SK": { "name": "Pošta pracovného priestoru" },
+            "id-ID": { "name": "Email ruang kerja" },
+            "vi-VN": { "name": "Thư của không gian làm việc" },
+            "ar-SA": { "name": "بريد مساحة العمل" },
+            "fa-IR": { "name": "ایمیل فضای کاری" }
           }
         }
       },

@@ -9,4 +9,6 @@ export default {
   "recording.recording": "正在录制此通话。",
   "recording.stop": "只有会议主持人可以停止录制。",
   "recording.idle": "此通话未在录制。",
+  "recording.notify.filed": "{title} 的录制已保存在 {owner} 的云端硬盘中的 Meet Recordings 文件夹",
+  "recording.notify.filedUntitled": "一场会议的录制已保存在 {owner} 的云端硬盘中的 Meet Recordings 文件夹",
 };

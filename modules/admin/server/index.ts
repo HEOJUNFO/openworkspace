@@ -18,7 +18,7 @@ import { EVENTS, type Events } from "@open-workspace/server-core/events";
 import { IDENTITY } from "@open-workspace/server-core/identity";
 import { MEMBERSHIPS, type Memberships } from "@open-workspace/server-core/memberships";
 import { MODELS } from "@open-workspace/server-core/models";
-import { LOCALIZATION, type LocalizationService } from "@open-workspace/server-core/localization";
+import { LOCALIZATION, readerTranslations, type LocalizationService } from "@open-workspace/server-core/localization";
 import { PLATFORM_API, SERVICE_LABELS, type ServerModule } from "@open-workspace/server-core/module";
 import { MONITORING_HEALTH } from "@open-workspace/server-core/monitoring";
 import { MINIMUM_GROUP_SIZE } from "@open-workspace/server-core/privacy";
@@ -75,7 +75,7 @@ import { PRODUCT_FEEDBACK_REPOSITORY } from "@open-workspace/server-core/product
 import { productFeedbackCapabilities } from "./product-feedback.ts";
 import { startPageCapabilities, startPagePolicyChanged } from "./start-page.ts";
 import { aiopsService } from "./aiops.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 
 /*
  * Admin (ADM-01 to ADM-06): the settings of every module, as the configuration service resolves them, for the
@@ -231,12 +231,13 @@ const definitions: CapabilityDefinition[] = [{
   output: exceptionOrderSchema,
 }];
 
-function describe(configuration: ConfigurationService, definition: ConfigDefinition, effective: EffectiveSetting, own?: StoredSettingState, labels?: Readonly<Record<string, ServiceDisplay>>): AdminSetting {
+function describe(context: ExecutionContext, definition: ConfigDefinition, effective: EffectiveSetting, own?: StoredSettingState, labels?: Readonly<Record<string, ServiceDisplay>>): AdminSetting {
   const { default: fallback, ...rest } = definition;
   const module = definition.key.split(".")[0];
-  const moduleDisplay = labels?.[module];
+  const display = labels?.[module];
+  const moduleDisplay = display && { name: display.name, translations: readerTranslations(display.translations, context) };
   return {
-    ...rest, module, ...(moduleDisplay ? { moduleDisplay } : {}), variable: envName(definition),
+    ...rest, translations: readerTranslations(definition.translations, context), module, ...(moduleDisplay ? { moduleDisplay } : {}), variable: envName(definition),
     ...(definition.type === "secret" || fallback === undefined ? {} : { default: fallback }),
     effective, ...(own ? { own } : {}),
   };
@@ -437,13 +438,13 @@ export function adminCapabilities(configuration: ConfigurationService, localizat
         if (deploymentChoice(definition) && context.scopes.includes("admin")) {
           const snapshot = await configuration.snapshot(deploymentSettings, [key]);
           const own = await snapshot.stored(key, "installation", deploymentSettings);
-          return describe(configuration, definition, await snapshot.resolve(key, deploymentSettings), own, labels);
+          return describe(context, definition, await snapshot.resolve(key, deploymentSettings), own, labels);
         }
         const snapshot = deploymentSwitch(definition) && (scope === "organization" || scope === "deployment")
           ? await configuration.snapshot(at, [key]) : undefined;
         const own = (scope === "organization" || scope === "department" || scope === "group") && definition.scopes.includes(scope)
           ? await (snapshot ?? configuration).stored(key, scope, at) : undefined;
-        const setting = describe(configuration, definition, await (snapshot ? snapshot.resolve(key, at) : effective(key, at)), own, labels);
+        const setting = describe(context, definition, await (snapshot ? snapshot.resolve(key, at) : effective(key, at)), own, labels);
         if (snapshot) {
           const limit = await snapshot.resolve(key, deploymentSettings);
           setting.deployment = { allowed: limit.value === true };
@@ -477,7 +478,7 @@ export function adminCapabilities(configuration: ConfigurationService, localizat
           ? (reader: ConfigReader) => localization.defaultLanguage(workspace, at, reader) : undefined;
         const current = await configuration.inspectMember(def.key, at, { groups, departments }, resolve);
         const proposed = next ? await configuration.inspectMember(def.key, at, next, resolve) : undefined;
-        settings.push({ key: def.key, label: def.label, translations: def.translations, floor: def.floor,
+        settings.push({ key: def.key, label: def.label, translations: readerTranslations(def.translations, context), floor: def.floor,
           ...current, ...(proposed ? { next: proposed.effective } : {}) });
       }
       return { groups, names: Object.fromEntries(names), settings, ...(next ? { nextGroups: next.groups } : {}) };
@@ -642,7 +643,7 @@ export const admin: ServerModule = {
     requires: [CONFIGURATION, SETUP_REPOSITORY],
     provides: [SETUP, AIOPS_SIGNAL_INGESTION_PORT],
     optional: [{ ...IDENTITY, lookup: "on-use" }, { ...CAPABILITIES, lookup: "on-use" }, FEATURE_SUITES, PRODUCT_FEEDBACK_REPOSITORY, TASKS, AUDIT_LOG, EVENTS, LOCALIZATION, MEMBERSHIPS, ADMIN_PRIVILEGES, ADMIN_ROLE_REPOSITORY, MINIMUM_GROUP_SIZE, INDEXING_CONTROLS, BLOB_STORAGE, AUTHORIZATION, ACCESS_REASONS, SERVER_SKILLS, SETUP_PROBES, DATA_EXPORT_REPOSITORY, DATA_EXPORTERS, EXPORT_IMPORT_REPOSITORY, { ...DRIVE_IMPORT_PORT, lookup: "on-use" }, { ...CALENDAR_IMPORT_PORT, lookup: "on-use" }, { ...CONTACTS_IMPORT_PORT, lookup: "on-use" }, SECURITY_ALERT_REPOSITORY, AIOPS_REPOSITORY, AIOPS_BACKUP_STATUS_PORT, { ...AIOPS_AUTOMATION_HEALTH_PORT, lookup: "on-use" }, { ...AIOPS_MODELS_HEALTH_PORT, lookup: "on-use" }, { ...MODELS, lookup: "on-use" }, NOTIFICATIONS, POSTURE_SIGNALS, RETENTION_PORT, STORAGE_QUOTA_PORT, SERVICE_LABELS, MONITORING_HEALTH, REGION_POLICY, INSTALLED_INTERFACES],
-    configuration: translateSettings(dataExportSettings, { "zh-CN": settingsZhCN }),
+    configuration: translateSettings(dataExportSettings, settingsTranslations),
     attentionKinds: [
       {
         id: "admin.security.alert",

@@ -75,6 +75,32 @@ test("TRN-AT-02: administrator tests TURN relays in Admin and participant runs M
     await expect(relayToggleAfter).toBeChecked();
     await expect(page.locator("body")).not.toContainText(TURN_SECRET);
 
+    // Display digits follow the format region. Relay URLs, transports and ports stay copyable.
+    const api = server.origin + "/workspace-api/capabilities/localization.preferences.";
+    const prefs = (await (await page.request.post(api + "get", { data: {} })).json()).preferences;
+    const updated = await page.request.post(api + "update", { data: { changes: {
+      uiLocale: { value: "ar-SA", expectedVersion: prefs.uiLocale.version },
+      formatLocale: { value: "en-US-u-nu-arab", expectedVersion: prefs.formatLocale.version },
+    } } });
+    expect(updated.ok()).toBeTruthy();
+    await page.goto(server.origin + "/#/admin/p/rtc.settings");
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    const sample = page.getByText("turns:<host>:443?transport=tcp", { exact: true });
+    await expect(sample).toHaveAttribute("dir", "ltr");
+    await page.getByTestId("admin-turn-test-button").click();
+    const localized = page.getByTestId("admin-turn-test-results");
+    await expect(localized).toContainText("٣");
+    await expect(localized).toContainText("يتم الترحيل عبر TCP");
+    await expect(localized).toContainText(`TCP:${turn.tcpPort}`);
+    await expect(localized).not.toContainText(TURN_SECRET);
+    const saved = (await updated.json()).preferences;
+    const reset = await page.request.post(api + "reset", { data: { expectedVersions: {
+      uiLocale: saved.uiLocale.version, formatLocale: saved.formatLocale.version,
+    } } });
+    expect(reset.ok()).toBeTruthy();
+    await page.reload();
+
     // 4. Restore host settings cleanly.
     await page.goto(`${server.origin}/#/admin/p/rtc.settings`);
     await form.getByRole("button", { name: "Use host settings" }).click();

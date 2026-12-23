@@ -7,7 +7,8 @@ import { registerResourceCardBody } from "@open-workspace/client-core/resource-c
 import { ScheduleCard } from "./ScheduleCard";
 
 registerResourceCardBody("meeting", ScheduleCard);
-registerMessages("meet", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("meet", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /**
  * Meet: meetings with a link and calls between people, following Google Meet (R2). The page and its calls load when

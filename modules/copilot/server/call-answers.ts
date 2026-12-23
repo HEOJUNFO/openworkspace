@@ -15,6 +15,8 @@ import type { AudienceAnswers } from "@open-workspace/server-core/knowledge";
 import type { ModelService } from "@open-workspace/server-core/models";
 import type { Skills as SkillsPort } from "@open-workspace/server-core/skills";
 import { CALL_HOST_USE } from "./call-loop.ts";
+import { messageLocalization } from "@open-workspace/server-core/localization";
+import { copilotMessages } from "./run-messages.ts";
 import { roleSkillBlock } from "./prompt.ts";
 
 /*
@@ -34,13 +36,6 @@ import { roleSkillBlock } from "./prompt.ts";
  *   open for the minutes (for public questions), refusing any ungrounded model output (`used: []`).
  */
 
-export const WITHHELD_EN = "I cannot answer that here.";
-export const WITHHELD_ZH = "\u6211\u65e0\u6cd5\u5728\u8fd9\u91cc\u56de\u7b54\u8fd9\u4e2a\u95ee\u9898\u3002";
-export const UNKNOWN_EN = "I don't know — none of the meeting's sources answer that. Would you like me to note this as an open question for the minutes?";
-export const UNKNOWN_ZH = "\u6211\u4e0d\u77e5\u9053\u2014\u2014\u4f1a\u8bae\u7684\u6765\u6e90\u4e2d\u6ca1\u6709\u8fd9\u4e2a\u95ee\u9898\u7684\u7b54\u6848\u3002\u9700\u8981\u6211\u628a\u5b83\u8bb0\u4e3a\u4f1a\u8bae\u7eaa\u8981\u4e2d\u7684\u5f85\u89e3\u51b3\u95ee\u9898\u5417\uff1f";
-export const PRIVATE_UNKNOWN_EN = "I don't have a source that both you and the host can read to answer that. For your own files and mail, ask your own Workspace Agent.";
-export const PRIVATE_UNKNOWN_ZH = "\u5728\u60a8\u548c\u4e3b\u6301\u4eba\u5171\u540c\u53ef\u8bfb\u7684\u6765\u6e90\u4e2d\u627e\u4e0d\u5230\u7b54\u6848\u3002\u5982\u9700\u67e5\u8be2\u60a8\u81ea\u5df1\u7684\u6587\u4ef6\u548c\u90ae\u4ef6\uff0c\u8bf7\u8be2\u95ee\u60a8\u81ea\u5df1\u7684\u5de5\u4f5c\u533a\u667a\u80fd\u4f53\u3002";
-
 const PASSAGE_TYPE = "knowledge.passage";
 const MAX_SPOKEN = 15;
 const MAX_EXCERPT = 400;
@@ -56,7 +51,6 @@ function unmark(text: string): string {
 }
 const sanitizeInline = (text: string) =>
   unmark(text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim());
-const isZhLanguage = (language?: string) => Boolean(language?.toLowerCase().startsWith("zh"));
 const trimExcerpt = (text: string) => text.length > MAX_EXCERPT ? `${text.slice(0, MAX_EXCERPT - 1)}\u2026` : text;
 
 const groundedAnswerSchema: JsonSchema = {
@@ -133,7 +127,6 @@ export function createCallAnswers(options: CallAnswersOptions): CallAgentAnswers
     },
 
     async answer(request: CallAnswerRequest, signal?: AbortSignal): Promise<CallAnswerResult> {
-      const zh = isZhLanguage(request.language);
       const workspace = request.appointer.workspace;
       const callRef: ResourceRef = { workspace, type: CALL_RESOURCE, id: request.call };
       const audiences = options.audiences();
@@ -259,16 +252,18 @@ export function createCallAnswers(options: CallAnswersOptions): CallAgentAnswers
         });
       }
 
+      const reader = request.private ? request.requester : request.appointer;
+      const t = await copilotMessages({ localization: messageLocalization(request.language, reader.localization) });
       const withheldResult = (): CallAnswerResult => ({
         status: request.private ? "unknown" : "withheld",
-        answer: request.private ? (zh ? PRIVATE_UNKNOWN_ZH : PRIVATE_UNKNOWN_EN) : (zh ? WITHHELD_ZH : WITHHELD_EN),
+        answer: t(request.private ? "copilot.call.privateUnknown" : "copilot.call.withheld"),
         citations: [],
         checked: [],
       });
 
       const unknownResult = (): CallAnswerResult => ({
         status: "unknown",
-        answer: request.private ? (zh ? PRIVATE_UNKNOWN_ZH : PRIVATE_UNKNOWN_EN) : (zh ? UNKNOWN_ZH : UNKNOWN_EN),
+        answer: t(request.private ? "copilot.call.privateUnknown" : "copilot.call.unknown"),
         citations: [],
         checked: [],
         ...(request.private ? {} : { offeredOpenQuestion: true }),

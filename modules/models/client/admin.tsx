@@ -5,7 +5,8 @@ import { registerMessages } from "@open-workspace/client-core/i18n";
 import { FEATURE_SUITES } from "@open-workspace/core/feature-suites";
 import { platformSteps } from "@open-workspace/core/setup";
 
-registerMessages("models", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("models", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /*
  * The models module has no app of its own: what a person sees of it is Admin › Apps › AI models, where Google's Admin

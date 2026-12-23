@@ -38,6 +38,42 @@
     "ar-SA": {
       "name": "مسارات العمل",
       "description": "اربط إجراءات من وحدات متعددة في مخطط، وتحقق من مسار العمل قبل تشغيله بصلاحيات مالكه."
+    },
+    "zh-HK": {
+      "name": "工作流程",
+      "description": "以流程圖串連多個模組的動作，執行前先檢查，再以擁有者身分執行。"
+    },
+    "ca-ES": {
+      "name": "Fluxos",
+      "description": "Combina accions de diversos mòduls en un diagrama de flux. Els fluxos es comproven abans d’executar-se amb els permisos del propietari."
+    },
+    "it-IT": {
+      "name": "Flussi",
+      "description": "Combina azioni di più moduli in un diagramma di flusso. I flussi vengono verificati prima dell’esecuzione con i permessi del proprietario."
+    },
+    "ru-RU": {
+      "name": "Потоки",
+      "description": "Создавайте схемы действий из разных модулей. Потоки проходят проверку перед запуском и выполняются от имени владельца."
+    },
+    "pl-PL": {
+      "name": "Przepływy",
+      "description": "Łącz działania różnych modułów na schemacie. Przepływy są sprawdzane przed uruchomieniem i działają w imieniu właściciela."
+    },
+    "sk-SK": {
+      "name": "Postupy",
+      "description": "Spojte akcie viacerých modulov vo vývojovom diagrame. Postupy sa pred spustením overia a vykonajú sa v mene vlastníka."
+    },
+    "id-ID": {
+      "name": "Alur",
+      "description": "Gabungkan tindakan berbagai modul dalam diagram alur. Alur diperiksa sebelum dijalankan atas nama pemiliknya."
+    },
+    "vi-VN": {
+      "name": "Luồng",
+      "description": "Kết hợp thao tác của nhiều mô-đun trong lưu đồ. Luồng được kiểm tra trước khi chạy với quyền của chủ sở hữu."
+    },
+    "fa-IR": {
+      "name": "گردش‌کارها",
+      "description": "کارهای چند ماژول را در یک نمودار ترکیب کنید. گردش‌کارها پیش از اجرا بررسی می‌شوند و به نام مالک اجرا می‌شوند."
     }
   }
 }

@@ -4,11 +4,14 @@ import { approvalStarterTemplates, validateApprovalFormStructure } from "./appro
 import { actConditionProblems, actTargetProblems, CAPABILITY_ID } from "./capability.ts";
 import { EVENT_TYPE } from "./event.ts";
 import { grantVocabularyProblems } from "./grant.ts";
+import { interfaceLanguages } from "./localization.ts";
 import { memberPicture } from "./member-portraits.ts";
 import { consumesSeat } from "./organization.ts";
 import { SIMULATED_COMPANY } from "./simulated-company.ts";
 import { skillProblem } from "./skills.ts";
+import { starterPackFields } from "./starter-pack-fields.ts";
 import {
+  loadStarterPackLanguage,
   localizeStarterPackText,
   previewStarterPack,
   STARTER_PACKS,
@@ -17,6 +20,7 @@ import {
   starterPackComponents,
   starterPackEvents,
   starterPackIds,
+  starterCompany,
   starterTeamScenario,
   starterTeamSize,
   type StarterPackLocalizedText,
@@ -267,14 +271,55 @@ test("starter pack capabilities and events satisfy platform naming and grant rul
   }
 });
 
-test("each non-empty starter pack previews the same people and opening messages it installs in both languages", () => {
+test("pack catalogs cover every shipped field and preserve arguments without matching authored text", async () => {
+  const fields = starterPackFields(STARTER_PACKS);
+  const args = (text: string) => [...text.matchAll(/\{\w+\}/g)].map(match => match[0]).sort();
+  for (const { tag } of interfaceLanguages) {
+    if (tag === "en-US" || tag === "zh-CN") continue;
+    const language = await loadStarterPackLanguage(tag);
+    assert.equal(language.tag, tag);
+    const catalog = (await import(`./starter-pack-locales/${tag}.ts`)).default;
+    assert.deepEqual(Object.keys(catalog).sort(), Object.keys(fields).sort(), tag);
+    for (const [id, field] of Object.entries(fields)) {
+      const text = language.text(field);
+      assert.ok(text.trim(), tag + " " + id);
+      assert.equal(text, catalog[id], tag + " " + id);
+      assert.deepEqual(args(text), args(field.en), tag + " " + id);
+    }
+    const custom = { ...STARTER_PACKS[0].name };
+    assert.equal(language.text(custom), custom.en);
+    for (const pack of STARTER_PACKS) {
+      const preview = previewStarterPack(pack, pack.defaultComponents, language);
+      assert.deepEqual(preview.counts, previewStarterPack(pack).counts);
+      assert.deepEqual(preview.items.samples, pack.samples.map(sample => language.text(sample.title)));
+      for (const skill of pack.skills) {
+        assert.equal(skillProblem({
+          name: language.text(skill.name), description: language.text(skill.description), instructions: language.text(skill.instructions),
+        }), undefined, tag + " " + skill.key);
+      }
+      for (const doc of pack.policiesDrive?.documents ?? []) {
+        assert.match(language.text(doc.body), /^# .+\n/, tag + " " + doc.key);
+      }
+    }
+    const company = starterCompany(language);
+    assert.deepEqual(company.replayCases.map(item => item.expected), SIMULATED_COMPANY.replayCases.map(item => item.expected));
+    assert.deepEqual(company.replayCases.map(item => item.snapshot.prompt), SIMULATED_COMPANY.replayCases.map(item => language.text(item.snapshot.prompt)));
+  }
+  assert.equal((await loadStarterPackLanguage("zh-Hant")).tag, "zh-TW");
+  assert.equal((await loadStarterPackLanguage("zh-Hant-HK")).tag, "zh-HK");
+  assert.equal((await loadStarterPackLanguage("fr-CA")).tag, "fr-FR");
+  assert.equal((await loadStarterPackLanguage("../unknown")).tag, "en-US");
+});
+
+test("each non-empty starter pack previews the same people and opening messages it installs in every language", async () => {
   const sizes = {
     "small-team": 5, finance: 8, manufacturing: 12, engineering: 9, "sales-support": 8, "hr-admin": 7,
     "legal-procurement": 6, "retail-ops": 11, "consulting-agency": 8, "marketing-brand": 7, "logistics-supply": 10,
     "construction-engineering": 12, "healthcare-clinic": 9, "education-training": 8, "simulated-company": 20,
   };
   assert.equal(starterTeamSize("blank"), 0);
-  for (const locale of ["en-US", "zh-CN"]) {
+  for (const { tag } of interfaceLanguages) {
+    const locale = await loadStarterPackLanguage(tag);
     const questions = new Set<string>();
     const names = new Set<string>();
     const copy = new Set<string>();
@@ -289,15 +334,15 @@ test("each non-empty starter pack previews the same people and opening messages 
       assert.equal(new Set(story.comments.map(note => note.speaker)).size, story.comments.length);
       assert.ok(story.comments.some(note => note.kind === "doc"));
       assert.ok(story.comments.some(note => note.kind === "sheet"));
-      const memo = pack.samples.find(sample => sample.kind === "doc")!.body[locale === "zh-CN" ? "zh-CN" : "en"];
+      const memo = locale.text(pack.samples.find(sample => sample.kind === "doc")!.body);
       for (const note of story.comments) {
         assert.ok(story.people[note.speaker], pack.id);
-        if (note.kind === "doc") assert.ok(memo.includes(note.quote), pack.id);
+        if (note.kind === "doc") assert.ok(memo.includes(note.quote), tag + " " + pack.id + " " + note.quote);
       }
       for (const line of [story.brief, ...story.comments.map(note => note.text), story.greeting, story.slides, story.workflow, story.discussion.at(-1)!.text,
         ...story.meetings.map(meeting => meeting.title), ...story.steps.map(step => step.title)]) {
         assert.equal(copy.has(line), false, line);
-        assert.equal(/\p{Script=Han}/u.test(line), locale === "zh-CN", line);
+        if (tag !== "ja-JP") assert.equal(/\p{Script=Han}/u.test(line), tag.startsWith("zh-"), line);
         copy.add(line);
       }
       assert.equal(story.discussion[1].text, story.question);
@@ -310,7 +355,7 @@ test("each non-empty starter pack previews the same people and opening messages 
         names.add(person.name);
         assert.ok(story.discussion.some(message => message.speaker === index), person.name);
       }
-      assert.equal(/\p{Script=Han}/u.test(story.question), locale === "zh-CN", pack.id);
+      if (tag !== "ja-JP") assert.equal(/\p{Script=Han}/u.test(story.question), tag.startsWith("zh-"), pack.id);
       questions.add(story.question);
     }
     assert.equal(questions.size, 15);

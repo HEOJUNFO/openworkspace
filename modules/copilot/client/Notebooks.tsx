@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   notebookBriefKinds,
   type KnowledgePassage, type KnowledgeSearchPage, type NotebookAskResult, type NotebookBriefKind,
-  type NotebookBriefResult, type NotebookCitation, type NotebookDetail, type NotebookSummary,
+  type NotebookBriefResult, type NotebookCitation, type NotebookDetail, type NotebookNoteKind, type NotebookSummary,
 } from "@open-workspace/core/knowledge";
 import { callCapability, capabilityAvailability } from "@open-workspace/client-core/capabilities";
 import { useT } from "@open-workspace/client-core/i18n";
@@ -42,7 +42,9 @@ function CitationList({ citations, highlighted }: { citations: NotebookCitation[
   </ol>;
 }
 
-const briefLabels: Record<NotebookBriefKind, string> = {
+const noteLabels: Record<NotebookNoteKind, string> = {
+  answer: "copilot.notebooks.kindAnswer",
+  note: "copilot.notebooks.kindNote",
   study_guide: "copilot.notebooks.brief.study_guide",
   briefing: "copilot.notebooks.brief.briefing",
   faq: "copilot.notebooks.brief.faq",
@@ -392,7 +394,7 @@ export default function Notebooks({ initialId }: { initialId?: string }) {
                     {...pendingButton(busy === "brief:" + kind, aiDisabled || Boolean(busy) || selectedSources.size === 0)}
                     title={aiDisabled ? modelStatus.reason : undefined}
                     onClick={() => void generateBrief(kind)}>
-                    {t(briefLabels[kind])}
+                    {t(noteLabels[kind])}
                   </button>
                 ))}
               </div>
@@ -402,7 +404,7 @@ export default function Notebooks({ initialId }: { initialId?: string }) {
                   {detail.notes.map(note => (
                     <article key={note.id} className="nb-note-card">
                       <div className="nb-note-head">
-                        <span className="nb-badge">{note.kind in briefLabels ? t(briefLabels[note.kind as NotebookBriefKind]) : note.kind}</span>
+                        <span className="nb-badge">{t(noteLabels[note.kind])}</span>
                         <strong>{note.title}</strong>
                       </div>
                       <div className="nb-note-body"><ReadOnlyAnswer text={note.content} onCitation={setHighlightedCitation}/></div>

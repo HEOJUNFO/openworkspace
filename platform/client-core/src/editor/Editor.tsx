@@ -803,7 +803,13 @@ function Editor({ file, kind, back, closing, returnTo, reviewOnPhone, form, setD
     trash: () => { keepFreshFile(file.id); return leave(async () => { await updateFile(file.id, { trashedAt: Date.now() }); return back; }); },
     download: exportFile,
     fullScreen: () => document.fullscreenElement ? document.exitFullscreen() : shell.current?.requestFullscreen(),
-    setLocale: chooseInterfaceLocale,
+    setLocale: language => chooseInterfaceLocale(language, async () => {
+      await loaded?.product.prepareLocale?.(language, Boolean(loaded.session.collaboration));
+      if (editable && !lost) {
+        loaded?.session.prepareSave?.();
+        await flushRef.current({ allowOffline: true });
+      }
+    }),
     zoom: (ratio) => { setZoom(ratio); return loaded?.session.zoom(ratio); },
     saveAs: async (content, extension) => {
       keepFreshFile(file.id);

@@ -54,7 +54,7 @@ export default {
   },
   "identity.platform.linkLifetimeMinutes": {
     label: "聊天账号关联链接有效期（分钟）",
-    description: "发言人一次性确认链接的有效时间，默认为 10 分钟。",
+    description: "发言人一次性确认链接的有效时间。根据 RFC 6749 第 4.1.2 节，默认为 10 分钟。",
   },
   "identity.platform.taskInputHours": {
     label: "聊天任务等待本人回复的时长（小时）",
@@ -99,24 +99,24 @@ export default {
   },
   "identity.signingKeyRotationDays": {
     label: "身份令牌签名密钥轮换间隔（天）",
-    description: "每个密钥用于签发身份令牌的天数。下一把密钥会提前一小时公布。",
+    description: "每个密钥用于签发 ID 令牌的天数。新密钥会提前一小时公布，旧密钥仍会公布，以便验证已签发的令牌。",
   },
   "identity.sessionMaxHours": {
     label: "最长会话时长（小时）",
-    description: "成员登录此组织后必须重新登录的时间间隔，默认为 14 天（336 小时）。",
+    description: "成员登录此组织后，间隔多少小时必须重新登录。Google Workspace 的默认值为 14 天（336 小时）。",
   },
   "identity.appSessionMaxHours": {
     label: "已连接应用重新登录间隔（小时）",
-    description: "适用的应用和程序到期后必须重新登录才能使用或刷新令牌。已有授权保留。默认间隔为 16 小时，使用自有凭据的服务账号不受影响。",
+    description: "identity.appSessionScope 指定的应用和程序到期后必须重新登录才能使用或刷新令牌。已有授权保留。Google Cloud 会话控制的默认间隔为 16 小时。使用自有凭据的服务账号不受影响。",
   },
   "identity.appSessionScope": {
     label: "需要定期重新登录的应用",
-    description: "可仅要求获授管理权限的应用重新登录，其他应用沿用网页会话时长。也可要求所有应用重新登录，信任终端不会延长登录期限。",
+    description: "选择 administration 时，只有获授管理权限的应用需要重新登录，与 Google Cloud 控制台及其工具的会话控制类似。其他应用沿用网页会话时长。选择 all 时，所有应用都需重新登录，信任终端不会延长登录期限。",
     options: { administration: "获授管理权限的应用", all: "所有应用" },
   },
   "identity.appSessionTrustedExempt": {
     label: "受信任应用免于重新登录",
-    description: "允许管理员在应用访问控制中标为受信任的应用使用到授权结束。默认关闭。",
+    description: "与 Google Cloud 会话控制类似，允许管理员在应用访问控制中标为受信任的应用使用到授权结束。默认关闭。",
   },
   "identity.secondStep": {
     label: "登录时进行两步验证",
@@ -125,7 +125,7 @@ export default {
   },
   "identity.secondStepApplies": {
     label: "对本群组应用两步验证要求",
-    description: "默认开启。成员所在的任一群组关闭此项后，即使组织要求两步验证，该成员也可免于验证。群组要求使用安全密钥的规则仍然适用。",
+    description: "默认开启。与 Google Workspace 一样，群组设置优先。成员所在的任一群组关闭此项后，即使组织要求两步验证，该成员也可免于验证。群组要求使用安全密钥的规则仍然适用。",
   },
   "identity.secondStepFrom": {
     label: "两步验证强制生效日期",
@@ -133,7 +133,7 @@ export default {
   },
   "identity.secondStepEnrollmentDays": {
     label: "新成员设置两步验证的宽限期（天）",
-    description: "自账号创建起，允许新成员暂不使用两步验证或安全密钥登录以完成设置的天数。默认为 0，即无宽限期。",
+    description: "自账号创建起，允许新成员暂不使用两步验证或安全密钥登录以完成设置的天数。与 Google Workspace 一样，默认为 0，即无宽限期。",
   },
   "identity.securityKey": {
     label: "使用安全密钥登录",
@@ -142,7 +142,7 @@ export default {
   },
   "identity.passwordMinLength": {
     label: "密码最短长度",
-    description: "此组织的工作区密码至少包含的字符数。默认为 8，最多可设为 100。",
+    description: "此组织的工作区密码至少包含的字符数。与 Google Workspace 一样，默认为 8，最多可设为 100。",
   },
   "identity.passwordMaxLength": {
     label: "密码最长长度",
@@ -150,7 +150,7 @@ export default {
   },
   "identity.passwordStrong": {
     label: "强制使用高强度密码",
-    description: "默认开启。拒绝常见、过于简单或由成员姓名、邮箱地址构成的密码。",
+    description: "与 Google Workspace 一样，默认开启。无论长度如何，拒绝常见、过于简单或由成员姓名、邮箱地址构成的密码。",
   },
   "identity.passwordReuse": {
     label: "允许重复使用密码",
@@ -158,11 +158,11 @@ export default {
   },
   "identity.passwordHistory": {
     label: "记住的密码数量",
-    description: "禁止重复使用密码时，限制新密码不得重复的历史密码数量，含当前密码。默认为 24 个。",
+    description: "禁止重复使用密码时，限制新密码不得重复的历史密码数量，含当前密码。可设为 1 至 24 个。Google 未公布默认值，因此采用 Microsoft 的默认值 24 个。",
   },
   "identity.passwordExpiryDays": {
     label: "密码有效期（天）",
-    description: "从上次设置密码起计算。到期后，成员下次登录时必须更改密码。默认为 0，表示永不过期。",
+    description: "从上次设置密码起计算。到期后，成员下次登录时必须更改密码。与 Google Workspace 一样，默认为 0，表示永不过期。",
   },
   "identity.passwordEnforceNextSignIn": {
     label: "下次登录时执行密码政策",

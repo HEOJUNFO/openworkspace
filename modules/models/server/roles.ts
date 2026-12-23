@@ -14,6 +14,7 @@ import { hasConfiguredModel, type DeclaredUse } from "./calls.ts";
 import { proposalOf, serves } from "./catalog.ts";
 import type { DeclaredFeature } from "./features.ts";
 import { policyKeys, refKey } from "./policy.ts";
+import { featureTranslation } from "./refusals.ts";
 import type {
   FeatureSetting, KindDefault, ModelConnection, ModelEntry, ModelRef, ModelRoleBinding, ModelsRepository, UseSetting, UseUsageSummary,
 } from "./repository.ts";
@@ -397,7 +398,7 @@ export function createRoles(options: RolesOptions): RolesService {
   }
 
   async function buildRoleView(
-    workspace: string,
+    context: ExecutionContext,
     role: ModelKind,
     snap: RoleSnapshot,
     useSettings: Map<string, UseSetting>,
@@ -443,7 +444,7 @@ export function createRoles(options: RolesOptions): RolesService {
           overrides.push({
             use: id,
             label: declared.declaration.label,
-            ...(feat ? { feature: feat.declaration.id, featureName: feat.declaration.name } : {}),
+            ...(feat ? { feature: feat.declaration.id, featureName: featureTranslation(feat.declaration, context)?.name ?? feat.declaration.name } : {}),
             featureEnabled: featEnabled,
             model: setting.model,
             ...(setting.overrideBy ? { overrideBy: setting.overrideBy } : {}),
@@ -459,7 +460,7 @@ export function createRoles(options: RolesOptions): RolesService {
         if (feat) {
           const entry = followingByFeature.get(feat.declaration.id) ?? {
             feature: feat.declaration.id,
-            name: feat.declaration.name,
+            name: featureTranslation(feat.declaration, context)?.name ?? feat.declaration.name,
             uses: [],
           };
           entry.uses.push(id);
@@ -818,7 +819,7 @@ export function createRoles(options: RolesOptions): RolesService {
       const useMap = new Map(useList.map((entry) => [entry.use, entry]));
       const featureMap = new Map(featureList.map((entry) => [entry.feature, entry]));
       const roles = await Promise.all(
-        modelRoleOrder.map((role) => buildRoleView(context.workspace, role, snap, useMap, featureMap, usageSummary)),
+        modelRoleOrder.map((role) => buildRoleView(context, role, snap, useMap, featureMap, usageSummary)),
       );
       const suggestions = await setupSuggestions(context.workspace, snap);
       return { roles: roles.map(role => {
@@ -851,7 +852,7 @@ export function createRoles(options: RolesOptions): RolesService {
       ]);
       const useMap = new Map(useList.map((entry) => [entry.use, entry]));
       const featureMap = new Map(featureList.map((entry) => [entry.feature, entry]));
-      return buildRoleView(context.workspace, role, snap, useMap, featureMap, usageSummary);
+      return buildRoleView(context, role, snap, useMap, featureMap, usageSummary);
     }),
 
     capability<{ role: ModelKind; model?: ModelRef | null; fallback?: ModelRef | null }>({
@@ -952,7 +953,7 @@ export function createRoles(options: RolesOptions): RolesService {
         if (feat) {
           const entry = affectedByFeature.get(feat.declaration.id) ?? {
             feature: feat.declaration.id,
-            name: feat.declaration.name,
+            name: featureTranslation(feat.declaration, context)?.name ?? feat.declaration.name,
             uses: [],
           };
           entry.uses.push(id);
@@ -1102,7 +1103,7 @@ export function createRoles(options: RolesOptions): RolesService {
       ]);
       const useMap = new Map(useList.map((entry) => [entry.use, entry]));
       const featureMap = new Map(featureList.map((entry) => [entry.feature, entry]));
-      const view = await buildRoleView(context.workspace, role, snap, useMap, featureMap, usageSummary);
+      const view = await buildRoleView(context, role, snap, useMap, featureMap, usageSummary);
       return { ...view, affectedUses };
     }),
   ];

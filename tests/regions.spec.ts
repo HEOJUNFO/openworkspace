@@ -189,7 +189,7 @@ test("the operations view says what the server runs on, and which shortcomings o
     await expect(check(name)).toContainText("Working");
     await expect(check(name)).toContainText("Whether work goes on");
   }
-  // A language shown in its fallback and a font nobody manages are declared, and only change what is shown.
+  // Partial packs and unmanaged fonts are declared, and only change what is shown.
   for (const name of ["Language packs", "Fonts"]) {
     await expect(check(name)).toContainText("Degraded");
     await expect(check(name)).toContainText("Only what is shown");
@@ -199,11 +199,16 @@ test("the operations view says what the server runs on, and which shortcomings o
   await expect(runtime.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Node.js", exact: true }) })).toContainText(/v\d+\.\d+/);
   await expect(runtime.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Time zone database", exact: true }) })).toContainText(/\d{4}[a-z], \d+ zones/);
   await expect(runtime.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Fonts", exact: true }) })).toContainText("No font set is registered");
-  // The languages with texts of their own, with what this page's catalogs lack; the others in their fallback.
+  // A partial pack is inspected on demand, without switching the language or loading its peers.
   const languages = page.getByRole("table", { name: "Languages" });
   await expect(languages.getByRole("row").filter({ hasText: "zh-CN" })).toContainText("Its own texts");
   await expect(languages.getByRole("row").filter({ hasText: "en-US" })).toContainText("None");
-  await expect(languages.getByRole("row").filter({ hasText: "ja-JP" })).toContainText("Shown in its fallback");
+  const japanese = languages.getByRole("row").filter({ hasText: "ja-JP" });
+  await expect(japanese).toContainText("Awaiting review");
+  await japanese.getByRole("button", { name: "Check messages for 日本語" }).click();
+  await expect(japanese.getByRole("cell", { name: "None", exact: true })).toBeVisible();
+  await expect(languages.getByRole("row").filter({ hasText: "de-DE" }).getByRole("button")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
   // Where each declared provider keeps and computes data, and whether the organization's policy allows it.
   const providers = page.getByRole("table", { name: "Where providers keep and compute data" });
   await expect(providers.getByRole("row").filter({ hasText: "Test model provider" })).toContainText("us-east");
@@ -224,6 +229,7 @@ test("both pages are in Chinese with no text missing, and fit a phone", async ({
     await page.goto("/#/admin/p/region.operations");
     await expect(page.getByRole("heading", { name: "运维", exact: true, level: 1 })).toBeVisible();
     await expect(page.getByRole("table", { name: "检查" })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "ja-JP" })).toContainText("待校审");
     type Missing = { id: string }[];
     const missing: Missing = await page.evaluate(() => (globalThis as unknown as { openWorkspaceMessages: { missing: (locale: string) => Missing } }).openWorkspaceMessages.missing("zh-CN"));
     expect(missing.filter(({ id }) => /^admin\.(regions|operations|setting\.region|admin\.region)\./.test(id))).toEqual([]);

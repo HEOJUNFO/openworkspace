@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
-import { displayFormats, displayTimeZone } from "@open-workspace/client-core/localization";
+import { displayFormats, displayNumber, displayTimeZone } from "@open-workspace/client-core/localization";
 import { usePendingAction } from "@open-workspace/client-core/ui/usePendingAction";
 import { formatWhen } from "@open-workspace/client-core/model";
 import { UserText } from "@open-workspace/client-core/text";
@@ -13,9 +13,11 @@ import { Select } from "@open-workspace/client-core/ui/Select";
 import { TextArea } from "@open-workspace/client-core/ui/TextArea";
 import { TextField } from "@open-workspace/client-core/ui/TextField";
 import type { ScheduledActionList, ScheduledActionView } from "@open-workspace/copilot-contracts";
+import { taskStates } from "@open-workspace/core/task";
 import type { DstPolicy } from "@open-workspace/core/localization";
 import { cronFor, type Preset } from "./schedule-time";
 
+const RUN_STATES = new Set<string>([...taskStates, "suppressed"]);
 const PRESETS: Preset[] = ["daily", "weekdays", "weekly", "monthly", "custom"];
 const WEEKDAYS = ["1", "2", "3", "4", "5", "6", "0"] as const;
 const MONTH_DAYS = Array.from({ length: 28 }, (_, index) => String(index + 1));
@@ -177,7 +179,7 @@ export function ScheduledActions() {
     <div className="ag-scheduled-head">
       <div>
         <h2 id="ag-scheduled-heading"><Clock3 size={20} aria-hidden/>{t("copilot.scheduled.title")}
-          {data && <span className="ag-chip" role="status">{t("copilot.scheduled.quota", { active: String(data.activeCount), limit: String(data.limit) })}</span>}
+          {data && <span className="ag-chip" role="status">{t("copilot.scheduled.quota", { active: data.activeCount, limit: data.limit })}</span>}
         </h2>
         <p className="ag-detail">{t("copilot.scheduled.lead")}</p>
       </div>
@@ -189,7 +191,7 @@ export function ScheduledActions() {
     {data && !ready && <p className="ag-scheduled-disabled" role="status">
       <Info size={18} aria-hidden/>{data.availability.reason ?? t("copilot.scheduled.unavailable")}
     </p>}
-    {atLimit && ready && <p className="ag-detail" role="note">{t("copilot.scheduled.limitReached", { limit: String(data!.limit) })}</p>}
+    {atLimit && ready && <p className="ag-detail" role="note">{t("copilot.scheduled.limitReached", { limit: data!.limit })}</p>}
     {problem && <p className="cp-error" role="alert">{problem}
       {!data && <Button onClick={() => { setProblem(""); void load(); }}>{t("workspace.tryAgain")}</Button>}
     </p>}
@@ -207,7 +209,7 @@ export function ScheduledActions() {
           {WEEKDAYS.map(day => <option key={day} value={day}>{t(`copilot.scheduled.day.${day}`)}</option>)}
         </Select>}
         {preset === "monthly" && <Select label={t("copilot.scheduled.dayOfMonth")} value={monthDay} onChange={event => changeMonthDay(event.target.value)}>
-          {MONTH_DAYS.map(day => <option key={day} value={day}>{day}</option>)}
+          {MONTH_DAYS.map(day => <option key={day} value={day}>{displayNumber(Number(day))}</option>)}
         </Select>}
         {preset === "custom"
           ? <TextField label={t("copilot.scheduled.cron")} value={cron} required onChange={event => setCron(event.target.value)}/>
@@ -271,12 +273,15 @@ export function ScheduledActions() {
           <span className="ag-detail"><UserText>{action.prompt}</UserText></span>
           <span className="ag-detail">
             {t("copilot.scheduled.rule", { rule: action.cron ?? action.every ?? action.after ?? "", zone: action.timeZone ?? "UTC" })}
-            {action.enabled && action.next && ` · ${t("copilot.scheduled.nextRun", { local: action.next.occurrence })}`}
+            {action.enabled && action.next && ` · ${t("copilot.scheduled.nextRun", { local: upcoming(action.next.occurrence) })}`}
           </span>
           {action.paused && <span className="ag-detail">{t("copilot.scheduled.paused", { reason: action.paused.reason })}</span>}
           <div className="ag-scheduled-links">
             <a className="ag-link" href={`#/flows/f/${encodeURIComponent(action.id)}`}><ExternalLink size={16}/>{t("copilot.scheduled.openFlow")}</a>
-            {action.lastRun && <a className="ag-link" href={`#/flows/r/${encodeURIComponent(action.lastRun.id)}`}><ExternalLink size={16}/>{t("copilot.scheduled.lastRun", { state: action.lastRun.state, when: formatWhen(action.lastRun.at, locale) })}</a>}
+            {action.lastRun && <a className="ag-link" href={`#/flows/r/${encodeURIComponent(action.lastRun.id)}`}><ExternalLink size={16}/>{t("copilot.scheduled.lastRun", {
+              state: RUN_STATES.has(action.lastRun.state) ? t(`copilot.scheduled.state.${action.lastRun.state}`) : action.lastRun.state,
+              when: formatWhen(action.lastRun.at, locale),
+            })}</a>}
           </div>
         </div>
         <div className="ag-buttons">

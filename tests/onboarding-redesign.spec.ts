@@ -460,7 +460,7 @@ test("Track A setup visual stage, dual-theme & reduced motion, DeepSeek tiers, i
     await expect(boundaries.getByLabel("Proactive background check-ins")).toBeVisible();
     await boundaries.getByLabel("Member-created personal skills").selectOption("true");
     await expect(boundaries.getByRole("status")).toContainText("Will take effect on confirm:");
-    await page.getByRole("button", { name: /^Turn on \d+ features$/ }).click();
+    await page.getByRole("button", { name: /^Turn on \d+ features?$/ }).click();
 
     // 6. Step O5 (organization.starterPack): apply Finance pack, verify Policies Drive, and safely remove pack preserving user files.
     await expect(page.getByRole("heading", { name: "Workspace starter pack" })).toBeVisible();
@@ -599,6 +599,10 @@ test("Redesigned agent identity card and SkillPickerModal search, category filte
 
     // Verify 1-click open-source SKILL.md import tab parses and activates a pasted SKILL.md.
     await modal.getByRole("tab", { name: "Import SKILL.md" }).click();
+    await modal.getByRole("textbox").fill("Missing frontmatter");
+    await expect(modal.getByRole("alert")).toContainText("A SKILL.md starts with its frontmatter between --- lines.");
+    await modal.getByRole("textbox").fill("---\nname: vendor-sla-check\n---\nReview the contract.");
+    await expect(modal.getByRole("alert")).toContainText("A skill needs a line that says when it applies.");
     await modal.getByRole("textbox").fill([
       "---",
       "name: vendor-sla-check",
@@ -756,7 +760,7 @@ test("CSV bulk import and one-time account activation via 8-character code and d
     await page.getByLabel("CSV content").fill(csvContent);
     await page.getByRole("button", { name: "Preview import (dry run)" }).click();
     await expect(page.getByRole("status")).toContainText("2 to create");
-    await page.getByRole("button", { name: "Apply 2 change(s)" }).click();
+    await page.getByRole("button", { name: "Apply 2 changes", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Import applied" })).toBeVisible();
 
     const activationCard = page.getByRole("region", { name: "Activate newly imported members" });
@@ -856,8 +860,11 @@ test("Admin Users & CSV onboarding UX: mail-aware invitations, link regeneration
     await inviteDialog.getByLabel("Email", { exact: true }).fill("erin@example.com");
     const linkToggle = inviteDialog.getByRole("checkbox", { name: "Create a link to share instead of sending an email" });
     await expect(linkToggle).toBeChecked();
+    await expect(inviteDialog).toContainText("Set up workspace mail to send invitations automatically.");
+    await expect(inviteDialog.getByRole("link", { name: "Workspace mail" })).toHaveAttribute("href", "#/admin/p/outbound.settings");
     await linkToggle.uncheck();
-    await expect(inviteDialog.getByRole("alert")).toContainText("Workspace mail is not configured");
+    await expect(inviteDialog.getByRole("alert")).toContainText("Select “Create a link to share” or set up email delivery first.");
+    await expect(inviteDialog.getByRole("alert").getByRole("link", { name: "Workspace mail" })).toHaveAttribute("href", "#/admin/p/outbound.settings");
     await linkToggle.check();
     await inviteDialog.getByRole("button", { name: "Create link" }).click();
 
@@ -900,12 +907,15 @@ test("Admin Users & CSV onboarding UX: mail-aware invitations, link regeneration
     await page.getByLabel("CSV content", { exact: true }).fill(mixedCsv);
     await page.getByRole("button", { name: "Preview import (dry run)" }).click();
     await expect(page.getByRole("status")).toContainText("2 to create");
-    await page.getByRole("button", { name: "Apply 2 change(s)" }).click();
+    await page.getByRole("button", { name: "Apply 2 changes", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Import applied" })).toBeVisible();
+    await expect(page.getByRole("status")).toContainText("Processed 2 rows. 2 created, 0 updated, 0 suspended, 0 reactivated, 0 errors.");
 
     const csvActivationCard = page.getByRole("region", { name: "Activate newly imported members" });
     await csvActivationCard.getByLabel("Require employee ID check during activation").check();
-    await expect(csvActivationCard).toContainText("1 of 2 selected member(s) have no employee ID");
+    await expect(csvActivationCard).toContainText("Of the 2 members selected, 1 has no employee ID.");
+    await expect(csvActivationCard).toContainText("Set up outbound mail to send activation emails automatically.");
+    await expect(csvActivationCard).toContainText("You can reissue or revoke activation codes later on the Users page.");
     await expect(csvActivationCard.getByLabel("Send activation emails automatically (when mail is configured)")).toBeDisabled();
 
     // 3. Navigate away to Users WITHOUT generating codes on CSV page: Users shows Pending activation banner, badges, search, single-user issue/revoke, and batch issue.
@@ -979,7 +989,8 @@ test("Admin Users & CSV onboarding UX: mail-aware invitations, link regeneration
     await pendingBanner.getByRole("button", { name: "Issue activation codes" }).click();
     const batchDialog = page.getByRole("dialog", { name: "Issue activation codes" });
     await expect(batchDialog.getByLabel("Require employee ID check during activation")).toBeDisabled();
-    await batchDialog.getByRole("button", { name: "Generate for 1 member(s)" }).click();
+    await expect(batchDialog).toContainText("1 member who has not activated their account");
+    await batchDialog.getByRole("button", { name: "Generate for 1 member", exact: true }).click();
     await expect(batchDialog.getByRole("button", { name: "Download one-time distribution CSV" })).toBeVisible();
     await batchDialog.getByRole("button", { name: "Done" }).click();
 
@@ -1053,8 +1064,14 @@ test("BP70: rehearse Northstar decisions, start in a separate organization and r
     const review = page.getByRole("region", { name: "Should Globex pay in October?" });
     await review.getByRole("button", { name: "300 seats" }).click();
     await expect(review).toContainText("16,500");
+    const packLanguage = page.getByLabel("Pack language");
+    await packLanguage.selectOption("fr-FR");
+    await expect(page.getByRole("region", { name: /Globex doit-elle payer en octobre/ })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
     expect(await northstar()).toEqual(originalPack);
     expect(await files()).toEqual(afterSetup);
+    await packLanguage.selectOption("en-US");
+    await expect(review).toContainText("16,500");
     await page.getByRole("button", { name: "Start in a new organization" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill("Northstar Lab");
@@ -1335,6 +1352,11 @@ test("BP70: open a sample team in Chat, clean up and start a different industry 
     await industry.selectOption("small-team");
     await expect(contents.locator(".og-sp-page tr").nth(1).locator("td")).toHaveText(["Self-serve", "20", "12"]);
     await expect(contents.locator('[data-kind="doc"] .og-sp-page')).toContainText("Pilot activation");
+    await page.getByLabel("Pack language").selectOption("fr-FR");
+    await expect(contents.locator(".og-sp-page tr").nth(1).locator("td")).toHaveText(["Inscription autonome", "20", "12"]);
+    await expect(contents.locator(".og-sp-caption > span")).toHaveText([
+      "Activation des équipes pilotes · Modèle", "Activation des équipes pilotes · Décision", "Activation des équipes pilotes",
+    ]);
     await page.getByLabel("Pack language").selectOption("zh-CN");
     await expect(contents.locator(".og-sp-page tr").nth(1)).toContainText("自助注册");
     await expect(contents.locator(".og-sp-caption > span")).toHaveText(["试点团队激活测算表", "试点团队激活决策书", "试点团队激活"]);

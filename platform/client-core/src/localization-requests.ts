@@ -4,7 +4,8 @@ import { formatters } from "@open-workspace/intl/format";
 import { negotiate } from "@open-workspace/intl/negotiate";
 import { session } from "./account";
 import { callCapability } from "./capabilities";
-import { applyLocale, getLocale, loadLocale, setCatalogFallback, setOrganizationTexts } from "./i18n";
+import { applyLocale, getLocale, leaveSetupCatalogs, loadLocale, setCatalogFallback, setOrganizationTexts } from "./i18n";
+import { changeLanguage } from "./language-change";
 import { deviceTimeZone, publishLocalization, setSignInLocales } from "./localization";
 import { serverStatus } from "./server";
 
@@ -42,7 +43,9 @@ function organizationTexts(view: LocalizationPreferencesView) {
  */
 export async function apply(view: LocalizationPreferencesView) {
   const request = ++appliedSequence;
-  const [, pack] = await Promise.all([loadLocale(view.context.uiLocale).catch(() => {}), organizationTexts(view)]);
+  const loading = organizationTexts(view);
+  await loadLocale(view.context.uiLocale, { organizationPack: loading }).catch(() => {});
+  const pack = await loading;
   if (request !== appliedSequence) return;
   setOrganizationTexts(pack && {
     locale: view.context.uiLocale, revision: view.context.catalogRevision, entries: new Map(Object.entries(pack.entries)),
@@ -50,19 +53,32 @@ export async function apply(view: LocalizationPreferencesView) {
   publishLocalization(view, formatters(view.context));
 }
 
-export async function refresh() {
+export async function refresh(options?: { languageChange?: boolean }) {
   const request = ++readSequence;
   const applied = appliedSequence;
   const expectedWorkspace = (await session())?.principal?.workspace?.id;
   const view = await callCapability<LocalizationPreferencesView>("localization.preferences.get", { deviceTimeZone: deviceTimeZone(), expectedWorkspace });
-  if (request === readSequence && applied === appliedSequence) await apply(view);
+  const latest = () => request === readSequence && applied === appliedSequence;
+  if (!latest()) return view;
+  // An organization setting can change the effective language for the person who saved it.
+  // Retrying the download must never repeat the administrator's write.
+  if (options?.languageChange && view.context.uiLocale !== getLocale()) {
+    await changeLanguage(view.context.uiLocale, async () => {
+      if (latest()) await apply(view);
+    });
+  } else {
+    await apply(view);
+  }
   return view;
 }
 
 export async function saveLanguage(locale: string, expectedVersion: number, expectedWorkspace: string) {
   await callCapability<LocalizationPreferencesView>("localization.preferences.update", {
     deviceTimeZone: deviceTimeZone(), expectedWorkspace, changes: { uiLocale: { value: locale, expectedVersion } },
-  }).then(apply, () => refresh().catch(() => undefined));
+  }).then(apply, async error => {
+    await refresh().catch(() => undefined);
+    throw error;
+  });
 }
 
 export async function load() {
@@ -74,7 +90,11 @@ export async function load() {
   }
   if (!who) return;
   if (who.principal?.workspace) {
-    await refresh();
+    leaveSetupCatalogs();
+    // A minimal installation may have no localization service. Its signed-in
+    // pages still need the full catalogs after the initial setup steps.
+    if (!choices) await loadLocale();
+    else await refresh();
     return;
   }
   if (!choices) return;

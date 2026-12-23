@@ -11,6 +11,7 @@ import type { DelegationRole, ListedRuling } from "@open-workspace/core/agent-de
 import type { AgentLimit, AgentPolicy } from "@open-workspace/server-core/agents";
 import { placesOf, type ConfigurationService } from "@open-workspace/server-core/config/service";
 import type { ServerConfigDefinition } from "@open-workspace/server-core/config/values";
+import { copilotMessages } from "./run-messages.ts";
 
 /*
  * What a person's agent may do (WA1; WSA-011, WSA-060 to WSA-066; decision 0042). Each rule is a setting of Copilot
@@ -140,9 +141,15 @@ export function createPolicy(configuration: ConfigurationService, effectOf: (cap
     return { value, level: levelOf(effective.source), ...(locked ? { locked } : {}) };
   }
 
-  async function rule(context: ExecutionContext, key: string): Promise<AgentRule> {
+  type Translate = Awaited<ReturnType<typeof copilotMessages>>;
+  function sourceName(t: Translate, level: RuleLevel, groups?: string[]) {
+    if (level !== "group") return t(`copilot.policy.level.${level}`);
+    return groups?.length ? t("copilot.policy.level.group", { groups: groups.join(", ") }) : t("copilot.policy.group");
+  }
+
+  async function rule(context: ExecutionContext, key: string, t: Translate): Promise<AgentRule> {
     const definition = configuration.definition(key);
-    if (!definition) throw new WorkspaceError("not_found", `${key} is not a rule of the agent.`);
+    if (!definition) throw new WorkspaceError("not_found", t("copilot.policy.unknown", { key }));
     const [effective, own] = await Promise.all([resolve(context, key), configuration.stored(key, "user", at(context))]);
     // What the levels above leave: the rule as it would be without the person's own value.
     const above = own.value === undefined ? effective : await configuration.preview(key, "user", at(context), { expectedVersion: own.version, actor: context.actor.id }).catch(() => effective);
@@ -150,12 +157,19 @@ export function createPolicy(configuration: ConfigurationService, effectOf: (cap
     const options: (string | boolean)[] = definition.type === "boolean" ? [false, true] : definition.options ?? [];
     const upper = above.value;
     const index = (value: unknown) => definition.type === "boolean" ? (value ? 1 : 0) : options.indexOf(value as string);
-    const aboveLevel = levelOf(above.source);
     const choices = options.map((value) => {
-      if (locked) return { value, available: value === effective.value, ...(value === effective.value ? {} : { reason: `Locked by ${levelWords(locked.level)}: ${locked.reason}` }) };
+      if (locked) {
+        if (value === effective.value) return { value, available: true };
+        const level = sourceName(t, locked.level);
+        return { value, available: false, reason: t("copilot.policy.locked", { level, reason: locked.reason }) };
+      }
       if (upper === undefined || index(value) <= index(upper)) return { value, available: true };
-      const strictest = index(upper) === 0 && definition.type !== "boolean";
-      return { value, available: false, reason: strictest ? `${capitalized(levelWords(aboveLevel, above.sourceGroups))} forbids it.` : `${capitalized(levelWords(aboveLevel, above.sourceGroups))} allows at most ${String(upper)}.` };
+      const level = sourceName(t, levelOf(above.source), above.sourceGroups);
+      // These limits still allow a narrower action. The remaining minimum settings disable the action entirely.
+      const reason = upper === "ask" || upper === "read" || upper === "forMe" || upper === "suggest"
+        ? t("copilot.policy.limit", { level, value: t(`copilot.policy.value.${upper}`) })
+        : t("copilot.policy.forbidden", { level });
+      return { value, available: false, reason };
     });
     let value = effective.value as string | boolean;
     let level = levelOf(effective.source);
@@ -213,18 +227,20 @@ export function createPolicy(configuration: ConfigurationService, effectOf: (cap
       return { decision, rule: { key: rule.key, level: rule.level }, because };
     },
     async rules(context) {
-      return Promise.all(agentRuleKeys.map((key) => rule(context, key)));
+      const t = await copilotMessages(context);
+      return Promise.all(agentRuleKeys.map((key) => rule(context, key, t)));
     },
     async change(context, key, value, expectedVersion) {
-      if (!agentRuleKeys.includes(key)) throw new WorkspaceError("not_found", `${key} is not a rule of the agent.`);
-      const before = await rule(context, key);
+      const t = await copilotMessages(context);
+      if (!agentRuleKeys.includes(key)) throw new WorkspaceError("not_found", t("copilot.policy.unknown", { key }));
+      const before = await rule(context, key, t);
       if (value !== null) {
         const choice = before.choices.find((entry) => entry.value === value);
-        if (!choice) throw new WorkspaceError("invalid_input", `${key} is one of ${before.options.join(", ")}.`);
-        if (!choice.available) throw new WorkspaceError("forbidden", `${key} cannot be ${String(value)} for this agent: ${choice.reason}`);
+        if (!choice) throw new WorkspaceError("invalid_input", t("copilot.policy.invalid", { key, options: before.options.join(", ") }));
+        if (!choice.available) throw new WorkspaceError("forbidden", t("copilot.policy.refused", { key, value: String(value), reason: choice.reason ?? "" }));
       }
       await configuration.change(key, "user", at(context), { ...(value === null ? {} : { value }), expectedVersion, actor: context.actor.id }, context);
-      return rule(context, key);
+      return rule(context, key, t);
     },
     async explain(context, capability) {
       const module = capability.split(".")[0];
@@ -307,5 +323,3 @@ export function createPolicy(configuration: ConfigurationService, effectOf: (cap
   };
   return policy;
 }
-
-const capitalized = (text: string) => text[0].toUpperCase() + text.slice(1);

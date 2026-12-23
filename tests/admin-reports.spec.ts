@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { openAdminPage } from "./support/admin";
 import { api, call, closeAccounts, prepareAccounts, visit, workIn } from "./support/accounts";
+import { resetPreferences, setLanguage } from "./support/localization";
 import { SERVER, startEmpty } from "./support/workspace";
 
 /*
@@ -173,6 +174,18 @@ test("an administrator evaluates and triages security alerts in Alert center and
   await expect(page.getByRole("heading", { name: "Alert center", exact: true })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(2);
+
+  try {
+    await setLanguage(request, "ja-JP");
+    await page.reload();
+    const title = "組織データのエクスポートをリクエストしました";
+    const row = page.getByRole("row").filter({ hasText: title }).filter({ hasText: "local-user" }).first();
+    await row.getByRole("button", { name: "対応", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: title }).getByRole("textbox").last())
+      .toHaveValue("Verified scheduled quarterly backup export.");
+  } finally {
+    await resetPreferences({ request });
+  }
 });
 
 test("audit results load in batches and a new filter starts with the newest matches", async ({ browser }) => {

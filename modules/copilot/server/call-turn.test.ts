@@ -1,6 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { Caption } from "@open-workspace/core/call-agent";
+import { lecturePhrases } from "@open-workspace/core/call-presentation";
+import { interfaceLanguages } from "@open-workspace/core/localization";
 import { callAgentLoop } from "./call-loop.ts";
 import { decideTurn, lectureQuestion, parseSpokenHostCommand, SpeakingTracker, splitSentences } from "./call-turn.ts";
 
@@ -14,6 +16,25 @@ const caption = (overrides: Partial<Caption> = {}): Caption => ({
 });
 
 describe("call turn-taking rules", () => {
+  it("accepts only directly addressed lecture commands in every interface language", () => {
+    for (const { tag, direction } of interfaceLanguages) {
+      const phrases = lecturePhrases[tag];
+      assert.ok(phrases, tag);
+      const name = direction === "rtl" ? "Mochi، " : "Mochi, ";
+      for (const action of ["lecture", "pauseLecture", "resumeLecture", "stopLecture"] as const) {
+        const command = phrases[action];
+        assert.equal(parseSpokenHostCommand(name + command + ".", "Mochi"), action, tag);
+        assert.equal(parseSpokenHostCommand(command, "Mochi"), undefined, tag);
+        assert.equal(parseSpokenHostCommand(name + command, "Someone else"), undefined, tag);
+        assert.equal(parseSpokenHostCommand(name + command + "?", "Mochi"), undefined, tag);
+        assert.equal(parseSpokenHostCommand(name + command + " later", "Mochi"), undefined, tag);
+      }
+    }
+    assert.equal(parseSpokenHostCommand("Mochi, reprends l'exposé", "Mochi"), "resumeLecture");
+    assert.equal(parseSpokenHostCommand("Mochi، أوقف الشرح مؤقتا", "Mochi"), "pauseLecture");
+    assert.equal(parseSpokenHostCommand("Mochi, ne commence pas l’exposé", "Mochi"), undefined);
+  });
+
   it("ignores captions when held, from an agent, partial, or empty", () => {
     const base = { agentName: "Mochi", held: false, quiet: false, expectingReply: false, presenting: false, speakingShare: 0, maxSpeakingShare: 25 };
     assert.deepEqual(decideTurn({ ...base, held: true, caption: caption() }), { action: "ignore", reason: "held" });

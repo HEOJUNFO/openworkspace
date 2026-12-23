@@ -2,9 +2,10 @@ import { calendarDays } from "@open-workspace/intl/time";
 // The file model is shared with the workspace server, which keeps the same catalog by the same rules.
 import type { FileCapabilities } from "@open-workspace/core/access";
 import type { FileAccess, WorkspaceFile as Entry } from "@open-workspace/core/files";
+import { formatStorageBytes } from "@open-workspace/core/storage-quota";
 import { getLocale } from "./i18n";
 import type { InstantValue } from "@open-workspace/intl/format";
-import { displayFormats, displayTimeZone } from "./localization";
+import { displayFormats, displayNumber, displayTimeZone } from "./localization";
 export * from "@open-workspace/core/files";
 
 /**
@@ -21,7 +22,7 @@ export const isMine = (file: WorkspaceFile) => file.owner?.me ?? true;
 export const activityCalendar = (now = Date.now(), zone = displayTimeZone()) => calendarDays(zone, now);
 
 export function formatDate(time: number) {
-  return displayDate(time, "en", { month: "short", day: "numeric", year: "numeric" });
+  return displayDate(time, getLocale(), { month: "short", day: "numeric", year: "numeric" });
 }
 
 export function displayDateFormatter(locale: string, options: Omit<Intl.DateTimeFormatOptions, "timeZone">): (time: number) => string {
@@ -57,8 +58,16 @@ export function formatWhen(time: number, locale: string) {
     : sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
 }
 
+function byteAmount(value: number, digits: number) {
+  return displayNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+export function displayStorageBytes(bytes: number) {
+  return formatStorageBytes(bytes, byteAmount);
+}
+
 export function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024) return `${displayNumber(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${byteAmount(bytes / 1024, 1)} KB`;
+  return `${byteAmount(bytes / (1024 * 1024), 1)} MB`;
 }

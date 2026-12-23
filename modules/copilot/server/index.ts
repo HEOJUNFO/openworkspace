@@ -1,5 +1,7 @@
 import { workspacePage } from "@open-workspace/server-core/address";
 import { CAPABILITY_ID } from "@open-workspace/core/capability";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import { isWorkspaceError } from "@open-workspace/core/errors";
 import { translateSettings } from "@open-workspace/core/configuration";
 import { SPACE_AGENT_RUNS } from "@open-workspace/server-core/space-agents";
@@ -38,7 +40,7 @@ import { IDENTITY } from "@open-workspace/server-core/identity";
 import { LEARNING_CAPTURE, LEARNING_GOVERNANCE } from "@open-workspace/server-core/learning";
 import { PENDING_CHANGES_PORT, PENDING_CHANGES_REPOSITORY, PENDING_CHANGE_WORKTREE_PORT } from "@open-workspace/server-core/pending-changes";
 import { pendingChangeEvents } from "@open-workspace/core/pending-changes";
-import { aiFeedbackEvents } from "@open-workspace/core/ai-feedback";
+import { aiFeedbackEvents, feedbackReasons } from "@open-workspace/core/ai-feedback";
 import { BUSY_TIME } from "@open-workspace/server-core/busy";
 import { AI_FEEDBACK_PORT } from "@open-workspace/server-core/ai-feedback";
 import { CALENDAR_OOO_PORT } from "@open-workspace/server-core/approvals";
@@ -67,8 +69,8 @@ import { dailyReportCapabilities } from "./daily-report.ts";
 import { scheduledActionCapabilities } from "./scheduled-actions.ts";
 import { scheduledActionEvents } from "@open-workspace/copilot-contracts";
 import { secretaryRoutines } from "./secretary.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
-import featuresZhCN from "./features.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
+import featuresTranslations from "./features.translations.ts";
 import { sharedMeetingMinutes } from "./shared-minutes.ts";
 import { absentMeetingRecaps, meetingRecapSettings } from "./meeting-recaps.ts";
 import { meetingPreparation, meetingPrepSettings } from "./meeting-prep.ts";
@@ -87,7 +89,6 @@ import { piProvider } from "./providers/pi.ts";
 import { createMentionRuns } from "./mention-runs.ts";
 import { CHAT_USE, createRuns } from "./runs.ts";
 import { COPILOT_REPOSITORY } from "./repository.ts";
-import { notificationTexts } from "./notification-texts.ts";
 import { AGENT_RESOURCE, workCapabilities, workEvents } from "./work-capabilities.ts";
 import { agentFeed } from "./feed.ts";
 import { INSIDE_AGENT_FEED } from "@open-workspace/server-core/agent-feed";
@@ -190,7 +191,7 @@ export const copilot: ServerModule = {
   manifest: {
     id: "copilot", version: "0.1.0", platform: PLATFORM_API,
     requires: [COPILOT_REPOSITORY, CAPABILITIES, MODELS, CONFIGURATION], optional: [SECRETS, BUSY_TIME, ADMIN_PRIVILEGES, EMERGENCY_STOP_PORT, LEARNING_CAPTURE, { ...LEARNING_GOVERNANCE, lookup: "on-use" }, PENDING_CHANGES_REPOSITORY, { ...PENDING_CHANGE_WORKTREE_PORT, lookup: "on-use" }, AI_FEEDBACK_REPOSITORY, { ...CALENDAR_OOO_PORT, lookup: "on-use" }, { ...BITEMPORAL_KNOWLEDGE_PORT, lookup: "on-use" }, { ...MINIMUM_GROUP_SIZE, lookup: "on-use" }, { ...TRUSTED_DOMAINS, lookup: "on-use" }, PERSONAL_TASK_RULES, PERSONAL_REPORT_CHAT, { ...MEETING_MINUTES_SOURCE, lookup: "on-use" }, { ...CALL_MEETING_INFO, lookup: "on-use" }, CALLS, CALL_EXITS, CALL_VOICE_SESSIONS, { ...CALL_PRESENTATIONS, lookup: "on-use" }, { ...CALL_ATTENDEE_NOTES, lookup: "on-use" }, { ...HOST_ACTS, lookup: "on-use" }, BLOB_STORAGE, AUDIT_LOG, EVENTS, DOCUMENTS, FILE_LABELS, AUTHORIZATION, MEMBERSHIPS, DIRECTORY, LOCALIZATION, IDENTITY, AGENT_ACCOUNTS, TASKS, NOTIFICATIONS, TIME, SERVER_SKILLS, REQUESTS, SETUP, AUDIENCES, { ...AUDIENCE_ANSWERS, lookup: "on-use" }, MEETING_SERIES_MEMORY_POLICY, SPACE_MEMORY_POLICY, REGION_POLICY, { ...DATA_NODES_PORT, lookup: "on-use" }, { ...OUTSIDE_CONNECTIONS_PORT, lookup: "on-use" }, { ...PROCESS_CONTEXT_PORT, lookup: "on-use" }], provides: [COPILOT_RUNS, AGENT_RUNS, PERSONAL_TODO_AGENT, FLOW_AGENTS, SKILLS, INSIDE_AGENT_FEED, SPACE_AGENT_RUNS, SPACE_MEETING_PLANNER, DELEGATION_POLICY, CALL_AGENT_ANSWERS, ATTENDEE_NOTES_DELIVERY, PLACE_MEMORY, PENDING_CHANGES_PORT, AI_FEEDBACK_PORT],
-    setup: [agentStep], configuration: translateSettings(settings, { "zh-CN": settingsZhCN }), events: [...copilotEvents, ...agentEvents, ...workEvents, ...skillEventDefinitions, ...placeMemoryEvents, ...gemEvents, ...researchEvents, ...briefingEvents, ...copilotImageEvents, ...scheduledActionEvents, ...pendingChangeEvents, ...aiFeedbackEvents],
+    setup: [agentStep], configuration: translateSettings(settings, settingsTranslations), events: [...copilotEvents, ...agentEvents, ...workEvents, ...skillEventDefinitions, ...placeMemoryEvents, ...gemEvents, ...researchEvents, ...briefingEvents, ...copilotImageEvents, ...scheduledActionEvents, ...pendingChangeEvents, ...aiFeedbackEvents],
     privileges: [
       {
         id: "copilot.agents.manage",
@@ -350,7 +351,7 @@ export const copilot: ServerModule = {
     }, {
       id: CALL_HOSTING_FEATURE, name: "Hosting meetings as an agent", uses: [CALL_HOST_USE, CALL_TURN_USE], runs: "itself", meter: "meetingHost",
       description: "Runs an appointed Workspace Agent in a live call so it takes turns, answers questions from shared sources and speaks through the call's voice.",
-    }, copilotImageFeatureDeclaration], { "zh-CN": featuresZhCN }),
+    }, copilotImageFeatureDeclaration], featuresTranslations),
   },
   async start({ app, allow, config, isOn, now: contextNow }, services) {
     const storage = services.find(BLOB_STORAGE);
@@ -377,7 +378,11 @@ export const copilot: ServerModule = {
     const notifications = services.find(NOTIFICATIONS);
     // What a person's agent asks of them is a request (AP3): its runs wait for one, its proposals are one.
     const requests = services.find(REQUESTS);
-    notifications?.catalog("copilot", notificationTexts);
+    notifications?.catalog("copilot", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`), {
+      "copilot.notify.feedback.spike.body": {
+        reasons: new Map(feedbackReasons.map(code => [code, `copilot.notify.feedback.reason.${code}`])),
+      },
+    });
 
     // A conversation is its person's alone: the live channel and subscriptions hear of it only for them.
     // An agent's work and its activity are its person's alone, as its events are (WA2).

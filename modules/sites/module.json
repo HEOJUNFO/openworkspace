@@ -41,6 +41,42 @@
     "ar-SA": {
       "name": "المواقع",
       "description": "أنشئ مواقع للفرق والمشاريع من دون برمجة."
+    },
+    "zh-HK": {
+      "name": "網站",
+      "description": "利用範本或 AI 建立網站，與團隊一起編輯，並在發佈前預覽。"
+    },
+    "ca-ES": {
+      "name": "Llocs web",
+      "description": "Crea un lloc web amb una plantilla o amb IA, edita’l en equip i previsualitza’l abans de publicar-lo."
+    },
+    "it-IT": {
+      "name": "Siti",
+      "description": "Crea un sito da un modello o con l’IA, modificalo insieme al team e visualizzalo in anteprima prima di pubblicarlo."
+    },
+    "ru-RU": {
+      "name": "Сайты",
+      "description": "Создайте сайт по шаблону или с помощью ИИ, редактируйте вместе и просматривайте перед публикацией."
+    },
+    "pl-PL": {
+      "name": "Witryny",
+      "description": "Utwórz witrynę z szablonu lub przy pomocy AI, edytuj ją wspólnie i wyświetl podgląd przed publikacją."
+    },
+    "sk-SK": {
+      "name": "Webové lokality",
+      "description": "Vytvorte web zo šablóny alebo pomocou AI, upravujte ho spoločne a pred zverejnením si pozrite ukážku."
+    },
+    "id-ID": {
+      "name": "Situs",
+      "description": "Buat situs dari template atau dengan AI, edit bersama, dan pratinjau sebelum dipublikasikan."
+    },
+    "vi-VN": {
+      "name": "Trang web",
+      "description": "Tạo trang web từ mẫu hoặc bằng AI, cùng chỉnh sửa và xem trước khi xuất bản."
+    },
+    "fa-IR": {
+      "name": "سایت‌ها",
+      "description": "با الگو یا هوش مصنوعی سایت بسازید، با هم ویرایش کنید و پیش از انتشار پیش‌نمایش آن را ببینید."
     }
   }
 }

@@ -3,11 +3,10 @@ import { sourceAuthorization } from "./addressed-goals.ts";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { createHash } from "node:crypto";
 import type { Capability } from "@open-workspace/server-core/capabilities";
-import { formatMessage, loadMessageRuntime } from "@open-workspace/intl/messages";
 import type { LocalizationResolver } from "@open-workspace/server-core/localization";
 import type { ChatAnnouncements } from "@open-workspace/server-core/chat-posts";
 import { WorkspaceError } from "@open-workspace/core/errors";
-import { notificationTexts } from "./notification-texts.ts";
+import { texts } from "./texts.ts";
 import type { FlowTaskReviewers } from "@open-workspace/server-core/service-accounts";
 import type { RunWait } from "./repository.ts";
 import type { EngineStep, EngineStepInput, EngineStepResult } from "./runner.ts";
@@ -37,9 +36,8 @@ export function reviewedAnnouncement(port: () => ChatAnnouncements | undefined, 
     const review = await route();
     if (!review?.approvers.length) throw new WorkspaceError("forbidden", "There is no eligible task owner or organization administrator for this run.");
     const ui = await localize?.({ workspace: step.context.workspace, user: review.owner ?? review.approvers[0] });
-    const locale = ui?.uiLocale && notificationTexts[ui.uiLocale] ? ui.uiLocale : "en-US";
-    await loadMessageRuntime();
-    const question = formatMessage(locale, notificationTexts[locale]["automation.review.announcement"], {
+    const t = await texts({ localization: ui });
+    const question = t("automation.review.announcement", {
       service: audience.service, space: audience.name, id: conversation, count: audience.members.length,
     });
     const message = question + "\n\n" + text;

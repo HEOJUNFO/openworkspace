@@ -41,7 +41,8 @@ import type { ApprovalsRepository, StoredApprovalAwayDelegate, StoredApprovalTem
  *     6. Separation of duties (BP57B conflicting role pairs + submitter vs any approver)
  */
 
-const routeMessages = moduleMessages(english, { "zh-CN": chinese });
+const routeMessages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 
 export interface ChainResolveDependencies {
   localization?: LocalizationContext;

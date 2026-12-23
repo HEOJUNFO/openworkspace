@@ -1,5 +1,7 @@
 import { workspaceOrigin } from "@open-workspace/server-core/address";
 import { DOCUMENTS } from "@open-workspace/server-core/documents";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import { administrationLeftOut, type CapabilityDefinition, type JsonSchema } from "@open-workspace/core/capability";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
@@ -59,7 +61,7 @@ import { CALENDAR_COEXISTENCE_REPOSITORY } from "./coexistence-repository.ts";
 import { insightsCapability } from "./insights.ts";
 import { TRUSTED_DOMAINS } from "@open-workspace/server-core/trusted-domains";
 import { externalInvitations } from "./external-invitations.ts";
-import { createInvitations, invitationTexts } from "./invitations.ts";
+import { createInvitations } from "./invitations.ts";
 import { mailEventCapabilities, mailEventEvents } from "./mail-events.ts";
 import { resourceCapabilities, resourceEvents } from "./resources.ts";
 import { eventCapabilities } from "./service.ts";
@@ -68,8 +70,8 @@ import { DEFAULT_MEETING_REMINDER_MINUTES } from "@open-workspace/core/space-mee
 import { translateSettings, type ConfigScope } from "@open-workspace/core/configuration";
 import { CONFIGURATION, placesOf } from "@open-workspace/server-core/config/service";
 import type { ServerConfigDefinition } from "@open-workspace/server-core/config/values";
-import settingsZhCN from "./settings.zh-CN.ts";
-import featuresZhCN from "./features.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
+import featuresTranslations from "./features.translations.ts";
 import { CALENDAR_REPOSITORY, type BusinessCalendarRecord, type BusinessCalendarVersion, type CalendarOwner, type CalendarRepository } from "./repository.ts";
 
 /*
@@ -422,11 +424,11 @@ export const calendar: ServerModule = {
     knowledge: { bindings: [{ type: "Event", resource: "calendar.event", events: ["calendar.event.created", "calendar.event.updated", "calendar.event.deleted"] }] },
     id: "calendar", version: "0.2.0", platform: PLATFORM_API, requires: [CALENDAR_REPOSITORY, EVENTS], optional: [TRUSTED_DOMAINS, { ...PROJECT_IDENTITY_PORT, lookup: "on-use" }, { ...DOCUMENTS, lookup: "on-use" }, CALENDAR_COEXISTENCE_REPOSITORY, SECRETS, { ...ADMIN_PRIVILEGES, lookup: "on-use" }, ADDRESS_BOOK, ADDRESS_BOOK_DIRECTORY, CONFIGURATION, PASSAGE_SOURCES, BITEMPORAL_KNOWLEDGE_PORT, ACCOUNT_ADDRESSES, IDENTITY, CAPABILITIES, MODELS, APPOINTMENT_MEETINGS, { ...MEET_ATTENDEE_SYNC, lookup: "on-use" }, { ...AGENT_ACCOUNTS, lookup: "on-use" }, { ...AGENT_DELEGATIONS, lookup: "on-use" }, OUTBOUND_MAIL, TIME, TASKS, AUTHORIZATION, MEMBERSHIPS, NOTIFICATIONS, LOCALIZATION, SERVER_SKILLS, DATA_EXPORTERS, REGION_POLICY, RESOURCE_LINKS], provides: [BUSY_TIME, CALL_EVENTS, CALENDAR_IMPORT_PORT, CALENDAR_OOO_PORT],
     resourceLinks: [calendarResourceLinks],
-    configuration: translateSettings(calendarSettings, { "zh-CN": settingsZhCN }),
+    configuration: translateSettings(calendarSettings, settingsTranslations),
     models: [{ id: schedulingUse, kind: "chat", needs: ["structured-output"], sends: ["typed", "documents"], label: "Calendar scheduling suggestions",
       description: "Recommends optimal meeting slots, rooms and drafts across attendees' joint openings, working hours and working locations." }],
     aiFeatures: translateFeatures([{ id: schedulingUse, uses: [schedulingUse], name: "Calendar scheduling suggestions", runs: "asked",
-      description: "Recommends meeting times, rooms and drafts for one-on-one or group scheduling and rescheduling. Only joint openings, room capacities, anonymous location counts and the caller's request reach the model." }], { "zh-CN": featuresZhCN }),
+      description: "Recommends meeting times, rooms and drafts for one-on-one or group scheduling and rescheduling. Only joint openings, room capacities, anonymous location counts and the caller's request reach the model." }], featuresTranslations),
     events: [businessCalendarUpdated, scheduleChanged, ...Object.values(calendarEvents), ...Object.values(resourceEvents), ...Object.values(workLocationEvents), ...Object.values(mailEventEvents), ...Object.values(coexistenceEvents)],
     privileges: [
       {
@@ -746,7 +748,7 @@ export const calendar: ServerModule = {
     services.provide(CALENDAR_IMPORT_PORT, createCalendarImportPort(icsImportDeps));
     // Invitees are told through the notifications module, each in their own language and zone (G7, GLB-025).
     const notifications = services.find(NOTIFICATIONS);
-    notifications?.catalog("calendar", invitationTexts);
+    notifications?.catalog("calendar", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
     const localization = services.find(LOCALIZATION);
     const tasks = services.find(TASKS);
     const reminders = notifications && tasks && eventReminders({

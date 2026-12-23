@@ -15,14 +15,7 @@ import {
 } from "@open-workspace/core/trace-propagation";
 import { DriverHandoverCard } from "./DriverHandoverCard";
 import { outsideRecordAnchorHref } from "./knowledge-navigation";
-
-function formatMs(ms: number | undefined): string {
-  const value = ms ?? 0;
-  if (value >= 3_600_000) return `${displayNumber(value / 3_600_000, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}h`;
-  if (value >= 60_000) return `${displayNumber(value / 60_000, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}m`;
-  if (value >= 1000) return `${displayNumber(value / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}s`;
-  return `${displayNumber(Math.round(value))}ms`;
-}
+import { runDuration } from "./labels";
 
 export interface TraceTimelinePanelProps {
   initialTraceId?: string;
@@ -180,7 +173,7 @@ export function TraceTimelinePanel({
                 {t(`flows.trace.status.${entry.status}`)}
               </span>
               <span className="fl-field-hint">
-                {t("flows.trace.hopCount", { count: String(entry.spanCount) })} · {formatMs(entry.totalDurationMs)}
+                {t("flows.trace.hopCount", { count: entry.spanCount })} · {runDuration(entry.totalDurationMs, displayNumber)}
               </span>
             </button>
           ))}
@@ -205,11 +198,11 @@ export function TraceTimelinePanel({
             </div>
             <div className="fl-stage-pills">
               <span className="fl-badge" data-testid="trace-total-hops">
-                {t("flows.trace.hopCount", { count: String(timeline.summary.totalSpans) })}
+                {t("flows.trace.hopCount", { count: timeline.summary.totalSpans })}
               </span>
               <span className="fl-badge">
                 <Clock3 size={14} />
-                {formatMs(timeline.summary.totalDurationMs)}
+                {runDuration(timeline.summary.totalDurationMs, displayNumber)}
               </span>
               {timeline.correlationIds.map((cid) => (
                 <span key={cid} className="fl-badge" data-testid="trace-correlation-badge">
@@ -218,7 +211,7 @@ export function TraceTimelinePanel({
               ))}
               {timeline.summary.redactedSpanCount > 0 && (
                 <span className="fl-badge fl-badge-unknown" data-testid="trace-redacted-badge">
-                  {t("flows.trace.redactedCount", { count: String(timeline.summary.redactedSpanCount) })}
+                  {t("flows.trace.redactedCount", { count: timeline.summary.redactedSpanCount })}
                 </span>
               )}
             </div>
@@ -240,7 +233,7 @@ export function TraceTimelinePanel({
                   >
                     <i className={`fl-stage-dot fl-stage-${cls}`} aria-hidden />
                     <span>{t(`flows.stages.class.${cls}`)}</span>
-                    <strong>{formatMs(bucket.totalDurationMs)}</strong>
+                    <strong>{runDuration(bucket.totalDurationMs, displayNumber)}</strong>
                   </span>
                 );
               })}
@@ -322,7 +315,7 @@ export function TraceTimelinePanel({
                         <span className={`fl-badge ${span.status === "error" ? "failed" : "done"}`}>
                           {t(`flows.trace.status.${span.status}`)}
                         </span>
-                        <span className="fl-field-hint">{formatMs(span.durationMs)}</span>
+                        <span className="fl-field-hint">{runDuration(span.durationMs, displayNumber)}</span>
                       </div>
                       <div className="fl-trace-hop-meta">
                         <code className="fl-wh-mono">{span.traceparent}</code>

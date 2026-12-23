@@ -38,6 +38,42 @@
     "ar-SA": {
       "name": "المهام",
       "description": "يدير الأشخاص والوكلاء قوائم المهام ومواعيد استحقاقها وأوقاتها المقررة وتكرارها وخطواتها وأعضاءها المعنيين ومصدر كل مهمة."
+    },
+    "zh-HK": {
+      "name": "工作",
+      "description": "管理使用者和智能體的待辦事項，包括清單、限期、預定時間、重複設定、步驟、相關成員和來源。"
+    },
+    "ca-ES": {
+      "name": "Tasques",
+      "description": "Tasques de persones i agents amb llistes, terminis, horaris previstos, repeticions, passos, membres relacionats i origen."
+    },
+    "it-IT": {
+      "name": "Attività",
+      "description": "Attività di persone e agenti con elenchi, scadenze, orari pianificati, ricorrenze, passaggi, membri coinvolti e origine."
+    },
+    "ru-RU": {
+      "name": "Задачи",
+      "description": "Задачи людей и агентов со списками, сроками, плановым временем, повторами, этапами, участниками и источниками."
+    },
+    "pl-PL": {
+      "name": "Zadania",
+      "description": "Zadania użytkowników i agentów z listami, terminami, zaplanowanymi godzinami, powtórzeniami, krokami, powiązanymi osobami i źródłami."
+    },
+    "sk-SK": {
+      "name": "Úlohy",
+      "description": "Úlohy ľudí a agentov so zoznamami, termínmi, plánovanými časmi, opakovaním, krokmi, súvisiacimi členmi a pôvodom."
+    },
+    "id-ID": {
+      "name": "Tugas",
+      "description": "Tugas pengguna dan agen dengan daftar, tenggat, jadwal, pengulangan, langkah, anggota terkait, dan sumber."
+    },
+    "vi-VN": {
+      "name": "Việc cần làm",
+      "description": "Việc cần làm của người dùng và tác nhân với danh sách, hạn, lịch, lần lặp, các bước, thành viên liên quan và nguồn gốc."
+    },
+    "fa-IR": {
+      "name": "کارها",
+      "description": "کارهای کاربران و عامل‌ها همراه فهرست‌ها، مهلت‌ها، زمان‌بندی، تکرار، مراحل، اعضای مرتبط و منبع هر کار."
     }
   }
 }

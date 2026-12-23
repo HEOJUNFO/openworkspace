@@ -3,7 +3,10 @@ import { test } from "node:test";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import type { CapabilityDefinition } from "@open-workspace/core/capability";
 import { WorkspaceError } from "@open-workspace/core/errors";
+import { interfaceLanguages } from "@open-workspace/core/localization";
+import { productLocalization } from "@open-workspace/server-core/localization";
 import { createRegistry } from "@open-workspace/server-core/capabilities";
+import { weeklyReport } from "./weekly-report.ts";
 import { meetingMaterials } from "./meeting-materials.ts";
 
 function sources(results: Record<string, (input: Record<string, unknown>) => unknown>) {
@@ -73,9 +76,39 @@ test("meeting follow-up needs one active project and skips completed work", asyn
   });
   const prepare = () => meetingMaterials({ registry }, context, event, "2026-12-03T10:00:00.000Z");
   const brief = await prepare();
-  assert.match(brief.points[1].text, /Delivery.*Open tasks 2.*Overdue 0.*Check on Confirm delivery 2026-12-04.*Review milestone Handover 2026-12-03/);
+  assert.match(brief.points[1].text, /Delivery.*Open tasks 2.*Overdue 0.*Check on Confirm delivery Dec 4, 2026.*Review milestone Handover Dec 3, 2026/);
   assert.doesNotMatch(brief.text, /Already sent|Dropped|Verify|Design|Launch/);
   goals[1].state = "active";
   assert.deepEqual((await prepare()).points.map(item => item.text), ["Review"]);
   assert.equal(reads, 1);
+});
+
+test("meeting briefs and weekly reports use the creator’s language and keep names and source links (WSA-024, WAT-07)", async () => {
+  const period = { week: "2026-11-30", from: "2026-11-30T00:00:00.000Z", to: "2026-12-06T23:59:59.000Z" };
+  const title = "Microsoft 365 · OpenAI";
+  const registry = sources({
+    "approvals.request.list": input => {
+      assert.equal(input.limit, 200);
+      return { hasMore: true, items: [{ requester: { id: "ada" }, status: "approved", completedAt: Date.parse(period.from), title, link: "#/approvals/r1" }] };
+    },
+  });
+  for (const { tag } of interfaceLanguages) {
+    const context: ExecutionContext = {
+      workspace: "acme", actor: { kind: "person", id: "ada", name: "Ada" }, channel: "mcp", requestId: "draft", scopes: ["read"],
+      localization: { ...productLocalization, uiLocale: tag, timeZone: "Asia/Tokyo" },
+    };
+    const event = { id: "e", title, createdBy: "ada", attendees: [], attachments: [] };
+    const brief = await meetingMaterials({ registry }, context, event, "2026-12-03T23:00:00.000Z");
+    assert.ok(brief.name.endsWith(" · " + title), tag);
+    assert.ok(brief.text.includes("#/calendar/day/2026-12-04?event=e&start=2026-12-03T23%3A00%3A00.000Z"), tag);
+    assert.match(brief.text, /Dec 4, 2026.*8.*00/);
+    const report = await weeklyReport(registry, undefined, context, period);
+    assert.ok(report.text.includes("1+"), tag);
+    assert.ok(report.text.includes(title + " · #/approvals/r1"), tag);
+    if (tag !== "en-US") {
+      assert.doesNotMatch(brief.name, /^Meeting preparation/);
+      assert.doesNotMatch(report.text, /My requests approved this week|Only the latest/);
+    }
+    if (tag === "ja-JP") assert.equal(report.name, "週報 · Nov 30, 2026");
+  }
 });

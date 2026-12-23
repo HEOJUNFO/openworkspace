@@ -1,3 +1,4 @@
+import { readerTranslations } from "@open-workspace/server-core/localization";
 import { featureTranslation, refusalMessages } from "./refusals.ts";
 import { administrationLeftOut, type Availability, type CapabilityDefinition, type JsonSchema } from "@open-workspace/core/capability";
 import type { ExecutionContext } from "@open-workspace/core/context";
@@ -344,7 +345,7 @@ export function createFeatures(options: FeatureOptions) {
       ...(issue ? { setupIssue: issue } : {}),
       id: declaration.id, module: declared.module, name: declaration.name, description: declaration.description,
       ...(declaration.translations ? {
-        translations: Object.fromEntries(Object.entries(declaration.translations).map(([tag, { name, description }]) => [tag, { name, description }])),
+        translations: Object.fromEntries(Object.entries(readerTranslations(declaration.translations, context) ?? {}).map(([tag, { name, description }]) => [tag, { name, description }])),
       } : {}),
       sends: sendsOf(declaration), runs: declaration.runs,
       proposed: Boolean(declaration.proposed) && declaration.runs !== "itself", enabled: setting?.enabled ?? false, version: setting?.version ?? 0,

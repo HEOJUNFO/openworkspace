@@ -1,12 +1,14 @@
 import { workspaceOrigin, workspacePage } from "@open-workspace/server-core/address";
 import { randomUUID } from "node:crypto";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import { translateSettings } from "@open-workspace/core/configuration";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import { translateFeatures } from "@open-workspace/server-core/models";
 import { BUS } from "@open-workspace/server-core/bus";
 import { SEARCH_REPLICAS } from "@open-workspace/server-core/search-replicas";
-import settingsZhCN from "./settings.zh-CN.ts";
-import featuresZhCN from "./features.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
+import featuresTranslations from "./features.translations.ts";
 import type { Capability } from "@open-workspace/server-core/capabilities";
 import { SERVICE_ACCOUNTS } from "@open-workspace/server-core/service-accounts";
 import { AGENT_DELEGATIONS, DELEGATION_POLICY, HOST_ACTS } from "@open-workspace/server-core/agent-delegations";
@@ -23,10 +25,9 @@ import {
   type MeetingMinutesTask, type MeetingTask,
 } from "./meetings.ts";
 import { organizationAnnouncements } from "./announcements.ts";
-import { agentStoppedMessages, spaceAgents, type SpaceAgents } from "./space-agent.ts";
-import { answerMessages, spaceAnswers } from "./answers.ts";
+import { spaceAgents, type SpaceAgents } from "./space-agent.ts";
+import { spaceAnswers } from "./answers.ts";
 import { personalSecretaries, type SecretaryTask } from "./secretary.ts";
-import { secretaryMessages } from "./summary-messages.ts";
 import { normalizeMessageLinks } from "./resource-cards.ts";
 import { MANAGED_TASK, managedWake, type ManagedTask } from "./managed.ts";
 import { AUDIENCES } from "@open-workspace/server-core/audiences";
@@ -37,7 +38,6 @@ import { TASKS } from "@open-workspace/server-core/tasks";
 import { FORWARD_RULE_FLOWS } from "@open-workspace/server-core/forward-rule-flows";
 import { flowMessages } from "./flow-messages.ts";
 import { forwardRuleDeliveries } from "./forward-rule-deliveries.ts";
-import { ruleStoppedMessages } from "./forward-rule-notices.ts";
 import { privateChannelInbox } from "./private-channel-inbox.ts";
 import { chatForwardRules } from "./forward-rules.ts";
 import { chatForwarding } from "./forward.ts";
@@ -45,18 +45,18 @@ import { CHAT_CATCH_UP_USE, CHAT_SPACE_ASYNC_USE, CHAT_SPACE_SUMMARIES_USE, CHAT
 import { POLL_CLOSE_TASK, pollEvents, spacePolls, type PollCloseTask } from "./polls.ts";
 import { SURVEY_CLOSE_TASK, surveyEvents, spaceSurveys, type SurveyCloseTask } from "./surveys.ts";
 import {
-  STANDUP_COMPILE_TASK, STANDUP_REMIND_TASK, STANDUP_START_TASK, spaceStandups, standupEvents, standupMessages,
+  STANDUP_COMPILE_TASK, STANDUP_REMIND_TASK, STANDUP_START_TASK, spaceStandups, standupEvents,
   type StandupRoundTask, type StandupStartTask,
 } from "./standups.ts";
 import { catchUp } from "./catch-up.ts";
 import { conversationSummary } from "./summary.ts";
 import { DECISION_TASK, decisionEvents, decisionLog, type DecisionTask } from "./decision-log.ts";
-import { managementEvents, managementMessages, spaceManagement, WELCOME_TASK, type WelcomeTask } from "./management.ts";
+import { managementEvents, spaceManagement, WELCOME_TASK, type WelcomeTask } from "./management.ts";
 import { DOCUMENT_REVIEW } from "@open-workspace/server-core/document-review";
 import { REQUESTS } from "@open-workspace/server-core/requests";
-import { DIGEST_TASK, QUIET_TASK, spaceSummaries, summaryEvents, summaryMessages, type DigestTask, type QuietTask } from "./summaries.ts";
+import { DIGEST_TASK, QUIET_TASK, spaceSummaries, summaryEvents, type DigestTask, type QuietTask } from "./summaries.ts";
 import {
-  COMMITMENT_TASK, REMINDER_TASK, WEEKLY_TODOS_TASK, spaceTodoEvents, spaceTodoMessages, spaceTodosService,
+  COMMITMENT_TASK, REMINDER_TASK, WEEKLY_TODOS_TASK, spaceTodoEvents, spaceTodosService,
   type CommitmentTask, type ReminderTask, type SpaceTodosDeps, type WeeklyTodosTask,
 } from "./space-todos.ts";
 import { SPACE_TODOS } from "@open-workspace/server-core/space-todos";
@@ -157,7 +157,7 @@ export const chat: ServerModule = {
       SEARCH_REPLICAS,
       // The agents of spaces (CA1): whoever keeps appointments, people's agents and their runs starts after Chat, so each is looked up when used.
       { ...AGENT_DELEGATIONS, lookup: "on-use" }, { ...DELEGATION_POLICY, lookup: "on-use" }, { ...HOST_ACTS, lookup: "on-use" }, { ...AGENT_ACCOUNTS, lookup: "on-use" }, INSIDE_AGENT_FEED, { ...MENTION_DELAY, lookup: "on-use" }, SPACE_AGENT_RUNS, { ...SKILLS, lookup: "on-use" }, { ...SPACE_MEETING_PLANNER, lookup: "on-use" }, { ...MEETING_MINUTES_SOURCE, lookup: "on-use" }, { ...LOCALIZATION, lookup: "on-use" }, TIME, { ...RETENTION_PORT, lookup: "on-use" }, { ...DOCUMENT_REVIEW, lookup: "on-use" }, SPACE_TODOS, { ...INBOX_FORWARD, lookup: "on-use" }, { ...REQUESTS, lookup: "on-use" }, PLACE_MEMORY, { ...APPROVAL_CARD_ACTIONS, lookup: "on-use" }, { ...AI_DISCLOSURE_PORT, lookup: "on-use" }, RESOURCE_LINKS, { ...LINK_PREVIEW_FETCHER, lookup: "on-use" }],
-    configuration: translateSettings(chatSettings, { "zh-CN": settingsZhCN }), events: [...chatEvents, ...spaceAgentEvents, ...summaryEvents, ...decisionEvents, ...spaceTodoEvents, ...meetingEvents, ...managementEvents, ...pollEvents, ...surveyEvents, ...standupEvents, mentionCreatedEvent("chat", CONVERSATION), mentionRemovedEvent("chat", CONVERSATION), mentionAlertRequested],
+    configuration: translateSettings(chatSettings, settingsTranslations), events: [...chatEvents, ...spaceAgentEvents, ...summaryEvents, ...decisionEvents, ...spaceTodoEvents, ...meetingEvents, ...managementEvents, ...pollEvents, ...surveyEvents, ...standupEvents, mentionCreatedEvent("chat", CONVERSATION), mentionRemovedEvent("chat", CONVERSATION), mentionAlertRequested],
     resourceLinks: [chatResourceLinks],
     privileges: [
       {
@@ -242,7 +242,7 @@ export const chat: ServerModule = {
     }, {
       id: "chat.spaceAsync", name: "Space agent surveys and stand-ups", uses: [CHAT_SPACE_ASYNC_USE], runs: "itself", meter: "onItsOwn",
       description: "A space's agent summarizes anonymous written survey responses and daily stand-up updates; polls and surveys work without AI when off; metered on its appointer's agent.",
-    }], { "zh-CN": featuresZhCN }),
+    }], featuresTranslations),
     attentionKinds: [
       {
         id: "chat.mention",
@@ -954,10 +954,7 @@ export const chat: ServerModule = {
       syncMembers: (caller, input) => service.syncDepartmentSpaceMembers(caller, input),
     });
     const notifications = services.find(NOTIFICATIONS);
-    notifications?.catalog("chat", {
-      "en-US": { ...ruleStoppedMessages["en-US"], ...agentStoppedMessages["en-US"], ...secretaryMessages["en-US"], ...answerMessages["en-US"], ...summaryMessages["en-US"], ...spaceTodoMessages["en-US"], ...managementMessages["en-US"], ...standupMessages["en-US"] },
-      "zh-CN": { ...ruleStoppedMessages["zh-CN"], ...agentStoppedMessages["zh-CN"], ...secretaryMessages["zh-CN"], ...answerMessages["zh-CN"], ...summaryMessages["zh-CN"], ...spaceTodoMessages["zh-CN"], ...managementMessages["zh-CN"], ...standupMessages["zh-CN"] },
-    });
+    notifications?.catalog("chat", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
     const memberships = services.find(MEMBERSHIPS);
     const roles = memberships?.roles?.bind(memberships);
     const readMembership = memberships?.withTransactionReads?.bind(memberships);

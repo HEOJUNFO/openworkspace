@@ -6,9 +6,15 @@ import { AiFeedbackControls } from "@open-workspace/client-core/AiFeedbackContro
 import { AiFeedbackRequestBar } from "@open-workspace/client-core/AiFeedbackRequestBar";
 import { recordImplicitFeedbackSignal } from "@open-workspace/client-core/ai-feedback";
 import { callCapability } from "@open-workspace/client-core/capabilities";
+import { displayFormats } from "@open-workspace/client-core/localization";
 import { useT } from "@open-workspace/client-core/i18n";
 import type { DailyBriefingView } from "@open-workspace/core/outside-connections";
 import { capability } from "./availability";
+
+const highlightLabels = new Map([
+  ["calendar", "copilot.keys.calendar"], ["drive", "copilot.keys.drive"],
+  ["mail", "copilot.keys.mail"], ["todos", "copilot.source.tasks"],
+]);
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 
@@ -69,7 +75,7 @@ export function BriefingPanel() {
       ? <p className="cp-note">{t("copilot.bp29.briefing.empty")}</p>
       : <article className="cp-bp-card" aria-label={t("copilot.bp29.briefing.card")}>
         <div className="cp-bp-card-head">
-          <h3>{t("copilot.bp29.briefing.forDay", { day: briefing.day })}</h3>
+          <h3>{t("copilot.bp29.briefing.forDay", { day: displayFormats()?.plainDate(briefing.day) ?? briefing.day })}</h3>
           <span className="cp-bp-badge">{t(briefing.spoken ? "copilot.bp29.briefing.spokenReady" : "copilot.bp29.briefing.textOnly")}</span>
         </div>
         <ReadOnlyAnswer text={briefing.summary}/>
@@ -90,9 +96,12 @@ export function BriefingPanel() {
         {briefing.highlights.length > 0 && <div className="cp-bp-section">
           <h4>{t("copilot.bp29.briefing.highlights")}</h4>
           <ul className="cp-bp-citations">
-            {briefing.highlights.map((item, idx) => <li key={`${item.app}-${idx}`}>
-              <span className="cp-bp-badge">{item.app}</span> <strong>{item.title}</strong> — {item.detail}
-            </li>)}
+            {briefing.highlights.map((item, idx) => {
+              const label = highlightLabels.get(item.app);
+              return <li key={`${item.app}-${idx}`}>
+                <span className="cp-bp-badge">{label ? t(label) : item.app === "crm" ? "CRM" : item.app}</span> <strong>{item.title}</strong> — {item.detail}
+              </li>;
+            })}
           </ul>
         </div>}
         <AiFeedbackControls outputId={briefing.id} outputKind="proactive_message"/>

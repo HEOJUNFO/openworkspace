@@ -1,5 +1,8 @@
 import type { CapabilityDefinition, JsonSchema } from "./capability.ts";
 import type { EventDefinition } from "./event.ts";
+import { lecturePhrases } from "./call-presentation-phrases.ts";
+
+export { lecturePhrases };
 
 /*
  * Presenting a workspace file in a call and following via Univer operations (MA4; requirements-agent-host,
@@ -104,15 +107,30 @@ export const presentationNarrationEnds = [
 ] as const;
 export type PresentationNarrationEnd = (typeof presentationNarrationEnds)[number];
 
+const fileRequests = Object.values(lecturePhrases).map(({ present }) => present.toLowerCase().split("{file}"));
+
+function requestedFile(words: string): string | undefined {
+  const lower = words.toLowerCase();
+  for (const [prefix, suffix] of fileRequests) {
+    if (lower.startsWith(prefix) && lower.endsWith(suffix)) {
+      return words.slice(prefix.length, words.length - suffix.length);
+    }
+  }
+}
+
 /** Match an explicit lecture request from a wake-name turn. A match only seeds the host's picker. */
 export function lectureFileTitle(prompt: string): string | undefined {
-  const words = prompt.normalize("NFKC").trim().replace(/[.!?\u3002]+$/u, "").trim();
+  const words = prompt.trim().replace(/[.!\u3002\uff01]+$/u, "").trim();
   if (!words || words.length > 320) return;
+  if (/[?\uff1f\u061f]$/u.test(words)) return;
+  const requested = requestedFile(words);
+  if (requested?.trim() === "") return;
   const match = /^(?:please\s+)?(?:open|present)\s+(.+?)\s+and\s+(?:start (?:the |an )?(?:ai )?lecture|give (?:the |a )?(?:ai )?presentation)$/iu.exec(words)
     ?? /^(?:please\s+)?(?:start (?:the |an )?(?:ai )?lecture (?:on|from|with)|present)\s+(.+)$/iu.exec(words)
-    ?? /^(?:\u8bf7)?(?:\u5e2e\u6211)?(?:\u6253\u5f00|\u9009\u62e9)\s*(.+?)[, \u3001]*(?:\u5e76|\u7136\u540e)?(?:\u5f00\u59cb|\u8fdb\u884c)?\s*(?:ai\s*)?\u6f14\u8bb2$/iu.exec(words)
+    ?? /^(?:\u8bf7)?(?:\u5e2e\u6211)?(?:\u6253\u5f00|\u9009\u62e9)\s*(.+?)[, \u3001\uff0c]*(?:\u5e76|\u7136\u540e)?(?:\u5f00\u59cb|\u8fdb\u884c)?\s*(?:ai\s*)?\u6f14\u8bb2$/iu.exec(words)
     ?? /^(?:\u8bf7)?(?:\u5e2e\u6211)?(?:\u8bb2\u89e3|\u6f14\u793a)\s*(\u300a.+\u300b)$/u.exec(words);
-  const title = match?.[1].trim().replace(/^["\u201c\u300a]|["\u201d\u300b]$/gu, "").trim();
+  // Keep the spelling, width and case of the title even when the spoken command was case folded.
+  const title = (match?.[1] ?? requested)?.trim().replace(/^["\u201c\u300a]|["\u201d\u300b]$/gu, "").trim();
   return title && title.length <= 256 ? title : undefined;
 }
 

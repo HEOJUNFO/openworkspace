@@ -1,0 +1,21 @@
+export default {
+  "automation.breaker.openedBody": "پس از {failures, number} خطای پیاپی، قطع‌کنندهٔ {connection} فعال شد. اجرای گردش‌های کار مرتبط تا بازیابی اتصال متوقف می‌ماند. مخاطب خارجی (فقط تماس دستی): {contact}.",
+  "automation.breaker.openedNoContact": "پس از {failures, number} خطای پیاپی، قطع‌کنندهٔ {connection} فعال شد. اجرای گردش‌های کار مرتبط تا بازیابی اتصال متوقف می‌ماند.",
+  "automation.breaker.openedTitle": "قطع‌کنندهٔ اتصال خارجی فعال شد ({connection})",
+  "automation.connector.poisoningAcknowledged": "ابزار علامت‌خوردهٔ MCP پس از پذیرش خطر تأیید شد ({connector})",
+  "automation.connector.poisoningAcknowledgedBody": "مدیر یافته‌های تزریق دستور ({rules}) را تأیید کرد و اجازهٔ استفاده از {tools} را در {connector} داد.",
+  "automation.connector.poisoningDetected": "ابزار MCP به‌دلیل خطر تزریق دستور علامت‌گذاری شد ({connector})",
+  "automation.connector.poisoningDetectedBody": "الگوهای تزریق دستور ({rules}) شناسایی شد. استفاده از ابزارهای {tools} در {connector} تا زمان بازبینی متوقف است.",
+  "automation.datasync.schemadrift": "گردش کار به‌دلیل تغییر طرح‌واره موقتاً متوقف شد",
+  "automation.datasync.schemadriftBody": "گردش کار «{flow}» با تغییر طرح‌وارهٔ مبدأ متوقف شد. پیش از ادامه، طرح‌وارهٔ جدید را بررسی و تأیید کنید.",
+  "automation.notify.announcement": "اطلاعیهٔ سازمان در انتظار بازبینی شماست",
+  "automation.notify.answerKept": "{app} به‌صورت خصوصی به شما پاسخ داده است",
+  "automation.notify.answerKeptBody": "ممکن است برخی از افراد گفتگو اجازهٔ دیدن این پاسخ را نداشته باشند، پس پاسخ در صفحهٔ کار ذخیره شده است.",
+  "automation.notify.review": "گردش کار شخصی در انتظار بازبینی شماست",
+  "automation.review.announcement": "با نام {service} در {space} ({id}) برای {count, number} عضو فعلی منتشر شود؟",
+  "flows.missingEvent": "رویداد {event} اینجا منتشر نمی‌شود.",
+  "flows.missingStep": "گام {step} اینجا نصب نشده یا برای گردش کار در دسترس نیست.",
+  "flows.restart": "مهلت ورود تمام شده یا اطلاعات ورود خوانده نمی‌شود. از تنظیمات › اتصال‌ها دوباره وارد شوید.",
+  "flows.timeout": "مهلت ورود تمام شد. دوباره وارد شوید.",
+  "flows.untitled": "گردش‌کار بدون عنوان"
+};

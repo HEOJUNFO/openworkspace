@@ -1,6 +1,6 @@
 import { API } from "./api.ts";
 import { administrationLeftOut, type CapabilityDefinition, type JsonSchema } from "./capability.ts";
-import { departmentSettingIdSchema, groupSettingIdSchema } from "./configuration.ts";
+import { departmentSettingIdSchema, groupSettingIdSchema, type ConfigLayer, type ConfigValue } from "./configuration.ts";
 import type { EventDefinition } from "./event.ts";
 
 /*
@@ -240,9 +240,9 @@ export interface EmergencyStopState {
 }
 
 export interface SettingExplanationLayer {
-  layer: string;
+  layer: ConfigLayer;
   scopeId?: string;
-  value?: unknown;
+  value?: ConfigValue;
   set?: boolean;
   lock?: string;
   active: boolean;
@@ -255,20 +255,20 @@ export interface SettingExplanation {
   description: string;
   module: string;
   scope: "organization" | "department" | "group" | "user";
-  effectiveValue?: unknown;
+  effectiveValue?: ConfigValue;
   effectiveSet?: boolean;
-  effectiveSource: string;
+  effectiveSource: ConfigLayer;
   sourceDepartment?: string;
   sourceGroups?: string[];
   sourceGroupRank?: number;
   locked: boolean;
-  lockLayer?: string;
+  lockLayer?: ConfigLayer;
   lockReason?: string;
   lockDepartmentId?: string;
   lockGroupId?: string;
   floor: boolean;
   narrows: boolean;
-  ownValue?: unknown;
+  ownValue?: ConfigValue;
   ownVersion?: number;
   overridden: boolean;
   reason: string;

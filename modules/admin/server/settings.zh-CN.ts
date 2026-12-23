@@ -8,6 +8,6 @@ export default {
   },
   "admin.memberTakeoutAllowed": {
     label: "允许成员自助导出个人数据（Takeout）",
-    description: "开启后，组织成员可以发起并下载仅包含本人数据的个人 Takeout 导出，所有操作均记录在管理员审计日志中。",
+    description: "开启后，访客以外的组织成员可以发起并下载仅包含本人数据的个人 Takeout 导出，所有操作均记录在管理员审计日志中。",
   },
 } satisfies Record<string, SettingTranslation>;

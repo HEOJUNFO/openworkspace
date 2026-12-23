@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Principal, User } from "@open-workspace/core/api";
 import { translateSettings, type ConfigDefinition } from "@open-workspace/core/configuration";
-import subscriptionSettingsZhCN from "../config/settings.zh-CN.ts";
+import subscriptionSettingsTranslations from "../config/settings.translations.ts";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { isWorkspaceError, WorkspaceError } from "@open-workspace/core/errors";
 import { eventForActor, type EventEnvelope } from "@open-workspace/core/event";
@@ -81,7 +81,7 @@ export const subscriptionSettings: ConfigDefinition[] = translateSettings([{
   key: "workspace.events.retentionDays", env: "WORKSPACE_EVENTS_RETENTION_DAYS", version: 1, type: "integer", label: "Days events can be read back",
   description: "How many days an app or an administrator can read the organization's events back from a cursor, for what a subscription missed.",
   default: RETENTION_DAYS.default, minimum: 1, maximum: RETENTION_DAYS.most, scopes: ["organization"], effect: "live",
-}], { "zh-CN": subscriptionSettingsZhCN });
+}], subscriptionSettingsTranslations);
 
 export interface TestResult { delivered: boolean; status?: number; error?: string; durationMs: number; event: string }
 

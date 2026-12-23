@@ -2,7 +2,8 @@ import { createElement, type ComponentType } from "react";
 import { DriveImage } from "./DriveImage";
 import { loadDialog } from "@open-workspace/client-core/ui/LoadingBar";
 import { DriveAdd, Redo2, Undo2 } from "@open-workspace/client-core/ui/icons";
-import { localeNames, locales, nounParams, translate, translateText } from "@open-workspace/client-core/i18n";
+import { interfaceLocales } from "@open-workspace/client-core/localization";
+import { localeNames, nounParams, translate, translateText } from "@open-workspace/client-core/i18n";
 import { describe, kindById } from "@open-workspace/client-core/apps";
 import { can, type Kind } from "@open-workspace/client-core/model";
 import { ProductIcon } from "@open-workspace/client-core/shell";
@@ -218,7 +219,7 @@ export function fileMenu<S extends EditorSession>({
       // Every protected part of the document, whom it names and how to ask for access to it (PP1), whatever the editor.
       { id: "file.parts", label: "Protected parts", phone: true, blocked: ({ server, session, kind }) => session.agent ? "agent" : kind === "pdf" ? "unsupported" : server ? false : "offline",
         run: async ({ app }) => app.openDialog((await loadDialog(import("./ProtectedParts"))).ProtectedPartsDialog) },
-      { id: "file.language", label: "Language", children: locales.map((locale) => ({
+      { id: "file.language", label: "Language", children: interfaceLocales().map((locale) => ({
         id: `file.language.${locale}`, label: localeNames[locale], literal: true,
         checked: (context) => context.locale === locale, run: ({ app }) => app.setLocale(locale),
       })) },

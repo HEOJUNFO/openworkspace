@@ -3,7 +3,7 @@ import { Button } from "../ui/Button";
 import { Select } from "../ui/Select";
 import { useEffect, useState } from "react";
 import { localeNames, useLocale, useT } from "../i18n";
-import { chooseInterfaceLocale, interfaceLocales } from "../localization";
+import { chooseInterfaceLocale, interfaceLocales, useLanguageChange } from "../localization";
 import { serverStatus, type ServerStatus } from "../server";
 import { filesPlace } from "../storage";
 import { Dialog } from "./dialogs";
@@ -13,6 +13,7 @@ import { usePreference, writePreference } from "./preferences";
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const locale = useLocale();
+  const change = useLanguageChange();
   const templatesHidden = usePreference("templates") === "hidden";
   const convertUploads = usePreference("convert-uploads") === "on";
   // Covers are the one setting that is not the user's to change here: the workspace server either draws them or not.
@@ -26,7 +27,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     : covers.reason === "browser" ? t("workspace.theWorkspaceServerNeedsChromeChromium")
     : t("workspace.runPnpmBuildRenderOnceAnd");
   return <Dialog title={t("workspace.settings")} className="ph-settings" onClose={onClose}>
-    <label>{t("workspace.language")}<Select value={locale} disabled={interfaceLocales().length < 2} onChange={(event) => chooseInterfaceLocale(event.target.value)}>
+    <label>{t("workspace.language")}<Select value={change && change.state !== "failed" ? change.locale : locale} disabled={interfaceLocales().length < 2 || change?.state === "saving"} onChange={(event) => chooseInterfaceLocale(event.target.value)}>
       {interfaceLocales().map((entry) => <option key={entry} value={entry}>{localeNames[entry]}</option>)}
     </Select></label>
     <label className="ph-check"><input type="checkbox" checked={!templatesHidden}

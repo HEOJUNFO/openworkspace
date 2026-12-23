@@ -172,7 +172,7 @@ for (const [pack, height] of [["google", 40], ["slack", 36]] as const) {
   test(`${pack} directory tabs keep their bounds when selected and invitation fields share both edges`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/?pack=${pack}#/admin/p/organization.users`);
-    const active = page.getByRole("tab", { name: /^Active users/ });
+    const active = page.getByRole("tab", { name: /^Current members/ });
     const former = page.getByRole("tab", { name: /^Former members/ });
     await expect(former).toHaveText(/\(\d+\)/);
     await page.evaluate(() => document.fonts.ready);

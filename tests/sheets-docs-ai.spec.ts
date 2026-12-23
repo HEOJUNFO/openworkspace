@@ -130,7 +130,21 @@ test("SAI-AT-01: Ada evaluates =AI() cell formulas and batch prompts in Sheets w
     await form.getByRole("button", { name: "Evaluate and insert" }).click();
     await expect(form.getByRole("status").filter({ hasText: /Wrote 2 AI cell results to C2:C3/ })).toBeVisible();
     await info.attach("sheet-ai-cell", { body: await side.screenshot(), contentType: "image/png" });
-    expect((await call("office.sheet.read", { id: book.id, range: "C2:C3" })).values).toEqual([["Positive"], ["Issue"]]);
+    const readResults = async () => (await call("office.sheet.read", { id: book.id, range: "C2:C3" })).values;
+    expect(await readResults()).toEqual([["Positive"], ["Issue"]]);
+
+    const { preferences } = await call("localization.preferences.get", {});
+    await call("localization.preferences.update", { changes: { uiLocale: { value: "ja-JP", expectedVersion: preferences.uiLocale.version } } });
+    await page.reload();
+    await expect(page.locator(".save-status")).toContainText("ドライブに保存しました");
+    const formula = "=AI() セル数式";
+    const openFormula = page.getByRole("button", { name: formula });
+    if (!await openFormula.isVisible()) await openPanelForSheet(page);
+    await openFormula.click();
+    const localized = page.getByRole("region", { name: formula });
+    await expect(localized.getByLabel("対象のセルまたは範囲")).toHaveAttribute("placeholder", "C2 または C2:C5");
+    await expect(localized.getByRole("button", { name: "=AI() 数式を計算" })).toBeVisible();
+    expect(await readResults()).toEqual([["Positive"], ["Issue"]]);
   } finally {
     try { await model.close(); } finally { await site.stop(); }
   }
@@ -227,6 +241,8 @@ test("SAI-AT-03: Ada creates, edits, refines and applies a spreadsheet canvas wi
     await form.getByRole("button", { name: "Create canvas" }).click();
     const editor = form.getByRole("article", { name: "Editable spreadsheet canvas" });
     await expect(editor).toBeVisible();
+    await expect(editor.getByLabel("Regions, Revenue, row 2")).toHaveValue("1500");
+    await expect(editor.getByLabel("KPI 1 value or formula")).toHaveValue("=SUM(B9:B10)");
     await editor.getByLabel("Canvas title").fill("Q3 Executive Sales Canvas");
     await info.attach("sheet-canvas", { body: await side.screenshot(), contentType: "image/png" });
 

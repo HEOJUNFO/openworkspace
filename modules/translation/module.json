@@ -38,6 +38,42 @@
     "ar-SA": {
       "name": "الترجمة",
       "description": "ترجِم المستندات عند الطلب، ورسائل المحادثة لقارئها يدويًا أو تلقائيًا، باستخدام النماذج والمسرد اللذين تختارهما المؤسسة."
+    },
+    "zh-HK": {
+      "name": "翻譯",
+      "description": "使用機構選擇的模型和詞彙表，按要求翻譯文件，並為讀者手動或自動翻譯對話訊息。"
+    },
+    "ca-ES": {
+      "name": "Traducció",
+      "description": "Tradueix documents a petició i missatges de xat per a qui els llegeix, manualment o automàticament, amb els models i el glossari de l’organització."
+    },
+    "it-IT": {
+      "name": "Traduzione",
+      "description": "Traduci documenti su richiesta e messaggi di chat per chi li legge, manualmente o automaticamente, con i modelli e il glossario dell’organizzazione."
+    },
+    "ru-RU": {
+      "name": "Перевод",
+      "description": "Переводите документы по запросу, а сообщения чата для читателей — вручную или автоматически с помощью моделей и глоссария организации."
+    },
+    "pl-PL": {
+      "name": "Tłumaczenie",
+      "description": "Tłumacz dokumenty na żądanie oraz wiadomości czatu dla odbiorców, ręcznie lub automatycznie, przy użyciu modeli i glosariusza organizacji."
+    },
+    "sk-SK": {
+      "name": "Preklad",
+      "description": "Prekladajte dokumenty na požiadanie a správy četu pre čitateľov ručne alebo automaticky pomocou modelov a slovníka organizácie."
+    },
+    "id-ID": {
+      "name": "Terjemahan",
+      "description": "Terjemahkan dokumen sesuai permintaan dan pesan chat bagi pembaca secara manual atau otomatis dengan model dan glosarium organisasi."
+    },
+    "vi-VN": {
+      "name": "Dịch thuật",
+      "description": "Dịch tài liệu theo yêu cầu và dịch tin nhắn cho người đọc theo cách thủ công hoặc tự động bằng mô hình và bảng thuật ngữ của tổ chức."
+    },
+    "fa-IR": {
+      "name": "ترجمه",
+      "description": "با مدل‌ها و واژه‌نامهٔ سازمان، سندها را به درخواست کاربر و پیام‌های گفتگو را برای خواننده به‌صورت دستی یا خودکار ترجمه کنید."
     }
   }
 }

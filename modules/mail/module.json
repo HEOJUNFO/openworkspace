@@ -36,8 +36,44 @@
       "description": "Organize os e-mails da organização em conversas, use marcadores e pesquise mensagens."
     },
     "ar-SA": {
-      "name": "البريد الإلكتروني",
+      "name": "البريد",
       "description": "نظّم بريد المؤسسة في محادثات وأضف التصنيفات وابحث في الرسائل."
+    },
+    "zh-HK": {
+      "name": "郵件",
+      "description": "機構電郵，支援對話、標籤和搜尋。"
+    },
+    "ca-ES": {
+      "name": "Correu",
+      "description": "Correu de l’organització amb converses, etiquetes i cerca."
+    },
+    "it-IT": {
+      "name": "Posta",
+      "description": "Posta dell’organizzazione con conversazioni, etichette e ricerca."
+    },
+    "ru-RU": {
+      "name": "Почта",
+      "description": "Почта организации с цепочками писем, ярлыками и поиском."
+    },
+    "pl-PL": {
+      "name": "Poczta",
+      "description": "Poczta organizacji z wątkami, etykietami i wyszukiwaniem."
+    },
+    "sk-SK": {
+      "name": "Pošta",
+      "description": "Pošta organizácie s konverzáciami, štítkami a vyhľadávaním."
+    },
+    "id-ID": {
+      "name": "Email",
+      "description": "Email organisasi dengan percakapan, label, dan penelusuran."
+    },
+    "vi-VN": {
+      "name": "Thư",
+      "description": "Email của tổ chức với chuỗi thư, nhãn và tính năng tìm kiếm."
+    },
+    "fa-IR": {
+      "name": "ایمیل",
+      "description": "ایمیل سازمان با گفتگو، برچسب و جستجو."
     }
   }
 }

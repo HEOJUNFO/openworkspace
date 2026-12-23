@@ -44,6 +44,19 @@ const holding = (start: string) => `
 `;
 
 export function postgresOrganization(database: PostgresDatabase): OrganizationRepository {
+  // In some database locales lower() folds only ASCII. Use root Unicode casing for searches
+  // when available, without changing the installation's ordering or requiring ICU at install time.
+  let unicodeSearch: boolean | undefined;
+  async function canSearchUnicode(on: Queryable) {
+    if (unicodeSearch === undefined) {
+      const { rows } = await on.query<{ available: boolean }>(
+        `SELECT to_regcollation('pg_catalog."und-x-icu"') IS NOT NULL AS available`,
+      );
+      unicodeSearch = rows[0].available;
+    }
+    return unicodeSearch;
+  }
+
   async function allMemberDepartments(on: Queryable, workspace: string, userIds?: string[]) {
     const result = userIds
       ? await on.query<{ member_id: string; department_id: string; is_primary: number }>(
@@ -155,17 +168,35 @@ export function postgresOrganization(database: PostgresDatabase): OrganizationRe
       return result.rows.map(memberRow);
     },
     async memberPage(on, workspace, page, userIds) {
-      const result = await on.query<MemberRow>(`SELECT ${memberColumns}
+      const term = page.query?.trim().toLowerCase() ?? "";
+      const params = [workspace, Boolean(page.activeOnly), userIds ?? null, page.department || null];
+      const candidates = `SELECT ${memberColumns}
         WHERE memberships.workspace_id = $1 AND memberships.state <> 'departed'
           AND (NOT $2::boolean OR memberships.state = 'active')
           AND ($3::text[] IS NULL OR memberships.user_id = ANY($3))
           AND ($4::text IS NULL OR memberships.user_id IN (
             SELECT member_id FROM workspace_department_members WHERE workspace_id = $1 AND department_id = $4
-          ))
-          AND (strpos(lower(users.name), $5) > 0 OR strpos(lower(users.email), $5) > 0)
-        ORDER BY lower(users.name), users.id LIMIT $6 OFFSET $7`,
-      [workspace, Boolean(page.activeOnly), userIds ?? null, page.department || null, page.query?.trim().toLowerCase() ?? "", page.limit ?? null, page.offset ?? 0]);
-      return result.rows.map(memberRow);
+          ))`;
+      const order = "ORDER BY lower(users.name), users.id";
+      const skip = page.offset ?? 0;
+      if (!term) {
+        const result = await on.query<MemberRow>(`${candidates} ${order} LIMIT $5 OFFSET $6`, [...params, page.limit ?? null, skip]);
+        return result.rows.map(memberRow);
+      }
+      if (await canSearchUnicode(on)) {
+        const result = await on.query<MemberRow>(`${candidates}
+          AND (strpos(lower(users.name COLLATE pg_catalog."und-x-icu"), $5) > 0
+            OR strpos(lower(users.email COLLATE pg_catalog."und-x-icu"), $5) > 0)
+          ${order} LIMIT $6 OFFSET $7`, [...params, term, page.limit ?? null, skip]);
+        return result.rows.map(memberRow);
+      }
+      // As in SQLite, retain possible Unicode matches until after the exact case check.
+      const result = await on.query<MemberRow>(`${candidates}
+        AND (strpos(lower(users.name COLLATE "C"), $5) > 0 OR strpos(lower(users.email COLLATE "C"), $5) > 0
+          OR octet_length(users.name) <> length(users.name) OR octet_length(users.email) <> length(users.email))
+        ${order}`, [...params, term]);
+      return result.rows.filter(row => row.name.toLowerCase().includes(term) || row.email?.toLowerCase().includes(term))
+        .slice(skip, page.limit === undefined ? undefined : skip + page.limit).map(memberRow);
     },
     async reportIds(on, workspace, manager) {
       const { rows } = await on.query<{ id: string }>(reportIdsSql("postgres"), [manager, workspace]);

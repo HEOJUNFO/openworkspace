@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { interfaceLanguages } from "./localization.ts";
 import {
   IPTC_TRAINED_ALGORITHMIC_MEDIA,
   buildC2paJumbfBox,
   buildC2paManifestPayload,
   buildGb45438Payload,
   defaultDisclosurePolicy,
+  defaultExplicitLabel,
+  containsAiLabel,
   effectiveDisclosurePolicy,
   embedHtmlAiDisclosure,
   embedJpegAiMetadata,
@@ -462,4 +465,20 @@ test("Round 1 regression: JPEG invalid APP0 guard, MP3 ID3v2.4 synchsafe frames,
   const mp4Insp = inspectMp4AiMetadata(mp4Nested);
   assert.equal(mp4Insp.containsAiGenerated, true);
   assert.ok(mp4Insp.standards.includes("gb45438"));
+});
+test("all shipped languages identify generated content and preserve literal agent names", () => {
+  for (const { tag } of interfaceLanguages) {
+    const name = "OpenAI $$& {0}";
+    assert.ok(formatMeetingAnnouncement(name, tag).includes(name), tag);
+    assert.ok(formatMeetingAnnouncement(undefined, tag).trim(), tag);
+    assert.ok(containsAiLabel(tag).trim(), tag);
+    assert.ok(hasExplicitAiDisclosureText("[" + defaultExplicitLabel(tag) + "] Report"), tag);
+    const message = formatChatPlatformDisclosure("Report", { locale: tag, agentName: name });
+    assert.equal(formatChatPlatformDisclosure(message, { locale: tag, agentName: name }), message);
+    assert.ok(hasExplicitAiDisclosureText(message), tag);
+  }
+  assert.equal(defaultExplicitLabel("fr-CA"), "Généré par IA");
+  assert.equal(containsAiLabel("zh-Hant-HK"), "包含 AI 生成的內容");
+  assert.equal(defaultExplicitLabel("ja"), "AI 生成");
+  assert.equal(hasExplicitAiDisclosureText("[OpenAI] Report"), false);
 });

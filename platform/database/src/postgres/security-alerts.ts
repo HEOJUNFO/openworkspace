@@ -1,6 +1,6 @@
 import type { SecurityAlertRepository } from "@open-workspace/server-core/security-alerts";
 import {
-  securityAlertColumns, securityAlertOf, securityAlertValues, type SecurityAlertRow,
+  securityAlertColumns, securityAlertOf, securityAlertSummary, securityAlertValues, type SecurityAlertRow,
 } from "../schema/security-alerts.ts";
 import type { PostgresDatabase } from "./database.ts";
 
@@ -23,7 +23,7 @@ export function postgresSecurityAlerts(database: PostgresDatabase): SecurityAler
          WHERE workspace_id = $7 AND dedupe_key = $8
          RETURNING *`,
         [
-          alert.summary, alert.eventCount, alert.firstSeenAt, alert.lastSeenAt,
+          securityAlertSummary(alert), alert.eventCount, alert.firstSeenAt, alert.lastSeenAt,
           alert.updatedAt, JSON.stringify(alert.auditFilter), alert.workspace, alert.dedupeKey,
         ],
       );

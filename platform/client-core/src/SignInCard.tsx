@@ -1,8 +1,8 @@
 import { useBrand } from "./brand";
 import { useId, useState, type ReactNode } from "react";
 import { AuroraStage, BlurTitle, LazyHairlineStage, SpotlightSurface, type HairlineVariant } from "./atmosphere";
-import { getLocale, localeNames, setLocale, useT } from "./i18n";
-import { interfaceLocales } from "./localization";
+import { useT } from "./i18n";
+import { InterfaceLanguage } from "./InterfaceLanguage";
 import { WorkspaceMark } from "./shell";
 import { IconButton } from "./ui/IconButton";
 import { CircleAlert, Eye, EyeOff } from "./ui/icons";
@@ -18,7 +18,6 @@ export function SignInCard({ title, lead, person, error, className, stage = "por
 }) {
   const t = useT();
   const product = useBrand()?.productName ?? t("workspace.brand.name");
-  const other = interfaceLocales().find((locale) => locale !== getLocale());
   const ways = <>
     {error && <p className="sign-in-error" role="alert"><CircleAlert size={16}/>{t(error)}</p>}
     {children}
@@ -54,7 +53,7 @@ export function SignInCard({ title, lead, person, error, className, stage = "por
       </SpotlightSurface>
     </div>
     <footer className="sign-in-foot">
-      {other && <button type="button" lang={other} onClick={() => setLocale(other)}>{localeNames[other]}</button>}
+      <InterfaceLanguage/>
     </footer>
   </main>;
 }

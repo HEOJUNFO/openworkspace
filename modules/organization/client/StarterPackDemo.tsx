@@ -8,11 +8,13 @@ import { Button } from "@open-workspace/client-core/ui/Button";
 import { Select } from "@open-workspace/client-core/ui/Select";
 import { ArrowRight, Check, FileSpreadsheet, FileText, Play, Presentation, RefreshCw } from "@open-workspace/client-core/ui/icons";
 import { parseCsvTable } from "@open-workspace/core/csv-import";
-import { DEFAULT_STARTER_PACK_LOCALE, localizeStarterPackText, starterPackById, starterTeamScenario, type AppliedStarterPack, type StarterPackId, type StarterPackSample, type StarterPackTeam } from "@open-workspace/core/starter-packs";
-import { getSimulatedCompany } from "@open-workspace/core/simulated-company";
+import {
+  localizeStarterPackText, starterCompany, starterPackById, starterTeamScenario,
+  type AppliedStarterPack, type StarterPackId, type StarterPackLanguage, type StarterPackSample, type StarterPackTeam,
+} from "@open-workspace/core/starter-packs";
 import "./starter-pack-demo.css";
 
-type Company = ReturnType<typeof getSimulatedCompany>;
+type Company = ReturnType<typeof starterCompany>;
 type Translate = ReturnType<typeof useT>;
 
 // The people, evidence and expected routes come from the same fixtures as the model evaluations.
@@ -76,9 +78,9 @@ export function reviewFiles(pack: AppliedStarterPack, readerId?: string) {
 
 const reviewIcons = { doc: FileText, sheet: FileSpreadsheet, slide: Presentation };
 
-export function CaseReview({ packId, files, locale }: { packId: StarterPackId; files?: ReturnType<typeof reviewFiles>; locale: string }) {
+export function CaseReview({ packId, files, locale }: { packId: StarterPackId; files?: ReturnType<typeof reviewFiles>; locale: StarterPackLanguage }) {
   const t = useT();
-  const content: Translate = (id, params) => translate(id, locale, params);
+  const content: Translate = (id, params) => translate(id, locale.tag, params);
   const id = useId();
   const [trial, setTrial] = useState(false);
   const review = starterPackById(packId)?.review;
@@ -160,7 +162,7 @@ function TeamMessages({ story }: { story: ReturnType<typeof starterTeamScenario>
 }
 
 // Covers need saved file IDs. Before installation, show excerpts of the same source material.
-function SamplePage({ sample, locale }: { sample: StarterPackSample; locale: string }) {
+function SamplePage({ sample, locale }: { sample: StarterPackSample; locale: StarterPackLanguage }) {
   const body = localizeStarterPackText(sample.body, locale);
   const title = localizeStarterPackText(sample.title, locale);
   if (sample.kind === "sheet") {
@@ -181,7 +183,7 @@ function SamplePage({ sample, locale }: { sample: StarterPackSample; locale: str
   </div>;
 }
 
-type ExampleProps = { packId: StarterPackId; locale: string; withTeam: boolean };
+type ExampleProps = { packId: StarterPackId; locale: StarterPackLanguage; withTeam: boolean };
 
 const visibleFaces = 5;
 type Face = { id: string; name: string; picture?: string };
@@ -226,7 +228,7 @@ export function StarterPackExample({ packId, locale, withTeam, custom = false }:
       {pack.samples.map(sample => {
         const Icon = reviewIcons[sample.kind];
         return <li key={sample.key} data-kind={sample.kind}>
-          <div className="og-sp-page" key={locale} aria-hidden><SamplePage sample={sample} locale={locale}/></div>
+          <div className="og-sp-page" key={locale.tag} aria-hidden><SamplePage sample={sample} locale={locale}/></div>
           <div className="og-sp-caption">
             <Icon size={18} aria-hidden/>
             <span>{localizeStarterPackText(sample.title, locale)}</span>
@@ -240,7 +242,7 @@ export function StarterPackExample({ packId, locale, withTeam, custom = false }:
 
 interface TeamPanelProps {
   packId: StarterPackId;
-  locale?: string;
+  locale: StarterPackLanguage;
   organization?: string;
   busy?: boolean;
   onStart?: () => void;
@@ -252,9 +254,8 @@ interface TeamPanelProps {
 
 export function StarterTeamPanel({ packId, locale, organization, busy, onStart, progress, onContinue, team, files }: TeamPanelProps) {
   const t = useT();
-  const language = team?.locale ?? locale ?? DEFAULT_STARTER_PACK_LOCALE;
   const pack = starterPackById(packId)!;
-  const story = starterTeamScenario(pack, language);
+  const story = starterTeamScenario(pack, locale);
   // An older installation can have a different roster from the current catalog.
   const directory = useDirectoryEntries(team?.memberIds.slice(0, visibleFaces) ?? []);
   const faces = team ? team.memberIds.slice(0, visibleFaces).flatMap(id => directory.filter(entry => entry.id === id)) : story.people;
@@ -277,7 +278,7 @@ export function StarterTeamPanel({ packId, locale, organization, busy, onStart, 
           {progress || t(busy ? "organization.starterPack.applying" : "organization.demo.teamStart")}
         </Button>
         {progress && <Button variant="text" onClick={onContinue}>{t("organization.starterPack.continueNow")}</Button>}
-        <small>{t("organization.starterPack.target", { name: organization ?? "", language: localeNames[language] })}</small>
+        <small>{t("organization.starterPack.target", { name: organization ?? "", language: localeNames[locale.tag] })}</small>
       </div>
     </div>}
     {team && <div className="og-demo-actions og-team-links">
@@ -299,12 +300,12 @@ export function StarterTeamPanel({ packId, locale, organization, busy, onStart, 
 }
 
 export function StarterPackDemo({ onPreview, disabled, canStartTeam, locale }: {
-  onPreview: () => void; disabled: boolean; canStartTeam: boolean; locale: string;
+  onPreview: () => void; disabled: boolean; canStartTeam: boolean; locale: StarterPackLanguage;
 }) {
   const t = useT();
   const id = useId();
-  const company = useMemo(() => getSimulatedCompany(locale.startsWith("zh") ? "zh-CN" : "en"), [locale]);
-  const { cases, routes } = decisions(company, (key, params) => translate(key, locale, params));
+  const company = useMemo(() => starterCompany(locale), [locale]);
+  const { cases, routes } = decisions(company, (key, params) => translate(key, locale.tag, params));
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});

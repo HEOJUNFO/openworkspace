@@ -35,14 +35,14 @@ async function space(options: { timeZone?: string } = {}) {
   return { ...world, sales, models, send, timeline, thread, fromAgent, at: (time: string) => { clock = Date.parse(time); }, now: () => clock };
 }
 
-test("the rules and the words of summaries, without a model (AGH-306)", () => {
+test("the rules and the words of summaries, without a model (AGH-306)", async () => {
   for (const text of ["@Mochi can you sum this up?", "Please summarize the thread", "recap please", "总结一下", "tl;dr?"]) assert.equal(asksToConclude(text), true, text);
   for (const text of ["What is the refund window?", "I'll send the quote", "好的"]) assert.equal(asksToConclude(text), false, text);
   assert.deepEqual(itemsOf({ items: [{ kind: "decision", text: "Ship.", messages: [2] }, { kind: "rumor", text: "x", messages: [1] }, { kind: "action", text: "y", messages: [9] }] },
     [{ id: "m1" }, { id: "m2", thread: "t1" }]), [{ kind: "decision", text: "Ship.", thread: "t1" }]);
-  assert.equal(digestText("c1", [{ kind: "question", text: "Who reviews?", thread: "t2" }, { kind: "decision", text: "Ship.", thread: "t1" }], false, "2026-12-04"),
+  assert.equal(await digestText("c1", [{ kind: "question", text: "Who reviews?", thread: "t2" }, { kind: "decision", text: "Ship.", thread: "t1" }], false, "2026-12-04"),
     "Daily digest · 2026-12-04\n\nDecisions\n• Ship. #/chat/c/c1/t/t1\n\nOpen questions\n• Who reviews? #/chat/c/c1/t/t2");
-  assert.equal(conclusionText({ outcome: "Agreed.", decision: "", actions: [{ who: "Bob", what: "send the quote" }] }, "zh-CN"), "结论\n结果：Agreed.\n分工：\n• Bob：send the quote");
+  assert.equal(await conclusionText({ outcome: "Agreed.", decision: "", actions: [{ who: "Bob", what: "send the quote" }] }, "zh-CN"), "结论\n结果：Agreed.\n分工：\n• Bob：send the quote");
 });
 
 test("a daily digest is posted at 09:00 in the organization's zone; a quiet day makes none; Bob gets his in private (HAT-89)", async () => {

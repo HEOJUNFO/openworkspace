@@ -1,8 +1,16 @@
 export default {
+  "office.author.app": "{name}（应用）",
+  "office.author.agent": "{name}（AI）",
+  "office.author.delegated": "{person}（经由 {app}）",
+  "office.generate.audioName": "{name}（音频）",
   "office.review.disabled": "你的组织未启用工作树。管理员可在管理控制台的“功能”中启用。",
   "office.review.service": "此服务器未运行协作服务，无法在文档工作树中单独保存智能体的更改以供审核。",
   "office.covers.setup": "设置 WORKSPACE_COVERS_URL（或运行 `pnpm covers`）以启用文件封面。",
   "office.covers.page": "封面服务需要先构建渲染页面（`pnpm build:render`）。",
   "office.covers.browser": "封面服务需要 Chromium 浏览器（`pnpm covers`）。",
   "office.covers.missing": "封面服务不可用。",
+  "office.review.staleReminderTitle": "有未合并的智能体草稿等待审核",
+  "office.review.staleReminderBody": "某项智能体工作树草稿已等待超过 {days} 天，系统已将其与最新主文档重新同步检查。",
+  "office.review.staleDiscardedTitle": "陈旧的智能体草稿已自动丢弃",
+  "office.review.staleDiscardedBody": "某项未确认的智能体工作树草稿已超过 {days} 天并被自动丢弃，审计与留存记录已保留。",
 };

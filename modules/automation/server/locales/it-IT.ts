@@ -1,0 +1,21 @@
+export default {
+  "automation.breaker.openedBody": "Dopo {failures, number} errori consecutivi è scattata la protezione di {connection}. Le esecuzioni interessate restano sospese fino al ripristino della connessione. Contatto esterno (solo manuale): {contact}.",
+  "automation.breaker.openedNoContact": "Dopo {failures, number} errori consecutivi è scattata la protezione di {connection}. Le esecuzioni interessate restano sospese fino al ripristino della connessione.",
+  "automation.breaker.openedTitle": "È scattato l’interruttore di protezione della connessione esterna ({connection})",
+  "automation.connector.poisoningAcknowledged": "Strumento MCP segnalato e approvato dopo la presa d’atto del rischio ({connector})",
+  "automation.connector.poisoningAcknowledgedBody": "Un amministratore ha preso atto dei rilevamenti di prompt injection ({rules}) e ha consentito l’uso di {tools} su {connector}.",
+  "automation.connector.poisoningDetected": "Strumento MCP segnalato per rischio di prompt injection ({connector})",
+  "automation.connector.poisoningDetectedBody": "Sono stati rilevati schemi di prompt injection ({rules}). L’uso di {tools} su {connector} è sospeso in attesa di verifica.",
+  "automation.datasync.schemadrift": "Flusso sospeso per modifica dello schema",
+  "automation.datasync.schemadriftBody": "«{flow}» è stato sospeso perché lo schema di origine è cambiato. Controlla e conferma il nuovo schema prima di riprendere.",
+  "automation.notify.announcement": "Un annuncio della tua organizzazione attende la tua revisione",
+  "automation.notify.answerKept": "{app} ti ha risposto in privato",
+  "automation.notify.answerKeptBody": "Alcuni partecipanti alla conversazione potrebbero non poter vedere la risposta. Per questo è stata salvata nella pagina dell’attività.",
+  "automation.notify.review": "Il tuo flusso personale attende la tua revisione",
+  "automation.review.announcement": "Pubblicare come {service} in {space} ({id}) per {count, plural, one {# membro attuale} other {# membri attuali}}?",
+  "flows.missingEvent": "L’evento {event} non viene pubblicato qui.",
+  "flows.missingStep": "{step} non è installato o non è disponibile per i flussi qui.",
+  "flows.restart": "L’accesso è scaduto o i dati sono illeggibili. Riprova in Impostazioni › Connessioni.",
+  "flows.timeout": "Il tempo per l’accesso è scaduto. Accedi di nuovo.",
+  "flows.untitled": "Flusso senza titolo"
+};

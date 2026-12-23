@@ -1,7 +1,8 @@
+import { useEffect } from "react";
 import { localizationPreferencesCapabilities as capabilities, type LocalizationPreferencesView } from "@open-workspace/core/localization-settings";
 import { callCapability } from "../capabilities";
-import { applyLocale, localeNames, useLocale, useT } from "../i18n";
-import { interfaceLocales } from "../localization";
+import { applyLoadedLocale, localeNames, useLocale, useT } from "../i18n";
+import { cancelLanguageChange, changeLanguage, interfaceLocales, useLanguageChange } from "../localization";
 import { SelectControl } from "../ui/Select";
 
 // Only an explicit choice in this setup belongs to the new account. The browser's
@@ -31,23 +32,23 @@ export async function saveSetupLanguage(workspace: string) {
   stageSetupLanguage();
 }
 
-export function SetupLanguage({ disabled, onChanging }: { disabled: boolean; onChanging(changing: boolean): void }) {
+export function SetupLanguage({ disabled }: { disabled: boolean }) {
   const t = useT();
   const locale = useLocale();
+  const change = useLanguageChange();
+  useEffect(() => cancelLanguageChange, []);
 
-  async function change(language: string) {
-    onChanging(true);
-    try {
-      await applyLocale(language, true).catch(() => applyLocale(language));
+  function choose(language: string) {
+    void changeLanguage(language, () => {
+      applyLoadedLocale(language, undefined, true);
       stageSetupLanguage(language);
-    } finally {
-      onChanging(false);
-    }
+    });
   }
 
   return <label className="setup-language">
     {t("workspace.setup.personal.language")}
-    <SelectControl className="ow-ui-select" disabled={disabled} value={locale} onChange={event => void change(event.target.value)}>
+    <SelectControl className="ow-ui-select" disabled={disabled} value={change && change.state !== "failed" ? change.locale : locale}
+      onChange={event => choose(event.target.value)}>
       {interfaceLocales().map(tag => <option key={tag} value={tag} lang={tag}>{localeNames[tag] ?? tag}</option>)}
     </SelectControl>
   </label>;

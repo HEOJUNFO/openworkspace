@@ -1,6 +1,7 @@
 import { useAdminList } from "@open-workspace/client-core/admin";
 import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
+import { displayFormats, displayNumber } from "@open-workspace/client-core/localization";
 import { displayDate } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSession } from "@open-workspace/client-core/account";
@@ -43,6 +44,7 @@ interface ComplianceReport {
 }
 interface ResidencyDecision { allowed: boolean; action: string; organizationRegion: string; region?: string; destination?: string; reason?: string }
 
+const serviceName = (entry: ComplianceService) => translateText(`admin.admin.region.${entry.service}`, entry.label);
 const ended = (state: string) => state === "completed" || state === "failed" || state === "cancelled";
 /** While a move can still be stopped: before nothing of the organization may be written. */
 const stoppable = (state: string) => ["planned", "queued", "checking", "copying"].includes(state);
@@ -131,9 +133,15 @@ export default function Regions() {
     });
   };
 
-  const allowed = (line: Line, own: string) => !line.limited ? t("admin.regions.noLimit")
-    : line.permitted.filter((entry) => entry !== own).length ? t("admin.regions.ownAnd", { regions: line.permitted.filter((entry) => entry !== own).join(", ") }) : t("admin.regions.ownOnly");
-  const sent = (line: Line) => !line.limited ? t("admin.regions.noLimit") : line.permitted.length ? line.permitted.join(", ") : t("admin.regions.nowhere");
+  function displayList(items: string[]) {
+    return displayFormats()?.list(items) ?? items.join(", ");
+  }
+  function allowed(line: Line, own: string) {
+    if (!line.limited) return t("admin.regions.noLimit");
+    const other = line.permitted.filter((entry) => entry !== own);
+    return other.length ? t("admin.regions.ownAnd", { regions: displayList(other) }) : t("admin.regions.ownOnly");
+  }
+  const sent = (line: Line) => !line.limited ? t("admin.regions.noLimit") : line.permitted.length ? displayList(line.permitted) : t("admin.regions.nowhere");
   const others = (regions ?? []).filter((region) => region.id !== assignment?.region.id);
 
   const [departmentFilter, setDepartmentFilter] = useState("");
@@ -164,13 +172,13 @@ export default function Regions() {
           <tr><th scope="row">{t("admin.regions.sent")}</th><td>{sent(assignment.policy.send)}</td></tr>
         </tbody>
       </table>
-      {assignment.unknown.length > 0 && <p className="rg-caution" role="status">{t("admin.regions.unknown", { regions: assignment.unknown.join(", ") })}</p>}
+      {assignment.unknown.length > 0 && <p className="rg-caution" role="status">{t("admin.regions.unknown", { regions: displayList(assignment.unknown) })}</p>}
       <p className="ad-hint rg-note">{t("admin.regions.notLaw")}</p>
     </section>}
 
     {compliance && <section className="ad-section" aria-labelledby="rg-compliance">
       <h2 id="rg-compliance">{t("admin.regions.compliance.title")}</h2>
-      <p className="ad-lead">{t("admin.regions.compliance.lead")}</p>
+      <p className="ad-lead">{t("admin.regions.compliance.lead", { services: displayList(compliance.services.map(serviceName)) })}</p>
       <div className="rg-compliance-bar" role="status">
         <span className={`ad-status ${compliance.summary.status === "compliant" ? "rg-ok" : compliance.summary.status === "non_compliant" ? "rg-failed" : "rg-warning"}`}>
           {t(`admin.regions.compliance.status.${compliance.summary.status}`)}
@@ -190,9 +198,9 @@ export default function Regions() {
         </tr></thead>
         <tbody>{compliance.services.map((svc) => (
           <tr key={svc.service}>
-            <td className="ad-record-title"><strong>{translateText(`admin.admin.region.${svc.service}`, svc.label)}</strong></td>
-            <td data-label={t("admin.regions.compliance.providers")}>{svc.providers.length ? svc.providers.map(providerName).join(", ") : t("admin.regions.compliance.none")}</td>
-            <td data-label={t("admin.regions.compliance.region")}>{svc.providers.length ? [...new Set(svc.providers.map((p) => p.region ?? t("admin.regions.compliance.undeclared")))].join(", ") : "—"}</td>
+            <td className="ad-record-title"><strong>{serviceName(svc)}</strong></td>
+            <td data-label={t("admin.regions.compliance.providers")}>{svc.providers.length ? displayList(svc.providers.map(providerName)) : t("admin.regions.compliance.none")}</td>
+            <td data-label={t("admin.regions.compliance.region")}>{svc.providers.length ? displayList([...new Set(svc.providers.map((p) => p.region ?? t("admin.regions.compliance.undeclared")))]) : "—"}</td>
             <td className="ad-record-status"><span className={`ad-status ${svc.status === "compliant" ? "rg-ok" : svc.status === "non_compliant" ? "rg-failed" : "rg-warning"}`}>
               {t(`admin.regions.compliance.serviceStatus.${svc.status}`)}
             </span></td>
@@ -295,9 +303,9 @@ export default function Regions() {
         <tbody>{regions.map((region) => <tr key={region.id}>
           <td>{region.name} <code className="ad-code">{region.id}</code>{region.home && <span className="ad-status">{t("admin.regions.thisDeployment")}</span>}</td>
           <td data-label={t("admin.regions.where")}>{region.place ?? ""}</td>
-          <td data-label={t("admin.regions.keeps")}>{region.storage.join(", ")}</td>
-          <td data-label={t("admin.regions.computes")}>{region.processing.join(", ")}</td>
-          <td data-label={t("admin.regions.organizations")}>{region.organizations}</td>
+          <td data-label={t("admin.regions.keeps")}><bdi dir="ltr">{region.storage.join(", ")}</bdi></td>
+          <td data-label={t("admin.regions.computes")}><bdi dir="ltr">{region.processing.join(", ")}</bdi></td>
+          <td data-label={t("admin.regions.organizations")}>{displayNumber(region.organizations)}</td>
           <td className="ad-row-actions">{deployment && region.registered && !region.home && region.organizations === 0
             && <button type="button" className="ad-button" disabled={busy} aria-label={t("admin.regions.removeNamed", { region: region.name })}
               onClick={() => void act(() => capability("region.region.remove", { id: region.id, expectedVersion: region.version }))}>{t("admin.regions.remove")}</button>}</td>
@@ -346,7 +354,7 @@ export default function Regions() {
           </tr>)}</tbody>
         </table></div>
         {move.inventory.length > 0 && <p className="ad-hint">{t("admin.regions.inventory", {
-          items: move.inventory.map((entry) => `${move.copied?.[entry.kind] ?? 0}/${entry.items} ${entry.kind}`).join(", "),
+          items: displayList(move.inventory.map((entry) => `${displayNumber(move.copied?.[entry.kind] ?? 0)}/${displayNumber(entry.items)} ${entry.kind}`)),
         })}</p>}
         <ol className="rg-trail" aria-label={t("admin.regions.trail")}>{move.history.map((entry, index) => <li key={index}>
           <span>{when(entry.at)}</span> {t(`admin.regions.state.${entry.state}`)}{entry.by && <> · <PersonChip name={entry.by.name} size={22}/></>}{entry.note && <> · {entry.note}</>}

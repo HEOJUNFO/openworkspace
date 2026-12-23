@@ -7,4 +7,10 @@ export default {
   "knowledge.definition.draft": "知识设置中有未发布的草稿。请先处理草稿，再回来审核此申请。",
   "knowledge.definition.same": "请先修改至少一项内容。",
   "knowledge.definition.unavailable": "当前组织未启用知识功能。",
+  "knowledge.notify.conflict.title": "{entityType}（{predicate}）存在冲突的知识事实",
+  "knowledge.notify.conflict.body": "有 {count} 个来源在重叠的有效时间内对 {factKey} 给出了不同值。请在“管理 › 应用 › 知识”中审核并确认权威值。",
+  "knowledge.notify.sourceReview.title": "知识来源待核查（{reason}）",
+  "knowledge.notify.sourceReview.body": "用户反馈指出 {count} 个知识来源可能存在问题（{reason}，检测到 {conflicts} 处过期或冲突）。请先在“管理 › 应用 › 知识”核查来源有效性，再考虑调整模型。",
+  "knowledge.notify.sourceReview.outOfDate": "内容已过时",
+  "knowledge.notify.sourceReview.missingSources": "缺少来源",
 };

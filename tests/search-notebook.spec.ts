@@ -121,6 +121,7 @@ test("KNO-BP-AT-02 to KNO-BP-AT-04: research notebook selects workspace sources 
     await expect(sourcesRegion.getByText(`${word} targets 99.95% uptime with regional failover.`)).toBeVisible();
     await sourcesRegion.getByRole("button", { name: "Add", exact: true }).first().click();
     await expect(sourcesRegion.getByRole("checkbox")).toHaveCount(1);
+    await expect(page.locator(".nb-select").filter({ hasText: "Aurora Research" })).toContainText("1 source · 0 notes");
 
     // Add a pasted text note source.
     await sourcesRegion.getByRole("tab", { name: "Paste note" }).click();
@@ -176,6 +177,19 @@ test("KNO-BP-AT-02 to KNO-BP-AT-04: research notebook selects workspace sources 
     await page.reload();
     await page.goto(site.origin + "/#/copilot/notebooks");
     await expect(page.getByRole("region", { name: "Briefings & notes" }).getByText("Aurora Study Guide")).toBeVisible();
+
+    async function switchLanguage(value: string) {
+      const { preferences } = await call("localization.preferences.get", {});
+      await call("localization.preferences.update", { changes: { uiLocale: { value, expectedVersion: preferences.uiLocale.version } } });
+      await page.reload();
+    }
+    await switchLanguage("de-DE");
+    const notes = page.getByRole("region", { name: "Briefings und Notizen" });
+    await expect(notes.getByText("Aurora Study Guide")).toBeVisible();
+    await expect(notes.getByRole("button", { name: "Lernleitfaden" })).toBeVisible();
+    await expect(notes.locator(".nb-citations")).toContainText("Pilot Summary");
+    await expect(page.locator(".nb-select").filter({ hasText: "Aurora Research" })).toContainText("2 Quellen · 1 Notiz");
+    await switchLanguage("en-US");
 
     // Trash the Drive document so it is no longer readable; reload and verify the notebook marks it unavailable
     // and excludes it when asking a follow-up question.

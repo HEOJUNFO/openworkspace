@@ -11,7 +11,7 @@ const literal = /\x60\x60\x60[\s\S]*?(?:\x60\x60\x60|$)|\x60[^\x60\n]*(?:\x60|$)
 export function emojiQuery(value: string, caret: number) {
   if (!value.includes(":")) return;
   const before = value.slice(0, caret);
-  const match = /(?:^|[\s([{:\p{Extended_Pictographic}\ufe0f\p{Script=Han}])(:[\p{L}\p{N}_+-]{0,36})$/u.exec(before);
+  const match = /(?:^|[\s([{:\p{Extended_Pictographic}\ufe0f\p{Script=Han}])(:[\p{L}\p{M}\p{N}\u200c_+-]{0,36})$/u.exec(before);
   if (!match) return;
   const start = caret - match[1].length;
   for (const range of before.matchAll(literal)) {

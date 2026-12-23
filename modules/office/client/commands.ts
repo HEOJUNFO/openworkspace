@@ -1,4 +1,4 @@
-import { ICommandService, IContextService, LifecycleService, LifecycleStages, type LocaleType, type Univer } from "@univerjs/core";
+import { ICommandService, IContextService, LifecycleService, LifecycleStages, LocaleType, type Univer } from "@univerjs/core";
 import type { FUniver } from "@univerjs/core/facade";
 import { IRenderManagerService, type ITextWatermarkConfig } from "@univerjs/engine-render";
 import type { Locale } from "@open-workspace/client-core/i18n";
@@ -115,12 +115,9 @@ export function commandBridge(univer: Univer): CommandBridge {
   };
 }
 
-/**
- * Native editor text follows the mounting client's language. An unavailable plugin translation uses its English text.
- * The workspace language picker independently checks its own reviewed application messages (decision 0009).
- */
-const nativePacks = ["en-US", "zh-CN", "ja-JP", "zh-TW", "ko-KR", "fr-FR", "es-ES", "de-DE", "pt-BR", "ar-SA"] as const;
-export type PackLanguage = typeof nativePacks[number];
+/** Keep the language registry aligned with the pinned SDK, including its region-specific scripts. */
+const nativePacks = Object.values(LocaleType);
+export type PackLanguage = `${LocaleType}`;
 export const packLanguage = (locale: Locale): PackLanguage => nativePacks.find(tag => tag === locale) ?? "en-US";
 
 export function univerLocale(locale: Locale): LocaleType {

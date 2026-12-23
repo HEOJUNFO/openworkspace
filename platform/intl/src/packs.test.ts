@@ -20,6 +20,10 @@ test("a pack is refused for bad ids, syntax, arguments, markup and empty texts; 
   assert.deepEqual(problems.map(({ id, code }) => [id, code]), [
     ["drive.renamed", "arguments"], ["drive.broken", "syntax"], ["drive.inject", "markup"], ["drive.blank", "empty"], ["Not an id", "id"],
   ]);
+  assert.equal(problems[0].detail, "-name +title");
+  assert.equal(problems[1].field, "text");
+  assert.equal(problems[2].detail, "<img src=x onerror=alert(1)>");
+  assert.equal(warnings[0].detail, "Copy → Duplicata");
   assert.match(problems[0].message, /-name \+title/);
   assert.deepEqual(warnings.map(({ id, code }) => [id, code]), [["drive.copyOf", "glossary"]]);
 });

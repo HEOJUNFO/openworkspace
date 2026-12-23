@@ -1,3 +1,4 @@
+import { texts } from "./texts.ts";
 import { CALL_RESOURCE } from "@open-workspace/core/call";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { isWorkspaceError } from "@open-workspace/core/errors";
@@ -16,8 +17,6 @@ import type { ProviderPlacement, RegionPolicyService } from "@open-workspace/ser
 
 export interface MediaRefusal { state: "not_configured" | "unavailable"; reason: string }
 
-const undeclared = "The media service's region is not declared, and your organization limits where its data may be processed. A deployment administrator sets WORKSPACE_RTC_MEDIA_REGION; until then calls have no audio or video.";
-
 export function mediaResidency(configuration: ConfigurationService, region: RegionPolicyService | undefined) {
   const mediaRegion = async () => (await configuration.value<string>("rtc.mediaRegion"))?.trim() || undefined;
   const target = (call: string | undefined, workspace: string, where: string | undefined) => ({
@@ -31,22 +30,22 @@ export function mediaResidency(configuration: ConfigurationService, region: Regi
   async function refusal(context: ExecutionContext, call?: string, record = true): Promise<MediaRefusal | undefined> {
     if (!region) return undefined;
     const where = await mediaRegion();
-    if (!where) {
-      const decision = await region.decide(context, "process", target(call, context.workspace, undefined));
-      if (decision.limited) return { state: "not_configured", reason: undeclared };
-      return decision.allowed ? undefined : { state: decision.code === "unavailable" ? "unavailable" : "not_configured", reason: decision.reason ?? undeclared };
+    async function denied(code?: string): Promise<MediaRefusal> {
+      const t = await texts(context);
+      if (code === "unavailable") return { state: "unavailable", reason: t("rtc.media.restricted") };
+      return { state: "not_configured", reason: where ? t("rtc.media.forbidden", { region: where }) : t("rtc.media.undeclared") };
     }
-    if (!record) {
+    if (!where || !record) {
       const decision = await region.decide(context, "process", target(call, context.workspace, where));
-      return decision.allowed ? undefined : { state: decision.code === "unavailable" ? "unavailable" : "not_configured", reason: decision.reason ?? `Your organization does not allow its data to be processed in ${where}.` };
+      if (!where && decision.limited) return denied();
+      return decision.allowed ? undefined : denied(decision.code);
     }
     try {
       await region.check(context, "process", target(call, context.workspace, where));
       return undefined;
     } catch (error) {
       if (!isWorkspaceError(error)) throw error;
-      if (error.code === "forbidden") return { state: "not_configured", reason: `${error.message} Calls go on without audio or video.` };
-      if (error.code === "unavailable") return { state: "unavailable", reason: error.message };
+      if (error.code === "forbidden" || error.code === "unavailable") return denied(error.code);
       throw error;
     }
   }

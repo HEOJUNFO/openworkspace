@@ -23,9 +23,9 @@ Needs: G1, and `platform/intl` G3.
 
 1. Catalogs per module and language, built with the release; English and Simplified Chinese complete. Done: `messages.ts` and `messages.zh-CN.ts` in `platform/client-core/src/i18n` (the workspace), `modules/drive/client` and `modules/office/client`, which also has the menus' `menus.zh-CN.ts`; each module registers them in its manifest and a language's catalogs load when it is first used
 2. Moving the page's texts to ids, module by module. Done in one step before the work was divided, as the roadmap asks; template content and the sample files are messages too, so a new file starts in its maker's language
-3. The other 17 languages in place: listed with their direction, falling back to English, marked `fallback`, not offered in the language menus. Done in `platform/core/src/localization.ts`; the editors load Univer's packs only for the two offered, and the rest are added when the 17 are finalized
+3. The language menus offer all 19 languages with their own direction and review status. The editor loads the matching Univer dictionaries.
 
-Left for later: a new spreadsheet's first sheet is still named "Sheet1" in Chinese, a name Univer gives; the server's messages come with the first server text a person reads.
+Left for later: a new spreadsheet's first sheet is still named "Sheet1" in Chinese, a name Univer gives.
 
 Proves: GAT-09, GAT-10.
 
@@ -33,11 +33,11 @@ Proves: GAT-09, GAT-10.
 
 Needs: G3.1, G2.
 
-1. Packs an administrator publishes (`managed`), with versions and rollback. Built: `localization.catalog.*` on both databases, the published event, `catalogRevision` naming the pack, Admin › Account › Language packs; a managed language is not offered yet (DESIGN.md, Open)
+1. Packs an administrator publishes (`managed`), with versions and rollback. Built: `localization.catalog.*` on both databases, the published event, `catalogRevision` naming the pack, Admin › Account › Language packs. The deployment mode governs publication independently of the languages offered to readers.
 2. Overrides and a glossary per organization, validated like a pack. Built: an override pack checked like any other, with the organization's glossary (the one translation uses, A3) checked as warnings; the page shows an override only while its source is current
-3. The other 17 languages finalized at once, reviewed, and offered. Not done: it needs people to translate and review
+3. The 17 additional languages have draft catalogs. Human review is still required before changing their status to complete.
 
-Proves: GAT-03 (partly: coverage counts only reviewed texts of the current source; the ten languages' real translations are step 3), GAT-08 (`apps/api/src/language-packs.test.ts`, `tests/language-packs.spec.ts`), GAT-11 (`tests/language-packs.spec.ts`).
+Proves: GAT-03 (catalog and installer coverage for all 19 languages in `tests/release-languages.spec.ts`, with human review pending), GAT-08 (`apps/api/src/language-packs.test.ts`, `tests/language-packs.spec.ts`), GAT-11 (`tests/language-packs.spec.ts`).
 
 ## Every step
 

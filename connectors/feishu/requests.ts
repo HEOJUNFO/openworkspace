@@ -1,4 +1,4 @@
-import { defaultAiBadgeLabel, isChineseLocale } from "@open-workspace/core/ai-disclosure";
+import { defaultAiAssistantLabel, defaultAiBadgeLabel } from "@open-workspace/core/ai-disclosure";
 import type { PlatformAnswer, PlatformBearer, PlatformCredentialRequest, PlatformCredentials, PlatformFailure, PlatformIdentified, PlatformReplyTarget, PlatformRequest, PlatformResponse, PlatformSent, PlatformSpeaker, PlatformState } from "@open-workspace/core/chat-platform";
 import { entered, parsed } from "./encryption.ts";
 import { feishuHosts, type FeishuPlatform } from "./hosts.ts";
@@ -28,10 +28,9 @@ function card(
   agent?: PlatformReplyTarget["personalAgent"],
   aiDisclosure?: PlatformReplyTarget["aiDisclosure"],
 ): string {
-  const zh = isChineseLocale(aiDisclosure?.locale);
   const badgeText = aiDisclosure ? (aiDisclosure.label?.trim() || defaultAiBadgeLabel(aiDisclosure.locale)) : undefined;
   const headerTitle = agent?.name
-    ?? (aiDisclosure ? (aiDisclosure.agentName?.trim() || (zh ? "AI 秘书" : "AI Assistant")) : undefined);
+    ?? (aiDisclosure ? (aiDisclosure.agentName?.trim() || defaultAiAssistantLabel(aiDisclosure.locale)) : undefined);
   const header = headerTitle
     ? {
         title: { tag: "plain_text", content: headerTitle },

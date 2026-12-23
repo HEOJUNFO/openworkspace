@@ -8,7 +8,7 @@ export default {
   },
   "localization.catalogMode": {
     label: "语言包来源",
-    description: "使用随工作区一起发布的语言包。",
+    description: "内置模式下，组织可以修改已通过校审的语言的译文。受管理模式下，组织还可以为待校审的语言发布译文。",
     options: { "bundled": "内置语言包", "managed": "受管理的语言包" },
   },
   "localization.fallbackUiLocale": {

@@ -2073,7 +2073,7 @@ function bp23ImportCapabilities(
   };
 
   return [
-    // Admin organization bulk migration capabilities (<100-person wizard, MIG-001)
+    // Admin organization bulk migration capabilities (up to 100 mailboxes per job, MIG-001)
     administrative({
       id: "mail.import.job.create", kind: "command", effect: "external", openWorld: true, idempotent: false,
       requires: { scopes: ["write"] },

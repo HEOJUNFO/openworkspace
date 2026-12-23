@@ -14,7 +14,7 @@ import { effectiveWorkingHours, isWorking, localParts, nextWorking } from "./hou
 import { currentFollowup, currentMail, extractFollowup, latestMailText, mailCandidates, type MailSource } from "./mail-followups.ts";
 import type { CopilotRepository } from "./repository.ts";
 import { weeklyReport, type ReportPeriod } from "./weekly-report.ts";
-import { secretaryTexts } from "./secretary-texts.ts";
+import { copilotMessages } from "./run-messages.ts";
 import { QUEUE, type Work } from "./work.ts";
 
 const job = "copilot.routine.prepare";
@@ -171,11 +171,11 @@ export function secretaryRoutines({ registry, repository, work, tasks, documents
         if (!text) throw new WorkspaceError("invalid_input", "Write the reply you want to send.");
         const send = ownKey(context, "followup-reply", source.mailbox, source.message);
         const operation = digest([send, text, mail.recipients]);
-        const words = secretaryTexts(context.localization?.uiLocale);
+        const t = await copilotMessages(context);
         const draft = { mailbox: source.mailbox, message: source.message, ifUnanswered: true, text, send };
-        if (JSON.stringify(draft).length > REQUEST_INPUT_MAX) throw new WorkspaceError("invalid_input", words.shorten);
-        return work.propose(context, { capability: "mail.message.reply", effect: "external", operation, title: words.reply + " " + mail.recipients.join(", "),
-          input: draft, why: words.review,
+        if (JSON.stringify(draft).length > REQUEST_INPUT_MAX) throw new WorkspaceError("invalid_input", t("copilot.secretary.shorten"));
+        return work.propose(context, { capability: "mail.message.reply", effect: "external", operation, title: t("copilot.secretary.reply", { recipients: mail.recipients.join(", ") }),
+          input: draft, why: t("copilot.secretary.review"),
           source: { kind: "person", id: notice!.id } });
       } },
   ];

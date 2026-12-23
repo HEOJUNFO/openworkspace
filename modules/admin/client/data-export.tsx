@@ -1,6 +1,6 @@
-import { displayNumber } from "@open-workspace/client-core/localization";
+import { displayFormats } from "@open-workspace/client-core/localization";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
-import { displayDate } from "@open-workspace/client-core/model";
+import { displayDate, formatBytes } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useId, useState } from "react";
 import { callCapability as capability } from "@open-workspace/client-core/capabilities";
 import { Dialog } from "@open-workspace/client-core/home/dialogs";
@@ -18,13 +18,6 @@ import "./data-export.css";
  * progress and history, inspects SHA-256 manifests, downloads archives while ready and unexpired, and cancels or
  * deletes exports. Follows the Admin console's existing tables, buttons and dialogs (docs/ui/admin.md).
  */
-
-function formatBytes(bytes: number | undefined): string {
-  if (bytes === undefined) return "—";
-  if (bytes < 1024) return `${displayNumber(bytes)} B`;
-  if (bytes < 1024 * 1024) return `${displayNumber(bytes / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB`;
-  return `${displayNumber(bytes / (1024 * 1024), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
-}
 
 function statusClass(status: DataExportStatus): string {
   if (status === "ready") return "ad-status";
@@ -116,6 +109,10 @@ export default function DataExport() {
   }
 
   const sourceNames = new Map((sources ?? []).map((entry) => [entry.id, entry.name]));
+  function appNames(ids: readonly string[]) {
+    const names = ids.map((id) => sourceNames.get(id) ?? id);
+    return displayFormats()?.list(names) ?? names.join(", ");
+  }
 
   return <>
     <h1>{t("admin.dataExport.title")}</h1>
@@ -157,14 +154,17 @@ export default function DataExport() {
                 <div>{formatDate(job.createdAt)}</div>
                 <div className="ad-hint"><PersonChip id={job.requestedBy.id} name={job.requestedBy.name} size={22}/> · {t(job.scope === "personal" ? "admin.audit.takeoutScope.personal" : "admin.audit.takeoutScope.organization")}</div>
               </td>
-              <td data-label={t("admin.dataExport.apps")}>{job.apps.map((appId) => sourceNames.get(appId) ?? appId).join(", ")}</td>
+              <td data-label={t("admin.dataExport.apps")}>{appNames(job.apps)}</td>
               <td className="ad-record-status">
                 <span className={statusClass(job.status)}>{t(`admin.dataExport.status.${job.status}`)}</span>
-                {job.error && <div className="ad-hint">{job.error}</div>}
+                {job.error && <details className="ad-hint">
+                  <summary>{t("admin.diagnostics.details")}</summary>
+                  <code dir="auto">{job.error}</code>
+                </details>}
               </td>
               <td data-label={t("admin.dataExport.archive")}>
                 {job.status === "ready" || job.fileCount !== undefined
-                  ? t("admin.dataExport.archiveSummary", { files: job.fileCount ?? 0, size: formatBytes(job.archiveSize) })
+                  ? t("admin.dataExport.archiveSummary", { files: job.fileCount ?? 0, size: job.archiveSize === undefined ? "—" : formatBytes(job.archiveSize) })
                   : "—"}
               </td>
               <td data-label={t("admin.dataExport.expires")}>{formatDate(job.expiresAt)}</td>
@@ -209,7 +209,7 @@ export default function DataExport() {
     />}
 
     {inspecting && <Dialog title={t("admin.dataExport.manifestTitle")} onClose={() => setInspecting(undefined)}>
-      <p className="ad-hint">{t("admin.dataExport.archiveSha256")}: <code className="de-hash">{inspecting.archiveSha256 ?? "—"}</code></p>
+      <p className="ad-hint">{t("admin.dataExport.archiveSha256")}: <code className="de-hash" dir="ltr">{inspecting.archiveSha256 ?? "—"}</code></p>
       {inspecting.manifest && <div className="de-manifest-list">
         <table className="ad-table" aria-label={t("admin.dataExport.manifestTitle")}>
           <thead>
@@ -221,9 +221,9 @@ export default function DataExport() {
           </thead>
           <tbody>
             {inspecting.manifest.entries.map((entry) => <tr key={entry.path}>
-              <td><code className="ad-code">{entry.path}</code></td>
+              <td><code className="ad-code" dir="ltr">{entry.path}</code></td>
               <td>{formatBytes(entry.size)}</td>
-              <td><code className="de-hash">{entry.sha256}</code></td>
+              <td><code className="de-hash" dir="ltr">{entry.sha256}</code></td>
             </tr>)}
           </tbody>
         </table>

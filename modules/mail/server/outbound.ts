@@ -1,3 +1,5 @@
+import english from "./messages.ts";
+import { texts, type Text } from "./texts.ts";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import type { OrganizationMailServer } from "@open-workspace/server-core/outbound-mail";
 import type { SelfHostedMailBackend } from "./providers/backend.ts";
@@ -45,13 +47,12 @@ export function selfHostedOutbound(backend: SelfHostedMailBackend, hostOf?: (wor
 }
 
 export interface NativeRoute {
-  connection(workspace: string): Promise<NativeMailConnection | { reason: string } | undefined>;
+  connection(workspace: string, t?: Text): Promise<NativeMailConnection | { reason: string } | undefined>;
   fetch?: typeof fetch;
   timeoutMs?: number;
 }
 
-const NO_MAIL_SERVER_REASON =
-  "The organization has no mail server: an administrator configures the native mail service in Admin › Apps › Mail.";
+const NO_MAIL_SERVER_REASON = english["mail.outbound.problem.noServer"];
 
 export function nativeOutbound(route: NativeRoute): OrganizationMailServer {
   const options = { ...(route.fetch ? { fetch: route.fetch } : {}), ...(route.timeoutMs ? { timeoutMs: route.timeoutMs } : {}) };
@@ -63,15 +64,16 @@ export function nativeOutbound(route: NativeRoute): OrganizationMailServer {
   }
   return {
     module: MODULE,
-    async state(workspace) {
-      const connection = await route.connection(workspace);
-      if (!connection) return { ready: false, reason: NO_MAIL_SERVER_REASON };
+    async state(workspace, reader) {
+      const t = await texts(reader ?? {});
+      const connection = await route.connection(workspace, t);
+      if (!connection) return { ready: false, reason: t("mail.outbound.problem.noServer") };
       if ("reason" in connection) return { ready: false, reason: connection.reason };
       try {
         const health = await nativeClient(connection, { ...options, workspace }).healthz();
-        if (!health.ok) return { ready: false, reason: "The native mail server reported that it is not ready." };
+        if (!health.ok) return { ready: false, reason: t("mail.outbound.problem.notReady") };
       } catch (error) {
-        return { ready: false, reason: `The organization's native mail server does not answer: ${(error as Error).message}` };
+        return { ready: false, reason: t("mail.outbound.problem.noAnswer", { detail: (error as Error).message }) };
       }
       if (connection.url.startsWith("unix://")) return { ready: true };
       const host = new URL(connection.url).hostname.replace(/^\[|\]$/g, "");
@@ -102,7 +104,7 @@ export function dynamicSelfHostedOutbound(input: {
   timeoutMs?: number;
 }): OrganizationMailServer {
   return nativeOutbound({
-    connection: (workspace) => input.settings.nativeConnection(workspace),
+    connection: (workspace, t) => input.settings.nativeConnection(workspace, t),
     ...(input.fetch ? { fetch: input.fetch } : {}),
     ...(input.timeoutMs ? { timeoutMs: input.timeoutMs } : {}),
   });

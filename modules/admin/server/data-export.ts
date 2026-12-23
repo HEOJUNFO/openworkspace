@@ -22,6 +22,8 @@ import type { Memberships } from "@open-workspace/server-core/memberships";
 import type { ServerContext } from "@open-workspace/server-core/module";
 import type { BlobStorage } from "@open-workspace/server-core/storage";
 import type { Tasks } from "@open-workspace/server-core/tasks";
+import english from "./messages.ts";
+import { texts } from "./texts.ts";
 
 /*
  * Organization data export (Takeout) service (BP18; ADP-050): queues per-app organization exports onto the worker,
@@ -160,6 +162,26 @@ export function dataExportService(options: DataExportServiceOptions) {
       },
     };
     exporters.register(adminExporter);
+  }
+
+  function registeredLabel(key: string, source: string): key is keyof typeof english {
+    return Object.hasOwn(english, key) && english[key as keyof typeof english] === source;
+  }
+
+  async function sourceLabels(context: ExecutionContext, list: readonly DataExporter[]): Promise<DataExportSource[]> {
+    const t = await texts(context);
+    return Promise.all(list.map(async (exporter) => {
+      const key = `admin.exportSource.${exporter.id}` as const;
+      const description = `${key}.description` as const;
+      const module = exporter.moduleId ?? exporter.id;
+      return {
+        id: exporter.id,
+        name: registeredLabel(key, exporter.name) ? t(key) : exporter.name,
+        description: registeredLabel(description, exporter.description) ? t(description) : exporter.description,
+        module,
+        enabled: await moduleEnabled(context.workspace, module),
+      };
+    }));
   }
 
   function requireConfigured() {
@@ -437,13 +459,7 @@ export function dataExportService(options: DataExportServiceOptions) {
       async run(_input, context): Promise<DataExportSource[]> {
         administering(context);
         const list = exporters?.list() ?? [];
-        return Promise.all(list.map(async (exporter) => ({
-          id: exporter.id,
-          name: exporter.name,
-          description: exporter.description,
-          module: exporter.moduleId ?? exporter.id,
-          enabled: await moduleEnabled(context.workspace, exporter.moduleId ?? exporter.id),
-        })));
+        return sourceLabels(context, list);
       },
     },
     {
@@ -645,13 +661,7 @@ export function dataExportService(options: DataExportServiceOptions) {
       async run(_input, context): Promise<DataExportSource[]> {
         if (context.role === "guest" || context.actor.kind !== "person") throw new WorkspaceError("forbidden", "Only active organization members can export personal organization data.");
         const list = (exporters?.list() ?? []).filter((exporter) => exporter.id !== "admin");
-        return Promise.all(list.map(async (exporter) => ({
-          id: exporter.id,
-          name: exporter.name,
-          description: exporter.description,
-          module: exporter.moduleId ?? exporter.id,
-          enabled: await moduleEnabled(context.workspace, exporter.moduleId ?? exporter.id),
-        })));
+        return sourceLabels(context, list);
       },
     },
     {

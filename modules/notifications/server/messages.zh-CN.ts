@@ -1,5 +1,12 @@
 // The texts of the notifications this module writes itself, in Simplified Chinese.
 export default {
+  "notifications.outbound.problem.off": "尚未选择发送方式，请选择组织自己的邮件服务器或 SMTP 中继。",
+  "notifications.outbound.problem.unavailable": "尚无应用为工作区提供组织自己的邮件服务器。请选择 SMTP 中继。",
+  "notifications.outbound.problem.notReady": "组织的邮件服务器尚未就绪。",
+  "notifications.outbound.problem.host": "尚未设置 SMTP 中继的主机。",
+  "notifications.outbound.problem.tls": "未使用 TLS 时只能连接本机的中继。请选择 STARTTLS 或 TLS。",
+  "notifications.outbound.problem.password": "尚未设置 SMTP 中继的密码。",
+  "notifications.outbound.problem.address": "没有发件人地址，请验证组织的一个网域或设置发件人地址。",
   "notifications.fileShared": "{actor}与你共享了文件或文件夹",
   "notifications.commentReply": "{actor}回复了你的评论",
   "notifications.commentAdded": "{actor}在你关注的文件中添加了评论",
@@ -7,6 +14,7 @@ export default {
   "notifications.delegateNeedsAccess": "无法转交。请选择有权处理此事项的同事。",
   "notifications.unavailable": "暂时无法显示通知详情。",
   "notifications.someone": "有人",
+  "notifications.labelCount": "{label}（{count, number}）",
   "notifications.time.origin": "{time}（{origin}）",
   "notifications.mention.title": "{where, select, comment {{actor}在评论中提到了你} message {{actor}在消息中提到了你} todo {{actor}在待办事项中提到了你} other {{actor}提到了你}}",
   "notifications.mention.hidden": "你暂时无法打开提及所在的位置。请让{actor}与你共享。",

@@ -1,4 +1,8 @@
 export default {
+  "meet.answer.withheld": "I cannot answer that here.",
+  "meet.speech.introduction": "I'm {name}, {owner}'s AI assistant.",
+  "meet.narration.empty": "This is {kind, select, slide {slide} sheet {sheet} other {page}} {number, number} of {totalPages, number} in {fileName}.",
+  "meet.narration.page": "{kind, select, slide {Slide} sheet {Sheet} other {Page}} {number, number}{hasTitle, select, yes {: {title}} other {}}.",
   "meet.guestMail.title": "Meeting invitation",
   "meet.guestMail.passcode": "Meeting passcode: {password}",
   "meet.guestMail.instructions": "Open the link and enter your display name and passcode to join without signing in.",
@@ -11,4 +15,11 @@ export default {
   "meet.minutesPost.ready": "The meeting minutes are ready below.",
   "meet.minutesPost.recap": "{name} recap: {title}",
   "meet.minutesPost.untitled": "{name} meeting recap",
+  "meet.notify.agentMuted": "{agent} muted your microphone ({reason}). You can unmute yourself at any time.",
+  "meet.notify.agentMutedDefault": "{agent} muted your microphone. You can unmute yourself at any time.",
+  "meet.notify.waitingGuest": "{name} is waiting to join the meeting. Review {agent}'s request to admit them.",
+  "meet.notify.minutesReview": "Meeting minutes for {title} are ready to review before posting",
+  "meet.notify.followupDue": "{agent}: reminder — \"{title}\" is due on {due}",
+  "meet.notify.followupOverdue": "{agent}: \"{title}\" ({owner}) is overdue (due {due})",
+  "meet.notify.followupMuted": "{owner} asked {agent} to stop sending reminders for \"{title}\"",
 };

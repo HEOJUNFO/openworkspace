@@ -3,7 +3,8 @@ import type { AppManifest } from "@open-workspace/client-core/apps";
 import { registerMessages } from "@open-workspace/client-core/i18n";
 import { Link } from "@open-workspace/client-core/ui/icons";
 
-registerMessages("flows", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("flows", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /**
  * Settings › Connections (X8; AGF-028): in the account menu among the person's own settings, the outside services

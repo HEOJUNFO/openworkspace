@@ -37,9 +37,24 @@
         "display": {
           "name": "Mail test fixture",
           "translations": {
-            "zh-CN": {
-              "name": "邮件测试夹具"
-            }
+            "zh-CN": { "name": "邮件测试夹具" },
+            "zh-TW": { "name": "郵件測試環境" },
+            "zh-HK": { "name": "郵件測試環境" },
+            "ja-JP": { "name": "メールのテスト環境" },
+            "ko-KR": { "name": "메일 테스트 환경" },
+            "fr-FR": { "name": "Environnement de test de la messagerie" },
+            "de-DE": { "name": "Testumgebung für E-Mail" },
+            "es-ES": { "name": "Entorno de prueba de correo" },
+            "ca-ES": { "name": "Entorn de prova de correu" },
+            "it-IT": { "name": "Ambiente di test della posta" },
+            "pt-BR": { "name": "Ambiente de teste de e-mail" },
+            "ru-RU": { "name": "Тестовое окружение для почты" },
+            "pl-PL": { "name": "Środowisko testowe poczty" },
+            "sk-SK": { "name": "Testovacie prostredie pre poštu" },
+            "id-ID": { "name": "Lingkungan pengujian email" },
+            "vi-VN": { "name": "Môi trường kiểm thử thư" },
+            "ar-SA": { "name": "بيئة اختبار البريد" },
+            "fa-IR": { "name": "محیط آزمایش ایمیل" }
           }
         }
       }

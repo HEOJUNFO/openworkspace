@@ -56,7 +56,8 @@ import { isMounted } from "./sources.ts";
  *   `DRIVE_APPROVALS_PORT` for Wave 2's `modules/approvals` hub.
  */
 
-const approvalMessages = moduleMessages(english, { "zh-CN": chinese });
+const approvalMessages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 
 export const DRIVE_APPROVAL_REQUEST_ALLOWED = "drive.approvals.requestAllowed";
 export const DRIVE_APPROVAL_ALLOW_EXTERNAL = "drive.approvals.allowExternalApprovers";

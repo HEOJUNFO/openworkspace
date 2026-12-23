@@ -24,9 +24,24 @@
         "display": {
           "name": "Organization",
           "translations": {
-            "zh-CN": {
-              "name": "组织"
-            }
+            "zh-CN": { "name": "组织" },
+            "zh-TW": { "name": "組織" },
+            "zh-HK": { "name": "機構" },
+            "ja-JP": { "name": "組織" },
+            "ko-KR": { "name": "조직" },
+            "fr-FR": { "name": "Organisation" },
+            "de-DE": { "name": "Organisation" },
+            "es-ES": { "name": "Organización" },
+            "ca-ES": { "name": "Organització" },
+            "it-IT": { "name": "Organizzazione" },
+            "pt-BR": { "name": "Organização" },
+            "ru-RU": { "name": "Организация" },
+            "pl-PL": { "name": "Organizacja" },
+            "sk-SK": { "name": "Organizácia" },
+            "id-ID": { "name": "Organisasi" },
+            "vi-VN": { "name": "Tổ chức" },
+            "ar-SA": { "name": "المؤسسة" },
+            "fa-IR": { "name": "سازمان" }
           }
         }
       },

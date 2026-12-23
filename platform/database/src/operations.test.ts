@@ -129,6 +129,12 @@ for (const kind of ["sqlite", "postgres"] as const) {
     assert.deepEqual(report.journal.problems, []);
     assert.deepEqual(report.applied.map((step) => step.type), ["authorization.access.changed", "audit", "identity.delegation.ended"]);
     assert.deepEqual(report.passedOver.map((step) => [step.type, step.seq]), [["authorization.access.changed", 4]]);
+    assert.deepEqual(report.applied.map(({ action, parameters }) => [action, parameters]), [
+      ["access", { subject: "user grace", resource: "drive.file budget" }],
+      ["audit", { capability: "drive.access.revoke", actor: "Ada" }],
+      ["delegation", { agent: "agent-ada", place: "rtc.call" }],
+    ]);
+    assert.equal(report.passedOver[0]?.skipped, "noAccess");
     assert.equal(report.invalidated.sessions, 1);
     assert.deepEqual([report.invalidated.browserApprovals, report.invalidated.browserCredentials], [1, 1]);
     assert.equal(readFileSync(join(target.data, "blobs", "budget"), "utf8"), "Budget: 42");

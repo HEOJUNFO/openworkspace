@@ -248,9 +248,12 @@ test("a deployment's administrator makes an organization, and its owner runs it 
     await workIn(katherinePage, made.id);
     await openAdminPage(adaPage, "Directory", "Users");
     const row = adaPage.getByRole("table", { name: "Users" }).getByRole("row", { name: /Katherine Johnson/ });
+    const currentMembers = adaPage.getByRole("tab", { name: "Current members (3)", exact: true });
+    await expect(currentMembers).toBeVisible();
     await row.getByRole("button", { name: /More actions for/ }).click();
     await adaPage.getByRole("menuitem", { name: "Suspend" }).click();
     await expect(row).toContainText("Suspended");
+    await expect(currentMembers).toBeVisible();
     const after = await session(katherinePage);
     expect(after.principal.workspace).toEqual({ id: "default", name: "My organization", role: "member" });
     expect((after.workspaces as Summary[]).map((each) => each.id)).not.toContain(made.id);

@@ -83,5 +83,5 @@ export const settings: ServerConfigDefinition[] = [{
 }, {
   ...deployment, key: catalogModeKey, type: "enum", env: "WORKSPACE_I18N_CATALOG_MODE", default: "bundled", options: [...catalogModes],
   label: "Language pack source",
-  description: "bundled: the language packs shipped with the release, which organizations may override. managed: organizations may also publish packs for languages the release does not translate yet.",
+  description: "In bundled mode your organization can edit translations for reviewed languages. In managed mode your organization can also publish translations for languages awaiting review.",
 }];

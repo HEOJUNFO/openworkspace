@@ -1,11 +1,22 @@
 import { getLocale, translateText } from "@open-workspace/client-core/i18n";
 import { FALLBACK_LANGUAGE } from "@open-workspace/core/localization";
+import type { Formatters } from "@open-workspace/intl/format";
 import { ownMentionReceived } from "@open-workspace/core/chat-platform-installations";
 import { chatMessageCreated } from "@open-workspace/automation-contracts/chat";
-import type { FlowFunction, FlowRunError } from "@open-workspace/automation-contracts";
+import type { FlowFunction, FlowRunError, FlowStarter } from "@open-workspace/automation-contracts";
 import { AI_STEP_PREFIX, isAiStep } from "@open-workspace/automation-contracts/ai";
 
 type Translate = (id: string) => string;
+
+/** The stage breakdown and trace timeline use the same units and thresholds. */
+export function runDuration(ms: number | undefined, format: Formatters["number"]) {
+  const value = ms ?? 0;
+  const options = { style: "unit", minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
+  if (value >= 3_600_000) return format(value / 3_600_000, { ...options, unit: "hour" });
+  if (value >= 60_000) return format(value / 60_000, { ...options, unit: "minute" });
+  if (value >= 1_000) return format(value / 1_000, { ...options, unit: "second" });
+  return format(value, { style: "unit", unit: "millisecond", maximumFractionDigits: 0 });
+}
 
 /** Keep the server's precise English diagnosis (including the variable or file name) when there is no translation. */
 export function diagnostic(id: string, detail: string | undefined, t: Translate) {
@@ -20,15 +31,26 @@ export function failureMessage(error: FlowRunError, t: Translate) {
   return error.message;
 }
 
-/** A saved flow can refer to an event whose module is no longer installed. */
-export function eventName(type: string, t: Translate, description?: string) {
+function eventLabel(type: string, t: Translate) {
   if (type === chatMessageCreated) return t("flows.chat.receives");
   if (type === ownMentionReceived) return t("flows.chat.ownMention");
   const key = `flows.event.${type}`;
   const label = t(key);
   if (label !== key) return label;
+}
+
+/** A saved flow can refer to an event whose module is no longer installed. */
+export function eventName(type: string, t: Translate, description?: string) {
+  const label = eventLabel(type, t);
+  if (label) return label;
   if (description && description !== type) return description.split(". ")[0];
   return type.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._-]+/g, " ");
+}
+
+/** The translated event name already describes what happens. Keep the registry's full contract with its schema. */
+export function eventDetails({ type, description }: Pick<FlowStarter, "type" | "description">, t: Translate) {
+  if (getLocale() === FALLBACK_LANGUAGE || !eventLabel(type, t)) return { summary: description };
+  return { summary: t("flows.panel.eventSummary"), technical: description };
 }
 
 // Some API descriptions refer to other capabilities by id. Keep those references in the details.
@@ -109,9 +131,9 @@ export function actionHint(fn: FlowFunction, t: Translate, description = actionD
   return summary;
 }
 
-export function availabilityHint(fn: FlowFunction, t: Translate, hint: string) {
+export function availabilityHint(fn: Pick<FlowFunction, "id" | "availability">, t: Translate, hint: string) {
   const { state, reason } = fn.availability;
   if (state === "ready") return hint;
-  if (getLocale() !== "zh-CN" && reason && reason !== fn.id && !technicalName.test(reason)) return reason;
+  if (getLocale() === FALLBACK_LANGUAGE && reason && reason !== fn.id && !technicalName.test(reason)) return reason;
   return t(`flows.add.${state}`);
 }

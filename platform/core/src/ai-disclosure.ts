@@ -1,3 +1,4 @@
+import { disclosureLabels, disclosureMarkers } from "./ai-disclosure-labels.ts";
 import type { JsonSchema } from "./capability.ts";
 import type { EventDefinition } from "./event.ts";
 
@@ -607,11 +608,11 @@ export function isChineseLocale(locale?: string): boolean {
 }
 
 export function defaultExplicitLabel(locale?: string): string {
-  return isChineseLocale(locale) ? "AI 生成" : "AI-generated";
+  return disclosureLabels(locale).generated;
 }
 
 export function containsAiLabel(locale?: string): string {
-  return isChineseLocale(locale) ? "包含 AI 生成内容" : "Contains AI-generated content";
+  return disclosureLabels(locale).contains;
 }
 
 /**
@@ -623,11 +624,17 @@ export function hasExplicitAiDisclosureText(text?: string | null): boolean {
   if (!text) return false;
   if (/data-ai-disclosure=["']true["']/i.test(text)) return true;
   const trimmed = text.trimStart();
+  const marker = /^\[([^\]]+)\]/.exec(trimmed)?.[1].split(" · ")[0];
+  if (marker && disclosureMarkers.has(marker)) return true;
   return /^\[(?:AI-generated|AI\s*生成|AI(?:\b|[\s·—\-:\]])|[^\]]{1,64}\s+—\s+Sent by AI assistant\])/i.test(trimmed);
 }
 
 export function defaultAiBadgeLabel(locale?: string): string {
-  return isChineseLocale(locale) ? "AI 助手" : "AI";
+  return disclosureLabels(locale).badge;
+}
+
+export function defaultAiAssistantLabel(locale?: string): string {
+  return disclosureLabels(locale).assistant;
 }
 
 /**
@@ -635,14 +642,8 @@ export function defaultAiBadgeLabel(locale?: string): string {
  */
 export function formatMeetingAnnouncement(agentName: string | undefined, locale?: string): string {
   const cleanName = (agentName ?? "").trim();
-  if (isChineseLocale(locale)) {
-    return cleanName
-      ? `你好，我是本次会议的 AI 助手 ${cleanName}。`
-      : "你好，我是本次会议的 AI 助手。";
-  }
-  return cleanName
-    ? `Hello, I am ${cleanName}, an AI assistant in this meeting.`
-    : "Hello, I am an AI assistant in this meeting.";
+  const labels = disclosureLabels(locale);
+  return cleanName ? labels.named.replace("{name}", () => cleanName) : labels.anonymous;
 }
 
 /**
@@ -652,7 +653,7 @@ export function formatChatPlatformDisclosure(
   text: string,
   options: { label?: string; agentName?: string; locale?: string } = {},
 ): string {
-  const zh = isChineseLocale(options.locale);
+  const labels = disclosureLabels(options.locale);
   const customLabel = options.label?.trim();
   const agentName = options.agentName?.trim();
   let badge: string;
@@ -663,9 +664,9 @@ export function formatChatPlatformDisclosure(
   } else if (customLabel) {
     badge = customLabel;
   } else if (agentName) {
-    badge = zh ? `AI 秘书 · ${agentName}` : `AI · ${agentName}`;
+    badge = `${labels.secretary} · ${agentName}`;
   } else {
-    badge = zh ? "AI 助手" : "AI";
+    badge = labels.badge;
   }
   const prefix = `[${badge}]`;
   const trimmed = text.trimStart();

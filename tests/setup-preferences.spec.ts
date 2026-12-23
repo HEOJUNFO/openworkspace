@@ -62,7 +62,7 @@ test("SUT-05: working independently and using a skill require the person's choic
     await expect(boundaries).toBeVisible();
     await orgProactive.selectOption("false");
     await expect(boundaries.getByRole("status")).toContainText("Off — agents only respond when asked");
-    await page.getByRole("button", { name: /^Turn on \d+ features$/ }).click();
+    await page.getByRole("button", { name: /^Turn on \d+ features?$/ }).click();
     await expect(page.getByRole("heading", { name: "Workspace starter pack" })).toBeVisible();
     expect(await personalRule()).toMatchObject({ value: false, level: "organization", own: true, overridden: true });
 
@@ -71,7 +71,7 @@ test("SUT-05: working independently and using a skill require the person's choic
     await orgAutonomy.selectOption("suggest");
     await expect(boundaries.getByRole("status")).toContainText("Suggest only");
     await request("admin.setting.change", { key: "copilot.agentAutonomy", value: "forMe", expectedVersion: 0, lock: "Pilot team" });
-    await page.getByRole("button", { name: /^Turn on \d+ features$/ }).click();
+    await page.getByRole("button", { name: /^Turn on \d+ features?$/ }).click();
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(boundaries).toContainText("Pilot team");
 

@@ -1,11 +1,8 @@
 import { isShowcase, showcaseHome, showcases } from "./showcase.ts";
-import englishShowcase from "./showcase-words.ts";
-import words from "./starter-words.ts";
+import { starterWords, type SiteWords } from "./starter-catalog.ts";
 import { dashboardHome } from "./dashboard-starter.ts";
 import { portfolioHome, studioHome, teamHome } from "./home-starters.ts";
-import { dashboards, type SiteFileInput, type SiteNavigationItem } from "@open-workspace/sites-contracts";
-import english from "./template-words.ts";
-import chinese from "./template-words.zh-CN.ts";
+import { dashboards, pageLanguage, type SiteFileInput, type SiteNavigationItem } from "@open-workspace/sites-contracts";
 
 const simpleIds = ["blank", "event", "club", "project", "team", "help-center"] as const;
 export const templateIds = [...simpleIds, ...dashboards, "studio", "folio", "hub", ...showcases] as const;
@@ -32,8 +29,8 @@ footer { padding: 24px 48px; color: #5f6368; font-size: 13px; border-top: 1px so
 
 const escaped = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const pageOf = (title: string, body: string, language: string) => `<!doctype html>
-<html lang="${language}">
+const pageOf = (title: string, body: string, locale?: string) => `<!doctype html>
+<html ${pageLanguage(locale)}>
 <head>
 <meta charset="utf-8">
 <meta name="workspace-navigation" content="managed">
@@ -49,7 +46,7 @@ ${body}
 
 interface Template { pages: { path: string; title: string; body: string }[] }
 
-function templates(w: typeof english): Record<(typeof simpleIds)[number], Template> {
+function templates(w: SiteWords["simple"]): Record<(typeof simpleIds)[number], Template> {
   return {
     blank: { pages: [{ path: "index.html", title: w.home, body: `<header class="banner"><h1>${w.pageTitle}</h1></header>\n<main>\n<section><p>${w.start}</p></section>\n</main>` }] },
     event: { pages: [
@@ -75,15 +72,12 @@ function templates(w: typeof english): Record<(typeof simpleIds)[number], Templa
   };
 }
 
-const englishTemplates = templates(english);
-const chineseTemplates = templates(chinese);
-
 /** The files and the navigation a Site starts with from a template. */
 export function templateFiles(id: TemplateId, name: string, locale?: string): { files: SiteFileInput[]; navigation: SiteNavigationItem[] } {
-  const isChinese = locale === "zh-CN";
+  const { simple, starter: words, showcase } = starterWords(locale);
   const singlePage = ({ body, css, assets }: { body: string; css: string; assets: SiteFileInput[] }) => ({
     files: [
-      { path: "index.html", content: pageOf(name, body, "en") },
+      { path: "index.html", content: pageOf(name, body, locale) },
       { path: "style.css", content: css },
       ...assets,
     ],
@@ -94,11 +88,11 @@ export function templateFiles(id: TemplateId, name: string, locale?: string): { 
     case "folio": return singlePage(portfolioHome(words.folio));
     case "hub": return singlePage(teamHome(words.hub));
     case "growth":
-    case "revenue": return singlePage(dashboardHome(id, words.dashboard));
+    case "revenue": return singlePage(dashboardHome(id, words.dashboard, locale));
   }
-  if (isShowcase(id)) return singlePage(showcaseHome(id, englishShowcase));
-  const { pages } = (isChinese ? chineseTemplates : englishTemplates)[id];
+  if (isShowcase(id)) return singlePage(showcaseHome(id, showcase));
+  const { pages } = templates(simple)[id];
   const navigation = pages.length > 1 ? pages.map((entry) => ({ label: entry.title, target: { page: entry.path } })) : [];
-  const files = pages.map((entry) => ({ path: entry.path, content: pageOf(entry.path === "index.html" ? name : `${entry.title} - ${name}`, entry.body, isChinese ? "zh-CN" : "en") }));
+  const files = pages.map((entry) => ({ path: entry.path, content: pageOf(entry.path === "index.html" ? name : `${entry.title} - ${name}`, entry.body, locale) }));
   return { files: [...files, { path: "style.css", content: style }], navigation };
 }

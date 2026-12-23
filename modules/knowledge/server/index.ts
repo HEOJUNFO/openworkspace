@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import { join } from "node:path";
 import { createSearchEngine } from "@open-workspace/engine-search";
 import { redactSearchQuery } from "@open-workspace/core/audit-families";
@@ -52,8 +54,8 @@ import { knowledgeService } from "./service.ts";
 import { workspaceSearch } from "./workspace-search.ts";
 import { passageSources } from "./sources.ts";
 import { knowledgeNotebooks } from "./notebooks.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
-import featuresZhCN from "./features.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
+import featuresTranslations from "./features.translations.ts";
 
 const extractionSources = [
   { type: "minutes.summary", module: "minutes", setting: "knowledge.extractMeetings" },
@@ -173,7 +175,7 @@ export const knowledge: ServerModule = {
       { key: "knowledge.extractChatTopics", version: 1, type: "boolean", default: false, scopes: ["organization"], effect: "live",
         label: "Extract topics from shared Chat spaces", description: "Index cited projects, customers and topics from messages in internal spaces where their manager enables extraction." },
       { key: "knowledge.privateExtraction", version: 1, type: "boolean", default: true, scopes: ["organization"], effect: "live",
-        label: "Keep knowledge extraction private", description: "Send passages for knowledge extraction only to connections marked private." }], { "zh-CN": settingsZhCN }),
+        label: "Keep knowledge extraction private", description: "Send passages for knowledge extraction only to connections marked private." }], settingsTranslations),
     models: [
       { privateConnectionSetting: "knowledge.privateEmbeddings", id: knowledgeEmbeddingUse, kind: "embedding", label: "Knowledge embeddings", description: "Represents indexed passages for search by meaning.", priority: "batch", sends: ["files"] },
       { privateConnectionSetting: "knowledge.privateExtraction", id: knowledgeExtractionUse, kind: "chat", needs: ["structured-output"], priority: "batch",
@@ -189,7 +191,7 @@ export const knowledge: ServerModule = {
         description: "Extracts cited observations from sources the organization separately enables in Knowledge settings." },
       { id: "knowledge.answers", name: "Answers from your workspace", uses: [knowledgeAnswerUse], runs: "asked", proposed: true,
         description: "Answers a person's question from the passages they may read, sending the question and those passages." },
-    ], { "zh-CN": featuresZhCN }),
+    ], featuresTranslations),
   },
   start(host, services) {
     // Its runbooks for administrators' agents, beside its code (AGF-018, X9): the registry is the server's, absent in a test that binds none.
@@ -250,19 +252,16 @@ export const knowledge: ServerModule = {
     const memberships = services.find(MEMBERSHIPS);
     const adminPrivileges = services.find(ADMIN_PRIVILEGES);
     const notifications = services.find(NOTIFICATIONS);
-    notifications?.catalog("knowledge", {
-      "en-US": {
-        "knowledge.notify.conflict.title": "Conflicting knowledge facts for {entityType} ({predicate})",
-        "knowledge.notify.conflict.body": "{count} sources disagree on {factKey} over overlapping valid time. Review and choose the authoritative value in Admin › Apps › Knowledge.",
-        "knowledge.notify.sourceReview.title": "Knowledge source review requested ({reason})",
-        "knowledge.notify.sourceReview.body": "User feedback flagged {count, plural, one {# knowledge source} other {# knowledge sources}} as {reason} ({conflicts, plural, one {# staleness or conflict finding} other {# staleness or conflict findings}}). Check source validity in Admin › Apps › Knowledge before tuning models.",
-      },
-      "zh-CN": {
-        "knowledge.notify.conflict.title": "{entityType}（{predicate}）存在冲突的知识事实",
-        "knowledge.notify.conflict.body": "有 {count} 个来源在重叠的有效时间内对 {factKey} 给出了不同值。请在“管理 › 应用 › 知识”中审核并确认权威值。",
-        "knowledge.notify.sourceReview.title": "知识来源待核查（{reason}）",
-        "knowledge.notify.sourceReview.body": "用户反馈指出 {count} 个知识来源可能存在问题（{reason}，检测到 {conflicts} 处过期或冲突）。请先在“管理 › 应用 › 知识”核查来源有效性，再考虑调整模型。",
-      },
+    // Older notifications stored English labels. New ones store the feedback codes.
+    const reason = new Map([
+      ["out_of_date", "knowledge.notify.sourceReview.outOfDate"],
+      ["missing_sources", "knowledge.notify.sourceReview.missingSources"],
+      ["out of date", "knowledge.notify.sourceReview.outOfDate"],
+      ["missing sources", "knowledge.notify.sourceReview.missingSources"],
+    ]);
+    notifications?.catalog("knowledge", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`), {
+      "knowledge.notify.sourceReview.title": { reason },
+      "knowledge.notify.sourceReview.body": { reason },
     });
     const bitemporal = createBitemporalKnowledge({
       authorization,

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { DEFAULT_DIRECTORY_EDITABLE_FIELDS, DEFAULT_DIRECTORY_VISIBLE_FIELDS } from "../platform/core/src/directory-admin";
-import { resetPreferences, setLanguage } from "./support/localization";
+import { preferences, resetPreferences, setLanguage } from "./support/localization";
 import { SERVER } from "./support/workspace";
 
 /*
@@ -86,11 +86,18 @@ test("BP38 ORG-BP-AT-02: Employee directory settings, custom attributes, member 
     await expect(page.getByRole("heading", { name: "Directory settings", exact: true, level: 1 })).toBeVisible();
     await assertNoHorizontalOverflow(page, "Directory settings desktop");
 
+    const allDepartments = page.getByRole("radio", { name: "All departments in the organization", exact: true });
+    await expect(allDepartments).toHaveValue("everyone");
+    await page.getByRole("radio", { name: "Selected departments only", exact: true }).check();
+    await expect(allDepartments).not.toBeChecked();
+    await allDepartments.check();
+
     // Update external sharing rule and save policy.
     await page.getByRole("radio", { name: /Name only/ }).check();
     await page.locator("form.og-card").first().getByRole("button", { name: "Save", exact: true }).click();
     await page.reload();
     await expect(page.getByRole("radio", { name: /Name only/ })).toBeChecked();
+    await expect(allDepartments).toBeChecked();
 
     // Create a custom directory attribute.
     await page.getByLabel("Key", { exact: true }).fill(attrKey);
@@ -123,6 +130,7 @@ test("BP38 ORG-BP-AT-02: Employee directory settings, custom attributes, member 
     await page.goto("/#/admin/p/organization.directorySettings");
     await page.reload();
     await expect(page.getByRole("heading", { name: "通讯录设置", exact: true, level: 1 })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "组织内所有部门", exact: true })).toBeChecked();
     await expect(page.getByRole("heading", { name: "自定义通讯录属性" })).toBeVisible();
   } finally {
     if (ownUserId) {
@@ -177,6 +185,7 @@ test("BP38 ORG-BP-AT-03: Organization-wide at-rest data region compliance, depar
     const deptRow = deptTable.getByRole("row").filter({ hasText: deptName });
     await expect(deptRow).toContainText(targetRegion);
     await expect(deptRow).toContainText("Direct override");
+    await expect(page.getByText(/10 of 10 services compliant · 1 department override$/)).toBeVisible();
 
     await deptRow.getByRole("button", { name: "Inherit parent", exact: true }).click();
     await expect(deptRow).toContainText("local-primary");
@@ -197,6 +206,16 @@ test("BP38 ORG-BP-AT-03: Organization-wide at-rest data region compliance, depar
     await page.reload();
     await expect(page.getByRole("heading", { name: "静态数据区域覆盖与合规报告" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "部门 / 组织单元数据区域" })).toBeVisible();
+
+    const { preferences: current } = await preferences(request);
+    await call(request, "localization.preferences.update", { changes: {
+      uiLocale: { value: "ja-JP", expectedVersion: current.uiLocale.version },
+      formatLocale: { value: "en-US-u-nu-arab", expectedVersion: current.formatLocale.version },
+    } });
+    await page.reload();
+    await expect(page.locator("#rg-compliance + p")).toContainText("監査とエクスポート");
+    await expect(page.getByText("全١٠サービス中١٠件が準拠 · 部門の個別設定٠件")).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: deptName })).toContainText("local-primary");
   } finally {
     if (deptId) {
       await call(request, "region.department.clear", { departmentId: deptId }).catch(() => undefined);

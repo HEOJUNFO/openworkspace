@@ -1,5 +1,6 @@
 // Sites's messages in English, their source (ICU MessageFormat).
 export default {
+  "sites.dashboard.sheetName": "{name} data",
   "sites.dashboard.create": "Create and link a sample sheet",
   "sites.dashboard.retry": "Retry linking the created sheet",
   "sites.dashboard.growth": "Choose a day (YYYY-MM-DD), channel, visits and activations. Use nonnegative numbers. The dashboard totals rows by day.",

@@ -1,8 +1,8 @@
+import { displayStorageBytes } from "@open-workspace/client-core/model";
 import { useEffect, useState } from "react";
 import type { LabelDefinition } from "@open-workspace/core/document-management";
 import type { SharedDriveStorageStatus } from "@open-workspace/core/drive-ai";
 import type { Member } from "@open-workspace/core/organization";
-import { formatStorageBytes } from "@open-workspace/core/storage-quota";
 import {
   defaultTeamDriveGovernance,
   driveApproverSources,
@@ -445,10 +445,10 @@ export function TeamDrivePanel({ id, administration = false, showSettings = fals
             <dd>
               {storageStatus.limitBytes !== null
                 ? t("drive.teamDrives.storageOfLimit", {
-                  used: formatStorageBytes(storageStatus.usedBytes),
-                  limit: formatStorageBytes(storageStatus.limitBytes),
+                  used: displayStorageBytes(storageStatus.usedBytes),
+                  limit: displayStorageBytes(storageStatus.limitBytes),
                 })
-                : t("drive.teamDrives.storageUnlimited", { used: formatStorageBytes(storageStatus.usedBytes) })}
+                : t("drive.teamDrives.storageUnlimited", { used: displayStorageBytes(storageStatus.usedBytes) })}
             </dd>
           </div>
           <div className="td-limit-cell">

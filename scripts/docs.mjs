@@ -41,7 +41,8 @@ const previous = new Set(git("ls-tree", "-r", "--name-only", "-z", base).split("
 const changes = new Map();
 // With renames disabled, each raw record has one NUL-delimited path, in patch
 // order. Patch headers can quote paths or append a tab to names with spaces.
-const [raw, patch = ""] = git("diff", "--raw", "-z", "--patch", "-U0", "--no-renames", "--no-color",
+// New files are checked in full below. Keep large new catalogs out of the buffered patch.
+const [raw, patch = ""] = git("diff", "--diff-filter=a", "--raw", "-z", "--patch", "-U0", "--no-renames", "--no-color",
   "--no-ext-diff", "--no-textconv", ...(staged ? ["--cached"] : []), base, ...reviewed).split("\0\0");
 const paths = raw.split("\0").filter((_, i) => i % 2 === 1);
 let nextPath = 0;

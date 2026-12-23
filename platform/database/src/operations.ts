@@ -520,39 +520,53 @@ async function applyEntry(database: WorkspaceDatabase, entry: JournalEntry, now:
   if (entry.kind === "audit" && entry.audit) {
     const record = entry.audit as unknown as AuditRecord;
     await database.work.audit.add(record, { ifAbsent: true });
-    return { ...base, type: "audit", summary: `The audit record of ${record.capability} by ${record.actor?.name ?? record.actor?.id} is kept.` };
+    return {
+      ...base, type: "audit", action: "audit",
+      parameters: { capability: record.capability, actor: record.actor?.name ?? record.actor?.id ?? "" },
+      summary: `The audit record of ${record.capability} by ${record.actor?.name ?? record.actor?.id} is kept.`,
+    };
   }
   const event = entry.event;
-  if (!event) return { ...base, type: entry.kind, summary: "An entry without an event.", reason: "It names nothing to apply." };
+  if (!event) return { ...base, type: entry.kind, action: "noEvent", summary: "An entry without an event.", skipped: "empty", reason: "It names nothing to apply." };
   const data = event.data;
   const step = { ...base, type: event.type };
   const workspace = entry.workspace;
   if (event.type === "authorization.access.changed" && data.removed === true) {
     const subject = data.subject as Subject;
     const who = subject.kind === "members" ? "everyone in the organization" : `${subject.kind} ${subject.id}`;
+    const details = {
+      action: "access" as const,
+      parameters: {
+        subject: subject.kind === "members" ? "" : who,
+        resource: `${data.type} ${data.resource}`,
+      },
+    };
     const summary = `Took ${who}'s access to ${data.type} ${data.resource} away again.`;
     const grants = await database.access.grants(workspace, String(data.type), [String(data.resource)]);
     const held = grants.some((grant) => grant.subject.kind === subject.kind && (subject.kind === "members" || (grant.subject as { id?: string }).id === subject.id));
-    if (!held) return { ...step, summary, reason: "The backup does not hold this access: the file is not in it, or it was taken away before." };
+    if (!held) return { ...step, ...details, summary, skipped: "noAccess", reason: "The backup does not hold this access: the file is not in it, or it was taken away before." };
     await database.access.removeGrant(workspace, String(data.type), String(data.resource), subject);
-    return { ...step, summary };
+    return { ...step, ...details, summary };
   }
   if (event.type === "drive.drive.member.removed") {
+    const details = { action: "driveMember" as const, parameters: { user: String(data.userId), drive: String(data.id) } };
     const summary = `Removed ${data.userId} from the shared drive ${data.id} again.`;
     const members = await database.files.teamDriveMembers(workspace, String(data.id)).catch(() => []);
-    if (!members.some((member) => member.userId === data.userId)) return { ...step, summary, reason: "The backup does not hold this membership: the shared drive is not in it, or the person had left it." };
+    if (!members.some((member) => member.userId === data.userId)) return { ...step, ...details, summary, skipped: "noDriveMember", reason: "The backup does not hold this membership: the shared drive is not in it, or the person had left it." };
     await database.files.putTeamDriveMember(workspace, String(data.id), String(data.userId), null);
-    return { ...step, summary };
+    return { ...step, ...details, summary };
   }
   if (event.type === "organization.member.changed" && (data.state === "suspended" || data.removed === true)) {
     const user = String(data.userId);
     const member = await database.organization.member(workspace, user);
+    const action = data.removed === true ? "removeMember" : "suspend";
+    const details = { action, parameters: { user } } as const;
     const summary = data.removed === true ? `Removed ${user} from the organization again.` : `Suspended ${user} again.`;
-    if (!member) return { ...step, summary, reason: "The backup does not hold this membership." };
+    if (!member) return { ...step, ...details, summary, skipped: "noMember", reason: "The backup does not hold this membership." };
     if (data.removed === true) await database.organization.removeMember(workspace, user);
-    else if (member.state === "suspended") return { ...step, summary, reason: "The backup already shows them suspended." };
+    else if (member.state === "suspended") return { ...step, ...details, summary, skipped: "suspended", reason: "The backup already shows them suspended." };
     else await database.organization.putMember(workspace, user, member.role, "suspended", member.source ?? "restore", now);
-    return { ...step, summary };
+    return { ...step, ...details, summary };
   }
   if (event.type === "identity.grant.item.revoked") {
     const changed = await database.apps.atomically(async store => {
@@ -560,29 +574,33 @@ async function applyEntry(database: WorkspaceDatabase, entry: JournalEntry, now:
       if (grant?.workspace !== workspace || !(await store.grantItems(grant.id)).some(item => item.id === data.item)) return false;
       return store.revokeGrantItem(String(data.item), now);
     });
-    return { ...step, summary: "Reapplied the resource grant revocation.", ...(changed ? {} : { reason: "The backup has no standing item with this id." }) };
+    return { ...step, action: "resourceGrant", summary: "Reapplied the resource grant revocation.", ...(changed ? {} : { skipped: "noItem", reason: "The backup has no standing item with this id." }) };
   }
   if (event.type === "identity.grant.revoked") {
+    const details = { action: "appGrant" as const, parameters: { user: String(data.user), app: String(data.app) } };
     const summary = `Took ${data.user}'s grant to the app ${data.app} back again.`;
     const grant = await database.apps.grant(String(data.grant));
-    if (!grant) return { ...step, summary, reason: "The backup does not hold this grant." };
-    if (grant.revokedAt) return { ...step, summary, reason: "The backup already shows it taken back." };
+    if (!grant) return { ...step, ...details, summary, skipped: "noGrant", reason: "The backup does not hold this grant." };
+    if (grant.revokedAt) return { ...step, ...details, summary, skipped: "revoked", reason: "The backup already shows it taken back." };
     await database.apps.atomically(store => store.revokeGrant(String(data.grant), now));
-    return { ...step, summary };
+    return { ...step, ...details, summary };
   }
   if (event.type === "identity.delegation.ended") {
     // An agent's appointment that ended after the backup was taken does not stand again (AX1, AGH-004).
-    const summary = `Ended the appointment of the agent ${data.agent} to ${(data.place as { type?: string } | undefined)?.type ?? "its place"} again.`;
+    const place = (data.place as { type?: string } | undefined)?.type;
+    const details = { action: "delegation" as const, parameters: { agent: String(data.agent), place: place ?? "" } };
+    const summary = `Ended the appointment of the agent ${data.agent} to ${place ?? "its place"} again.`;
     const delegation = await database.apps.delegations?.get(String(data.delegation));
-    if (!delegation || delegation.workspace !== workspace) return { ...step, summary, reason: "The backup does not hold this appointment." };
-    if (delegation.endedAt !== undefined) return { ...step, summary, reason: "The backup already shows it ended." };
+    if (!delegation || delegation.workspace !== workspace) return { ...step, ...details, summary, skipped: "noDelegation", reason: "The backup does not hold this appointment." };
+    if (delegation.endedAt !== undefined) return { ...step, ...details, summary, skipped: "ended", reason: "The backup already shows it ended." };
     await database.apps.delegations!.end(delegation.id, { at: now, reason: delegationEnds.find((reason) => reason === data.reason) ?? "stopped", ...(typeof data.by === "string" && { by: data.by }) });
-    return { ...step, summary };
+    return { ...step, ...details, summary };
   }
+  const details = { action: "event" as const, parameters: { subject: event.subject ?? "" } };
   if (event.type.endsWith(".revoked")) {
-    return { ...step, summary: `${event.type} about ${event.subject ?? "a resource"}.`, reason: "Covered by the restore: every session, token and approval it holds was invalidated." };
+    return { ...step, ...details, summary: `${event.type} about ${event.subject ?? "a resource"}.`, skipped: "invalidated", reason: "Covered by the restore: every session, token and approval it holds was invalidated." };
   }
-  return { ...step, summary: `${event.type} about ${event.subject ?? "a resource"}.`, reason: "This version does not know how to apply it: check it by hand before releasing the hold." };
+  return { ...step, ...details, summary: `${event.type} about ${event.subject ?? "a resource"}.`, skipped: "manual", reason: "This version does not know how to apply it: check it by hand before releasing the hold." };
 }
 
 /** The size of a set on disk, for the command line's summary. */

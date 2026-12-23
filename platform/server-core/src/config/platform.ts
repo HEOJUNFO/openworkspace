@@ -6,11 +6,34 @@ import { isEmbedOrigin } from "@open-workspace/core/embedding";
 import { translateSettings, type ConfigDefinition, type ServiceDisplay } from "@open-workspace/core/configuration";
 import { brandSettings } from "./brand.ts";
 import { interfaceSettings } from "./interface.ts";
-import settingsZhCN, { workspaceDisplayZhCN } from "./settings.zh-CN.ts";
+import { workspaceDisplayZhCN } from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 import type { ServerConfigDefinition } from "./values.ts";
 
 /** The platform's own settings group display name and translations. */
-export const workspaceDisplay: ServiceDisplay = { name: "Server", translations: { "zh-CN": workspaceDisplayZhCN } };
+export const workspaceDisplay: ServiceDisplay = {
+  name: "Server",
+  translations: {
+    "zh-CN": workspaceDisplayZhCN,
+    "zh-TW": "伺服器",
+    "zh-HK": "伺服器",
+    "ja-JP": "サーバー",
+    "ko-KR": "서버",
+    "fr-FR": "Serveur",
+    "de-DE": "Server",
+    "es-ES": "Servidor",
+    "ca-ES": "Servidor",
+    "it-IT": "Server",
+    "pt-BR": "Servidor",
+    "ru-RU": "Сервер",
+    "pl-PL": "Serwer",
+    "sk-SK": "Server",
+    "id-ID": "Server",
+    "vi-VN": "Máy chủ",
+    "ar-SA": "الخادم",
+    "fa-IR": "سرور",
+  },
+};
 
 /*
  * The deployment's own settings: how the server starts, what it stores and where, and how people sign in. They are
@@ -115,7 +138,7 @@ export const platformSettings: ConfigDefinition[] = translateSettings([
   deployment("feedbackIssueUrl", "WORKSPACE_FEEDBACK_ISSUE_URL", "url", "Feedback issue webhook", "Optional HTTP or HTTPS webhook endpoint that receives sanitized product feedback summaries. Submissions are always stored locally even when unset."),
   deployment("feedbackIssueToken", "WORKSPACE_FEEDBACK_ISSUE_TOKEN", "secret", "Feedback issue token", "Optional bearer token sent to WORKSPACE_FEEDBACK_ISSUE_URL when mirroring submitted product feedback. Never logged or returned to clients."),
   deployment("testing", "WORKSPACE_TESTING", "boolean", "Testing", "Adds what the end-to-end tests need. Never set otherwise.", { default: false }),
-], { "zh-CN": settingsZhCN });
+], settingsTranslations);
 
 /**
  * What the platform lets each organization decide for itself, which its administrators change in Admin while the
@@ -156,7 +179,7 @@ export const organizationSettings: ServerConfigDefinition[] = translateSettings(
   key: REQUEST_LIFE_SETTING, version: 1, type: "integer", label: "Life of a request",
   description: "How many days a request for a grant, a confirmation, access or an exception waits for its deciders before it passes to the next ones or lapses. It is the request's own, independent of how long what it asks for would last (AGP-032).",
   default: REQUEST_LIFE_DAYS, minimum: 1, maximum: 90, scopes: ["organization"], effect: "live",
-}, ...brandSettings, ...interfaceSettings], { "zh-CN": settingsZhCN });
+}, ...brandSettings, ...interfaceSettings], settingsTranslations);
 
 /** Variables the workspace's tools read, which are not settings of the server. */
 export const toolVariables = [

@@ -63,6 +63,42 @@
         "ar-SA": {
           "name": "Slack",
           "description": "تنقّل بين التطبيقات من الشريط الجانبي."
+        },
+        "zh-HK": {
+          "name": "Slack",
+          "description": "從左側邊欄切換應用程式。"
+        },
+        "ca-ES": {
+          "name": "Slack",
+          "description": "Canvia d’aplicació des de la barra lateral esquerra."
+        },
+        "it-IT": {
+          "name": "Slack",
+          "description": "Passa da un’app all’altra dalla barra laterale sinistra."
+        },
+        "ru-RU": {
+          "name": "Slack",
+          "description": "Переключайте приложения на левой боковой панели."
+        },
+        "pl-PL": {
+          "name": "Slack",
+          "description": "Przełączaj aplikacje na lewym pasku bocznym."
+        },
+        "sk-SK": {
+          "name": "Slack",
+          "description": "Prepínajte aplikácie na ľavom bočnom paneli."
+        },
+        "id-ID": {
+          "name": "Slack",
+          "description": "Beralih aplikasi dari bilah sisi kiri."
+        },
+        "vi-VN": {
+          "name": "Slack",
+          "description": "Chuyển ứng dụng từ thanh bên trái."
+        },
+        "fa-IR": {
+          "name": "Slack",
+          "description": "از نوار کناری سمت چپ بین برنامه‌ها جابه‌جا شوید."
         }
       },
       "order": 20,

@@ -1,6 +1,26 @@
 import type { StarterPackId, StarterPackLocalizedText as Text } from "./starter-packs.ts";
 
 const text = (en: string, zh: string): Text => ({ en, "zh-CN": zh });
+
+export const teamMessages = {
+  marker: text("Demo", "模拟"),
+  greeting: text("Welcome! {brief}", "欢迎加入！{brief}"),
+  spreadsheet: text("Here’s the spreadsheet. {focus} is on row 3. Try editing F3 and compare the totals.", "表格发你了。{focus}在第 3 行，试着改一下 F3，对比最后一行的合计。"),
+  slides: text("{title} · Slides for our discussion", "{title} · 会前演示稿"),
+  assign: text("{task} — I’ll take this one.", "{task}，这件事我来跟进。"),
+  compare: text("I ran both options. {metric}  {before} → {after}", "我算了一下两种方案。{metric}  {before} → {after}"),
+  forecast: text("Here’s the spreadsheet. Try putting 300 in B3 and check the invoice difference in H3.", "表格发你了。把 B3 改成 300 看看，H3 会算出开票差额。"),
+  title: text("Globex renewal", "Globex 续约"),
+  question: text("Can we invoice Globex in October?", "Globex 的 10 月账单能发吗？"),
+  evidence: text("The order says October 1. The signed addendum says November 1.", "订单写的是 10 月 1 日，签字版补充协议写的是 11 月 1 日。"),
+  decision: text("Hold the invoice until Legal confirms the start date in writing.", "先别开票，等法务书面确认生效日。"),
+  check: text("Check the 250 seats with the customer before the billing run.", "出账前再跟客户核一下 250 席的数量。"),
+  owner: text("Sales will ask Globex to confirm the seat count. Finance will check the start date with Legal.", "销售向 Globex 确认席位，财务找法务核对生效日期。"),
+  handoff: text("Attach the signed confirmation to the order before releasing the invoice.", "把签字确认函附到订单上，再通知开票。"),
+  comparison: text("At 250 seats, moving the date by a month shifts $13,750. At 300 seats, that becomes $16,500.",
+    "按 250 席算，差一个月就是 13,750 美元。如果增到 300 席，就差 16,500 美元。"),
+};
+
 const colleague = (department: string, name: string, localName: string, title: string, localTitle: string, line: string, localLine: string) => ({
   department, name: text(name, localName), title: text(title, localTitle), line: text(line, localLine),
 });

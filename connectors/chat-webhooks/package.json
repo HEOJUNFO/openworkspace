@@ -15,6 +15,28 @@
     "@open-workspace/server-core": "workspace:*"
   },
   "openWorkspace": {
-    "server": [{ "export": "chatWebhooks", "from": "./server", "feature": "identity", "display": { "name": "Chat webhooks", "translations": { "zh-CN": { "name": "聊天平台 Webhook" } } }, "order": 35 }]
+    "server": [{ "export": "chatWebhooks", "from": "./server", "feature": "identity", "display": {
+      "name": "Chat webhooks",
+      "translations": {
+        "zh-CN": { "name": "聊天平台 Webhook" },
+        "zh-TW": { "name": "即時通訊平台 Webhook" },
+        "zh-HK": { "name": "即時通訊平台 Webhook" },
+        "ja-JP": { "name": "チャットの Webhook" },
+        "ko-KR": { "name": "채팅 웹훅" },
+        "fr-FR": { "name": "Webhooks de discussion" },
+        "de-DE": { "name": "Chat-Webhooks" },
+        "es-ES": { "name": "Webhooks de chat" },
+        "ca-ES": { "name": "Webhooks de xat" },
+        "it-IT": { "name": "Webhook della chat" },
+        "pt-BR": { "name": "Webhooks de chat" },
+        "ru-RU": { "name": "Вебхуки чата" },
+        "pl-PL": { "name": "Webhooki czatu" },
+        "sk-SK": { "name": "Webhooky četu" },
+        "id-ID": { "name": "Webhook chat" },
+        "vi-VN": { "name": "Webhook trò chuyện" },
+        "ar-SA": { "name": "خطافات الويب للدردشة" },
+        "fa-IR": { "name": "وب‌هوک‌های گفتگو" }
+      }
+    }, "order": 35 }]
   }
 }

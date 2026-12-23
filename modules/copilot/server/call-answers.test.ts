@@ -9,7 +9,7 @@ import type { CallAnswerRequest } from "@open-workspace/server-core/call-agents"
 import type { Documents } from "@open-workspace/server-core/documents";
 import type { AudienceAnswers } from "@open-workspace/server-core/knowledge";
 import type { ModelService } from "@open-workspace/server-core/models";
-import { createCallAnswers, WITHHELD_EN } from "./call-answers.ts";
+import { createCallAnswers } from "./call-answers.ts";
 
 const ada: ExecutionContext = { workspace: "default", role: "owner", actor: { id: "ada", name: "Ada", kind: "person" }, scopes: ["read", "write"], channel: "http", requestId: "r-ada" };
 const bob: ExecutionContext = { workspace: "default", role: "member", actor: { id: "bob", name: "Bob", kind: "person" }, scopes: ["read", "write"], channel: "http", requestId: "r-bob" };
@@ -108,15 +108,23 @@ test("createCallAnswers withholds without calling the model when only unreadable
   // 1. Unreadable at search time -> 0 model calls, withheld cleanly.
   const denied = await service.answer(baseRequest());
   assert.equal(denied.status, "withheld");
-  assert.equal(denied.answer, WITHHELD_EN);
+  assert.equal(denied.answer, "I cannot answer that here.");
   assert.deepEqual(denied.citations, []);
+  for (const [language, answer] of [["zh-CN", "我无法在这里回答这个问题。"], ["zh-Hant-HK", "我無法在這裏回答這個問題。"],
+    ["ja", "ここではその質問にお答えできません。"], ["fr-CA", "Je ne peux pas répondre à cette question ici."],
+    ["invalid locale", denied.answer]]) {
+    const localized = await service.answer(baseRequest({ language }));
+    assert.equal(localized.answer, answer);
+    assert.equal(localized.status, "withheld");
+    assert.deepEqual(localized.citations, []);
+  }
   assert.equal(modelCalls, 0);
 
   // 2. Readable at search time, guest joins during model generation -> post-model recheck withholds!
   everyoneReads = true;
   const midJoin = await service.answer(baseRequest());
   assert.equal(midJoin.status, "withheld");
-  assert.equal(midJoin.answer, WITHHELD_EN);
+  assert.equal(midJoin.answer, "I cannot answer that here.");
   assert.deepEqual(midJoin.citations, []);
   assert.equal(modelCalls, 1);
 });

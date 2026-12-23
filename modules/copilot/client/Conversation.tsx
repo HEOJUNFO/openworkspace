@@ -10,6 +10,7 @@ import { Card } from "@open-workspace/client-core/ui/Card";
 import { useProjectIdentity } from "@open-workspace/client-core/project-identity";
 import { useMeetingScheduler } from "@open-workspace/client-core/meeting-scheduler";
 import { appById, appName } from "@open-workspace/client-core/apps";
+import { configLayers } from "@open-workspace/core/configuration";
 import { CONTEXT_MAX_RESOURCES } from "@open-workspace/core/surface";
 import { PROJECT_CAPABILITIES, type ProjectRecord } from "@open-workspace/core/projects";
 import { knowledgeCapabilities } from "@open-workspace/core/knowledge";
@@ -193,12 +194,14 @@ function ContextChip({ resolved }: ReturnType<typeof useActiveContext>) {
   if (!resolved) return <ContextStatus text={t("copilot.sight.none")} sight="none"/>;
   const adminCtx = resolved.adminContext;
   if (adminCtx || resolved.providerId === ADMIN_CONTEXT_PROVIDER) {
+    const layer = adminCtx?.settingSource ?? "organization";
+    const source = configLayers.some((value) => value === layer) ? t(`copilot.adminControls.layer.${layer}`) : layer;
     const label = adminCtx?.openIncidentId ? t("copilot.sight.adminIncident")
       : adminCtx?.openAlertId ? t("copilot.sight.adminAlert")
       : adminCtx?.selectedSettingKey
         ? (adminCtx.settingLocked
-          ? t("copilot.sight.adminSettingLocked", { key: adminCtx.selectedSettingKey, source: adminCtx.settingSource ?? "organization" })
-          : t("copilot.sight.adminSetting", { key: adminCtx.selectedSettingKey, source: adminCtx.settingSource ?? "organization" }))
+          ? t("copilot.sight.adminSettingLocked", { key: adminCtx.selectedSettingKey, source })
+          : t("copilot.sight.adminSetting", { key: adminCtx.selectedSettingKey, source }))
       : adminCtx?.selectedUserId ? t("copilot.sight.adminUser")
       : adminCtx?.selectedDepartmentId ? t("copilot.sight.adminDepartment")
       : adminCtx?.selectedGroupId ? t("copilot.sight.adminGroup")

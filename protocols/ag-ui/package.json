@@ -19,7 +19,29 @@
       {
         "export": "agui",
         "feature": "copilot",
-        "display": { "name": "AG-UI adapter", "translations": { "zh-CN": "AG-UI 适配器" } },
+        "display": {
+          "name": "AG-UI adapter",
+          "translations": {
+            "zh-CN": { "name": "AG-UI 适配器" },
+            "zh-TW": { "name": "AG-UI 介接器" },
+            "zh-HK": { "name": "AG-UI 配接器" },
+            "ja-JP": { "name": "AG-UI アダプター" },
+            "ko-KR": { "name": "AG-UI 어댑터" },
+            "fr-FR": { "name": "Adaptateur AG-UI" },
+            "de-DE": { "name": "AG-UI-Adapter" },
+            "es-ES": { "name": "Adaptador de AG-UI" },
+            "ca-ES": { "name": "Adaptador d’AG-UI" },
+            "it-IT": { "name": "Adattatore AG-UI" },
+            "pt-BR": { "name": "Adaptador de AG-UI" },
+            "ru-RU": { "name": "Адаптер AG-UI" },
+            "pl-PL": { "name": "Adapter AG-UI" },
+            "sk-SK": { "name": "Adaptér AG-UI" },
+            "id-ID": { "name": "Adaptor AG-UI" },
+            "vi-VN": { "name": "Bộ điều hợp AG-UI" },
+            "ar-SA": { "name": "محوّل AG-UI" },
+            "fa-IR": { "name": "رابط AG-UI" }
+          }
+        },
         "order": 161
       }
     ]

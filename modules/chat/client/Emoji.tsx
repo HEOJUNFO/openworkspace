@@ -1,11 +1,12 @@
 import type { ImageCategory, ImagePack } from "@open-workspace/chat-contracts";
 import type { EmojiPickerProps } from "@open-workspace/client-core/emoji";
-import { useLocale, useT } from "@open-workspace/client-core/i18n";
+import { useT } from "@open-workspace/client-core/i18n";
 import { composing } from "@open-workspace/client-core/text";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { Search, Star, X } from "@open-workspace/client-core/ui/icons";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEmojiCatalog } from "./useEmojiCatalog";
 import { animatedEmoji, EmojiGlyph } from "./AnimatedEmoji";
 import { EmojiUpload, useOrganizationEmoji } from "./OrganizationEmoji";
 import type { EmojiGroup } from "./emoji-catalog";
@@ -30,15 +31,13 @@ const popular = [
   "🫶", "🤩", "🫡", "📌", "📈", "📅", "☕", "🍰",
   "😅", "🥹", "🫠", "🤫", "💬", "💜", "🌈", "🌻",
 ];
-type Catalog = typeof import("./emoji-catalog");
 
 export function EmojiPicker({ trigger, onPick, onClose, beside, unicodeOnly = false }: EmojiPickerProps) {
   const t = useT();
-  const locale = useLocale();
   const panel = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const [catalog, setCatalog] = useState<Catalog | null>();
+  const catalog = useEmojiCatalog(true);
   const [group, setGroup] = useState<EmojiGroup | "featured">("featured");
   const [query, setQuery] = useState("");
   const [tone, setTone] = useState("");
@@ -60,9 +59,6 @@ export function EmojiPicker({ trigger, onPick, onClose, beside, unicodeOnly = fa
   else results = featured ? [...animatedEmoji, ...popular] : catalog?.findEmoji(group, "") ?? [];
   useLayoutEffect(() => { setLimit(pageSize); }, [pack, group, imageGroup, query]);
 
-  useEffect(() => {
-    void import("./emoji-catalog").then(setCatalog, () => setCatalog(null));
-  }, []);
   useLayoutEffect(() => {
     // The timeline scrolls and clips its children. Keep the picker in the top layer, still
     // inside the triggering message for keyboard navigation and assistive technology.
@@ -144,7 +140,7 @@ export function EmojiPicker({ trigger, onPick, onClose, beside, unicodeOnly = fa
 
   function button(glyph: string, index: number) {
     const value = catalog?.withTone(glyph, tone) ?? glyph;
-    const title = catalog?.emojiName(glyph, locale) ?? value;
+    const title = catalog?.emojiName(glyph) ?? value;
     return <button key={glyph} type="button" aria-label={glyph.startsWith(":") ? title : value} title={title}
       tabIndex={index === 0 ? 0 : -1} onClick={() => {
         trigger.current?.focus({ preventScroll: true });

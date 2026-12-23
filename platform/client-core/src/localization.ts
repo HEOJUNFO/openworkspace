@@ -2,8 +2,10 @@ import { useSyncExternalStore } from "react";
 import type { LocalizationPreferencesView } from "@open-workspace/core/localization-settings";
 import { isLocalDateTime, isPlainDate, isPlainTime } from "@open-workspace/intl/time";
 import { formatInputNumber, formatMoney, type Formatters } from "@open-workspace/intl/format";
-import { applyLoadedLocale, getLocale, locales, setLocale, useLocale } from "./i18n";
+import { applyLoadedLocale, getLocale, locales, useLocale } from "./i18n";
+import { changeLanguage } from "./language-change";
 
+export { cancelLanguageChange, changeLanguage, useLanguageChange } from "./language-change";
 export { browserFormatLocale, formatRegionChoices } from "./format-regions";
 
 let preferences: LocalizationPreferencesView | undefined;
@@ -50,7 +52,7 @@ export const setSignInLocales = (choices: readonly string[]) => { signInLocales 
 const requests = () => import("./localization-requests");
 export const loadWorkspaceLocalization = () => requests().then(({ load }) => load());
 export const applyLocalization = (view: LocalizationPreferencesView) => requests().then(({ apply }) => apply(view));
-export const refreshLocalization = () => requests().then(({ refresh }) => refresh()).then((view) => preferences ?? view);
+export const refreshLocalization = (options?: { languageChange?: boolean }) => requests().then(({ refresh }) => refresh(options)).then((view) => preferences ?? view);
 
 export function publishLocalization(view: LocalizationPreferencesView, format: Formatters) {
   formats = format;
@@ -60,10 +62,17 @@ export function publishLocalization(view: LocalizationPreferencesView, format: F
 }
 
 /** A workspace header changes the same saved preference as the Settings page. */
-export function chooseInterfaceLocale(locale: string) {
+export function chooseInterfaceLocale(locale: string, prepare?: () => Promise<void>) {
   if (!interfaceLocales().includes(locale)) return;
-  const saved = preferences;
-  if (!saved) { setLocale(locale); return; }
-  void requests().then(({ saveLanguage }) => saveLanguage(locale, saved.preferences.uiLocale.version, saved.workspace))
-    .catch(() => undefined);
+  const workspace = preferences?.workspace;
+  void changeLanguage(locale, async () => {
+    const saved = preferences;
+    if (saved?.workspace !== workspace || !interfaceLocales().includes(locale)) return;
+    if (!saved) {
+      applyLoadedLocale(locale, undefined, true);
+      return;
+    }
+    const { saveLanguage } = await requests();
+    await saveLanguage(locale, saved.preferences.uiLocale.version, saved.workspace);
+  }, prepare);
 }

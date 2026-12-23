@@ -8,7 +8,6 @@ import { platformTaskPage } from "@open-workspace/core/chat-platform-runs";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import { finished } from "@open-workspace/core/task";
 import type { ExecutionContext } from "@open-workspace/core/context";
-import { formatMessage, loadMessageRuntime } from "@open-workspace/intl/messages";
 import { startOwnRun, type AgentRuns, type AgentRunStartReason, type AgentRunUpdate } from "@open-workspace/server-core/agent-runs";
 import type { AgentAccounts } from "@open-workspace/server-core/agents";
 import { RetryLater, type TaskRun, type Tasks } from "@open-workspace/server-core/tasks";
@@ -16,8 +15,7 @@ import { requireLiveReply } from "./chat-platform-deliveries.ts";
 import type { PlatformGrantRepository } from "./chat-platform-grants-repository.ts";
 import type { ChatPlatformRepository } from "./chat-platform-repository.ts";
 import { platformAnswerRequest, queuePlatformRequest } from "./chat-platform-sender.ts";
-import english from "./messages.ts";
-import chinese from "./messages.zh-CN.ts";
+import { texts } from "./texts.ts";
 
 const noModel: AgentRunStartReason = "no_model";
 
@@ -62,9 +60,8 @@ export async function reportPlatformRun(runs: AgentRuns | undefined, run: TaskRu
   waitLimitMs: number, agents?: Pick<AgentAccounts, "forPerson">, identity?: InsideAgentFeed["identity"],
   aiFeedback?: () => Pick<AiFeedbackPort, "registerOutput" | "linkChatPlatformMessage"> | undefined) {
   const { context, signal, task } = run;
-  const locale = context.localization?.uiLocale === "zh-CN" ? "zh-CN" : "en-US";
-  const catalog = locale === "zh-CN" ? chinese : english;
-  await loadMessageRuntime();
+  const locale = context.localization?.uiLocale ?? "en-US";
+  const t = await texts(context);
   const progress: Progress = run.checkpoint as Progress ?? { pending: [] };
 
   async function build(notice: Notice): Promise<PlatformRequest> {
@@ -84,17 +81,17 @@ export async function reportPlatformRun(runs: AgentRuns | undefined, run: TaskRu
       aiDisclosure: { label: defaultAiBadgeLabel(locale), ...(name ? { agentName: name } : {}), locale },
     };
     if ("answer" in notice) return platformAnswerRequest(connector, { ...target, text: notice.answer }, workspaceUrl);
-    const params = { agent: name ?? catalog["identity.platformAgent.defaultName"], named: name ? "yes" : "no" };
+    const params = { agent: name ?? t("identity.platformAgent.defaultName"), named: name ? "yes" : "no" };
     let url = "";
     if ("privately" in notice || notice.state === "waiting") {
       if (!workspaceUrl) throw new WorkspaceError("not_configured", "The public workspace URL is missing.");
       url = new URL(platformTaskPage(task.id), workspaceUrl).href;
     }
     if ("privately" in notice) {
-      const text = formatMessage(locale, catalog["identity.platformAgent.privateAnswer"], { ...params, answer: notice.privately, url });
+      const text = t("identity.platformAgent.privateAnswer", { ...params, answer: notice.privately, url });
       return connector.private(target, mention.speaker, text);
     }
-    const text = formatMessage(locale, catalog[`identity.platformAgent.${notice.state}`], { ...params, url });
+    const text = t(`identity.platformAgent.${notice.state}`, { ...params, url });
     if (notice.state === "no_model") return connector.private(target, mention.speaker, text);
     return connector.state(target, { state: notice.state === "private" ? "done" : notice.state, text }, connector.supports.editAnswer ? progress.message : undefined);
   }

@@ -1,4 +1,5 @@
 import type { Caption } from "@open-workspace/core/call-agent";
+import { lecturePhrases } from "@open-workspace/core/call-presentation";
 import { addressedTask } from "@open-workspace/core/wake-name";
 
 /*
@@ -117,6 +118,18 @@ const DECLINE_PHRASES = new Set([
   "\u53d6\u6d88", "\u62d2\u7edd", "\u4e0d\u8981", "\u4e0d\u540c\u610f", "\u4e0d\u884c",
 ]);
 
+function normalizeLecture(raw: string): string {
+  return raw.normalize("NFC").replace(/\u2019/gu, "'").replace(/[\u064b-\u0652]/gu, "")
+    .replace(/\s+/gu, " ").replace(/[.!\u3002\uff01]+$/u, "").trim().toLowerCase();
+}
+
+const lectureCommands = new Map<string, SpokenHostCommand>();
+for (const phrases of Object.values(lecturePhrases)) {
+  for (const action of ["lecture", "pauseLecture", "resumeLecture", "stopLecture"] as const) {
+    lectureCommands.set(normalizeLecture(phrases[action]), action);
+  }
+}
+
 function normalizeCommand(raw: string): string {
   return raw
     .trim()
@@ -133,7 +146,9 @@ export function parseSpokenHostCommand(text: string, agentName?: string): Spoken
   const normalized = normalizeCommand(addressed ?? trimmed);
   if (!normalized) return undefined;
   // A presentation can disclose speaker notes to the room. Require a direct, exact address.
-  if (addressed !== undefined) {
+  if (addressed !== undefined && !/[?\uff1f\u061f]$/u.test(addressed)) {
+    const lecture = lectureCommands.get(normalizeLecture(addressed));
+    if (lecture) return lecture;
     if (/^(?:start (?:the |an )?(?:ai )?lecture|(?:\u8bf7)?\u5f00\u59cb\s*(?:ai\s*)?\u6f14\u8bb2)$/u.test(normalized)) return "lecture";
     if (/^(?:pause (?:the )?lecture|\u6682\u505c\u6f14\u8bb2)$/u.test(normalized)) return "pauseLecture";
     if (/^(?:(?:resume|continue) (?:the )?lecture|(?:\u8bf7)?\u7ee7\u7eed(?:\u521a\u624d\u7684)?\u6f14\u8bb2)$/u.test(normalized)) return "resumeLecture";

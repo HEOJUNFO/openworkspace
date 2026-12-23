@@ -1,4 +1,4 @@
-import { displayMoney } from "@open-workspace/client-core/localization";
+import { displayMoney, displayNumber } from "@open-workspace/client-core/localization";
 import { useState } from "react";
 import type {
   OutsideAgentTelemetrySummary,
@@ -23,7 +23,7 @@ import { useLoaded } from "./api";
 
 function formatPercent(rate: number | null): string {
   if (rate === null) return "—";
-  return `${Math.round(rate * 1000) / 10}%`;
+  return displayNumber(rate, { style: "percent", maximumFractionDigits: 1 });
 }
 
 export function ConnectionHealthPanel({ onMutated }: { onMutated?: () => void }) {
@@ -61,7 +61,7 @@ export function ConnectionHealthPanel({ onMutated }: { onMutated?: () => void })
       if (res.ok) {
         setFeedback(t("flows.health.probeRecovered", {
           name: item.connectionName ?? item.connectionId,
-          resumed: String(res.resumedRunsCount),
+          resumed: res.resumedRunsCount,
         }));
       } else {
         setProblem(res.error ?? t("flows.health.probeFailed", { name: item.connectionName ?? item.connectionId }));
@@ -84,7 +84,7 @@ export function ConnectionHealthPanel({ onMutated }: { onMutated?: () => void })
       });
       setFeedback(t("flows.health.resetDone", {
         name: item.connectionName ?? item.connectionId,
-        resumed: String(res.resumedRunsCount),
+        resumed: res.resumedRunsCount,
       }));
       reloadAll();
     } catch (error) {
@@ -151,7 +151,7 @@ export function ConnectionHealthPanel({ onMutated }: { onMutated?: () => void })
                       {t(`flows.health.breaker.${item.breakerState}`)}
                     </span>
                     <span className="fl-health-held-count" data-testid={`held-runs-${item.connectionId}`}>
-                      {t("flows.health.heldCount", { count: String(item.heldRunsCount) })}
+                      {t("flows.health.heldCount", { count: item.heldRunsCount })}
                     </span>
                   </div>
                 </div>
@@ -161,8 +161,8 @@ export function ConnectionHealthPanel({ onMutated }: { onMutated?: () => void })
                     <span className="fl-health-metric-label">{t("flows.health.breakerCol")}</span>
                     <div>
                       {t("flows.health.consecutiveFailures", {
-                        count: String(item.consecutiveFailures),
-                        threshold: String(item.failureThreshold),
+                        count: item.consecutiveFailures,
+                        threshold: item.failureThreshold,
                       })}
                     </div>
                   </div>
@@ -171,7 +171,7 @@ export function ConnectionHealthPanel({ onMutated }: { onMutated?: () => void })
                     <div>{t("flows.health.errorRate", { percent: formatPercent(item.errorRate) })}</div>
                     <span className="fl-conn-sub">
                       {item.averageLatencyMs !== null
-                        ? t("flows.health.latencyMs", { ms: String(item.averageLatencyMs) })
+                        ? t("flows.health.latencyMs", { ms: item.averageLatencyMs })
                         : t("flows.health.latencyNone")}
                     </span>
                   </div>
@@ -187,12 +187,12 @@ export function ConnectionHealthPanel({ onMutated }: { onMutated?: () => void })
                     )}
                     {item.overdueCallbackCount > 0 && (
                       <span className="fl-conn-sub">
-                        {t("flows.health.overdueCallbacks", { count: String(item.overdueCallbackCount) })}
+                        {t("flows.health.overdueCallbacks", { count: item.overdueCallbackCount })}
                       </span>
                     )}
                     {item.syncLagMs !== undefined && (
                       <span className="fl-conn-sub">
-                        {t("flows.health.syncLag", { ms: String(item.syncLagMs) })}
+                        {t("flows.health.syncLag", { ms: item.syncLagMs })}
                       </span>
                     )}
                     {item.lastError && <span className="fl-conn-sub fl-health-error-text">{item.lastError}</span>}
@@ -287,27 +287,27 @@ export function ConnectionHealthPanel({ onMutated }: { onMutated?: () => void })
                     </span>
                   </td>
                   <td>
-                    <div>{t("flows.health.totalCalls", { count: String(agent.totalCalls) })}</div>
+                    <div>{t("flows.health.totalCalls", { count: agent.totalCalls })}</div>
                     <span className="fl-conn-sub">
                       {t("flows.health.callBreakdown", {
-                        ok: String(agent.okCount),
-                        err: String(agent.errorCount),
-                        refused: String(agent.refusedCount),
+                        ok: agent.okCount,
+                        err: agent.errorCount,
+                        refused: agent.refusedCount,
                       })}
                     </span>
                   </td>
                   <td>
                     <div>{t("flows.health.outcomeRate", { percent: formatPercent(agent.outcomeSuccessRate) })}</div>
                     <span className="fl-conn-sub">
-                      {t("flows.health.unknownIsolated", { count: String(agent.unknownOutcomesCount) })}
+                      {t("flows.health.unknownIsolated", { count: agent.unknownOutcomesCount })}
                     </span>
                   </td>
                   <td>
                     <div>{t("flows.health.feedbackRate", { percent: formatPercent(agent.positiveFeedbackRate) })}</div>
                     <span className="fl-conn-sub">
                       {t("flows.health.feedbackCounts", {
-                        pos: String(agent.positiveFeedbackCount),
-                        neg: String(agent.negativeFeedbackCount),
+                        pos: agent.positiveFeedbackCount,
+                        neg: agent.negativeFeedbackCount,
                       })}
                     </span>
                   </td>
@@ -316,8 +316,8 @@ export function ConnectionHealthPanel({ onMutated }: { onMutated?: () => void })
                       <div>
                         <span>
                           {t("flows.health.tokensSummary", {
-                            input: String(agent.totalInputTokens),
-                            output: String(agent.totalOutputTokens),
+                            input: agent.totalInputTokens,
+                            output: agent.totalOutputTokens,
                           })}
                         </span>
                         {agent.totalCostUsd > 0 && (

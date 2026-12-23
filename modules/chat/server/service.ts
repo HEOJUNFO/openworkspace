@@ -1,3 +1,4 @@
+import { chatTextsFor } from "./summary-messages.ts";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { channel } from "node:diagnostics_channel";
 import {
@@ -944,11 +945,11 @@ export function createChat(deps: ChatDeps) {
     }
     const cardPreviewByConv = new Map<string, ReturnType<typeof formatCardPreview>>();
     if (cardTargets.length > 0) {
-      const readerLocale = (await deps.localization?.(workspace, context.actor.id).catch(() => undefined))?.uiLocale ?? "en-US";
+      const previewText = await chatTextsFor((await deps.localization?.(workspace, context.actor.id).catch(() => undefined))?.uiLocale ?? context.localization?.uiLocale);
       if (deps.resourceLinks) {
         const resolved = await deps.resourceLinks.resolve(context, cardTargets.map((entry) => entry.item));
         cardTargets.forEach((entry, idx) => {
-          cardPreviewByConv.set(entry.conversationId, formatCardPreview(resolved[idx], readerLocale));
+          cardPreviewByConv.set(entry.conversationId, formatCardPreview(resolved[idx], previewText));
         });
       } else {
         const fileIds = cardTargets.map((entry) => entry.fileId).filter((id): id is string => Boolean(id));
@@ -962,7 +963,7 @@ export function createChat(deps: ChatDeps) {
               reader: { role: "viewer", canShare: Boolean(fc.canShare), canManage: false }, summarize: false,
             }
             : undefined;
-          cardPreviewByConv.set(entry.conversationId, formatCardPreview(synthetic, readerLocale));
+          cardPreviewByConv.set(entry.conversationId, formatCardPreview(synthetic, previewText));
         }
       }
     }
@@ -4719,10 +4720,10 @@ export function createChat(deps: ChatDeps) {
       }
       const previewByMsg = new Map<string, ReturnType<typeof formatCardPreview>>();
       if (cardItems.length > 0) {
-        const readerLocale = (await deps.localization?.(context.workspace, context.actor.id).catch(() => undefined))?.uiLocale ?? "en-US";
+        const previewText = await chatTextsFor((await deps.localization?.(context.workspace, context.actor.id).catch(() => undefined))?.uiLocale ?? context.localization?.uiLocale);
         if (deps.resourceLinks) {
           const resolved = await deps.resourceLinks.resolve(context, cardItems.map((entry) => entry.item));
-          cardItems.forEach((entry, idx) => previewByMsg.set(entry.msgId, formatCardPreview(resolved[idx], readerLocale)));
+          cardItems.forEach((entry, idx) => previewByMsg.set(entry.msgId, formatCardPreview(resolved[idx], previewText)));
         } else {
           const fileIds = cardItems.map((entry) => entry.fileId).filter((id): id is string => Boolean(id));
           const fallbackCards = fileIds.length ? await cardsFor(context, fileIds) : new Map<string, FileCard>();
@@ -4735,7 +4736,7 @@ export function createChat(deps: ChatDeps) {
                 reader: { role: "viewer", canShare: Boolean(fc.canShare), canManage: false }, summarize: false,
               }
               : undefined;
-            previewByMsg.set(entry.msgId, formatCardPreview(synthetic, readerLocale));
+            previewByMsg.set(entry.msgId, formatCardPreview(synthetic, previewText));
           }
         }
       }
@@ -4759,13 +4760,13 @@ export function createChat(deps: ChatDeps) {
       const msg = await repository.message(context.workspace, entry.message);
       let cardPreview: ReturnType<typeof formatCardPreview> | undefined;
       if (access.conversation.kind !== "ephemeral" && msg && !msg.removedAt && !isMessageExpired(msg, now()) && (msg.files.length > 0 || (msg.links?.length ?? 0) > 0)) {
-        const readerLocale = (await deps.localization?.(context.workspace, context.actor.id).catch(() => undefined))?.uiLocale ?? "en-US";
+        const previewText = await chatTextsFor((await deps.localization?.(context.workspace, context.actor.id).catch(() => undefined))?.uiLocale ?? context.localization?.uiLocale);
         const item: ResourceLinkResolveItem = msg.files.length > 0
           ? { ref: { workspace: context.workspace, type: "drive.file", id: msg.files[0]! } }
           : { ref: msg.links![0]!.ref, ...(msg.links![0]!.target ? { target: msg.links![0]!.target } : {}), url: msg.links![0]!.url };
         if (deps.resourceLinks) {
           const [resolved] = await deps.resourceLinks.resolve(context, [item]);
-          cardPreview = formatCardPreview(resolved, readerLocale);
+          cardPreview = formatCardPreview(resolved, previewText);
         } else if (msg.files.length > 0) {
           const fc = (await cardsFor(context, [msg.files[0]!])).get(msg.files[0]!);
           const synthetic: ResolvedCard | undefined = fc?.state === "ok" && fc.name
@@ -4775,7 +4776,7 @@ export function createChat(deps: ChatDeps) {
               reader: { role: "viewer", canShare: Boolean(fc.canShare), canManage: false }, summarize: false,
             }
             : undefined;
-          cardPreview = formatCardPreview(synthetic, readerLocale);
+          cardPreview = formatCardPreview(synthetic, previewText);
         }
       }
       return {

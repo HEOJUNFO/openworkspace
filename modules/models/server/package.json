@@ -29,9 +29,24 @@
         "display": {
           "name": "Models",
           "translations": {
-            "zh-CN": {
-              "name": "模型"
-            }
+            "zh-CN": { "name": "模型" },
+            "zh-TW": { "name": "模型" },
+            "zh-HK": { "name": "模型" },
+            "ja-JP": { "name": "モデル" },
+            "ko-KR": { "name": "모델" },
+            "fr-FR": { "name": "Modèles" },
+            "de-DE": { "name": "Modelle" },
+            "es-ES": { "name": "Modelos" },
+            "ca-ES": { "name": "Models" },
+            "it-IT": { "name": "Modelli" },
+            "pt-BR": { "name": "Modelos" },
+            "ru-RU": { "name": "Модели" },
+            "pl-PL": { "name": "Modele" },
+            "sk-SK": { "name": "Modely" },
+            "id-ID": { "name": "Model" },
+            "vi-VN": { "name": "Mô hình" },
+            "ar-SA": { "name": "النماذج" },
+            "fa-IR": { "name": "مدل‌ها" }
           }
         }
       },
@@ -42,9 +57,24 @@
         "display": {
           "name": "AI models test fixture",
           "translations": {
-            "zh-CN": {
-              "name": "AI 模型测试夹具"
-            }
+            "zh-CN": { "name": "AI 模型测试夹具" },
+            "zh-TW": { "name": "AI 模型測試環境" },
+            "zh-HK": { "name": "AI 模型測試環境" },
+            "ja-JP": { "name": "AI モデルのテスト環境" },
+            "ko-KR": { "name": "AI 모델 테스트 환경" },
+            "fr-FR": { "name": "Environnement de test des modèles d’IA" },
+            "de-DE": { "name": "Testumgebung für KI-Modelle" },
+            "es-ES": { "name": "Entorno de prueba de modelos de IA" },
+            "ca-ES": { "name": "Entorn de prova de models d’IA" },
+            "it-IT": { "name": "Ambiente di test dei modelli di IA" },
+            "pt-BR": { "name": "Ambiente de teste de modelos de IA" },
+            "ru-RU": { "name": "Тестовое окружение для моделей ИИ" },
+            "pl-PL": { "name": "Środowisko testowe modeli AI" },
+            "sk-SK": { "name": "Testovacie prostredie pre modely AI" },
+            "id-ID": { "name": "Lingkungan pengujian model AI" },
+            "vi-VN": { "name": "Môi trường kiểm thử mô hình AI" },
+            "ar-SA": { "name": "بيئة اختبار نماذج الذكاء الاصطناعي" },
+            "fa-IR": { "name": "محیط آزمایش مدل‌های هوش مصنوعی" }
           }
         }
       }

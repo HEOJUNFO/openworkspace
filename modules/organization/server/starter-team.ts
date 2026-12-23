@@ -3,7 +3,7 @@ import { isWorkspaceError, WorkspaceError } from "@open-workspace/core/errors";
 import { mentionHoldCapabilities, type PendingMentions } from "@open-workspace/core/mention";
 import { isStarterTeamMember } from "@open-workspace/core/organization";
 import {
-  starterTeamScenario, type StarterPackAppliedResources, type StarterPackDefinition, type StarterPackTeam,
+  starterTeamScenario, type StarterPackAppliedResources, type StarterPackDefinition, type StarterPackLanguage, type StarterPackTeam,
 } from "@open-workspace/core/starter-packs";
 import type { Authorization } from "@open-workspace/server-core/authorization";
 import type { CapabilityRegistry } from "@open-workspace/server-core/capabilities";
@@ -52,7 +52,7 @@ export function starterTeams({ repository, provisioning, localChat, registry, au
     return required.every(id => enabled.has(id)) && await onlyMember(repository, context);
   }
 
-  async function start(context: ExecutionContext, pack: StarterPackDefinition, locale: string | undefined,
+  async function start(context: ExecutionContext, pack: StarterPackDefinition, locale: StarterPackLanguage,
     resources: StarterPackAppliedResources, now: number, save: (store?: OrganizationRepository) => Promise<void>, check: () => Promise<void>) {
     const api = registry();
     const provision = provisioning();
@@ -76,7 +76,7 @@ export function starterTeams({ repository, provisioning, localChat, registry, au
       return { ...person, title: profile.title, department };
     });
     const team: StarterPackTeam = {
-      locale: locale?.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US",
+      locale: locale.tag,
       memberIds: people.map(person => person.id),
       directIds: [],
       eventIds: [],

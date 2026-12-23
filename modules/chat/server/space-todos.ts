@@ -16,7 +16,9 @@ import {
   SPACE_TODOS_DEFAULTS, asksToTrackTodo, extractDeterministicCommitment, isCheckMarkEmoji, isDoneReply,
   looksLikeCommitment, spaceIdOfTodoList, type SpaceTodoReminderKind,
 } from "@open-workspace/core/space-todos";
-import { addDays, epochMilliseconds, type ITimeService } from "@open-workspace/intl/time";
+import { formatters } from "@open-workspace/intl/format";
+import { text as languageText } from "@open-workspace/intl/text";
+import { addDays, epochMilliseconds, isPlainDate, type ITimeService } from "@open-workspace/intl/time";
 import type { Audiences } from "@open-workspace/server-core/audiences";
 import { noteAudit } from "@open-workspace/server-core/audit";
 import type { Capability, CapabilityRegistry } from "@open-workspace/server-core/capabilities";
@@ -29,6 +31,7 @@ import type { ChatRepository, StoredConversation, StoredSpaceAgent } from "./rep
 import type { Chat } from "./service.ts";
 import type { ChatSettings } from "./settings.ts";
 import type { SpaceAgents } from "./space-agent.ts";
+import { chatMessages, roomLocalization } from "./summary-messages.ts";
 
 /*
  * To-dos in a Chat space (CA4; requirements-agent-host, AGH-230 to AGH-234; HAT-84 to HAT-87):
@@ -64,42 +67,17 @@ const messageRef = (workspace: string, id: string): ResourceRef => ({ workspace,
 type Appointed = StoredSpaceAgent & Required<Pick<StoredSpaceAgent, "agent" | "delegation" | "appointedBy">>;
 const appointedAgent = (record: StoredSpaceAgent | undefined): record is Appointed => Boolean(record?.delegation && record.agent && record.appointedBy);
 
-const phrases = {
-  en: {
-    proposed: (owner: string, title: string, due?: string) =>
-      `I proposed a pending to-do for ${owner}: "${title}"${due ? ` (due ${due})` : ""}. It will appear on this space's Tasks board once ${owner} confirms it.`,
-    remindBefore: (mention: string, title: string, due?: string) =>
-      `Reminder for ${mention}: "${title}" is due${due ? ` on ${due}` : " soon"}. React with \u2705 or reply "done" when finished.`,
-    remindOverdue: (mention: string, title: string, due?: string) =>
-      `Overdue reminder for ${mention}: "${title}" was due${due ? ` on ${due}` : ""}. React with \u2705 or reply "done" when finished.`,
-    weeklyHeading: (period: string) => `Open tasks · ${period}`,
-    overdue: "overdue",
-    dueLabel: (due: string) => `due ${due}`,
-  },
-  zh: {
-    proposed: (owner: string, title: string, due?: string) =>
-      `已为 ${owner} 提议待确认待办：「${title}」${due ? `（截止 ${due}）` : ""}。${owner} 确认后将显示在空间任务看板中。`,
-    remindBefore: (mention: string, title: string, due?: string) =>
-      `提醒 ${mention}：「${title}」${due ? `将于 ${due} 到期` : "即将到期"}。完成后可回复「完成」或添加 \u2705 表情。`,
-    remindOverdue: (mention: string, title: string, due?: string) =>
-      `逾期提醒 ${mention}：「${title}」${due ? `已于 ${due} 逾期` : "已逾期"}。完成后可回复「完成」或添加 \u2705 表情。`,
-    weeklyHeading: (period: string) => `待办任务汇总 · ${period}`,
-    overdue: "已逾期",
-    dueLabel: (due: string) => `截止 ${due}`,
-  },
-};
-const phrasesFor = (locale: string | undefined) => locale?.toLowerCase().startsWith("zh") ? phrases.zh : phrases.en;
-
-export const spaceTodoMessages = {
-  "en-US": {
-    "chat.todoReminder.before": "Reminder: {title} is due soon",
-    "chat.todoReminder.overdue": "Overdue: {title}",
-  },
-  "zh-CN": {
-    "chat.todoReminder.before": "待办提醒：{title} 即将到期",
-    "chat.todoReminder.overdue": "逾期提醒：{title}",
-  },
-};
+async function todoMessages(reader: Pick<LocalizationContext, "uiLocale" | "timeZone">) {
+  const localization = roomLocalization(reader);
+  const t = await chatMessages({ localization });
+  const display = formatters(localization);
+  const dateText = (date: string) => isPlainDate(date) ? display.plainDate(date, { dateStyle: "medium" }) : date;
+  const dueText = (date?: string, overdue = false) => {
+    if (!date) return overdue ? t("chat.tasks.overdue") : "";
+    return t(overdue ? "chat.tasks.dueOverdue" : "chat.tasks.due", { date: dateText(date) });
+  };
+  return { t, dateText, dueText };
+}
 
 const commitmentInstructions = [
   "You read a single message from a Chat space and decide whether the speaker made a concrete personal commitment to do something.",
@@ -376,7 +354,8 @@ export function spaceTodosService(deps: SpaceTodosDeps) {
     }
     const todos = deps.todos();
     if (!todos) return { reminded: false as const, reason: "todos" };
-    const { uiLocale, timeZone } = await localized(workspace);
+    const reader = await localized(workspace);
+    const { timeZone } = reader;
     const item = await todos.getSystem(workspace, todoId, timeZone);
     if (!item || item.state !== "open" || spaceIdOfTodoList(item.list) !== id) {
       return { reminded: false as const, reason: "closed" };
@@ -423,12 +402,14 @@ export function spaceTodosService(deps: SpaceTodosDeps) {
 
     if (sendPrivate) return sendPrivateReminder();
 
-    const words = phrasesFor(uiLocale);
+    const { t, dueText } = await todoMessages(reader);
     const ownerName = item.owner.name ?? item.owner.id;
     const mentionText = `@${ownerName}`;
-    const text = kind === "overdue"
-      ? words.remindOverdue(mentionText, item.title, item.due?.date)
-      : words.remindBefore(mentionText, item.title, item.due?.date);
+    const text = [
+      t(kind === "overdue" ? "chat.tasks.late" : "chat.tasks.before", { mention: mentionText, title: item.title }),
+      dueText(item.due?.date),
+      t("chat.tasks.finish", { reply: t("chat.tasks.reply") }),
+    ].filter(Boolean).join("\n");
     const start = text.indexOf(mentionText);
     const mentions: Mention[] = start >= 0 ? [{ start, length: mentionText.length, ref: { kind: "person", id: item.owner.id, resource: { workspace, type: CONVERSATION, id } } }] : [];
     const msgId = TODO_REMINDER_MESSAGE_PREFIX + createHash("sha256").update(`${workspace}\0${item.id}\0${kind}\0${dueKey}`).digest("hex").slice(0, 40);
@@ -480,7 +461,8 @@ export function spaceTodosService(deps: SpaceTodosDeps) {
     }
     const todos = deps.todos();
     if (!todos) return { posted: false as const, count: 0 };
-    const { uiLocale, timeZone } = await localized(workspace);
+    const reader = await localized(workspace);
+    const { timeZone } = reader;
     const active = new Set(await repository.activeMemberIds(workspace, id));
     const open = (await todos.listOpen(workspace, id, timeZone)).filter((item) => active.has(item.owner.id));
     if (!open.length) {
@@ -507,20 +489,21 @@ export function spaceTodosService(deps: SpaceTodosDeps) {
       threadRoots.forEach((root, index) => { if (verdicts[index]) readableThreads.add(root); });
     }
 
-    const words = phrasesFor(uiLocale);
+    const { t, dateText, dueText } = await todoMessages(reader);
     const byOwner = new Map<string, { name: string; items: SpaceTodoItem[] }>();
     for (const item of open) {
       const group = byOwner.get(item.owner.id) ?? { name: item.owner.name ?? item.owner.id, items: [] };
       group.items.push(item);
       byOwner.set(item.owner.id, group);
     }
-    const lines = [words.weeklyHeading(period)];
-    for (const group of [...byOwner.values()].sort((left, right) => left.name.localeCompare(right.name))) {
+    const lines = [t("chat.tasks.weekly", { period: dateText(period) })];
+    const sort = languageText.collation(reader.uiLocale);
+    for (const group of [...byOwner.values()].sort((left, right) => sort.compare(left.name, right.name))) {
       lines.push("", group.name);
       for (const item of group.items) {
         const parts = [item.title];
-        if (item.due?.date) parts.push(`(${words.dueLabel(item.due.date)}${item.overdue ? `, ${words.overdue}` : ""})`);
-        else if (item.overdue) parts.push(`(${words.overdue})`);
+        const due = dueText(item.due?.date, item.overdue);
+        if (due) parts.push(`(${due})`);
         const root = item.source?.available && item.source.type === CONVERSATION && item.source.id === id && item.source.anchor?.kind === "message"
           ? (item.source.anchor.thread ?? item.source.anchor.id) : undefined;
         if (root && readableThreads.has(root)) parts.push(`#${chatRoute({ conversation: id, thread: root })}`);
@@ -612,10 +595,12 @@ export function spaceTodosService(deps: SpaceTodosDeps) {
           scopes: ["read"], channel: "automation", requestId: `todo-reply-${message}`,
         };
         const shown = await chat.message(senderCtx, { conversation, message }).catch(() => undefined);
-        if (shown && !shown.removed && isDoneReply(shown.text)) {
+        const reader = await localized(event.workspace);
+        const { t } = await todoMessages(reader);
+        if (shown && !shown.removed && isDoneReply(shown.text, t("chat.tasks.reply"))) {
           const todos = deps.todos();
           if (todos) {
-            const { timeZone } = await localized(event.workspace);
+            const { timeZone } = reader;
             const openIds = new Set<string>();
             for (const entry of reminders) {
               const item = await todos.getSystem(event.workspace, entry.todo, timeZone);
@@ -679,10 +664,12 @@ export function spaceTodosService(deps: SpaceTodosDeps) {
       conversation: space.id, message: target.id, prompted: true,
     }, context) as { proposed: boolean; ownerName?: string; title?: string; due?: string };
     if (!result.proposed || !result.title) return undefined;
-    const { uiLocale } = await localized(context.workspace);
-    const words = phrasesFor(uiLocale);
+    const { t, dueText } = await todoMessages(await localized(context.workspace));
     return {
-      text: words.proposed(result.ownerName ?? target.sender.name, result.title, result.due),
+      text: [
+        t("chat.tasks.proposed", { owner: result.ownerName ?? target.sender.name, title: result.title }),
+        dueText(result.due),
+      ].filter(Boolean).join("\n"),
       sources: [messageRef(context.workspace, target.id)],
     };
   }

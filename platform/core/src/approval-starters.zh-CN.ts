@@ -1,5 +1,5 @@
 // Only exact defaults are eligible for display translation. The English text also identifies legacy values.
-export const starterLabels: Record<string, Record<string, readonly [string, string]>> = {
+export const starterLabels = {
   "simple-memo": {
     "field.reason": ["Proposal", "签报正文"],
     "node.manager": ["Manager review", "直属主管审批"],
@@ -245,4 +245,4 @@ export const starterLabels: Record<string, Record<string, readonly [string, stri
     "branch.escalate-high": ["Amount > 1,000 or policy exception", "金额超过 1,000 或政策例外"],
     "node.step-dean-admissions": ["Admissions lead / dean sign-off", "招生负责人或院长审批"],
   },
-};
+} satisfies Record<string, Record<string, readonly [string, string]>>;

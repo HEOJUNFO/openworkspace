@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useModelsConfigured } from "@open-workspace/client-core/account";
+import { displayFormats, useFormatLocale } from "@open-workspace/client-core/localization";
 import { useT } from "@open-workspace/client-core/i18n";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { ProjectChip, rememberProject, useMatchingProjects } from "./ProjectMentions";
@@ -229,6 +230,8 @@ export function PromptText({ run }: { run: RunView }) {
 /** The skills a run was given, named under its answer. */
 export function UsedSkills({ run }: { run: RunView }) {
   const t = useT();
+  const locale = useFormatLocale();
   if (!run.skills?.length) return null;
-  return <p className="cp-used-skills" role="note">{t("copilot.skills.used", { names: run.skills.map((skill) => skill.name).join(", "), count: run.skills.length })}</p>;
+  const names = run.skills.map((skill) => skill.name);
+  return <p className="cp-used-skills" role="note">{t("copilot.skills.used", { names: displayFormats()?.list(names) ?? new Intl.ListFormat(locale).format(names), count: names.length })}</p>;
 }

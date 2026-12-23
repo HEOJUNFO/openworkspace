@@ -3,7 +3,8 @@ import type { AdminPage } from "@open-workspace/client-core/admin";
 import { adminPrivilegeIds as ids } from "@open-workspace/core/admin-privileges";
 import { registerMessages } from "@open-workspace/client-core/i18n";
 
-registerMessages("approvals", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("approvals", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 export const approvalsPage: AdminPage = {
   id: "approvals.management", section: "apps", name: "Approvals", messages: "approvals", order: 44,

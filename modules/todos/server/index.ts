@@ -1,4 +1,6 @@
 import type { ExecutionContext } from "@open-workspace/core/context";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import { translateSettings, type ConfigDefinition } from "@open-workspace/core/configuration";
 import type { ResourceLinkDeclaration } from "@open-workspace/core/resource-links";
 import { createTimeService, epochMilliseconds } from "@open-workspace/intl/time";
@@ -22,7 +24,7 @@ import { NOTIFICATIONS } from "@open-workspace/server-core/notifications";
 import { SPACE_TODOS } from "@open-workspace/server-core/space-todos";
 import { RESOURCE_LINKS } from "@open-workspace/server-core/resource-links";
 import { APPROVAL_TODOS_PORT } from "@open-workspace/server-core/approvals";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 import { primaryList, PRIMARY_TITLE } from "./repository.ts";
 import { TASKS } from "@open-workspace/server-core/tasks";
 import { TIME } from "@open-workspace/server-core/time";
@@ -49,34 +51,6 @@ const settings: ConfigDefinition[] = [...taskRuleSettings, {
   default: DEFAULT_REMINDER_MINUTES, minimum: 0, maximum: 10080, scopes: ["organization", "user"], effect: "live",
 }];
 
-/** What the module tells people, rendered for each reader in their language (K3). */
-const texts = {
-  "en-US": {
-    "todos.notify.proposed": "A meeting action is waiting for your confirmation",
-    "todos.notify.spaceProposed": "Confirm to-do: {title}",
-    "todos.notify.draft": "{agent} prepared {title} for your review",
-    "todos.notify.assigned": "{actor} gave you a task: {title}",
-    "todos.notify.done": "{actor} finished {title}",
-    "todos.notify.reopened": "{actor} opened {title} again",
-    "todos.notify.dates": "{actor} changed when {title} is due",
-    "todos.notify.reminder": "{title} is due at {at}",
-    "todos.notify.dueToday": "Task due today: {title}",
-    "todos.notify.overdue": "Task overdue: {title} (due {date})",
-  },
-  "zh-CN": {
-    "todos.notify.proposed": "有一条会议行动项等你确认",
-    "todos.notify.spaceProposed": "请确认待办：{title}",
-    "todos.notify.draft": "{agent}已准备好「{title}」的草稿，请验收",
-    "todos.notify.assigned": "{actor} 给您分配了任务：{title}",
-    "todos.notify.done": "{actor} 完成了 {title}",
-    "todos.notify.reopened": "{actor} 重新打开了 {title}",
-    "todos.notify.dates": "{actor} 更改了 {title} 的截止时间",
-    "todos.notify.reminder": "{title} 将于 {at} 到期",
-    "todos.notify.dueToday": "今日到期任务：{title}",
-    "todos.notify.overdue": "已逾期任务：{title}（截止 {date}）",
-  },
-};
-
 export const todoResourceLinks: ResourceLinkDeclaration = {
   module: "todos",
   patterns: [
@@ -98,7 +72,7 @@ export const todos: ServerModule = {
     id: "todos", version: "0.1.0", platform: PLATFORM_API, requires: [TODO_REPOSITORY, EVENTS],
     provides: [MEETING_TODOS, PERSONAL_TASK_RULES, SPACE_TODOS, APPROVAL_TODOS_PORT], optional: [{ ...PROJECT_IDENTITY_PORT, lookup: "on-use" }, PASSAGE_SOURCES, TIME, AUTHORIZATION, CAPABILITIES, MEMBERSHIPS, LOCALIZATION, NOTIFICATIONS, TASKS, CONFIGURATION, BUSY_TIME, DIRECTORY, SERVER_SKILLS, PERSONAL_TODO_AGENT, RESOURCE_LINKS, { ...MEETING_MINUTES_SOURCE, lookup: "on-use" }, { ...LEARNING_CAPTURE, lookup: "on-use" }],
     resourceLinks: [todoResourceLinks],
-    configuration: translateSettings(settings, { "zh-CN": settingsZhCN }), events: Object.values(todoEvents),
+    configuration: translateSettings(settings, settingsTranslations), events: Object.values(todoEvents),
     resourceRoles: [
       { resourceKind: "todos.list", label: "Task list", roles: [{ role: "viewer", coreRole: "viewer" }, { role: "editor", coreRole: "editor" }, { role: "manager", coreRole: "manager" }] },
       { resourceKind: "todos.todo", label: "Task item", roles: [{ role: "viewer", coreRole: "viewer" }, { role: "editor", coreRole: "editor" }, { role: "manager", coreRole: "manager" }] },
@@ -145,7 +119,7 @@ export const todos: ServerModule = {
     const tasks = services.find(TASKS);
     const configuration = services.find(CONFIGURATION);
     const notifications = services.find(NOTIFICATIONS);
-    notifications?.catalog("todos", texts);
+    notifications?.catalog("todos", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
     const registry = services.find(CAPABILITIES), memberships = services.find(MEMBERSHIPS);
     const agentWork = todoAgentWork({ repository: services.get(TODO_REPOSITORY), events: services.get(EVENTS), agent: () => services.find(PERSONAL_TODO_AGENT),
       enabled: workspace => server.isOn(workspace, { fresh: true }), now: () => epochMilliseconds(time.now()),

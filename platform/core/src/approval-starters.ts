@@ -1,5 +1,48 @@
 import { approvalStarterTemplates, type ApprovalChainNode, type ApprovalChainSpec, type ApprovalFormField, type ApprovalFormSchema, type ApprovalStarterTemplate } from "./approvals.ts";
 import { starterLabels } from "./approval-starters.zh-CN.ts";
+import arSA from "./approval-starter-locales/ar-SA.ts";
+import caES from "./approval-starter-locales/ca-ES.ts";
+import deDE from "./approval-starter-locales/de-DE.ts";
+import esES from "./approval-starter-locales/es-ES.ts";
+import faIR from "./approval-starter-locales/fa-IR.ts";
+import frFR from "./approval-starter-locales/fr-FR.ts";
+import idID from "./approval-starter-locales/id-ID.ts";
+import itIT from "./approval-starter-locales/it-IT.ts";
+import jaJP from "./approval-starter-locales/ja-JP.ts";
+import koKR from "./approval-starter-locales/ko-KR.ts";
+import plPL from "./approval-starter-locales/pl-PL.ts";
+import ptBR from "./approval-starter-locales/pt-BR.ts";
+import ruRU from "./approval-starter-locales/ru-RU.ts";
+import skSK from "./approval-starter-locales/sk-SK.ts";
+import viVN from "./approval-starter-locales/vi-VN.ts";
+import zhHK from "./approval-starter-locales/zh-HK.ts";
+import zhTW from "./approval-starter-locales/zh-TW.ts";
+
+type StarterCatalog = {
+  [Slug in keyof typeof starterLabels]: Record<
+    "name" | "description" | Exclude<keyof typeof starterLabels[Slug], "name.legacy" | "description.legacy">, string
+  >;
+};
+
+const catalogs = new Map<string, StarterCatalog>([
+  ["ar-SA", arSA],
+  ["ca-ES", caES],
+  ["de-DE", deDE],
+  ["es-ES", esES],
+  ["fa-IR", faIR],
+  ["fr-FR", frFR],
+  ["id-ID", idID],
+  ["it-IT", itIT],
+  ["ja-JP", jaJP],
+  ["ko-KR", koKR],
+  ["pl-PL", plPL],
+  ["pt-BR", ptBR],
+  ["ru-RU", ruRU],
+  ["sk-SK", skSK],
+  ["vi-VN", viVN],
+  ["zh-HK", zhHK],
+  ["zh-TW", zhTW],
+]);
 
 // Shared with provisioning so displaying existing requests does not load entire organization packs.
 export const industryApprovalSummaries = {
@@ -62,15 +105,22 @@ export const industryApprovalSummaries = {
 } as const;
 
 function labelsFor(slug: string, locale?: string) {
-  return locale?.toLowerCase().startsWith("zh") && Object.hasOwn(starterLabels, slug) ? starterLabels[slug] : undefined;
+  if (!locale || !Object.hasOwn(starterLabels, slug)) return;
+  const id = slug as keyof typeof starterLabels;
+  const local: Record<string, string> | undefined = catalogs.get(locale)?.[id];
+  if (!local && !locale.toLowerCase().startsWith("zh")) return;
+  const defaults: Record<string, readonly [string, string]> = starterLabels[id];
+  return { defaults, local };
 }
 
 export function starterText(slug: string, key: string, original: string, locale?: string) {
   const labels = labelsFor(slug, locale);
-  const pair = labels?.[key];
-  const legacy = labels?.[`${key}.legacy`];
-  if (legacy && original === legacy[0]) return legacy[1];
-  return pair && original === pair[0] ? pair[1] : original;
+  if (!labels) return original;
+  for (const id of [key, `${key}.legacy`]) {
+    const pair = labels.defaults[id];
+    if (pair && original === pair[0]) return labels.local?.[id] ?? pair[1];
+  }
+  return original;
 }
 
 /** Choice labels are stored answers and may also be routing operands. Translate only the visible text. */
@@ -78,9 +128,9 @@ export function starterChoice(slug: string, field: ApprovalFormField, value: str
   const labels = labelsFor(slug, locale);
   if (!labels || !field.options) return value;
   const key = `field.${field.id}.option.`;
-  for (let i = 0; labels[key + i]; i++) {
-    const [original, translated] = labels[key + i];
-    if (original === value) return translated;
+  for (let i = 0; labels.defaults[key + i]; i++) {
+    const [original, translated] = labels.defaults[key + i];
+    if (original === value) return labels.local?.[key + i] ?? translated;
   }
   return value;
 }
@@ -119,22 +169,23 @@ export function starterChain(slug: string, source: ApprovalChainSpec, locale?: s
 }
 
 export function starterSummary(starter: ApprovalStarterTemplate, locale?: string) {
-  return locale?.toLowerCase().startsWith("zh")
-    ? { name: starter.nameZh, description: starter.descriptionZh }
-    : { name: starter.name, description: starter.description };
+  const labels = labelsFor(starter.slug, locale);
+  if (!labels) return { name: starter.name, description: starter.description };
+  return { name: labels.local?.name ?? starter.nameZh, description: labels.local?.description ?? starter.descriptionZh };
 }
 
 // A saved template may have been renamed or given an organization-specific description.
 export function savedStarterText(slug: string, key: "name" | "description", text: string, locale?: string) {
-  if (!labelsFor(slug, locale)) return text;
+  const labels = labelsFor(slug, locale);
+  if (!labels) return text;
   const source = approvalStarterTemplates.find(starter => starter.slug === slug);
   if (source) {
-    const legacy = starterLabels[slug][`${key}.legacy`];
+    const legacy = labels.defaults[`${key}.legacy`];
     if (source[key] === text || legacy?.includes(text)) return starterSummary(source, locale)[key];
   }
   if (Object.hasOwn(industryApprovalSummaries, slug)) {
     const summary = industryApprovalSummaries[slug as keyof typeof industryApprovalSummaries][key];
-    if (summary.en === text) return summary["zh-CN"];
+    if (summary.en === text) return labels.local?.[key] ?? summary["zh-CN"];
   }
   return text;
 }

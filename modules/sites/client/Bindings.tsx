@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { BINDING_NAME, CELL_ADDRESS, cellReference, dashboards, dashboardScript, sampleColumns, sampleRows, type BindingFieldType, type BindingState, type DataBinding } from "@open-workspace/sites-contracts";
-import { useT } from "@open-workspace/client-core/i18n";
+import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import type { WorkspaceFile } from "@open-workspace/client-core/model";
 import { errorText, Modal } from "@open-workspace/client-core/shell";
 import { FilePicker } from "@open-workspace/client-core/files/FilePicker";
@@ -34,6 +34,7 @@ const nameFrom = (text: string) => {
 
 export function BindingDialog({ project, onClose, onBound }: { project: Project; onClose: () => void; onBound: (piece: string, version: number) => void }) {
   const t = useT();
+  const locale = useLocale();
   const title = useId();
   const [choosing, setChoosing] = useState(false);
   const [selected, setSelected] = useState<WorkspaceFile>();
@@ -124,8 +125,8 @@ export function BindingDialog({ project, onClose, onBound }: { project: Project;
     setBusy(true);
     setFailure("");
     try {
-      const rows = [sampleColumns[dashboard], ...sampleRows(dashboard)];
-      const source = sampleBook || (await createDashboardSheet(`${project.name} data`, rows)).id;
+      const rows = [sampleColumns[dashboard], ...sampleRows(dashboard, locale)];
+      const source = sampleBook || (await createDashboardSheet(t("sites.dashboard.sheetName", { name: project.name }), rows)).id;
       // If naming the range fails, retry with the same workbook.
       setSampleBook(source);
       // Keep one more sample period of rows in the named range for new entries.

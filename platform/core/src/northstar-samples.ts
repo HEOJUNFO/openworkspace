@@ -1,4 +1,5 @@
 import type { StarterPackSample } from "./starter-packs.ts";
+import { generatedPackText } from "./starter-pack-text.ts";
 
 // Each row holds account, seats, monthly USD per seat, planned start month and proposed start month.
 // Keep the two forecasts in lockstep across languages. The first two rows are the title and column labels.
@@ -13,16 +14,33 @@ const renewals = [
   ["Bay Studio", 160, 55, 12, 12],
 ];
 
-function forecast(title: string, headers: string, total: string) {
+export const forecastFields = {
+  title: {
+    en: "NORTHSTAR    /    Q4 2026 renewals    ·    USD    /    Try 300 seats in B3",
+    "zh-CN": "北辰经纬    /    2026 年第四季度续约    ·    美元    /    试试把 B3 改为 300",
+  },
+  account: { en: "Account", "zh-CN": "客户" },
+  seats: { en: "Seats", "zh-CN": "席位数" },
+  price: { en: "USD/mo", "zh-CN": "月单价" },
+  planStart: { en: "Plan start", "zh-CN": "原起始月" },
+  newStart: { en: "New start", "zh-CN": "新起始月" },
+  plan: { en: "Q4 plan", "zh-CN": "原计划" },
+  revised: { en: "Q4 revised", "zh-CN": "调整后" },
+  deferred: { en: "Deferred", "zh-CN": "递延金额" },
+  total: { en: "All accounts", "zh-CN": "客户合计" },
+};
+
+function forecast(title: string, headers: string[], total: string) {
   const last = renewals.length + 2;
+  const cell = (value: string) => /[",\n]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value;
   return [
-    title,
-    headers,
+    cell(title),
+    headers.map(cell).join(","),
     ...renewals.map((deal, index) => {
       const row = index + 3;
       return [...deal, `=B${row}*C${row}*(13-D${row})`, `=B${row}*C${row}*(13-E${row})`, `=F${row}-G${row}`].join(",");
     }),
-    `${total},=SUM(B3:B${last}),,,,=SUM(F3:F${last}),=SUM(G3:G${last}),=SUM(H3:H${last})`,
+    `${cell(total)},=SUM(B3:B${last}),,,,=SUM(F3:F${last}),=SUM(G3:G${last}),=SUM(H3:H${last})`,
   ].join("\n");
 }
 
@@ -94,12 +112,11 @@ We’ve aligned your 250 seats to 1 November. The first invoice covers November 
       en: "Change Globex seats in B3 to 300. Compare the monthly shift in H3 and the eight-account total in H11.",
       "zh-CN": "把 B3 的席位数改为 300，查看 H3 的账期差额和 H11 的八家客户合计。",
     },
-    body: {
-      en: forecast("NORTHSTAR    /    Q4 2026 renewals    ·    USD    /    Try 300 seats in B3",
-        "Account,Seats,USD/mo,Plan start,New start,Q4 plan,Q4 revised,Deferred", "All accounts"),
-      "zh-CN": forecast("北辰经纬    /    2026 年第四季度续约    ·    美元    /    试试把 B3 改为 300",
-        "客户,席位数,月单价,原起始月,新起始月,原计划,调整后,递延金额", "客户合计"),
-    },
+    body: generatedPackText(({ text: t }) => {
+      const f = forecastFields;
+      const columns = [f.account, f.seats, f.price, f.planStart, f.newStart, f.plan, f.revised, f.deferred];
+      return forecast(t(f.title), columns.map(field => t(field)), t(f.total));
+    }),
   },
   {
     key: "sim-globex-review",

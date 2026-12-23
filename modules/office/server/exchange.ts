@@ -94,7 +94,7 @@ import { collaborationCapabilities, collaborationNodes } from "./cluster.ts";
 import { OUTSIDE_TRANSPORT } from "@open-workspace/server-core/outside-transport";
 import { automaticOfficeLicense } from "./automatic-license.ts";
 import { EDITOR_LICENSE, licenseCheckRequested, licenseMeasures, managedOfficeLicense, officeLicense, officeLicenseSetting, type LicensePair } from "./managed-license.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 
 /**
  * Where the collaboration service works on open documents. Worker threads keep a heavy document from holding up the
@@ -147,7 +147,7 @@ export const exchange: ServerModule = {
     }],
     id: "exchange", version: "0.1.0", platform: 1, requires: [COLLABORATION_STORAGE, CONFIGURATION], optional: [OUTSIDE_TRANSPORT, { ...NOTIFICATIONS, lookup: "on-use" }, DOCUMENTS, EMOJI_CATALOG, BLOB_STORAGE, PARTS_IN_USE, MEMBERSHIPS, SERVICE_ACCOUNTS, { ...AGENT_ACCOUNTS, lookup: "on-use" }, TASKS, EVENTS, PASSAGE_SOURCES, BUS, OFFICE_REPOSITORY, CAPABILITIES, SERVER_SKILLS, { ...CALL_PRESENTATIONS, lookup: "on-use" }, { ...PENDING_CHANGES_PORT, lookup: "on-use" }, { ...BASE_RECORD_LOCKS, lookup: "on-use" }, { ...APPROVAL_BASE_RECORD_LOCKS, lookup: "on-use" }, { ...AI_DISCLOSURE_PORT, lookup: "on-use" }, AUTHORIZATION, AUDIT_LOG],
     events: [...Object.values(assignmentEvents), licenseCheckRequested],
-    provides: [EDITOR_LICENSE, COLLABORATION, OFFICE_COMMENTS, DOCUMENT_EXPORT, EDITOR_SNAPSHOTS, WORKTREE_ENGINE, OFFICE_UPLOAD_PASSAGES, PDF_PASSAGES, PRESENTATION_COLLAB, EMBEDDED_FILES], configuration: translateSettings(settings, { "zh-CN": settingsZhCN }),
+    provides: [EDITOR_LICENSE, COLLABORATION, OFFICE_COMMENTS, DOCUMENT_EXPORT, EDITOR_SNAPSHOTS, WORKTREE_ENGINE, OFFICE_UPLOAD_PASSAGES, PDF_PASSAGES, PRESENTATION_COLLAB, EMBEDDED_FILES], configuration: translateSettings(settings, settingsTranslations),
     privileges: [
       {
         id: "exchange.collaboration.read",

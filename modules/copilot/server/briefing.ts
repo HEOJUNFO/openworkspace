@@ -10,6 +10,10 @@ import { assertModelConfigured, requireConfiguredModelAvailability, type ModelSe
 import type { OutsideConnectionsService } from "@open-workspace/server-core/outside-connections";
 import type { AiFeedbackPort } from "@open-workspace/server-core/ai-feedback";
 import type { CopilotRepository } from "./repository.ts";
+import { formatMoney, formatters } from "@open-workspace/intl/format";
+import { isInstant, isPlainDate } from "@open-workspace/intl/time";
+import { productLocalization } from "@open-workspace/server-core/localization";
+import { copilotMessages } from "./run-messages.ts";
 import { CHAT_USE } from "./runs.ts";
 
 /*
@@ -99,6 +103,8 @@ export function createBriefings(options: BriefingsOptions): { capabilities: Capa
   const { repository, registry, models, connectors, events, aiFeedback } = options;
 
   async function collectHighlights(context: ExecutionContext, day: string): Promise<{ highlights: DailyBriefingHighlight[]; appsIncluded: string[] }> {
+    const t = await copilotMessages(context);
+    const display = formatters(context.localization ?? productLocalization);
     const highlights: DailyBriefingHighlight[] = [];
     const apps = new Set<string>();
 
@@ -111,20 +117,25 @@ export function createBriefings(options: BriefingsOptions): { capabilities: Capa
       apps.add("calendar");
       highlights.push({
         app: "calendar",
-        title: ev.title ?? ev.summary ?? "Scheduled event",
-        detail: ev.start ? `Starts at ${ev.start}` : "Scheduled today",
+        title: ev.title ?? ev.summary ?? t("copilot.briefing.event"),
+        detail: isInstant(ev.start)
+          ? t("copilot.briefing.starts", { time: display.dateTime(ev.start, { timeStyle: "short", dateStyle: "medium" }) })
+          : t("copilot.briefing.today"),
       });
     }
 
     // Open tasks
     const todos = await registry.execute("todos.item.list", { limit: 8 }, context).catch(() => undefined) as
-      { items?: { id: string; title: string; state?: string; due?: string }[] } | undefined;
+      { items?: { id: string; title: string; state?: string; due?: { date: string; at?: string } }[] } | undefined;
     for (const item of (todos?.items ?? []).filter((t) => t.state !== "completed").slice(0, 5)) {
       apps.add("todos");
       highlights.push({
         app: "todos",
         title: item.title,
-        detail: item.due ? `Due ${item.due}` : "Open task",
+        detail: item.due && isPlainDate(item.due.date)
+          ? t("copilot.briefing.due", { date: isInstant(item.due.at)
+            ? display.dateTime(item.due.at, { dateStyle: "medium", timeStyle: "short" }) : display.plainDate(item.due.date) })
+          : t("copilot.briefing.task"),
       });
     }
 
@@ -135,8 +146,8 @@ export function createBriefings(options: BriefingsOptions): { capabilities: Capa
       apps.add("mail");
       highlights.push({
         app: "mail",
-        title: msg.subject ?? "Mail message",
-        detail: msg.snippet ?? (msg.from ? `From ${msg.from}` : "Recent message"),
+        title: msg.subject ?? t("copilot.briefing.mail"),
+        detail: msg.snippet ?? (msg.from ? t("copilot.briefing.from", { sender: msg.from }) : t("copilot.briefing.recent")),
       });
     }
 
@@ -149,7 +160,7 @@ export function createBriefings(options: BriefingsOptions): { capabilities: Capa
       highlights.push({
         app: "drive",
         title: file.name,
-        detail: `Workspace ${file.kind ?? "file"}`,
+        detail: t("copilot.briefing.file"),
         ref: { workspace: context.workspace, type: "drive.file", id: file.id },
       });
     }
@@ -165,7 +176,7 @@ export function createBriefings(options: BriefingsOptions): { capabilities: Capa
           highlights.push({
             app: "crm",
             title: opp.name,
-            detail: `${opp.stage}${opp.amount !== undefined ? ` (${opp.amount} ${opp.currency ?? ""})` : ""}`.trim(),
+            detail: opp.amount === undefined ? opp.stage : `${opp.stage} (${formatMoney(display, opp.amount, opp.currency ?? "")})`,
             ...(meta ? {
               connectionName: meta.connectionName,
               operation: meta.operation,
@@ -223,12 +234,22 @@ export function createBriefings(options: BriefingsOptions): { capabilities: Capa
         }
 
         const { highlights, appsIncluded } = await collectHighlights(context, day);
+        const t = await copilotMessages(context);
+        const reader = context.localization ?? productLocalization;
+        const display = formatters(reader);
+        const date = isPlainDate(day) ? display.plainDate(day) : day;
+        const names = new Map([
+          ["calendar", t("copilot.briefing.calendar")], ["todos", t("copilot.briefing.todos")],
+          ["mail", t("copilot.lookup.mail")], ["drive", t("copilot.lookup.drive")], ["crm", "CRM"],
+        ]);
+        const appName = (id: string) => names.get(id) ?? id;
         const fallbackSummary = highlights.length
-          ? `Daily briefing for ${day}: ${highlights.length} highlight(s) across ${appsIncluded.join(", ")}.`
-          : `Daily briefing for ${day}: your schedule and workspace inbox are currently clear.`;
+          ? t("copilot.briefing.summary", { day: date, count: highlights.length, apps: display.list(appsIncluded.map(appName)) })
+          : t("copilot.briefing.clear", { day: date });
         const fallbackScript = highlights.length
-          ? `Good day. Here is your workspace briefing for ${day}. ${highlights.map((h) => `From ${h.app}: ${h.title}. ${h.detail}.`).join(" ")}`
-          : `Good day. Your workspace briefing for ${day} shows no pending events or tasks right now.`;
+          ? [t("copilot.briefing.intro", { day: date }), ...highlights.map(({ app, title, detail }) =>
+            t("copilot.briefing.item", { app: appName(app), title, detail }))].join(" ")
+          : t("copilot.briefing.empty", { day: date });
 
         let summary = fallbackSummary;
         let script = fallbackScript;
@@ -240,7 +261,7 @@ export function createBriefings(options: BriefingsOptions): { capabilities: Capa
             messages: [
               {
                 role: "system",
-                content: "Write a concise, natural daily spoken briefing (3 to 5 sentences, plain text without Markdown symbols) summarizing only the authorized workspace items provided.",
+                content: `Write a concise, natural daily spoken briefing in ${reader.uiLocale} (3 to 5 sentences, plain text without Markdown symbols) summarizing only the authorized workspace items provided. Preserve names and identifiers.`,
               },
               {
                 role: "user",
@@ -252,7 +273,7 @@ export function createBriefings(options: BriefingsOptions): { capabilities: Capa
           }, context).catch(() => undefined);
           if (generated?.text.trim()) {
             script = generated.text.trim().slice(0, 2_000);
-            summary = script.split(/(?<=[.!?])\s+/)[0]?.slice(0, 300) || fallbackSummary;
+            summary = script.split(/(?<=[.!?\u061f])\s+|(?<=[\u3002\uff01\uff1f])/u)[0]?.slice(0, 300) || fallbackSummary;
           }
         }
 
@@ -272,11 +293,11 @@ export function createBriefings(options: BriefingsOptions): { capabilities: Capa
             spoken = true;
             audio = Buffer.from(voiceAudio.bytes).toString("base64");
             audioMediaType = voiceAudio.mediaType;
-          } catch (error) {
-            speechUnavailableReason = error instanceof Error ? error.message : "Speech synthesis failed.";
+          } catch {
+            speechUnavailableReason = t("copilot.briefing.speechFailed");
           }
         } else {
-          speechUnavailableReason = speechAvail.reason ?? "Speech model is not configured for Copilot.";
+          speechUnavailableReason = speechAvail.reason ?? t("copilot.briefing.speechMissing");
         }
 
         const briefing: DailyBriefingView = {

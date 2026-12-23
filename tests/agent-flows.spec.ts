@@ -85,7 +85,7 @@ test.describe("The Workspace Agent and flows", () => {
     const decisions = page.getByRole("region", { name: "What your agent decided" });
     await expect(decisions.getByText("Proposed it to you")).toBeVisible();
     await expect(decisions.getByText("The customer signed and legal approved.")).toBeVisible();
-    await expect(decisions.getByText("Read 1 sources")).toBeVisible();
+    await expect(decisions.getByText("Read 1 source", { exact: true })).toBeVisible();
 
     // Her activity in My agents says what the agent decided and how much it read to decide; nothing ran.
     await page.goto("/#/agents/activity");

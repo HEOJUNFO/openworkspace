@@ -90,8 +90,7 @@ test("BP80: Admin exports for process analysis tools (OCEL 2.0, XES, partial BPM
     const importResult = importSection.getByTestId("process-standards-import-result");
     await expect(importResult).toBeVisible();
     await expect(importResult).toContainText("Accounts Payable Q4");
-    await expect(importResult).toContainText("1 cases");
-    await expect(importResult).toContainText("2 events");
+    await expect(importResult).toContainText("1 case, 2 events");
     await expect(importSection.getByTestId("process-standards-imports-table")).toContainText("ap-invoices-q4.ocel.json");
     await expect(importSection.getByTestId("process-standards-imports-table")).toContainText("Object-centric activity log (OCEL 2.0 JSON)");
 

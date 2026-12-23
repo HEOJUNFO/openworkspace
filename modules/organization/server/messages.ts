@@ -55,7 +55,7 @@ export default {
   "organization.departmentCsv.removeSecondary": "Row {row}: removing a secondary department outside your delegated scope is forbidden.",
   "organization.departmentCsv.profile": "Row {row}: updating profile of \"{member}\" is outside your delegated department scope.",
   "organization.departmentCsv.scim": "Department tree is managed by SCIM provisioning.",
-  "organization.departmentCsv.refused": "CSV import refused with {count} validation error(s): {first}",
+  "organization.departmentCsv.refused": "CSV import refused with {count, plural, one {# validation error} other {# validation errors}}. {first}",
   "organization.roleCsv.empty": "CSV content cannot be empty.",
   "organization.roleCsv.size": "CSV content exceeds the maximum size of {limit} bytes.",
   "organization.roleCsv.rows": "CSV contains {rows} rows, exceeding the maximum of {limit} rows.",

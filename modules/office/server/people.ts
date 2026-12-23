@@ -1,8 +1,10 @@
 import type { LocalizationContext } from "@open-workspace/core/localization";
 import type { AgentAccounts } from "@open-workspace/server-core/agents";
 import type { Caller } from "@open-workspace/server-core/documents";
+import { messageLocalization } from "@open-workspace/server-core/localization";
 import type { Memberships, Person } from "@open-workspace/server-core/memberships";
 import type { ServiceAccounts } from "@open-workspace/server-core/service-accounts";
+import { texts } from "./texts.ts";
 
 /*
  * Who the editors name beside a version, a comment and a cursor (K6, AGT-25, decisions 0056 & 0099).
@@ -16,46 +18,6 @@ import type { ServiceAccounts } from "@open-workspace/server-core/service-accoun
  */
 
 const DELEGATED_PREFIX = "delegated:";
-
-const appMarks: Record<string, string> = {
-  "en-US": "{name} (app)",
-  "zh-CN": "{name}（应用）",
-};
-
-const agentMarks: Record<string, string> = {
-  "en-US": "{name} (AI)",
-  "zh-CN": "{name}（AI）",
-};
-
-const delegatedMarks: Record<string, string> = {
-  "en-US": "{person} via {app} (AI)",
-  "zh-CN": "{person}（经由 {app}）",
-};
-
-function uiLanguage(localization?: Pick<LocalizationContext, "uiLocale">): "zh-CN" | "en-US" {
-  return localization?.uiLocale?.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US";
-}
-
-/** A service account's name as the editors show it, marked as an app in the reader's language. */
-export function appName(name: string, localization?: Pick<LocalizationContext, "uiLocale">): string {
-  return appMarks[uiLanguage(localization)].replace("{name}", name);
-}
-
-/** A personal Workspace Agent's display name in Univer history and comments. */
-export function agentDisplayName(name: string, localization?: Pick<LocalizationContext, "uiLocale">): string {
-  return agentMarks[uiLanguage(localization)].replace("{name}", name);
-}
-
-/** A delegated external app's attribution on behalf of its human caller. */
-export function delegatedDisplayName(
-  person: string,
-  app: string,
-  localization?: Pick<LocalizationContext, "uiLocale">,
-): string {
-  return delegatedMarks[uiLanguage(localization)]
-    .replace("{person}", person)
-    .replace("{app}", app);
-}
 
 /**
  * Distinct Univer changeset author ID for history/comment attribution while keeping live authorization
@@ -131,11 +93,13 @@ export function peopleOf(
     }
 
     const restAfterMembers = directIds.filter((id) => !named.has(id));
+    if (!restAfterMembers.length && !delegatedMap.size) return resolved;
+    const t = await texts({ localization: messageLocalization(localization?.uiLocale) });
     if (serviceAccounts && restAfterMembers.length) {
       const accounts = await serviceAccounts.people(workspace, restAfterMembers).catch(() => []);
       for (const account of accounts) {
         if (!named.has(account.id)) {
-          resolved.push({ id: account.id, name: appName(account.name, localization) });
+          resolved.push({ id: account.id, name: t("office.author.app", { name: account.name }) });
           named.add(account.id);
         }
       }
@@ -149,7 +113,7 @@ export function peopleOf(
         if (!named.has(agent.id)) {
           resolved.push({
             id: agent.id,
-            name: agentDisplayName(agent.name, localization),
+            name: t("office.author.agent", { name: agent.name }),
             ...(agent.picture ? { picture: agent.picture } : {}),
           });
           named.add(agent.id);
@@ -162,7 +126,7 @@ export function peopleOf(
       const ownerName = owner?.name ?? parsed.userId;
       resolved.push({
         id: syntheticId,
-        name: delegatedDisplayName(ownerName, parsed.appName, localization),
+        name: t("office.author.delegated", { person: ownerName, app: parsed.appName }),
         ...(owner?.picture ? { picture: owner.picture } : {}),
       });
     }

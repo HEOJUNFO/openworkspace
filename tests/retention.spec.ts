@@ -92,6 +92,19 @@ test("an administrator configures retention rules, places and releases a legal h
     await expect(verdict).toContainText("Blocked by active legal hold");
     await expect(verdict).toContainText("Preserve Chat messages for legal review");
 
+    const prefs = await call<{ preferences: { uiLocale: { version: number } } }>(hedy, "localization.preferences.get", {});
+    const version = prefs.preferences.uiLocale.version;
+    await call(hedy, "localization.preferences.update", { changes: { uiLocale: { value: "ja-JP", expectedVersion: version } } });
+    await hedy.reload();
+    await hedy.getByLabel("リソース ID", { exact: true }).fill("msg-100");
+    await hedy.getByRole("button", { name: "ポリシーを確認", exact: true }).click();
+    await expect(verdict).toContainText("訴訟ホールド「Litigation Hold 2026」");
+    await expect(verdict).toContainText("Preserve Chat messages for legal review");
+    await call(hedy, "localization.preferences.reset", { expectedVersions: { uiLocale: version + 1 } });
+    await hedy.reload();
+    await hedy.getByLabel("Resource ID").fill("msg-100");
+    await hedy.getByLabel("Item age (days)").fill("45");
+
     // 4. Release the legal hold and verify policy deletion is allowed again.
     await holdsTable.locator("tbody tr").first().getByRole("button", { name: "Release" }).click();
     const releaseDialog = hedy.getByRole("dialog", { name: "Release legal hold?" });

@@ -336,7 +336,7 @@ function ConnectorList({ returning }: { returning: string | null }) {
     <h2 id="cn-usage">{t("flows.connectors.usageTitle")}</h2>
     {usage.value && (
       <>
-        <p className="ad-lead">{t("flows.connectors.usageLead", { month: usage.value.month, min: String(usage.value.minimumGroupSize) })}</p>
+        <p className="ad-lead">{t("flows.connectors.usageLead", { month: usage.value.month, min: usage.value.minimumGroupSize })}</p>
         {!usage.value.connections.length
           ? <p className="ad-message">{t("flows.connectors.usageNone")}</p>
           : <table className="ad-table fl-conn-table ad-records" aria-labelledby="cn-usage">
@@ -616,7 +616,7 @@ function ConnectionsDialog({ connector, onClose }: { connector: ConnectorView; o
           <td data-label={t("flows.connectors.state")}>{t(`flows.connectors.state.${connection.state}`)}
             {connection.reason && <span className="fl-conn-sub">{connection.reason}</span>}
             {connection.users && <span className="fl-conn-sub">{connection.users.everyone ? t("flows.connections.everyone")
-              : t("flows.connectors.accessCounts", { people: String(connection.users.people.length), groups: String(connection.users.groups.length), flows: String(connection.users.flows.length) })}</span>}
+              : t("flows.connectors.accessCounts", { people: connection.users.people.length, groups: connection.users.groups.length, flows: connection.users.flows.length })}</span>}
           </td>
           <td className="fl-conn-actions">
             {connection.kind === "organization" && <button type="button" className="ad-button" aria-label={t("flows.connections.editName", { name: organizationName(connection) })}

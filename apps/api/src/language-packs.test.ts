@@ -25,7 +25,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
     const listed = (await capability("localization.catalog.list", {}, ada)).body;
     assert.equal(listed.mode, "bundled");
     assert.equal(listed.languages.length, 19);
-    assert.deepEqual(listed.languages.find((language: { locale: string }) => language.locale === "de-DE"), { locale: "de-DE", bundled: "fallback" });
+    assert.deepEqual(listed.languages.find((language: { locale: string }) => language.locale === "de-DE"), { locale: "de-DE", bundled: "partial" });
 
     // Problems refuse a pack and are listed by validate; a glossary's terms only warn.
     await capability("localization.glossary.save", { id: "brand", from: "en", to: "zh-CN", expectedVersion: 0, terms: [{ source: "trash", target: "回收站" }] }, ada);
@@ -35,11 +35,14 @@ for (const engine of ["sqlite", "postgres"] as const) {
     }, ada)).body;
     assert.equal(checked.valid, false);
     assert.deepEqual(checked.problems.map(({ code }: { code: string }) => code), ["arguments", "markup"]);
+    assert.equal(checked.problems[0].detail, "-name +title");
+    assert.equal(checked.problems[1].detail, "<script> </script>");
+    assert.equal(checked.warnings[0].detail, "trash → 回收站");
     assert.deepEqual(checked.warnings.map(({ id }: { id: string }) => id), ["drive.moveToTrash"]);
     const refused = await capability(publish, { ...pack, entries: { "drive.copyOf": entry("Copy of {name}", "{title}") } }, ada);
     assert.equal(refused.status, 400);
     assert.match(refused.body.message, /arguments differ/);
-    // A language the release does not translate needs packs the deployment manages.
+    // A language still under review needs packs the deployment manages.
     const german = await capability(publish, { locale: "de-DE", entries: { "drive.moveToTrash": entry("Move to trash", "In den Papierkorb") }, expectedVersion: 0 }, ada);
     assert.equal(german.status, 400);
     assert.match(german.body.message, /WORKSPACE_I18N_CATALOG_MODE=managed/);
@@ -112,7 +115,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
     const listed = (await capability("localization.catalog.list", {}, ada)).body;
     assert.equal(listed.mode, "managed");
     const german = listed.languages.find((language: { locale: string }) => language.locale === "de-DE");
-    assert.equal(german.bundled, "fallback");
+    assert.equal(german.bundled, "partial");
     assert.equal(german.pack.version, 1);
   });
 }

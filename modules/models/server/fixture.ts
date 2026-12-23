@@ -1,7 +1,7 @@
 import type { CapabilityDefinition } from "@open-workspace/core/capability";
 import { MODELS, translateFeatures } from "@open-workspace/server-core/models";
 import { PLATFORM_API, type ServerModule } from "@open-workspace/server-core/module";
-import featuresZhCN from "./features.zh-CN.ts";
+import featuresTranslations from "./features.translations.ts";
 
 /*
  * A module made for the tests alone (`testing: true`): the server has it only when it runs for them. No module declares
@@ -49,7 +49,7 @@ export const modelsFixture: ServerModule = {
         description: "Summarizes a document a person gives. Declared by the models module's test fixture." },
       { id: "modelsfixture.pictures", name: "Test pictures", uses: ["modelsfixture.picture"], runs: "asked",
         description: "Draws a picture a person describes. Declared by the models module's test fixture." },
-    ], { "zh-CN": featuresZhCN }),
+    ], featuresTranslations),
   },
   start(_context, services) {
     const models = services.get(MODELS);

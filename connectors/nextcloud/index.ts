@@ -14,7 +14,7 @@ import { SERVER_SKILLS } from "@open-workspace/server-core/server-skills";
 import { checkAddress, type AddressRules } from "@open-workspace/server-core/subscriptions/webhooks";
 import { sealedAccounts } from "./accounts.ts";
 import { nextcloudDrive } from "./drive.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 
 /*
  * Nextcloud as a source of files (W11; NC-01, NC-04, CON-01 to CON-04): a module that hands Drive a read-only
@@ -67,7 +67,7 @@ const accountSchema = {
 export const nextcloud: ServerModule = {
   manifest: {
     id: "nextcloud", version: "0.1.0", platform: 1, requires: [DRIVE_SOURCES, CONFIGURATION, SECRETS], optional: [EVENTS, SERVER_SKILLS],
-    configuration: translateSettings(settings, { "zh-CN": settingsZhCN }), events,
+    configuration: translateSettings(settings, settingsTranslations), events,
     resourceRoles: [
       { resourceKind: "nextcloud.account", label: "Nextcloud connection", roles: [{ role: "viewer", coreRole: "viewer" }, { role: "manager", coreRole: "manager" }] },
     ],

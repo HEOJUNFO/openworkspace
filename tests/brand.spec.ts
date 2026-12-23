@@ -174,10 +174,20 @@ test("EXT-10 an administrator makes the workspace the company's own in Admin ›
     await expect(signIn).toHaveAttribute("src", /brand\/sign-in\/signInLogoDark\//);
     await expect(icon).toHaveAttribute("href", /brand\/sign-in\/favicon\//);
 
-    await visitor.locator('.sign-in-foot button[lang="zh-CN"]').click();
+    const language = visitor.locator(".sign-in-foot").getByRole("combobox");
+    await expect(language.locator("option")).toHaveCount(19);
+    await visitor.route("**/ja-JP-*.js", route => route.abort(), { times: 1 });
+    await language.selectOption("ja-JP");
+    const feedback = visitor.locator(".ow-language-progress");
+    await expect(feedback.getByRole("status")).toContainText("日本語");
+    await expect(language).toHaveValue("en-US");
+    await expect(visitor).toHaveTitle("Sign in - Northstar Portal");
+    await feedback.getByRole("button", { name: "Retry" }).click();
+    await expect(visitor.locator("html")).toHaveAttribute("lang", "ja-JP");
+    await language.selectOption("zh-CN");
     await expect(visitor).toHaveTitle("登录 - Northstar Portal");
     await expect(visitor.getByText("以继续使用 Northstar Portal")).toBeVisible();
-    await visitor.locator('.sign-in-foot button[lang="en-US"]').click();
+    await language.selectOption("en-US");
     await expect(visitor).toHaveTitle("Sign in - Northstar Portal");
 
     // Step 6. Someone else in the organization opens Drive: the company's logo is in the header, from the workspace's
@@ -220,6 +230,22 @@ test("EXT-10 an administrator makes the workspace the company's own in Admin ›
     await hedy.emulateMedia({ colorScheme: "dark" });
     await expect.poll(() => mark.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(132);
     await hedy.setViewportSize({ width: 1440, height: 900 });
+
+    // The saved name and color survive a language change. The format region controls decimal separators.
+    const { preferences } = await call<{ preferences: Record<"uiLocale" | "formatLocale", { version: number }> }>(hedy, "localization.preferences.get");
+    const { uiLocale, formatLocale } = preferences;
+    await call(hedy, "localization.preferences.update", { changes: {
+      uiLocale: { value: "ja-JP", expectedVersion: uiLocale.version },
+      formatLocale: { value: "de-DE", expectedVersion: formatLocale.version },
+    } });
+    try {
+      await visit(hedy, "#/admin/p/console.brand");
+      await expect(hedy.getByRole("textbox", { name: "ブランド名", exact: true })).toHaveValue("Northstar Freight");
+      await expect(hedy.getByRole("textbox", { name: "ブランドカラー", exact: true })).toHaveValue("#0b5c4a");
+      await expect(hedy.locator("#brand-color-measure")).toHaveText(/6,\d{2}.*7,\d{2}.*4,5/);
+    } finally {
+      await call(hedy, "localization.preferences.reset", { expectedVersions: { uiLocale: uiLocale.version + 1, formatLocale: formatLocale.version + 1 } });
+    }
 
     // Step 9. The brand taken off again: the interface is its own.
     await unbrand(hedy);

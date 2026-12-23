@@ -599,6 +599,33 @@ test.describe("Chat message toolbar and More menu (LK5: CHAT-139 to CHAT-146)", 
     }
   });
 
+  test("CHAT-010: the picker and inline suggestions share the selected language", async () => {
+    const [, ada, grace] = accounts;
+    const preferences = () => call<{ preferences: { uiLocale: { version: number; own?: string } } }>(grace, "localization.preferences.get");
+    const initial = (await preferences()).preferences.uiLocale;
+    const room = await call<ConversationView>(ada, "chat.conversation.create", { kind: "space", name: "Product", people: [ids.grace] });
+    try {
+      await call(grace, "localization.preferences.update", { changes: { uiLocale: { value: "de-DE", expectedVersion: initial.version } } });
+      await visit(grace, `#/chat/c/${room.id}`);
+      await grace.getByRole("button", { name: "Emoji hinzufügen", exact: true }).click();
+      const picker = grace.getByRole("dialog", { name: "Emoji", exact: true });
+      await picker.getByRole("searchbox").fill("Händedruck");
+      await expect(picker.getByRole("button", { name: "🤝", exact: true })).toHaveAttribute("title", "Händedruck");
+      await grace.keyboard.press("Escape");
+      const box = grace.getByRole("textbox", { name: "Nachricht", exact: true });
+      await box.fill(":Händedruck");
+      const suggestions = grace.getByRole("listbox", { name: "Emoji", exact: true });
+      await expect(suggestions.getByRole("option").first()).toContainText("Händedruck");
+      await box.press("Enter");
+      await expect(box).toHaveValue("🤝");
+    } finally {
+      const version = (await preferences()).preferences.uiLocale.version;
+      if (initial.own) await call(grace, "localization.preferences.update", { changes: { uiLocale: { value: initial.own, expectedVersion: version } } });
+      else await call(grace, "localization.preferences.reset", { expectedVersions: { uiLocale: version } });
+      await call(ada, "chat.conversation.delete", { conversation: room.id }).catch(() => {});
+    }
+  });
+
   test("CHAT-010: Chinese formatting controls fit a narrow composer", async () => {
     const [, ada, grace] = accounts;
     const preferences = () => call<{ preferences: { uiLocale: { version: number; own?: string } } }>(grace, "localization.preferences.get");

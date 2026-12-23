@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
-import { useLocale, useT } from "@open-workspace/client-core/i18n";
+import { useT } from "@open-workspace/client-core/i18n";
+import { displayNumber } from "@open-workspace/client-core/localization";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { errorText } from "@open-workspace/client-core/shell";
 import type { KnowledgeSearchBackend } from "@open-workspace/core/knowledge";
@@ -12,16 +13,15 @@ const reference = [
 ];
 
 function OcrReference() {
-  const t = useT(), locale = useLocale();
-  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
-  const time = new Intl.NumberFormat(locale);
+  const t = useT();
+  const percent = (value: number) => displayNumber(value, { style: "percent", maximumFractionDigits: 1 });
   return <div className="ad-setting">
-    <div className="ad-setting-head"><h3>{t("admin.ocr.reference")}</h3><p>{t("admin.ocr.benchmark")}</p></div>
+    <div className="ad-setting-head"><h3>{t("admin.ocr.reference")}</h3><p>{t("admin.ocr.benchmark", { scenarios: 15 })}</p></div>
     <div className="ad-setting-body">
       <table className="ad-table">
         <thead><tr><th>{t("admin.ocr.model")}</th><th>{t("admin.ocr.overall")}</th><th>{t("admin.ocr.screen")}</th><th>{t("admin.ocr.time")}</th></tr></thead>
         <tbody>{reference.map(({ name, overall, screen, ms }) =>
-          <tr key={name}><th scope="row">{name}</th><td>{percent.format(overall)}</td><td>{percent.format(screen)}</td><td>{time.format(ms)}</td></tr>)}</tbody>
+          <tr key={name}><th scope="row">{name}</th><td>{percent(overall)}</td><td>{percent(screen)}</td><td>{displayNumber(ms)}</td></tr>)}</tbody>
       </table>
     </div>
   </div>;

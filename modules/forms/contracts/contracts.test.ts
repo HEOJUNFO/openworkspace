@@ -14,6 +14,7 @@ import {
   gradeQuizResponse,
   isSafeHttpUrl,
   localizeStarter,
+  starterCatalog,
   neutralizeSpreadsheetFormula,
   parsePrefillQuery,
   questionTypesForField,
@@ -27,20 +28,20 @@ import {
   type FormQuestion,
 } from "./index.ts";
 
-test("covers keep localized questions and visible choices, excluding quiz keys and remote URLs", () => {
-  const starter = (id: string, locale: string) => {
-    const template = localizeStarter(formTemplates.find(t => t.id === id)!, locale);
+test("covers keep localized questions and visible choices, excluding quiz keys and remote URLs", async () => {
+  const starter = async (id: string, locale: string) => {
+    const template = localizeStarter(formTemplates.find(t => t.id === id)!, await starterCatalog(locale));
     return { ...template, title: template.name };
   };
-  const event = starter("event-registration", "en-US");
+  const event = await starter("event-registration", "en-US");
   const cover = coverOf({ ...event, sections: [...event.sections].reverse(), questions: [...event.questions].reverse() });
   assert.deepEqual(cover.questions.map(q => q.title), ["Full name", "Email address"]);
   assert.equal(cover.headerArtwork, event.id);
-  const cake = starter("cake-order", "zh-CN");
+  const cake = await starter("cake-order", "zh-CN");
   const [question] = coverOf(cake).questions;
   assert.equal(question.title, "预计几人分享？");
   assert.deepEqual(question.options, ["2 至 4 人"]);
-  const quiz = starter("knowledge-quiz", "en-US");
+  const quiz = await starter("knowledge-quiz", "en-US");
   const remote = coverOf({ ...quiz, theme: { ...quiz.theme, headerImageUrl: "https://example.org/photo" } });
   assert.deepEqual(Object.keys(remote).sort(), ["accentColor", "backgroundColor", "questions", "title"]);
   assert.ok(remote.questions.every(q => !("quiz" in q)));

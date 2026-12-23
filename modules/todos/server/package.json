@@ -24,9 +24,24 @@
         "display": {
           "name": "To-dos",
           "translations": {
-            "zh-CN": {
-              "name": "待办事项"
-            }
+            "zh-CN": { "name": "待办事项" },
+            "zh-TW": { "name": "待辦事項" },
+            "zh-HK": { "name": "待辦事項" },
+            "ja-JP": { "name": "ToDo リスト" },
+            "ko-KR": { "name": "할 일" },
+            "fr-FR": { "name": "Tâches" },
+            "de-DE": { "name": "Aufgaben" },
+            "es-ES": { "name": "Tareas" },
+            "ca-ES": { "name": "Tasques" },
+            "it-IT": { "name": "Attività" },
+            "pt-BR": { "name": "Tarefas" },
+            "ru-RU": { "name": "Задачи" },
+            "pl-PL": { "name": "Zadania" },
+            "sk-SK": { "name": "Úlohy" },
+            "id-ID": { "name": "Tugas" },
+            "vi-VN": { "name": "Việc cần làm" },
+            "ar-SA": { "name": "المهام" },
+            "fa-IR": { "name": "کارها" }
           }
         }
       }

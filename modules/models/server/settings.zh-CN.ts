@@ -80,7 +80,7 @@ export default {
     description: "允许每个用户在允许的模型中为 Copilot 和写作帮助自选模型。关闭后，所有人都使用组织的模型；用户的选择会保留，重新开启后再次生效。",
   },
   "models.policy.memberKeys": {
-    label: "AI 模型：个人 API Key",
+    label: "AI 模型：个人 API 密钥",
     description: "允许指定成员在秘书对话中使用获准服务商的个人密钥。留空即关闭。",
   },
   "models.policy.privateData": {
@@ -93,7 +93,7 @@ export default {
   },
   "models.speech.voice": {
     label: "朗读：语音模型的声音",
-    description: "朗读时使用的提供方声音名称。未指定时，OpenRouter 上的 Gemini 使用 Zephyr，其他语音模型使用 alloy。设备自行选择本机声音。",
+    description: "朗读时使用的提供方声音名称。未指定时，Gemini 语音模型使用 Zephyr，其他语音模型使用 alloy。设备自行选择本机声音。",
   },
   "models.voice.companyOnly": {
     label: "语音输入：语音留在公司内部",
@@ -147,7 +147,7 @@ export default {
   },
   "models.live.maxSeconds": {
     label: "实时语音单次发言时长上限（秒）",
-    description: "整段发送给语音模型的单次发言不得超过此时长。超限时会提前停止读取并拒绝处理。",
+    description: "整段发送给语音模型的单次发言不得超过此时长。超限时会提前停止读取并拒绝处理。录制音轨每段最长为 30 分钟。",
   },
   "models.budget.ownWorkMonthlyLimit": {
     label: "每人每月智能体自主工作预算（美元）",

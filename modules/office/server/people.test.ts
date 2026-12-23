@@ -5,10 +5,7 @@ import type { AgentAccounts } from "@open-workspace/server-core/agents";
 import type { Memberships } from "@open-workspace/server-core/memberships";
 import type { ServiceAccounts } from "@open-workspace/server-core/service-accounts";
 import {
-  agentDisplayName,
-  appName,
   collaborationAuthorId,
-  delegatedDisplayName,
   parseDelegatedAuthorId,
   peopleOf,
 } from "./people.ts";
@@ -65,9 +62,15 @@ test("the editors name service accounts, personal Workspace Agents, and delegate
     { id: "agent-mochi", name: "Mochi · Ada's agent（AI）" },
     { id: delegatedId, name: "Ada（经由 Claude Code）" },
   ]);
-  assert.equal(appName("Build", { uiLocale: "de-DE" }), "Build (app)");
-  assert.equal(agentDisplayName("Mochi · Ada's agent", { uiLocale: "en-US" }), "Mochi · Ada's agent (AI)");
-  assert.equal(delegatedDisplayName("Ada", "Codex", { uiLocale: "zh-CN" }), "Ada（经由 Codex）");
+  assert.deepEqual(await people("acme", ["sa-1", "agent-mochi", delegatedId], { uiLocale: "de-DE" }), [
+    { id: "sa-1", name: "Invoices import (App)" },
+    { id: "agent-mochi", name: "Mochi · Ada's agent (KI)" },
+    { id: delegatedId, name: "Ada über Claude Code (KI)" },
+  ]);
+  const unusual = "delegated:ada:" + encodeURIComponent("OpenAI {app} $$&");
+  assert.deepEqual(await people("acme", [unusual], { uiLocale: "ja-JP" }), [
+    { id: unusual, name: "Ada（OpenAI {app} $$& 経由、AI）" },
+  ]);
   // Personal Workspace Agent caller resolves to its agent ID while keeping human actor on ExecutionContext.
   assert.equal(
     collaborationAuthorId({

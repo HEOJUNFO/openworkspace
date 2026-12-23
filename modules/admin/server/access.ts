@@ -24,7 +24,8 @@ import type { Memberships } from "@open-workspace/server-core/memberships";
 const reasonSchema: JsonSchema = {
   type: "object", required: ["kind", "message"],
   properties: {
-    kind: { enum: ["membership", "role", "setting", "policy", "drive", "agent", "protection", "browser", "revocation"] }, allows: { type: "boolean" }, message: { type: "string" },
+    kind: { enum: ["membership", "role", "setting", "policy", "drive", "agent", "protection", "browser", "revocation", "part"] }, allows: { type: "boolean" }, message: { type: "string" },
+    detail: { type: "object", required: ["type"], properties: { type: { enum: ["protection", "browser", "grantRemoved", "administrative"] } } },
     role: { type: "string" }, setting: { type: "string" }, where: { type: "string" }, at: { type: "number" }, by: { type: "string" },
   },
 };
@@ -123,12 +124,20 @@ export function accessCapabilities(options: { authorization?: () => Authorizatio
         .map((event) => {
           const subject = (event.data as { subject?: { kind: string; id?: string } }).subject;
           const whose = subject?.kind === "members" ? "everyone in the organization" : subject?.id ?? "someone";
-          return { kind: "revocation", at: Date.parse(event.time), by: event.actorid, message: `Access of ${whose} taken away by ${event.actorid}.` };
+          return {
+            kind: "revocation", at: Date.parse(event.time), by: event.actorid,
+            detail: { type: "grantRemoved", everyone: subject?.kind === "members", subject: subject?.id },
+            message: `Access of ${whose} taken away by ${event.actorid}.`,
+          };
         });
       const administered: AccessReason[] = options.audit
         ? (await options.audit.list({ workspace: context.workspace, resource: input.file, outcome: "done", limit: 200 }))
           .filter((record) => REVOKING.test(record.capability))
-          .map((record) => ({ kind: "revocation", at: record.at, by: record.actor.name || record.actor.id, message: `${record.capability} by ${record.actor.name || record.actor.id}.` }))
+          .map((record) => ({
+            kind: "revocation", at: record.at, by: record.actor.name || record.actor.id,
+            detail: { type: "administrative", capability: record.capability },
+            message: `${record.capability} by ${record.actor.name || record.actor.id}.`,
+          }))
         : [];
       const revocations = [...taken, ...administered].sort((left, right) => (right.at ?? 0) - (left.at ?? 0)).slice(0, 20);
 

@@ -1,0 +1,21 @@
+export default {
+  "automation.breaker.openedBody": "تم تفعيل قاطع الاتصال {connection} بعد إخفاقات متتالية عددها {failures, number}. تتوقف عمليات التشغيل المتأثرة حتى عودة الاتصال. جهة الاتصال الخارجية (للتواصل اليدوي فقط): {contact}.",
+  "automation.breaker.openedNoContact": "تم تفعيل قاطع الاتصال {connection} بعد إخفاقات متتالية عددها {failures, number}. تتوقف عمليات التشغيل المتأثرة حتى عودة الاتصال.",
+  "automation.breaker.openedTitle": "تم تفعيل قاطع الاتصال الخارجي ({connection})",
+  "automation.connector.poisoningAcknowledged": "تم اعتماد أداة MCP المُبلّغ عنها بعد الإقرار بالمخاطر ({connector})",
+  "automation.connector.poisoningAcknowledgedBody": "أقرّ أحد المشرفين بنتائج رصد حقن التعليمات ({rules}) وسمح باستخدام {tools} في {connector}.",
+  "automation.connector.poisoningDetected": "تم الإبلاغ عن أداة MCP لخطر حقن التعليمات ({connector})",
+  "automation.connector.poisoningDetectedBody": "تم رصد أنماط لحقن التعليمات ({rules})، فتوقّف استخدام الأدوات {tools} في {connector} بانتظار المراجعة.",
+  "automation.datasync.schemadrift": "تم إيقاف سير العمل مؤقتًا بسبب تغيير المخطط",
+  "automation.datasync.schemadriftBody": "تم إيقاف «{flow}» مؤقتًا بسبب تغيير مخطط المصدر. راجع المخطط الجديد وأكّده قبل الاستئناف.",
+  "automation.notify.announcement": "هناك إعلان من مؤسستك بانتظار مراجعتك",
+  "automation.notify.answerKept": "ردّ عليك {app} بشكل خاص",
+  "automation.notify.answerKeptBody": "قد لا يتمكن بعض المشاركين في المحادثة من رؤية هذه الإجابة، لذا حُفظت في صفحة المهمة.",
+  "automation.notify.review": "سير عملك الشخصي بانتظار مراجعتك",
+  "automation.review.announcement": "هل تريد النشر باسم {service} في «{space}» ({id}) للأعضاء الحاليين وعددهم {count, number}؟",
+  "flows.missingEvent": "الحدث {event} غير منشور هنا.",
+  "flows.missingStep": "الخطوة {step} غير مثبّتة أو غير متاحة للتدفقات هنا.",
+  "flows.restart": "انتهت مهلة تسجيل الدخول أو تعذّرت قراءة بياناته. أعد المحاولة من الإعدادات › الاتصالات.",
+  "flows.timeout": "انتهت مهلة تسجيل الدخول. سجّل الدخول مجددًا.",
+  "flows.untitled": "مسار عمل بلا عنوان"
+};

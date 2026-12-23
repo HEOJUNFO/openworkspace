@@ -221,4 +221,11 @@ export default {
   "approvals.summary.status.declined": "declined",
   "approvals.summary.status.withdrawn": "withdrawn",
   "approvals.summary.status.expired": "expired",
+  "approvals.notify.report": "{name} · {total} requests, {pending} pending, {overdue} overdue",
+  "approvals.notify.assigned": "Approval needed: {title} ({step})",
+  "approvals.notify.summary": "{summary}",
+  "approvals.notify.copied": "Copied on approval: {title}",
+  "approvals.notify.completed": "Approval {outcome}: {title}",
+  "approvals.notify.returned": "Changes requested on approval: {title}",
+  "approvals.notify.reminder": "Reminder: approval waiting on {title} ({step})",
 };

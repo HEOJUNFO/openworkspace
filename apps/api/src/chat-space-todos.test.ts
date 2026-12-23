@@ -368,6 +368,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
           offset = nextUtcWeekdayAt(Date.now() + DAY, 0, 10) - real();
           const sunday = Date.now();
           const monday = isoDate(sunday + DAY);
+          const date = Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
           const mondayNine = Date.parse(`${monday}T09:00:05.000Z`);
           const nextMonday = isoDate(sunday + 8 * DAY);
           const nextMondayNine = Date.parse(`${nextMonday}T09:00:05.000Z`);
@@ -412,10 +413,10 @@ for (const engine of ["sqlite", "postgres"] as const) {
           offset += mondayNine - Date.now();
           const weeklyMsg = await until(async () => {
             const msgs = (await ok<{ messages: Message[] }>("chat.message.list", { conversation }, bob)).messages;
-            return msgs.find((msg) => msg.sender.kind === "app" && msg.text.startsWith(`Open tasks · ${monday}`));
+            return msgs.find((msg) => msg.sender.kind === "app" && msg.text.startsWith(`Open tasks · ${date.format(Date.parse(monday))}`));
           }, "Monday weekly list of open items");
           assert.ok(weeklyMsg.text.includes("Sign the contract"), weeklyMsg.text);
-          assert.ok(weeklyMsg.text.includes("overdue"), weeklyMsg.text);
+          assert.ok(weeklyMsg.text.includes(`Overdue since ${date.format(Date.parse(yesterday))}`), weeklyMsg.text);
           assert.ok(weeklyMsg.text.includes("Draft launch notes"), weeklyMsg.text);
 
           // Complete all open tasks -> next Monday 09:00 posts nothing (AGH-233, HAT-87).

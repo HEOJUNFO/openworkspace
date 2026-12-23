@@ -41,7 +41,7 @@ function languageOf(locale: string): { tag?: LocaleTag; problem?: PackFinding } 
   return { tag };
 }
 
-/** A release that translates a language completely is overridden; any other needs packs the deployment manages. */
+/** Only reviewed catalogs support overrides in bundled mode. */
 export const packKind = (locale: LocaleTag): PackKind => interfaceLanguages.find(({ tag }) => tag === locale)?.state === "complete" ? "override" : "managed";
 
 export function manageCatalogs({ repository, events, glossaries, mode, now = () => new Date(), changed }: Dependencies): Capability[] {
@@ -51,7 +51,7 @@ export function manageCatalogs({ repository, events, glossaries, mode, now = () 
     if (problem) problems.push(problem);
     const kind = tag ? packKind(tag) : "override";
     if (kind === "managed" && mode !== "managed") {
-      problems.push({ code: "mode", message: `The release has no texts of its own for ${tag} yet. Its packs can be published only where the deployment manages language packs (WORKSPACE_I18N_CATALOG_MODE=managed).` });
+      problems.push({ code: "mode", detail: "WORKSPACE_I18N_CATALOG_MODE=managed", message: `The ${tag} catalog is awaiting review. Publishing its packs requires WORKSPACE_I18N_CATALOG_MODE=managed.` });
     }
     let terms: { source: string; target: string }[] = [];
     if (draft.glossary) {

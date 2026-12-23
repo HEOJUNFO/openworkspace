@@ -12,7 +12,8 @@ const FormsMark = artworkIcon(sprite, "app-forms");
 registerMessages("forms", {
   "en-US": () => import("./messages"),
   "zh-CN": () => import("./messages.zh-CN"),
-});
+},
+  locale => import(`./locales/${locale}.ts`));
 
 const TemplatePreview = lazy(() => import("./TemplatePreview"));
 

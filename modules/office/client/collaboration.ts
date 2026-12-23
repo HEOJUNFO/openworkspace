@@ -90,6 +90,15 @@ const historyTexts: Record<string, Record<PackLanguage, Pack>> = {
     "de-DE": () => import("@univerjs-pro/sheets-history-ui/locale/de-DE"),
     "pt-BR": () => import("@univerjs-pro/sheets-history-ui/locale/pt-BR"),
     "ar-SA": () => import("@univerjs-pro/sheets-history-ui/locale/ar-SA"),
+    "zh-HK": () => import("@univerjs-pro/sheets-history-ui/locale/zh-HK"),
+    "ca-ES": () => import("@univerjs-pro/sheets-history-ui/locale/ca-ES"),
+    "it-IT": () => import("@univerjs-pro/sheets-history-ui/locale/it-IT"),
+    "ru-RU": () => import("@univerjs-pro/sheets-history-ui/locale/ru-RU"),
+    "pl-PL": () => import("@univerjs-pro/sheets-history-ui/locale/pl-PL"),
+    "sk-SK": () => import("@univerjs-pro/sheets-history-ui/locale/sk-SK"),
+    "id-ID": () => import("@univerjs-pro/sheets-history-ui/locale/id-ID"),
+    "vi-VN": () => import("@univerjs-pro/sheets-history-ui/locale/vi-VN"),
+    "fa-IR": () => import("@univerjs-pro/sheets-history-ui/locale/fa-IR"),
   },
   doc: {
     "en-US": () => import("@univerjs-pro/docs-history-ui/locale/en-US"),
@@ -102,6 +111,15 @@ const historyTexts: Record<string, Record<PackLanguage, Pack>> = {
     "de-DE": () => import("@univerjs-pro/docs-history-ui/locale/de-DE"),
     "pt-BR": () => import("@univerjs-pro/docs-history-ui/locale/pt-BR"),
     "ar-SA": () => import("@univerjs-pro/docs-history-ui/locale/ar-SA"),
+    "zh-HK": () => import("@univerjs-pro/docs-history-ui/locale/zh-HK"),
+    "ca-ES": () => import("@univerjs-pro/docs-history-ui/locale/ca-ES"),
+    "it-IT": () => import("@univerjs-pro/docs-history-ui/locale/it-IT"),
+    "ru-RU": () => import("@univerjs-pro/docs-history-ui/locale/ru-RU"),
+    "pl-PL": () => import("@univerjs-pro/docs-history-ui/locale/pl-PL"),
+    "sk-SK": () => import("@univerjs-pro/docs-history-ui/locale/sk-SK"),
+    "id-ID": () => import("@univerjs-pro/docs-history-ui/locale/id-ID"),
+    "vi-VN": () => import("@univerjs-pro/docs-history-ui/locale/vi-VN"),
+    "fa-IR": () => import("@univerjs-pro/docs-history-ui/locale/fa-IR"),
   },
   slide: {
     "en-US": () => import("@univerjs-pro/slides-history-ui/locale/en-US"),
@@ -114,6 +132,15 @@ const historyTexts: Record<string, Record<PackLanguage, Pack>> = {
     "de-DE": () => import("@univerjs-pro/slides-history-ui/locale/de-DE"),
     "pt-BR": () => import("@univerjs-pro/slides-history-ui/locale/pt-BR"),
     "ar-SA": () => import("@univerjs-pro/slides-history-ui/locale/ar-SA"),
+    "zh-HK": () => import("@univerjs-pro/slides-history-ui/locale/zh-HK"),
+    "ca-ES": () => import("@univerjs-pro/slides-history-ui/locale/ca-ES"),
+    "it-IT": () => import("@univerjs-pro/slides-history-ui/locale/it-IT"),
+    "ru-RU": () => import("@univerjs-pro/slides-history-ui/locale/ru-RU"),
+    "pl-PL": () => import("@univerjs-pro/slides-history-ui/locale/pl-PL"),
+    "sk-SK": () => import("@univerjs-pro/slides-history-ui/locale/sk-SK"),
+    "id-ID": () => import("@univerjs-pro/slides-history-ui/locale/id-ID"),
+    "vi-VN": () => import("@univerjs-pro/slides-history-ui/locale/vi-VN"),
+    "fa-IR": () => import("@univerjs-pro/slides-history-ui/locale/fa-IR"),
   },
   base: {
     "en-US": () => import("@univerjs-pro/bases-history-ui/locale/en-US"),
@@ -126,6 +153,15 @@ const historyTexts: Record<string, Record<PackLanguage, Pack>> = {
     "de-DE": () => import("@univerjs-pro/bases-history-ui/locale/de-DE"),
     "pt-BR": () => import("@univerjs-pro/bases-history-ui/locale/pt-BR"),
     "ar-SA": () => import("@univerjs-pro/bases-history-ui/locale/ar-SA"),
+    "zh-HK": () => import("@univerjs-pro/bases-history-ui/locale/zh-HK"),
+    "ca-ES": () => import("@univerjs-pro/bases-history-ui/locale/ca-ES"),
+    "it-IT": () => import("@univerjs-pro/bases-history-ui/locale/it-IT"),
+    "ru-RU": () => import("@univerjs-pro/bases-history-ui/locale/ru-RU"),
+    "pl-PL": () => import("@univerjs-pro/bases-history-ui/locale/pl-PL"),
+    "sk-SK": () => import("@univerjs-pro/bases-history-ui/locale/sk-SK"),
+    "id-ID": () => import("@univerjs-pro/bases-history-ui/locale/id-ID"),
+    "vi-VN": () => import("@univerjs-pro/bases-history-ui/locale/vi-VN"),
+    "fa-IR": () => import("@univerjs-pro/bases-history-ui/locale/fa-IR"),
   },
   board: {
     "en-US": () => import("@univerjs-pro/boards-history-ui/locale/en-US"),
@@ -138,6 +174,15 @@ const historyTexts: Record<string, Record<PackLanguage, Pack>> = {
     "de-DE": () => import("@univerjs-pro/boards-history-ui/locale/de-DE"),
     "pt-BR": () => import("@univerjs-pro/boards-history-ui/locale/pt-BR"),
     "ar-SA": () => import("@univerjs-pro/boards-history-ui/locale/ar-SA"),
+    "zh-HK": () => import("@univerjs-pro/boards-history-ui/locale/zh-HK"),
+    "ca-ES": () => import("@univerjs-pro/boards-history-ui/locale/ca-ES"),
+    "it-IT": () => import("@univerjs-pro/boards-history-ui/locale/it-IT"),
+    "ru-RU": () => import("@univerjs-pro/boards-history-ui/locale/ru-RU"),
+    "pl-PL": () => import("@univerjs-pro/boards-history-ui/locale/pl-PL"),
+    "sk-SK": () => import("@univerjs-pro/boards-history-ui/locale/sk-SK"),
+    "id-ID": () => import("@univerjs-pro/boards-history-ui/locale/id-ID"),
+    "vi-VN": () => import("@univerjs-pro/boards-history-ui/locale/vi-VN"),
+    "fa-IR": () => import("@univerjs-pro/boards-history-ui/locale/fa-IR"),
   },
 };
 // The history panel itself is one package that every product but Sheets draws its history with. The products' packs
@@ -153,6 +198,15 @@ const historyPanelTexts: Record<PackLanguage, Pack> = {
   "de-DE": () => import("@univerjs-pro/edit-history-ui/locale/de-DE"),
   "pt-BR": () => import("@univerjs-pro/edit-history-ui/locale/pt-BR"),
   "ar-SA": () => import("@univerjs-pro/edit-history-ui/locale/ar-SA"),
+  "zh-HK": () => import("@univerjs-pro/edit-history-ui/locale/zh-HK"),
+  "ca-ES": () => import("@univerjs-pro/edit-history-ui/locale/ca-ES"),
+  "it-IT": () => import("@univerjs-pro/edit-history-ui/locale/it-IT"),
+  "ru-RU": () => import("@univerjs-pro/edit-history-ui/locale/ru-RU"),
+  "pl-PL": () => import("@univerjs-pro/edit-history-ui/locale/pl-PL"),
+  "sk-SK": () => import("@univerjs-pro/edit-history-ui/locale/sk-SK"),
+  "id-ID": () => import("@univerjs-pro/edit-history-ui/locale/id-ID"),
+  "vi-VN": () => import("@univerjs-pro/edit-history-ui/locale/vi-VN"),
+  "fa-IR": () => import("@univerjs-pro/edit-history-ui/locale/fa-IR"),
 };
 const clientTexts: Record<PackLanguage, Pack> = {
   "en-US": () => import("@univerjs-pro/collaboration-client-ui/locale/en-US"),
@@ -165,10 +219,19 @@ const clientTexts: Record<PackLanguage, Pack> = {
   "de-DE": () => import("@univerjs-pro/collaboration-client-ui/locale/de-DE"),
   "pt-BR": () => import("@univerjs-pro/collaboration-client-ui/locale/pt-BR"),
   "ar-SA": () => import("@univerjs-pro/collaboration-client-ui/locale/ar-SA"),
+  "zh-HK": () => import("@univerjs-pro/collaboration-client-ui/locale/zh-HK"),
+  "ca-ES": () => import("@univerjs-pro/collaboration-client-ui/locale/ca-ES"),
+  "it-IT": () => import("@univerjs-pro/collaboration-client-ui/locale/it-IT"),
+  "ru-RU": () => import("@univerjs-pro/collaboration-client-ui/locale/ru-RU"),
+  "pl-PL": () => import("@univerjs-pro/collaboration-client-ui/locale/pl-PL"),
+  "sk-SK": () => import("@univerjs-pro/collaboration-client-ui/locale/sk-SK"),
+  "id-ID": () => import("@univerjs-pro/collaboration-client-ui/locale/id-ID"),
+  "vi-VN": () => import("@univerjs-pro/collaboration-client-ui/locale/vi-VN"),
+  "fa-IR": () => import("@univerjs-pro/collaboration-client-ui/locale/fa-IR"),
 };
 
 /** The texts of the collaboration client and of the product's history, in the editor's language. */
-async function texts(kind: OfficeKind, locale: Locale) {
+export async function collaborationTexts(kind: OfficeKind, locale: Locale) {
   const language = packLanguage(locale);
   const history = historyTexts[kind === "smartdoc" ? "doc" : kind]?.[language];
   const panel = kind === "sheet" || kind === "pdf" ? undefined : historyPanelTexts[language];
@@ -348,7 +411,7 @@ export async function prepare(univer: Univer, api: FUniver, kind: OfficeKind, op
     const { registerCommentMedia } = await import("./comment-media");
     registerCommentMedia(api, file.id);
   }
-  for (const pack of await texts(kind, options.locale)) injector.get(LocaleService).load({ [univerLocale(options.locale)]: pack as never });
+  for (const pack of await collaborationTexts(kind, options.locale)) injector.get(LocaleService).load({ [univerLocale(options.locale)]: pack as never });
   if (file) {
     // Only the document that is open has protected parts. The small documents an editor types in, a cell's, the formula
     // bar's, a comment's, are units of the same kinds, and the server, which knows none of them, would refuse each.

@@ -91,7 +91,9 @@ test("DAT-05, DAT-06, DAT-07: department policy inheritance/lock, IT group excep
     const visRow = policies.getByRole("region", { name: "Department directory visibility", exact: true });
     await expect(visRow).toBeVisible();
     await visRow.getByRole("button", { name: "Change" }).click();
-    await visRow.getByRole("combobox", { name: "Department directory visibility" }).selectOption("own_and_descendants");
+    const visibility = visRow.getByRole("combobox", { name: "Department directory visibility" });
+    await expect(visibility.getByRole("option", { name: "All departments in the organization", exact: true })).toHaveAttribute("value", "everyone");
+    await visibility.selectOption("own_and_descendants");
     await visRow.getByRole("checkbox", { name: "Lock this setting" }).check();
     await expect(visRow.getByRole("button", { name: "Save" })).toBeDisabled();
     await visRow.getByLabel("Lock reason").fill("Sales confidentiality");

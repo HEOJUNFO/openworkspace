@@ -1144,8 +1144,7 @@ img.file-cover.whole { height: 100%; object-fit: contain; }
 .sign-in-chip { padding-inline: 10px; }
 .sign-in-card.own .sign-in-ways a:first-of-type { border-color: var(--ow-color-outline); background: transparent; color: var(--ow-color-primary); }
 .sign-in-foot { position: relative; z-index: 1; display: flex; width: min(1040px, 100%); padding: 14px 16px 0; }
-.sign-in-foot button { padding: 6px 12px; border: 0; border-radius: var(--ow-radius-sm); background: transparent; font: inherit; font-size: var(--ow-font-size-12); color: var(--ow-color-on-surface-variant); cursor: pointer; }
-.sign-in-foot button:hover { background: var(--ow-color-state-hover); }
+.sign-in-foot .ow-ui-select { width: auto; max-width: 100%; }
 @media (max-width: 840px) {
   .sign-in-shell { grid-template-columns: minmax(0, 1fr); gap: 20px; width: min(480px, 100%); }
   .sign-in-stage, .sign-in-pillars { display: none; }

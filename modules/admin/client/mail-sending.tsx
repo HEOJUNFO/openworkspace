@@ -1,3 +1,4 @@
+import { displayFormats } from "@open-workspace/client-core/localization";
 import { displayDate } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSession } from "@open-workspace/client-core/account";
@@ -24,10 +25,16 @@ function Record({ record }: { record: SenderRecord }) {
   const t = useT();
   return <tr>
     <th scope="row">{t(`admin.mail.record.${record.purpose}`)}</th>
-    <td><code className="ad-code">{record.type}</code></td>
-    <td><code className="ad-code">{record.name}</code></td>
-    <td>{record.value ? <code className="ad-code">{record.value}</code> : <span className="ad-hint">{t(`admin.mail.record.unknown.${record.purpose}`)}</span>}</td>
+    <td><code className="ad-code" dir="ltr">{record.type}</code></td>
+    <td><code className="ad-code" dir="ltr">{record.name}</code></td>
+    <td>{record.value ? <code className="ad-code" dir="ltr">{record.value}</code> : <span className="ad-hint">{t(`admin.mail.record.unknown.${record.purpose}`)}</span>}</td>
   </tr>;
+}
+
+function serverStatus(server: MailSenderView["server"], t: ReturnType<typeof useT>) {
+  if (!server.offered) return t("admin.mail.server.none");
+  if (!server.ready) return server.reason ? t("admin.mail.server.notReady", { reason: server.reason }) : t("admin.mail.state.not_configured");
+  return server.host ? t("admin.mail.server.ready", { host: server.host }) : t("admin.mail.state.ready");
 }
 
 /** Apps › Workspace mail. */
@@ -81,14 +88,17 @@ export default function WorkspaceMail() {
             </td></tr>
             <tr><th scope="row">{t("admin.mail.route")}</th><td>{t(`admin.mail.route.${view.route}`, { host: view.smtp.host ?? "", port: view.smtp.port })}</td></tr>
             <tr><th scope="row">{t("admin.mail.from")}</th><td>
-              {view.from ? <>{view.from.name} <code className="ad-code">&lt;{view.from.address}&gt;</code>
+              {view.from ? <>{view.from.name} <code className="ad-code" dir="ltr">&lt;{view.from.address}&gt;</code>
                 <p className="ad-hint">{t(view.from.addressFrom === "domain" ? "admin.mail.from.domain" : "admin.mail.from.setting")}</p>
                 {!view.verified && <p className="ad-hint">{t("admin.mail.from.unverified")}</p>}</>
                 : t("admin.mail.from.none")}
             </td></tr>
             <tr><th scope="row">{t("admin.mail.lastSent")}</th><td>{view.lastSent ? when(view.lastSent) : t("admin.mail.never")}</td></tr>
             <tr><th scope="row">{t("admin.mail.lastFailure")}</th><td>{view.lastFailure
-              ? <>{when(view.lastFailure.at)}<p className="ad-hint">{view.lastFailure.reason}</p></> : t("admin.mail.none")}</td></tr>
+              ? <>{when(view.lastFailure.at)}<details className="ad-hint">
+                <summary>{t("admin.diagnostics.details")}</summary>
+                <code dir="auto">{view.lastFailure.reason}</code>
+              </details></> : t("admin.mail.none")}</td></tr>
           </tbody>
         </table>
         <form className="ad-filters" aria-label={t("admin.mail.test")} onSubmit={(event) => void test(event)}>
@@ -110,16 +120,14 @@ export default function WorkspaceMail() {
             <h3>{t("admin.mail.step.verify")}</h3>
             <p className="ad-message">{t("admin.mail.step.verify.text")}</p>
             <p className="ad-message">{view.domains.length
-              ? t("admin.mail.step.verify.done", { domains: view.domains.join(", "), primary: view.domains[0] })
+              ? t("admin.mail.step.verify.done", { domains: displayFormats()?.list(view.domains) ?? view.domains.join(", "), primary: view.domains[0] })
               : t("admin.mail.step.verify.none")}</p>
             <p><a className="ad-button" href={DOMAINS_PAGE}>{t("admin.mail.step.verify.open")}</a></p>
           </li>
           <li>
             <h3>{t("admin.mail.step.route")}</h3>
             <p className="ad-message">{t("admin.mail.step.route.text")}</p>
-            <p className="ad-message">{view.server.offered
-              ? (view.server.ready ? t("admin.mail.server.ready", { host: view.server.host ?? "" }) : t("admin.mail.server.notReady", { reason: view.server.reason ?? "" }))
-              : t("admin.mail.server.none")}</p>
+            <p className="ad-message">{serverStatus(view.server, t)}</p>
             <p className="ad-hint">{t("admin.mail.step.route.relay")}</p>
           </li>
           <li>

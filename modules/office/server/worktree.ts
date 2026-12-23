@@ -8,7 +8,7 @@ import type { ServerModule } from "@open-workspace/server-core/module";
 import { TASKS } from "@open-workspace/server-core/tasks";
 import { OFFICE_REPOSITORY } from "./locale/repository.ts";
 import { reviewHolds, worktreesOffered } from "./review/holds.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 
 /*
  * Whether the organization offers worktrees (AGP-050, control 1; WT-01, WT-02): off by default, turned on by an
@@ -25,7 +25,7 @@ const setting: ServerConfigDefinition = {
 
 /** The organization's switch, and the answer other modules ask before they keep an agent's content (AGP-053). */
 export const documentFeatures: ServerModule = {
-  manifest: { id: "features", version: "0.2.0", platform: 1, essential: true, configuration: translateSettings([setting], { "zh-CN": settingsZhCN }), optional: [OFFICE_REPOSITORY, TASKS, CONFIGURATION, { ...DOCUMENTS, lookup: "on-use" }], provides: [DOCUMENT_REVIEW] },
+  manifest: { id: "features", version: "0.2.0", platform: 1, essential: true, configuration: translateSettings([setting], settingsTranslations), optional: [OFFICE_REPOSITORY, TASKS, CONFIGURATION, { ...DOCUMENTS, lookup: "on-use" }], provides: [DOCUMENT_REVIEW] },
   start(_context, services) {
     const repository = services.find(OFFICE_REPOSITORY);
     const configuration = services.find(CONFIGURATION);

@@ -76,7 +76,8 @@ export interface GoalReportServiceOptions {
   now?: () => number;
 }
 
-const reviewMessages = moduleMessages(english, { "zh-CN": chinese });
+const reviewMessages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 
 interface SynthesizedNarrative {
   executiveSummary: string;

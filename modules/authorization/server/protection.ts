@@ -269,6 +269,13 @@ export function protectionOf(options: ProtectionOptions) {
     const date = (value: number) => new Date(value).toISOString().slice(0, 16).replace("T", " ") + " UTC";
     const told: AccessReason[] = places.map((place) => ({
       kind: "protection", where: placeKey(place), at: place.at, by: place.by,
+      detail: {
+        type: "protection", onFile: place.id === resource.id,
+        setting: {
+          approvers: place.approvers, approvalDays: place.approvalDays,
+          reverifyHours: place.reverifyHours, exportVerify: place.exportVerify,
+        },
+      },
       message: `Protected on ${place.id === resource.id ? "the file itself" : `${place.type} ${place.id}`}: its content opens only in a browser approved for it by ${place.approvers === "managers" ? "the organization's administrators or the shared drive's managers" : "the organization's administrators"}, for ${place.approvalDays} days at a time; a key kept in the browser verifies again every ${place.reverifyHours} hours${place.exportVerify ? ", and exporting asks to verify again each time" : ""}. Programs, agents, Copilot, the index and covers are refused it.`,
     }));
     const views = (await options.browsers?.list(workspace, new Set(places.map(placeKey))).catch(() => [] as BrowserView[]) ?? []).filter((view) => view.user === user);
@@ -276,9 +283,10 @@ export function protectionOf(options: ProtectionOptions) {
       && entry.state === "approved" && (entry.expiresAt ?? 0) > at));
     let approved = 0;
     for (const view of views) {
+      const browser = { type: "browser" as const, name: view.name, system: view.system };
       const which = `${view.name} on ${view.system}`;
       if (view.revokedAt !== undefined) {
-        told.push({ kind: "browser", at: view.revokedAt, message: `${which} was revoked: it opens nothing protected.` });
+        told.push({ kind: "browser", at: view.revokedAt, detail: { ...browser, state: "revoked" }, message: `${which} was revoked: it opens nothing protected.` });
         continue;
       }
       const approvals = standing(view);
@@ -288,12 +296,13 @@ export function protectionOf(options: ProtectionOptions) {
         const stale = !view.hardware && at - view.verifiedAt > Math.min(...places.map((place) => place.reverifyHours)) * HOUR;
         told.push({
           kind: "browser", allows: true, at: view.verifiedAt,
+          detail: { ...browser, state: "approved", until, hardware: view.hardware, stale },
           message: `${which}, approved until ${date(until)}, its key ${view.hardware ? "bound to the device's hardware" : "kept in the browser"}${stale ? "; it must verify again with a security key or the device's lock before it opens anything" : ""}.`,
         });
       } else if (view.approvals.some((entry) => entry.state === "pending")) {
-        told.push({ kind: "browser", at: view.createdAt, message: `${which} waits for an approver to approve it.` });
+        told.push({ kind: "browser", at: view.createdAt, detail: { ...browser, state: "pending" }, message: `${which} waits for an approver to approve it.` });
       } else {
-        told.push({ kind: "browser", message: `${which} is not approved for every protected place above the file: its approval was declined, revoked or ran out.` });
+        told.push({ kind: "browser", detail: { ...browser, state: "unapproved" }, message: `${which} is not approved for every protected place above the file: its approval was declined, revoked or ran out.` });
       }
     }
     if (!approved) {

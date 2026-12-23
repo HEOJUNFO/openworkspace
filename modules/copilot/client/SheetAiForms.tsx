@@ -405,7 +405,9 @@ export function SheetCanvas({ sheet, onClose }: { sheet: OpenSheet; onClose(): v
         <table className="cp-table-preview">
           <thead><tr>{table.headers.map((header, hi) => <th key={hi}>{header}</th>)}</tr></thead>
           <tbody>{table.rows.map((row, ri) => <tr key={ri}>{row.map((val, ci) => <td key={ci}>
-            <input type="text" aria-label={`${table.title} ${table.headers[ci] ?? ci + 1} ${ri + 1}`} value={displayCell(val)} disabled={Boolean(busy)}
+            <input type="text" aria-label={t("copilot.sheetAi.canvas.cell", {
+              table: table.title, column: table.headers[ci] ?? t("copilot.sheetAi.canvas.column", { number: ci + 1 }), row: ri + 1,
+            })} value={displayCell(val)} disabled={Boolean(busy)}
               onChange={(event) => updateCell(ti, ri, ci, event.target.value)}/>
           </td>)}</tr>)}</tbody>
         </table>

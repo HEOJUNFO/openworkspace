@@ -21,6 +21,8 @@ import { lectureFileTitle } from "@open-workspace/core/call-presentation";
 import { addressedTask } from "@open-workspace/core/wake-name";
 import type { CallPresentations } from "@open-workspace/server-core/call-presentations";
 import { decideTurn, lectureQuestion, parseSpokenHostCommand, SpeakingTracker } from "./call-turn.ts";
+import { messageLocalization } from "@open-workspace/server-core/localization";
+import { copilotMessages } from "./run-messages.ts";
 import { roleSkillBlock } from "./prompt.ts";
 import type { createRuns } from "./runs.ts";
 import type { Heard } from "./shared-place.ts";
@@ -77,8 +79,6 @@ export const callHostingSettings: ServerConfigDefinition[] = [
 ];
 
 const HISTORY_LIMIT = 20;
-const WITHHELD_EN = "I cannot answer that here.";
-const WITHHELD_ZH = "\u6211\u65e0\u6cd5\u5728\u8fd9\u91cc\u56de\u7b54\u8fd9\u4e2a\u95ee\u9898\u3002";
 const WITHHELD_RE = /\bcannot answer that here\b|\bcan't answer that here\b|\u65e0\u6cd5\u5728\u8fd9\u91cc\u56de\u7b54/iu;
 const UNKNOWN_RE = /\b(?:don't know|do not know|no source|don't have a source|do not have a source|none of the .* sources)\b|\u4e0d\u77e5\u9053|\u6ca1\u6709.*?\u6765\u6e90/iu;
 
@@ -150,7 +150,7 @@ export function callAgentLoop(options: CallLoopOptions): CallAgentLoop {
       const meta = await options.attendeeNotes?.()?.preparedUpdate(session.workspace, session.call.id, session.delegation.appointedBy).catch(() => undefined);
       const ownerName = meta?.personName ?? personName;
       if (pendingPassOn) {
-        const { language } = pendingPassOn;
+        const language = pendingPassOn.language ?? acting.localization?.uiLocale;
         pendingPassOn = undefined;
         speaking = true;
         try {
@@ -289,7 +289,10 @@ export function callAgentLoop(options: CallLoopOptions): CallAgentLoop {
         return typeof detail === "object" && (detail.state === "budget" || detail.state === "agentBudget");
       };
 
-      async function postNotice(acting: ExecutionContext, text: string) {
+      async function postNotice(acting: ExecutionContext, message: "copilot.call.budget" | "copilot.call.limit") {
+        const language = (await appointmentSettings(acting))?.language;
+        const t = await copilotMessages({ localization: messageLocalization(language, acting.localization) });
+        const text = t(message);
         const ctx = carryAppointment(acting, { ...acting, requestId: randomUUID() });
         await registry.execute("meet.message.post", { call: session.call.id, text }, ctx, session.signal).catch((error) => {
           if (!session.signal.aborted) log(error, "Posting call agent limit/budget notice failed");
@@ -301,7 +304,7 @@ export function callAgentLoop(options: CallLoopOptions): CallAgentLoop {
         budgetStopped = true;
         activeTurnStart = undefined;
         session.state("idle");
-        await postNotice(acting, "This meeting's agent budget has been reached. Model replies have stopped for this call; captions and host controls continue.");
+        await postNotice(acting, "copilot.call.budget");
       }
 
       // Seed recent captions if this worker took over an existing call.
@@ -356,7 +359,7 @@ export function callAgentLoop(options: CallLoopOptions): CallAgentLoop {
           const hour = Math.floor(nowMs / 3_600_000);
           if (floodNoticedHour !== hour) {
             floodNoticedHour = hour;
-            await postNotice(acting, "Unprompted remarks paused for this hour after reaching the call limit. Address the agent by name if you need a reply.");
+            await postNotice(acting, "copilot.call.limit");
           }
           return false;
         }
@@ -685,7 +688,10 @@ export function callAgentLoop(options: CallLoopOptions): CallAgentLoop {
           return;
         }
 
-        const isZh = Boolean(chosenLanguage?.toLowerCase().startsWith("zh"));
+        const withheldText = async () => {
+          const t = await copilotMessages({ localization: messageLocalization(chosenLanguage, acting.localization) });
+          return t("copilot.call.withheld");
+        };
         let reply = generated;
         let sources = outcome.shared?.checked ?? [];
         const audience = outcome.shared?.revision;
@@ -693,8 +699,8 @@ export function callAgentLoop(options: CallLoopOptions): CallAgentLoop {
         let citations: CallSourceCitation[] = [];
         let offeredOpenQuestion = false;
 
-        if (outcome.shared?.withheld && (!reply || (!sources.length && WITHHELD_RE.test(reply)))) {
-          reply = isZh ? WITHHELD_ZH : WITHHELD_EN;
+        if (outcome.shared?.withheld && (!reply || (!sources.length && (WITHHELD_RE.test(reply) || reply === await withheldText())))) {
+          reply = await withheldText();
           sources = [];
           status = "withheld";
         } else if (outcome.sharedPassages?.length) {
@@ -752,11 +758,10 @@ export function callAgentLoop(options: CallLoopOptions): CallAgentLoop {
           if (isBudgetExhausted(error)) { await stopForBudget(acting); return; }
           // If an unauthorized participant joined right before speaking, withhold cleanly without leaking sources (AGH-011, HAT-05).
           if (!turnSignal.aborted && sources.length > 0 && isWorkspaceError(error) && error.code === "forbidden") {
-            const withheldReply = isZh ? WITHHELD_ZH : WITHHELD_EN;
             const fallbackContext = carryAppointment(acting, { ...acting, requestId: randomUUID(), correlationId: taskId });
             await registry.execute("meet.agent.say", {
               call: session.call.id,
-              text: withheldReply,
+              text: await withheldText(),
               ...(chosenLanguage ? { language: chosenLanguage } : {}),
               answer: { question: caption.text, askedBy: said.by, status: "withheld", citations: [] },
             }, fallbackContext, turnSignal).catch((fallbackError) => {
@@ -927,7 +932,8 @@ export function callAgentLoop(options: CallLoopOptions): CallAgentLoop {
         let sources = outcome.shared?.checked ?? [];
         const audience = outcome.shared?.revision;
         if (outcome.shared?.withheld && !reply) {
-          reply = chosenLanguage?.toLowerCase().startsWith("zh") ? WITHHELD_ZH : WITHHELD_EN;
+          const t = await copilotMessages({ localization: messageLocalization(chosenLanguage, acting.localization) });
+          reply = t("copilot.call.withheld");
           sources = [];
         }
         if (!reply) {
@@ -1154,7 +1160,7 @@ export function callAgentLoop(options: CallLoopOptions): CallAgentLoop {
           reply = (outcome?.said ?? "").trim();
         }
         if (!reply) {
-          reply = options.placeMemory.openingRecap(recalled, chosenLanguage) ?? "";
+          reply = await options.placeMemory.openingRecap(recalled, chosenLanguage ?? acting.localization?.uiLocale) ?? "";
         }
         if (!reply || turnSignal.aborted || session.held() || activeSpeakers.size > 0 || introduced) return;
         introduced = true;

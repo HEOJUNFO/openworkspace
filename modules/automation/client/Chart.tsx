@@ -59,7 +59,7 @@ export interface ChartProps {
 }
 
 /** A schedule's rule and the zone it is read in: the document's own, or the one it gets when it is turned on. */
-export function scheduleLine(definition: FlowDocument, t: (id: string, params?: Record<string, string>) => string) {
+export function scheduleLine(definition: FlowDocument, t: ReturnType<typeof useT>) {
   const schedule = definition.schedule as { cron?: string; every?: unknown; after?: unknown } | undefined;
   const rule = schedule?.every !== undefined ? t("flows.starter.every", { duration: durationText(schedule.every, t) })
     : schedule?.after !== undefined ? t("flows.starter.after", { duration: durationText(schedule.after, t) }) : schedule?.cron ?? "";
@@ -74,15 +74,15 @@ export const isTimed = (definition: FlowDocument) => {
 };
 
 /** A length of time in words: "1 day 2 h 30 min", from an ISO 8601 duration or the DSL's parts. */
-export function durationText(value: unknown, t: (id: string, params?: Record<string, string>) => string) {
+export function durationText(value: unknown, t: ReturnType<typeof useT>) {
   const parts = durationParts(value);
   if (!parts) return typeof value === "string" ? value : JSON.stringify(value);
   const seconds = Math.round(parts.ms / 1000);
   const shown = [
-    parts.days ? t("flows.duration.days", { count: String(parts.days) }) : "", Math.floor(seconds / 3600) ? t("flows.duration.hours", { count: String(Math.floor(seconds / 3600)) }) : "",
-    Math.floor((seconds % 3600) / 60) ? t("flows.duration.minutes", { count: String(Math.floor((seconds % 3600) / 60)) }) : "", seconds % 60 ? t("flows.duration.seconds", { count: String(seconds % 60) }) : "",
+    parts.days ? t("flows.duration.days", { count: parts.days }) : "", Math.floor(seconds / 3600) ? t("flows.duration.hours", { count: Math.floor(seconds / 3600) }) : "",
+    Math.floor((seconds % 3600) / 60) ? t("flows.duration.minutes", { count: Math.floor((seconds % 3600) / 60) }) : "", seconds % 60 ? t("flows.duration.seconds", { count: seconds % 60 }) : "",
   ].filter(Boolean);
-  return shown.join(" ") || t("flows.duration.seconds", { count: "0" });
+  return shown.join(" ") || t("flows.duration.seconds", { count: 0 });
 }
 
 export const STARTER = "starter";
@@ -417,7 +417,7 @@ export function Chart(props: ChartProps) {
     const details: string[] = [];
     if (Array.isArray(ids) && ids.length) {
       const people = ids.map(id => isExpression(id) ? valueLine(id, t) : members.value?.find(member => member.userId === id)?.name);
-      details.push(people.every(Boolean) && people.length <= 3 ? people.join(", ") : t("flows.step.approvers", { count: String(ids.length) }));
+      details.push(people.every(Boolean) && people.length <= 3 ? people.join(", ") : t("flows.step.approvers", { count: ids.length }));
       if (ids.length > 1) details.push(t("flows.step.firstReply"));
     } else details.push(isExpression(ids) ? valueLine(ids, t) : t("flows.step.runner"));
     if (input.requirePerson === true) details.push(t("flows.step.inPerson"));
@@ -474,7 +474,7 @@ export function Chart(props: ChartProps) {
         const multiple = node.paths.length > 2;
         const nested = node.paths.some(path => path.steps.some(step => step.kind === "branch" || step.kind === "loop" || step.kind === "try" || step.kind === "group"));
         const lines = node.paths.map(path => path.when === undefined ? t("flows.condition.fallback") : conditionLine(path.when));
-        const summary = multiple ? t("flows.condition.first", { count: String(node.paths.length) }) : lines[0];
+        const summary = multiple ? t("flows.condition.first", { count: node.paths.length }) : lines[0];
         return <>
           <div className="fl-branch-head">
             {card(node, <GitBranch size={20}/>, t("flows.step.checkIf"), undefined, summary, separate ? () => navigate(node.pointer) : undefined)}
@@ -485,7 +485,7 @@ export function Chart(props: ChartProps) {
               }}>{open ? <ChevronDown size={18}/> : <ChevronRight size={18}/>}</button>}
           </div>
           {separate ? <button type="button" className="fl-text-button fl-enter" onClick={() => navigate(node.pointer)}>
-            {t("flows.condition.enter", { count: String(node.paths.length) })}<ChevronRight size={16}/>
+            {t("flows.condition.enter", { count: node.paths.length })}<ChevronRight size={16}/>
           </button> : open ? <div className={`fl-paths${multiple ? " multiple" : ""}${nested ? " nested" : ""}`} role="group" aria-label={t("flows.chart.paths")}>
             {node.paths.map((path, index) => <section key={path.name} className={`fl-path ${taken.has(path.caseName) ? "taken" : taken.size ? "not-taken" : ""}`} aria-label={path.label}>
               <div className="fl-path-heading">
@@ -496,7 +496,7 @@ export function Chart(props: ChartProps) {
               {!path.steps.length && <span className="fl-path-empty">{t("flows.condition.skip")}</span>}
               <ol className="fl-seq">{sequence(path.steps, path.sequence)}</ol>
             </section>)}
-          </div> : <p className="fl-folded">{t("flows.chart.folded", { count: String(node.paths.reduce((sum, path) => sum + path.steps.length, 0)) })}</p>}
+          </div> : <p className="fl-folded">{t("flows.chart.folded", { count: node.paths.reduce((sum, path) => sum + path.steps.length, 0) })}</p>}
           {open && <span className="fl-join">{t("flows.condition.merge")}</span>}
         </>;
       }
@@ -580,7 +580,7 @@ export function Chart(props: ChartProps) {
             <span className="fl-card-heading">
               <span className="fl-card-title">{judged ? t("flows.starter.agent") : webhook ? t("flows.starter.incomingWebhook") : timed ? t("flows.starter.schedule") : type ? eventName(type, t, starter?.description) : t("flows.starter.manual")}</span>
             </span>
-            <span className="fl-card-line">{judged ? t("flows.starter.agentLine", { condition: judged.condition, count: String(watched) }) : webhook ? t("flows.starter.incomingWebhookLine") : timed ? scheduleLine(props.definition, t) : type ? ["app" in mark ? appName(mark.app) : "", filter].filter(Boolean).join(" · ") : t("flows.starter.manualLine")}</span>
+            <span className="fl-card-line">{judged ? t("flows.starter.agentLine", { condition: judged.condition, count: watched }) : webhook ? t("flows.starter.incomingWebhookLine") : timed ? scheduleLine(props.definition, t) : type ? ["app" in mark ? appName(mark.app) : "", filter].filter(Boolean).join(" · ") : t("flows.starter.manualLine")}</span>
           </span>
         </button>
         {starterProblems.filter((finding) => finding.severity === "error").slice(0, 1).map((finding) => <p key={finding.code} className="fl-card-finding" role="note">{finding.message} {finding.fix}</p>)}

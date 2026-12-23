@@ -64,6 +64,42 @@
         "ar-SA": {
           "name": "Google Workspace",
           "description": "افتح التطبيقات من شبكة التطبيقات في الشريط العلوي."
+        },
+        "zh-HK": {
+          "name": "Google Workspace",
+          "description": "從頂部列的應用程式方格開啟應用程式。"
+        },
+        "ca-ES": {
+          "name": "Google Workspace",
+          "description": "Obre les aplicacions des de la quadrícula de la barra superior."
+        },
+        "it-IT": {
+          "name": "Google Workspace",
+          "description": "Apri le app dalla griglia nella barra superiore."
+        },
+        "ru-RU": {
+          "name": "Google Workspace",
+          "description": "Открывайте приложения из сетки на верхней панели."
+        },
+        "pl-PL": {
+          "name": "Google Workspace",
+          "description": "Otwieraj aplikacje z siatki na górnym pasku."
+        },
+        "sk-SK": {
+          "name": "Google Workspace",
+          "description": "Otvárajte aplikácie z mriežky na hornej lište."
+        },
+        "id-ID": {
+          "name": "Google Workspace",
+          "description": "Buka aplikasi dari petak di bilah atas."
+        },
+        "vi-VN": {
+          "name": "Google Workspace",
+          "description": "Mở ứng dụng từ lưới trên thanh trên cùng."
+        },
+        "fa-IR": {
+          "name": "Google Workspace",
+          "description": "برنامه‌ها را از شبکهٔ روی نوار بالا باز کنید."
         }
       },
       "order": 10,

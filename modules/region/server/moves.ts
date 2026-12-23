@@ -7,6 +7,7 @@ import type { AuditRepository } from "@open-workspace/server-core/audit";
 import type { ConfigurationService } from "@open-workspace/server-core/config/service";
 import type { Events } from "@open-workspace/server-core/events";
 import type { TaskRun, Tasks } from "@open-workspace/server-core/tasks";
+import { findingMessage, regionMessages } from "./localization.ts";
 import type { Residency } from "./policy.ts";
 import {
   migrationEnded, migrationFreezes, type MigrationFinding, type MigrationRecord, type MigrationState, type Person, type RegionRecord, type RegionRepository,
@@ -129,26 +130,29 @@ export function createMoves(options: {
   async function inspect(context: ExecutionContext, target: string, ownTask?: string) {
     const workspace = context.workspace;
     const findings: MigrationFinding[] = [];
-    const add = (check: string, state: MigrationFinding["state"], message: string) => { findings.push({ check, state, message }); };
+    const diagnostic = await regionMessages({});
+    function add(check: string, state: MigrationFinding["state"], key: NonNullable<MigrationFinding["display"]>["key"], params: Record<string, string | number> = {}) {
+      findings.push({ check, state, message: diagnostic(key, params), display: { key, params } });
+    }
     const assignment = await repository.assignment(workspace);
     const source = assignment?.region ?? home;
-    if (source !== home) add("source", "blocked", `This organization's data lives in region ${source}, and this deployment is region ${home}. A move is asked of the deployment that holds the data.`);
-    else add("source", "passed", `The organization's data lives here, in region ${source}.`);
+    if (source !== home) add("source", "blocked", "region.finding.elsewhere", { source, home });
+    else add("source", "passed", "region.finding.source", { source });
 
     const region = await options.describe(target);
-    if (!region) add("target", "blocked", `No region ${target} is registered. A deployment administrator registers it first.`);
-    else if (target === source) add("target", "blocked", `The organization already belongs to region ${target}.`);
+    if (!region) add("target", "blocked", "region.finding.unregistered", { target });
+    else if (target === source) add("target", "blocked", "region.finding.same", { target });
     else {
       const lacking = NEEDED.filter((ability) => !region.storage.includes(ability));
-      if (lacking.length) add("target", "blocked", `Region ${target} is not registered as keeping ${lacking.join(" and ")}, which an organization needs wherever it lives.`);
-      else add("target", "passed", `Region ${target}${region.place ? ` (${region.place})` : ""} keeps ${region.storage.join(", ")}.`);
+      if (lacking.length) add("target", "blocked", "region.finding.missing", { target, storage: lacking.join(", ") });
+      else add("target", "passed", "region.finding.target", { target: region.place ? `${target} (${region.place})` : target, storage: region.storage.join(", ") });
     }
-    add("policy", "passed", `The organization's residency policy allows its data to be kept in region ${target}.`);
+    add("policy", "passed", "region.finding.policy", { target });
 
     // Work in progress is not lost: at the cut-over it is asked to wait, and goes on once the switch has ended.
     const busy = (await tasks.list({ workspace, states: ["queued", "running", "waiting", "retrying"], limit: 500 })).filter((task) => task.id !== ownTask);
-    if (busy.length) add("tasks", "warning", `${busy.length} ${busy.length === 1 ? "task of the organization is" : "tasks of the organization are"} in progress. At the cut-over they wait, and go on after the switch.`);
-    else add("tasks", "passed", "No task of the organization is in progress.");
+    if (busy.length) add("tasks", "warning", "region.finding.tasks", { count: busy.length });
+    else add("tasks", "passed", "region.finding.idle");
 
     // What reaches outside the workspace stays where it is: each provider's region is checked against the policy as it will apply.
     const policy = await residency.policyOf(workspace);
@@ -157,12 +161,14 @@ export function createMoves(options: {
       const line = provider.stores ? policy.store : policy.process;
       return line.limited && !(provider.region && (provider.region === target || line.permitted.includes(provider.region)));
     });
-    if (outside.length) add("providers", "warning", `After the move the residency policy would not allow ${outside.map((provider) => `${provider.name} (${provider.region ?? "no region declared"})`).join(", ")}.`);
-    else add("providers", "passed", declared.length ? "Every provider the organization uses stays within its residency policy after the move." : "No provider has declared where it stores or processes data.");
+    if (outside.length) add("providers", "warning", "region.finding.outside", {
+      providers: outside.map((provider) => `${provider.name} (${provider.region ?? "—"})`).join(", "),
+    });
+    else add("providers", "passed", declared.length ? "region.finding.providers" : "region.finding.none");
 
     let inventory: { kind: string; items: number }[] = [];
     if (!transport) {
-      add("transport", "blocked", "This deployment has nothing that carries data to another region: it runs one region. Several regions are several cells, each with its own stores.");
+      add("transport", "blocked", "region.finding.transport");
     } else if (region && target !== source) {
       const seen = await transport.inspect({ id: "", workspace, source, target });
       findings.push(...seen.findings);
@@ -373,7 +379,11 @@ export function createMoves(options: {
         if (move.state !== "planned") throw new WorkspaceError("conflict", `This move is ${move.state}; only a planned one is started.`);
         if (move.version !== input.expectedVersion) throw new WorkspaceError("conflict", `The plan changed since it was read (version ${move.version}, read at ${input.expectedVersion}). Read it again before starting it.`);
         const stops = blocking(move.findings);
-        if (stops.length) throw new WorkspaceError("precondition_failed", `The plan cannot be started: ${stops.map((finding) => finding.message).join(" ")}`, { detail: { findings: stops.map((finding) => finding.check) } });
+        if (stops.length) {
+          const t = await regionMessages(context);
+          const findings = stops.map((finding) => findingMessage(finding, t)).join(" ");
+          throw new WorkspaceError("precondition_failed", t("region.finding.blocked", { findings }), { detail: { findings: stops.map((finding) => finding.check) } });
+        }
         const task = await tasks.enqueue(MOVE_TASK, { migration: move.id }, context, { idempotencyKey: `move:${move.id}` });
         const next = stamped(move, { authorizedAt: now(), authorizedBy: by, task: task.id }, { state: "queued", by });
         await store.putMigration(next);

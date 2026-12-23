@@ -6,7 +6,7 @@ import { call, closeAccounts, prepareAccounts, sessionUserId, visit } from "./su
 
 /*
  * BP23 Mail import E2E tests (MIG-001 to MIG-005, MIG-AT-01 to MIG-AT-03):
- * Exercises Admin › Apps › Mail › Bulk mail migration (<100 people) wizard and
+ * Exercises Admin › Apps › Mail › Bulk mail migration (up to 100 mailboxes) wizard and
  * Web Mail › Mail settings › Import old mail (policy-disabled state, IMAP & MBOX/EML personal import)
  * against a deterministic local fake IMAP server and native mail stand-in at 1440×900 and 390×844.
  */
@@ -121,7 +121,7 @@ async function assertNoHorizontalOverflow(page: Page) {
   expect(overflow).toBe(false);
 }
 
-test("BP23: Admin runs bulk <100-person IMAP migration wizard with CSV, folder preservation, partial error recovery, and zero overflow", async ({ browser }) => {
+test("BP23: Admin runs bulk IMAP migration wizard with CSV, folder preservation, partial error recovery, and zero overflow", async ({ browser }) => {
   test.setTimeout(120_000);
   const stamp = Date.now();
   const fakeBoxes: Record<string, FakeMailbox> = {
@@ -164,7 +164,7 @@ test("BP23: Admin runs bulk <100-person IMAP migration wizard with CSV, folder p
 
     await hedy.setViewportSize({ width: 1440, height: 900 });
     await visit(hedy, "#/admin/p/mail.settings/migration");
-    const wizard = hedy.getByRole("region", { name: "Bulk mail migration (<100 people)" });
+    const wizard = hedy.getByRole("region", { name: "Bulk mail migration (up to 100 mailboxes)" });
     await expect(wizard).toBeVisible({ timeout: 20_000 });
     await assertNoHorizontalOverflow(hedy);
 
@@ -178,7 +178,7 @@ test("BP23: Admin runs bulk <100-person IMAP migration wizard with CSV, folder p
     await wizard.getByText("Upload or paste CSV mailbox mapping").click();
     await wizard.getByLabel("Paste CSV rows").fill(`sourceAddress,targetAddress,sourceUser,password\nalice@legacy.test,${ALICE},alice@legacy.test,${ALICE_PASS}`);
     await wizard.getByRole("button", { name: "Load CSV rows" }).click();
-    await expect(wizard.getByRole("status").first()).toContainText("Loaded 1 mailbox mappings from CSV.");
+    await expect(wizard.getByRole("status").first()).toContainText("Loaded 1 mailbox mapping from CSV.");
 
     // Start bulk migration: expect Completed with errors (2 copied, 1 malformed error).
     await wizard.getByRole("button", { name: "Start bulk migration" }).click();

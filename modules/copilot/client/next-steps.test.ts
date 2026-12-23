@@ -3,9 +3,7 @@ import { test } from "node:test";
 import type { AgentNotice } from "@open-workspace/copilot-contracts";
 import type { ProjectRecord } from "@open-workspace/core/projects";
 import { receiptKey, reminderItems } from "./reminder-items.ts";
-import en from "./messages.ts";
-import zh from "./messages.zh-CN.ts";
-import { contactFor, currentSource, dashboard, focusOf, linkedFiles, steps, suggestions, type ProjectReview } from "./next-steps.ts";
+import { contactFor, currentSource, dashboard, focusOf, linkedFiles, suggestions, type ProjectReview } from "./next-steps.ts";
 
 const notice: AgentNotice = { id: "review", title: "Follow-up", at: 1, kind: "work" };
 const project: ProjectReview = {
@@ -94,9 +92,7 @@ test("a suggested recipient must still be the task owner and a project participa
   assert.equal(contactFor(project, { ...record, bindings: [] }, "me"), undefined);
 });
 
-test("all actions include localized consequences and dashboard data stays literal", () => {
-  for (const key of steps) for (const catalog of [en, zh]) for (const group of ["", "confirm.", "hint."])
-    assert.ok(catalog[`copilot.next.${group}${key}` as keyof typeof catalog]);
+test("dashboard data stays literal", () => {
   const content = dashboard("</title><script>", ["<img src=x>", "A & B"]);
   assert.doesNotMatch(content, /<script>|<img/);
   assert.match(content, /A &amp; B/);

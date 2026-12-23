@@ -303,7 +303,7 @@ export function FlowEditor({ id, back, me }: { id: string; back: string; me?: st
     box.scrollTo({ top: 0, left: getComputedStyle(box).direction === "rtl" ? -center : center });
   };
   const statusText = status === "saving" ? t("flows.editor.saving") : status === "checking" ? t("flows.editor.checking") : status === "failed" ? t("flows.editor.notSaved")
-    : errors.length ? t("flows.editor.problems", { count: String(errors.length) }) : t("flows.editor.checksPass");
+    : errors.length ? t("flows.editor.problems", { count: errors.length }) : t("flows.editor.checksPass");
   const invalid = status === "failed" || errors.length > 0;
   const StatusIcon = invalid ? CircleAlert : status === "saved" ? CircleCheck : ProgressActivity;
   const actions: MenuEntry[] = [
@@ -476,7 +476,7 @@ function Judgments({ id, locale }: { id: string; locale: string }) {
         <span className="fl-judgment-head"><strong>{t(`flows.judgments.decision.${entry.decision}`)}</strong> · {formatWhen(entry.at, locale)}</span>
         {entry.reasons && <span className="fl-field-hint">{entry.reasons}</span>}
         {entry.startAt !== undefined && <span className="fl-field-hint">{t("flows.judgments.startAt", { at: formatWhen(entry.startAt, locale) })}</span>}
-        {entry.sources.length > 0 && <span className="fl-field-hint">{t("flows.judgments.sources", { count: String(entry.sources.length) })}</span>}
+        {entry.sources.length > 0 && <span className="fl-field-hint">{t("flows.judgments.sources", { count: entry.sources.length })}</span>}
       </li>)}
     </ol>}
   </section>;

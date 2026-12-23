@@ -9,6 +9,7 @@
 }
 
 .ow-help-topbar {
+  flex-wrap: wrap;
   position: sticky;
   top: 0;
   z-index: 20;
@@ -55,10 +56,13 @@
 }
 
 .ow-help-topbar-actions {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;
 }
+
+.ow-help-topbar-actions .ow-ui-select { width: auto; max-width: 100%; }
 
 .ow-help-action-btn {
   display: inline-flex;

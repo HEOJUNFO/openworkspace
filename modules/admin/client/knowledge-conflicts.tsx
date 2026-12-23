@@ -3,7 +3,8 @@ import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { useCallback, useEffect, useState } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
-import { useT } from "@open-workspace/client-core/i18n";
+import { displayNumber } from "@open-workspace/client-core/localization";
+import { getLocale, useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
 import type {
   BitemporalFact,
@@ -17,7 +18,7 @@ type ConflictFilter = "open" | "resolved" | "all";
 function formatDate(ms: number | null | undefined, openLabel: string): string {
   if (ms === null || ms === undefined) return openLabel;
   try {
-    return displayDate(ms, "en-US", { dateStyle: "medium" });
+    return displayDate(ms, getLocale(), { dateStyle: "medium" });
   } catch {
     return String(ms);
   }
@@ -184,7 +185,7 @@ export default function KnowledgeConflicts({ workspace }: { workspace: string })
                           <span>{t("admin.conflicts.recordedAt", { at: formatDateTime(fact.recordedAt) })}</span>
                           <span>
                             {fact.extracted
-                              ? t("admin.conflicts.extracted", { confidence: fact.confidence !== undefined ? `${Math.round(fact.confidence * 100)}%` : "—" })
+                              ? t("admin.conflicts.extracted", { confidence: fact.confidence !== undefined ? displayNumber(fact.confidence, { style: "percent" }) : "—" })
                               : t("admin.conflicts.declared")}
                           </span>
                           {primarySource && (

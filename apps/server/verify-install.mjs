@@ -6,6 +6,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 const packageName = process.env.WORKSPACE_FIXTURE_SERVER_PACKAGE ?? "openworkspace.io";
@@ -19,6 +20,21 @@ if (executable) {
     assert.ok(guide.includes(command), command);
   }
   assert.deepEqual(Object.keys(manifest.bin), ["ows"]);
+  // Exercise the installed lazy loaders. A source checkout can resolve .ts files missing from an npm package.
+  const runtime = path => import(pathToFileURL(require.resolve("../runtime/" + path + ".js")).href);
+  const { productLocalization } = await runtime("platform/server-core/src/localization");
+  const { copilotMessages } = await runtime("modules/copilot/server/run-messages");
+  const { skillTemplatesFor } = await runtime("modules/copilot/server/skill-templates");
+  const { starterCatalog } = await runtime("modules/forms/contracts/starters");
+  const localization = { ...productLocalization, uiLocale: "ja-JP" };
+  const t = await copilotMessages({ localization });
+  assert.equal(t("copilot.context.unavailable"), "固定したソースは利用できなくなりました。");
+  const { templates } = await skillTemplatesFor(localization.uiLocale);
+  assert.equal(templates.find(skill => skill.id === "project-summary").translations["ja-JP"].name, "プロジェクト概要");
+  assert.equal((await starterCatalog(localization.uiLocale))["event-registration"].name, "イベント参加登録");
+  const { loadStarterPackLanguage, starterPackById } = await runtime("platform/core/src/starter-packs");
+  const language = await loadStarterPackLanguage(localization.uiLocale);
+  assert.equal(language.text(starterPackById("finance").name), "財務、経費、コンプライアンス");
   if (manifest.dependencies["@univerjs/core"]) {
     const insiders = manifest.dependencies["@univerjs/core"].includes("-insiders.");
     const bundled = new Set(manifest.bundleDependencies ?? manifest.bundledDependencies);

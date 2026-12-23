@@ -4,12 +4,14 @@ import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/pro
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
+import { isCallExpression, isTemplateExpression, SyntaxKind } from "tsrs/ast";
 import { ModuleKind, ScriptTarget } from "tsrs/proto";
 import { API } from "tsrs/sync";
 import { copyNpmDocuments, npmAppManifest, readManifest, workspacePackages } from "../../scripts/workspace.mjs";
 import { engines, platforms } from "../../scripts/engines.mjs";
 import { bundleUniver } from "./univer.mjs";
 import { fullPackage } from "./bin/distribution.mjs";
+import { interfaceLanguages } from "../../platform/core/src/localization.ts";
 import { recorderRelease } from "../cli/src/recorder-build.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -40,6 +42,25 @@ for (const dir of workspacePackages(root)) {
   }
 }
 
+// Literal imports are listed on sourceFile.imports. Lazy catalog imports have a single
+// variable filename instead. Follow only registered languages in the module's catalog folders.
+function catalogImports(sourceFile) {
+  const catalogs = [];
+  function visit(node) {
+    if (isCallExpression(node) && node.expression.kind === SyntaxKind.ImportKeyword) {
+      const [specifier] = node.arguments;
+      if (isTemplateExpression(specifier) && specifier.templateSpans.length === 1
+        && specifier.templateSpans[0].literal.text === ".ts"
+        && /^\.\.?\/(?:locales|starter-locales|starter-pack-locales|skill-templates)\/$/u.test(specifier.head.text)) {
+        catalogs.push(specifier);
+      }
+    }
+    node.forEachChild(visit);
+  }
+  visit(sourceFile);
+  return catalogs;
+}
+
 async function compile(path) {
   if (compiled.has(path)) return;
   compiled.add(path);
@@ -53,6 +74,16 @@ async function compile(path) {
   let code = compiler.transpileModuleFromFile(path, { compilerOptions }).outputText;
   using parsed = compiler.createSourceFile(destination, code);
   const sourceFile = parsed.sourceFile;
+  if (code.includes("import(`")) {
+    for (const specifier of catalogImports(sourceFile)) {
+      // Replacing the suffix in place preserves the offsets of the literal imports below.
+      code = code.slice(0, specifier.end - 4) + ".js" + code.slice(specifier.end - 1);
+      for (const { tag } of interfaceLanguages) {
+        if (tag === "en-US" || tag === "zh-CN") continue; // Both are statically imported.
+        await compile(resolve(dirname(path), specifier.head.text, tag + ".ts"));
+      }
+    }
+  }
   // Follow emitted imports so type-only or client-only dependencies stay out of the server package.
   for (const imported of [...sourceFile.imports].reverse()) {
     const spec = imported.text;

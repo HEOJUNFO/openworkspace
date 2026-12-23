@@ -3,6 +3,7 @@ import { callAgentRoles, listeningStateSchema, participantViewSchema, type CallA
 import { callReactionSchema, type CallReaction } from "./call-interaction.ts";
 import type { CapabilityAct, CapabilityDefinition, JsonSchema } from "./capability.ts";
 import type { EventDefinition } from "./event.ts";
+import { interfaceLanguageTag } from "./localization.ts";
 import { resourceRefSchema, type ResourceRef } from "./resource.ts";
 import { activitySkillRefSchema, ROLE_INSTRUCTIONS_LIMIT, roleSkillSummarySchema } from "./skills.ts";
 
@@ -765,13 +766,34 @@ export interface AttendeeNotesView {
   deliveredAt?: number;
 }
 
+// Both the speaker and the authorization check use these exact sentences. Keep the supplied name literal.
+const passOn: Record<string, { named: string; unnamed: string }> = {
+  "en-US": { named: "I will pass that question on to {person}.", unnamed: "I will pass that question on to my person." },
+  "zh-CN": { named: "我会把这个问题转达给{person}。", unnamed: "我会把这个问题转达给委托人。" },
+  "zh-TW": { named: "我會把這個問題轉達給{person}。", unnamed: "我會把這個問題轉達給委託人。" },
+  "zh-HK": { named: "我會將這個問題轉達給{person}。", unnamed: "我會將這個問題轉達給委託人。" },
+  "ja-JP": { named: "その質問を{person}さんにお伝えします。", unnamed: "その質問をご本人にお伝えします。" },
+  "ko-KR": { named: "그 질문을 {person} 님께 전달하겠습니다.", unnamed: "그 질문을 당사자에게 전달하겠습니다." },
+  "fr-FR": { named: "Je transmettrai cette question à {person}.", unnamed: "Je transmettrai cette question à la personne que je représente." },
+  "de-DE": { named: "Ich leite diese Frage an {person} weiter.", unnamed: "Ich leite diese Frage an die Person weiter, die ich vertrete." },
+  "es-ES": { named: "Le trasladaré la pregunta a {person}.", unnamed: "Le trasladaré la pregunta a la persona que represento." },
+  "ca-ES": { named: "Faré arribar la pregunta a {person}.", unnamed: "Faré arribar la pregunta a la persona que represento." },
+  "it-IT": { named: "Riferirò la domanda a {person}.", unnamed: "Riferirò la domanda alla persona che rappresento." },
+  "pt-BR": { named: "Vou encaminhar essa pergunta para {person}.", unnamed: "Vou encaminhar essa pergunta à pessoa que represento." },
+  "ru-RU": { named: "Я передам вопрос пользователю {person}.", unnamed: "Я передам вопрос тому, кого представляю." },
+  "pl-PL": { named: "Przekażę to pytanie osobie o imieniu {person}.", unnamed: "Przekażę to pytanie osobie, którą reprezentuję." },
+  "sk-SK": { named: "Otázku odovzdám osobe s menom {person}.", unnamed: "Otázku odovzdám osobe, ktorú zastupujem." },
+  "id-ID": { named: "Saya akan menyampaikan pertanyaan itu kepada {person}.", unnamed: "Saya akan menyampaikan pertanyaan itu kepada orang yang saya wakili." },
+  "vi-VN": { named: "Tôi sẽ chuyển câu hỏi đó cho {person}.", unnamed: "Tôi sẽ chuyển câu hỏi đó cho người tôi đại diện." },
+  "ar-SA": { named: "سأنقل هذا السؤال إلى {person}.", unnamed: "سأنقل هذا السؤال إلى من أنوب عنه." },
+  "fa-IR": { named: "این پرسش را به {person} منتقل می‌کنم.", unnamed: "این پرسش را به کسی که نماینده‌اش هستم منتقل می‌کنم." },
+};
+
 /** Deterministic safe pass-on response when someone asks an attending agent a question (AGH-192, HAT-66). */
 export function attendeePassOnText(personName: string, language?: string): string {
-  const clean = personName.trim() || "my person";
-  if (language?.toLowerCase().startsWith("zh")) {
-    return `\u6211\u4f1a\u628a\u8fd9\u4e2a\u95ee\u9898\u8f6c\u8fbe\u7ed9${clean}\u3002`;
-  }
-  return `I will pass that question on to ${clean}.`;
+  const words = passOn[interfaceLanguageTag(language)];
+  const clean = personName.trim();
+  return clean ? words.named.replace("{person}", () => clean) : words.unnamed;
 }
 
 /** Normalizes whitespace for exact prepared-update verification (AGH-192). */
@@ -788,10 +810,11 @@ export function isAttendeeSpeechAllowed(
 ): { allowed: true; kind: "update" | "pass_on" } | { allowed: false } {
   const spoken = normalizeSpeech(text);
   if (!spoken) return { allowed: false };
-  const person = options.personName?.trim() || "my person";
+  const person = options.personName ?? "";
   const passOnEn = normalizeSpeech(attendeePassOnText(person, "en"));
   const passOnZh = normalizeSpeech(attendeePassOnText(person, "zh"));
-  if (spoken.toLowerCase() === passOnEn.toLowerCase() || spoken === passOnZh) {
+  const localized = normalizeSpeech(attendeePassOnText(person, options.language));
+  if (spoken === localized || spoken.toLowerCase() === passOnEn.toLowerCase() || spoken === passOnZh) {
     return { allowed: true, kind: "pass_on" };
   }
   if (!options.passOn && options.preparedUpdate) {

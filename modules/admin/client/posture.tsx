@@ -1,3 +1,4 @@
+import { displayNumber } from "@open-workspace/client-core/localization";
 import { displayDate } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState } from "react";
 import { callCapability as capability } from "@open-workspace/client-core/capabilities";
@@ -60,7 +61,7 @@ export default function SecurityPosture() {
 
     {report && <>
       <section className="sp-hero" aria-label={t("admin.posture.scoreLabel")}>
-        <div className="sp-gauge" role="img" aria-label={t("admin.posture.scoreAria", { score: report.score })}>
+        <div className="sp-gauge" role="img" aria-label={t("admin.posture.scoreAria", { score: report.score, maximum: 100 })}>
           <svg viewBox="0 0 108 108" width="108" height="108" aria-hidden="true">
             <circle className="sp-gauge-track" cx="54" cy="54" r={GAUGE_RADIUS}/>
             <circle
@@ -72,7 +73,7 @@ export default function SecurityPosture() {
               strokeDashoffset={dashOffset}
             />
           </svg>
-          <span className="sp-gauge-value">{report.score}</span>
+          <span className="sp-gauge-value">{displayNumber(report.score)}</span>
         </div>
 
         <div className="sp-hero-body">
@@ -82,19 +83,19 @@ export default function SecurityPosture() {
           </div>
           <div className="sp-metrics">
             <div className="sp-metric">
-              <strong>{report.summary.passed}</strong>
+              <strong>{displayNumber(report.summary.passed)}</strong>
               <span>{t("admin.posture.metricPassed")}</span>
             </div>
             <div className="sp-metric">
-              <strong>{report.summary.actionNeeded}</strong>
+              <strong>{displayNumber(report.summary.actionNeeded)}</strong>
               <span>{t("admin.posture.metricActionNeeded")}</span>
             </div>
             <div className="sp-metric high">
-              <strong>{report.summary.highRiskOpen}</strong>
+              <strong>{displayNumber(report.summary.highRiskOpen)}</strong>
               <span>{t("admin.posture.metricHighRisk")}</span>
             </div>
             <div className="sp-metric medium">
-              <strong>{report.summary.mediumRiskOpen}</strong>
+              <strong>{displayNumber(report.summary.mediumRiskOpen)}</strong>
               <span>{t("admin.posture.metricMediumRisk")}</span>
             </div>
           </div>

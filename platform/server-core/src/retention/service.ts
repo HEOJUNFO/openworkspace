@@ -9,6 +9,7 @@ import {
 import type { AuditRepository } from "../audit.ts";
 import type { Events } from "../events/bus.ts";
 import { token } from "../module.ts";
+import { texts } from "../texts.ts";
 import type { LegalHoldFilter, RetentionRepository, RetentionRuleFilter } from "./repository.ts";
 
 /*
@@ -120,6 +121,7 @@ export function createRetentionService(options: RetentionServiceOptions): Retent
         asOf,
       };
 
+      const t = await texts(ctx);
       // 1. Active legal holds are checked first and ALWAYS override every retention rule (RET-003).
       const activeHolds = await repository.listHolds(ctx.workspace, { state: "active" });
       const matchingHolds = activeHolds
@@ -131,7 +133,7 @@ export function createRetentionService(options: RetentionServiceOptions): Retent
           allowed: false,
           blockedBy: "hold",
           holdId: hold.id,
-          reason: `Blocked by active legal hold "${hold.name}": ${hold.reason}`,
+          reason: t("workspace.retention.hold", { name: hold.name, reason: hold.reason }),
         };
       }
 
@@ -154,7 +156,7 @@ export function createRetentionService(options: RetentionServiceOptions): Retent
             allowed: false,
             blockedBy: "rule",
             ruleId: rule.id,
-            reason: `Blocked by retention rule "${rule.name}": keep indefinitely.`,
+            reason: t("workspace.retention.indefinite", { name: rule.name }),
           };
         }
         if (ageMs === undefined) {
@@ -162,7 +164,7 @@ export function createRetentionService(options: RetentionServiceOptions): Retent
             allowed: false,
             blockedBy: "rule",
             ruleId: rule.id,
-            reason: `Blocked by retention rule "${rule.name}": cannot verify resource age against ${rule.retentionDays}-day keep period.`,
+            reason: t("workspace.retention.unknownKeep", { name: rule.name, days: rule.retentionDays }),
           };
         }
         if (ageMs < rule.retentionDays * DAY_MS) {
@@ -170,7 +172,7 @@ export function createRetentionService(options: RetentionServiceOptions): Retent
             allowed: false,
             blockedBy: "rule",
             ruleId: rule.id,
-            reason: `Blocked by retention rule "${rule.name}": must keep for ${rule.retentionDays} days.`,
+            reason: t("workspace.retention.minimum", { name: rule.name, days: rule.retentionDays }),
           };
         }
       }
@@ -189,7 +191,7 @@ export function createRetentionService(options: RetentionServiceOptions): Retent
             allowed: false,
             blockedBy: "rule",
             ruleId: governing.id,
-            reason: `Blocked by retention rule "${governing.name}": cannot verify resource age against ${governing.retentionDays}-day expiry period.`,
+            reason: t("workspace.retention.unknownExpiry", { name: governing.name, days: governing.retentionDays }),
           };
         }
         if (ageMs < governing.retentionDays * DAY_MS) {
@@ -197,21 +199,21 @@ export function createRetentionService(options: RetentionServiceOptions): Retent
             allowed: false,
             blockedBy: "rule",
             ruleId: governing.id,
-            reason: `Blocked by retention rule "${governing.name}": resource has not reached ${governing.retentionDays}-day retention period.`,
+            reason: t("workspace.retention.young", { name: governing.name, days: governing.retentionDays }),
           };
         }
         return {
           allowed: true,
           blockedBy: null,
           ruleId: governing.id,
-          reason: `Allowed by retention rule "${governing.name}" (${governing.retentionDays} days).`,
+          reason: t("workspace.retention.expired", { name: governing.name, days: governing.retentionDays }),
         };
       }
 
       return {
         allowed: true,
         blockedBy: null,
-        reason: "No active legal hold or retention rule blocks policy deletion.",
+        reason: t("workspace.retention.clear"),
       };
     },
 

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { routes } from "@open-workspace/core/api";
-import { localizationContextSchema } from "@open-workspace/core/localization";
+import { interfaceLanguages, localizationContextSchema } from "@open-workspace/core/localization";
 import { localizationSettingKeys as keys } from "@open-workspace/core/localization-settings";
 import { removeTestDirectory } from "@open-workspace/database/testing/directory";
 import { startTestPostgres } from "@open-workspace/database/testing/postgres";
@@ -19,6 +19,24 @@ const update = "localization.preferences.update";
 const reset = "localization.preferences.reset";
 const admin = "admin.setting.change";
 const defaults = { WORKSPACE_MODULES: "organization,admin,localization", WORKSPACE_TESTING: "1" };
+
+test("the interface language can follow every bundled editor locale without changing format or time zone (GAT-03)", async context => {
+  const { capability, person } = await accountsServer(context, defaults);
+  const owner = await person("owner", "owner");
+  const before = (await capability(get, {}, owner)).body;
+  assert.deepEqual(before.allowedUiLocales, interfaceLanguages.map(language => language.tag));
+  let expectedVersion = before.preferences.uiLocale.version;
+  for (const { tag, direction } of interfaceLanguages) {
+    const result = await capability(update, { changes: { uiLocale: { value: tag, expectedVersion } } }, owner);
+    assert.equal(result.status, 200, tag);
+    const { context: settings, preferences } = result.body;
+    assert.equal(settings.uiLocale, tag);
+    assert.equal(settings.direction, direction);
+    assert.equal(settings.formatLocale, before.context.formatLocale);
+    assert.equal(settings.timeZone, before.context.timeZone);
+    expectedVersion = preferences.uiLocale.version;
+  }
+});
 
 test("personal preferences resolve field by field, with locks, narrowing and versioned resets (GAT-01, GAT-06)", async (context) => {
   const { capability, database, person } = await accountsServer(context, { ...defaults, WORKSPACE_I18N_DEFAULT_FORMAT_LOCALE: "en-GB" });

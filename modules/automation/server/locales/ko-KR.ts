@@ -1,0 +1,21 @@
+export default {
+  "automation.breaker.openedBody": "{connection}에서 {failures, number}회 연속 실패하여 차단기가 작동했습니다. 복구될 때까지 영향을 받는 흐름 실행이 보류됩니다. 외부 연락처(직접 연락만 가능): {contact}.",
+  "automation.breaker.openedNoContact": "{connection}에서 {failures, number}회 연속 실패하여 차단기가 작동했습니다. 복구될 때까지 영향을 받는 흐름 실행이 보류됩니다.",
+  "automation.breaker.openedTitle": "외부 연결 차단기 작동({connection})",
+  "automation.connector.poisoningAcknowledged": "위험 확인 후 표시된 MCP 도구 승인됨({connector})",
+  "automation.connector.poisoningAcknowledgedBody": "관리자가 프롬프트 삽입 탐지 결과({rules})를 확인하고 {connector}에서 {tools} 사용을 허용했습니다.",
+  "automation.connector.poisoningDetected": "MCP 도구에서 프롬프트 삽입 위험 감지({connector})",
+  "automation.connector.poisoningDetectedBody": "프롬프트 삽입 패턴({rules})이 감지되어 {connector}의 도구 {tools} 사용을 검토가 끝날 때까지 보류했습니다.",
+  "automation.datasync.schemadrift": "스키마 변경으로 흐름이 일시중지되었습니다",
+  "automation.datasync.schemadriftBody": "원본 스키마가 변경되어 {flow}이(가) 일시중지되었습니다. 재개하기 전에 새 스키마를 검토하고 확인하세요.",
+  "automation.notify.announcement": "조직 공지사항이 검토를 기다리고 있습니다",
+  "automation.notify.answerKept": "{app}에서 비공개로 답변했습니다",
+  "automation.notify.answerKeptBody": "대화 참여자 중 이 답변을 볼 수 없는 사람이 있을 수 있어 작업 페이지에 저장했습니다.",
+  "automation.notify.review": "개인 흐름이 검토를 기다리고 있습니다",
+  "automation.review.announcement": "{service} 이름으로 {space}({id})의 현재 구성원 {count, number}명에게 게시할까요?",
+  "flows.missingEvent": "여기서는 {event} 이벤트가 게시되지 않습니다.",
+  "flows.missingStep": "여기서는 {step}이 설치되지 않았거나 흐름에 제공되지 않습니다.",
+  "flows.restart": "로그인 시간이 초과되었거나 로그인 정보를 읽을 수 없습니다. 설정 › 연결에서 다시 로그인하세요.",
+  "flows.timeout": "로그인 시간이 초과되었습니다. 다시 로그인하세요.",
+  "flows.untitled": "제목 없는 흐름"
+};

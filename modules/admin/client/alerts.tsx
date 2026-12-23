@@ -1,6 +1,7 @@
 import { PersonFilter } from "./person-filter";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { AgentEntryMark } from "@open-workspace/client-core/AgentEntryMark";
+import { displayNumber } from "@open-workspace/client-core/localization";
 import { displayDate } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAssistantAvailable } from "@open-workspace/client-core/panels";
@@ -209,7 +210,7 @@ export default function AlertCenter() {
                   {alert.assignee && <p className="ad-hint">{t("admin.alerts.assignedTo", { assignee: alert.assignee })}</p>}
                 </td>
                 <td data-label={t("admin.alerts.status")}><span className={statusClass(alert.status)}>{t(`admin.alerts.status.${alert.status}`)}</span></td>
-                <td data-label={t("admin.alerts.events")}>{alert.eventCount}</td>
+                <td data-label={t("admin.alerts.events")}>{displayNumber(alert.eventCount)}</td>
                 <td data-label={t("admin.alerts.lastSeen")}>{formatDateTime(alert.lastSeenAt)}</td>
                 <td>
                   <div className="al-row-actions">
@@ -242,7 +243,7 @@ export default function AlertCenter() {
         <dl className="al-detail-list">
           <dt>{t("admin.alerts.severity")}</dt><dd>{t(`admin.alerts.severity.${selected.severity}`)}</dd>
           <dt>{t("admin.alerts.kind")}</dt><dd>{t(`admin.alerts.kind.${selected.kind}`)}</dd>
-          <dt>{t("admin.alerts.events")}</dt><dd>{selected.eventCount}</dd>
+          <dt>{t("admin.alerts.events")}</dt><dd>{displayNumber(selected.eventCount)}</dd>
           {selected.actorId && <><dt>{t("admin.alerts.actor")}</dt><dd><PersonChip id={selected.actorId} name={selected.actorName} size={22}/> <code className="ad-code">{selected.actorId}</code></dd></>}
           {selected.resourceId && <><dt>{t("admin.alerts.resource")}</dt><dd><code className="ad-code">{selected.resourceId}</code></dd></>}
           <dt>{t("admin.alerts.firstSeen")}</dt><dd>{formatDateTime(selected.firstSeenAt)}</dd>

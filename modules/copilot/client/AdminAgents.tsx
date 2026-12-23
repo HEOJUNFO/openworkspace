@@ -3,16 +3,17 @@ import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { errorCodes } from "@open-workspace/core/errors";
 import { pendingButton } from "@open-workspace/client-core/ui/usePendingAction";
 import { displayMoney, displayNumber } from "@open-workspace/client-core/localization";
-import { displayDate } from "@open-workspace/client-core/model";
+import { displayDate, displayStorageBytes } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useRef, useMemo, useState } from "react";
 import { holdsPrivilege, useAdminGrants, useOrganizationAdminLink, type AdminPageProps } from "@open-workspace/client-core/admin";
 import { adminPrivilegeIds } from "@open-workspace/core/admin-privileges";
 import { callCapability, capabilityAvailability } from "@open-workspace/client-core/capabilities";
 import { pickLocalized, useLocale, useT } from "@open-workspace/client-core/i18n";
-import type { SettingTranslation } from "@open-workspace/core/configuration";
+import type { Availability } from "@open-workspace/core/capability";
+import type { ConfigLayer, SettingTranslation } from "@open-workspace/core/configuration";
 import { errorText } from "@open-workspace/client-core/shell";
 import {
-  APPOINTMENT_RULES, MEETING_POLICY_RULES, SPACE_POLICY_RULES, WAKE_CONCURRENCY_SETTING, WAKE_MIN_MINUTES_SETTING, WAKE_MINUTES_SETTING, WAKE_SCHEDULE_SETTING,
+  APPOINTMENT_RULES, MEETING_POLICY_RULES, SPACE_POLICY_RULES, WAKE_CONCURRENCY_SETTING, WAKE_MIN_MINUTES_SETTING, WAKE_MINUTES_SETTING, WAKE_SCHEDULE_SETTING, wakeConcurrency, wakeIntervalMinutes,
   type AgentView, type WakePreview,
 } from "@open-workspace/copilot-contracts";
 import { officeReviewCapabilities } from "@open-workspace/core/office-review";
@@ -27,7 +28,6 @@ import {
   type PromptInjectionFlagView,
   type WorktreeStorageSummary,
 } from "@open-workspace/core/pending-changes";
-import { formatStorageBytes } from "@open-workspace/core/storage-quota";
 import { AgentAvatar } from "@open-workspace/client-core/AgentAvatar";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
@@ -57,14 +57,14 @@ interface SettingEntry {
   optionLabels?: Record<string, string>;
   translations?: Record<string, SettingTranslation>;
   narrows?: boolean;
-  effective: { value?: unknown; source: string; locked?: { by: string; reason: string } };
+  effective: { value?: unknown; source: ConfigLayer; locked?: { by: string; reason: string } };
   own?: { value?: unknown; version: number; lock?: string };
 }
 interface GroupItem { id: string; name: string }
 interface DepartmentItem { id: string; name: string; displayPath?: string }
 interface FeatureItem {
   id: string; name: string; translations?: Record<string, { name?: string; description?: string }>;
-  enabled: boolean; availability: { state: string; reason?: string };
+  enabled: boolean; availability: Availability;
 }
 interface AuditEntry {
   id: string; at: number; capability: string; outcome: string;
@@ -161,12 +161,21 @@ function PolicyControlsPanel({
     void callCapability<{ groups?: GroupItem[] } | GroupItem[]>("organization.group.list", {})
       .then((res) => setGroups(Array.isArray(res) ? res : res.groups ?? []))
       .catch(() => setGroups([]));
-    void callCapability<{ features: FeatureItem[] }>("models.feature.list", {})
-      .then((res) => setFeatures(res.features.filter((entry) => featureIds.includes(entry.id))))
-      .catch(() => setFeatures([]));
-  }, [featureIds]);
+  }, []);
 
+  useEffect(() => {
+    let current = true;
+    void callCapability<{ features: FeatureItem[] }>("models.feature.list", {})
+      .then((res) => { if (current) setFeatures(res.features.filter((entry) => featureIds.includes(entry.id))); })
+      .catch(() => { if (current) setFeatures([]); });
+    return () => { current = false; };
+  }, [featureIds, locale]);
+
+  // Keep unsaved input when only the translated descriptions change.
+  useEffect(() => { setDrafts({}); }, [scope, departmentId, groupId, area]);
+  const settingsRequest = useRef(0);
   const load = useCallback(async () => {
+    const request = ++settingsRequest.current;
     if ((scope === "group" && !groupId) || (scope === "department" && !departmentId)) { setSettings([]); return; }
     setError("");
     try {
@@ -175,17 +184,11 @@ function PolicyControlsPanel({
         ...(scope === "department" ? { departmentId } : scope === "group" ? { groupId } : {}),
       });
       const wanted = new Set([...ruleKeys, ...(scope === "organization" ? limitKeys : [])]);
-      const filtered = all.filter((entry) => wanted.has(entry.key));
-      setSettings(filtered);
-      setDrafts(Object.fromEntries(filtered.map((entry) => [
-        entry.key,
-        entry.own?.value !== undefined ? String(entry.own.value)
-          : entry.effective.value !== undefined ? String(entry.effective.value) : "",
-      ])));
+      if (request === settingsRequest.current) setSettings(all.filter((entry) => wanted.has(entry.key)));
     } catch (failure) {
-      setError(errorText(failure));
+      if (request === settingsRequest.current) setError(errorText(failure));
     }
-  }, [scope, departmentId, groupId, ruleKeys, limitKeys]);
+  }, [scope, departmentId, groupId, ruleKeys, limitKeys, locale]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -202,6 +205,11 @@ function PolicyControlsPanel({
         expectedVersion: entry.own?.version ?? 0,
         ...(value !== undefined ? { value } : {}),
         ...(lock !== undefined ? { lock } : {}),
+      });
+      setDrafts(previous => {
+        const next = { ...previous };
+        delete next[entry.key];
+        return next;
       });
       await load();
       setSavedNotice(t("copilot.adminControls.saved"));
@@ -244,12 +252,13 @@ function PolicyControlsPanel({
     const lockedHere = Boolean(entry.own?.lock);
     const isBusy = busy === key;
     const effectiveVal = entry.effective.value;
+    const draft = drafts[key] ?? String(entry.own?.value ?? effectiveVal ?? "");
     return <tr key={key} data-setting-key={key}>
       <td className="cp-policy-rule">
         <strong>{labelOf(key)}</strong>
         <div className="ad-hint">{descriptionOf(key)}</div>
         <div className="ad-hint">
-          <code>{key}</code> · {t("copilot.adminControls.source", { source: entry.effective.source })}
+          <code>{key}</code> · {t("copilot.adminControls.source", { source: t(`copilot.adminControls.layer.${entry.effective.source}`) })}
           {entry.effective.locked && <> · <span className="ad-status task-waiting">{t("copilot.adminControls.locked", { reason: entry.effective.locked.reason })}</span></>}
         </div>
       </td>
@@ -265,10 +274,10 @@ function PolicyControlsPanel({
         </SelectControl>}
         {(entry.type === "number" || entry.type === "integer") && <div className="ad-row-actions cp-policy-num-row">
           <input className="ad-input" type="number" step={entry.type === "number" ? "any" : 1} min={0} aria-label={labelOf(key)}
-            placeholder={t("copilot.adminControls.unset")} value={drafts[key] ?? ""} disabled={isBusy || lockedAbove}
+            placeholder={t("copilot.adminControls.unset")} value={draft} disabled={isBusy || lockedAbove}
             onChange={(event) => setDrafts((prev) => ({ ...prev, [key]: event.target.value }))}/>
           <button type="button" className="ad-button" disabled={isBusy || lockedAbove} onClick={() => {
-            const raw = (drafts[key] ?? "").trim();
+            const raw = draft.trim();
             void saveSetting(entry, raw === "" ? undefined : Number(raw));
           }}>{t("copilot.adminControls.save")}</button>
         </div>}
@@ -333,10 +342,13 @@ function PolicyControlsPanel({
           <thead><tr><th>{t("copilot.adminControls.feature")}</th><th>{t("copilot.adminAgents.state")}</th></tr></thead>
           <tbody>{features.map((feature) => {
             const names = feature.translations && Object.fromEntries(Object.entries(feature.translations).flatMap(([tag, entry]) => entry.name !== undefined ? [[tag, entry.name]] : []));
+            const state = feature.availability.state;
+            const status = !feature.enabled ? t("copilot.adminControls.off")
+              : state === "ready" ? t("copilot.adminControls.ready") : t(`copilot.adminControls.outcome.${state}`);
             return <tr key={feature.id}>
               <td><strong>{pickLocalized(feature.name, names, locale, `models.feature.${feature.id}.name`)}</strong> <code className="ad-code">{feature.id}</code></td>
-              <td><span className={`ad-status${feature.enabled && feature.availability.state === "ready" ? "" : " not_loaded"}`}>
-                {feature.enabled ? (feature.availability.state === "ready" ? t("copilot.adminControls.ready") : feature.availability.state) : t("copilot.adminControls.off")}
+              <td><span className={`ad-status${feature.enabled && state === "ready" ? "" : " not_loaded"}`}>
+                {status}
               </span></td>
             </tr>;
           })}</tbody>
@@ -409,7 +421,7 @@ function PendingSafetyPanel() {
       <h2>{t("copilot.adminControls.pending.storageHeading")}</h2>
       {storage && <p className="ad-hint">
         {t("copilot.adminControls.pending.storageSummary", {
-          bytes: formatStorageBytes(storage.totalBytes),
+          bytes: displayStorageBytes(storage.totalBytes),
           active: storage.activeCount,
           stale: storage.staleCount,
         })}
@@ -460,11 +472,11 @@ function WakeCadencePanel() {
   const [departments, setDepartments] = useState<DepartmentItem[]>([]);
   const [groups, setGroups] = useState<GroupItem[]>([]);
   const [targetId, setTargetId] = useState("");
-  const [wakeMinutes, setWakeMinutes] = useState("10");
-  const [minMinutes, setMinMinutes] = useState("10");
-  const [loadedMinMinutes, setLoadedMinMinutes] = useState("10");
-  const [concurrency, setConcurrency] = useState("4");
-  const [loadedConcurrency, setLoadedConcurrency] = useState("4");
+  const [wakeMinutes, setWakeMinutes] = useState(String(wakeIntervalMinutes.default));
+  const [minMinutes, setMinMinutes] = useState(String(wakeIntervalMinutes.default));
+  const [loadedMinMinutes, setLoadedMinMinutes] = useState(String(wakeIntervalMinutes.default));
+  const [concurrency, setConcurrency] = useState(String(wakeConcurrency.default));
+  const [loadedConcurrency, setLoadedConcurrency] = useState(String(wakeConcurrency.default));
   const [scheduleHasOwn, setScheduleHasOwn] = useState(false);
   const [versions, setVersions] = useState<Record<string, number>>({});
   const [preview, setPreview] = useState<WakePreview>();
@@ -506,9 +518,9 @@ function WakeCadencePanel() {
         return n * 10080;
       };
       const effectiveSchedMinutes = parseSchedMinutes(ws?.effective.value);
-      const nextWake = String(wm?.own?.value ?? effectiveSchedMinutes ?? wm?.effective.value ?? 10);
-      const nextMin = String(wmin?.own?.value ?? wmin?.effective.value ?? 10);
-      const nextConc = String(wcon?.own?.value ?? wcon?.effective.value ?? 4);
+      const nextWake = String(wm?.own?.value ?? effectiveSchedMinutes ?? wm?.effective.value ?? wakeIntervalMinutes.default);
+      const nextMin = String(wmin?.own?.value ?? wmin?.effective.value ?? wakeIntervalMinutes.default);
+      const nextConc = String(wcon?.own?.value ?? wcon?.effective.value ?? wakeConcurrency.default);
       setWakeMinutes(nextWake);
       setMinMinutes(nextMin);
       setLoadedMinMinutes(nextMin);
@@ -531,21 +543,21 @@ function WakeCadencePanel() {
   const parsedMinutes = Number(wakeMinutes);
   const parsedConcurrency = Number(concurrency);
   useEffect(() => {
-    if (!Number.isInteger(parsedMinutes) || parsedMinutes < 1 || parsedMinutes > 1440) { setPreview(undefined); return; }
+    if (!Number.isInteger(parsedMinutes) || parsedMinutes < wakeIntervalMinutes.minimum || parsedMinutes > wakeIntervalMinutes.maximum) { setPreview(undefined); return; }
     if (scope !== "organization" && !targetId) { setPreview(undefined); return; }
     let cancelled = false;
     void callCapability<WakePreview>("copilot.wake.preview", {
       scope,
       ...(scope !== "organization" ? { targetId } : {}),
       wakeMinutes: parsedMinutes,
-      ...(Number.isInteger(parsedConcurrency) && parsedConcurrency >= 1 && parsedConcurrency <= 64 ? { concurrency: parsedConcurrency } : {}),
+      ...(Number.isInteger(parsedConcurrency) && parsedConcurrency >= wakeConcurrency.minimum && parsedConcurrency <= wakeConcurrency.maximum ? { concurrency: parsedConcurrency } : {}),
     }).then((res) => { if (!cancelled) setPreview(res); }, () => { if (!cancelled) setPreview(undefined); });
     return () => { cancelled = true; };
   }, [scope, targetId, parsedMinutes, parsedConcurrency]);
 
   async function saveCadence() {
-    if (!Number.isInteger(parsedMinutes) || parsedMinutes < 1 || parsedMinutes > 1440) {
-      setError(t("copilot.adminControls.cadence.invalidMinutes"));
+    if (!Number.isInteger(parsedMinutes) || parsedMinutes < wakeIntervalMinutes.minimum || parsedMinutes > wakeIntervalMinutes.maximum) {
+      setError(t("copilot.adminControls.cadence.invalidMinutes", wakeIntervalMinutes));
       return;
     }
     setBusy(true);
@@ -559,7 +571,7 @@ function WakeCadencePanel() {
       const minEdited = minMinutes !== loadedMinMinutes;
       const shouldAlignOrgFloor = scope === "organization" && !minEdited && Number.isInteger(parsedLoadedMin) && parsedMinutes < parsedLoadedMin;
       const floorToWrite = minEdited ? parsedMin : (shouldAlignOrgFloor ? parsedMinutes : undefined);
-      if (floorToWrite !== undefined && Number.isInteger(floorToWrite) && floorToWrite >= 1 && floorToWrite <= 1440) {
+      if (floorToWrite !== undefined && Number.isInteger(floorToWrite) && floorToWrite >= wakeIntervalMinutes.minimum && floorToWrite <= wakeIntervalMinutes.maximum) {
         await callCapability("admin.setting.change", {
           key: WAKE_MIN_MINUTES_SETTING,
           ...targetArgs,
@@ -581,7 +593,7 @@ function WakeCadencePanel() {
         value: parsedMinutes,
         expectedVersion: versions[WAKE_MINUTES_SETTING] ?? 0,
       });
-      if (scope === "organization" && concurrency !== loadedConcurrency && Number.isInteger(parsedConcurrency) && parsedConcurrency >= 1 && parsedConcurrency <= 64) {
+      if (scope === "organization" && concurrency !== loadedConcurrency && Number.isInteger(parsedConcurrency) && parsedConcurrency >= wakeConcurrency.minimum && parsedConcurrency <= wakeConcurrency.maximum) {
         await callCapability("admin.setting.change", {
           key: WAKE_CONCURRENCY_SETTING,
           value: parsedConcurrency,
@@ -598,7 +610,7 @@ function WakeCadencePanel() {
   }
 
   return <section aria-label={t("copilot.adminControls.cadence.title")}>
-    <p className="ad-lead">{t("copilot.adminControls.cadence.lead")}</p>
+    <p className="ad-lead">{t("copilot.adminControls.cadence.lead", wakeIntervalMinutes)}</p>
     <div className="ad-filters">
       <label className="ad-field">{t("copilot.adminControls.scope")}
         <SelectControl className="ad-input" aria-label={t("copilot.adminControls.scope")} value={scope}
@@ -623,16 +635,16 @@ function WakeCadencePanel() {
       <h2>{t("copilot.adminControls.cadence.settingsHeading")}</h2>
       <div className="ad-card cp-cadence-card">
         <div className="cp-cadence-fields">
-          <label className="ad-field">{t("copilot.adminControls.cadence.intervalLabel")}
-            <input className="ad-input" type="number" min={1} max={1440} value={wakeMinutes}
+          <label className="ad-field">{t("copilot.adminControls.cadence.intervalLabel", wakeIntervalMinutes)}
+            <input className="ad-input" type="number" min={wakeIntervalMinutes.minimum} max={wakeIntervalMinutes.maximum} value={wakeMinutes}
               onChange={(event) => setWakeMinutes(event.target.value)} disabled={busy}/>
           </label>
           <label className="ad-field">{t("copilot.adminControls.cadence.minIntervalLabel")}
-            <input className="ad-input" type="number" min={1} max={1440} value={minMinutes}
+            <input className="ad-input" type="number" min={wakeIntervalMinutes.minimum} max={wakeIntervalMinutes.maximum} value={minMinutes}
               onChange={(event) => setMinMinutes(event.target.value)} disabled={busy}/>
           </label>
-          {scope === "organization" && <label className="ad-field">{t("copilot.adminControls.cadence.concurrencyLabel")}
-            <input className="ad-input" type="number" min={1} max={64} value={concurrency}
+          {scope === "organization" && <label className="ad-field">{t("copilot.adminControls.cadence.concurrencyLabel", wakeConcurrency)}
+            <input className="ad-input" type="number" min={wakeConcurrency.minimum} max={wakeConcurrency.maximum} value={concurrency}
               onChange={(event) => setConcurrency(event.target.value)} disabled={busy}/>
           </label>}
         </div>
@@ -648,12 +660,12 @@ function WakeCadencePanel() {
       <p className="ad-hint">{t("copilot.adminControls.cadence.idleGuarantee")}</p>
       <div className="cp-cadence-preview-wrap"><table className="ad-table cp-cadence-preview" aria-label={t("copilot.adminControls.cadence.previewHeading")}>
         <tbody>
-          <tr><th>{t("copilot.adminControls.cadence.affectedPeople")}</th><td>{preview.affectedPeople}</td></tr>
+          <tr><th>{t("copilot.adminControls.cadence.affectedPeople")}</th><td>{displayNumber(preview.affectedPeople)}</td></tr>
           <tr><th>{t("copilot.adminControls.cadence.wakesPerMonth")}</th><td>{displayNumber(preview.totalWakesPerMonth)}</td></tr>
           <tr><th>{t("copilot.adminControls.cadence.estimatedSpend")}</th><td>{displayMoney(preview.estimatedMonthlySpendUsd, "USD")}</td></tr>
-          <tr><th>{t("copilot.adminControls.cadence.peakRate")}</th><td>{displayNumber(preview.peakWakesPerMinute)} / min</td></tr>
+          <tr><th>{t("copilot.adminControls.cadence.peakRate")}</th><td>{displayNumber(preview.peakWakesPerMinute)}</td></tr>
           <tr><th>{t("copilot.adminControls.cadence.recommendedConcurrency")}</th><td>{displayNumber(preview.recommendedConcurrency)}</td></tr>
-          <tr><th>{t("copilot.adminControls.cadence.queueWait")}</th><td>{displayNumber(preview.estimatedQueueWaitSeconds)}s</td></tr>
+          <tr><th>{t("copilot.adminControls.cadence.queueWait")}</th><td>{displayNumber(preview.estimatedQueueWaitSeconds, { style: "unit", unit: "second" })}</td></tr>
         </tbody>
       </table></div>
     </div>}

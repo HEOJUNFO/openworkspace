@@ -3,7 +3,8 @@ import type { AdminPage } from "@open-workspace/client-core/admin";
 import { adminPrivilegeIds as ids } from "@open-workspace/core/admin-privileges";
 import { registerMessages } from "@open-workspace/client-core/i18n";
 
-registerMessages("drive", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("drive", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /*
  * Drive's pages in the Admin console let organization administrators manage files and team Drives

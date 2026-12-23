@@ -38,6 +38,42 @@
     "ar-SA": {
       "name": "المكالمات",
       "description": "خدمة مشتركة للمكالمات الصوتية والمرئية في المحادثات والاجتماعات تدير المشاركين والأجهزة وأذونات الدخول وإشارات الاتصال والربط بخدمة الوسائط."
+    },
+    "zh-HK": {
+      "name": "通話",
+      "description": "即時通訊和會議共用語音及視像通話，支援管理參與者、裝置、加入權限、訊號及媒體服務。"
+    },
+    "ca-ES": {
+      "name": "Trucades",
+      "description": "Trucades de veu i vídeo compartides pel xat i les reunions, amb participants, dispositius, admissió, senyalització i servei multimèdia."
+    },
+    "it-IT": {
+      "name": "Chiamate",
+      "description": "Chiamate vocali e video comuni a chat e riunioni, con partecipanti, dispositivi, ammissione, segnalazione e servizio multimediale."
+    },
+    "ru-RU": {
+      "name": "Звонки",
+      "description": "Голосовые и видеозвонки в чате и на встречах с управлением участниками, устройствами, допуском, сигнализацией и медиаслужбой."
+    },
+    "pl-PL": {
+      "name": "Połączenia",
+      "description": "Połączenia głosowe i wideo w czacie i spotkaniach, z obsługą uczestników, urządzeń, dostępu, sygnalizacji i usług multimedialnych."
+    },
+    "sk-SK": {
+      "name": "Hovory",
+      "description": "Spoločné hlasové hovory a videohovory pre čet a stretnutia vrátane účastníkov, zariadení, prijímania, signalizácie a mediálnej služby."
+    },
+    "id-ID": {
+      "name": "Panggilan",
+      "description": "Panggilan suara dan video bersama untuk chat dan rapat, termasuk peserta, perangkat, izin masuk, pensinyalan, dan layanan media."
+    },
+    "vi-VN": {
+      "name": "Cuộc gọi",
+      "description": "Cuộc gọi thoại và video dùng chung cho trò chuyện và cuộc họp, bao gồm người tham gia, thiết bị, quyền vào, báo hiệu và dịch vụ đa phương tiện."
+    },
+    "fa-IR": {
+      "name": "تماس‌ها",
+      "description": "تماس‌های صوتی و تصویری مشترک بین گفتگو و جلسه، شامل شرکت‌کنندگان، دستگاه‌ها، پذیرش، سیگنال‌دهی و سرویس رسانه."
     }
   }
 }

@@ -4,7 +4,9 @@ import type { ExecutionContext } from "@open-workspace/core/context";
 import { isWorkspaceError } from "@open-workspace/core/errors";
 import type { CapabilityRegistry } from "@open-workspace/server-core/capabilities";
 import type { Events } from "@open-workspace/server-core/events";
-import { secretaryTexts } from "./secretary-texts.ts";
+import { formatters } from "@open-workspace/intl/format";
+import { productLocalization } from "@open-workspace/server-core/localization";
+import { copilotMessages } from "./run-messages.ts";
 
 type Registry = Pick<CapabilityRegistry, "execute" | "definitions">;
 export interface ReportPeriod { week: string; from: string; to: string }
@@ -41,7 +43,7 @@ export async function weeklyReport(registry: Registry, events: Events | undefine
   const available = new Set(registry.definitions().map(entry => entry.id));
   const read = <T>(id: string, input: unknown) => registry.execute(id, input, context) as Promise<T>;
   const me = context.actor.id;
-  const words = secretaryTexts(context.localization?.uiLocale);
+  const t = await copilotMessages(context);
   const from = Date.parse(period.from);
   const to = Date.parse(period.to);
   const outcomes: [string, string[]][] = [];
@@ -54,40 +56,42 @@ export async function weeklyReport(registry: Registry, events: Events | undefine
     const completed = mine.filter(item => item.state === "done" && item.completedBy === me && item.completedAt
       && Date.parse(item.completedAt) >= from && Date.parse(item.completedAt) <= to);
     const task = (item: Todo) => item.title + " · #/tasks/item/" + item.id;
-    outcomes.push([words.done, completed.map(task)]);
+    outcomes.push([t("copilot.secretary.done"), completed.map(task)]);
     open = mine.filter(item => item.state === "open").map(task);
   }
   if (available.has("approvals.request.list")) {
     try {
+      const limit = 200;
       const { items, hasMore } = await read<ApprovalRequestPage>("approvals.request.list", {
-        view: "sent", state: "approved", completedFrom: from, completedBefore: to + 1, limit: 200,
+        view: "sent", state: "approved", completedFrom: from, completedBefore: to + 1, limit,
       });
       const approved = items.filter(item => item.requester.id === me && item.status === "approved"
         && item.completedAt != null && item.completedAt >= from && item.completedAt <= to);
-      outcomes.push([words.approved + " · " + approved.length + (hasMore ? "+" : ""), approved.map(item => item.title + " · " + item.link)]);
-      if (hasMore) notes.push(words.partial);
+      const heading = t("copilot.secretary.approved", { count: approved.length, more: hasMore ? "yes" : "no" });
+      outcomes.push([heading, approved.map(item => item.title + " · " + item.link)]);
+      if (hasMore) notes.push(t("copilot.secretary.partial", { limit }));
     } catch (error) {
       if (!isWorkspaceError(error) || !["forbidden", "not_enabled"].includes(error.code)) throw error;
-      notes.push(words.unavailable);
+      notes.push(t("copilot.secretary.unavailable"));
     }
   }
   if (available.has("drive.file.list")) {
     const files = await read<File[]>("drive.file.list", {});
-    references.push([words.documents, files.filter(file => file.mine && !file.firstDaySample && ["doc", "smartdoc", "sheet", "slide", "base", "board"].includes(file.kind)
+    references.push([t("copilot.secretary.documents"), files.filter(file => file.mine && !file.firstDaySample && ["doc", "smartdoc", "sheet", "slide", "base", "board"].includes(file.kind)
       && file.modifiedAt >= from && file.modifiedAt <= to).map(file => file.name)]);
   }
   if (available.has("calendar.event.list") && available.has("calendar.calendar.list")) {
     const calendars = await read<{ id: string; owner: { id: string } }[]>("calendar.calendar.list", {});
     const own = new Set(calendars.filter(calendar => calendar.owner.id === me).map(calendar => calendar.id));
     const { occurrences } = await read<{ occurrences: Occurrence[] }>("calendar.event.list", { from: period.from, to: period.to });
-    references.push([words.calendar, occurrences.filter(event => !event.hidden && event.response !== "declined" && (event.invited || own.has(event.calendar))).map(event => event.title)]);
+    references.push([t("copilot.secretary.calendar"), occurrences.filter(event => !event.hidden && event.response !== "declined" && (event.invited || own.has(event.calendar))).map(event => event.title)]);
   }
   if (available.has("minutes.summary.get")) {
     const decisions = await readRecent(events, context, "minutes.summary.ready", period, async ({ summary }) => {
       const current = await read<MeetingSummary>("minutes.summary.get", { summary });
       return current.state === "ready" && current.you?.export ? current.structuredResult.filter(item => item.kind === "decision").map(item => item.text) : [];
     });
-    references.push([words.decisions, decisions]);
+    references.push([t("copilot.secretary.decisions"), decisions]);
   }
   if (available.has("chat.message.get")) {
     const replies = await readRecent(events, context, "chat.message.created", period, async ({ conversation, message, sender, thread }) => {
@@ -95,9 +99,9 @@ export async function weeklyReport(registry: Registry, events: Events | undefine
       const current = await read<{ removed?: boolean; sender: { id: string }; thread?: string; text: string }>("chat.message.get", { conversation, message });
       return current.sender.id === me && current.thread && !current.removed && current.text ? [current.text] : [];
     });
-    references.push([words.replies, replies]);
+    references.push([t("copilot.secretary.replies"), replies]);
   }
-  const name = words.report + " · " + period.week;
+  const name = t("copilot.secretary.report") + " · " + formatters(context.localization ?? productLocalization).plainDate(period.week);
   const lines: string[] = [];
   function section(title: string, entries: string[], level = "#") {
     if (!entries.length) return;
@@ -105,11 +109,11 @@ export async function weeklyReport(registry: Registry, events: Events | undefine
     lines.push(level + " " + title, ...bullets, "");
   }
   for (const [title, entries] of outcomes) section(title, entries);
-  if (!lines.length) lines.push(words.unverified, "");
+  if (!lines.length) lines.push(t("copilot.secretary.unverified"), "");
   if (notes.length) lines.push(...notes, "");
-  section(words.open, open);
+  section(t("copilot.secretary.open"), open);
   if (references.some(([, entries]) => entries.length)) {
-    lines.push("# " + words.reference);
+    lines.push("# " + t("copilot.secretary.reference"));
     for (const [title, entries] of references) section(title, entries, "##");
   }
   return { kind: "doc", name, text: lines.join("\n") };

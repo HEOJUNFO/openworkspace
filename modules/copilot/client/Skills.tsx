@@ -158,8 +158,13 @@ function Templates({ onPick, onCancel }: { onPick(text: SkillText & { template: 
   const [error, setError] = useState("");
   useEffect(() => {
     if (!modelsConfigured) return;
-    void callCapability<SkillTemplate[]>("copilot.skill.template.list").then(setTemplates, (failure: unknown) => setError(errorText(failure)));
-  }, [modelsConfigured]);
+    let current = true;
+    void callCapability<SkillTemplate[]>("copilot.skill.template.list").then(
+      (rows) => { if (current) setTemplates(rows); },
+      (failure: unknown) => { if (current) setError(errorText(failure)); },
+    );
+    return () => { current = false; };
+  }, [modelsConfigured, locale]);
   const filtered = (templates ?? []).filter((entry) => category === "all" || entry.category === category || entry.source === "organization");
   const limited = !onCancel && filtered.length > 6;
   const visible = limited && !expanded ? filtered.slice(0, 6) : filtered;

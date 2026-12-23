@@ -323,7 +323,7 @@ export default {
   "mail.import.reason.worker_unavailable": "导入服务不可用",
   "mail.import.reason.copy_failed": "复制失败",
 
-  "mail.import.wizard.title": "批量邮件迁移（100 人以内）",
+  "mail.import.wizard.title": "批量邮件迁移（最多 100 个邮箱）",
   "mail.import.wizard.hint": "一次从网页邮箱或 IMAP 服务器迁移最多 100 个邮箱，保留文件夹结构、支持断点去重并逐邮箱记录错误。",
   "mail.import.wizard.jobName": "迁移任务名称",
   "mail.import.wizard.jobNamePlaceholder": "团队邮件批量迁移",
@@ -341,7 +341,7 @@ export default {
   "mail.import.wizard.csvPaste": "粘贴 CSV 行",
   "mail.import.wizard.csvApply": "加载 CSV 映射",
   "mail.import.wizard.csvEmpty": "CSV 中未找到有效的邮箱映射行。",
-  "mail.import.wizard.csvLoaded": "已从 CSV 加载 {count} 个邮箱映射。",
+  "mail.import.wizard.csvLoaded": "已从 CSV 加载 {count, number} 个邮箱映射。",
   "mail.import.wizard.tooMany": "单个批量迁移任务最多支持 {max} 个邮箱。",
   "mail.import.wizard.password": "密码或访问令牌",
   "mail.import.wizard.addRow": "添加邮箱",

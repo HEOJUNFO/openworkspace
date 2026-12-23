@@ -1,6 +1,7 @@
 import type { AccessExplanation, Role, SettingInEffect } from "./access.ts";
 import type { CapabilityDefinition, JsonSchema } from "./capability.ts";
 import type { EventDefinition } from "./event.ts";
+import type { ProtectionSetting } from "./protection.ts";
 
 /*
  * Operations the customer's IT runs alone (EN3; ENT-041 to ENT-045, decision 0045). What the page, the server and the
@@ -83,12 +84,24 @@ export function isRevocation(event: { type: string; data?: unknown }): boolean {
   return data.removed === true || data.state === "suspended" || data.revoked === true;
 }
 
+/** Stable display codes for new reports. Existing reports retain their original summary and reason. */
+export const restoreActions = [
+  "audit", "noEvent", "access", "driveMember", "removeMember", "suspend", "resourceGrant", "appGrant", "delegation", "event",
+] as const;
+export const restoreSkips = [
+  "empty", "noAccess", "noDriveMember", "noMember", "suspended", "noItem", "noGrant", "revoked", "noDelegation", "ended", "invalidated", "manual",
+] as const;
+
 /** An entry of the journal as a restore applied it again, or passed over it with the reason. */
 export interface RestoreStep {
   seq: number;
   at: number;
   type: string;
   workspace: string;
+  action?: (typeof restoreActions)[number];
+  /** Only identifiers already present in the summary, never the raw event payload. */
+  parameters?: Record<string, string>;
+  skipped?: (typeof restoreSkips)[number];
   /** What it did, or would have done, in words an administrator reads. */
   summary: string;
   /** Why it was passed over: what it is about is not in the backup, or a restore takes it away anyway. */
@@ -123,7 +136,11 @@ export interface RestoreReport {
 
 const stepSchema: JsonSchema = {
   type: "object", required: ["seq", "at", "type", "workspace", "summary"],
-  properties: { seq: { type: "integer" }, at: { type: "number" }, type: { type: "string" }, workspace: { type: "string" }, summary: { type: "string" }, reason: { type: "string" } },
+  properties: {
+    seq: { type: "integer" }, at: { type: "number" }, type: { type: "string" }, workspace: { type: "string" },
+    action: { enum: [...restoreActions] }, parameters: { type: "object", additionalProperties: { type: "string" } },
+    skipped: { enum: [...restoreSkips] }, summary: { type: "string" }, reason: { type: "string" },
+  },
 };
 const problemSchema: JsonSchema = {
   type: "object", required: ["kind", "message"],
@@ -218,6 +235,13 @@ export interface AccessReason {
   kind: "membership" | "role" | "setting" | "policy" | "drive" | "agent" | "protection" | "browser" | "revocation" | "part";
   /** Whether this reason allows or refuses; absent when it only informs. */
   allows?: boolean;
+  /** The page can explain the result without parsing English or exposing a provider error. */
+  detail?:
+    | { type: "protection"; onFile: boolean; setting: ProtectionSetting }
+    | { type: "browser"; name: string; system: string; state: "revoked" | "pending" | "unapproved" }
+    | { type: "browser"; name: string; system: string; state: "approved"; until: number; hardware: boolean; stale: boolean }
+    | { type: "grantRemoved"; subject?: string; everyone: boolean }
+    | { type: "administrative"; capability: string };
   /** In English, for a program and for a person reading the command line. The page words it from the fields. */
   message: string;
   role?: Role;

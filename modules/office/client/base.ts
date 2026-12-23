@@ -128,6 +128,78 @@ const localePacks = {
     import("@univerjs-pro/shape-editor-ui/locale/ar-SA"),
     import("@univerjs/thread-comment-ui/locale/ar-SA"), import("@univerjs-pro/bases-thread-comment-ui/locale/ar-SA"),
   ]),
+  "zh-HK": () => Promise.all([
+    import("@univerjs/design/locale/zh-HK"), import("@univerjs/ui/locale/zh-HK"), import("@univerjs/engine-formula/locale/zh-HK"),
+    import("@univerjs-pro/bases/locale/zh-HK"), import("@univerjs-pro/bases-ui/locale/zh-HK"),
+    import("@univerjs-pro/bases-dashboard/locale/zh-HK"), import("@univerjs-pro/bases-dashboard-ui/locale/zh-HK"),
+    import("@univerjs-pro/chart-ui/locale/zh-HK"), import("@univerjs-pro/engine-chart/locale/zh-HK"),
+    import("@univerjs-pro/shape-editor-ui/locale/zh-HK"),
+    import("@univerjs/thread-comment-ui/locale/zh-HK"), import("@univerjs-pro/bases-thread-comment-ui/locale/zh-HK"),
+  ]),
+  "ca-ES": () => Promise.all([
+    import("@univerjs/design/locale/ca-ES"), import("@univerjs/ui/locale/ca-ES"), import("@univerjs/engine-formula/locale/ca-ES"),
+    import("@univerjs-pro/bases/locale/ca-ES"), import("@univerjs-pro/bases-ui/locale/ca-ES"),
+    import("@univerjs-pro/bases-dashboard/locale/ca-ES"), import("@univerjs-pro/bases-dashboard-ui/locale/ca-ES"),
+    import("@univerjs-pro/chart-ui/locale/ca-ES"), import("@univerjs-pro/engine-chart/locale/ca-ES"),
+    import("@univerjs-pro/shape-editor-ui/locale/ca-ES"),
+    import("@univerjs/thread-comment-ui/locale/ca-ES"), import("@univerjs-pro/bases-thread-comment-ui/locale/ca-ES"),
+  ]),
+  "it-IT": () => Promise.all([
+    import("@univerjs/design/locale/it-IT"), import("@univerjs/ui/locale/it-IT"), import("@univerjs/engine-formula/locale/it-IT"),
+    import("@univerjs-pro/bases/locale/it-IT"), import("@univerjs-pro/bases-ui/locale/it-IT"),
+    import("@univerjs-pro/bases-dashboard/locale/it-IT"), import("@univerjs-pro/bases-dashboard-ui/locale/it-IT"),
+    import("@univerjs-pro/chart-ui/locale/it-IT"), import("@univerjs-pro/engine-chart/locale/it-IT"),
+    import("@univerjs-pro/shape-editor-ui/locale/it-IT"),
+    import("@univerjs/thread-comment-ui/locale/it-IT"), import("@univerjs-pro/bases-thread-comment-ui/locale/it-IT"),
+  ]),
+  "ru-RU": () => Promise.all([
+    import("@univerjs/design/locale/ru-RU"), import("@univerjs/ui/locale/ru-RU"), import("@univerjs/engine-formula/locale/ru-RU"),
+    import("@univerjs-pro/bases/locale/ru-RU"), import("@univerjs-pro/bases-ui/locale/ru-RU"),
+    import("@univerjs-pro/bases-dashboard/locale/ru-RU"), import("@univerjs-pro/bases-dashboard-ui/locale/ru-RU"),
+    import("@univerjs-pro/chart-ui/locale/ru-RU"), import("@univerjs-pro/engine-chart/locale/ru-RU"),
+    import("@univerjs-pro/shape-editor-ui/locale/ru-RU"),
+    import("@univerjs/thread-comment-ui/locale/ru-RU"), import("@univerjs-pro/bases-thread-comment-ui/locale/ru-RU"),
+  ]),
+  "pl-PL": () => Promise.all([
+    import("@univerjs/design/locale/pl-PL"), import("@univerjs/ui/locale/pl-PL"), import("@univerjs/engine-formula/locale/pl-PL"),
+    import("@univerjs-pro/bases/locale/pl-PL"), import("@univerjs-pro/bases-ui/locale/pl-PL"),
+    import("@univerjs-pro/bases-dashboard/locale/pl-PL"), import("@univerjs-pro/bases-dashboard-ui/locale/pl-PL"),
+    import("@univerjs-pro/chart-ui/locale/pl-PL"), import("@univerjs-pro/engine-chart/locale/pl-PL"),
+    import("@univerjs-pro/shape-editor-ui/locale/pl-PL"),
+    import("@univerjs/thread-comment-ui/locale/pl-PL"), import("@univerjs-pro/bases-thread-comment-ui/locale/pl-PL"),
+  ]),
+  "sk-SK": () => Promise.all([
+    import("@univerjs/design/locale/sk-SK"), import("@univerjs/ui/locale/sk-SK"), import("@univerjs/engine-formula/locale/sk-SK"),
+    import("@univerjs-pro/bases/locale/sk-SK"), import("@univerjs-pro/bases-ui/locale/sk-SK"),
+    import("@univerjs-pro/bases-dashboard/locale/sk-SK"), import("@univerjs-pro/bases-dashboard-ui/locale/sk-SK"),
+    import("@univerjs-pro/chart-ui/locale/sk-SK"), import("@univerjs-pro/engine-chart/locale/sk-SK"),
+    import("@univerjs-pro/shape-editor-ui/locale/sk-SK"),
+    import("@univerjs/thread-comment-ui/locale/sk-SK"), import("@univerjs-pro/bases-thread-comment-ui/locale/sk-SK"),
+  ]),
+  "id-ID": () => Promise.all([
+    import("@univerjs/design/locale/id-ID"), import("@univerjs/ui/locale/id-ID"), import("@univerjs/engine-formula/locale/id-ID"),
+    import("@univerjs-pro/bases/locale/id-ID"), import("@univerjs-pro/bases-ui/locale/id-ID"),
+    import("@univerjs-pro/bases-dashboard/locale/id-ID"), import("@univerjs-pro/bases-dashboard-ui/locale/id-ID"),
+    import("@univerjs-pro/chart-ui/locale/id-ID"), import("@univerjs-pro/engine-chart/locale/id-ID"),
+    import("@univerjs-pro/shape-editor-ui/locale/id-ID"),
+    import("@univerjs/thread-comment-ui/locale/id-ID"), import("@univerjs-pro/bases-thread-comment-ui/locale/id-ID"),
+  ]),
+  "vi-VN": () => Promise.all([
+    import("@univerjs/design/locale/vi-VN"), import("@univerjs/ui/locale/vi-VN"), import("@univerjs/engine-formula/locale/vi-VN"),
+    import("@univerjs-pro/bases/locale/vi-VN"), import("@univerjs-pro/bases-ui/locale/vi-VN"),
+    import("@univerjs-pro/bases-dashboard/locale/vi-VN"), import("@univerjs-pro/bases-dashboard-ui/locale/vi-VN"),
+    import("@univerjs-pro/chart-ui/locale/vi-VN"), import("@univerjs-pro/engine-chart/locale/vi-VN"),
+    import("@univerjs-pro/shape-editor-ui/locale/vi-VN"),
+    import("@univerjs/thread-comment-ui/locale/vi-VN"), import("@univerjs-pro/bases-thread-comment-ui/locale/vi-VN"),
+  ]),
+  "fa-IR": () => Promise.all([
+    import("@univerjs/design/locale/fa-IR"), import("@univerjs/ui/locale/fa-IR"), import("@univerjs/engine-formula/locale/fa-IR"),
+    import("@univerjs-pro/bases/locale/fa-IR"), import("@univerjs-pro/bases-ui/locale/fa-IR"),
+    import("@univerjs-pro/bases-dashboard/locale/fa-IR"), import("@univerjs-pro/bases-dashboard-ui/locale/fa-IR"),
+    import("@univerjs-pro/chart-ui/locale/fa-IR"), import("@univerjs-pro/engine-chart/locale/fa-IR"),
+    import("@univerjs-pro/shape-editor-ui/locale/fa-IR"),
+    import("@univerjs/thread-comment-ui/locale/fa-IR"), import("@univerjs-pro/bases-thread-comment-ui/locale/fa-IR"),
+  ]),
 };
 
 export interface BaseSession extends EditorSession {
@@ -138,6 +210,7 @@ export interface BaseSession extends EditorSession {
 
 /** On a phone the SDK's mobile interface draws the controls (phone.ts). */
 export const phone = true;
+export const prepareLocale = (locale: string) => localePacks[packLanguage(locale)]();
 /** Smart Tables uses a compact single-row desktop header without a menu bar; workspace actions live under More. */
 export const chrome = "compact" as const;
 /** Univer's Base toolbar renders Version history natively; Comments stays one-click in the compact header. */
@@ -152,7 +225,7 @@ export const mount: MountEditor<BaseSession> = async (container, file, data, opt
   const linkedFormPromise = callCapability<{ forms: { id: string; baseFileId?: string; tableId?: string }[] }>("forms.form.list", {})
     .then((res) => res.forms.filter((f) => f.baseFileId === file.id))
     .catch(() => []);
-  const { univer, license: editorLicense, newAPI } = await createProUniver(locale, localePacks[packLanguage(locale)](), phone, Boolean(together));
+  const { univer, license: editorLicense, newAPI } = await createProUniver(locale, prepareLocale(locale), phone, Boolean(together));
   let stopTheme: (() => void) | undefined;
   try {
     // The Base keeps its own layout: tables, views and field tools are the SDK's interface.

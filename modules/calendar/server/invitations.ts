@@ -30,48 +30,6 @@ import type { Notifications } from "@open-workspace/server-core/notifications";
  * `calendar:<event>:cancelled:<occurrence>`.
  */
 
-/** What the calendar tells, by language: English complete and Chinese beside it (GLB-021). */
-export const invitationTexts = {
-  "en-US": {
-    "calendar.reconnect.title": "Reconnect {calendar}",
-    "calendar.reconnect.body": "Sync for {account} is paused. Sign in again to resume it.",
-    "calendar.syncConflict.paused": "Sync paused · {named, select, yes {{title}} other {Untitled meeting}}",
-    "calendar.syncConflict.address": "{dated, select, yes {Occurrence {occurrence}. } other {}}Add an email address for each invited workspace member to sync this meeting.",
-    "calendar.syncConflict.roster": "{dated, select, yes {Occurrence {occurrence}. } other {}}Google returned a partial guest list. Update the guests in Google Calendar.",
-    "calendar.syncConflict.recurrence": "{dated, select, yes {Occurrence {occurrence}. } other {}}OWS cannot import this repeat rule. Review the series in Google Calendar.",
-    "calendar.syncConflict.title": "Calendar sync conflict · {named, select, yes {{title}} other {Untitled meeting}}",
-    "calendar.syncConflict.body": "{dated, select, yes {Occurrence {occurrence}. } other {}}OWS and Google Calendar have different edits. Both copies are preserved. Other meetings continue to sync.",
-    "calendar.reminder.title": "{named, select, yes {{title}} other {Calendar event}}",
-    "calendar.reminder.when": "{allDay, select, yes {All day on {start}} other {Starts {start}}}",
-    "calendar.invitation.new": "{actor} invited you to {hasTitle, select, yes {“{title}”} other {an event}}",
-    "calendar.invitation.changed": "{actor} changed the time of {hasTitle, select, yes {“{title}”} other {an event}}",
-    "calendar.invitation.cancelled": "{actor} cancelled {hasTitle, select, yes {“{title}”} other {an event}}",
-    "calendar.invitation.when": "{allDay, select, yes {{start}, all day} other {{start}}}{repeats, select, yes {, repeating} other {}}",
-    "calendar.invitation.newOccurrence": "{actor} invited you to one occurrence of {hasTitle, select, yes {“{title}”} other {an event}}",
-    "calendar.invitation.changedOccurrence": "{actor} changed the time of one occurrence of {hasTitle, select, yes {“{title}”} other {an event}}",
-    "calendar.invitation.cancelledOccurrence": "{actor} cancelled one occurrence of {hasTitle, select, yes {“{title}”} other {an event}}",
-  },
-  "zh-CN": {
-    "calendar.reconnect.title": "请重新授权 {calendar}",
-    "calendar.reconnect.body": "{account} 的同步已暂停。点击此提醒重新授权即可恢复同步。",
-    "calendar.syncConflict.paused": "同步已暂停 · {named, select, yes {{title}} other {无标题会议}}",
-    "calendar.syncConflict.address": "{dated, select, yes {原定时间 {occurrence}。} other {}}请为每位受邀的工作区成员补充邮箱，以继续同步这场会议。",
-    "calendar.syncConflict.roster": "{dated, select, yes {原定时间 {occurrence}。} other {}}Google 只返回了部分来宾，请在 Google 日历中更新来宾名单。",
-    "calendar.syncConflict.recurrence": "{dated, select, yes {原定时间 {occurrence}。} other {}}OWS 无法导入这条重复规则，请在 Google 日历中查看该系列会议。",
-    "calendar.syncConflict.title": "日历同步冲突 · {named, select, yes {{title}} other {无标题会议}}",
-    "calendar.syncConflict.body": "{dated, select, yes {原定时间 {occurrence}。} other {}}OWS 和 Google 日历各有修改，两边的版本均已保留。其他会议会继续同步。",
-    "calendar.reminder.title": "{named, select, yes {{title}} other {日程提醒}}",
-    "calendar.reminder.when": "{allDay, select, yes {{start}，全天} other {{start}开始}}",
-    "calendar.invitation.new": "{actor}邀请您参加{hasTitle, select, yes {“{title}”} other {一个活动}}",
-    "calendar.invitation.changed": "{actor}更改了{hasTitle, select, yes {“{title}”} other {一个活动}}的时间",
-    "calendar.invitation.cancelled": "{actor}取消了{hasTitle, select, yes {“{title}”} other {一个活动}}",
-    "calendar.invitation.when": "{allDay, select, yes {{start}，全天} other {{start}}}{repeats, select, yes {，重复} other {}}",
-    "calendar.invitation.newOccurrence": "{actor}邀请您参加{hasTitle, select, yes {“{title}”} other {一个活动}}中的一次",
-    "calendar.invitation.changedOccurrence": "{actor}更改了{hasTitle, select, yes {“{title}”} other {一个活动}}中一次的时间",
-    "calendar.invitation.cancelledOccurrence": "{actor}取消了{hasTitle, select, yes {“{title}”} other {一个活动}}中的一次",
-  },
-};
-
 export type InvitationKind = "new" | "changed" | "cancelled";
 
 /** What an invitation is about: the event as it is after the change, never a copy kept anywhere. */

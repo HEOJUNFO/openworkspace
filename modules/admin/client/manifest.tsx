@@ -6,7 +6,8 @@ import { callCapability } from "@open-workspace/client-core/capabilities";
 import { registerMessages } from "@open-workspace/client-core/i18n";
 import { ShieldCheck } from "@open-workspace/client-core/ui/icons";
 
-registerMessages("admin", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("admin", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /**
  * Admin: the settings of every module the server has, for those who administer the workspace. The launcher shows

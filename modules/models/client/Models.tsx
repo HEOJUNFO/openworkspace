@@ -16,7 +16,8 @@ import { FEATURE_SUITES } from "@open-workspace/core/feature-suites";
 import { administers } from "@open-workspace/core/organization";
 import { setupCapabilities } from "@open-workspace/core/setup";
 import LearningDataTab from "./LearningData";
-import { RecommendedFeatures, modelSupportsReasoningEffort, presetText, useMissingNote, REASONING_EFFORT_LEVELS, type ReasoningEffortLevel } from "./Setup";
+import { displayList, modelUseDescription, modelUseLabel, presetText } from "./model-text";
+import { RecommendedFeatures, modelSupportsReasoningEffort, useMissingNote, REASONING_EFFORT_LEVELS, type ReasoningEffortLevel } from "./Setup";
 import "./models.css";
 
 const ReleasesTab = lazy(() => import("./ReleasesTab"));
@@ -165,6 +166,7 @@ function useRefusal() {
 
 /** A capability's answer, read when the tab opens and again on `reload`. */
 function useAnswer<T>(id: string, input: object = {}) {
+  const locale = useLocale();
   const refusal = useRefusal();
   const [answer, setAnswer] = useState<T>();
   const [failure, setFailure] = useState("");
@@ -176,7 +178,7 @@ function useAnswer<T>(id: string, input: object = {}) {
       .then((value) => { if (pass.current === version) { setAnswer(value); setFailure(""); } })
       .catch((error: unknown) => { if (pass.current === version) setFailure(refusal(error)); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, key]);
+  }, [id, key, locale]);
   useEffect(reload, [reload]);
   return { answer, failure, reload };
 }
@@ -345,7 +347,7 @@ function RolesTab({ canSetUp, setUp, onSetUp, canEdit, canReplay }: { canSetUp: 
             <td data-label={t("models.roles.following")}>
               <div className="md-role-summary">
                 <span>{t("models.roles.followingCount", { count: entry.followingFeatureCount })}</span>
-                {entry.followingFeatures.length > 0 && <span className="md-sub">{entry.followingFeatures.map((each) => each.name).join(", ")}</span>}
+                {entry.followingFeatures.length > 0 && <span className="md-sub">{displayList(entry.followingFeatures.map((each) => each.name))}</span>}
                 {entry.overrides.length > 0 && <button type="button" className="md-link" aria-expanded={expanded}
                   aria-label={t("models.roles.overridesOf", { role: roleName })}
                   onClick={() => setOpenOverrides((current) => ({ ...current, [entry.role]: !current[entry.role] }))}>
@@ -367,7 +369,7 @@ function RolesTab({ canSetUp, setUp, onSetUp, canEdit, canReplay }: { canSetUp: 
               <ul className="md-overrides-list">
                 {entry.overrides.map((override) => <li key={override.use}>
                   <span className="md-badge-override">{t("models.features.overridesRole")}</span>
-                  <strong>{override.featureName ? `${override.featureName} — ${override.label}` : override.label}</strong>
+                  <strong>{override.featureName && `${override.featureName} — `}{modelUseLabel(override.use, override.label)}</strong>
                   <span>{label(override.model)}</span>
                   {override.overrideBy && <span className="md-sub">{t("models.roles.overrideBy", { who: override.overrideBy })}</span>}
                   <span className="md-sub">{override.overrideReason ?? t("models.roles.overrideNoReason")}</span>
@@ -534,9 +536,9 @@ function EditRoleDialog({ role, models, connections, enabledConnections, label, 
         {previewFailure && <p className="error" role="alert">{previewFailure}</p>}
         {preview && <>
           {preview.affectedFeatureCount > 0
-            ? <p>{t("models.roles.impactAffected", { count: preview.affectedFeatureCount, names: preview.affectedFeatures.map((each) => each.name).join(", ") })}</p>
+            ? <p>{t("models.roles.impactAffected", { count: preview.affectedFeatureCount, names: displayList(preview.affectedFeatures.map((each) => each.name)) })}</p>
             : preview.affectedUseCount > 0
-              ? <p>{t("models.roles.impactAffected", { count: preview.affectedUseCount, names: preview.affectedUses.map((each) => each.label).join(", ") })}</p>
+              ? <p>{t("models.roles.impactAffected", { count: preview.affectedUseCount, names: displayList(preview.affectedUses.map((each) => modelUseLabel(each.use, each.label))) })}</p>
               : <p>{t("models.roles.impactNone")}</p>}
           {preview.unaffectedOverrideCount > 0 && <p>{t("models.roles.impactOverrides", { count: preview.unaffectedOverrideCount })}</p>}
           {(preview.affectedUseCount > 0 || preview.currentCost30dMicros > 0) && (
@@ -644,7 +646,10 @@ function ConnectionsTab({ deployment, canSetUp }: { canSetUp: boolean; deploymen
   const routeLabel = useRouteLabel();
   const [timings, setTimings] = useState<Record<string, Record<string, number>>>({});
   const [failure, setFailure] = useState("");
-  const presetName = (id: string) => presets.answer?.find((preset) => preset.id === id)?.name ?? id;
+  const presetName = (id: string) => {
+    const preset = presets.answer?.find((item) => item.id === id);
+    return preset ? presetText(preset, "name") : id;
+  };
   const when = (at: number) => displayDate(at, locale, { dateStyle: "medium", timeStyle: "short" });
   const firstConnection = connections.answer?.length === 0;
   const needsTest = deployment && connections.answer?.length === 1 && connections.answer[0].enabled && !connections.answer[0].health;
@@ -900,7 +905,7 @@ function Declared({ feature }: { feature: Feature }) {
   return <span className="md-chips md-declared">
     {feature.new && <span className="md-chip md-new">{t("models.features.new")}</span>}
     <span className="md-chip">{t(`models.features.runs.${feature.runs}`)}</span>
-    <span className="md-chip">{t("models.features.sends", { what: feature.sends.map((each) => t(`models.features.send.${each}`)).join(", ") })}</span>
+    <span className="md-chip">{t("models.features.sends", { what: displayList(feature.sends.map((each) => t(`models.features.send.${each}`))) })}</span>
   </span>;
 }
 
@@ -1040,16 +1045,17 @@ function FeaturesTab({ canSetUp, canManage, setUp, target, onSetUp, modelsConfig
               </tr>
               {open[feature.id] && feature.uses.map((use) => {
                 const roleName = t(`models.roles.${use.role}`);
+                const useName = modelUseLabel(use.id, use.label);
                 const draft = overriding[use.id];
                 const options = usable(use.kind, use.needs);
                 return <tr key={use.id} className={`md-use-row${use.enabled ? "" : " md-off"}`} data-use={use.id}>
-                  <td className="ad-record-title"><span className="md-indent"><strong>{use.label}</strong><span className="md-sub">{use.description}</span>
+                  <td className="ad-record-title"><span className="md-indent"><strong>{useName}</strong><span className="md-sub">{modelUseDescription(use.id, use.description)}</span>
                     <span className="md-sub"><code className="ad-code">{use.id}</code> · {roleName}</span></span></td>
                   <td data-label={t("models.uses.model")}>
                     <div className="md-override-controls">
                       {draft ? <div className="md-override-form">
-                        <label className="md-field">{t("models.uses.modelOf", { use: use.label })}
-                          <SelectControl className="ad-input md-select" aria-label={t("models.uses.modelOf", { use: use.label })}
+                        <label className="md-field">{t("models.uses.modelOf", { use: useName })}
+                          <SelectControl className="ad-input md-select" aria-label={t("models.uses.modelOf", { use: useName })}
                             value={draft.model} onChange={(event) => setOverriding((current) => ({ ...current, [use.id]: { ...draft, model: event.target.value } }))}>
                             <option value="">{t("models.features.choose")}</option>
                             {options.map((model) => <option key={keyOf(model)} value={keyOf(model)}>{label(model)}</option>)}
@@ -1077,7 +1083,7 @@ function FeaturesTab({ canSetUp, canManage, setUp, target, onSetUp, modelsConfig
                           <span className="md-badge-role">{t("models.features.followsRole", { role: roleName })}</span>
                           {use.model && <span>{label(use.model)}</span>}
                         </div>
-                        <button type="button" className="ad-button" aria-label={t("models.features.overrideUse", { use: use.label })}
+                        <button type="button" className="ad-button" aria-label={t("models.features.overrideUse", { use: useName })}
                           onClick={() => setOverriding((current) => ({ ...current, [use.id]: { model: use.model ? keyOf(use.model) : (options[0] ? keyOf(options[0]) : ""), reason: "" } }))}>
                           {t("models.features.override")}
                         </button>
@@ -1096,11 +1102,11 @@ function FeaturesTab({ canSetUp, canManage, setUp, target, onSetUp, modelsConfig
                           </span>}
                         </>}
                         <div className="md-override-actions">
-                          <button type="button" className="ad-button" aria-label={t("models.features.followRoleUse", { use: use.label })}
+                          <button type="button" className="ad-button" aria-label={t("models.features.followRoleUse", { use: useName })}
                             onClick={() => changeUse(use, { followsRole: true })}>
                             {t("models.features.followRole")}
                           </button>
-                          <button type="button" className="ad-button" aria-label={t("models.features.overrideUse", { use: use.label })}
+                          <button type="button" className="ad-button" aria-label={t("models.features.overrideUse", { use: useName })}
                             onClick={() => setOverriding((current) => ({ ...current, [use.id]: { model: use.model ? keyOf(use.model) : (options[0] ? keyOf(options[0]) : ""), reason: use.overrideReason ?? "" } }))}>
                             {t("models.features.override")}
                           </button>
@@ -1112,7 +1118,7 @@ function FeaturesTab({ canSetUp, canManage, setUp, target, onSetUp, modelsConfig
                   <td/>
                   <td data-label={t("models.uses.status")}>{use.availability.state === "ready" ? <span className="ad-status">{t("models.features.ready")}</span>
                     : <span className="md-problem"><span className={`ad-status ${use.availability.state === "not_enabled" ? "not_loaded" : "refused"}`}>{t(`models.state.${use.availability.state}`)}</span>{use.availability.reason}</span>}</td>
-                  <td data-label={t("models.models.on")}><label className="ad-switch"><input type="checkbox" role="switch" checked={use.enabled} aria-label={t("models.uses.turn", { use: use.label })}
+                  <td data-label={t("models.models.on")}><label className="ad-switch"><input type="checkbox" role="switch" checked={use.enabled} aria-label={t("models.uses.turn", { use: useName })}
                     onChange={(event) => changeUse(use, { enabled: event.target.checked })}/>
                     <span>{use.enabled ? t("models.on") : t("models.off")}</span></label></td>
                 </tr>;
@@ -1158,12 +1164,12 @@ function TurnOn({ feature, usable, label, onClose, onDone }: {
         }),
     }).then(onDone)}>
     <p>{text.description(feature)}</p>
-    <p className="md-hint">{t(`models.features.runs.${feature.runs}.about`)} {t("models.features.sends", { what: feature.sends.map((each) => t(`models.features.send.${each}`)).join(", ") })}</p>
+    <p className="md-hint">{t(`models.features.runs.${feature.runs}.about`)} {t("models.features.sends", { what: displayList(feature.sends.map((each) => t(`models.features.send.${each}`))) })}</p>
     {live.map((use) => {
       const roleName = t(`models.roles.${use.role}`);
       const isOverride = Boolean(chosen[use.id] && chosen[use.id] !== FOLLOW_ROLE);
       return <div key={use.id}>
-        <label className="md-field">{t("models.uses.modelOf", { use: use.label })}
+        <label className="md-field">{t("models.uses.modelOf", { use: modelUseLabel(use.id, use.label) })}
           <SelectControl value={chosen[use.id]} onChange={(event) => setChosen((current) => ({ ...current, [use.id]: event.target.value }))}>
             {use.proposalFollowsRole && use.proposal
               ? <option value={FOLLOW_ROLE}>{t("models.features.followOption", { role: roleName, model: label(use.proposal) })}</option>
@@ -1428,20 +1434,20 @@ function NewFeatures() {
   const fresh = (features.answer?.features ?? []).filter((feature) => feature.new);
   if (gone || fresh.length === 0) return null;
   return <div className="md-notice" role="status">
-    <p>{t("models.features.arrived", { count: fresh.length, names: fresh.map((feature) => text.name(feature)).join(", ") })}</p>
+    <p>{t("models.features.arrived", { count: fresh.length, names: displayList(fresh.map((feature) => text.name(feature))) })}</p>
     <a className="md-notice-link" href="#/admin/p/models.ai/features">{t("models.features.review")}</a>
     <button type="button" className="text-button" onClick={() => { setGone(true); void capability("models.feature.acknowledge", {}).catch(() => setGone(false)); }}>{t("models.features.gotIt")}</button>
   </div>;
 }
 
-function Fallbacks({ use, options, label, onChange }: { use: Pick<Use, "label" | "model" | "fallbacks">; options: Model[]; label: (ref: Ref) => string; onChange: (fallbacks: Ref[]) => void }) {
+function Fallbacks({ use, options, label, onChange }: { use: Pick<Use, "id" | "label" | "model" | "fallbacks">; options: Model[]; label: (ref: Ref) => string; onChange: (fallbacks: Ref[]) => void }) {
   const t = useT();
   const left = options.filter((model) => !use.fallbacks.some((ref) => same(ref, model)) && !same(model, use.model));
   return <div className="md-fallbacks">
     {use.fallbacks.length > 0 && <ol>{use.fallbacks.map((ref) => <li key={keyOf(ref)}>{label(ref)}
       <button type="button" className="md-unlink" aria-label={t("models.uses.removeFallback", { model: label(ref) })} title={t("models.remove")}
         onClick={() => onChange(use.fallbacks.filter((each) => !same(each, ref)))}><X size={14}/></button></li>)}</ol>}
-    {left.length > 0 && <SelectControl className="ad-input md-select" aria-label={t("models.uses.addFallback", { use: use.label })} value=""
+    {left.length > 0 && <SelectControl className="ad-input md-select" aria-label={t("models.uses.addFallback", { use: modelUseLabel(use.id, use.label) })} value=""
       onChange={(event) => { const ref = refOf(event.target.value); if (ref) onChange([...use.fallbacks, ref]); }}>
       <option value="">{t("models.uses.add")}</option>
       {left.map((model) => <option key={keyOf(model)} value={keyOf(model)}>{label(model)}</option>)}
@@ -1523,7 +1529,7 @@ function UsageTab() {
           <td data-label={t("models.models.model")}>{entry.model}<span className="md-sub">{entry.connectionName ?? entry.connection}</span></td>
           <td data-label={t("models.usage.tokens")}>{t("models.usage.tokensValue", { input: number(entry.inputTokens), output: number(entry.outputTokens) })}</td>
           <td data-label={t("models.usage.cost")}>{cost(entry.costMicros)}</td>
-          <td data-label={t("models.usage.time")}>{t("models.usage.seconds", { seconds: (entry.durationMs / 1000).toFixed(1) })}</td>
+          <td data-label={t("models.usage.time")}>{t("models.usage.seconds", { seconds: displayNumber(entry.durationMs / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</td>
           <td className="ad-record-status"><span className={`ad-status ${entry.outcome === "done" ? "" : entry.outcome === "waited" || entry.outcome === "rate_limited" ? "task-waiting" : "refused"}`}>{t(`models.outcome.${entry.outcome}`)}</span>
             {entry.detail && <span className="md-sub">{entry.detail}</span>}</td>
         </tr>)}</tbody>
@@ -1608,7 +1614,7 @@ function MemberPolicy({ initial, providers, disabled, save }: {
         {checked("source:chat", t("models.keys.chat"))}
       </div>}
       <h3>{t("models.keys.providers")}</h3>
-      {providers.map(item => checked("provider:" + item.id, item.name))}
+      {providers.map(item => checked("provider:" + item.id, presetText(item, "name")))}
       <label className="md-field">{t("models.keys.specific")}
         <input value={models} disabled={disabled} onChange={event => setModels(event.target.value)}/>
       </label>

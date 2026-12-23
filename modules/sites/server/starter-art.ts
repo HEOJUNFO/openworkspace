@@ -17,6 +17,8 @@ const artwork = {
 // Only these immutable server-created objects can carry images into a draft without a Drive reference.
 // A JSON input with the same path or even the same bytes is still an upload.
 const originals = new WeakSet<SiteFileInput>();
+// A preview can compare several language editions. Read each bundled image only once.
+const bundled = new Map<keyof typeof artwork, SiteFileInput>();
 export const isStarterPhoto = (file: SiteFileInput) => originals.has(file);
 
 /** Recreate the trusted object only for a verified bundled file recovered from a saved Site. */
@@ -29,8 +31,11 @@ export function savedPhoto(path: string, content: string) {
 
 export function photos(...names: (keyof typeof artwork)[]): SiteFileInput[] {
   return names.map((name) => {
+    const cached = bundled.get(name);
+    if (cached) return cached;
     const photo = Object.freeze({ path: `${name}.webp`, encoding: "base64", content: readFileSync(artwork[name], "base64") });
     originals.add(photo);
+    bundled.set(name, photo);
     return photo;
   });
 }

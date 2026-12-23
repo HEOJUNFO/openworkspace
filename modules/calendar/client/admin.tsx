@@ -3,7 +3,8 @@ import type { AdminPage } from "@open-workspace/client-core/admin";
 import { adminPrivilegeIds as ids } from "@open-workspace/core/admin-privileges";
 import { registerMessages } from "@open-workspace/client-core/i18n";
 
-registerMessages("calendar", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("calendar", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 export const calendarPages: AdminPage[] = [
   { id: "calendar.settings", section: "apps", name: "Calendar", messages: "calendar", order: 31, privileges: { organization: [ids.calendarProvidersManage] }, Page: lazy(() => import("./AdminCalendarProviders")) },

@@ -1,3 +1,4 @@
+import { chatTextsFor } from "./summary-messages.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { CONVERSATION, chatRoute } from "@open-workspace/chat-contracts";
 import type { Availability, CapabilityDefinition } from "@open-workspace/core/capability";
@@ -33,20 +34,6 @@ import type { SpaceAgents } from "./space-agent.ts";
 
 export const DECISION_TASK = "chat.agent.decision.due";
 export interface DecisionTask { conversation: string; thread: string; decision: string; by?: string }
-
-const phrases = {
-  en: {
-    title: (space: string) => `Decision log · ${space}`,
-    card: "The decision log of this space: each decision with its date, who decided and its thread. Members can edit it.",
-    entry: (date: string, decision: string, by: string | undefined, link: string) => `${date} · ${decision}${by ? ` · Decided by ${by}` : ""} · ${link}`,
-  },
-  zh: {
-    title: (space: string) => `决定记录 · ${space}`,
-    card: "本聊天室的决定记录：每项决定的日期、决定人及其讨论串。成员可以编辑。",
-    entry: (date: string, decision: string, by: string | undefined, link: string) => `${date} · ${decision}${by ? ` · 决定人：${by}` : ""} · ${link}`,
-  },
-};
-const phrasesFor = (locale: string | undefined) => locale?.toLowerCase().startsWith("zh") ? phrases.zh : phrases.en;
 
 export interface DecisionLogDeps {
   chat: Pick<Chat, "rolesOf">;
@@ -128,15 +115,15 @@ export function decisionLog(deps: DecisionLogDeps) {
     if (!role) throw new WorkspaceError("forbidden", "The agent's person is no longer a member of the organization.");
     const owner: ExecutionContext = { workspace, role, actor: { id: person, name: person, kind: "person" }, scopes: ["read"], channel: "automation", requestId: randomUUID() };
     const { uiLocale, timeZone } = await localized(workspace);
-    const words = phrasesFor(uiLocale);
+    const t = await chatTextsFor(uiLocale);
 
     // The log, made the first time and posted as a card that shares it with the conversation (items 10 and 12).
     let file = record.decisionLog?.file;
     let card: string | undefined;
     if (!file || (deps.documents && !await deps.documents.find(callerOf(owner), file).catch(() => undefined))) {
-      const made = await registry.execute("office.document.create", { kind: "doc", name: words.title(space.name).slice(0, 200) }, callIn(context)) as { id: string };
+      const made = await registry.execute("office.document.create", { kind: "doc", name: t("chat.decisionLog.title", { space: space.name }).slice(0, 200) }, callIn(context)) as { id: string };
       file = made.id;
-      const posted = await deps.agents.post(context, { conversation: id, text: words.card, files: [file], share: "editor", id: "agent-decision-log-" + createHash("sha256").update(file).digest("hex").slice(0, 40) }, under);
+      const posted = await deps.agents.post(context, { conversation: id, text: t("chat.decisionLog.card"), files: [file], share: "editor", id: "agent-decision-log-" + createHash("sha256").update(file).digest("hex").slice(0, 40) }, under);
       card = posted.id;
       const at = now();
       await repository.atomically(workspace, async (store) => {
@@ -147,7 +134,10 @@ export function decisionLog(deps: DecisionLogDeps) {
 
     // Appended at the end, as the agent: what people wrote stays (RTC-047); with review on it goes to a worktree (AGP-050).
     const date = deps.time.toLocal(new Date(now()).toISOString(), timeZone).slice(0, 10);
-    const line = words.entry(date, decision.replace(/\s+/g, " "), by, "#" + chatRoute({ conversation: id, thread }));
+    const line = t("chat.decisionLog.entry", {
+      date, decision: decision.replace(/\s+/g, " "), by: by ?? "", hasAuthor: by ? "yes" : "no",
+      link: "#" + chatRoute({ conversation: id, thread }),
+    });
     const call = callIn(context);
     await registry.execute("office.doc.write", { id: file, text: line, mode: "append" }, call);
     const worktree = Boolean(await deps.review?.()?.holds(call, file).catch(() => false));

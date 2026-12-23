@@ -254,11 +254,14 @@ test("optimistic concurrency, prompt tag sanitization, opening recap, expiry and
 
   // Opening recap formats decisions and action items in EN and zh-CN.
   const action = await placeMemory.add(ada, { placeKind: "meeting_series", placeId: "series-a", category: "action_item", text: "Bob sends Q3 forecast" });
-  const enRecap = formatOpeningRecap([updated, action], "en-US");
+  const enRecap = await formatOpeningRecap([updated, action], "en-US");
   assert.ok(enRecap?.includes("Last decisions: Ship Tuesday"));
   assert.ok(enRecap?.includes("Open action items: Bob sends Q3 forecast"));
-  const zhRecap = formatOpeningRecap([updated, action], "zh-CN");
-  assert.ok(zhRecap?.includes("Ship Tuesday"));
+  const zhRecap = await formatOpeningRecap([updated, action], "zh-CN");
+  assert.ok(zhRecap?.includes("上次决议：Ship Tuesday"));
+  const jaRecap = await placeMemory.port.openingRecap([updated, action], "ja");
+  assert.ok(jaRecap?.includes("前回の決定事項：Ship Tuesday"));
+  assert.ok(jaRecap?.includes("Bob sends Q3 forecast"));
   assert.ok(zhRecap?.includes("Bob sends Q3 forecast"));
 
   // Expiry hides expired entry automatically, and workspace-wide sweep without `before` (spaceDays === 0) purges expired notes!

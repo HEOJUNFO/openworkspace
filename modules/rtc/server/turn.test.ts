@@ -5,9 +5,11 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { productLocalization } from "@open-workspace/server-core/localization";
 import { initializeLanHttps } from "@open-workspace/server-core/tls/lan";
 import { decodeStun, encodeStun, probeIceServer, stunIntegrityHolds, stunKey, xorAddress } from "./probe.ts";
 import { iceServersFor, iceUrlSafetyProblem, isBlockedRelayIp, parseIceUrl, summarizeIceUrls, turnCredential } from "./turn.ts";
+import { texts } from "./texts.ts";
 import { turnStandIn } from "./turn.testing.ts";
 
 /*
@@ -77,6 +79,12 @@ test("the probe says which way through a TURN server is open, and where the othe
   assert.match(wrong.detail, /static-auth-secret/);
   const none = await probeIceServer(`turn:127.0.0.1:${turn.tcpPort}?transport=tcp`, { timeoutMs: 1000, allowLoopback: true });
   assert.deepEqual([none.ok, none.step], [false, "credentials"]);
+  const japanese = await texts({ localization: { ...productLocalization, uiLocale: "ja-JP" } });
+  const localized = await probeIceServer(none.url, { t: japanese, timeoutMs: 1000, allowLoopback: true });
+  assert.deepEqual([localized.ok, localized.step, localized.url], [false, none.step, none.url]);
+  assert.match(localized.detail, /認証情報/);
+  assert.match(localized.detail, /WORKSPACE_RTC_TURN_SECRET/);
+
   // A credential that expired is refused by the TURN server itself.
   const expired = await probeIceServer(`turn:127.0.0.1:${turn.tcpPort}?transport=tcp`, { secret: SECRET, now: Date.now() - 3_600_000, timeoutMs: 1000, allowLoopback: true });
   assert.deepEqual([expired.ok, expired.step], [false, "credentials"]);

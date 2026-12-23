@@ -1,5 +1,5 @@
 import type { LocalizationService } from "@open-workspace/server-core/localization";
-import { texts } from "./texts.ts";
+import { texts, type Text } from "./texts.ts";
 import { randomUUID } from "node:crypto";
 import { personInPerson } from "@open-workspace/core/agent-delegation";
 import {
@@ -17,7 +17,7 @@ import { noteAudit, type AuditRecord, type AuditRepository } from "@open-workspa
 import type { Capability } from "@open-workspace/server-core/capabilities";
 import type { Events } from "@open-workspace/server-core/events";
 import type { Memberships } from "@open-workspace/server-core/memberships";
-import type { SecurityAlertRepository } from "@open-workspace/server-core/security-alerts";
+import type { SecurityAlertRepository, StoredSecurityAlert } from "@open-workspace/server-core/security-alerts";
 
 /*
  * Security Alerts & Alert Center (BP16):
@@ -82,6 +82,32 @@ const SHARING_OR_INVITE_CAPS = new Set([
 
 const DOWNLOAD_CAPS = new Set(["drive.file.download", "office.document.export", "media.image.export"]);
 
+const alertMessages = {
+  provider: ["admin.alertText.saml", "admin.alertText.provider"],
+  granted: ["admin.alertText.role", "admin.alertText.granted"],
+  request: ["admin.alertText.export", "admin.alertText.request"],
+  attempts: ["admin.alertText.signin", "admin.alertText.attempts"],
+  samlFailures: ["admin.alertText.saml", "admin.alertText.samlFailures"],
+  policy: ["admin.alertText.refused", "admin.alertText.policy"],
+  downloaded: ["admin.alertText.downloads", "admin.alertText.downloaded"],
+  requested: ["admin.alertText.export", "admin.alertText.requested"],
+  updated: ["admin.alertText.role", "admin.alertText.updated"],
+} as const;
+
+function describeAlert(t: Text, variant: keyof typeof alertMessages, parameters: Record<string, string | number>) {
+  const [title, summary] = alertMessages[variant];
+  const values = variant === "request" && !parameters.scope ? { ...parameters, scope: t("admin.alertText.scope") } : parameters;
+  return { title: t(title, values), summary: t(summary, values), display: { variant, parameters } };
+}
+
+function presentAlert({ display, ...alert }: StoredSecurityAlert, t: Text): SecurityAlert {
+  if (!display || !Object.hasOwn(alertMessages, display.variant)) return alert;
+  const parameters = { ...display.parameters };
+  if ("count" in parameters) parameters.count = alert.eventCount;
+  const { title, summary } = describeAlert(t, display.variant as keyof typeof alertMessages, parameters);
+  return { ...alert, title, summary };
+}
+
 export interface SecurityAlertServiceOptions {
   localization?: LocalizationService;
   repository?: SecurityAlertRepository;
@@ -110,7 +136,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
     }, { subject: alert.id });
   }
 
-  async function raiseAlert(context: ExecutionContext, candidate: SecurityAlert): Promise<{ alert: SecurityAlert; created: boolean }> {
+  async function raiseAlert(context: ExecutionContext, candidate: StoredSecurityAlert): Promise<{ alert: StoredSecurityAlert; created: boolean }> {
     const result = await repository!.upsert(candidate);
     if (result.created) await publishRaised(context, result.alert);
     return result;
@@ -145,8 +171,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
           kind: "saml_sso_failure",
           severity: "high",
           status: "open",
-          title: t("admin.alertText.saml"),
-          summary: t("admin.alertText.provider", { provider, reason }),
+          ...describeAlert(t, "provider", { provider, reason }),
           dedupeKey: `saml_sso_failure:${provider}:${bucket}`,
           resourceType: "identity.ssoprovider",
           resourceId: provider,
@@ -169,8 +194,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
           kind: "admin_privilege_granted",
           severity: "high",
           status: "open",
-          title: t("admin.alertText.role", { role }),
-          summary: t("admin.alertText.granted", { user: userId, role, actor: event.actorid }),
+          ...describeAlert(t, "granted", { user: userId, role, actor: event.actorid }),
           dedupeKey: `admin_privilege_granted:${userId}:${role}:${bucket}`,
           actorId: event.actorid,
           resourceType: "organization.member",
@@ -194,8 +218,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
           kind: "data_export_requested",
           severity: "medium",
           status: "open",
-          title: t("admin.alertText.export"),
-          summary: t("admin.alertText.request", { id: exportId, actor: requestedBy, scope: apps.length ? apps.join(", ") : t("admin.alertText.scope") }),
+          ...describeAlert(t, "request", { id: exportId, actor: requestedBy, scope: apps.join(", ") }),
           dedupeKey: `data_export_requested:${exportId}`,
           actorId: requestedBy,
           resourceType: "admin.export",
@@ -237,20 +260,22 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
       limit?: number;
     }>(securityAlertCapabilities.list, async (input, context) => {
       administering(context);
-      return repository.list(context.workspace, {
+      const alerts = await repository.list(context.workspace, {
         status: input.status,
         severity: input.severity,
         kind: input.kind,
         actorId: input.actor,
         limit: input.limit ?? 50,
       });
+      const t = await texts(context);
+      return alerts.map((alert) => presentAlert(alert, t));
     }),
 
     make<{ id: string }>(securityAlertCapabilities.get, async ({ id }, context) => {
       administering(context);
       const alert = await repository.get(context.workspace, id);
       if (!alert) throw new WorkspaceError("not_found", "There is no such security alert in this organization.");
-      return alert;
+      return presentAlert(alert, await texts(context));
     }),
 
     make<{
@@ -307,7 +332,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
         ...(updated.assignee ? { assignee: updated.assignee } : {}),
         updatedBy: context.actor.id,
       }, { subject: updated.id });
-      return updated;
+      return presentAlert(updated, await texts(context));
     }),
 
     make<{ windowMinutes?: number }>(securityAlertCapabilities.evaluate, async (input, context): Promise<AlertEvaluationResult> => {
@@ -320,7 +345,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
       const bucket = dayBucket(evaluatedAt);
       const records = await scanRecentAudit(context.workspace, from, to);
 
-      const candidates: SecurityAlert[] = [];
+      const candidates: StoredSecurityAlert[] = [];
 
       // 1. Brute-force / repeated failed sign-ins per actor.
       const failedSignInsByActor = new Map<string, AuditRecord[]>();
@@ -378,8 +403,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
           kind: "brute_force_signin",
           severity: list.length >= BRUTE_FORCE_THRESHOLD * 2 ? "critical" : "high",
           status: "open",
-          title: t("admin.alertText.signin", { count: list.length }),
-          summary: t("admin.alertText.attempts", { name: actorName, id: actorId, count: list.length, minutes: windowMinutes }),
+          ...describeAlert(t, "attempts", { name: actorName, id: actorId, count: list.length, minutes: windowMinutes }),
           dedupeKey: `brute_force_signin:${actorId}:${bucket}`,
           actorId,
           actorName,
@@ -401,8 +425,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
           kind: "saml_sso_failure",
           severity: "high",
           status: "open",
-          title: t("admin.alertText.saml"),
-          summary: t("admin.alertText.samlFailures", { count: list.length, provider }),
+          ...describeAlert(t, "samlFailures", { count: list.length, provider }),
           dedupeKey: `saml_sso_failure:${provider}:${bucket}`,
           resourceType: "identity.ssoprovider",
           resourceId: provider,
@@ -426,8 +449,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
           kind: "untrusted_domain_sharing_refused",
           severity: "medium",
           status: "open",
-          title: t("admin.alertText.refused"),
-          summary: t("admin.alertText.policy", { name: actorName, id: actorId, count: list.length }),
+          ...describeAlert(t, "policy", { name: actorName, id: actorId, count: list.length }),
           dedupeKey: `untrusted_domain_sharing_refused:${actorId}:${bucket}`,
           actorId,
           actorName,
@@ -452,8 +474,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
           kind: "mass_download",
           severity: list.length >= MASS_DOWNLOAD_THRESHOLD * 3 ? "critical" : "high",
           status: "open",
-          title: t("admin.alertText.downloads", { count: list.length }),
-          summary: t("admin.alertText.downloaded", { name: actorName, id: actorId, count: list.length, minutes: windowMinutes }),
+          ...describeAlert(t, "downloaded", { name: actorName, id: actorId, count: list.length, minutes: windowMinutes }),
           dedupeKey: `mass_download:${actorId}:${bucket}`,
           actorId,
           actorName,
@@ -473,8 +494,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
           kind: "data_export_requested",
           severity: "medium",
           status: "open",
-          title: t("admin.alertText.export"),
-          summary: t("admin.alertText.requested", { name: record.actor.name, id: record.actor.id, exportId }),
+          ...describeAlert(t, "requested", { name: record.actor.name, id: record.actor.id, exportId }),
           dedupeKey: `data_export_requested:${exportId}`,
           actorId: record.actor.id,
           actorName: record.actor.name,
@@ -503,8 +523,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
             kind: "admin_privilege_granted",
             severity: "high",
             status: "open",
-            title: t("admin.alertText.role", { role }),
-            summary: t("admin.alertText.updated", { name: record.actor.name, id: targetId, role }),
+            ...describeAlert(t, "updated", { name: record.actor.name, id: targetId, role }),
             dedupeKey: `admin_privilege_granted:${targetId}:${role}:${bucket}`,
             actorId: record.actor.id,
             actorName: record.actor.name,
@@ -522,7 +541,7 @@ export function securityAlertService(options: SecurityAlertServiceOptions): {
       const raised: SecurityAlert[] = [];
       for (const candidate of candidates.slice(0, MAX_EVALUATE_ALERTS)) {
         const { alert } = await raiseAlert(context, candidate);
-        raised.push(alert);
+        raised.push(presentAlert(alert, t));
       }
       const totalOpen = await repository.countOpen(context.workspace);
       noteAudit(context, {

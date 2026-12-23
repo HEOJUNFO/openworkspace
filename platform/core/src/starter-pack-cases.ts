@@ -1,4 +1,5 @@
 import type { StarterPackLocalizedText, StarterPackSample } from "./starter-packs.ts";
+import { generatedPackText as local } from "./starter-pack-text.ts";
 
 type Text = StarterPackLocalizedText;
 type Row = readonly [label: Text, b: number, c: number, d: number];
@@ -23,6 +24,42 @@ interface Case {
 const text = (en: string, zh: string): Text => ({ en, "zh-CN": zh });
 const role = (department: string, en: string, zh: string) => ({ department, title: text(en, zh) });
 const row = (en: string, zh: string, b: number, c: number, d: number): Row => [text(en, zh), b, c, d];
+
+const labels = {
+  exercise: text("Change F3 from {trial} to {original}. {cell} returns to {total}. Restore {trial} to test the proposal.",
+    "把 F3 从 {trial} 改回 {original}，{cell} 合计将回到 {total}。再填入 {trial} 验证方案。"),
+  edit: text("Edit F3", "试改 F3"),
+  current: text("Current", "当前"),
+  proposed: text("Proposed", "方案"),
+  currentResult: text("Current", "当前结果"),
+  input: text("Trial input", "试算输入"),
+  proposedResult: text("Proposed", "方案结果"),
+  change: text("Change", "变化"),
+  total: text("Total", "合计"),
+  action: text("Action and verification", "执行与复核"),
+  handoff: text("Handoff", "交接记录"),
+  modelTitle: text("{title} · Model", "{title}测算表"),
+  decisionTitle: text("{title} · Decision", "{title}决策书"),
+  vote: text("Ask for a vote before revealing the numbers. {question}", "先请参会人投票，再对照数据讨论。{question}"),
+  test: text("Test the assumption", "验证关键假设"),
+  decision: text("Decision", "本次决议"),
+  checkpoint: text("Next checkpoint", "下次复核"),
+};
+
+export function caseFields(): Record<string, Text> {
+  const fields: Record<string, Text> = {};
+  for (const [key, field] of Object.entries(labels)) fields["case." + key] = field;
+  for (const [id, item] of Object.entries(cases)) {
+    const prefix = id + ".case.";
+    for (const key of ["title", "question", "evidence", "decision", "owner", "check", "handoff", "metric"] as const) {
+      fields[prefix + key] = item[key];
+    }
+    item.roles.forEach((role, i) => { fields[prefix + "speaker." + i] = role.title; });
+    item.headers.forEach((field, i) => { fields[prefix + "column." + i] = field; });
+    item.rows.forEach(([field], i) => { fields[prefix + "row." + (i + 3)] = field; });
+  }
+  return fields;
+}
 
 // Columns B and D stay fixed. C is the recorded input, F the editable alternative.
 // Keep the compact preview calculation beside its native sheet formula.
@@ -53,62 +90,54 @@ export function industryCase(id: keyof typeof cases) {
   const after = rows.reduce((sum, r) => sum + r.after.amount, 0);
   const last = rows.length + 2;
   const { title, question, evidence, decision, owner, check, handoff, metric, headers } = item;
-  const local = (render: (lang: keyof Text) => string) => text(render("en"), render("zh-CN"));
   const to = item.trial;
-  const number = (n: number) => n.toLocaleString("en-US");
-  const label = (value: number) => local(lang => `${headers[2][lang]} · ${number(value)}`);
-  const change = local(lang => `${focus[lang]} · ${headers[2][lang]}   ${number(from)} → ${number(to)}`);
-  const totals = `${number(before)} → ${number(after)}`;
-  const exercise = text(
-    `Change F3 from ${number(to)} to ${number(from)}. G${last + 1} returns to ${number(before)}. Restore ${number(to)} to test the proposal.`,
-    `把 F3 从 ${number(to)} 改回 ${number(from)}，G${last + 1} 合计将回到 ${number(before)}。再填入 ${number(to)} 验证方案。`,
-  );
-  const sheet = local(lang => {
-    const zh = lang === "zh-CN";
+  const label = (value: number) => local(({ text: t, number }) => `${t(headers[2])} · ${number(value)}`);
+  const change = local(({ text: t, number }) => `${t(focus)} · ${t(headers[2])}   ${number(from)} → ${number(to)}`);
+  const totals = local(({ number }) => `${number(before)} → ${number(after)}`);
+  const exercise = local(({ text: t, number }) => t(labels.exercise, {
+    trial: number(to), original: number(from), cell: "G" + (last + 1), total: number(before),
+  }));
+  const sheet = local(({ text: t }) => {
+    // Column labels are localized. Formulas, cell coordinates and numeric inputs are machine data.
     const encode = (cells: (number | string)[]) => cells.map(cell =>
       typeof cell === "string" && /[",\n]/.test(cell) ? '"' + cell.replaceAll('"', '""') + '"' : cell,
     ).join(",");
     return [
-      encode([`${title[lang]}   /   ${metric[lang]}   ·   ${zh ? "试改 F3" : "Edit F3"}`]),
-      encode([...headers.map(h => h[lang]), ...(zh ? ["当前结果", "试算输入", "方案结果", "变化"] : ["Current", "Trial input", "Proposed", "Change"])]),
+      encode([`${t(title)}   /   ${t(metric)}   ·   ${t(labels.edit)}`]),
+      encode([...headers.map(field => t(field)), t(labels.currentResult), t(labels.input), t(labels.proposedResult), t(labels.change)]),
       ...rows.map(({ entry: [name, b, c, d], input, before, after }, i) =>
-        encode([name[lang], b, c, d, before.formula, i ? `=C${i + 3}` : input, after.formula, `=G${i + 3}-E${i + 3}`])),
-      encode([zh ? "合计" : "Total", "", "", "", `=SUM(E3:E${last})`, "", `=SUM(G3:G${last})`, `=SUM(H3:H${last})`]),
+        encode([t(name), b, c, d, before.formula, i ? `=C${i + 3}` : input, after.formula, `=G${i + 3}-E${i + 3}`])),
+      encode([t(labels.total), "", "", "", `=SUM(E3:E${last})`, "", `=SUM(G3:G${last})`, `=SUM(H3:H${last})`]),
     ].join("\n");
   });
-  const memo = local(lang => {
-    const zh = lang === "zh-CN";
-    return [
-      `# ${title[lang]}`,
-      `**${question[lang]}** ${decision[lang]}`,
-      evidence[lang],
-      `## ${metric[lang]}  ·  ${totals}`,
-      [
-        `| ${headers[0][lang]} | ${zh ? "当前" : "Current"} | ${zh ? "方案" : "Proposed"} |`,
-        "| --- | --- | --- |",
-        ...rows.map(r => `| ${r.entry[0][lang]} | ${number(r.before.amount)} | ${number(r.after.amount)} |`),
-      ].join("\n"),
-      `${change[lang]}\n\n${exercise[lang]}`,
-      zh ? "## 执行与复核" : "## Action and verification",
-      `- ${owner[lang]}\n- ${check[lang]}`,
-      zh ? "## 交接记录" : "## Handoff",
-      handoff[lang],
-    ].join("\n\n");
-  });
+  const memo = local(({ text: t, number }) => [
+    `# ${t(title)}`,
+    `**${t(question)}** ${t(decision)}`,
+    t(evidence),
+    `## ${t(metric)}  ·  ${t(totals)}`,
+    [
+      `| ${t(headers[0])} | ${t(labels.current)} | ${t(labels.proposed)} |`,
+      "| --- | --- | --- |",
+      ...rows.map(r => `| ${t(r.entry[0])} | ${number(r.before.amount)} | ${number(r.after.amount)} |`),
+    ].join("\n"),
+    `${t(change)}\n\n${t(exercise)}`,
+    `## ${t(labels.action)}`,
+    `- ${t(owner)}\n- ${t(check)}`,
+    `## ${t(labels.handoff)}`,
+    t(handoff),
+  ].join("\n\n"));
   const samples: StarterPackSample[] = [
-    { key: id + "-model", kind: "sheet", title: text(title.en + " · Model", title["zh-CN"] + "测算表"), summary: exercise, body: sheet },
-    { key: id + "-memo", kind: "doc", title: text(title.en + " · Decision", title["zh-CN"] + "决策书"), summary: question, body: memo },
+    { key: id + "-model", kind: "sheet", title: local(({ text: t }) => t(labels.modelTitle, { title: t(title) })), summary: exercise, body: sheet },
+    { key: id + "-memo", kind: "doc", title: local(({ text: t }) => t(labels.decisionTitle, { title: t(title) })), summary: question, body: memo },
     {
-      key: id + "-review", kind: "slide", title, summary: text(
-        `Ask for a vote before revealing the numbers. ${question.en}`,
-        `先请参会人投票，再对照数据讨论。${question["zh-CN"]}`,
-      ), body: question,
+      key: id + "-review", kind: "slide", title,
+      summary: local(({ text: t }) => t(labels.vote, { question: t(question) })), body: question,
       additionalSlides: [
-        { title: focus, body: local(lang => headers.slice(1).map((h, i) => `${h[lang]}   ${number([b, from, d][i])}`).join("\n")), notes: evidence },
-        { title: metric, body: text(`Current    ${number(before)}\nProposed    ${number(after)}`, `当前    ${number(before)}\n方案    ${number(after)}`), notes: decision },
-        { title: text("Test the assumption", "验证关键假设"), body: local(lang => `${change[lang]}\n${metric[lang]}    ${totals}`), notes: exercise },
-        { title: text("Decision", "本次决议"), body: decision, notes: handoff },
-        { title: text("Next checkpoint", "下次复核"), body: check, notes: owner },
+        { title: focus, body: local(({ text: t, number }) => headers.slice(1).map((h, i) => `${t(h)}   ${number([b, from, d][i])}`).join("\n")), notes: evidence },
+        { title: metric, body: local(({ text: t, number }) => `${t(labels.current)}    ${number(before)}\n${t(labels.proposed)}    ${number(after)}`), notes: decision },
+        { title: labels.test, body: local(({ text: t }) => `${t(change)}\n${t(metric)}    ${t(totals)}`), notes: exercise },
+        { title: labels.decision, body: decision, notes: handoff },
+        { title: labels.checkpoint, body: check, notes: owner },
       ],
     },
   ];

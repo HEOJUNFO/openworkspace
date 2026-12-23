@@ -9,6 +9,7 @@ import { placesOf, type ConfigurationService } from "@open-workspace/server-core
 import type { Events } from "@open-workspace/server-core/events";
 import type { OrganizationFacts, OrganizationMailServer, OutboundMail, OutboundMessage } from "@open-workspace/server-core/outbound-mail";
 import { RetryLater, type Tasks } from "@open-workspace/server-core/tasks";
+import { texts } from "../texts.ts";
 import type { NotificationsRepository } from "../repository.ts";
 import { isLoopback, smtpSubmit, SmtpRefusal, writeMessage, type SmtpRelay, type SmtpSecurity } from "./smtp.ts";
 
@@ -84,14 +85,16 @@ export interface SenderOptions {
   log?(error: unknown): void;
 }
 
+type Reader = Pick<ExecutionContext, "localization">;
+
 export interface Sender {
   port: Required<OutboundMail>;
   /** How the organization's mail leaves and whether it does, for Admin. */
-  view(workspace: string): Promise<MailSenderView>;
+  view(workspace: string, reader?: Reader): Promise<MailSenderView>;
   /** Queues a test message to `to`, as any message is queued. */
   test(context: ExecutionContext, to: string, words: { subject: string; text: string; language: string }): Promise<{ task: string }>;
   /** The sender's name and address as the next message would carry them, for a test message's words. */
-  resolve(workspace: string): Promise<Resolved>;
+  resolve(workspace: string, reader?: Reader): Promise<Resolved>;
 }
 
 export function createSender(options: SenderOptions): Sender {
@@ -102,7 +105,7 @@ export function createSender(options: SenderOptions): Sender {
   let facts: OrganizationFacts | undefined;
   let server: OrganizationMailServer | undefined;
 
-  async function resolve(workspace: string): Promise<Resolved> {
+  async function resolve(workspace: string, reader?: Reader): Promise<Resolved> {
     const at = placesOf(workspace);
     const read = <T extends string | number>(key: string) => configuration.value<T>(key, at);
     const route = (await read<MailRoute>("outbound.route")) ?? "off";
@@ -116,7 +119,7 @@ export function createSender(options: SenderOptions): Sender {
       addressFrom: setAddress ? "setting" as const : "domain" as const, nameFrom: setName ? "setting" as const : "organization" as const,
     } : undefined;
 
-    const offered = server ? await server.state(workspace).catch((error: unknown) => ({ ready: false as const, reason: (error as Error).message })) : undefined;
+    const offered = server ? await server.state(workspace, reader).catch((error: unknown) => ({ ready: false as const, reason: (error as Error).message })) : undefined;
     const serverView: MailSenderView["server"] = server
       ? { offered: true, module: server.module, ready: offered?.ready === true, ...(offered?.ready && offered.host ? { host: offered.host } : {}), ...(offered && !offered.ready ? { reason: offered.reason } : {}) }
       : { offered: false, ready: false };
@@ -128,14 +131,15 @@ export function createSender(options: SenderOptions): Sender {
     const password = await configuration.secret("outbound.smtp.password", at);
     const smtp = { ...(host ? { host } : {}), port, security, ...(user ? { user } : {}), password: Boolean(password) };
 
+    const t = await texts(reader ?? {});
     let problem: string | undefined;
-    if (route === "off") problem = "No way to send is chosen: choose the organization's own mail server or an SMTP relay.";
-    else if (route === "server" && !server) problem = "No app offers the organization's own mail server for the workspace's mail yet. Choose an SMTP relay instead.";
-    else if (route === "server" && !offered?.ready) problem = offered && !offered.ready ? offered.reason : "The organization's mail server is not ready.";
-    else if (route === "smtp" && !host) problem = "The SMTP relay's host is not set.";
-    else if (route === "smtp" && security === "none" && !isLoopback(host!)) problem = "Without TLS a relay is reached only on this machine: choose STARTTLS or TLS.";
-    else if (route === "smtp" && user && !password) problem = "The SMTP relay's password is not set.";
-    if (!problem && !from) problem = "There is no sender's address: verify a domain of the organization, or set the sender's address.";
+    if (route === "off") problem = t("notifications.outbound.problem.off");
+    else if (route === "server" && !server) problem = t("notifications.outbound.problem.unavailable");
+    else if (route === "server" && !offered?.ready) problem = offered && !offered.ready ? offered.reason : t("notifications.outbound.problem.notReady");
+    else if (route === "smtp" && !host) problem = t("notifications.outbound.problem.host");
+    else if (route === "smtp" && security === "none" && !isLoopback(host!)) problem = t("notifications.outbound.problem.tls");
+    else if (route === "smtp" && user && !password) problem = t("notifications.outbound.problem.password");
+    if (!problem && !from) problem = t("notifications.outbound.problem.address");
     return {
       route, domains, server: serverView, smtp, ...(from ? { from } : {}), ...(problem ? { problem } : {}),
       ...(route === "smtp" && host ? { relay: { host, port, security, ...(user ? { user, password: password ?? "" } : {}) } } : {}),
@@ -267,8 +271,8 @@ export function createSender(options: SenderOptions): Sender {
   return {
     port,
     resolve,
-    async view(workspace) {
-      const resolved = await resolve(workspace);
+    async view(workspace, reader) {
+      const resolved = await resolve(workspace, reader);
       const kept = await repository.mailState(workspace);
       const lastFailure = kept?.failedAt !== undefined ? { at: kept.failedAt, reason: kept.failure ?? "" } : undefined;
       const failing = lastFailure !== undefined && (kept?.sentAt === undefined || kept.sentAt < lastFailure.at);

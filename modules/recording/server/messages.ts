@@ -9,4 +9,6 @@ export default {
   "recording.recording": "This call is being recorded.",
   "recording.stop": "Only the meeting's hosts can stop recording.",
   "recording.idle": "This call is not being recorded.",
+  "recording.notify.filed": "The recording of {title} is in {owner}'s Drive, in Meet Recordings",
+  "recording.notify.filedUntitled": "A meeting's recording is in {owner}'s Drive, in Meet Recordings",
 };

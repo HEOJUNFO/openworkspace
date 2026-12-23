@@ -23,8 +23,8 @@ export type HourCycle = "h11" | "h12" | "h23" | "h24";
 export type Direction = "ltr" | "rtl";
 
 /**
- * How far a language's texts go. `complete`: every message translated and reviewed by a person. `partial`: some
- * are, the rest fall back. `fallback`: none yet; everything shows in the fallback language (GLB-024).
+ * Translation and review status (GLB-024). A complete language has human review for every message.
+ * Partial packs can have full key coverage while review is pending. Fallback languages have no pack.
  */
 export type TranslationState = "complete" | "partial" | "fallback";
 
@@ -39,33 +39,45 @@ export interface InterfaceLanguage {
 
 /**
  * The interface languages: Univer's, so that a page and the editor in it always speak the same one (decision
- * 0009). English and Simplified Chinese come first; the others are in place and show English until their texts
- * are finalized, all at once. A language is offered in the menus only when its state is not `fallback`.
+ * 0009). Partial languages are selectable while their catalogs are reviewed. Only complete packs may
+ * serve as the deployment fallback. An organization can narrow the languages offered to its members.
  */
 export const interfaceLanguages: readonly InterfaceLanguage[] = [
   { tag: "en-US", name: "English", direction: "ltr", state: "complete" },
   { tag: "zh-CN", name: "简体中文", direction: "ltr", state: "complete" },
-  { tag: "zh-TW", name: "繁體中文", direction: "ltr", state: "fallback" },
-  { tag: "zh-HK", name: "繁體中文（香港）", direction: "ltr", state: "fallback" },
-  { tag: "ja-JP", name: "日本語", direction: "ltr", state: "fallback" },
-  { tag: "ko-KR", name: "한국어", direction: "ltr", state: "fallback" },
-  { tag: "fr-FR", name: "Français", direction: "ltr", state: "fallback" },
-  { tag: "de-DE", name: "Deutsch", direction: "ltr", state: "fallback" },
-  { tag: "es-ES", name: "Español", direction: "ltr", state: "fallback" },
-  { tag: "ca-ES", name: "Català", direction: "ltr", state: "fallback" },
-  { tag: "it-IT", name: "Italiano", direction: "ltr", state: "fallback" },
-  { tag: "pt-BR", name: "Português (Brasil)", direction: "ltr", state: "fallback" },
-  { tag: "ru-RU", name: "Русский", direction: "ltr", state: "fallback" },
-  { tag: "pl-PL", name: "Polski", direction: "ltr", state: "fallback" },
-  { tag: "sk-SK", name: "Slovenčina", direction: "ltr", state: "fallback" },
-  { tag: "id-ID", name: "Bahasa Indonesia", direction: "ltr", state: "fallback" },
-  { tag: "vi-VN", name: "Tiếng Việt", direction: "ltr", state: "fallback" },
-  { tag: "ar-SA", name: "العربية", direction: "rtl", state: "fallback" },
-  { tag: "fa-IR", name: "فارسی", direction: "rtl", state: "fallback" },
+  { tag: "zh-TW", name: "繁體中文", direction: "ltr", state: "partial" },
+  { tag: "zh-HK", name: "繁體中文（香港）", direction: "ltr", state: "partial" },
+  { tag: "ja-JP", name: "日本語", direction: "ltr", state: "partial" },
+  { tag: "ko-KR", name: "한국어", direction: "ltr", state: "partial" },
+  { tag: "fr-FR", name: "Français", direction: "ltr", state: "partial" },
+  { tag: "de-DE", name: "Deutsch", direction: "ltr", state: "partial" },
+  { tag: "es-ES", name: "Español", direction: "ltr", state: "partial" },
+  { tag: "ca-ES", name: "Català", direction: "ltr", state: "partial" },
+  { tag: "it-IT", name: "Italiano", direction: "ltr", state: "partial" },
+  { tag: "pt-BR", name: "Português (Brasil)", direction: "ltr", state: "partial" },
+  { tag: "ru-RU", name: "Русский", direction: "ltr", state: "partial" },
+  { tag: "pl-PL", name: "Polski", direction: "ltr", state: "partial" },
+  { tag: "sk-SK", name: "Slovenčina", direction: "ltr", state: "partial" },
+  { tag: "id-ID", name: "Bahasa Indonesia", direction: "ltr", state: "partial" },
+  { tag: "vi-VN", name: "Tiếng Việt", direction: "ltr", state: "partial" },
+  { tag: "ar-SA", name: "العربية", direction: "rtl", state: "partial" },
+  { tag: "fa-IR", name: "فارسی", direction: "rtl", state: "partial" },
 ];
 
 /** The last language of every fallback chain. Its texts are complete by definition: they are the defaults. */
 export const FALLBACK_LANGUAGE: LocaleTag = "en-US";
+
+/** Match a tag for synchronous core formatters. Full preference negotiation lives in intl. */
+export function interfaceLanguageTag(locale?: string): string {
+  if (!locale) return FALLBACK_LANGUAGE;
+  const tag = locale.trim().toLowerCase();
+  const exact = interfaceLanguages.find(language => language.tag.toLowerCase() === tag);
+  if (exact) return exact.tag;
+  if (/^zh-(?:hant-)?hk(?:-|$)/.test(tag)) return "zh-HK";
+  if (/^zh-(?:hant|tw|mo)(?:-|$)/.test(tag)) return "zh-TW";
+  const language = tag.split("-")[0];
+  return interfaceLanguages.find(candidate => candidate.tag.startsWith(language + "-"))?.tag ?? FALLBACK_LANGUAGE;
+}
 
 /** The product's own defaults, the bottom layer of every resolution (GLB-013). */
 export const productDefaults = { uiLocale: "en-US", formatLocale: "en-US", timeZone: "UTC" } as const;

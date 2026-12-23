@@ -1,0 +1,21 @@
+export default {
+  "automation.breaker.openedBody": "O disjuntor de {connection} foi acionado após {failures, number} falhas consecutivas. As execuções afetadas ficam suspensas até a conexão ser restabelecida. Contato externo (apenas manual): {contact}.",
+  "automation.breaker.openedNoContact": "O disjuntor de {connection} foi acionado após {failures, number} falhas consecutivas. As execuções afetadas ficam suspensas até a conexão ser restabelecida.",
+  "automation.breaker.openedTitle": "Disjuntor da conexão externa acionado ({connection})",
+  "automation.connector.poisoningAcknowledged": "Ferramenta MCP sinalizada e aprovada após ciência do risco ({connector})",
+  "automation.connector.poisoningAcknowledgedBody": "Um administrador reconheceu os indícios de injeção de prompt ({rules}) e permitiu o uso de {tools} em {connector}.",
+  "automation.connector.poisoningDetected": "Ferramenta MCP sinalizada por risco de injeção de prompt ({connector})",
+  "automation.connector.poisoningDetectedBody": "Foram detectados padrões de injeção de prompt ({rules}). O uso de {tools} em {connector} foi suspenso até a revisão.",
+  "automation.datasync.schemadrift": "Fluxo pausado por alteração no esquema",
+  "automation.datasync.schemadriftBody": "O fluxo “{flow}” foi pausado porque o esquema de origem mudou. Revise e confirme o novo esquema antes de retomar.",
+  "automation.notify.announcement": "Um comunicado da sua organização aguarda sua revisão",
+  "automation.notify.answerKept": "{app} respondeu a você em particular",
+  "automation.notify.answerKeptBody": "Talvez nem todos na conversa possam ver esta resposta. Por isso, ela foi salva na página da tarefa.",
+  "automation.notify.review": "Seu fluxo pessoal aguarda sua revisão",
+  "automation.review.announcement": "Publicar como {service} em {space} ({id}) para {count, plural, one {# membro atual} other {# membros atuais}}?",
+  "flows.missingEvent": "O evento {event} não é publicado aqui.",
+  "flows.missingStep": "{step} não está instalado ou não está disponível para os fluxos aqui.",
+  "flows.restart": "O login expirou ou os dados não puderam ser lidos. Tente de novo em Configurações › Conexões.",
+  "flows.timeout": "O tempo de login expirou. Faça login novamente.",
+  "flows.untitled": "Fluxo sem título"
+};

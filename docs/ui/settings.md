@@ -4,7 +4,7 @@ Choose **Settings → Language and region** to open `#/settings` without changin
 
 Welcome and profile setup leave these preferences untouched. Members can change each one in **Settings → Language and region**.
 
-Admin › Account › Language and region (`#/admin/localization`) sets organization defaults. The language picker lists installed translations. Region and time zone suggestions also accept custom locale tags and IANA zone identifiers. Each organization row includes the effective source, lock reason and saved version. Deployment administrators can open the read-only deployment view from that page.
+Admin › Account › Language and region (`#/admin/localization`) sets organization defaults. The language picker lists installed translations. The personal chooser groups languages by translation coverage, keeps the native names and uses each language’s direction. Search filters both groups and hides empty groups. A scrollable results area keeps the search field and actions in place as results change. It reserves 320px or 44% of the viewport height, whichever is smaller, and 88px when the organization offers at most two languages. Region and time zone suggestions also accept custom locale tags and IANA zone identifiers. Each organization row includes the effective source, lock reason and saved version. Deployment administrators can open the read-only deployment view from that page.
 
 ## Account page layout
 
@@ -62,6 +62,10 @@ The personal Settings components were rendered in Chromium with fixture preferen
 The personal settings cards have a 16px gap. The language, format region and start page controls share a 10×5px arrow centered vertically, 14px from the trailing edge. The section navigation collapses when the space left by the account sidebar falls below 680px. Save feedback floats above the page so cards keep their positions.
 
 The chooser searches the languages allowed by the workspace, including their native names and BCP 47 tags. Its Save button stages a language for the form; the form's Save commits all changed preferences together. Cancel and Escape discard the dialog selection.
+
+Setup, sign-in, home preferences, Help, personal settings and Office share language change feedback. The current interface stays available while the requested language loads. The shared loading bar appears after 180ms. After one second, a status message names the requested language. A later selection supersedes an earlier download. If a download fails, **Retry** keeps the existing form or editor open. An administrator inheriting a new default retries the download without repeating the organization write.
+
+The first setup steps fetch a small catalog per language. The signed-in workspace loads module catalogs separately. Languages already loaded on the page reuse their resources. Changing the interface language leaves saved document content and field identifiers intact.
 
 The format region list uses localized language-and-region names. **Other format region** accepts a BCP 47 tag and preserves saved custom tags after a reload. Workspace derives the date and time conventions from that tag; Calendar offers additional selectors. Workspace also shows each field's source, organization lock and inheritance action beside the individual preference.
 

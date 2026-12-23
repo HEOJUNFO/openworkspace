@@ -1,0 +1,21 @@
+export default {
+  "automation.breaker.openedBody": "Nach {failures, number} Fehlern in Folge wurde der Schutzschalter von {connection} ausgelöst. Betroffene Abläufe warten, bis die Verbindung wiederhergestellt ist. Externer Kontakt (nur manuell): {contact}.",
+  "automation.breaker.openedNoContact": "Nach {failures, number} Fehlern in Folge wurde der Schutzschalter von {connection} ausgelöst. Betroffene Abläufe warten, bis die Verbindung wiederhergestellt ist.",
+  "automation.breaker.openedTitle": "Schutzschalter der externen Verbindung ausgelöst ({connection})",
+  "automation.connector.poisoningAcknowledged": "Markiertes MCP-Tool nach Risikobestätigung freigegeben ({connector})",
+  "automation.connector.poisoningAcknowledgedBody": "Ein Administrator hat die Hinweise auf Prompt-Injection ({rules}) bestätigt und {tools} für {connector} freigegeben.",
+  "automation.connector.poisoningDetected": "Risiko einer Prompt-Injection bei MCP-Tool erkannt ({connector})",
+  "automation.connector.poisoningDetectedBody": "Bei {connector} wurden Muster einer Prompt-Injection erkannt ({rules}). Die Tools {tools} sind bis zur Prüfung gesperrt.",
+  "automation.datasync.schemadrift": "Ablauf wegen Schemaänderung pausiert",
+  "automation.datasync.schemadriftBody": "„{flow}“ wurde wegen einer Änderung des Quellschemas pausiert. Prüfen und bestätigen Sie das neue Schema, bevor Sie fortfahren.",
+  "automation.notify.announcement": "Eine Ankündigung Ihrer Organisation wartet auf Ihre Prüfung",
+  "automation.notify.answerKept": "{app} hat Ihnen privat geantwortet",
+  "automation.notify.answerKeptBody": "Möglicherweise dürfen nicht alle in der Unterhaltung diese Antwort lesen. Sie finden sie daher auf der Aufgabenseite.",
+  "automation.notify.review": "Ihr persönlicher Ablauf wartet auf Ihre Prüfung",
+  "automation.review.announcement": "Als {service} in {space} ({id}) für {count, plural, one {# aktuelles Mitglied} other {# aktuelle Mitglieder}} posten?",
+  "flows.missingEvent": "Das Ereignis {event} wird hier nicht veröffentlicht.",
+  "flows.missingStep": "{step} ist hier nicht installiert oder für Abläufe nicht verfügbar.",
+  "flows.restart": "Die Anmeldung ist abgelaufen oder nicht lesbar. Starten Sie sie unter Einstellungen › Verbindungen erneut.",
+  "flows.timeout": "Die Anmeldung hat zu lange gedauert. Melden Sie sich erneut an.",
+  "flows.untitled": "Unbenannter Ablauf"
+};

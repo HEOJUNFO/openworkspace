@@ -7,7 +7,8 @@ import { registerMessages } from "@open-workspace/client-core/i18n";
 import { Assistant, BookOpen, Clock3, Link, Mic, SlidersHorizontal, Sparkles } from "@open-workspace/client-core/ui/icons";
 import { PanelIdentity, PersonalAgentMark, PersonalIdentity, PersonalRequestIdentity } from "./agent-mark";
 
-registerMessages("copilot", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("copilot", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /**
  * Copilot: the workspace's own assistant (C1). Its button sits in every app's header and opens its panel beside the

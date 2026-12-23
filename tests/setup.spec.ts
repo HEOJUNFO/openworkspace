@@ -396,8 +396,14 @@ test("SUT-01, SUT-03, SUT-04, SUT-05, SUT-06: the link opens the steps of what w
     await expect(page.getByRole("heading", { name: "Speech-to-text model" })).toBeVisible();
     await page.getByRole("button", { name: "Later" }).click();
     await expect(page.getByRole("heading", { name: "Features, the few that matter" })).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: "Copilot", exact: true })).toBeChecked();
-    await page.getByRole("button", { name: /^Turn on \d+ features$/ }).click();
+    const copilotFeature = page.getByRole("checkbox", { name: "Copilot", exact: true });
+    await expect(copilotFeature).toBeChecked();
+    await page.getByRole("button", { name: "Clear all", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Turn on 0 features", exact: true })).toBeVisible();
+    await copilotFeature.check();
+    await expect(page.getByRole("button", { name: "Turn on 1 feature", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Select suggested on-demand features" }).click();
+    await page.getByRole("button", { name: /^Turn on \d+ features?$/ }).click();
     await expect(page.getByRole("heading", { name: "Workspace starter pack" })).toBeVisible();
     await page.getByRole("button", { name: "Continue with Clean Slate" }).click();
 
@@ -838,6 +844,65 @@ test("NIT-04: first run explains unavailable capture on LAN HTTP, and asks for n
       await expect(page.locator("html")).not.toHaveAttribute("data-capture-requested", "true");
     }
   } finally {
+    await server.stop();
+  }
+});
+
+test("setup defers other catalogs, lets a faster language win and retries a failed download (GAT-11)", async ({ page }) => {
+  test.setTimeout(90_000);
+  const server = await freshServer(CORE);
+  const requests: string[] = [];
+  page.on("request", request => {
+    if (request.url().includes("/assets/")) requests.push(new URL(request.url()).pathname);
+  });
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await page.route("**/setup-ja-JP-*.json", async route => {
+      await delayed;
+      await route.continue();
+    });
+    await page.route("**/setup-fr-FR-*.json", route => route.fulfill({ status: 503 }), { times: 1 });
+    await page.goto(server.link);
+    const select = page.locator(".setup-language select");
+    const next = page.getByTestId("setup-interface-continue");
+    const feedback = page.locator(".ow-language-progress");
+    await expect(select).toHaveValue("en-US");
+    expect(requests.filter(path => path.includes("ja-JP"))).toEqual([]);
+    await page.getByTestId("setup-interface-pack-slack").click();
+    await select.selectOption("ja-JP");
+    await expect(feedback.getByRole("progressbar")).toHaveAccessibleName(/日本語/);
+    await expect(feedback.getByRole("status")).toContainText("Loading 日本語");
+    await expect(next).toBeDisabled();
+    await expect(select).toBeEnabled();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+    await select.selectOption("ar-SA");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    const finished = page.waitForResponse("**/setup-ja-JP-*.json");
+    release();
+    await (await finished).finished();
+    await expect(next).toBeEnabled();
+    await expect(select).toHaveValue("ar-SA");
+    await expect(next).toContainText("Slack");
+    await select.selectOption("en-US");
+    await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+    await select.selectOption("fr-FR");
+    await expect(feedback.getByRole("status")).toContainText("Français");
+    await expect(select).toHaveValue("en-US");
+    await expect(page.getByRole("heading", { name: "Choose your workspace layout" })).toBeVisible();
+    expect(await page.evaluate(() => sessionStorage.getItem("ow:setup:language"))).toBe("en-US");
+    await feedback.getByRole("button", { name: "Retry" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr-FR");
+    await expect(feedback).toHaveCount(0);
+    await expect(next).toContainText("Slack");
+    await select.selectOption("ar-SA");
+    await expect(page.locator("html")).toHaveAttribute("lang", "ar-SA");
+    expect(requests.filter(path => path.includes("ar-SA"))).toHaveLength(1);
+    expect(requests.filter(path => path.includes("fr-FR"))).toHaveLength(2);
+    expect(requests.some(path => /\/(ja-JP|fr-FR|ar-SA)-.*\.js$/.test(path))).toBe(false);
+    expect(await page.evaluate(() => sessionStorage.getItem("ow:setup:language"))).toBe("ar-SA");
+  } finally {
+    release();
     await server.stop();
   }
 });

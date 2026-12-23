@@ -15,7 +15,8 @@ import type { AppsRepository, ServiceAccountEntry, StoredServiceAccount } from "
 import english from "./messages.ts";
 import chinese from "./messages.zh-CN.ts";
 
-const messages = moduleMessages(english, { "zh-CN": chinese });
+const messages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 type Translate = Awaited<ReturnType<typeof messages>>;
 type Create = { name: string; purpose: string; departmentId?: string; responsible: string; agentProfile?: OrganizationAgentProfile };
 const resource = (workspace: string, id: string) => ({ workspace, type: SHARED_AGENT, id });

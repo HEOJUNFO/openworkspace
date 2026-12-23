@@ -4,6 +4,7 @@ import type { ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import type { Capability } from "@open-workspace/server-core/capabilities";
 import type { ConfigurationService } from "@open-workspace/server-core/config/service";
+import { texts } from "./texts.ts";
 import { iceUrlSafetyProblem, parseIceUrl } from "./turn.ts";
 
 // All API and media signaling nodes read the same installation profile. Old deployments inherit their host settings.
@@ -33,13 +34,13 @@ export async function currentRelays(configuration: Pick<ConfigurationService, "s
   throw new WorkspaceError("conflict", "The relay key is being rotated. Retry with the current relay settings.");
 }
 
-function administrator(context: ExecutionContext) {
-  if (!context.scopes.includes("admin")) throw new WorkspaceError("forbidden", "Only deployment administrators configure the installation's call relays.");
+async function administrator(context: ExecutionContext) {
+  if (!context.scopes.includes("admin")) throw new WorkspaceError("forbidden", (await texts(context))("rtc.probe.configure"));
 }
 
 export function relayCapabilities(configuration: ConfigurationService): Capability[] {
   async function read(context: ExecutionContext) {
-    administrator(context);
+    await administrator(context);
     const view = await configuration.snapshot(relayInstallation);
     const [addresses, key, ttl, ownUrls, ownKey, ownTtl] = await Promise.all([
       view.resolve(keys.urls, relayInstallation), view.resolve(keys.secret, relayInstallation), view.resolve(keys.lifetime, relayInstallation),
@@ -57,20 +58,21 @@ export function relayCapabilities(configuration: ConfigurationService): Capabili
     retainResult: false,
     async run(input, context) {
       const current = await read(context);
+      const t = await texts(context);
       const { inherit, secret, lifetime: seconds } = input;
       const addresses = input.urls?.map(url => url.trim());
       if (inherit ? addresses !== undefined || seconds !== undefined || secret !== undefined : !addresses || seconds === undefined) {
-        throw new WorkspaceError("invalid_input", "Supply the relay addresses and lifetime, or choose to inherit the host settings.");
+        throw new WorkspaceError("invalid_input", t("rtc.probe.required"));
       }
       const parsed = (addresses ?? []).map(parseIceUrl);
-      if (parsed.some(item => !item) || new Set(addresses).size !== parsed.length) throw new WorkspaceError("invalid_input", "Use distinct STUN or TURN URLs.");
+      if (parsed.some(item => !item) || new Set(addresses).size !== parsed.length) throw new WorkspaceError("invalid_input", t("rtc.probe.distinct"));
       for (const address of addresses ?? []) {
         const problem = iceUrlSafetyProblem(address, { allowLoopback: true });
-        if (problem) throw new WorkspaceError("invalid_input", problem);
+        if (problem) throw new WorkspaceError("invalid_input", t(problem));
       }
       const knownHosts = new Set(current.urls.map(parseIceUrl).filter(item => item?.relay).map(item => item!.host.toLowerCase()));
       if (parsed.some(item => item?.relay && (!current.secretSet || !knownHosts.has(item.host.toLowerCase()))) && !secret) {
-        throw new WorkspaceError("invalid_input", "Supply a shared secret when setting a new TURN host.");
+        throw new WorkspaceError("invalid_input", t("rtc.probe.newKey"));
       }
       const change = (key: keyof typeof keys, value?: unknown) => ({ key: keys[key], expectedVersion: input.versions[key], value, actor: context.actor.id });
       const changes = [change("urls", addresses), change("lifetime", seconds)];

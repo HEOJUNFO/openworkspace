@@ -3,6 +3,7 @@ import { ChevronDown } from "@open-workspace/client-core/ui/icons";
 import { useModelsConfigured } from "@open-workspace/client-core/account";
 import { setupStepAvailable } from "@open-workspace/client-core/admin";
 import { callCapability } from "@open-workspace/client-core/capabilities";
+import { displayFormats } from "@open-workspace/client-core/localization";
 import { translateText, useT } from "@open-workspace/client-core/i18n";
 import { setupCapabilities, type SetupStepView, type SetupView } from "@open-workspace/core/setup";
 
@@ -12,7 +13,7 @@ import { setupCapabilities, type SetupStepView, type SetupView } from "@open-wor
  * once every step is done or dismissed. "Continue" opens the step on the set-up pages.
  */
 
-const named = (step: SetupStepView, field: "title" | "description") => translateText(`${step.module}.setup.${step.id.split(".")[1]}.${field}`, step[field]);
+const named = (step: SetupStepView, field: "title" | "meanwhile") => translateText(`${step.module}.setup.${step.id.split(".")[1]}.${field}`, step[field] ?? "");
 
 export function SetupList() {
   const t = useT();
@@ -25,9 +26,14 @@ export function SetupList() {
   const left = view.steps.filter(step => step.state !== "done" && step.state !== "dismissed" && setupStepAvailable(step.id, modelReady));
   if (!left.length) return null;
   const dismiss = (step: SetupStepView) => void callCapability(setupCapabilities.dismiss.id, { step: step.id }).then(load, load);
-  const state = (step: SetupStepView) => step.waitingFor.length
-    ? t("admin.setup.waitingFor", { steps: step.waitingFor.map((id) => named(view.steps.find((entry) => entry.id === id) ?? { ...step, id, title: id }, "title")).join(", ") })
-    : step.state === "later" ? t("admin.setup.later") : t("admin.setup.todo");
+  function state(step: SetupStepView) {
+    if (!step.waitingFor.length) return step.state === "later" ? t("admin.setup.later") : t("admin.setup.todo");
+    const titles = step.waitingFor.map(id => {
+      const prerequisite = view?.steps.find(entry => entry.id === id);
+      return prerequisite ? named(prerequisite, "title") : id;
+    });
+    return t("admin.setup.waitingFor", { steps: displayFormats()?.list(titles) ?? titles.join(", ") });
+  }
   return <section className="ad-setup" aria-labelledby="ad-setup-title">
     <div className="ad-setup-header">
       <div>
@@ -42,7 +48,7 @@ export function SetupList() {
         <div>
           <strong>{named(step, "title")}</strong>
           <span>{state(step)}</span>
-          {step.state === "later" && step.meanwhile && <small>{step.meanwhile}</small>}
+          {step.state === "later" && step.meanwhile && <small>{named(step, "meanwhile")}</small>}
         </div>
         <div className="ad-setup-actions">
           {!step.required && <button type="button" className="ad-text-button" onClick={() => dismiss(step)}>{t("admin.setup.dismiss")}</button>}

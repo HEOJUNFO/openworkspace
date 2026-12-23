@@ -4,7 +4,8 @@ import { registerMessages } from "@open-workspace/client-core/i18n";
 import { registerPersonAction } from "@open-workspace/client-core/people/actions";
 import { Mail } from "@open-workspace/client-core/ui/icons";
 
-registerMessages("mail", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("mail", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 registerPersonAction({
   id: ["mail", "send"].join("."),

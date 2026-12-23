@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readSkillFlows, writeSkillFlows } from "@open-workspace/copilot-contracts";
 import type { ExecutionContext } from "@open-workspace/core/context";
-import type { LocalizationContext } from "@open-workspace/core/localization";
+import { interfaceLanguages, type LocalizationContext } from "@open-workspace/core/localization";
 import { BUILTIN_ROLE_SKILLS, readSkillMarkdown, ROLE_INSTRUCTIONS_LIMIT, SKILL_KIND, skillMarkdown, skillProblem, skillTemplateCategories } from "@open-workspace/core/skills";
 import type { WorkspaceFile } from "@open-workspace/core/files";
+import { productLocalization } from "@open-workspace/server-core/localization";
 import { serverSkills } from "@open-workspace/server-core/server-skills";
 import { memoryCopilot } from "./memory.ts";
 import { roleSkillBlock } from "./prompt.ts";
@@ -299,10 +300,62 @@ test("enterprise skill catalog ships 28 bilingual templates across 6 categories 
   });
 });
 
+test("template previews and creation agree, and saved skills keep their text after a language change (WSA-006, GLB-021)", async () => {
+  const { skills } = makeHarness();
+  const owner = ctx("org-a", "ada", "member");
+  const protectedTerms: Record<string, string[]> = {
+    "executive-pyramid-memo": ["SCQA", "MECE"],
+    "contract-risk-brief": ["MSA", "SLA", "NDA"],
+    "vendor-rfp-comparison": ["RFP", "TCO", "SLA", "ISO 27001", "SOC 2", "DPA", "BAFO"],
+    "board-financial-brief": ["EBITDA"],
+    "support-triage": ["P1/P2/P3"],
+    "b2b-proposal-draft": ["B2B", "ROI"],
+    "deal-review-meddpicc": ["MEDDPICC", "ACV"],
+    "qbr-renewal-deck": ["QBR", "ROI"],
+    "incident-8d-postmortem": ["8D"],
+    "prd-spec-draft": ["PRD", "Given / When / Then"],
+    "adr-rfc-review": ["ADR", "RFC"],
+    "campaign-brief-positioning": ["GTM", "ICP", "CTA", "KPI"],
+    "competitive-battlecard": ["TCO"],
+    "kpi-anomaly-analysis": ["KPI", "SQL", "ETL"],
+  };
+  for (const { tag } of interfaceLanguages) {
+    const reader = { ...owner, localization: { ...productLocalization, uiLocale: tag, formatLocale: tag } };
+    const templates = await skills.templates(reader);
+    assert.deepEqual(templates.map(item => item.id), skillTemplates.map(item => item.id));
+    for (const item of templates) {
+      const label = tag + " " + item.id;
+      const preview = tag === "en-US" ? item : item.translations?.[tag];
+      assert.ok(preview?.name && preview.instructions && preview.description, label);
+      assert.ok(preview.outcomeSummary?.trim() && preview.examplePrompt?.startsWith("@" + preview.name), label);
+      assert.deepEqual(Object.keys(item.translations ?? {}), [tag === "en-US" ? "zh-CN" : tag], label);
+      const headings = (text: string) => text.match(/^## /gmu)?.length ?? 0;
+      assert.equal(headings(preview.instructions), headings(item.instructions), label);
+      if (tag !== "en-US") assert.notEqual(preview.instructions, item.instructions, label);
+      const body = [preview.description, preview.instructions].join(" ");
+      for (const term of protectedTerms[item.id] ?? []) assert.ok(body.includes(term), label + " " + term);
+      if (item.id === "deal-review-meddpicc") assert.equal(preview.instructions.match(/^- /gmu)?.length, 8, label);
+
+      const name = item.id === "project-summary" ? "Microsoft 365 / OpenAI" : undefined;
+      const created = await skills.create(reader, { template: item.id, name });
+      const saved = await skills.get(owner, created.id);
+      assert.equal(saved.name, name ?? preview.name, label);
+      assert.equal(saved.description, preview.description, label);
+      assert.equal(saved.instructions, preview.instructions, label);
+      assert.equal(saved.template, item.id, label);
+      assert.equal(saved.state, "off");
+    }
+  }
+  const traditional = ctx("org-a", "ada", "member", {
+    localization: { ...productLocalization, uiLocale: "zh-Hant-HK" },
+  });
+  assert.equal((await skills.create(traditional, { template: "project-summary" })).name, "項目摘要");
+});
+
 test("creating a skill from a template localizes for zh-CN callers, supports caller overrides, and resolves legacy aliases", async () => {
   const { skills } = makeHarness();
-  const zhLoc = { uiLocale: "zh-CN" } as unknown as LocalizationContext;
-  const enLoc = { uiLocale: "en-US" } as unknown as LocalizationContext;
+  const zhLoc = { ...productLocalization, uiLocale: "zh-CN", formatLocale: "zh-CN" } satisfies LocalizationContext;
+  const enLoc = productLocalization;
 
   const zhCaller = ctx("org-a", "lin", "member", { localization: zhLoc });
   const zhSkill = await skills.create(zhCaller, { template: "project-summary" });
@@ -330,7 +383,7 @@ test("creating a skill from a template localizes for zh-CN callers, supports cal
   assert.match(overridden.instructions, /风险与待决策事项/);
 
   // Primary subtag fallback ("zh") also matches zh-CN.
-  const zhShort = await skills.create(ctx("org-a", "mei", "member", { localization: { uiLocale: "zh" } as unknown as LocalizationContext }), { template: "external-reply" });
+  const zhShort = await skills.create(ctx("org-a", "mei", "member", { localization: { ...productLocalization, uiLocale: "zh" } }), { template: "external-reply" });
   assert.equal(zhShort.name, "对外与客户回复起草");
 
   // English caller receives English defaults for existing and newly added templates.
@@ -355,6 +408,24 @@ test("creating a skill from a template localizes for zh-CN callers, supports cal
   const legacyShorten = await skills.create(enCaller, { template: "shorten-text" });
   assert.equal(legacyShorten.name, "Shorten & polish");
   assert.equal(legacyShorten.template, "shorten-text");
+});
+
+test("skill imports explain invalid frontmatter, missing fields and size limits in the caller’s language (WA6, GLB-021)", async () => {
+  const { skills } = makeHarness();
+  for (const [locale, header, description, bound] of [
+    ["en-US", "A SKILL.md starts", "A skill needs a line", "20,000 characters"],
+    ["zh-CN", "SKILL.md 文件开头", "请说明何时使用", "20,000 个字符"],
+    ["de-DE", "Am Anfang von SKILL.md", "Beschreiben Sie", "20.000 Zeichen"],
+    ["ja-JP", "SKILL.md の先頭", "スキルを使う場面", "20,000 文字"],
+  ] as const) {
+    const caller = ctx("org-a", "member", "member", {
+      localization: { ...productLocalization, uiLocale: locale, formatLocale: locale },
+    });
+    const invalid = (part: string) => (error: unknown) => error instanceof Error && error.message.includes(part);
+    await assert.rejects(skills.create(caller, { markdown: "OpenAI" }), invalid(header));
+    await assert.rejects(skills.create(caller, { markdown: "---\nname: openai-check\n---\nRead the report." }), invalid(description));
+    await assert.rejects(skills.create(caller, { name: "OpenAI", description: "Review", instructions: "x".repeat(20_001) }), invalid(bound));
+  }
 });
 
 test("open-source SKILL.md import parses single-line and multiline YAML frontmatter cleanly", async () => {
@@ -391,8 +462,8 @@ test("open-source SKILL.md import parses single-line and multiline YAML frontmat
 
 test("automatic skill matching works for both CJK bigrams and Latin word stems without stop-word false positives", async () => {
   const { skills } = makeHarness();
-  const zhLoc = { uiLocale: "zh-CN" } as unknown as LocalizationContext;
-  const enLoc = { uiLocale: "en-US" } as unknown as LocalizationContext;
+  const zhLoc = { ...productLocalization, uiLocale: "zh-CN", formatLocale: "zh-CN" } satisfies LocalizationContext;
+  const enLoc = productLocalization;
 
   // Verify CJK bigram extraction directly.
   const zhTokens = words("整理本周项目进展和风险");

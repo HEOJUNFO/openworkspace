@@ -4,6 +4,7 @@ import type { Capability, CapabilityRegistry } from "@open-workspace/server-core
 import { placesOf, type ConfigurationService } from "@open-workspace/server-core/config/service";
 import type { ModelService } from "@open-workspace/server-core/models";
 import type { OutsideConnectionsService } from "@open-workspace/server-core/outside-connections";
+import { copilotMessages } from "./run-messages.ts";
 import { CHAT_USE } from "./runs.ts";
 
 /*
@@ -17,16 +18,16 @@ import { CHAT_USE } from "./runs.ts";
 const base = { version: 1, module: "copilot", execution: "inline", openWorld: false } as const;
 const all = ["http", "mcp", "cli", "automation"] as const;
 
-const WORKSPACE_APPS: readonly { id: string; name: string }[] = [
-  { id: "drive", name: "Drive" },
-  { id: "office", name: "Docs, Sheets & Slides" },
-  { id: "calendar", name: "Calendar" },
-  { id: "mail", name: "Mail" },
-  { id: "chat", name: "Chat" },
-  { id: "contacts", name: "Contacts" },
-  { id: "todos", name: "Tasks" },
-  { id: "sites", name: "Sites" },
-];
+const WORKSPACE_APPS = {
+  drive: "copilot.lookup.drive",
+  office: "copilot.briefing.office",
+  calendar: "copilot.briefing.calendar",
+  mail: "copilot.lookup.mail",
+  chat: "copilot.lookup.chat",
+  contacts: "copilot.briefing.contacts",
+  todos: "copilot.briefing.todos",
+  sites: "copilot.briefing.sites",
+} as const;
 
 export function createAppsStatus(options: {
   registry: CapabilityRegistry;
@@ -104,9 +105,10 @@ export function createAppsStatus(options: {
             counts.set(entry.module, (counts.get(entry.module) ?? 0) + 1);
           }
         }
-        const apps: WorkspaceAppConnectionStatus[] = WORKSPACE_APPS.map((app) => {
-          const capabilitiesCount = counts.get(app.id) ?? 0;
-          return { id: app.id, name: app.name, connected: capabilitiesCount > 0, capabilitiesCount };
+        const t = await copilotMessages(context);
+        const apps: WorkspaceAppConnectionStatus[] = Object.entries(WORKSPACE_APPS).map(([id, label]) => {
+          const capabilitiesCount = counts.get(id) ?? 0;
+          return { id, name: t(label), connected: capabilitiesCount > 0, capabilitiesCount };
         });
 
         const port = connectors?.();

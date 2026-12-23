@@ -26,8 +26,7 @@ import { CHAT_PLATFORM_REPOSITORY } from "./chat-platform-repository.ts";
 import { PLATFORM_SCHEDULE_REPOSITORY } from "./chat-platform-schedules-repository.ts";
 import { platformAnswerRequest, queuePlatformRequest } from "./chat-platform-sender.ts";
 import { reportFiles, reportWeek, weeklyReport, type ListedFile } from "./chat-platform-weekly-report.ts";
-import english from "./messages.ts";
-import chinese from "./messages.zh-CN.ts";
+import { texts } from "./texts.ts";
 
 export const platformScheduleServices = [SERVICE_ACCOUNTS, PLATFORM_SCHEDULE_REPOSITORY, APPS_REPOSITORY, LOCALIZATION, DOCUMENTS, AUDIT_LOG];
 export const registeredPlatformScheduleEvents = Object.values(platformScheduleEvents);
@@ -125,7 +124,7 @@ export function registerPlatformSchedules(server: ServerContext, services: Servi
       if (!connector) throw new WorkspaceError("not_configured", "The chat platform is not installed.");
       const locale = await organizationLocale(context.workspace);
       const as = { ...context, role: current.role, scopes: context.scopes.filter(scope => current.scopes.includes(scope)), localization: locale };
-      const catalog = locale.uiLocale === "zh-CN" ? chinese : english;
+      const t = await texts({ localization: locale });
       if (!documents || !audit) throw new WorkspaceError("not_configured", "The weekly report requires Drive and the audit log.");
       let answer: Pick<PlatformAnswer, "text" | "links">;
       let refusal: WorkspaceError | undefined;
@@ -145,7 +144,7 @@ export function registerPlatformSchedules(server: ServerContext, services: Servi
       } catch (error) {
         if (!isWorkspaceError(error) || error.code !== "forbidden") throw error;
         refusal = error;
-        answer = { text: catalog["identity.platformSchedule.refused"] };
+        answer = { text: t("identity.platformSchedule.refused") };
       }
       const request = platformAnswerRequest(connector, { conversation: row.conversation, ...answer }, workspacePage(server.config));
       if (request.kind === "unsupported") throw new WorkspaceError("unsupported", "The chat platform cannot post a report to this conversation.");

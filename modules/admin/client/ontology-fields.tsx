@@ -62,7 +62,7 @@ function Vocabulary({ item, update }: EditProps) {
       <div className="ad-map-grid">{fields.map(field => <label key={field}>{t(`admin.mappings.${field}`)}
         <input className="ad-input" defaultValue={item[field]?.join(", ") ?? ""} aria-invalid={field === "watchStates" && unknown.length > 0}
           onChange={event => {
-            const words = event.target.value.split(/[,\uFF0C]/u).map(word => word.trim()).filter(Boolean);
+            const words = event.target.value.split(/[,\u060C\uFF0C]/u).map(word => word.trim()).filter(Boolean);
             update({ [field]: words.length ? words : undefined });
           }}/>
       </label>)}</div>

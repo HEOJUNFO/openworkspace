@@ -41,7 +41,7 @@ The repository contract is `LANGUAGE_PACK_REPOSITORY` in `platform/server-core/s
 
 ## Open
 
-- Settled: English and Simplified Chinese first; the other 17 in place and falling back to English, finalized at once later ([decision 0009](../../docs/decisions/0009-globalization-baseline.md))
-- **Offering a language from a managed pack.** A `managed` pack is stored, checked and shown in Admin, but its language is not offered to people: the setting `localization.uiLocale` and the page's language menus offer only languages the release translates. Offering one needs the server to know when a pack is complete, which needs the release's English catalogs on the server; today they are in the client packages only. Whether to ship the catalogs' sources to the server (built with the release) or to trust a pack an administrator marks complete is a question for the owner (G3.2).
+- English and Simplified Chinese are complete. The other 17 languages are selectable with draft texts pending review ([decision 0009](../../docs/decisions/0009-globalization-baseline.md)).
+- **Managed packs.** The release offers all 19 languages. A managed deployment can publish organization-specific texts for the languages awaiting review. Publication does not change the release review state or qualify a language as the deployment fallback.
 - **Which messages are overridable.** Every page message is a product text, so every one may be overridden; ids of capabilities, error codes, actions and settings are not messages and never in a pack. A per-message declaration that some texts are not overridable (legal notices, for instance) is not built.
-- **The 17 languages (G3.2 step 3).** Their texts need translators and a review by people (GLB-024, decision 0009); an agent's translation would be a draft. A managed pack is the vehicle: translate, publish as drafts, review, then move the reviewed packs into the release's catalogs and set their state.
+- **The 17 languages (G3.2 step 3).** Human review of the draft catalogs remains open. The catalog checks verify keys and ICU arguments separately from the release review state (GLB-024).

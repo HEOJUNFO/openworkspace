@@ -72,4 +72,58 @@ export const featureMenuMessages = {
     kept: "لم يتغير شيء.", summary: (count, total) => `الميزات المثبّتة: ${count} من ${total}. لتغييرها شغّل \u2068pnpm features\u2069.`,
     covers: "خدمة أغلفة الملفات الاختيارية (معطّلة افتراضيًا):",
   },
+  "zh-HK": {
+    title: "選擇要為工作區安裝的功能", core: "必須安裝", optional: "選用（預設全部安裝）",
+    keys: "↑↓ 移動 · 空白鍵 選取或取消 · a 全選或全不選 · Enter 確認 · Esc 保留原設定", planned: "規劃中", needs: "需要",
+    kept: "未有更改。", summary: (count, total) => `已安裝 ${count}/${total} 項功能。稍後可用 pnpm features 更改。`,
+    covers: "選用的檔案封面服務（預設關閉）：",
+  },
+  "ca-ES": {
+    title: "Tria les funcions de l’espai de treball", core: "S’instal·len sempre", optional: "Opcionals (totes per defecte)",
+    keys: "↑↓ mou · espai selecciona · a totes o cap · Retorn confirma · Esc mantén els canvis anteriors", planned: "prevista", needs: "requereix",
+    kept: "No s’ha fet cap canvi.", summary: (count, total) => `Funcions instal·lades: ${count} de ${total}. Per canviar-les, executa pnpm features.`,
+    covers: "Servei opcional de portades de fitxers (desactivat per defecte):",
+  },
+  "it-IT": {
+    title: "Scegli le funzionalità dell’area di lavoro", core: "Sempre installate", optional: "Facoltative (tutte per impostazione predefinita)",
+    keys: "↑↓ sposta · spazio seleziona · a tutte o nessuna · Invio conferma · Esc non modificare", planned: "prevista", needs: "richiede",
+    kept: "Nessuna modifica.", summary: (count, total) => `Funzionalità installate: ${count} su ${total}. Per modificarle, esegui pnpm features.`,
+    covers: "Servizio facoltativo per le copertine dei file (disattivato per impostazione predefinita):",
+  },
+  "ru-RU": {
+    title: "Выберите функции рабочей области", core: "Устанавливаются всегда", optional: "Дополнительные (по умолчанию выбраны все)",
+    keys: "↑↓ перемещение · пробел выбор · a все или ни одной · Enter подтвердить · Esc без изменений", planned: "в планах", needs: "требуется",
+    kept: "Без изменений.", summary: (count, total) => `Установлено функций: ${count} из ${total}. Для изменения выполните pnpm features.`,
+    covers: "Дополнительная служба обложек файлов (по умолчанию выключена):",
+  },
+  "pl-PL": {
+    title: "Wybierz funkcje obszaru roboczego", core: "Zawsze instalowane", optional: "Opcjonalne (domyślnie wszystkie)",
+    keys: "↑↓ nawigacja · spacja zaznacz · a wszystkie lub żadna · Enter potwierdź · Esc bez zmian", planned: "planowana", needs: "wymaga",
+    kept: "Nie wprowadzono zmian.", summary: (count, total) => `Zainstalowane funkcje: ${count} z ${total}. Aby je zmienić, uruchom pnpm features.`,
+    covers: "Opcjonalna usługa okładek plików (domyślnie wyłączona):",
+  },
+  "sk-SK": {
+    title: "Vyberte funkcie pracovného priestoru", core: "Vždy nainštalované", optional: "Voliteľné (predvolene všetky)",
+    keys: "↑↓ pohyb · medzerník výber · a všetky alebo žiadne · Enter potvrdiť · Esc bez zmeny", planned: "plánované", needs: "vyžaduje",
+    kept: "Bez zmien.", summary: (count, total) => `Nainštalované funkcie: ${count} z ${total}. Na zmenu spustite pnpm features.`,
+    covers: "Voliteľná služba obálok súborov (predvolene vypnutá):",
+  },
+  "id-ID": {
+    title: "Pilih fitur ruang kerja ini", core: "Selalu diinstal", optional: "Opsional (semua secara default)",
+    keys: "↑↓ pindah · spasi pilih · a semua atau tidak ada · Enter konfirmasi · Esc tanpa perubahan", planned: "direncanakan", needs: "memerlukan",
+    kept: "Tidak ada perubahan.", summary: (count, total) => `${count} dari ${total} fitur diinstal. Untuk mengubahnya, jalankan pnpm features.`,
+    covers: "Layanan sampul file opsional (nonaktif secara default):",
+  },
+  "vi-VN": {
+    title: "Chọn tính năng cho không gian làm việc", core: "Luôn cài đặt", optional: "Không bắt buộc (mặc định cài tất cả)",
+    keys: "↑↓ di chuyển · phím cách chọn · a chọn hoặc bỏ chọn tất cả · Enter xác nhận · Esc giữ nguyên", planned: "dự kiến", needs: "cần",
+    kept: "Không có thay đổi.", summary: (count, total) => `Đã cài đặt ${count}/${total} tính năng. Chạy pnpm features để thay đổi.`,
+    covers: "Dịch vụ ảnh bìa tệp tùy chọn (mặc định tắt):",
+  },
+  "fa-IR": {
+    title: "قابلیت‌های فضای کاری را انتخاب کنید", core: "همیشه نصب می‌شوند", optional: "اختیاری (پیش‌فرض همه)",
+    keys: "↑↓ جابه‌جایی · فاصله انتخاب · a همه یا هیچ‌کدام · Enter تأیید · Esc حفظ وضعیت قبلی", planned: "برنامه‌ریزی‌شده", needs: "نیازمند",
+    kept: "تغییری انجام نشد.", summary: (count, total) => `از ${total} قابلیت، ${count} مورد نصب شد. برای تغییر، دستور \u2068pnpm features\u2069 را اجرا کنید.`,
+    covers: "سرویس اختیاری جلد فایل‌ها (به‌طور پیش‌فرض خاموش):",
+  },
 } satisfies Record<string, MenuWords>;

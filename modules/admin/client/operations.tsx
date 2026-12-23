@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { callCapability as capability } from "@open-workspace/client-core/capabilities";
-import { loadLocale, locales, missingMessages, pickLocalized, translateText, useLocale, useT } from "@open-workspace/client-core/i18n";
+import { loadLocale, missingMessages, pickLocalized, translateText, useLocale, useT } from "@open-workspace/client-core/i18n";
 import type { SettingTranslation } from "@open-workspace/core/configuration";
-import { FALLBACK_LANGUAGE } from "@open-workspace/core/localization";
+import { FALLBACK_LANGUAGE, type TranslationState } from "@open-workspace/core/localization";
 import { errorText } from "@open-workspace/client-core/shell";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { providerName } from "./provider-name";
@@ -20,21 +20,56 @@ interface Report {
   region: { id: string; registered: boolean; moves: boolean };
   runtime: { node: string; icu?: string; unicode?: string; cldr?: string; tzdb: string; fullIcu: boolean };
   timeZones: { tzdb: string; zones: number; failed: string[]; ok: boolean; authoritative: boolean };
-  languages: { tag: string; name: string; texts: string; formats: boolean }[];
+  languages: { tag: string; name: string; texts: TranslationState; formats: boolean }[];
   fonts: { managed: boolean; families: string[] };
   providers: { module: string; id: string; name: string; kind: string; region?: string; stores: boolean; processes: boolean; private: boolean; allowed: boolean }[];
   pending: { key: string; label: string; translations?: Record<string, SettingTranslation> }[];
   checks: Check[];
 }
-/** What a language's catalogs lack in this page, once they are loaded. */
-interface Pack { tag: string; missing: { id: string }[] }
+
+// Third-party placements may use their own kinds. Only resolve labels for the built-in kinds.
+const providerKinds = new Set(["database", "storage", "model", "mail", "connection", "search", "ocr", "media", "recorder"]);
+
+/** Inspect one language on demand. Loading all packs would download every app in every language. */
+function MessageCoverage({ tag, name }: { tag: string; name: string }) {
+  const t = useT();
+  const locale = useLocale();
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const [failure, setFailure] = useState("");
+  async function inspect() {
+    setChecking(true);
+    setFailure("");
+    try {
+      await loadLocale(tag);
+      setChecked(true);
+    } catch (error) {
+      setFailure(errorText(error));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  if (tag === FALLBACK_LANGUAGE) return t("admin.operations.noneMissing");
+  if (checking) return <LoadingBar label={t("admin.loading")}/>;
+  if (tag !== locale && !checked) return <>
+    <button type="button" className="ad-button" aria-label={t("admin.operations.inspectNamed", { language: name })} onClick={inspect}>{t("admin.operations.inspect")}</button>
+    {failure && <p className="ad-error" role="alert">{failure}</p>}
+  </>;
+
+  const missing = missingMessages(tag);
+  if (missing.length === 0) return t("admin.operations.noneMissing");
+  return <details>
+    <summary>{t("admin.operations.missingCount", { count: missing.length })}</summary>
+    <p className="rg-missing">{missing.slice(0, 50).map(({ id }) => <code key={id} className="ad-code">{id}</code>)}</p>
+  </details>;
+}
 
 /** Reporting › Operations. */
 export default function Operations() {
   const t = useT();
   const locale = useLocale();
   const [report, setReport] = useState<Report>();
-  const [packs, setPacks] = useState<Pack[]>();
   const [failure, setFailure] = useState("");
   useEffect(() => {
     let active = true;
@@ -45,15 +80,6 @@ export default function Operations() {
     );
     return () => { active = false; };
   }, [locale]);
-  useEffect(() => {
-    // Every language a person can choose: its catalogs are fetched as the page fetches them, and what they lack is counted.
-    // The last language of every chain is the source of the texts: it lacks none by definition.
-    void Promise.all(locales.map(async (tag) => {
-      await loadLocale(tag).catch(() => undefined);
-      return { tag, missing: tag === FALLBACK_LANGUAGE ? [] : missingMessages(tag) };
-    })).then(setPacks);
-  }, []);
-  const pack = (tag: string) => packs?.find((entry) => entry.tag === tag);
 
   return <>
     <h1>{t("admin.operations.title")}</h1>
@@ -95,14 +121,12 @@ export default function Operations() {
         <div className="ad-scroll"><table className="ad-table ad-records" aria-labelledby="op-languages">
           <thead><tr><th>{t("admin.operations.language")}</th><th>{t("admin.operations.texts")}</th><th>{t("admin.operations.missing")}</th><th>{t("admin.operations.formats")}</th></tr></thead>
           <tbody>{report.languages.map((language) => {
-            const own = pack(language.tag);
+            const state = language.texts === "complete" ? t("admin.operations.ownTexts")
+              : language.texts === "partial" ? t("admin.operations.partial") : t("admin.operations.fallback");
             return <tr key={language.tag}>
               <td className="ad-record-title">{language.name} <code className="ad-code">{language.tag}</code></td>
-              <td><span className={`ad-status${language.texts === "fallback" ? " rg-degraded" : ""}`}>{language.texts === "fallback" ? t("admin.operations.fallback") : t("admin.operations.ownTexts")}</span></td>
-              <td data-label={t("admin.operations.missing")}>{language.texts === "fallback" ? "" : !own ? <LoadingBar label={t("admin.loading")}/> : own.missing.length === 0 ? t("admin.operations.noneMissing") : <details>
-                <summary>{t("admin.operations.missingCount", { count: own.missing.length })}</summary>
-                <p className="rg-missing">{own.missing.slice(0, 50).map((entry) => <code key={entry.id} className="ad-code">{entry.id}</code>)}</p>
-              </details>}</td>
+              <td><span className={`ad-status${language.texts !== "complete" ? " rg-degraded" : ""}`}>{state}</span></td>
+              <td data-label={t("admin.operations.missing")}>{language.texts !== "fallback" && <MessageCoverage tag={language.tag} name={language.name}/>}</td>
               <td data-label={t("admin.operations.formats")}>{language.formats ? t("admin.operations.yes") : t("admin.operations.no")}</td>
             </tr>;
           })}</tbody>
@@ -115,7 +139,7 @@ export default function Operations() {
           <thead><tr><th>{t("admin.operations.provider")}</th><th>{t("admin.operations.kind")}</th><th>{t("admin.operations.providerRegion")}</th><th>{t("admin.operations.does")}</th><th>{t("admin.operations.policy")}</th></tr></thead>
           <tbody>{report.providers.map((provider) => <tr key={provider.id}>
             <td className="ad-record-title">{providerName(provider)} <code className="ad-code">{provider.id}</code></td>
-            <td data-label={t("admin.operations.kind")}>{provider.kind}</td>
+            <td data-label={t("admin.operations.kind")}>{providerKinds.has(provider.kind) ? t(`admin.operations.kind.${provider.kind}`) : provider.kind}</td>
             <td data-label={t("admin.operations.providerRegion")}>{provider.region ? <code className="ad-code">{provider.region}</code> : t("admin.operations.notDeclared")}{provider.private && <span className="ad-status">{t("admin.operations.private")}</span>}</td>
             <td data-label={t("admin.operations.does")}>{[provider.stores && t("admin.operations.stores"), provider.processes && t("admin.operations.processes")].filter(Boolean).join(", ")}</td>
             <td className="ad-record-status"><span className={`ad-status${provider.allowed ? "" : " refused"}`}>{provider.allowed ? t("admin.operations.allowed") : t("admin.operations.notAllowed")}</span></td>

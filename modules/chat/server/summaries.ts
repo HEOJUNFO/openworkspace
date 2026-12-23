@@ -1,5 +1,5 @@
 import { highlights, messagePages } from "./summary-pages.ts";
-import { summaryReason } from "./summary-messages.ts";
+import { chatTextsFor, summaryReason } from "./summary-messages.ts";
 import { agentReader } from "./space-reader.ts";
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -61,23 +61,6 @@ const dst = { skipped: "shiftForward", repeated: "earlier" } as const;
 export function asksToConclude(text: string) {
   return /\b(sum(marize|marise|\s+(it|this|the thread)\s+up|\s+up)|conclu(de|sion)|recap|wrap(\s+it)?\s+up|tl;?dr)\b/iu.test(text) || /(总结|概括|小结|归纳|结论)/u.test(text);
 }
-
-/** The agent's fixed words, in the space's language: English, and Chinese where the organization reads it. */
-const phrases = {
-  en: {
-    digest: (weekly: boolean, period: string) => `${weekly ? "Weekly" : "Daily"} digest · ${period}`,
-    kinds: { decision: "Decisions", question: "Open questions", file: "New files", action: "Action items" },
-    conclusion: "Conclusion", outcome: "Outcome", decision: "Decision", actions: "Who does what",
-    colon: ": ",
-  },
-  zh: {
-    digest: (weekly: boolean, period: string) => `${weekly ? "每周" : "每日"}摘要 · ${period}`,
-    kinds: { decision: "决定", question: "待解决的问题", file: "新文件", action: "待办事项" },
-    conclusion: "结论", outcome: "结果", decision: "决定", actions: "分工",
-    colon: "：",
-  },
-};
-const phrasesFor = (locale: string | undefined) => locale?.toLowerCase().startsWith("zh") ? phrases.zh : phrases.en;
 
 const digestInstructions = (weekly: boolean) => [
   `You write the ${weekly ? "weekly" : "daily"} digest of a Chat space from the messages of the period.`,
@@ -151,24 +134,25 @@ export function itemsOf(answer: unknown, messages: Pick<ChatMessage, "id" | "thr
 }
 
 /** The text a digest is posted as: a heading, then each kind with its items and their threads' links. */
-export function digestText(conversation: string, items: DigestItem[], weekly: boolean, period: string, locale?: string) {
-  const words = phrasesFor(locale);
-  const lines = [words.digest(weekly, period)];
+export async function digestText(conversation: string, items: DigestItem[], weekly: boolean, period: string, locale?: string) {
+  const t = await chatTextsFor(locale);
+  const lines = [t(weekly ? "chat.digest.weekly" : "chat.digest.daily", { period })];
   for (const kind of digestItemKinds) {
     const own = items.filter((item) => item.kind === kind);
     if (!own.length) continue;
-    lines.push("", words.kinds[kind], ...own.map((item) => `• ${item.text} ${link(conversation, item.thread)}`));
+    lines.push("", t(`chat.digest.section.${kind}`), ...own.map((item) => `• ${item.text} ${link(conversation, item.thread)}`));
   }
   return lines.join("\n");
 }
 
 /** The text of a thread's conclusion: its outcome, the decision and who does what. */
-export function conclusionText(answer: { outcome: string; decision: string; actions: { who: string; what: string }[] }, locale?: string) {
-  const words = phrasesFor(locale);
-  const lines = [words.conclusion, `${words.outcome}${words.colon}${answer.outcome.trim()}`];
-  if (answer.decision.trim()) lines.push(`${words.decision}${words.colon}${answer.decision.trim()}`);
+export async function conclusionText(answer: { outcome: string; decision: string; actions: { who: string; what: string }[] }, locale?: string) {
+  const t = await chatTextsFor(locale);
+  const lines = [t("chat.conclusion.heading"), t("chat.conclusion.outcome", { outcome: answer.outcome.trim() })];
+  if (answer.decision.trim()) lines.push(t("chat.conclusion.decision", { decision: answer.decision.trim() }));
   const actions = answer.actions.filter((action) => action.who.trim() && action.what.trim());
-  if (actions.length) lines.push(`${words.actions}${words.colon.trimEnd()}`, ...actions.map((action) => `• ${action.who.trim()}${words.colon}${action.what.trim()}`));
+  if (actions.length) lines.push(t("chat.conclusion.actions"), ...actions.map(action =>
+    t("chat.conclusion.action", { who: action.who.trim(), what: action.what.trim() })));
   return lines.join("\n");
 }
 
@@ -331,7 +315,7 @@ export function spaceSummaries(deps: SummaryDeps) {
       const items = await itemsFor(context, messages, weekly, locale, authorize, new Set(files));
       if (items.length) {
         const through = Math.max(after, ...read.map((message) => message.position));
-        const text = digestText(id, items, weekly, period, locale);
+        const text = await digestText(id, items, weekly, period, locale);
         const posted = await deps.agents.post(context, { conversation: id, text, files, id: "agent-digest-" + createHash("sha256").update(`${id}\u0000${period}`).digest("hex").slice(0, 40) }, under, async () => {
           // Checked again right before it is posted, against who is in the space now (AGH-011).
           await authorize();
@@ -497,7 +481,7 @@ export function spaceSummaries(deps: SummaryDeps) {
     const actions = Array.isArray(answer.actions) ? answer.actions.filter((each): each is { who: string; what: string } => typeof each?.who === "string" && typeof each?.what === "string") : [];
     const decision = typeof answer.decision === "string" ? answer.decision : "";
     const by = typeof answer.decidedBy === "string" ? answer.decidedBy.trim() : "";
-    return { text: conclusionText({ outcome: answer.outcome, decision, actions }, locale), decision: decision.trim(), ...(by ? { by } : {}), sources: messages.map((message) => messageRef(workspace, message.id)), authorize };
+    return { text: await conclusionText({ outcome: answer.outcome, decision, actions }, locale), decision: decision.trim(), ...(by ? { by } : {}), sources: messages.map((message) => messageRef(workspace, message.id)), authorize };
   }
 
   async function conclude(input: Input, context: ExecutionContext) {
@@ -639,15 +623,3 @@ export const summaryEvents: EventDefinition[] = [
     period: { type: "string" }, message: { type: "string", description: "The posted digest's message, where it was posted." }, private: { type: "integer", description: "How many members got theirs in private." },
   }),
 ];
-
-/** What tells a member that their private digest is ready, without the space's name or its words. */
-export const summaryMessages = {
-  "en-US": {
-    "chat.digestReady.title": "Your digest of a space is ready",
-    "chat.digestReady.body": "Open the space and its agent's digest to read it. Only you can see it.",
-  },
-  "zh-CN": {
-    "chat.digestReady.title": "你的聊天室摘要已生成",
-    "chat.digestReady.body": "打开聊天室并查看其智能体的摘要。只有你能看到。",
-  },
-};

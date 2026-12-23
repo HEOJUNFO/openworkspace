@@ -164,11 +164,36 @@ function harness(bus?: Bus, speech?: (text: string, signal?: AbortSignal) => Pro
   });
 
   return {
-    service, ctx, call, participants, publishedOps, evicted, ensured, emitted, fire, inForce, agents,
+    service, ctx, collab, call, participants, publishedOps, evicted, ensured, emitted, fire, inForce, agents,
     setHeld: (held: boolean) => { agentHeld = held; },
     advance: (ms: number) => { clock += ms; },
   };
 }
+
+test("narration localizes the fallback and preserves slide content and supplied scripts", async () => {
+  const spoken: string[] = [];
+  const h = harness(undefined, async text => {
+    spoken.push(text);
+    return { utterance: "spoken" };
+  });
+  const call = "call-1";
+  const host = h.ctx("ada");
+  const slide = { id: "s1", number: 1, text: "", title: "" };
+  h.collab.readPages = async (_caller, fileId) => ({ fileId, name: "OpenAI", kind: "slide", pages: [slide] });
+  await h.service.start(host, { call, file: "deck-1" });
+  for (const language of ["en", "zh-CN", "ja"]) await h.service.narrate(host, { call, language });
+  slide.title = "Q3";
+  slide.text = "Q3 Microsoft Teams";
+  await h.service.narrate(host, { call, language: "fr-CA" });
+  await h.service.narrate(host, { call, language: "de", script: "OpenAI SDK" });
+  assert.deepEqual(spoken, [
+    "This is slide 1 of 1 in OpenAI.",
+    "这是《OpenAI》的第 1 张幻灯片，共 1 张。",
+    "「OpenAI」の全 1 枚中 1 枚目のスライドです。",
+    "Diapositive 1 : Q3. Microsoft Teams",
+    "OpenAI SDK",
+  ]);
+});
 
 test("a lecture survives client disconnect, pauses on a voice and resumes at the unfinished sentence", { timeout: 3000 }, async () => {
   const heard: string[] = [];

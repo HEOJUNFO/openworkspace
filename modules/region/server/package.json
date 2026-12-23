@@ -30,9 +30,24 @@
         "display": {
           "name": "Data regions test fixture",
           "translations": {
-            "zh-CN": {
-              "name": "数据区域测试夹具"
-            }
+            "zh-CN": { "name": "数据区域测试夹具" },
+            "zh-TW": { "name": "資料區域測試環境" },
+            "zh-HK": { "name": "數據區域測試環境" },
+            "ja-JP": { "name": "データ リージョンのテスト環境" },
+            "ko-KR": { "name": "데이터 리전 테스트 환경" },
+            "fr-FR": { "name": "Environnement de test des régions de données" },
+            "de-DE": { "name": "Testumgebung für Datenregionen" },
+            "es-ES": { "name": "Entorno de prueba de regiones de datos" },
+            "ca-ES": { "name": "Entorn de prova de regions de dades" },
+            "it-IT": { "name": "Ambiente di test delle aree geografiche dei dati" },
+            "pt-BR": { "name": "Ambiente de teste de regiões de dados" },
+            "ru-RU": { "name": "Тестовое окружение для регионов данных" },
+            "pl-PL": { "name": "Środowisko testowe regionów danych" },
+            "sk-SK": { "name": "Testovacie prostredie pre oblasti údajov" },
+            "id-ID": { "name": "Lingkungan pengujian wilayah data" },
+            "vi-VN": { "name": "Môi trường kiểm thử khu vực dữ liệu" },
+            "ar-SA": { "name": "بيئة اختبار مناطق البيانات" },
+            "fa-IR": { "name": "محیط آزمایش مناطق داده" }
           }
         }
       },
@@ -43,9 +58,24 @@
         "display": {
           "name": "Second region test fixture",
           "translations": {
-            "zh-CN": {
-              "name": "第二区域测试夹具"
-            }
+            "zh-CN": { "name": "第二区域测试夹具" },
+            "zh-TW": { "name": "第二個區域測試環境" },
+            "zh-HK": { "name": "第二個區域測試環境" },
+            "ja-JP": { "name": "第 2 リージョンのテスト環境" },
+            "ko-KR": { "name": "두 번째 리전 테스트 환경" },
+            "fr-FR": { "name": "Environnement de test de la seconde région" },
+            "de-DE": { "name": "Testumgebung für die zweite Region" },
+            "es-ES": { "name": "Entorno de prueba de la segunda región" },
+            "ca-ES": { "name": "Entorn de prova de la segona regió" },
+            "it-IT": { "name": "Ambiente di test della seconda area geografica" },
+            "pt-BR": { "name": "Ambiente de teste da segunda região" },
+            "ru-RU": { "name": "Тестовое окружение для второго региона" },
+            "pl-PL": { "name": "Środowisko testowe drugiego regionu" },
+            "sk-SK": { "name": "Testovacie prostredie pre druhú oblasť" },
+            "id-ID": { "name": "Lingkungan pengujian wilayah kedua" },
+            "vi-VN": { "name": "Môi trường kiểm thử khu vực thứ hai" },
+            "ar-SA": { "name": "بيئة اختبار المنطقة الثانية" },
+            "fa-IR": { "name": "محیط آزمایش منطقهٔ دوم" }
           }
         }
       }

@@ -1,5 +1,6 @@
 /** Prose kept in a saved personal template uses the language in which the person created it. */
 export interface MeetingWords {
+  instructions: string;
   brief: string;
   source: string;
   followup: string;
@@ -20,6 +21,7 @@ export interface MeetingWords {
 }
 
 export const englishMeetingWords: MeetingWords = {
+  instructions: "Use the calendar description as the meeting goal. Write a short private preparation brief in the language of the goal. State the outcome, give a proposed agenda that fits the scheduled time, list preparation questions and decisions needed. Distinguish proposed items from facts. Use only the supplied details and never claim you read attached files.",
   brief: "Meeting brief", source: "Calendar", followup: "Meeting follow-up",
   saveAgenda: "Save this private agenda to your Drive?", longAgenda: "Review the complete draft in the agenda step of this run. Approve to save it in your private Drive.",
   reserve: "Reserve the following private calendar block for these meeting actions?", longActions: "Review all actions with this date in the minutes step of this run.",

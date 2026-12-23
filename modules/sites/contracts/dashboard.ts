@@ -1,3 +1,5 @@
+import { sampleChannels } from "./sample-channels.ts";
+
 /**
  * A dashboard reads one list binding. Column roles are positional in the binding, which preserves the chosen
  * headers even when a person moves columns in the sheet. The starter and the editor share the same sample.
@@ -12,8 +14,8 @@ export const sampleColumns = {
   revenue: ["Month", "Channel", "Sales", "Refunds"],
 };
 
-export function sampleRows(dashboard: Dashboard) {
-  const channels = ["Direct", "Search", "Partners"];
+export function sampleRows(dashboard: Dashboard, locale?: string) {
+  const channels = sampleChannels.get(locale ?? "") ?? sampleChannels.get("en-US")!;
   const rows: (string | number)[][] = [];
   const growth = dashboard === "growth";
   const totals = growth

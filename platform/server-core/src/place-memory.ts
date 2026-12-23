@@ -50,7 +50,7 @@ export interface PlaceMemoryService {
   /** Formats recalled place memory entries as sanitized data for a shared run's system prompt. */
   formatForPrompt(placeKind: PlaceMemoryKind, entries: readonly PlaceMemoryEntry[]): string;
   /** Formats a concise opening recap of decisions and open items for a recurring meeting occurrence (AGH-016). */
-  openingRecap(entries: readonly PlaceMemoryEntry[], language?: string): string | undefined;
+  openingRecap(entries: readonly PlaceMemoryEntry[], language?: string): Promise<string | undefined>;
   /** Purges entries for a place (all entries when `before` is omitted, or entries older than `before` / expired). */
   purge(workspace: string, placeKind: PlaceMemoryKind, placeId?: string, before?: number): Promise<number>;
 }

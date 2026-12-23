@@ -1,7 +1,6 @@
 import type { FlowPlan, FlowPlanStep, FlowTemplate } from "@open-workspace/automation-contracts/ai";
 
-import { englishMeetingWords, type MeetingWords } from "./meeting-words.ts";
-import { chineseMeetingWords } from "./meeting-words.zh-CN.ts";
+import type { MeetingWords } from "./meeting-words.ts";
 
 type Template = Omit<FlowTemplate, "definition" | "missing"> & { plan: FlowPlan };
 const step = (name: string, fn: string, input: Record<string, unknown>): FlowPlanStep => ({ kind: "step", name, function: fn, input });
@@ -23,7 +22,7 @@ const mailText = '($context.minutes.structuredResult | map(select(.kind == "deci
 // The review names the exact private destination and proposed change. After the wait, read the current
 // source again as the owner. An edited revision or lost export permission invalidates the offer.
 const words = JSON.stringify;
-function templates(copy: MeetingWords): Template[] {
+export function meetingTemplates(copy: MeetingWords): Template[] {
   const briefReview = `if ($context.agenda.text | length) < 3500 then ${words(copy.saveAgenda + "\n\n")} + $context.agenda.text else ${words(copy.longAgenda)} end`;
   const actions = `(if (${dateActions} | length) < 3500 then ${dateActions} else ${words(copy.longActions)} end)`;
   const timeReview = `${words(copy.reserve + "\n")} + $context.slot.localStart + " – " + $context.slot.localEnd + " (" + $context.slot.timeZone + ")\\n\\n" + ${actions} + ${words("\n\n" + copy.onlyYou)}`;
@@ -38,7 +37,7 @@ function templates(copy: MeetingWords): Template[] {
         step("event", "calendar.event.get", { event: jq("$workflow.input[0].data.event") }),
         when("hasGoal", '$context.event.hidden != true and $context.event.createdBy == $workflow.input[0].actorid and ($context.event.attendees | length) > 0 and (($context.event.description // "") | length) > 0',
           step("agenda", "automation.ai.write", {
-            instructions: "Use the calendar description as the meeting goal. Write a short private preparation brief in the language of the goal. State the outcome, give a proposed agenda that fits the scheduled time, list preparation questions and decisions needed. Distinguish proposed items from facts. Use only the supplied details and never claim you read attached files.",
+            instructions: copy.instructions,
             material: jq("{title: $context.event.title, goal: $context.event.description, time: $context.event.time} | tostring"),
           }),
           ask("reviewAgenda", briefReview),
@@ -113,6 +112,3 @@ function templates(copy: MeetingWords): Template[] {
     },
   ];
 }
-
-export const meetingTemplates = templates(englishMeetingWords);
-export const chineseMeetingPlans = new Map(templates(chineseMeetingWords).map(template => [template.id, template.plan]));

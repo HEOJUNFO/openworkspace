@@ -1,4 +1,4 @@
-import type { Availability, CapabilityDefinition, JsonSchema } from "@open-workspace/core/capability";
+import type { CapabilityDefinition, JsonSchema } from "@open-workspace/core/capability";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import type { EventDefinition } from "@open-workspace/core/event";
 import type { Capability } from "@open-workspace/server-core/capabilities";
@@ -134,7 +134,7 @@ export const policyEvents: EventDefinition[] = [
 
 export function createPolicyCapabilities(options: {
   policyService: PoliciesService;
-  memberAvailability: (context: ExecutionContext) => Availability;
+  memberAvailability: NonNullable<Capability["availability"]>;
 }): Capability[] {
   const { policyService, memberAvailability } = options;
 

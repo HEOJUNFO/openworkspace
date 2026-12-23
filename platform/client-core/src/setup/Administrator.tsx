@@ -4,6 +4,7 @@ import { setupCapabilities, setupRoutes } from "@open-workspace/core/setup";
 import { LoadingBar } from "../ui/LoadingBar";
 import { callCapability, CapabilityRefusal } from "../capabilities";
 import { useT } from "../i18n";
+import { useLanguageChange } from "../language-change";
 import { AccountFailure, accountStep, createPasskey, failureText, passkeysHere } from "../own-account";
 import { SignInField } from "../SignInCard";
 import { saveSetupLanguage, SetupLanguage, stageSetupLanguage } from "./SetupLanguage";
@@ -31,6 +32,8 @@ export function Administrator({ token, begun, showLanguage, known, done, onLinkS
   const [withPassword, setWithPassword] = useState(!passkeysHere());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const change = useLanguageChange();
+  const switching = change && change.state !== "failed";
   // Opened once, and only once the person goes on: a second opening is refused.
   const [opened, setOpened] = useState(begun);
   // After a reload the account's ways in say whether it was made: the page fills it in and goes on to its way in (SET-053).
@@ -65,7 +68,7 @@ export function Administrator({ token, begun, showLanguage, known, done, onLinkS
   }
 
   async function submit() {
-    if (busy) return;
+    if (busy || switching) return;
     setError("");
     if (!name.trim()) return setError("workspace.account.enterName");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("workspace.setup.administrator.enterEmail");
@@ -120,7 +123,7 @@ export function Administrator({ token, begun, showLanguage, known, done, onLinkS
     </>}
   </section>;
   return <form className="setup-step" noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-    {showLanguage && <SetupLanguage disabled={busy} onChanging={setBusy}/>}
+    {showLanguage && <SetupLanguage disabled={busy}/>}
     <h1>{t("workspace.setup.administrator.title")}</h1>
     <p className="setup-lead">{made ? t("workspace.setup.administrator.wayIn", { email }) : t("workspace.setup.administrator.lead")}</p>
     {error && <p className="setup-error" role="alert">{t(error)}</p>}
@@ -137,7 +140,7 @@ export function Administrator({ token, begun, showLanguage, known, done, onLinkS
     </button>}
     <SignInField label={t("workspace.setup.administrator.organization")} autoComplete="organization" value={organization} onChange={setOrganization}/>
     <div className="setup-actions">
-      <button type="submit" className="primary" disabled={busy}>{withPassword ? t("workspace.account.createAccount") : t("workspace.account.createPasskey")}</button>
+      <button type="submit" className="primary" disabled={busy || switching}>{withPassword ? t("workspace.account.createAccount") : t("workspace.account.createPasskey")}</button>
     </div>
   </form>;
 }

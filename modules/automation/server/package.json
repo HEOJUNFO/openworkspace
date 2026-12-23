@@ -38,9 +38,24 @@
         "display": {
           "name": "Flows test fixture",
           "translations": {
-            "zh-CN": {
-              "name": "\u6d41\u7a0b\u6d4b\u8bd5\u5939\u5177"
-            }
+            "zh-CN": { "name": "流程测试夹具" },
+            "zh-TW": { "name": "流程測試環境" },
+            "zh-HK": { "name": "流程測試環境" },
+            "ja-JP": { "name": "フローのテスト環境" },
+            "ko-KR": { "name": "흐름 테스트 환경" },
+            "fr-FR": { "name": "Environnement de test des flux" },
+            "de-DE": { "name": "Testumgebung für Abläufe" },
+            "es-ES": { "name": "Entorno de prueba de flujos" },
+            "ca-ES": { "name": "Entorn de prova de fluxos" },
+            "it-IT": { "name": "Ambiente di test dei flussi" },
+            "pt-BR": { "name": "Ambiente de teste de fluxos" },
+            "ru-RU": { "name": "Тестовое окружение для процессов" },
+            "pl-PL": { "name": "Środowisko testowe przepływów" },
+            "sk-SK": { "name": "Testovacie prostredie pre postupy" },
+            "id-ID": { "name": "Lingkungan pengujian alur" },
+            "vi-VN": { "name": "Môi trường kiểm thử quy trình" },
+            "ar-SA": { "name": "بيئة اختبار مسارات العمل" },
+            "fa-IR": { "name": "محیط آزمایش گردش‌های کار" }
           }
         }
       }

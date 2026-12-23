@@ -9,7 +9,7 @@ import type { EventDefinition, EventEnvelope } from "@open-workspace/core/event"
 import type { PlainDate, TimeZoneId } from "@open-workspace/core/localization";
 import { conversationRoute } from "@open-workspace/core/navigation";
 import {
-  formatStandupDigest, isPersonOffOnDay, spaceStandupConfigSchema, spaceStandupRoundSchema, STANDUP_DEFAULTS,
+  isPersonOffOnDay, spaceStandupConfigSchema, spaceStandupRoundSchema, STANDUP_DEFAULTS,
   SURVEY_QUESTION_MAX, type SpaceStandupConfigView, type SpaceStandupRoundView, type StandupAnswerEntry,
 } from "@open-workspace/core/space-async";
 import { isWorkingDay, type BusinessCalendarRules } from "@open-workspace/intl/business";
@@ -25,6 +25,8 @@ import { systemContext } from "./projection.ts";
 import type { ChatRepository, StoredSpaceAgent, StoredStandupConfig, StoredStandupPrompt, StoredStandupRound } from "./repository.ts";
 import type { Chat } from "./service.ts";
 import type { SpaceAgents } from "./space-agent.ts";
+import { formatStandupDigest, standupQuestions } from "./space-async-messages.ts";
+import { roomLocalization } from "./summary-messages.ts";
 
 /*
  * Daily stand-up on working days in a Chat space (CA7; requirements-agent-host, AGH-262; HAT-98):
@@ -50,21 +52,6 @@ const clockRe = /^([01]\d|2[0-3]):[0-5]\d$/;
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 const idSchema = { type: "string", minLength: 1, maxLength: 200 } as const;
 const base = { version: 1, module: "chat", channels: ["http", "mcp", "cli", "automation"] as ("http" | "mcp" | "cli" | "automation")[], execution: "inline" as const, openWorld: false };
-
-export const standupMessages = {
-  "en-US": {
-    "chat.standup.prompt.title": "Daily stand-up check-in",
-    "chat.standup.prompt.body": "Share your daily stand-up update for {date} before cut-off.",
-    "chat.standup.remind.title": "Stand-up reminder",
-    "chat.standup.remind.body": "Reminder: please share your daily stand-up update for {date} before cut-off.",
-  },
-  "zh-CN": {
-    "chat.standup.prompt.title": "每日站会同步",
-    "chat.standup.prompt.body": "请在截止前提交 {date} 的每日站会进展。",
-    "chat.standup.remind.title": "站会提醒",
-    "chat.standup.remind.body": "提醒：请在截止前提交 {date} 的每日站会进展。",
-  },
-};
 
 const event = (type: string, description: string, properties: Record<string, unknown>, required: string[] = []): EventDefinition => ({
   type, version: 1, description, resource: CONVERSATION,
@@ -376,7 +363,7 @@ export function spaceStandups(deps: StandupsDeps) {
         throw new WorkspaceError("invalid_input", "Each stand-up question must be 1 to 300 characters.");
       }
     } else {
-      questions = existing?.questions ?? [...STANDUP_DEFAULTS.questions];
+      questions = existing?.questions ?? await standupQuestions(roomLocalization(await localized(context.workspace)));
     }
 
     let participants: string[];
@@ -667,7 +654,7 @@ export function spaceStandups(deps: StandupsDeps) {
     const missingNames = missingIds.map((user) => names.get(user) ?? user);
 
     const loc = await localized(context.workspace);
-    const locale = context.localization?.uiLocale ?? loc.uiLocale;
+    const locale = roomLocalization(loc);
 
     // Optional concise AI overview when model use is ready (sending ONLY explicitly submitted stand-up updates).
     let overview: string | undefined;
@@ -681,7 +668,7 @@ export function spaceStandups(deps: StandupsDeps) {
             output: standupOverviewOutput,
             messages: [
               { role: "system", content: standupOverviewInstructions },
-              { role: "user", content: JSON.stringify({ date: round.date, language: locale, entries }) },
+              { role: "user", content: JSON.stringify({ date: round.date, language: locale.uiLocale, entries }) },
             ],
             authorize: async () => {
               const check = await models.available(CHAT_SPACE_ASYNC_USE, context);
@@ -696,7 +683,7 @@ export function spaceStandups(deps: StandupsDeps) {
       }
     }
 
-    const digest = formatStandupDigest({ date: round.date, entries, missing: missingNames, ...(overview ? { overview } : {}) }, locale);
+    const digest = await formatStandupDigest({ date: round.date, entries, missing: missingNames, ...(overview ? { overview } : {}) }, locale);
 
     // Post the digest BEFORE committing state = "compiled" so transient posting failures leave the round in
     // "collecting" for worker retries (maxAttempts: 3). Agent posts use the deterministic idempotent id

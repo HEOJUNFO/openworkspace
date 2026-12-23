@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { interfaceLanguages } from "./localization.ts";
 import { test } from "node:test";
 import { Ajv } from "ajv";
 import { delegationListProblems, namesAgent, offerProblems, personInPerson, startingLists } from "./agent-delegation.ts";
@@ -213,4 +214,16 @@ test("an attending agent may only speak its person's prepared update verbatim or
   assert.deepEqual(isAttendeeSpeechAllowed("Carol commits to delivering the launch by Tuesday.", { preparedUpdate: "Q4 budget is approved.", personName: "Carol" }), { allowed: false });
   assert.deepEqual(isAttendeeSpeechAllowed("I vote yes on option A.", { preparedUpdate: "Q4 budget is approved.", personName: "Carol" }), { allowed: false });
   assert.deepEqual(isAttendeeSpeechAllowed("Q4 budget is approved.", { preparedUpdate: "Q4 budget is approved.", personName: "Carol", passOn: true }), { allowed: false });
+});
+test("a localized pass-on must still name the right person and contain no additional speech (AGH-192)", () => {
+  for (const { tag } of interfaceLanguages) {
+    const personName = "OpenAI {person}";
+    const text = attendeePassOnText(personName, tag);
+    const options = { personName, language: tag, passOn: true };
+    assert.ok(text.includes(personName), tag);
+    assert.deepEqual(isAttendeeSpeechAllowed(text, options), { allowed: true, kind: "pass_on" });
+    assert.deepEqual(isAttendeeSpeechAllowed(text + " Yes.", options), { allowed: false });
+    assert.deepEqual(isAttendeeSpeechAllowed(text, { ...options, personName: "Bob" }), { allowed: false });
+  }
+  assert.equal(attendeePassOnText("Ada", "ja"), "その質問をAdaさんにお伝えします。");
 });

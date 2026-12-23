@@ -1,3 +1,4 @@
+import { chatMessages } from "./summary-messages.ts";
 import { agentReader } from "./space-reader.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { CONVERSATION, MESSAGE, chatRoute, type ChatMessage, type FaqEntry, type Mention } from "@open-workspace/chat-contracts";
@@ -42,29 +43,6 @@ import type { SpaceAgents } from "./space-agent.ts";
  * Resolving a thread proposes a frequent question to the managers; a member marks an answer helpful or wrong, and a
  * wrong one is shown disputed until a manager marks it corrected.
  */
-
-/** The agent's fixed sentences, in the language of the run's context: English, and Chinese where that is asked. */
-const phrases = {
-  en: {
-    cannot: "I cannot answer that here: what answers it is not something everyone in this space may read.",
-    unknown: "I don't know the answer from this space's sources.",
-    handover: (who: string, topic: string) => `I don't know the answer from this space's sources. ${who} can help with ${topic}.`,
-    faq: (answer: string, link: string) => `${answer}\n\nFrom this space's frequent questions: ${link}`,
-    duplicate: (link: string) => `This was asked and discussed earlier: ${link}`,
-    offTopic: (spaceName: string, link: string) => `This question may fit better in ${spaceName}: ${link}`,
-    memory: (notes: string) => `${notes}\n\nFrom this space's memory.`,
-  },
-  zh: {
-    cannot: "我无法在这里回答：能回答这个问题的资料并非本聊天室所有人都能读取。",
-    unknown: "本聊天室的资料中没有这个问题的答案。",
-    handover: (who: string, topic: string) => `本聊天室的资料中没有这个问题的答案。${who} 可以帮忙解答关于“${topic}”的问题。`,
-    faq: (answer: string, link: string) => `${answer}\n\n来自本聊天室的常见问题：${link}`,
-    duplicate: (link: string) => `这个问题之前已经讨论过：${link}`,
-    offTopic: (spaceName: string, link: string) => `这个问题可能更适合发到「${spaceName}」：${link}`,
-    memory: (notes: string) => `${notes}\n\n来自本聊天室的记忆。`,
-  },
-};
-const phrasesFor = (context: ExecutionContext) => context.localization?.uiLocale?.toLowerCase().startsWith("zh") ? phrases.zh : phrases.en;
 
 /** The words that carry a question's meaning, lowercased: Latin words of three letters or more, and each Han character. */
 export function meaningfulWords(text: string): Set<string> {
@@ -237,7 +215,7 @@ export function spaceAnswers(deps: AnswerDeps) {
     const stored = (await repository.message(workspace, asked.id))!;
     const thread = asked.thread ?? asked.id;
     const question = asked.text.trim();
-    const words = phrasesFor(context);
+    const t = await chatMessages(context);
     const prompted = asked.mentions.some((mention) => mention.ref.kind === "agent" && mention.ref.id === record.agent.id);
     run.unprompted = !prompted;
     // The run asked once for this message: an answer already in its thread is the answer (AGH-212).
@@ -295,7 +273,7 @@ export function spaceAnswers(deps: AnswerDeps) {
       const source = await repository.message(workspace, faq.thread);
       if (source && !source.removedAt) {
         const [readable] = await everyone([messageRef(workspace, faq.thread)]);
-        if (readable) return reply(words.faq(faq.answer, "#" + chatRoute({ conversation: id, thread: faq.thread })), [], "faq", [messageRef(workspace, faq.thread)]);
+        if (readable) return reply(t("chat.answer.faq", { answer: faq.answer, link: "#" + chatRoute({ conversation: id, thread: faq.thread }) }), [], "faq", [messageRef(workspace, faq.thread)]);
       }
     }
 
@@ -324,7 +302,7 @@ export function spaceAnswers(deps: AnswerDeps) {
               const shared = [...askedWords].filter((word) => priorWords.has(word)).length;
               const coverage = shared / Math.min(askedWords.size, priorWords.size);
               if (shared >= 2 && coverage >= 0.6) {
-                return reply(words.duplicate("#" + chatRoute({ conversation: id, thread: candidate.id })), [], "duplicate", [messageRef(workspace, candidate.id)]);
+                return reply(t("chat.answer.duplicate", { link: "#" + chatRoute({ conversation: id, thread: candidate.id }) }), [], "duplicate", [messageRef(workspace, candidate.id)]);
               }
             }
           }
@@ -366,7 +344,7 @@ export function spaceAnswers(deps: AnswerDeps) {
         : resource.type === MESSAGE ? Boolean(await chat.message(reader, { conversation: id, message: resource.id }).then(() => true, () => false)) : false;
       const page = await knowledge.search({ query: question, ranking: "keyword", limit: 10 }, context, access(workspace, conversation, files, reader, mine));
       const hidden = page.passages.length ? (await everyone(page.passages.map((passage) => passage.resource))).some((readable) => !readable) : false;
-      if (hidden) return reply(words.cannot, [], "cannot");
+      if (hidden) return reply(t("chat.answer.cannot"), [], "cannot");
     }
     // 3b. Audience-safe space memory (AX3; AGH-015, HAT-10): strictly this space's memory, never any person's personal memory.
     // Every entry citing a space message is checked against everyone currently present (AX2) and re-verified before posting (AGH-011).
@@ -386,7 +364,7 @@ export function spaceAnswers(deps: AnswerDeps) {
           .filter((entry) => entry.provenance.sourceKind === "message" && Boolean(entry.provenance.sourceId))
           .map((entry) => messageRef(workspace, entry.provenance.sourceId!));
         const body = matched.length === 1 ? matched[0].text : matched.map((entry) => `- ${entry.text}`).join("\n");
-        return reply(words.memory(body), [], "memory", memorySources);
+        return reply(t("chat.answer.memory", { notes: body }), [], "memory", memorySources);
       }
     }
     // 4. Handed over to whom the managers name for the topic, mentioned once in the thread; it never guesses (AGH-213, AGH-222).
@@ -399,7 +377,7 @@ export function spaceAnswers(deps: AnswerDeps) {
       const named = whole.some((entry) => entry.app && entry.sender === record.agent.id && entry.mentions.includes(contact.person));
       if (person && !named) {
         const who = "@" + person.name;
-        const text = words.handover(who, contact.topic);
+        const text = t("chat.answer.handover", { who, topic: contact.topic });
         const start = text.indexOf(who);
         return reply(text, [], "handover", [], [{ ref: { kind: "person", id: person.id, resource: { workspace, type: CONVERSATION, id } }, start, length: who.length }]);
       }
@@ -449,7 +427,7 @@ export function spaceAnswers(deps: AnswerDeps) {
         }
         if (best) {
           const chosenId = best.id;
-          return reply(words.offTopic(best.name, "#" + conversationRoute(chosenId)), [], "offTopic", [], [], async () => {
+          return reply(t("chat.answer.offTopic", { spaceName: best.name, link: "#" + conversationRoute(chosenId) }), [], "offTopic", [], [], async () => {
             if (!await canSuggestSpace(chosenId)) {
               throw new WorkspaceError("forbidden", "Someone in the space can no longer see the suggested space. Nothing is posted.");
             }
@@ -457,7 +435,7 @@ export function spaceAnswers(deps: AnswerDeps) {
         }
       }
     }
-    return reply(words.unknown, [], "unknown");
+    return reply(t("chat.answer.unknown"), [], "unknown");
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -668,23 +646,3 @@ export function spaceAnswers(deps: AnswerDeps) {
   ];
   return { capabilities, gone };
 }
-
-/** What tells the managers of a proposed frequent question and of a disputed answer, without the space's name or its words. */
-export const answerMessages = {
-  "en-US": {
-    "chat.faqProposed.title": "A frequent question is proposed",
-    "chat.faqProposed.body": "A space's agent proposes a resolved thread as a frequent question. Accept or remove it in the space's agent settings.",
-    "chat.agentDisputed.title": "An agent's answer is disputed",
-    "chat.agentDisputed.body": "A member marked an answer of a space's agent as wrong. Correct it in the thread, then mark it corrected.",
-    "chat.agentLimit.title": "A space's agent stopped answering for now",
-    "chat.agentLimit.body": "It reached the most it may post by itself in the space. Questions waiting were left for people to answer.",
-  },
-  "zh-CN": {
-    "chat.faqProposed.title": "有新的常见问题提议",
-    "chat.faqProposed.body": "聊天室的智能体将一个已解决的讨论串提议为常见问题。请在聊天室的智能体设置中接受或移除。",
-    "chat.agentDisputed.title": "智能体的回答被标记为有误",
-    "chat.agentDisputed.body": "有成员将聊天室智能体的回答标记为错误。请在讨论串中更正后标记为已更正。",
-    "chat.agentLimit.title": "聊天室智能体暂时停止主动回答",
-    "chat.agentLimit.body": "它已达到在该聊天室主动发消息的上限。尚未回答的问题留给成员解答。",
-  },
-};

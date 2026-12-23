@@ -345,6 +345,29 @@ test("Studio localizes all six sections and the skill flow picker in both packs 
   }
 });
 
+test("Studio keeps a Japanese template and the author's title when reopened in English", async ({ page, request }) => {
+  const name = `OpenAI / Microsoft 365 ${Date.now()}`;
+  try {
+    await setLanguage(request, "ja-JP");
+    await page.goto("/#/flows/skills");
+    await page.getByRole("button", { name: "プロジェクト概要 をカスタマイズ" }).click();
+    const draft = page.getByRole("form", { name: "新しいスキル" });
+    const instructions = draft.getByRole("textbox", { name: "指示" });
+    await expect(instructions).toHaveValue(/## リスクと要決定事項/);
+    const original = await instructions.inputValue();
+    await draft.getByRole("textbox", { name: "名前" }).fill(name);
+    await draft.getByRole("button", { name: "作成", exact: true }).click();
+    const editor = page.getByRole("region", { name });
+    await expect(editor).toBeVisible();
+    await setLanguage(request, "en-US");
+    await page.reload();
+    await expect(editor.getByRole("textbox", { name: "Name" })).toHaveValue(name);
+    await expect(editor.getByRole("textbox", { name: "Instructions" })).toHaveValue(original);
+  } finally {
+    await resetPreferences({ request });
+  }
+});
+
 test("Studio saves a customized skill and reopens it under the same rail", async ({ page }) => {
   await page.goto("/#/flows/skills");
   const name = `Studio summary ${Date.now()}`;

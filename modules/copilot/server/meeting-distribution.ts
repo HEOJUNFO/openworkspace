@@ -10,7 +10,7 @@ import type { Memberships } from "@open-workspace/server-core/memberships";
 import type { Notifications } from "@open-workspace/server-core/notifications";
 import type { Requests } from "@open-workspace/server-core/requests";
 import { requirePrivateChat } from "./conversation.ts";
-import { secretaryTexts } from "./secretary-texts.ts";
+import { copilotMessages } from "./run-messages.ts";
 import type { CopilotRepository } from "./repository.ts";
 import type { Work } from "./work.ts";
 
@@ -76,10 +76,10 @@ export function meetingDistribution(options: { work: Work; registry: CapabilityR
       throw error;
     }
     if (!source || (await registry.agentDecision(acting, { id: capability, effect: "external" })).decision === "forbidden") return {};
-    const words = secretaryTexts(context.localization?.uiLocale);
+    const t = await copilotMessages(context);
     const result = await work.propose(context, { capability, input: source.delivery, effect: "external", operation: "meeting-distribution:" + digest(source.confirmation.bound),
-      source: { kind: "event", name: "minutes.summary.ready", id: summary }, title: words.shareMinutes,
-      why: words.reviewMinutes });
+      source: { kind: "event", name: "minutes.summary.ready", id: summary }, title: t("copilot.secretary.shareMinutes"),
+      why: t("copilot.secretary.reviewMinutes") });
     return { request: result.request };
   }
   work.onMinutesReady(offer);

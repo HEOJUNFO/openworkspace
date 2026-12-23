@@ -1,6 +1,6 @@
 import type { CapabilityDefinition, JsonSchema } from "@open-workspace/core/capability";
 import type { EventDefinition } from "@open-workspace/core/event";
-import { activityOutcomes, budgetPeriods, failureKinds, projectAlertKinds, sourceKinds, workStates, workStopSources } from "@open-workspace/copilot-contracts";
+import { activityOutcomes, budgetPeriods, failureKinds, projectAlertKinds, sourceKinds, wakeConcurrency, wakeIntervalMinutes, workStates, workStopSources } from "@open-workspace/copilot-contracts";
 import type { Capability } from "@open-workspace/server-core/capabilities";
 import type { CallDecision, ConfigureCalling } from "./conversation.ts";
 import { agentCallStates, conversationChanged, noticeSteps, stepOperations, highlightFormats, highlightSources, type HighlightFormat, type HighlightPreferences } from "@open-workspace/copilot-contracts";
@@ -277,8 +277,8 @@ export function workCapabilities(work: Work, agents: Agents): Capability[] {
         properties: {
           scope: { type: "string", enum: ["organization", "department", "group", "person"], description: "Scope being previewed (defaults to organization)." },
           targetId: { type: "string", minLength: 1, maxLength: 200, description: "Department id or group id when scope is department or group." },
-          wakeMinutes: { type: "integer", minimum: 1, maximum: 1440, description: "Proposed proactive wake interval in minutes (1 to 1440)." },
-          concurrency: { type: "integer", minimum: 1, maximum: 64, description: "Optional candidate per-organization queue concurrency (1 to 64)." },
+          wakeMinutes: { type: "integer", minimum: wakeIntervalMinutes.minimum, maximum: wakeIntervalMinutes.maximum, description: "Proposed proactive wake interval in minutes (1 to 1440)." },
+          concurrency: { type: "integer", minimum: wakeConcurrency.minimum, maximum: wakeConcurrency.maximum, description: "Optional candidate per-organization queue concurrency (1 to 64)." },
         },
       },
       output: {
@@ -341,7 +341,7 @@ export function workCapabilities(work: Work, agents: Agents): Capability[] {
         additionalProperties: false,
         required: ["wakeMinutes", "expectedVersion"],
         properties: {
-          wakeMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440, description: "Desired wake interval in minutes (1 to 1440), or null to inherit." },
+          wakeMinutes: { type: ["integer", "null"], minimum: wakeIntervalMinutes.minimum, maximum: wakeIntervalMinutes.maximum, description: "Desired wake interval in minutes (1 to 1440), or null to inherit." },
           expectedVersion: { type: "integer", minimum: 0, description: "Current personal override version returned by copilot.wake.get." },
         },
       },

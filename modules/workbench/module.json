@@ -38,6 +38,42 @@
     "ar-SA": {
       "name": "لوحة العمل",
       "description": "اطّلع على مهامك وموافقاتك ومواعيدك القادمة وأعمالك الأخيرة في مساحة العمل."
+    },
+    "zh-HK": {
+      "name": "工作台",
+      "description": "集中查看工作區內的工作、審批、即將舉行的活動和最近的工作。"
+    },
+    "ca-ES": {
+      "name": "Espai de treball",
+      "description": "Consulta les tasques, les aprovacions, els esdeveniments propers i la feina recent de tot l’espai de treball."
+    },
+    "it-IT": {
+      "name": "Area di lavoro",
+      "description": "Consulta attività, approvazioni, prossimi eventi e lavori recenti di tutta l’area di lavoro."
+    },
+    "ru-RU": {
+      "name": "Рабочая область",
+      "description": "Просматривайте задачи, согласования, ближайшие события и недавние работы во всей рабочей области."
+    },
+    "pl-PL": {
+      "name": "Obszar roboczy",
+      "description": "Przeglądaj zadania, zatwierdzenia, nadchodzące wydarzenia i ostatnie prace w całym obszarze roboczym."
+    },
+    "sk-SK": {
+      "name": "Pracovný priestor",
+      "description": "Pozrite si úlohy, schválenia, nadchádzajúce udalosti a nedávnu prácu v celom pracovnom priestore."
+    },
+    "id-ID": {
+      "name": "Ruang kerja",
+      "description": "Lihat tugas, persetujuan, acara mendatang, dan pekerjaan terbaru di seluruh ruang kerja."
+    },
+    "vi-VN": {
+      "name": "Không gian làm việc",
+      "description": "Xem công việc, phê duyệt, sự kiện sắp tới và hoạt động gần đây trong toàn bộ không gian làm việc."
+    },
+    "fa-IR": {
+      "name": "فضای کاری",
+      "description": "کارها، تأییدها، رویدادهای پیش رو و فعالیت‌های اخیر خود را در سراسر فضای کاری ببینید."
     }
   }
 }

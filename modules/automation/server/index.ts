@@ -1,5 +1,7 @@
 import { workspaceOrigin } from "@open-workspace/server-core/address";
 import type { Readable } from "node:stream";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import { FORWARD_RULE_FLOWS } from "@open-workspace/server-core/forward-rule-flows";
 import { forwardingFlows } from "./forward-rule-flows.ts";
 import { chatMessageStarter } from "./chat-starter.ts";
@@ -55,7 +57,6 @@ import { IDENTITY } from "@open-workspace/server-core/identity";
 import { MENTION_TASKS } from "@open-workspace/server-core/mention-tasks";
 import { LOCALIZATION } from "@open-workspace/server-core/localization";
 import { NOTIFICATIONS } from "@open-workspace/server-core/notifications";
-import { notificationTexts } from "./notification-texts.ts";
 import type { CapabilityDefinition } from "@open-workspace/core/capability";
 import { translateSettings, type ConfigValue } from "@open-workspace/core/configuration";
 import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/context";
@@ -79,8 +80,8 @@ import { MENTIONABLE } from "@open-workspace/server-core/mentionable";
 import { PLATFORM_API, type ServerModule } from "@open-workspace/server-core/module";
 import { SERVER_SKILLS } from "@open-workspace/server-core/server-skills";
 import { taskOwners } from "./task-owners.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
-import featuresZhCN from "./features.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
+import featuresTranslations from "./features.translations.ts";
 import { FLOW_TASK_REVIEWERS, ORGANIZATION_SENDERS, SERVICE_ACCOUNTS } from "@open-workspace/server-core/service-accounts";
 import { REQUESTS } from "@open-workspace/server-core/requests";
 import { MENTION_TASK_RECORD, TASK_CREDENTIALS } from "@open-workspace/server-core/task-credentials";
@@ -304,10 +305,10 @@ const capability = <Input,>(definition: CapabilityDefinition, run: (input: Input
 export const automationModule = (transport?: OutsideTransport): ServerModule => ({
   manifest: {
     id: "automation", version: "0.4.0", platform: PLATFORM_API, provides: [FLOW_TASK_REVIEWERS, ORGANIZATION_GOALS, FORWARD_RULE_FLOWS, MENTIONABLE, MENTION_TASKS, MENTION_TASK_RECORD, DATA_NODES_PORT, FILE_FRESHNESS_PORT, APPROVAL_FLOW_PORT, AIOPS_AUTOMATION_HEALTH_PORT, OUTSIDE_CONNECTIONS_PORT, STAGE_METRICS_PORT], requires: [AUTOMATION_REPOSITORY, EVENTS, TASKS, CAPABILITIES], optional: [ORGANIZATION_SENDERS, SERVER_SKILLS, DOCUMENTS, FILE_LABELS, HANDOVERS, CONFIGURATION, SECRETS, AUDIT_LOG, MEMBERSHIPS, { ...ORGANIZATION_ROLES, lookup: "on-use" }, { ...ADMIN_PRIVILEGES, lookup: "on-use" }, TIME, MODELS, SERVICE_ACCOUNTS, FLOW_AGENTS, SKILLS, REGION_POLICY, CHAT_ANNOUNCEMENTS, CHAT_POSTS, AGENT_RUNS, TASK_CREDENTIALS, AUTHORIZATION, IDENTITY, NOTIFICATIONS, LOCALIZATION, REQUESTS, { ...PROJECT_RECORDS_PORT, lookup: "on-use" }, CROSS_SYSTEM_OUTCOMES_REPOSITORY, CROSS_SYSTEM_TRACES_REPOSITORY, OUTSIDE_HEALTH_TELEMETRY_REPOSITORY, SHARED_COOLDOWNS, PASSAGE_SOURCES, { ...AIOPS_SIGNAL_INGESTION_PORT, lookup: "on-use" }, { ...OUTCOME_LABELS_PORT, lookup: "on-use" }, { ...MINIMUM_GROUP_SIZE, lookup: "on-use" }],
-    events: [...Object.values(flowEvents), ...Object.values(connectionEvents), ...Object.values(connectorEvents), ...Object.values(dataSyncEvents), ...Object.values(incomingWebhookEvents), ...Object.values(durableEvents), ...Object.values(tableEvents), ...Object.values(judgmentEvents), ...stageMetricsEvents, ...gradedOutcomesEvents, ...traceSpanEvents, ...externalReferenceEvents, ...processDriverEvents, ...outsideHealthEvents, mentionChanged], configuration: translateSettings(automationSettings, { "zh-CN": settingsZhCN }),
+    events: [...Object.values(flowEvents), ...Object.values(connectionEvents), ...Object.values(connectorEvents), ...Object.values(dataSyncEvents), ...Object.values(incomingWebhookEvents), ...Object.values(durableEvents), ...Object.values(tableEvents), ...Object.values(judgmentEvents), ...stageMetricsEvents, ...gradedOutcomesEvents, ...traceSpanEvents, ...externalReferenceEvents, ...processDriverEvents, ...outsideHealthEvents, mentionChanged], configuration: translateSettings(automationSettings, settingsTranslations),
     // Where flows ask a model (F2): each use is the models module's to resolve, and an administrator's to turn off.
     models: automationModelUses,
-    aiFeatures: translateFeatures(automationFeatures, { "zh-CN": featuresZhCN }),
+    aiFeatures: translateFeatures(automationFeatures, featuresTranslations),
     privileges: [
       {
         id: "automation.flows.manage",
@@ -409,7 +410,9 @@ export const automationModule = (transport?: OutsideTransport): ServerModule => 
       on: (workspace) => context.isOn(workspace),
     }) : undefined;
     const notifications = services.find(NOTIFICATIONS);
-    notifications?.catalog("automation", notificationTexts);
+    const notices = (all: Record<string, string>) => Object.fromEntries(Object.entries(all).filter(([id]) => id.startsWith("automation.")));
+    const automationTexts = { "en-US": notices(english), "zh-CN": notices(chinese) };
+    notifications?.catalog("automation", automationTexts, locale => import(`./locales/${locale}.ts`));
     // Connectors to outside MCP/HTTP/Code services and the connections through them (X8, V.1-V.6), for flows, Copilot, Mail AI, and the agent.
     const connectors: Connectors | undefined = secrets ? startConnectors({
       cooldowns: services.find(SHARED_COOLDOWNS),

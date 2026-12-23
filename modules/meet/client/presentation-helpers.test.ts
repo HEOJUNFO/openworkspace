@@ -5,9 +5,33 @@ import {
   presenterSheetPosition, presenterSlideNumber,
 } from "./presentation-helpers.ts";
 
-import { lectureFileTitle, presentableKinds } from "@open-workspace/core/call-presentation";
+import { lectureFileTitle, lecturePhrases, presentableKinds } from "@open-workspace/core/call-presentation";
+import { interfaceLanguages } from "@open-workspace/core/localization";
 import messages from "./messages.ts";
 import chinese from "./messages.zh-CN.ts";
+
+async function meetCatalog(tag: string): Promise<Record<string, string>> {
+  if (tag === "en-US") return messages;
+  if (tag === "zh-CN") return chinese;
+  return (await import(`./locales/${tag}.ts`)).default;
+}
+
+test("every Meet voice hint matches the actual commands and preserves file names", async () => {
+  for (const { tag } of interfaceLanguages) {
+    const catalog = await meetCatalog(tag);
+    const hint = catalog["meet.present.voiceHint"];
+    const { present, pauseLecture, resumeLecture } = lecturePhrases[tag];
+    const example = tag === "zh-CN" ? "季度规划" : "Q4 Brief";
+    assert.ok(hint.includes(present.replace("{file}", example)), tag);
+    assert.ok(hint.includes(pauseLecture), tag);
+    assert.ok(hint.includes(resumeLecture), tag);
+    const title = "Microsoft OpenAI Ｑ４ – Équipe.xlsx";
+    const command = present.replace("{file}", title);
+    assert.equal(lectureFileTitle(command), title, tag);
+    assert.equal(lectureFileTitle("Why " + command + "?"), undefined, tag);
+    assert.equal(lectureFileTitle(present.replace("{file}", "")), undefined, tag);
+  }
+});
 
 test("a named lecture filters locally, ranks exact names first and keeps ambiguous matches", () => {
   assert.equal(lectureFileTitle("打开《季度规划》并开始演讲。"), "季度规划");
@@ -26,10 +50,15 @@ test("a named lecture filters locally, ranks exact names first and keeps ambiguo
   assert.deepEqual(matchingFiles(files, "Q5"), []);
 });
 
-test("every file type in the presentation picker has an English and Chinese label", () => {
-  for (const kind of presentableKinds) {
-    assert.ok(messages[`meet.present.kind.${kind}`]);
-    assert.ok(chinese[`meet.present.kind.${kind}`]);
+test("the presentation picker labels every file type and confirmation in every language", async () => {
+  for (const { tag } of interfaceLanguages) {
+    const catalog = await meetCatalog(tag);
+    for (const kind of presentableKinds) {
+      assert.ok(catalog[`meet.present.kind.${kind}`]?.trim(), `${tag} ${kind}`);
+    }
+    assert.ok(catalog["meet.present.startPresenting"]?.trim(), tag);
+    assert.ok(catalog["meet.present.loadFailed"]?.trim(), tag);
+    assert.ok(catalog["meet.present.takeoverNote"]?.includes("{name}"), tag);
   }
 });
 

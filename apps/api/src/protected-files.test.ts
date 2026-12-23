@@ -359,6 +359,10 @@ for (const engine of ["sqlite", "postgres"] as const) {
     // Protected, and no browser of hers approved: the content opens for her nowhere; sharing is not protection's.
     const before = await explain();
     assert.deepEqual(before.more.filter((reason) => reason.kind === "protection").map((reason) => [reason.where, reason.by]), [[`drive.file:${financeDrive.id}`, "mia"]]);
+    const protection = before.more.find(reason => reason.kind === "protection")?.detail;
+    assert.ok(protection?.type === "protection");
+    assert.equal(protection.onFile, false);
+    assert.equal(protection.setting.reverifyHours, 1);
     assert.match(before.more.find((reason) => reason.kind === "protection")!.message, /verifies again every 1 hours/);
     assert.deepEqual(browserReasons(before).map((reason) => reason.allows), [false]);
     assert.deepEqual([before.actions.open.allowed, before.actions.change.allowed, before.actions.download.allowed], [false, false, false]);
@@ -368,12 +372,16 @@ for (const engine of ["sqlite", "postgres"] as const) {
     const laptop = browser();
     await ask(ada, laptop, softwareAuthenticator(), [{ type: "drive.file", id: financeDrive.id }]);
     const waiting = await explain();
+    assert.deepEqual(browserReasons(waiting)[0]?.detail, { type: "browser", state: "pending", name: "Chrome", system: "Windows" });
     assert.ok(browserReasons(waiting).some((reason) => reason.message === "Chrome on Windows waits for an approver to approve it."));
     assert.equal(waiting.actions.open.allowed, false);
 
     // Mia approves it: the browser is named with its approval, and she may open the file from there.
     assert.equal((await capability("authorization.approval.approve", { key: laptop.key, user: "ada" }, mia)).status, 200);
     const approved = await explain();
+    const browserDetail = browserReasons(approved)[0]?.detail;
+    assert.ok(browserDetail?.type === "browser" && browserDetail.state === "approved");
+    assert.ok(browserDetail.until > 0 && !browserDetail.hardware && !browserDetail.stale);
     assert.deepEqual(browserReasons(approved).map((reason) => [reason.allows, /^Chrome on Windows, approved until .+, its key kept in the browser\.$/.test(reason.message)]), [[true, true]]);
     assert.deepEqual([approved.actions.open.allowed, approved.actions.download.allowed], [true, true]);
     assert.equal(before.actions.share.allowed, approved.actions.share.allowed, "who may share is the sharing's, approved browser or not");

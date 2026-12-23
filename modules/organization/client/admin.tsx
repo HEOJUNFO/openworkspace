@@ -8,7 +8,8 @@ import { MINIMUM_GROUP_SIZE_SETTING_KEY } from "@open-workspace/core/privacy";
 import { platformSteps } from "@open-workspace/core/setup";
 import { trustedDomainSettingKeys } from "@open-workspace/core/trusted-domains";
 
-registerMessages("organization", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("organization", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /*
  * The organization's pages in the Admin console, where Google's console has them: Directory › Users and Groups,

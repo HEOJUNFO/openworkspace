@@ -7,6 +7,7 @@ import type { AuditRepository } from "@open-workspace/server-core/audit";
 import type { ConfigurationService } from "@open-workspace/server-core/config/service";
 import type { Memberships } from "@open-workspace/server-core/memberships";
 import type { ProviderPlacement, RegionPolicyService, ResidencyAction, ResidencyDecision, ResidencyTarget } from "@open-workspace/server-core/region";
+import { regionMessages } from "./localization.ts";
 import { migrationFreezes, type MigrationRecord, type RegionRepository } from "./repository.ts";
 
 /*
@@ -42,7 +43,6 @@ export interface PolicyLine {
 }
 export type ResidencyPolicy = Record<ResidencyAction, PolicyLine>;
 
-const verbs: Record<ResidencyAction, string> = { store: "stored", process: "processed", send: "sent" };
 
 /** The host of a destination, given as a host or as an address. */
 export function hostOf(destination: string): string {
@@ -118,12 +118,12 @@ export function createResidency(options: {
 
     // An organization whose region this deployment does not know: an upgrade taken back, or a row nobody registered.
     if (organizationRegion !== home && !await repository.region(organizationRegion)) {
-      return refuse("unavailable", `This organization belongs to region ${organizationRegion}, which this deployment does not know. Nothing is done with its data until an operator registers the region.`);
+      return refuse("unavailable", (await regionMessages(context))("region.policy.unknown", { region: organizationRegion }));
     }
     let moving = await repository.activeMigration(workspace);
     if (moving && migrationFreezes(moving.state) && options.settle) moving = await options.settle(moving);
     if (moving && migrationFreezes(moving.state)) {
-      return refuse("unavailable", `This organization is being moved to region ${moving.target}. Nothing of it is stored, processed or sent until the switch has ended.`);
+      return refuse("unavailable", (await regionMessages(context))("region.policy.moving", { region: moving.target }));
     }
 
     const line = (await policyOf(workspace))[action];
@@ -133,18 +133,23 @@ export function createResidency(options: {
       if (region && (region === organizationRegion || line.permitted.includes(region))) return { allowed: true, ...facts, ...limits };
       if (destination && hostAllowed(destination, line.permitted.filter((entry) => entry.includes(".")))) return { allowed: true, ...facts, ...limits };
       if (!region && !destination) {
-        return refuse("forbidden", "Nothing says where this would send the organization's data, and its residency policy limits where data may be sent.", limits);
+        return refuse("forbidden", (await regionMessages(context))("region.policy.unspecified"), limits);
       }
-      return refuse("forbidden", `This organization's data may not be sent to ${destination ?? `region ${region}`}. Its residency policy allows ${line.permitted.length ? line.permitted.join(", ") : "no outside destination"}.`, limits);
+      return refuse("forbidden", (await regionMessages(context))("region.policy.send", {
+        kind: destination ? "host" : "region", target: destination ?? region!,
+        outside: line.permitted.length ? "yes" : "no", permitted: line.permitted.join(", "),
+      }), limits);
     }
     if (region === organizationRegion) return { allowed: true, ...facts, ...limits };
     // The organization lives elsewhere: what this deployment kept of it would be a second home.
     if (region === home) {
-      return refuse("forbidden", `This organization's data lives in region ${organizationRegion}, and this deployment is region ${home}. Nothing of it is ${verbs[action]} here.`, limits);
+      return refuse("forbidden", (await regionMessages(context))("region.policy.home", { region: organizationRegion, home, action }), limits);
     }
     if (!line.limited || line.permitted.includes(region!)) return { allowed: true, ...facts, ...limits };
     const besides = line.permitted.filter((entry) => entry !== organizationRegion);
-    return refuse("forbidden", `This organization's data may not be ${verbs[action]} in region ${region}. Its residency policy allows its own region, ${organizationRegion}${besides.length ? `, and ${besides.join(", ")}` : ", and no other"}.`, limits);
+    return refuse("forbidden", (await regionMessages(context))("region.policy.restricted", {
+      action, region: region!, own: organizationRegion, otherRegions: besides.length ? "yes" : "no", permitted: besides.join(", "),
+    }), limits);
   }
 
   /** The decision, or the refusal the check answers when it cannot be made at all. */
@@ -155,7 +160,7 @@ export function createResidency(options: {
       const reason = isWorkspaceError(error) || error instanceof Error ? error.message : String(error);
       return {
         allowed: false, action, organizationRegion: "unknown", limited: true, code: "unavailable",
-        reason: `Where this organization's data may be ${verbs[action]} could not be checked, so the work stops: ${reason}`,
+        reason: (await regionMessages(context))("region.policy.unavailable", { action, reason }),
       };
     }
   }

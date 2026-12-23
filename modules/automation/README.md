@@ -8,6 +8,8 @@ During **prepare** (F2, FLW-010), Studio checks the requested starter and the da
 
 For a **review** of retained knowledge (BP68, U.1–U.4), describe the effective date and what was known on a particular date. For example, “List knowledge facts about ‘travel policy’ valid on 2026-06-30 as known on 2026-07-02.” Use one calendar date per axis. Studio drafts a read-only lookup and keeps the dates on the knowledge steps. The runner still needs access to the sources today. Current graph recommendations and outside observations do not reconstruct past external records.
 
+The Studio page, its Chat panel and flow files load translated action descriptions and input labels on first use. The workspace can open without downloading the registry translations. Later language switches reuse the registered loaders.
+
 Studio's [Capability library](../../docs/ui/flows.md#finding-a-flow-an-event-or-a-step-flw-001-flw-010-to-flw-014) at `#/flows/catalog` shares the editor's event and step picker (F1, carry out). Programs use `automation.starter.list`, `automation.function.list`, `automation.template.list`, `automation.flow.list` with `format: "document"` and `automation.flow.create`. Recent choices and favorites are local to this browser, workspace and user.
 
 Add a step suggests up to three ready choices based on the starter and the outputs in scope. Suggestions require no model. AI steps can appear when their own model use is enabled and available. Opening the picker sends no prompt, changes no input and runs no step. When Flows from words is enabled with a structured-output model, choose **Suggest with AI** and submit a goal to rank steps for that goal. Browse steps returns to search and local suggestions.

@@ -42,6 +42,42 @@
     "ar-SA": {
       "name": "محاضر الاجتماعات",
       "description": "يكتب نموذج محضر الاجتماع انطلاقًا من التفريغ النصي، ويذكر مصدر كل نقطة ويحفظ تعديلات الأشخاص."
+    },
+    "zh-HK": {
+      "name": "會議紀錄",
+      "description": "模型根據轉錄內容撰寫會議紀錄，列明每一點的依據並保留人手修改。"
+    },
+    "ca-ES": {
+      "name": "Actes de reunió",
+      "description": "Actes generades a partir de la transcripció, amb referències per a cada punt i conservació dels canvis manuals."
+    },
+    "it-IT": {
+      "name": "Verbali delle riunioni",
+      "description": "Verbali generati dal modello a partire dalla trascrizione, con fonti per ogni punto e conservazione delle modifiche manuali."
+    },
+    "ru-RU": {
+      "name": "Протоколы встреч",
+      "description": "Модель создаёт протокол по расшифровке встречи, указывает основания для каждого пункта и сохраняет ручные правки."
+    },
+    "pl-PL": {
+      "name": "Protokoły spotkań",
+      "description": "Protokoły tworzone przez model na podstawie transkrypcji, ze źródłami dla każdego punktu i zachowaniem ręcznych zmian."
+    },
+    "sk-SK": {
+      "name": "Zápisnice zo stretnutí",
+      "description": "Zápisnice vytvorené modelom z prepisu s podkladmi ku každému bodu a zachovaním ručných úprav."
+    },
+    "id-ID": {
+      "name": "Notulen rapat",
+      "description": "Notulen yang dibuat model dari transkrip, dengan bukti untuk tiap poin dan suntingan pengguna tetap tersimpan."
+    },
+    "vi-VN": {
+      "name": "Biên bản cuộc họp",
+      "description": "Mô hình tạo biên bản từ bản chép lời, kèm dẫn chứng cho từng ý và giữ lại các chỉnh sửa thủ công."
+    },
+    "fa-IR": {
+      "name": "صورت‌جلسه‌ها",
+      "description": "مدل از روی رونویسی جلسه صورت‌جلسه می‌نویسد، برای هر نکته منبع می‌آورد و ویرایش‌های دستی را نگه می‌دارد."
     }
   }
 }

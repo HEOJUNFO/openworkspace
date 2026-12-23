@@ -9,7 +9,7 @@ import { TextField } from "@open-workspace/client-core/ui/TextField";
 import { ChartColumn, Clock3, FactCheck, SlidersHorizontal, Video } from "@open-workspace/client-core/ui/icons";
 import { usePendingAction } from "@open-workspace/client-core/ui/usePendingAction";
 import type { ConfigLayer } from "@open-workspace/core/configuration";
-import type { WakePreview } from "@open-workspace/copilot-contracts";
+import { wakeIntervalMinutes, type WakePreview } from "@open-workspace/copilot-contracts";
 import { repeatIntervalLabel } from "@open-workspace/intl/recurrence";
 import { DailyReport } from "./DailyReport";
 import { useWorkStatus } from "./work-store";
@@ -104,7 +104,8 @@ function PersonalWakeCadence({ onSaved }: { onSaved: () => void }) {
   const minimum = state?.minSource === "default"
     ? state.source === "user" ? undefined : state.effectiveMinutes
     : state?.minMinutes;
-  const valid = !!state && Number.isInteger(parsed) && parsed >= (minimum ?? 1) && parsed <= 1440;
+  const minMinutes = minimum ?? wakeIntervalMinutes.minimum;
+  const valid = !!state && Number.isInteger(parsed) && parsed >= minMinutes && parsed <= wakeIntervalMinutes.maximum;
   useEffect(() => {
     if (!valid) { setPreview(undefined); return; }
     let cancelled = false;
@@ -145,8 +146,8 @@ function PersonalWakeCadence({ onSaved }: { onSaved: () => void }) {
         event.preventDefault();
         if (valid && changed && !state.locked) void actions.run("save", () => save(parsed));
       }}>
-        <TextField label={t("copilot.work.cadenceInterval")} type="number" min={minimum ?? 1} max={1440} required value={minutes}
-          disabled={!!actions.pending || Boolean(state.locked) || (minimum ?? 1) > 1440}
+        <TextField label={t("copilot.work.cadenceInterval")} type="number" min={minMinutes} max={wakeIntervalMinutes.maximum} required value={minutes}
+          disabled={!!actions.pending || Boolean(state.locked) || minMinutes > wakeIntervalMinutes.maximum}
           onChange={event => { setMinutes(event.target.value); setProblem(""); setNotice(""); }}/>
         {state.ownMinutes !== undefined && !state.locked &&
           <Button {...actions.click("reset", () => save(null))}>{t("copilot.work.cadenceReset")}</Button>}
@@ -156,7 +157,7 @@ function PersonalWakeCadence({ onSaved }: { onSaved: () => void }) {
       </form>
     </div>
     {state.locked && <p>{t("copilot.profile.locked", { reason: state.locked.reason })}</p>}
-    {changed && !valid && <p className="cp-error" role="alert">{t("copilot.work.cadenceRange", { min: minimum ?? 1 })}</p>}
+    {changed && !valid && <p className="cp-error" role="alert">{t("copilot.work.cadenceRange", { min: minMinutes, max: wakeIntervalMinutes.maximum })}</p>}
     {preview && <p className="ag-estimate" data-testid="personal-wake-preview">
       {t("copilot.work.cadencePreview", {
         wakes: preview.totalWakesPerMonth,

@@ -32,27 +32,17 @@ import { recordingResidency } from "./residency.ts";
 import { RECORDING_REPOSITORY } from "./repository.ts";
 import { createRecordings, FINALIZE_KIND, RECORDING_QUEUE, RECORDING_TYPE, SWEEP_MS } from "./service.ts";
 import { recordingSettings } from "./settings.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 
-const recordingMessages = moduleMessages(english, { "zh-CN": chinese });
+const recordingMessages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 
 /** How often recordings past their organization's retention are removed, in milliseconds. */
 const RETENTION_MS = 60 * 60_000;
-/** What the module tells a recording's owner and starter once it is in Drive, rendered in each reader's language (K3). */
-const notificationTexts = {
-  "en-US": {
-    "recording.notify.filed": "The recording of {title} is in {owner}'s Drive, in Meet Recordings",
-    "recording.notify.filedUntitled": "A meeting's recording is in {owner}'s Drive, in Meet Recordings",
-  },
-  "zh-CN": {
-    "recording.notify.filed": "{title} 的录制已保存在 {owner} 的云端硬盘中的 Meet Recordings 文件夹",
-    "recording.notify.filedUntitled": "一场会议的录制已保存在 {owner} 的云端硬盘中的 Meet Recordings 文件夹",
-  },
-};
 const statusOf: Record<string, number> = { not_found: 404, forbidden: 403, unauthenticated: 401, conflict: 409, not_configured: 503, unavailable: 503 };
 
 export const recording: ServerModule = {
-  manifest: { id: "recording", version: "0.2.0", platform: PLATFORM_API, configuration: translateSettings(recordingSettings, { "zh-CN": settingsZhCN }), events: recordingEvents,
+  manifest: { id: "recording", version: "0.2.0", platform: PLATFORM_API, configuration: translateSettings(recordingSettings, settingsTranslations), events: recordingEvents,
     requires: [CAPABILITIES, RTC_PERMISSIONS, AUTHORIZATION, CONFIGURATION, AUDIT_LOG, MEMBERSHIPS, RECORDING_REPOSITORY, EVENTS, TASKS],
     optional: [CALLS, CALL_EXITS, BLOB_STORAGE, DOCUMENTS, NOTIFICATIONS, CALL_EVENTS, REGION_POLICY, STORAGE_QUOTA_PORT, { ...HOST_ACTS, lookup: "on-use" }], provides: [MEETING_CAPTURE, ARTIFACT_PERMISSIONS, RECORDING_SPEECH_SOURCE, CALL_SCHEDULES],
     resourceRoles: [
@@ -77,7 +67,7 @@ export const recording: ServerModule = {
     // Who organizes a call's origin and whom it invites: the modules whose origins are scheduled register them, Meet first.
     const schedules = originSchedules();
     services.provide(CALL_SCHEDULES, schedules.registry);
-    notifications?.catalog("recording", notificationTexts);
+    notifications?.catalog("recording", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
     const exits = services.find(CALL_EXITS), stores = services.find(BLOB_STORAGE), calendar = services.find(CALL_EVENTS);
     // Where the region module is installed, a recording is made and kept only where the organization's policy allows (RAT-28).
     const region = services.find(REGION_POLICY);

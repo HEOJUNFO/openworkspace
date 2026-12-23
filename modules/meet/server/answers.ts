@@ -16,6 +16,8 @@ import type { Capability, CapabilityRegistry } from "@open-workspace/server-core
 import { callerOf, type Documents } from "@open-workspace/server-core/documents";
 import type { Events } from "@open-workspace/server-core/events";
 import type { Memberships } from "@open-workspace/server-core/memberships";
+import { messageLocalization } from "@open-workspace/server-core/localization";
+import { texts } from "./texts.ts";
 import type { AgentAppointmentRecord, CallAnswerRecord, CallOpenQuestionRecord, MeetingRecord, MeetRepository, MessageRecord } from "./repository.ts";
 import { MEETING_ORIGIN } from "./service.ts";
 
@@ -34,8 +36,6 @@ import { MEETING_ORIGIN } from "./service.ts";
  * - `meet.openquestion.add`: notes an unanswered public question for the meeting's minutes (AGH-153, HAT-49).
  */
 
-const WITHHELD_EN = "I cannot answer that here.";
-const WITHHELD_ZH = "\u6211\u65e0\u6cd5\u5728\u8fd9\u91cc\u56de\u7b54\u8fd9\u4e2a\u95ee\u9898\u3002";
 
 export interface MeetAnswersOptions {
   repository: MeetRepository;
@@ -247,7 +247,7 @@ export function createMeetAnswers(options: MeetAnswersOptions) {
 
     const files = [...new Set([...(meeting?.files ?? []), ...(input.files ?? [])])];
     const language = row.settings.language ?? meeting?.languages?.caption ?? meeting?.languages?.transcription;
-    const isZh = Boolean(language?.toLowerCase().startsWith("zh"));
+    const t = await texts({ localization: messageLocalization(language, context.localization) });
 
     const verify = async () => {
       const still = await options.inForce(context.workspace, input.call);
@@ -311,7 +311,7 @@ export function createMeetAnswers(options: MeetAnswersOptions) {
     if (status === "answered" && checked.length > 0) {
       if (!audiences) {
         status = "withheld";
-        answerText = isZh ? WITHHELD_ZH : WITHHELD_EN;
+        answerText = t("meet.answer.withheld");
         citations = [];
         checked = [];
         offeredOpenQuestion = false;
@@ -319,7 +319,7 @@ export function createMeetAnswers(options: MeetAnswersOptions) {
         const finalCheck = await readableNow(audiences, callRef, checked);
         if (!finalCheck.all) {
           status = "withheld";
-          answerText = isZh ? WITHHELD_ZH : WITHHELD_EN;
+          answerText = t("meet.answer.withheld");
           citations = [];
           checked = [];
           offeredOpenQuestion = false;

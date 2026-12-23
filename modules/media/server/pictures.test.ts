@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
+import { productLocalization } from "@open-workspace/server-core/localization";
 import { pictureCapabilities, type PicturesOptions } from "./pictures.ts";
 
 /*
@@ -13,8 +14,8 @@ const be32 = (value: number) => [(value >>> 24) & 255, (value >>> 16) & 255, (va
 const data = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...be32(13), ...Buffer.from("IHDR"), ...be32(64), ...be32(32), 8, 6, 0, 0, 0, 0, 0, 0, 0]).toString("base64");
 
 /** Drive as far as making a file goes, where a save waits for `held` if it is set, and a queue that counts attempts. */
-function workspace() {
-  const entries = new Map<string, { id: string; savedAt?: number; inTrash?: boolean }>(), copied: string[] = [], summaries = new Map<string, object>();
+function workspace(uiLocale = "en-US") {
+  const entries = new Map<string, { id: string; name: string; savedAt?: number; inTrash?: boolean }>(), copied: string[] = [], summaries = new Map<string, object>();
   const state = { attempts: 1, held: undefined as Promise<void> | undefined, reached: () => undefined as void, room: true };
   const documents = {
     entry: async (_workspace: string, id: string) => entries.get(id),
@@ -22,7 +23,7 @@ function workspace() {
     allowed: async () => true,
     bytes: async () => ({ key: "bytes", size: 33 }),
     async checkPart() { if (!state.room) throw new WorkspaceError("invalid_input", "A part of a file holds at most 1 MB."); },
-    async create(_caller: unknown, { id }: { id: string }) { entries.set(id, { id }); },
+    async create(_caller: unknown, { id, name }: { id: string; name: string }) { entries.set(id, { id, name }); },
     putPart: async () => ({ name: "0".repeat(64) }),
     read: async (_caller: unknown, id: string) => ({ revision: entries.get(id)?.savedAt ?? 0 }),
     async save(_caller: unknown, id: string, _content: unknown, base: number) {
@@ -33,7 +34,7 @@ function workspace() {
         await held;
       }
       if ((entries.get(id)!.savedAt ?? 0) !== base) throw new WorkspaceError("conflict", "The file was saved since.");
-      entries.set(id, { id, savedAt: base + 1 });
+      entries.set(id, { ...entries.get(id)!, savedAt: base + 1 });
     },
     async trash(_caller: unknown, id: string) { entries.set(id, { ...entries.get(id)!, inTrash: true }); },
   };
@@ -43,10 +44,26 @@ function workspace() {
   };
   const disclosure = () => ({ summariesFor: async () => summaries, copyDisclosure: async (_workspace: string, _type: string, from: string, to: string) => { copied.push(from); summaries.set(to, {}); } });
   const [create] = pictureCapabilities({ files, documents, renderer: { configured: false }, events: undefined, tasks: { get: async () => ({ attempts: state.attempts }) }, disclosure } as unknown as PicturesOptions);
-  const context = { workspace: "default", actor: { kind: "user", id: "ada" }, taskId: "task" } as unknown as ExecutionContext;
+  const context = { workspace: "default", actor: { kind: "user", id: "ada" }, taskId: "task", localization: { ...productLocalization, uiLocale } } as unknown as ExecutionContext;
   const run = async (signal = new AbortController().signal, input: Record<string, unknown> = { data }) => create.run(input, context, signal);
   return { state, entries, copied, summaries, run };
 }
+
+test("image creation localizes the default once and preserves supplied and uploaded names (GLB-021)", async () => {
+  for (const [language, title] of [["en-US", "Untitled image"], ["zh-CN", "无标题图片"], ["ja-JP", "無題の画像"], ["ar-SA", "صورة بلا عنوان"]]) {
+    const { run, entries } = workspace(language);
+    await run();
+    assert.equal([...entries.values()][0].name, title);
+    await run(undefined, { data, name: "Retry" });
+    assert.equal([...entries.values()][0].name, title);
+  }
+  const named = workspace("fr-FR");
+  await named.run(undefined, { data, name: "OpenAI v2" });
+  assert.equal([...named.entries.values()][0].name, "OpenAI v2");
+  const upload = workspace("zh-TW");
+  await upload.run(undefined, { file: "logo" });
+  assert.equal([...upload.entries.values()][0].name, "Logo");
+});
 
 test("an image file that could not be filled goes to the trash", async () => {
   const { state, entries, run } = workspace();

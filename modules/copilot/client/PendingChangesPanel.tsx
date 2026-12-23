@@ -7,7 +7,8 @@ import { Checkbox } from "@open-workspace/client-core/ui/Checkbox";
 import { Button } from "@open-workspace/client-core/ui/Button";
 import { callCapability, capabilityLabel, capabilityText } from "@open-workspace/client-core/capabilities";
 import { useT } from "@open-workspace/client-core/i18n";
-import { displayDateTime } from "@open-workspace/client-core/model";
+import { displayNumber } from "@open-workspace/client-core/localization";
+import { displayDateTime, displayStorageBytes } from "@open-workspace/client-core/model";
 import { UserText } from "@open-workspace/client-core/text";
 import { Check, ExternalLink, X } from "@open-workspace/client-core/ui/icons";
 import {
@@ -18,9 +19,11 @@ import {
   type DirectSecretaryEditView,
   type PendingChangeView,
 } from "@open-workspace/core/pending-changes";
-import { formatStorageBytes } from "@open-workspace/core/storage-quota";
 import { ReviewReferences } from "./ReviewReferences";
+import { reviewReason } from "./review-reasons";
 import "./copilot.css";
+
+const SNOOZE_MINUTES = 30;
 
 /*
  * Unified Pending Changes & Direct Secretary Edit Undo panel (BP60 Part N, N.3–N.8).
@@ -128,7 +131,7 @@ export function PendingChangesPanel({ changes, listedRequests = [], compact, sho
     });
     if (res.status === "conflict") {
       setExpandedId(item.id);
-      throw new Error(res.conflictMessage || t("copilot.pending.conflict"));
+      throw new Error(t("copilot.pending.conflict"));
     }
     settled?.("confirmed");
   }, t(excluded.includes(item.id) ? "copilot.reference.confirmed" : "copilot.pending.confirmedNotice"));
@@ -154,10 +157,10 @@ export function PendingChangesPanel({ changes, listedRequests = [], compact, sho
     }).catch(() => undefined);
     const matching = attList?.items?.find((entry) => entry.resource?.type === PENDING_CHANGE_RESOURCE && entry.resource.id === item.id);
     if (matching) {
-      await callCapability("notifications.attention.snooze", { id: matching.id, until: Date.now() + 30 * 60_000 }).catch(() => undefined);
+      await callCapability("notifications.attention.snooze", { id: matching.id, until: Date.now() + SNOOZE_MINUTES * 60_000 }).catch(() => undefined);
     }
     setSnoozedIds((prev) => prev.includes(item.id) ? prev : [...prev, item.id]);
-  }, t("copilot.pending.snoozedNotice"));
+  }, t("copilot.pending.snoozedNotice", { minutes: SNOOZE_MINUTES }));
 
   const undoPending = (item: PendingChangeView) => runAction("undoPending:" + item.id, async () => {
     await callCapability(pcIds.undo, { id: item.id, kind: "pending_change" });
@@ -216,7 +219,7 @@ export function PendingChangesPanel({ changes, listedRequests = [], compact, sho
       {isExpanded && <div className="cp-pending-details">
         {compact && !settled && title !== summary && <p className="ag-detail"><UserText>{summary}</UserText></p>}
         {item.requireDetailReasons.length > 0 && <p className="ag-detail">
-          <strong>{t("copilot.pending.reasonsLabel")}:</strong> {item.requireDetailReasons.join(" · ")}
+          <strong>{t("copilot.pending.reasonsLabel")}:</strong> {item.requireDetailReasons.map((reason) => reviewReason(t, item.computedFacts, reason)).join(" · ")}
         </p>}
         <p className="ag-detail">
           <strong>{t("copilot.pending.provenanceLabel")}:</strong> {t(`workspace.attention.trigger.${item.provenance.triggerKind}`)}{" "}
@@ -224,9 +227,9 @@ export function PendingChangesPanel({ changes, listedRequests = [], compact, sho
           {item.provenance.outsideOrg ? ` · ${t("copilot.pending.outsideOrg")}` : ""}
         </p>
         {item.storageBytes > 0 && <p className="ag-detail">
-          <strong>{t("copilot.pending.storageLabel")}:</strong> {formatStorageBytes(item.storageBytes)}
+          <strong>{t("copilot.pending.storageLabel")}:</strong> {displayStorageBytes(item.storageBytes)}
         </p>}
-        {item.conflictMessage && <p className="cp-error" role="alert">{item.conflictMessage}</p>}
+        {item.conflictMessage && <p className="cp-error" role="alert">{t("copilot.pending.conflict")}</p>}
         {item.targetKind === DRIVE_FILE_TARGET_KIND && <a className="ag-link" href={`#/file/${encodeURIComponent(item.targetId)}`}>
           <ExternalLink size={16}/>{t("copilot.pending.openDocument")}
         </a>}
@@ -288,7 +291,7 @@ export function PendingChangesPanel({ changes, listedRequests = [], compact, sho
   return <section className="ag-section" aria-labelledby="ag-pending-changes">
     <h2 id="ag-pending-changes">
       {t(onlyRecent ? "copilot.pending.recentUndoHeading" : "copilot.pending.title")}
-      {standalone.length > 0 && <span className="ag-count">{standalone.length}</span>}
+      {standalone.length > 0 && <span className="ag-count">{displayNumber(standalone.length)}</span>}
       {snoozedCount > 0 && <Button variant="outlined" onClick={() => setShowSnoozed((prev) => !prev)}>
         {showSnoozed ? t("copilot.pending.hideSnoozed") : t("copilot.pending.showSnoozed", { count: snoozedCount })}
       </Button>}

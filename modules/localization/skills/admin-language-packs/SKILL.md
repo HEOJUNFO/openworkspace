@@ -23,7 +23,7 @@ Open Workspace {{version}}. Use this when an organization's people should start 
 - Read `setting:localization.currencyDisplay` with `capability:admin.setting.list`. Each business module supplies the currency and precision. The policy controls presentation only.
 - Language, regional format, time zone, device mode and currency policies accept `department` and `group` scopes. Supply the matching departmentId or groupId when reading or changing a policy. Ancestor locks take priority over more specific values. The organization determines which languages are available.
 - `capability:admin.setting.list` with scope `organization`: `setting:localization.uiLocale`, `setting:localization.formatLocale`, `setting:localization.timeZone`, `setting:localization.followDevice` and `setting:localization.allowedUiLocales`, each with its value, its lock and its version. With scope `deployment`, which only the deployment's administrators may read: `setting:localization.fallbackUiLocale` and `setting:localization.catalogMode`. An organization's administrator does not see those two; `capability:localization.catalog.list` tells them how the deployment provides packs.
-- `capability:localization.catalog.list`: each interface language, whether the release translates it completely, partly or not yet, how the deployment provides packs, and the organization's current pack of each with its version.
+- `capability:localization.catalog.list`: each interface language, whether its translations have passed review (`complete`) or await review (`partial`), how the deployment provides packs, and the organization's current pack of each with its version.
 - `capability:localization.catalog.get` with a `locale`: the pack's texts at its current version, or a `version` asked for, and every published version.
 
 ## Steps
@@ -31,7 +31,7 @@ Open Workspace {{version}}. Use this when an organization's people should start 
 1. **Defaults and choices.** Change with `capability:admin.setting.change` from the version read: the interface language, the format region and the time zone people start with (each person may choose their own unless locked; a `lock` with a reason fixes it), whether a person's display follows their device's time zone, and the languages people may choose, as language tags such as `en-US` or `zh-CN`.
 2. **A pack.** Read the current one first. A version holds exactly the texts it is published with, so a new version is the current texts with the changes, not the changes alone. Each text is `source` (the English it translates, as the release has it now), `text` (in ICU MessageFormat, with the same arguments as the source and no markup) and `reviewed` (whether a person reviewed it). Check it with `capability:localization.catalog.validate`: problems refuse a pack, warnings do not; read both to the administrator. Then `capability:localization.catalog.publish` with the `locale`, the `entries`, an optional `glossary` and `expectedVersion`, the current version (0 for the first). It shows to every member at once: ask first.
 3. **A glossary**, the terms a pack must use: `capability:localization.glossary.get`, and `capability:localization.glossary.save` with its `id`, `from` (English) and `to` (the pack's language), its `terms` (each source and target) and `expectedVersion` (0 for a new one). Name it in the pack's `glossary` and validate again. A glossary also serves translation (skill `admin-translation`).
-4. **A language the release does not translate yet.** Its pack can be published only where the deployment manages packs: `setting:localization.catalogMode` `managed`, the variable `WORKSPACE_I18N_CATALOG_MODE`, set on the server by its administrator. Such a language is not offered to people yet.
+4. **Languages awaiting review.** Members can select all 19 bundled languages unless the deployment or organization restricts their choices. Only reviewed languages support overrides in bundled mode. For other languages the deployment administrator must set `WORKSPACE_I18N_CATALOG_MODE` to `managed` (`setting:localization.catalogMode`) before an organization can publish a pack.
 
 ## Outside the workspace
 
@@ -48,10 +48,10 @@ The texts are the administrator's or their translators' to write; you may draft,
 | What you see | What it means, and what to do |
 | --- | --- |
 | The pack is refused with problems | A message id the release does not have, broken ICU syntax, arguments that differ from the source, or markup: each problem names its message. Correct and validate again. A glossary term not used is only a warning |
-| The pack is refused: the release has no texts of its own for the language | The deployment does not manage packs: only `WORKSPACE_I18N_CATALOG_MODE=managed` allows it |
+| The language is awaiting review and publication is refused | Publishing an organization pack for it requires `WORKSPACE_I18N_CATALOG_MODE=managed` |
 | `conflict` on publish | Someone published since it was read: read the new version and start from it |
 | A text shows the release's words | Its `source` is no longer the release's English, which changed: translate the new source |
-| A language cannot be chosen by people | It is not in `setting:localization.allowedUiLocales`, or the release does not translate it yet |
+| A language cannot be chosen by people | Check the deployment and organization values of `setting:localization.allowedUiLocales` |
 | `forbidden` | The caller is not an owner or administrator of the organization; or, for scope `deployment`, not an administrator of the deployment |
 
 ## Undo

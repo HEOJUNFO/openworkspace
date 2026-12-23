@@ -13,6 +13,7 @@ import type { BlobStorage } from "@open-workspace/server-core/storage";
 import type { AiDisclosurePort } from "@open-workspace/server-core/ai-disclosure";
 import type { AiFeedbackPort } from "@open-workspace/server-core/ai-feedback";
 import type { OfficeRepository } from "../locale/repository.ts";
+import { texts } from "../texts.ts";
 import { capability, command, id, present, query } from "../tools/define.ts";
 import { officeEvents } from "../tools/events.ts";
 import type { HeadlessLicense } from "../tools/headless.ts";
@@ -493,7 +494,7 @@ export function generationTools(options: GenerationOptions): Capability[] {
         id,
         voice: { type: "string", minLength: 1, maxLength: 100, description: "Optional speech voice name offered by the configured model." },
         language: { type: "string", minLength: 2, maxLength: 35, description: "Optional BCP-47 language tag such as en-US." },
-        name: { type: "string", minLength: 1, maxLength: 200, description: "Optional audio file name. Left out, uses the document name with (Audio) and its extension." },
+        name: { type: "string", minLength: 1, maxLength: 200, description: "Optional audio file name. Left out, uses the document name with a localized audio label and its extension." },
         folder: { type: ["string", "null"], description: "Optional folder id to keep the audio file in; null for the top of My files. Left out, beside the document." },
         expectedRevision: { type: "integer", minimum: 0, description: "Optional saved document revision to require before synthesizing." },
       },
@@ -589,7 +590,7 @@ export function generationTools(options: GenerationOptions): Capability[] {
     const parentId = input.folder !== undefined
       ? input.folder
       : file.parentId && await documents.allowed(owner, file.parentId, "create_child") ? file.parentId : null;
-    const baseName = present(input.name)?.trim() || `${file.name} (Audio)`;
+    const baseName = present(input.name)?.trim() || (await texts(context))("office.generate.audioName", { name: file.name });
     const fileName = baseName.toLowerCase().endsWith(`.${ext}`) ? baseName : `${baseName}.${ext}`;
     const eventId = context.taskId
       ? createHash("sha256").update(JSON.stringify(["office.doc.spoken", owner.workspace, owner.user, context.taskId, context.idempotencyKey])).digest("hex")

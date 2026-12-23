@@ -11,7 +11,8 @@ import {
   DEFAULT_MEETING_DURATION_MINUTES, DEFAULT_MEETING_REMINDER_MINUTES, draftAgendaFromMessages, findCommonSlots,
   parseMeetingRequest, spaceMeetingStates, type PersonAvailability, type SpaceMeetingActionItem, type SpaceMeetingView,
 } from "@open-workspace/core/space-meeting";
-import { epochMilliseconds, instant, type ITimeService } from "@open-workspace/intl/time";
+import { formatters } from "@open-workspace/intl/format";
+import { epochMilliseconds, instant, isPlainDate, type ITimeService } from "@open-workspace/intl/time";
 import { carryAppointment } from "@open-workspace/server-core/agent-delegations";
 import type { Audiences } from "@open-workspace/server-core/audiences";
 import type { MeetingMinutesSource } from "@open-workspace/server-core/call-permissions";
@@ -24,6 +25,7 @@ import { audienceReading } from "./everyone.ts";
 import type { ChatRepository, StoredConversation, StoredSpaceAgent, StoredSpaceMeeting } from "./repository.ts";
 import type { Chat } from "./service.ts";
 import type { SpaceAgents } from "./space-agent.ts";
+import { chatMessages, roomLocalization, type ChatText } from "./summary-messages.ts";
 
 /*
  * Arranging meetings from a Chat space (CA6; requirements-agent-host, AGH-250 to AGH-253; HAT-92 to HAT-95).
@@ -89,37 +91,10 @@ export const spaceMeetingViewSchema: JsonSchema = {
   },
 };
 
-const phrases = {
-  en: {
-    defaultTitle: "Space meeting",
-    noSlots: "I could not find a common free time inside everyone's working hours in that window. Try a wider window or shorter duration.",
-    pollHeader: (title: string, minutes: number) => `Proposed times for "${title}" (${minutes} min) — vote for what works and the organizer can confirm:`,
-    scheduled: (title: string, when: string, link?: string) => `Meeting confirmed: "${title}" on ${when}.${link ? ` Meet link: ${link}` : ""}`,
-    reminder: (title: string, minutes: number, agenda: string) =>
-      `Reminder: "${title}" starts ${minutes > 0 ? `in ${minutes} minutes` : "now"}.${agenda ? `\n\nAgenda:\n${agenda}` : ""}`,
-    started: (title: string, agenda: string) => `"${title}" is starting now.${agenda ? `\n\nAgenda:\n${agenda}` : ""}`,
-    minutesTitle: (title: string) => `Minutes · ${title}`,
-    minutesHeader: (title: string) => `Meeting minutes for "${title}"`,
-    decisions: "Decisions",
-    actions: "Action items",
-    noHighlights: "The meeting minutes are ready below.",
-  },
-  zh: {
-    defaultTitle: "聊天室会议",
-    noSlots: "在该时间范围内未找到所有人都空闲且处于工作时间的共同空档。请扩大时间范围或缩短时长。",
-    pollHeader: (title: string, minutes: number) => `“${title}”（${minutes} 分钟）的候选时间——请投票选择合适的时间，由发起人确认：`,
-    scheduled: (title: string, when: string, link?: string) => `会议已确认：“${title}”，时间：${when}。${link ? ` 会议链接：${link}` : ""}`,
-    reminder: (title: string, minutes: number, agenda: string) =>
-      `提醒：“${title}”${minutes > 0 ? `将在 ${minutes} 分钟后开始` : "即将开始"}。${agenda ? `\n\n议程：\n${agenda}` : ""}`,
-    started: (title: string, agenda: string) => `“${title}”现在开始。${agenda ? `\n\n议程：\n${agenda}` : ""}`,
-    minutesTitle: (title: string) => `会议纪要 · ${title}`,
-    minutesHeader: (title: string) => `“${title}”的会议纪要`,
-    decisions: "决定",
-    actions: "待办事项",
-    noHighlights: "会议纪要已生成，详见下方文档。",
-  },
-};
-const phrasesFor = (locale: string | undefined) => locale?.toLowerCase().startsWith("zh") ? phrases.zh : phrases.en;
+function meetingNotice(t: ChatText, title: string, agenda: string, minutes = 0) {
+  const notice = minutes > 0 ? t("chat.meeting.reminder", { title, minutes }) : t("chat.meeting.now", { title });
+  return agenda ? [notice, t("chat.meeting.agenda", { agenda })].join("\n\n") : notice;
+}
 
 export function meetingViewOf(entry: StoredSpaceMeeting): SpaceMeetingView {
   return {
@@ -198,10 +173,12 @@ export function spaceMeetings(deps: SpaceMeetingsDeps) {
     return await deps.localization?.(workspace, user).catch(() => undefined) ?? { uiLocale: "en-US", timeZone: "UTC" };
   }
 
-  function formatSlot(slot: { start: Instant; end: Instant }, zone: TimeZoneId) {
-    const startLocal = time.toLocal(slot.start, zone);
-    const endLocal = time.toLocal(slot.end, zone);
-    return `${startLocal.slice(0, 10)} ${startLocal.slice(11, 16)}–${endLocal.slice(11, 16)} (${zone})`;
+  function formatSlot(slot: { start: Instant; end: Instant }, reader: LocalizationContext) {
+    const display = formatters(reader);
+    const start = display.dateTime(slot.start, { dateStyle: "medium", timeStyle: "short" });
+    const sameDay = display.day(slot.start) === display.day(slot.end);
+    const end = display.dateTime(slot.end, { dateStyle: sameDay ? undefined : "medium", timeStyle: "short" });
+    return `${start}–${end} (${reader.timeZone})`;
   }
 
   function personContext(workspace: string, user: string, role: ExecutionContext["role"], scopes: ("read" | "write")[]): ExecutionContext {
@@ -321,8 +298,8 @@ export function spaceMeetings(deps: SpaceMeetingsDeps) {
     }
 
     const askerLoc = await localized(workspace, askedBy);
-    const spaceLoc = await localized(workspace);
-    const words = phrasesFor(spaceLoc.uiLocale);
+    const spaceLoc = roomLocalization(await localized(workspace));
+    const t = await chatMessages({ localization: spaceLoc });
     const fbContext = personContext(workspace, askedBy, askedRole, ["read"]);
 
     // Query free/busy ONLY (AGH-250, AGP-025): never read event titles or event details.
@@ -384,12 +361,12 @@ export function spaceMeetings(deps: SpaceMeetingsDeps) {
 
     if (!slots.length) {
       if (options.throwOnEmpty) {
-        throw new WorkspaceError("precondition_failed", words.noSlots);
+        throw new WorkspaceError("precondition_failed", t("chat.meeting.noSlots"));
       }
       const posted = await deps.agents.post(acting.context, {
         conversation: conversation.id,
         ...(thread ? { thread } : {}),
-        text: words.noSlots,
+        text: t("chat.meeting.noSlots"),
         id: "agent-mtg-none-" + createHash("sha256").update(`${conversation.id}:${thread ?? ""}:${cause.id}`).digest("hex").slice(0, 40),
       }, under, threadRef ? async () => {
         if ((await everyone([threadRef])).some((readable) => !readable)) {
@@ -409,16 +386,19 @@ export function spaceMeetings(deps: SpaceMeetingsDeps) {
       for (const ref of refs) checkedMap.set(ref.id, ref);
       const drafted = planner
         ? await planner.draftAgenda(fbContext, { ...(title ? { title } : {}), messages, language: spaceLoc.uiLocale })
-        : { title: title || words.defaultTitle, agenda: draftAgendaFromMessages(messages, title || undefined) };
-      if (!title) title = drafted.title || words.defaultTitle;
+        : {
+          title: title || t("chat.meeting.defaultTitle"),
+          agenda: draftAgendaFromMessages(messages) || `• ${title ? t("chat.meeting.discuss", { title }) : t("chat.meeting.next")}`,
+        };
+      if (!title) title = drafted.title || t("chat.meeting.defaultTitle");
       if (!agenda) agenda = drafted.agenda;
     }
     const checkedRefs = [...checkedMap.values()];
 
     const meetingId = randomUUID();
     const lines = [
-      words.pollHeader(title, durationMinutes),
-      ...slots.map((slot, index) => `${index + 1}. ${formatSlot(slot, spaceLoc.timeZone)}`),
+      t("chat.meeting.poll", { title, minutes: durationMinutes }),
+      ...slots.map((slot, index) => `${formatters(spaceLoc).number(index + 1)}. ${formatSlot(slot, spaceLoc)}`),
     ];
     const pollMessageId = "agent-mtg-poll-" + createHash("sha256").update(meetingId).digest("hex").slice(0, 40);
     const posted = await deps.agents.post(acting.context, {
@@ -653,8 +633,8 @@ export function spaceMeetings(deps: SpaceMeetingsDeps) {
       const appointHostAgent = Boolean(input.appointHostAgent);
       const guests = claimed.invitees.filter((person) => person !== context.actor.id);
       const askerLoc = await localized(context.workspace, context.actor.id);
-      const spaceLoc = await localized(context.workspace);
-      const words = phrasesFor(spaceLoc.uiLocale);
+      const spaceLoc = roomLocalization(await localized(context.workspace));
+      const t = await chatMessages({ localization: spaceLoc });
       const defined = new Set(registry.definitions().map((entry) => entry.id));
 
       // 1. Create Meet meeting link without starting a call or ringing anyone (AGH-251, AGH-252).
@@ -728,7 +708,10 @@ export function spaceMeetings(deps: SpaceMeetingsDeps) {
           const posted = await deps.agents.post(acting.context, {
             conversation: conversation.id,
             thread: claimed.thread,
-            text: words.scheduled(title, formatSlot(chosen, spaceLoc.timeZone), meetLink),
+            text: [
+              t("chat.meeting.confirmed", { title, when: formatSlot(chosen, spaceLoc) }),
+              meetLink && t("chat.meeting.link", { link: meetLink }),
+            ].filter(Boolean).join(" "),
             id: "agent-mtg-ok-" + createHash("sha256").update(claimed.id).digest("hex").slice(0, 40),
           }, under, async () => {
             const [readable] = await everyone([{ workspace: context.workspace, type: MESSAGE, id: claimed.thread }]);
@@ -827,14 +810,14 @@ export function spaceMeetings(deps: SpaceMeetingsDeps) {
     const under = await deps.agents.posting(acting.context, stored.conversation, "chat.message.send").catch(() => undefined);
     if (!under) return { reminded: false, reason: "delegation" };
     const everyone = await readingOf(workspace, conv);
-    const spaceLoc = await localized(workspace);
-    const words = phrasesFor(spaceLoc.uiLocale);
+    const spaceLoc = roomLocalization(await localized(workspace));
+    const t = await chatMessages({ localization: spaceLoc });
     let posted: { id: string };
     try {
       posted = await deps.agents.post(acting.context, {
         conversation: stored.conversation,
         thread: stored.thread,
-        text: words.reminder(stored.title, stored.reminderMinutes ?? DEFAULT_MEETING_REMINDER_MINUTES, stored.agenda),
+        text: meetingNotice(t, stored.title, stored.agenda, stored.reminderMinutes ?? DEFAULT_MEETING_REMINDER_MINUTES),
         id: "agent-mtg-rem-" + createHash("sha256").update(stored.id).digest("hex").slice(0, 40),
       }, under, async () => {
         const root = await repository.message(workspace, stored.thread);
@@ -871,14 +854,14 @@ export function spaceMeetings(deps: SpaceMeetingsDeps) {
     if (!under) return { started: false, reason: "delegation" };
     const everyone = await readingOf(workspace, conv);
     const chosen = stored.chosenSlot !== undefined ? stored.slots[stored.chosenSlot] : undefined;
-    const spaceLoc = await localized(workspace);
-    const words = phrasesFor(spaceLoc.uiLocale);
+    const spaceLoc = roomLocalization(await localized(workspace));
+    const t = await chatMessages({ localization: spaceLoc });
     let posted: { id: string };
     try {
       posted = await deps.agents.post(acting.context, {
         conversation: stored.conversation,
         thread: stored.thread,
-        text: words.started(stored.title, stored.agenda),
+        text: meetingNotice(t, stored.title, stored.agenda),
         meeting: {
           title: stored.title,
           ...(stored.meetLink ? { link: stored.meetLink } : {}),
@@ -1002,20 +985,22 @@ export function spaceMeetings(deps: SpaceMeetingsDeps) {
       // Check audience readability BEFORE creating any Office document so a refusal leaves no orphan file.
       await verifyAudience();
 
-      const spaceLoc = await localized(workspace);
-      const words = phrasesFor(spaceLoc.uiLocale);
+      const spaceLoc = roomLocalization(await localized(workspace));
+      const t = await chatMessages({ localization: spaceLoc });
       const share: SharedRole = options.share ?? claimed.minutesShare ?? "viewer";
 
-      const lines: string[] = [words.minutesHeader(claimed.title)];
+      const lines: string[] = [t("chat.meeting.minutesHeader", { title: claimed.title })];
       if (options.summary?.trim()) lines.push("", options.summary.trim());
-      if (decisions.length) lines.push("", `${words.decisions}:`, ...decisions.map((decision) => `• ${decision}`));
+      if (decisions.length) lines.push("", t("chat.meeting.decisions"), ...decisions.map((decision) => `• ${decision}`));
       if (actionItems.length) {
-        lines.push("", `${words.actions}:`, ...actionItems.map((item) => {
-          const meta = [item.owner, item.dueDate].filter(Boolean).join(", ");
+        lines.push("", t("chat.meeting.actions"), ...actionItems.map((item) => {
+          const display = formatters(spaceLoc);
+          const due = isPlainDate(item.dueDate) ? display.plainDate(item.dueDate, { dateStyle: "medium" }) : item.dueDate;
+          const meta = display.list([item.owner, due].filter((value): value is string => Boolean(value)), { type: "unit" });
           return `• ${item.text}${meta ? ` (${meta})` : ""}`;
         }));
       }
-      if (lines.length === 1) lines.push("", words.noHighlights);
+      if (lines.length === 1) lines.push("", t("chat.meeting.noHighlights"));
       const text = lines.join("\n");
 
       let sharer = options.sharer;
@@ -1025,7 +1010,7 @@ export function spaceMeetings(deps: SpaceMeetingsDeps) {
       if (!fileId && registry && defined.has("office.document.create") && defined.has("office.doc.write")) {
         const organizerRole = (await chat.rolesOf(workspace, [claimed.askedBy])).get(claimed.askedBy);
         const docOwner = sharer ?? (organizerRole ? personContext(workspace, claimed.askedBy, organizerRole, ["read", "write"]) : callUnder(acting.context));
-        const made = await registry.execute("office.document.create", { kind: "doc", name: words.minutesTitle(claimed.title).slice(0, 200) }, docOwner) as { id: string };
+        const made = await registry.execute("office.document.create", { kind: "doc", name: t("chat.meeting.minutesTitle", { title: claimed.title }).slice(0, 200) }, docOwner) as { id: string };
         await registry.execute("office.doc.write", { id: made.id, text, mode: "replace" }, docOwner);
         fileId = made.id;
         sharer = docOwner;

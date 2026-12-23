@@ -67,7 +67,7 @@ export const departmentSettings: ConfigDefinition[] = [{
   type: "enum",
   options: [...directoryVisibilities],
   optionLabels: {
-    everyone: "Everyone in the organization",
+    everyone: "All departments in the organization",
     own_and_descendants: "Own departments and sub-departments only",
     selected_departments: "Selected departments only",
   },

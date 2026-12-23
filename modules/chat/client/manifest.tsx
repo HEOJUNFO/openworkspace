@@ -25,7 +25,8 @@ registerEmojiProvider({
   loadGlyph: async () => (await import("./AnimatedEmoji")).EmojiGlyph,
 });
 
-registerMessages("chat", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("chat", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 registerConversationAvatar(async () => (await import("./GroupAvatar")).ConversationAvatar);
 

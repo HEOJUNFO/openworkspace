@@ -51,7 +51,8 @@ const SitesMark = artworkIcon(sprite, "app-sites");
 
 const SITE_PAGE_TYPE = ["sites", "page"].join(".");
 
-registerMessages("sites", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("sites", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /** Fallback colors for existing sites created from the original templates. */
 const looks: Record<string, [string, string]> = {

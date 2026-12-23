@@ -38,6 +38,42 @@
     "ar-SA": {
       "name": "التقويم",
       "description": "أدِر التقاويم والمواعيد وأوقات التفرغ والدعوات."
+    },
+    "zh-HK": {
+      "name": "日曆",
+      "description": "日曆、活動、空閒時段及邀請。"
+    },
+    "ca-ES": {
+      "name": "Calendari",
+      "description": "Calendaris, esdeveniments, disponibilitat i invitacions."
+    },
+    "it-IT": {
+      "name": "Calendario",
+      "description": "Calendari, eventi, disponibilità e inviti."
+    },
+    "ru-RU": {
+      "name": "Календарь",
+      "description": "Календари, события, доступность и приглашения."
+    },
+    "pl-PL": {
+      "name": "Kalendarz",
+      "description": "Kalendarze, wydarzenia, dostępność i zaproszenia."
+    },
+    "sk-SK": {
+      "name": "Kalendár",
+      "description": "Kalendáre, udalosti, dostupnosť a pozvánky."
+    },
+    "id-ID": {
+      "name": "Kalender",
+      "description": "Kalender, acara, ketersediaan, dan undangan."
+    },
+    "vi-VN": {
+      "name": "Lịch",
+      "description": "Lịch, sự kiện, thời gian rảnh và lời mời."
+    },
+    "fa-IR": {
+      "name": "تقویم",
+      "description": "تقویم‌ها، رویدادها، زمان‌های آزاد و دعوت‌نامه‌ها."
     }
   }
 }

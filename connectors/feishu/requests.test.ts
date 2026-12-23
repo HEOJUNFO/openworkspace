@@ -15,6 +15,17 @@ function sendable(request: PlatformRequest) {
   return request;
 }
 
+test("AI disclosure cards localize their fallback title and keep explicit names", () => {
+  for (const [locale, expected] of [["en-US", "AI Assistant"], ["zh-CN", "AI 秘书"], ["zh-TW", "AI 秘書"], ["fr-CA", "Assistant IA"]]) {
+    for (const agentName of [undefined, "OpenAI"]) {
+      const request = sendable(answer({ ...target, text: literal, aiDisclosure: { locale, agentName } }));
+      const card = JSON.parse(JSON.parse(request.body!).content);
+      assert.equal(card.header.title.content, agentName ?? expected);
+      assert.equal(card.elements[0].text.content, literal);
+    }
+  }
+});
+
 test("an answer and a first state reply to the message that asked, as a card whose text is shown as written", () => {
   for (const [content, request] of [
     [card(literal), answer({ ...target, text: literal })],

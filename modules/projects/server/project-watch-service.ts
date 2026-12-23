@@ -27,7 +27,8 @@ import {
 import type { GoalAdvisorService } from "./project-advisor-service.ts";
 import type { ProjectsService } from "./project-service.ts";
 
-const watchMessages = moduleMessages(english, { "zh-CN": chinese });
+const watchMessages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 
 export interface GoalWatchServiceOptions {
   localization?: LocalizationService;

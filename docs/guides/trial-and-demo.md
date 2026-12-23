@@ -8,7 +8,7 @@ Choose a layout and switch the interface language if needed. The language switch
 
 Create the administrator account. If the model page appears, choose **Skip AI setup for now**. You can try every example without an API key. Connect a model later in **Admin › Apps › AI models and policies**.
 
-Choose an **Industry example** or keep Northstar. Read the first two messages and check the attached file names. **Pack language** starts with the organization’s language. You can switch to English or Simplified Chinese before creating anything.
+Choose an **Industry example** or keep Northstar. Read the first two messages and check the attached file names. **Pack language** starts with the organization’s language. You can choose any of the 19 interface languages before creating anything.
 
 Choose **Open sample workspace** to add the selected team and open its discussion. The preview shows the number of simulated colleagues. They cannot sign in or reply to messages. They use no licensed seats and add no storage allowance. The files and messages count toward actual storage usage. Choose **Continue with Clean Slate** to skip all sample data.
 
@@ -24,7 +24,7 @@ Choose **Open sample workspace** to add the selected team and open its discussio
 | 12 | Manufacturing, construction |
 | 20 | Northstar Meridian |
 
-Each industry has its own cast, opening conversation, meeting agenda, project tasks and workflow. The English and Simplified Chinese editions use the same team size, roles and portraits.
+Each industry has its own cast, opening conversation, meeting agenda, project tasks and workflow. All language editions use the same team size, roles and portraits.
 
 For more control, choose **Customize starter pack**. Check what you want to add. To include conversations, keep **Sample files** checked, select **Sample team** and choose **Open sample workspace**. Leave **Sample team** unchecked to apply just the selected components. You can browse the full catalog later in **Admin › Account › Starter packs** (`#/admin/p/organization.starterPacks`).
 

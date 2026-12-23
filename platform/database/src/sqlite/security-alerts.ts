@@ -1,6 +1,6 @@
 import type { SecurityAlertRepository } from "@open-workspace/server-core/security-alerts";
 import {
-  securityAlertColumns, securityAlertOf, securityAlertValues, type SecurityAlertRow,
+  securityAlertColumns, securityAlertOf, securityAlertSummary, securityAlertValues, type SecurityAlertRow,
 } from "../schema/security-alerts.ts";
 import type { SqliteDatabase } from "./database.ts";
 
@@ -26,7 +26,7 @@ export function sqliteSecurityAlerts(database: SqliteDatabase): SecurityAlertRep
         return { alert: securityAlertOf(row), created: true };
       }
       const merged = mergeDedupe.get(
-        alert.summary, alert.eventCount, alert.firstSeenAt, alert.lastSeenAt,
+        securityAlertSummary(alert), alert.eventCount, alert.firstSeenAt, alert.lastSeenAt,
         alert.updatedAt, JSON.stringify(alert.auditFilter), alert.workspace, alert.dedupeKey,
       ) as SecurityAlertRow;
       return { alert: securityAlertOf(merged), created: false };

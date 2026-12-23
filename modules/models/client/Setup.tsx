@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { refreshSession, useSession } from "@open-workspace/client-core/account";
 import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
-import { getLocale, pickLocalized, translateText, useLocale, useT } from "@open-workspace/client-core/i18n";
+import { getLocale, pickLocalized, useLocale, useT } from "@open-workspace/client-core/i18n";
 import { Typed, type SetupStepProps } from "@open-workspace/client-core/setup";
 import { Button } from "@open-workspace/client-core/ui/Button";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
@@ -9,6 +9,7 @@ import type { EffectiveSetting, StoredSettingState } from "@open-workspace/core/
 import { administers } from "@open-workspace/core/organization";
 import { setupCapabilities } from "@open-workspace/core/setup";
 import { PERSONAL_SKILLS_SETTING } from "@open-workspace/core/skills";
+import { displayList, presetModelNote, presetText } from "./model-text";
 import { isFeatureReady, missingSelection, setupIssues, type SetupFeature } from "./setup-selection";
 import "./models.css";
 
@@ -31,11 +32,6 @@ interface Preset {
   description: string;
   speechModels?: PresetModelOption[];
   ttsModels?: PresetModelOption[];
-}
-
-/** The registry supplies English. Only preset labels are localized, never a saved connection name. */
-export function presetText(preset: Pick<Preset, "id" | "name" | "description">, field: "name" | "description") {
-  return translateText(`models.preset.${preset.id}.${field}`, preset[field]);
 }
 
 interface Ref { connection: string; model: string }
@@ -500,7 +496,7 @@ export function Speech({ done, later }: SetupStepProps) {
                   {ttsPresets.map((entry) => <option key={entry.id} value={entry.id}>{presetText(entry, "name")}</option>)}
                 </SelectControl>
               </label>
-              {selectedTtsPreset && <p className="setup-note">{selectedTtsPreset.description}</p>}
+              {selectedTtsPreset && <p className="setup-note">{presetText(selectedTtsPreset, "description")}</p>}
               {selectedTtsPreset && !selectedTtsPreset.address && <label className="sign-in-field"><span>{t("models.setup.tts.address")}</span>
                 <input type="url" value={ttsAddress} spellCheck={false} placeholder={t("models.setup.addressExample")} onChange={(event) => setTtsAddress(event.target.value)}/>
               </label>}
@@ -518,9 +514,8 @@ export function Speech({ done, later }: SetupStepProps) {
                     <option value="">{t("models.setup.speech.modelAuto")}</option>
                     {(selectedTtsPreset.ttsModels ?? []).map((entry) => (
                       <option key={entry.id} value={entry.id}>
-                        {entry.recommended
-                          ? t("models.setup.speech.modelRecommended", { id: entry.id, note: entry.note })
-                          : `${entry.id} — ${entry.note}`}
+                        {t(entry.recommended ? "models.setup.speech.modelRecommended" : "models.setup.speech.modelOption",
+                          { id: entry.id, note: presetModelNote(selectedTtsPreset.id, entry) })}
                       </option>
                     ))}
                     <option value={CUSTOM_MODEL_SENTINEL}>{t("models.setup.speech.modelCustomOption")}</option>
@@ -591,7 +586,7 @@ export function Speech({ done, later }: SetupStepProps) {
             {speechPresets.map((entry) => <option key={entry.id} value={entry.id}>{presetText(entry, "name")}</option>)}
           </SelectControl>
         </label>
-        {selectedPreset && <p className="setup-note">{selectedPreset.description}</p>}
+        {selectedPreset && <p className="setup-note">{presetText(selectedPreset, "description")}</p>}
         {selectedPreset && !selectedPreset.address && <label className="sign-in-field"><span>{t("models.setup.address")}</span>
           <input type="url" value={address} spellCheck={false} placeholder={t("models.setup.addressExample")} onChange={(event) => setAddress(event.target.value)}/>
         </label>}
@@ -609,9 +604,8 @@ export function Speech({ done, later }: SetupStepProps) {
               <option value="">{t("models.setup.speech.modelAuto")}</option>
               {(selectedPreset.speechModels ?? []).map((entry) => (
                 <option key={entry.id} value={entry.id}>
-                  {entry.recommended
-                    ? t("models.setup.speech.modelRecommended", { id: entry.id, note: entry.note })
-                    : `${entry.id} — ${entry.note}`}
+                  {t(entry.recommended ? "models.setup.speech.modelRecommended" : "models.setup.speech.modelOption",
+                    { id: entry.id, note: presetModelNote(selectedPreset.id, entry) })}
                 </option>
               ))}
               <option value={CUSTOM_MODEL_SENTINEL}>{t("models.setup.speech.modelCustomOption")}</option>
@@ -688,12 +682,11 @@ export function RecommendedFeatures({ features, busy, onEnable }: {
     const labels = Object.fromEntries(Object.entries(feature.translations ?? {}).map(([tag, entry]) => [tag, entry.name ?? feature.name]));
     return pickLocalized(feature.name, labels, locale, `models.feature.${feature.id}.name`);
   });
-  const format = new Intl.ListFormat(locale, { style: "short" });
   const data = [...new Set(recommended.flatMap(feature => feature.sends))].map(item => t(`models.features.send.${item}`));
   const models = [...new Set(recommended.flatMap(feature => feature.uses.filter(use => use.enabled !== false && use.proposal).map(use => use.proposal!.model)))];
   return <div className="md-optional-callout md-skip-ai md-recommendations">
-    <strong>{t("models.setup.recommendations.list", { names: format.format(names) })}</strong>
-    {data.length > 0 && <span>{t("models.setup.recommendations.data", { data: format.format(data), models: format.format(models) })}</span>}
+    <strong>{t("models.setup.recommendations.list", { names: displayList(names) })}</strong>
+    {data.length > 0 && <span>{t("models.setup.recommendations.data", { data: displayList(data), models: displayList(models) })}</span>}
     {recommended.some(feature => feature.runs === "itself") && <span>{t("models.setup.recommendations.meetings")}</span>}
     <Button variant="filled" type="button" disabled={busy} onClick={() => onEnable(recommended.map(feature => feature.id))}>
       {t("models.setup.recommendations.enable")}
@@ -717,7 +710,7 @@ export function useMissingNote(roles: RoleSummary[]) {
         ? t("models.setup.features.missingCapabilities", {
           role: roleName,
           model: bound.model.model,
-          needs: use.needs.map((need) => t(`models.capability.${need}`)).join(", "),
+          needs: displayList(use.needs.map((need) => t(`models.capability.${need}`))),
         })
         : t("models.setup.features.missingRole", { role: roleName });
       if (!notes.includes(note)) notes.push(note);
@@ -794,7 +787,7 @@ export function Features({ done, later }: SetupStepProps) {
     const first = feature.uses.find((use) => use.enabled !== false && (use.model ?? use.proposal));
     return first?.proposal?.model;
   };
-  const sendsText = (feature: Feature) => feature.sends.map((item) => t(`models.features.send.${item}`)).join(", ");
+  const sendsText = (feature: Feature) => displayList(feature.sends.map((item) => t(`models.features.send.${item}`)));
   const toggle = (id: string) => setTicked((before) => {
     const next = new Set(before);
     if (next.has(id)) next.delete(id); else next.add(id);

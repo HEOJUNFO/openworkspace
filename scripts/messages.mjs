@@ -3,9 +3,11 @@
 // and no text is written into the page without an id. Check the paired catalogs on both sides before browser tests.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { loadFeatures } from "./features.mjs";
-import { catalogProblems } from "./message-catalogs.ts";
+import { platformSteps } from "../platform/core/src/setup.ts";
+import { interfaceLanguages } from "../platform/core/src/localization.ts";
+import { catalogProblems, packProblems } from "./message-catalogs.ts";
 import { uiContentProblems } from "./ui-content.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -26,7 +28,7 @@ const client = [join(root, "platform/client-core/src"), join(root, "apps/web/src
 
 // A catalog holds one message per line: `"id": "text",`.
 // Paths come from node:path, which joins with a backslash on Windows, so a separator is either slash.
-const isCatalog = (path) => /(^|[\\/])(messages|menus)(\.[a-z]{2}(-[A-Z]{2})?)?\.ts$/.test(path) || /[\\/]i18n[\\/][a-z]{2}-[A-Z]{2}\.ts$/.test(path);
+const isCatalog = (path) => /(^|[\\/])(messages|menus)(\.[a-z]{2}(-[A-Z]{2})?)?\.ts$/.test(path) || /[\\/](?:i18n|locales)[\\/][a-z]{2}-[A-Z]{2}\.ts$/.test(path);
 const read = (path) => Object.fromEntries([...readFileSync(path, "utf8").matchAll(/^\s+("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*"),$/gm)]
   .map(([, id, text]) => [JSON.parse(id), JSON.parse(text)]));
 const english = new Map();
@@ -37,15 +39,19 @@ const namespaces = new Set([...english.keys()].map((id) => id.split(".")[0]));
 
 const problems = [];
 for (const feature of loadFeatures(root)) {
-  for (const field of ["name", "description"]) {
-    if (!feature.translations["zh-CN"]?.[field]?.trim()) problems.push(`${feature.id}: missing zh-CN feature ${field}`);
+  for (const { tag, state } of interfaceLanguages) {
+    if (tag === "en-US" || state === "fallback") continue;
+    for (const field of ["name", "description"]) {
+      if (!feature.translations[tag]?.[field]?.trim()) problems.push(`${feature.id}: missing ${tag} feature ${field}`);
+    }
   }
 }
 // Some server files named messages.ts implement operations on messages. Only catalogs export a default dictionary.
 const server = readdirSync(join(root, "modules")).map(name => join(root, "modules", name, "server"))
   .filter(existsSync).flatMap(path => files(path));
 let pairs = 0;
-for (const path of [...client, ...server].filter(path => /[\\/]messages\.ts$/.test(path))) {
+let packs = 0;
+for (const path of [...client, ...server, join(root, "platform/server-core/src/messages.ts")].filter(path => /[\\/]messages\.ts$/.test(path))) {
   if (!/export\s+default\b/.test(readFileSync(path, "utf8"))) continue;
   const target = path === join(root, "platform/client-core/src/i18n/messages.ts")
     ? join(root, "platform/client-core/src/i18n/zh-CN.ts") : path.replace(/messages\.ts$/, "messages.zh-CN.ts");
@@ -57,9 +63,45 @@ for (const path of [...client, ...server].filter(path => /[\\/]messages\.ts$/.te
   const translation = (await import(pathToFileURL(target).href)).default;
   for (const problem of await catalogProblems(source, translation)) problems.push(`${relative(root, target)}: ${problem}`);
   pairs++;
+  // Nested dictionaries (action and event names) are merged by their package before registration.
+  const directory = dirname(target);
+  if (!/(?:^|[\\/])(?:i18n|client|server|server-core[\\/]src)$/.test(directory)) continue;
+  await checkPacks(directory, { ...translation, ...source });
+  const menus = join(directory, "menus.zh-CN.ts");
+  if (existsSync(menus)) await checkPacks(join(directory, "menus"), (await import(pathToFileURL(menus).href)).default);
 }
+
+// Lazy labels with inline English, such as Studio's registry descriptions, have no messages.ts source.
+for (const path of client.filter(path => /[\\/]messages\.zh-CN\.ts$/.test(path))) {
+  const directory = dirname(path);
+  if (existsSync(join(directory, "messages.ts")) || !existsSync(join(directory, "locales"))) continue;
+  const labels = (await import(pathToFileURL(path).href)).default;
+  for (const problem of await catalogProblems({}, labels)) problems.push(`${relative(root, path)}: ${problem}`);
+  await checkPacks(directory, labels);
+}
+
+async function checkPacks(directory, reference) {
+  for (const { tag, state } of interfaceLanguages) {
+    if (tag === "en-US" || tag === "zh-CN" || state === "fallback") continue;
+    const file = join(directory, "locales", tag + ".ts");
+    if (!existsSync(file)) {
+      problems.push(`${relative(root, file)}: missing catalog`);
+      continue;
+    }
+    const pack = (await import(pathToFileURL(file).href)).default;
+    packs++;
+    // Human review status can remain partial even when every bundled key is required.
+    for (const problem of await packProblems(reference, pack, "complete")) problems.push(`${relative(root, file)}: ${problem}`);
+  }
+}
+
 const where = (path, text, index) => `${relative(root, path)}:${text.slice(0, index).split("\n").length}`;
+// Setup derives its labels from registered step ids. The registry test also checks conditional fields.
 const named = new Set();
+for (const step of Object.values(platformSteps)) {
+  const [module, name] = step.split(".");
+  for (const field of ["title", "description", "meanwhile"]) named.add(`${module}.setup.${name}.${field}`);
+}
 const prefixes = new Set();
 const id = new RegExp(`["\`]((?:${[...namespaces].join("|")})\\.[A-Za-z0-9_.]+)["\`]`, "g");
 const prefix = new RegExp(`\`((?:${[...namespaces].join("|")})\\.[A-Za-z0-9_.]*)\\$\\{`, "g");
@@ -99,13 +141,11 @@ for (const path of client.filter((path) => !isCatalog(path))) {
   const text = readFileSync(path, "utf8");
   // A capability's id, such as admin.setting.list, looks like a message id and is not one. Pages name it to
   // `capability(...)`, `callCapability(...)` or to the hooks that call one, `useAnswer(...)`, possibly under a condition.
-  // Pages also compare a request's capability to its id. An Admin page's id is not a message either.
-  const messages = text.replace(/\b(capability|capabilityAvailability|callCapability|useAnswer|modelFeature|useModelFeature)(<[^>]*(?:<[^>]*>[^>]*)?>)?\(\s*(?:[\w.!]+\s*\?\s*)?"[^"]*"/g, "$1(")
+  // Catalog namespaces such as office.menu and Admin page ids are declarations, too.
+  const messages = text.replace(/\b(registerMessages|capability|capabilityAvailability|callCapability|useAnswer|modelFeature|useModelFeature)(<[^>]*(?:<[^>]*>[^>]*)?>)?\(\s*(?:[\w.!]+\s*\?\s*)?"[^"]*"/g, "$1(")
     .replace(/\bcapability\s*===\s*"[^"]*"/g, "capability ===")
     .replace(/\bid: "[^"]*"(?=, section: )/g, "id: ");
   for (const match of messages.matchAll(id)) {
-    // A namespace of its own, such as the menus' `office.menu`, is not a message.
-    if (/^\w+\.menu$/.test(match[1])) continue;
     named.add(match[1]);
     if (!english.has(match[1]) && !inline(match[1])) problems.push(`${where(path, messages, match.index)}: "${match[1]}" is in no English catalog`);
   }
@@ -128,4 +168,4 @@ if (problems.length) {
   console.error(`${problems.length} problem${problems.length === 1 ? "" : "s"} with workspace messages:\n  ${problems.join("\n  ")}`);
   process.exit(1);
 }
-console.log(`Messages hold: ${english.size} in English, ${named.size} named in code, ${pairs} bilingual catalogs.`);
+console.log(`Messages hold: ${english.size} in English, ${named.size} named in code, ${pairs} English/Chinese pairs, ${packs} additional locale catalogs.`);

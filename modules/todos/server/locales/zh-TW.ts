@@ -1,0 +1,12 @@
+export default {
+  "todos.notify.assigned": "{actor} 指派了一項工作給您：{title}",
+  "todos.notify.dates": "{actor} 已變更「{title}」的期限",
+  "todos.notify.done": "{actor} 已完成「{title}」",
+  "todos.notify.draft": "{agent} 已備妥「{title}」，請您審閱",
+  "todos.notify.dueToday": "今天到期的工作：{title}",
+  "todos.notify.overdue": "工作已逾期：{title}（期限為 {date}）",
+  "todos.notify.proposed": "有一項會議待辦事項等您確認",
+  "todos.notify.reminder": "「{title}」將於 {at} 到期",
+  "todos.notify.reopened": "{actor} 已重新開啟「{title}」",
+  "todos.notify.spaceProposed": "請確認待辦事項：{title}"
+};

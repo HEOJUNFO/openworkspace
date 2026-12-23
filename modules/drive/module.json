@@ -9,28 +9,72 @@
       "description": "文件和文件夹：上传、整理、用编辑器打开、回收站。"
     },
     "zh-TW": {
-      "name": "雲端硬碟"
+      "name": "雲端硬碟",
+      "description": "上傳及整理檔案和資料夾、使用編輯器開啟檔案，或將項目移至垃圾桶。"
     },
     "ja-JP": {
-      "name": "ドライブ"
+      "name": "ドライブ",
+      "description": "ファイルやフォルダをアップロード、整理し、ファイルをエディタで開いたり、ゴミ箱に移動したりできます。"
     },
     "ko-KR": {
-      "name": "드라이브"
+      "name": "드라이브",
+      "description": "파일과 폴더를 업로드하고 정리하거나 파일을 편집기에서 열고 휴지통으로 이동합니다."
     },
     "de-DE": {
-      "name": "Drive"
+      "name": "Drive",
+      "description": "Dateien und Ordner hochladen, organisieren, in den Editoren öffnen und in den Papierkorb verschieben."
     },
     "fr-FR": {
-      "name": "Drive"
+      "name": "Drive",
+      "description": "Importez et organisez des fichiers et dossiers, ouvrez les fichiers dans les éditeurs et placez des éléments dans la corbeille."
     },
     "es-ES": {
-      "name": "Drive"
+      "name": "Drive",
+      "description": "Sube y organiza archivos y carpetas, abre archivos en los editores y mueve elementos a la papelera."
     },
     "pt-BR": {
-      "name": "Drive"
+      "name": "Drive",
+      "description": "Envie e organize arquivos e pastas, abra arquivos nos editores e mova itens para a lixeira."
     },
     "ar-SA": {
-      "name": "مساحة الملفات"
+      "name": "Drive",
+      "description": "رفع الملفات والمجلدات وتنظيمها وفتح الملفات في المحرّرات ونقل العناصر إلى المهملات."
+    },
+    "zh-HK": {
+      "name": "雲端硬碟",
+      "description": "上載和整理檔案及資料夾、使用編輯器開啟檔案，或將項目移至垃圾桶。"
+    },
+    "ca-ES": {
+      "name": "Drive",
+      "description": "Puja i organitza fitxers i carpetes, obre fitxers als editors i mou elements a la paperera."
+    },
+    "it-IT": {
+      "name": "Drive",
+      "description": "Carica e organizza file e cartelle, apri i file negli editor e sposta gli elementi nel cestino."
+    },
+    "ru-RU": {
+      "name": "Диск",
+      "description": "Загружайте и упорядочивайте файлы и папки, открывайте файлы в редакторах и перемещайте объекты в корзину."
+    },
+    "pl-PL": {
+      "name": "Dysk",
+      "description": "Przesyłaj i porządkuj pliki i foldery, otwieraj pliki w edytorach i przenoś elementy do kosza."
+    },
+    "sk-SK": {
+      "name": "Disk",
+      "description": "Nahrávajte a usporadúvajte súbory a priečinky, otvárajte súbory v editoroch a presúvajte položky do koša."
+    },
+    "id-ID": {
+      "name": "Drive",
+      "description": "Upload dan atur file serta folder, buka file di editor, dan pindahkan item ke sampah."
+    },
+    "vi-VN": {
+      "name": "Drive",
+      "description": "Tải lên và sắp xếp tệp, thư mục, mở tệp trong trình chỉnh sửa và chuyển mục vào thùng rác."
+    },
+    "fa-IR": {
+      "name": "درایو",
+      "description": "بارگذاری و سازمان‌دهی فایل‌ها و پوشه‌ها، باز کردن فایل‌ها در ویرایشگرها و انتقال موارد به سطل زباله."
     }
   }
 }

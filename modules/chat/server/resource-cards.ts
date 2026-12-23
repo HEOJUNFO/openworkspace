@@ -10,6 +10,7 @@ import {
 import type { Authorization } from "@open-workspace/server-core/authorization";
 import { callerOf, type Documents } from "@open-workspace/server-core/documents";
 import type { ResourceLinkResolveItem, ResourceLinks } from "@open-workspace/server-core/resource-links";
+import type { ChatText } from "./summary-messages.ts";
 import type { ChatRepository, StoredMessage } from "./repository.ts";
 
 /*
@@ -22,51 +23,27 @@ export const MAX_MESSAGE_LINKS = 5;
 const GRANTABLE_ROLES = new Set(["viewer", "commenter", "editor"]);
 export const isDriveFileCardType = (type: string) => type === "drive.file" || type === "office.link";
 
-const KIND_LABELS_EN: Readonly<Record<ResolvedCardKind, string>> = {
-  doc: "Docs",
-  smartdoc: "Docs",
-  sheet: "Sheets",
-  slide: "Slides",
-  pdf: "PDF",
-  board: "Boards",
-  base: "Base",
-  form: "Forms",
-  site: "Sites",
-  event: "Event",
-  meeting: "Meet",
-  message: "Message",
-  task: "Tasks",
-  upload: "File",
-  folder: "Folder",
-};
-
-const KIND_LABELS_ZH: Readonly<Record<ResolvedCardKind, string>> = {
-  doc: "文档",
-  smartdoc: "文档",
-  sheet: "表格",
-  slide: "幻灯片",
-  pdf: "PDF",
-  board: "白板",
-  base: "多维表格",
-  form: "表单",
-  site: "网站",
-  event: "日程",
-  meeting: "会议",
-  message: "消息",
-  task: "任务",
-  upload: "文件",
-  folder: "文件夹",
-};
-
-const isChineseLocale = (locale: string | undefined) => Boolean(locale && locale.toLowerCase().startsWith("zh"));
-
-export function cardKindLabel(kind: ResolvedCardKind, locale?: string): string {
-  return (isChineseLocale(locale) ? KIND_LABELS_ZH[kind] : KIND_LABELS_EN[kind]) ?? KIND_LABELS_EN.upload;
-}
+const cardKindIds = {
+  doc: "chat.cardKind.doc",
+  smartdoc: "chat.cardKind.smartdoc",
+  sheet: "chat.cardKind.sheet",
+  slide: "chat.cardKind.slide",
+  pdf: "chat.cardKind.pdf",
+  board: "chat.cardKind.board",
+  base: "chat.cardKind.base",
+  form: "chat.cardKind.form",
+  site: "chat.cardKind.site",
+  event: "chat.cardKind.event",
+  meeting: "chat.cardKind.meeting",
+  message: "chat.cardKind.message",
+  task: "chat.cardKind.task",
+  upload: "chat.cardKind.upload",
+  folder: "chat.cardKind.folder",
+} as const satisfies Record<ResolvedCardKind, Parameters<ChatText>[0]>;
 
 export function cardKindFromFileKind(kind: string | undefined): ResolvedCardKind {
   if (!kind) return "upload";
-  if (kind in KIND_LABELS_EN) return kind as ResolvedCardKind;
+  if (Object.hasOwn(cardKindIds, kind)) return kind as ResolvedCardKind;
   if (kind === "project") return "folder";
   return "upload";
 }
@@ -76,16 +53,16 @@ export type CardPreviewSummary =
   | { snippet: string; card: { state: "restricted" } };
 
 /** Formats a CHAT-138 per-reader preview: `"[Docs] <title>"` when readable, else `"shared a file"`. */
-export function formatCardPreview(card: ResolvedCard | undefined, locale?: string): CardPreviewSummary {
+export function formatCardPreview(card: ResolvedCard | undefined, t: ChatText): CardPreviewSummary {
   if (card?.state === "ok") {
-    const label = cardKindLabel(card.kind, locale);
+    const label = t(cardKindIds[card.kind] ?? cardKindIds.upload);
     return {
-      snippet: `[${label}] ${card.name}`,
+      snippet: t("chat.cardPreview.readable", { label, name: card.name }),
       card: { state: "ok", kind: card.kind, name: card.name },
     };
   }
   return {
-    snippet: isChineseLocale(locale) ? "分享了一个文件" : "shared a file",
+    snippet: t("chat.cardPreview.restricted"),
     card: { state: "restricted" },
   };
 }

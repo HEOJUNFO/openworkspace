@@ -7,4 +7,10 @@ export default {
   "knowledge.definition.draft": "An administrator has an unpublished draft in Knowledge. Finish that draft and review this request again.",
   "knowledge.definition.same": "Change at least one field before submitting.",
   "knowledge.definition.unavailable": "Knowledge is unavailable in this organization.",
+  "knowledge.notify.conflict.title": "Conflicting knowledge facts for {entityType} ({predicate})",
+  "knowledge.notify.conflict.body": "{count} sources disagree on {factKey} over overlapping valid time. Review and choose the authoritative value in Admin › Apps › Knowledge.",
+  "knowledge.notify.sourceReview.title": "Knowledge source review requested ({reason})",
+  "knowledge.notify.sourceReview.body": "User feedback flagged {count, plural, one {# knowledge source} other {# knowledge sources}} as {reason} ({conflicts, plural, one {# staleness or conflict finding} other {# staleness or conflict findings}}). Check source validity in Admin › Apps › Knowledge before tuning models.",
+  "knowledge.notify.sourceReview.outOfDate": "out of date",
+  "knowledge.notify.sourceReview.missingSources": "missing sources",
 };

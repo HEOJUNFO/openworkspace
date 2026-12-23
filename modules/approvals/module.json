@@ -38,6 +38,42 @@
     "ar-SA": {
       "name": "الموافقات",
       "description": "مركز موافقات موحد وقوالب بإصدارات وسلاسل موافقة مشروطة وتفويض صلاحيات (DoA) وتحكم صارم في الرؤية على مستوى السجل."
+    },
+    "zh-HK": {
+      "name": "審批",
+      "description": "統一管理審批、附版本的審批範本、條件式及按授權層級設定的審批流程，並嚴格控制每筆紀錄的可見範圍。"
+    },
+    "ca-ES": {
+      "name": "Aprovacions",
+      "description": "Centre d’aprovacions amb plantilles versionades, cadenes condicionals i per delegació d’autoritat, i control estricte de visibilitat per registre."
+    },
+    "it-IT": {
+      "name": "Approvazioni",
+      "description": "Centro approvazioni con modelli versionati, catene condizionali e per delega di autorità e visibilità rigorosa per singolo record."
+    },
+    "ru-RU": {
+      "name": "Согласования",
+      "description": "Единый центр согласований с версиями шаблонов, цепочками по условиям и делегированным полномочиям и строгим контролем доступа к каждой записи."
+    },
+    "pl-PL": {
+      "name": "Zatwierdzenia",
+      "description": "Centrum zatwierdzeń z wersjonowaniem szablonów, ścieżkami warunkowymi i opartymi na delegowaniu uprawnień oraz ścisłą kontrolą widoczności rekordów."
+    },
+    "sk-SK": {
+      "name": "Schválenia",
+      "description": "Centrum schvaľovania s verziami šablón, podmienenými reťazcami a delegovaním právomocí, s prísnou kontrolou viditeľnosti každého záznamu."
+    },
+    "id-ID": {
+      "name": "Persetujuan",
+      "description": "Pusat persetujuan dengan versi template, rantai bersyarat dan berdasarkan delegasi wewenang, serta kontrol ketat atas visibilitas tiap data."
+    },
+    "vi-VN": {
+      "name": "Phê duyệt",
+      "description": "Trung tâm phê duyệt với mẫu có phiên bản, chuỗi phê duyệt theo điều kiện và phân quyền, cùng kiểm soát chặt chẽ khả năng xem từng bản ghi."
+    },
+    "fa-IR": {
+      "name": "تأییدها",
+      "description": "مرکز یکپارچهٔ تأیید با نسخه‌بندی الگوها، زنجیره‌های شرطی و تفویض اختیار و کنترل دقیق دسترسی به هر رکورد."
     }
   }
 }

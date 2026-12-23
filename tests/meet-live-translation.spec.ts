@@ -112,7 +112,7 @@ test("first run recommends the three live language features together and enables
     const speech = page.getByRole("checkbox", { name: "Meeting spoken interpretation" });
     for (const checkbox of [captions, translation, speech]) await expect(checkbox).toBeChecked();
     await expect(page.getByRole("checkbox", { name: "Transcribe meeting recordings" })).not.toBeChecked();
-    const confirm = page.getByRole("button", { name: /^Turn on \d+ features$/ });
+    const confirm = page.getByRole("button", { name: /^Turn on \d+ features?$/ });
     await captions.uncheck();
     await expect(confirm).toBeDisabled();
     await expect(page.getByText(/Also select Live captions/)).toBeVisible();

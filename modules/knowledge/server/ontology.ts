@@ -1,14 +1,25 @@
 import { createHash } from "node:crypto";
 import type { ServiceDisplay } from "@open-workspace/core/configuration";
+import type { ExecutionContext } from "@open-workspace/core/context";
 import type { EventEnvelope } from "@open-workspace/core/event";
 import type { DescribedRelation, DescribedType, OntologyDescription } from "@open-workspace/core/knowledge";
 import { coreRelations, coreTypes, type FactDeclaration, type FactEnd, type OntologyRelation, type OntologyType } from "@open-workspace/core/ontology";
 import type { ResourceRef } from "@open-workspace/core/resource";
+import { readerTranslations } from "@open-workspace/server-core/localization";
 import type { ModuleManifest } from "@open-workspace/server-core/module";
 import type { GraphEntity, GraphFact } from "./repository.ts";
 import { coreDisplayZhCN } from "./settings.zh-CN.ts";
 
-const coreDisplay: ServiceDisplay = { name: "Core", translations: { "zh-CN": coreDisplayZhCN } };
+const coreDisplay: ServiceDisplay = {
+  name: "Core",
+  translations: {
+    "zh-CN": coreDisplayZhCN,
+    "zh-TW": "核心", "zh-HK": "核心", "ja-JP": "コア", "ko-KR": "코어",
+    "fr-FR": "Noyau", "de-DE": "Kern", "es-ES": "Núcleo", "ca-ES": "Nucli",
+    "it-IT": "Nucleo", "pt-BR": "Núcleo", "ru-RU": "Ядро", "pl-PL": "Rdzeń",
+    "sk-SK": "Jadro", "id-ID": "Inti", "vi-VN": "Lõi", "ar-SA": "النواة", "fa-IR": "هسته",
+  },
+};
 
 /*
  * The registry of the ontology (KNO-010, KNO-011): the core's types and relations and what the loaded modules declare
@@ -62,7 +73,7 @@ const idIn = (data: Record<string, unknown>, field: string) => {
 export interface StatedFacts { resource: ResourceRef; facts: GraphFact[] }
 export interface Ontology {
   /** The types and relations for an organization that turned these modules off. */
-  describe(off: ReadonlySet<string>): OntologyDescription;
+  describe(off: ReadonlySet<string>, reader?: Pick<ExecutionContext, "localization">): OntologyDescription;
   /** Whether an event of this type states facts. */
   feeds(type: string): boolean;
   /** The resource types facts are taken from, for the module to say at start which of them nothing offers to the index. */
@@ -131,7 +142,7 @@ export function ontologyOf(manifests: readonly Pick<ModuleManifest, "id" | "know
       }
       return [...stated.values()];
     },
-    describe(off) {
+    describe(off, reader = {}) {
       const on = declaring.filter(manifest => !off.has(manifest.id));
       const facts = on.flatMap(manifest => manifest.knowledge?.facts ?? []);
       const resources = new Map<string, Set<string>>();
@@ -149,7 +160,13 @@ export function ontologyOf(manifests: readonly Pick<ModuleManifest, "id" | "know
           }
         }
       }
-      const displayOf = (module: string) => labels?.[module] ?? (module === "core" ? coreDisplay : undefined);
+      // Each type and relation repeats its source. Send only the display name the reader uses.
+      const displayOf = (module: string) => {
+        const display = labels?.[module] ?? (module === "core" ? coreDisplay : undefined);
+        if (!display?.translations) return display;
+        const translations = readerTranslations(display.translations, reader);
+        return translations ? { name: display.name, translations } : { name: display.name };
+      };
       const type = (module: string, entry: OntologyType): DescribedType => {
         const display = displayOf(module);
         return {

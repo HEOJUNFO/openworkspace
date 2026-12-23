@@ -7,7 +7,7 @@ import { instantSchema, localeTagSchema, type Instant, type LocaleTag, type Tran
  * with each release (`bundled`). On top of it an organization's administrators publish a pack per language: texts by
  * message id that take the place of the release's (GLB-023: the organization's published texts, then the module's
  * pack for the language, then the fallback). Where the deployment manages its packs (`managed`), a pack may also hold
- * the texts of a language the release has none of yet, which is how the other 17 are translated and reviewed.
+ * translations for languages whose bundled catalogs are still awaiting human review.
  *
  * Each entry keeps the English source it was translated from. The page uses an entry only while that is still the
  * source of its release, so that a module's upgrade turns a changed message back to its fallback instead of showing
@@ -77,6 +77,9 @@ export interface LanguagePackView {
 export interface PackFinding {
   /** The message id, when it is about one message. */
   id?: string;
+  /** Technical data displayed verbatim next to the localized reason, independent of the diagnostic message. */
+  detail?: string;
+  field?: "source" | "text";
   code: "locale" | "mode" | "id" | "syntax" | "arguments" | "markup" | "empty" | "glossary";
   message: string;
 }
@@ -122,7 +125,8 @@ export function revisionPack(revision: string): { locale: LocaleTag; version: nu
 
 /** A message id: a namespace, then words joined by dots (`drive.file.trash.confirm`). */
 export const MESSAGE_ID = /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_-]+)+$/;
-export const PACK_LIMITS = { entries: 20000, text: 4096, id: 200 } as const;
+// A full export includes more than 20,000 module messages plus registered menu and template labels.
+export const PACK_LIMITS = { entries: 32768, text: 4096, id: 200 } as const;
 
 const messageId = { type: "string", minLength: 3, maxLength: PACK_LIMITS.id, pattern: MESSAGE_ID.source, examples: ["drive.moveToTrash"] };
 const message = { type: "string", maxLength: PACK_LIMITS.text };
@@ -151,7 +155,7 @@ const versionSchema: JsonSchema = {
 const finding: JsonSchema = {
   type: "object", additionalProperties: false, required: ["code", "message"],
   properties: {
-    id: { type: "string" }, message: { type: "string" },
+    id: { type: "string" }, message: { type: "string" }, detail: { type: "string" }, field: { type: "string", enum: ["source", "text"] },
     code: { type: "string", enum: ["locale", "mode", "id", "syntax", "arguments", "markup", "empty", "glossary"] },
   },
 };

@@ -1,4 +1,6 @@
 import { featureTranslation } from "./refusals.ts";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import { allowanceCapabilitiesOf, allowanceLimitFor } from "./allowances.ts";
 import { budgetOf, combinedPolicy, limitsForCall, monthStart, organizationPolicy, policyKeys, policySettings, refOfKey, withPrivateConnections } from "./policy.ts";
 import { policyCapabilitiesOf, policyEvents, tellPolicyChanges } from "./policies.ts";
@@ -69,8 +71,8 @@ import { reading } from "./speech.ts";
 import { tidyFeature, tidying, tidyUse } from "./tidy.ts";
 import { LIVE_MAX_SECONDS, readingChoices, voiceKeys, voicePolicy, voiceSettings } from "./voice-settings.ts";
 import { serveVoice } from "./voice.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
-import featuresZhCN from "./features.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
+import featuresTranslations from "./features.translations.ts";
 
 /*
  * The only place in the workspace that calls a model (decision 0018; docs/design/models.md). It provides the
@@ -89,10 +91,10 @@ export const models: ServerModule = {
     optional: [EVENTS, FEATURE_SUITES, REGION_POLICY, SERVER_SKILLS, SETUP, SETUP_PROBES, NOTIFICATIONS, LOCALIZATION, { ...ATTENTION_METRICS_PORT, lookup: "on-use" }, { ...EMERGENCY_STOP_PORT, lookup: "on-use" }, { ...SKILLS, lookup: "on-use" }, { ...BITEMPORAL_KNOWLEDGE_PORT, lookup: "on-use" }, { ...KNOWLEDGE_ERASURE_PORT, lookup: "on-use" }, { ...AI_FEEDBACK_PORT, lookup: "on-use" }, { ...PROJECT_RECORDS_PORT, lookup: "on-use" }, { ...DECISION_EVIDENCE_PORT, lookup: "on-use" }, ADMIN_PRIVILEGES, MINIMUM_GROUP_SIZE, LEARNING_REPOSITORY, PROCESS_OPS_REPOSITORY, PROCESS_STANDARDS_REPOSITORY, AI_DISCLOSURE_REPOSITORY, CROSS_SYSTEM_OUTCOMES_REPOSITORY, CROSS_SYSTEM_TRACES_REPOSITORY, { ...STAGE_METRICS_PORT, lookup: "on-use" }, CAPABILITIES, MEMBERSHIPS, RETENTION_PORT, ONTOLOGY_INFO, LEARNING_GOVERNANCE, BLOB_STORAGE, LEARNING_S3_UPLOADER, { ...DOCUMENTS, lookup: "on-use" }],
     provides: [MODELS, LEARNING_CAPTURE, MODEL_ROLES_PORT, AIOPS_MODELS_HEALTH_PORT, AI_DISCLOSURE_PORT, OUTCOME_LABELS_PORT, PROCESS_CONTEXT_PORT],
     events: [...modelEvents, ...policyEvents, ...featureEvents, ...learningEvents, ...processOpsEvents, ...processStandardsEvents, ...aiDisclosureEvents],
-    configuration: translateSettings([...voiceSettings, ...policySettings, ...featureSettings, ...processOpsSettings], { "zh-CN": settingsZhCN }),
+    configuration: translateSettings([...voiceSettings, ...policySettings, ...featureSettings, ...processOpsSettings], settingsTranslations),
     // The module's own use: the fast text model that tidies what was said, where an organization turned that on (V5).
     models: [tidyUse],
-    aiFeatures: translateFeatures([tidyFeature], { "zh-CN": featuresZhCN }),
+    aiFeatures: translateFeatures([tidyFeature], featuresTranslations),
     privileges: [
       {
         id: "models.connections.manage",
@@ -246,27 +248,18 @@ export const models: ServerModule = {
     const audit = services.get(AUDIT_LOG);
     const events = services.find(EVENTS);
     const notifications = services.find(NOTIFICATIONS);
-    notifications?.catalog("models", {
-      "en-US": {
-        "models.learning.erasure.notify.title": "Learning data erasure affects exported dataset releases",
-        "models.learning.erasure.notify.body": "A contributor requested erasure of learning data included in {count, plural, one {# exported release} other {# exported releases}} ({releases}). Future releases exclude them; external trained models require retraining.",
-        "models.release.guardrail.breach.title": "P0: AI release {release} automatically rolled back",
-        "models.release.guardrail.breach.body": "A process or attention guardrail was breached and the department rollout was rolled back in one step: {reason}.",
-        "models.learning.proposal.flow.title": "You assemble {label} every {weekday}. Make it a flow?",
-        "models.learning.proposal.flow.body": "Observed {count} consecutive {weekday}s running {label}. Review and accept in Your learning data to draft a scheduled Flow.",
-        "models.provider.degraded.title": "AI model unavailable — degraded to rules-only mode",
-        "models.provider.degraded.body": "Model providers for {use} are currently unavailable ({reason}). Routine rules continue running without AI models.",
-      },
-      "zh-CN": {
-        "models.learning.erasure.notify.title": "学习数据删除请求涉及已导出的数据集版本",
-        "models.learning.erasure.notify.body": "一位贡献者请求删除其学习数据，涉及 {count} 个已导出发布版本（{releases}）。后续构建将自动排除该用户；已训练的外部模型需重新训练。",
-        "models.release.guardrail.breach.title": "P0：AI 发布版本 {release} 已自动回滚",
-        "models.release.guardrail.breach.body": "触发流程或注意力护栏阈值，部门灰度发布已一步回滚：{reason}。",
-        "models.learning.proposal.flow.title": "你每逢{weekday}都会整理 {label}，是否生成自动化流程？",
-        "models.learning.proposal.flow.body": "已连续 {count} 个{weekday}检测到 {label} 的重复操作，可在“我的学习数据”中接受并生成流程草稿。",
-        "models.provider.degraded.title": "AI 模型暂不可用 — 已降级为仅规则模式",
-        "models.provider.degraded.body": "用途 {use} 的模型服务商暂不可用（{reason}），工作区已平稳降级为仅规则例程。",
-      },
+    const weekday = new Map([
+      ["Sunday", "models.learning.proposal.flow.sunday"],
+      ["Monday", "models.learning.proposal.flow.monday"],
+      ["Tuesday", "models.learning.proposal.flow.tuesday"],
+      ["Wednesday", "models.learning.proposal.flow.wednesday"],
+      ["Thursday", "models.learning.proposal.flow.thursday"],
+      ["Friday", "models.learning.proposal.flow.friday"],
+      ["Saturday", "models.learning.proposal.flow.saturday"],
+    ]);
+    notifications?.catalog("models", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`), {
+      "models.learning.proposal.flow.title": { weekday },
+      "models.learning.proposal.flow.body": { weekday },
     });
     let evaluateModelRef: ((
       ref: { connection: string; model: string },

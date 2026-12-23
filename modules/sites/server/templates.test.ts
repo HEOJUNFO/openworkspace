@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ExecutionContext } from "@open-workspace/core/context";
+import { interfaceLanguages } from "@open-workspace/core/localization";
+import { dashboards, dashboardScript, sampleRows } from "@open-workspace/sites-contracts";
 import { drafts } from "./drafts.ts";
 import { memorySites } from "./memory.ts";
 import { starterPreview } from "./starter-preview.ts";
+import { starterWords } from "./starter-catalog.ts";
 import { templateFiles, templateIds } from "./templates.ts";
 
 const localized = new Set(["blank", "event", "club", "project", "team", "help-center"]);
@@ -29,14 +32,45 @@ test("every gallery starter has a self-contained example only while its files ma
   }
 });
 
-test("the gallery collection uses one English edition across workspace languages", () => {
-  const collection = templateIds.filter(id => !localized.has(id));
-  assert.equal(collection.length, 20);
-  for (const id of collection) {
-    const english = templateFiles(id, "A & B", "en-US");
-    assert.deepEqual(templateFiles(id, "A & B", "zh-CN"), english);
-    assert.match(english.files[0].content!, /<html lang="en">/);
-    assert.match(english.files[0].content!, /<title>A &amp; B<\/title>/);
+test("each language seeds complete gallery pages without changing titles, file paths or binding names", () => {
+  for (const id of templateIds) {
+    const english = templateFiles(id, "A & B");
+    assert.deepEqual(templateFiles(id, "A & B", '"><script>'), english);
+    for (const { tag, direction } of interfaceLanguages) {
+      const { files, navigation } = templateFiles(id, "A & B", tag);
+      assert.deepEqual(files.map(file => file.path), english.files.map(file => file.path));
+      assert.deepEqual(navigation.map(entry => entry.target), english.navigation.map(entry => entry.target));
+      const page = files[0].content!;
+      const lang = tag === "en-US" ? "en" : tag;
+      assert.ok(page.includes(`<html lang="${lang}"${direction === "rtl" ? ' dir="rtl"' : ""}>`));
+      assert.match(page, /<title>A &amp; B<\/title>/);
+      assert.doesNotMatch(page, /undefined/);
+      if (tag !== "en-US") assert.notEqual(page.split("<body>")[1], english.files[0].content!.split("<body>")[1], `${tag} ${id}`);
+      const dashboard = dashboards.find(key => key === id);
+      if (dashboard) {
+        const script = files.find(file => file.path === dashboardScript(dashboard))!.content!;
+        assert.ok(script.includes(JSON.stringify(sampleRows(dashboard, tag))));
+        assert.ok(script.includes(`"id":"${id}"`));
+      }
+    }
+  }
+});
+
+test("a saved dashboard preview keeps its original language and never runs modified scripts", async () => {
+  const store = drafts({ repository: memorySites() });
+  const caller: ExecutionContext = {
+    workspace: "workspace", actor: { id: "pat", name: "Pat", kind: "person" }, channel: "page", requestId: "site", scopes: ["read", "write"],
+  };
+  for (const { tag } of interfaceLanguages) {
+    const { files } = templateFiles("growth", "A & B", tag);
+    const version = (await store.prepare(caller, { files })).map(entry => entry.file);
+    const preview = starterPreview("growth", "A & B", version);
+    assert.ok(preview, tag);
+    assert.ok(preview.includes(starterWords(tag).starter.dashboard.growth), tag);
+    assert.ok(preview.includes(JSON.stringify(sampleRows("growth", tag))));
+    assert.doesNotMatch(preview, /window\.workspace/);
+    const changed = version.map(file => file.path === dashboardScript("growth") ? { ...file, hash: "changed" } : file);
+    assert.equal(starterPreview("growth", "A & B", changed), undefined);
   }
 });
 

@@ -36,8 +36,44 @@
       "description": "Envie mensagens diretas e converse em grupos e espaços."
     },
     "ar-SA": {
-      "name": "المحادثة",
+      "name": "الدردشة",
       "description": "أرسل رسائل مباشرة وتحدث في مجموعات ومساحات."
+    },
+    "zh-HK": {
+      "name": "即時通訊",
+      "description": "私訊、群組對話和聊天室。"
+    },
+    "ca-ES": {
+      "name": "Xat",
+      "description": "Missatges directes, converses de grup i espais."
+    },
+    "it-IT": {
+      "name": "Chat",
+      "description": "Messaggi diretti, conversazioni di gruppo e spazi."
+    },
+    "ru-RU": {
+      "name": "Чат",
+      "description": "Личные сообщения, групповые чаты и пространства."
+    },
+    "pl-PL": {
+      "name": "Czat",
+      "description": "Wiadomości bezpośrednie, rozmowy grupowe i pokoje."
+    },
+    "sk-SK": {
+      "name": "Čet",
+      "description": "Priame správy, skupinové konverzácie a priestory."
+    },
+    "id-ID": {
+      "name": "Chat",
+      "description": "Pesan langsung, percakapan grup, dan ruang."
+    },
+    "vi-VN": {
+      "name": "Trò chuyện",
+      "description": "Tin nhắn trực tiếp, cuộc trò chuyện nhóm và không gian."
+    },
+    "fa-IR": {
+      "name": "گپ",
+      "description": "پیام‌های مستقیم، گفتگوهای گروهی و فضاها."
     }
   }
 }

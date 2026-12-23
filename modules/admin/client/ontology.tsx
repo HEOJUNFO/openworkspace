@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { conversationRoute } from "@open-workspace/core/navigation";
 import { callCapability } from "@open-workspace/client-core/capabilities";
-import { pickLocalized, useLocale, useT } from "@open-workspace/client-core/i18n";
+import { termDescription, termSource } from "./ontology-labels";
+import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { errorText } from "@open-workspace/client-core/shell";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
@@ -83,7 +84,7 @@ export default function Ontology({ workspace, revision, onOpenMapping, onDraftCr
       }
     }, error => { if (current) setFailure(errorText(error)); });
     return () => { current = false; };
-  }, [revision]);
+  }, [revision, locale]);
   const entry = catalog?.types.find(item => item.id === chosen) ?? catalog?.relations.find(item => item.id === chosen);
   return <>
     {workspace && <div className="ad-onto-head" id="knowledge-ontology" tabIndex={-1}>
@@ -117,8 +118,8 @@ export default function Ontology({ workspace, revision, onOpenMapping, onDraftCr
           <optgroup label={t("admin.ontology.relations")}>{catalog.relations.map(item => <option key={item.id}>{item.id}</option>)}</optgroup>
         </SelectControl></label>
         {entry && <>
-          <p>{entry.description}</p>
-          <p>{t("admin.ontology.declared", { module: pickLocalized(entry.moduleDisplay?.name ?? entry.module, entry.moduleDisplay?.translations, locale, `admin.module.${entry.module}`) })}</p>
+          <p>{termDescription(entry, locale)}</p>
+          <p>{t("admin.ontology.declared", { module: termSource(entry.module, entry.moduleDisplay, locale) })}</p>
           {"resources" in entry && entry.resources.length > 0 && <p>{t("admin.ontology.resources", { names: entry.resources.join(", ") })}</p>}
           {"events" in entry && entry.events.length > 0 && <p>{t("admin.ontology.events", { names: entry.events.join(", ") })}</p>}
           {"lifecycle" in entry && !!entry.lifecycle?.length && <p>{t("admin.ontology.events", { names: entry.lifecycle.join(", ") })}</p>}

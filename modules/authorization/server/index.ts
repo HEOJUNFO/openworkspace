@@ -39,7 +39,7 @@ import { protectionOf } from "./protection.ts";
 import { ACCESS_REPOSITORY } from "./repository.ts";
 import { createAccessReview } from "./review.ts";
 import { createAuthorization, initialAgentTargets, type AccessPolicy } from "./service.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 
 /*
  * Authorization (W5; AUTH-01 to AUTH-13, docs/design/permissions.md): roles and grants, the settings of a resource
@@ -174,7 +174,7 @@ const grantList: CapabilityDefinition = {
 export const authorization: ServerModule = {
   manifest: {
     id: "authorization", version: "0.1.0", platform: PLATFORM_API, essential: true, requires: [ACCESS_REPOSITORY, CONFIGURATION], optional: [CAPABILITIES, TASKS, MEMBERSHIPS, GOAL_INITIATION_POLICY_REPOSITORY, { ...ORGANIZATION_ROLES, lookup: "on-use" }, { ...ADMIN_PRIVILEGES, lookup: "on-use" }, { ...CALENDAR_OOO_PORT, lookup: "on-use" }, { ...AWAY_DELEGATE_PORT, lookup: "on-use" }, { ...AGENT_DELEGATIONS, lookup: "on-use" }, TRUSTED_DOMAINS, EVENTS, SERVICE_ACCOUNTS, AGENT_ACCOUNTS, BROWSER_KEYS, AUDIT_LOG, ACCESS_REASONS, SERVER_SKILLS],
-    provides: [AUTHORIZATION, AUDIENCES, PROJECT_INITIATION_POLICY_PORT], configuration: translateSettings(settings, { "zh-CN": settingsZhCN }),
+    provides: [AUTHORIZATION, AUDIENCES, PROJECT_INITIATION_POLICY_PORT], configuration: translateSettings(settings, settingsTranslations),
     privileges: [
       {
         id: "authorization.grants.read",

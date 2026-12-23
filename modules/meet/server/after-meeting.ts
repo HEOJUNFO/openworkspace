@@ -72,21 +72,6 @@ export const meetAfterMeetingSettings: ServerConfigDefinition[] = [
   },
 ];
 
-export const meetAfterMeetingNotificationTexts = {
-  "en-US": {
-    "meet.notify.minutesReview": "Meeting minutes for {title} are ready to review before posting",
-    "meet.notify.followupDue": "{agent}: reminder — \"{title}\" is due on {due}",
-    "meet.notify.followupOverdue": "{agent}: \"{title}\" ({owner}) is overdue (due {due})",
-    "meet.notify.followupMuted": "{owner} asked {agent} to stop sending reminders for \"{title}\"",
-  },
-  "zh-CN": {
-    "meet.notify.minutesReview": "「{title}」的会议纪要已准备好，发布前请审核",
-    "meet.notify.followupDue": "{agent}提醒：「{title}」将于 {due} 到期",
-    "meet.notify.followupOverdue": "{agent}提醒：{owner} 负责的「{title}」已逾期（截止 {due}）",
-    "meet.notify.followupMuted": "{owner} 已请{agent}停止发送关于「{title}」的提醒",
-  },
-} as const;
-
 export interface MeetAfterMeetingOptions {
   localization?: LocalizationService;
   repository: MeetRepository;

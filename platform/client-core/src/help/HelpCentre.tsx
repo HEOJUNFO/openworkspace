@@ -4,8 +4,8 @@ import { AgentEntryMark } from "../AgentEntryMark";
 import { useAssistantAvailable } from "../panels";
 import { useSession } from "../account";
 import { openFeedbackDialog } from "../feedback/trigger";
-import { useLocale, useT } from "../i18n";
-import { chooseInterfaceLocale, interfaceLocales } from "../localization";
+import { InterfaceLanguage } from "../InterfaceLanguage";
+import { useT } from "../i18n";
 import {
   ArrowLeft,
   Bell,
@@ -91,7 +91,6 @@ function saveChecked(storageKey: string, value: Record<string, boolean>) {
 
 export default function HelpCentre({ route }: { route?: string }) {
   const t = useT();
-  const locale = useLocale();
   const who = useSession();
   const principal = who?.principal;
   const isAdmin = Boolean(
@@ -144,7 +143,6 @@ export default function HelpCentre({ route }: { route?: string }) {
     });
   }, [audience, normalizedQuery, t]);
 
-  const otherLocale = interfaceLocales().find((choice) => choice !== locale);
   const memberDone = MEMBER_STEPS.filter((step) => checked[`member:${step.id}`]).length;
   const adminDone = ADMIN_STEPS.filter((step) => checked[`admin:${step.id}`]).length;
 
@@ -165,16 +163,7 @@ export default function HelpCentre({ route }: { route?: string }) {
           </span>
         </div>
         <div className="ow-help-topbar-actions">
-          {otherLocale && (
-            <button
-              type="button"
-              className="ow-help-action-btn"
-              onClick={() => chooseInterfaceLocale(otherLocale)}
-              data-testid="help-language-switch"
-            >
-              {otherLocale === "en-US" ? "EN" : "中文"}
-            </button>
-          )}
+          <InterfaceLanguage testId="help-language-switch"/>
           <button
             type="button"
             className="ow-help-action-btn"

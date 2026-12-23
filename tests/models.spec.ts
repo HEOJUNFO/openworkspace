@@ -182,6 +182,30 @@ test("one connection is added and tested and the defaults are chosen: nothing is
   await expect(dialog.getByText("A key is set. Leave this empty to keep it.")).toBeVisible();
   await expect(page.locator("body")).not.toContainText(STUB_KEY);
   expect(JSON.stringify((await capability(request, "models.connection.list")).body)).not.toContain(STUB_KEY);
+
+  // The model's chat capability and the Chat app as a data source have distinct names.
+  try {
+    await setLanguage(request, "zh-TW");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "AI 模型與政策", level: 1 })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: "Stand-in" })).toContainText("相容於 OpenAI 的伺服器");
+    await tab(page, "模型").click();
+    const model = page.getByRole("table", { name: "模型", exact: true }).getByRole("row").filter({ hasText: /^gpt-4\.1Stand-in/ });
+    await expect(model.getByText("對話", { exact: true })).toBeVisible();
+    await tab(page, "角色").click();
+    await expect(page.locator('tr[data-role="chat"]')).toContainText("測試摘要");
+    await tab(page, "功能").click();
+    await page.getByRole("button", { name: "「測試摘要」詳細資料", exact: true }).click();
+    const use = page.locator('tr[data-use="modelsfixture.summary"]');
+    await expect(use).toContainText("將文字摘要為一句話。");
+    await expect(use.getByRole("switch", { name: "為「測試摘要」使用 AI", exact: true })).toBeChecked();
+    await tab(page, "政策").click();
+    const personal = page.locator(".ad-section").filter({ has: page.getByRole("heading", { name: "個人 API 金鑰", level: 2 }) });
+    await personal.getByRole("combobox", { name: "存取權", exact: true }).selectOption("custom");
+    await expect(personal.getByRole("checkbox", { name: "即時通訊", exact: true })).toBeVisible();
+  } finally {
+    await resetPreferences({ request });
+  }
 });
 
 test("the model of a use fails, then rate-limits: the fallback answers, Retry-After is honored, usage records both (AI-02)", async ({ page, request }) => {
@@ -224,9 +248,12 @@ test("the model of a use fails, then rate-limits: the fallback answers, Retry-Af
   await expect(rows.filter({ hasNotText: "Rate-limited" })).toHaveCount(0);
 });
 
-test("the catalog and a refused call use the reader's language without changing the reason code (GLB-019)", async ({ request }) => {
+test("the catalog and a refused call use the reader's language without changing the reason code (GLB-019)", async ({ page, request }) => {
   try {
     await setLanguage(request, "zh-CN");
+    await page.goto("/#/admin/p/models.ai/policies");
+    await expect(page.getByRole("heading", { name: "AI 模型与策略", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "个人 API 密钥", level: 2 })).toBeVisible();
     const catalog = await (await request.get(`${SERVER}/workspace-api/capabilities`)).json() as { id: string; availability: object }[];
     const reason = "你的组织尚未开启“测试摘要”。管理员可以前往“管理控制台 › 应用 › AI 模型与策略 › 功能”开启。";
     expect(catalog.find((entry) => entry.id === "modelsfixture.text.summarize")?.availability).toEqual({ state: "not_enabled", reason });

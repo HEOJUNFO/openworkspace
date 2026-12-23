@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import type { AdminPageProps } from "@open-workspace/client-core/admin";
-import { callCapability } from "@open-workspace/client-core/capabilities";
+import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
 import { englishMessages, localeNames, useLocale, useT } from "@open-workspace/client-core/i18n";
 import { refreshLocalization } from "@open-workspace/client-core/localization";
 import { formatWhen } from "@open-workspace/client-core/model";
-import { errorText } from "@open-workspace/client-core/shell";
 import {
-  catalogCapabilities as capabilities, type CatalogList, type LanguagePackVersion, type LanguagePackView, type PackEntry, type PackValidation,
+  catalogCapabilities as capabilities, type CatalogList, type LanguagePackVersion, type LanguagePackView, type PackEntry, type PackFinding, type PackValidation,
 } from "@open-workspace/core/language-packs";
 import { coverage } from "@open-workspace/intl/packs";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
@@ -33,15 +32,30 @@ function stateLabel(state: "complete" | "partial" | "fallback") {
   return `localization.packs.state.${state}`;
 }
 
+function packError(failure: unknown) {
+  if (failure instanceof CapabilityRefusal) {
+    if (failure.code === "conflict") return "localization.packs.conflict";
+    if (failure.code === "forbidden") return "localization.packs.forbidden";
+    if (failure.code === "invalid_input") return "localization.packs.badFile";
+  }
+  return "localization.packs.failed";
+}
+
+function findingLabel(finding: PackFinding) {
+  if (finding.code === "glossary" && finding.id) return "localization.packs.finding.term";
+  if (finding.code === "syntax" && finding.field === "source") return "localization.packs.finding.sourceSyntax";
+  return `localization.packs.finding.${finding.code}`;
+}
+
 function Overview() {
   const t = useT();
   const [list, setList] = useState<CatalogList>();
   const [error, setError] = useState("");
-  useEffect(() => { void callCapability<CatalogList>(capabilities.list.id).then(setList, (failure) => setError(errorText(failure))); }, []);
+  useEffect(() => { void callCapability<CatalogList>(capabilities.list.id).then(setList, (failure) => setError(packError(failure))); }, []);
   return <>
     <h1>{t("localization.packs.title")}</h1>
     <p className="ad-lead">{t("localization.packs.lead")}</p>
-    {error && <p className="ad-error" role="alert">{error}</p>}
+    {error && <p className="ad-error" role="alert">{t(error)}</p>}
     {!list && !error && <LoadingBar label={t("localization.packs.loading")}/>}
     {list && <>
       <p className="ad-message">{t(list.mode === "managed" ? "localization.packs.mode.managed" : "localization.packs.mode.bundled")}</p>
@@ -91,19 +105,25 @@ function Language({ locale }: { locale: string }) {
   }, [locale]);
   useEffect(() => {
     void englishMessages().then(setEnglish);
-    load().catch((failure: unknown) => setError(errorText(failure)));
+    load().catch((failure: unknown) => setError(packError(failure)));
   }, [load]);
 
   const expectedVersion = view?.current.version ?? 0;
   const draft = () => ({ locale, entries, ...(glossary.trim() ? { glossary: glossary.trim() } : {}) });
-  const run = async (work: () => Promise<void>) => {
+  const run = async (work: () => Promise<unknown>) => {
     setBusy(true);
     setError("");
     setNotice("");
-    try { await work(); } catch (failure) { setError(errorText(failure)); } finally { setBusy(false); }
+    try { await work(); } catch (failure) { setError(packError(failure)); } finally { setBusy(false); }
   };
-  const check = () => run(async () => setChecked(await callCapability<PackValidation>(capabilities.validate.id, draft())));
+  const validate = async () => {
+    const result = await callCapability<PackValidation>(capabilities.validate.id, draft());
+    setChecked(result);
+    return result;
+  };
   const publish = () => run(async () => {
+    // Return all findings in the current language even when the administrator skips Check.
+    if (!(checked ?? await validate()).valid) return;
     const version = await callCapability<LanguagePackVersion>(capabilities.publish.id, { ...draft(), expectedVersion });
     await load();
     // The administrator sees their organization's new texts at once; others' pages follow the published event.
@@ -121,7 +141,7 @@ function Language({ locale }: { locale: string }) {
     event.preventDefault();
     setError("");
     const source = english?.get(id.trim());
-    if (source === undefined) { setError(t("localization.packs.unknownId")); return; }
+    if (source === undefined) { setError("localization.packs.unknownId"); return; }
     setEntries((current) => ({ ...current, [id.trim()]: { source, text, reviewed } }));
     setChecked(undefined);
     setId("");
@@ -142,11 +162,15 @@ function Language({ locale }: { locale: string }) {
     setError("");
     try {
       const read = JSON.parse(await file.text()) as { locale?: string; entries?: Entries };
-      if (!read.entries || typeof read.entries !== "object" || (read.locale && read.locale !== locale)) throw new Error(t("localization.packs.badFile", { language: locale }));
+      if (!read.entries || typeof read.entries !== "object" || Array.isArray(read.entries) || (read.locale && read.locale !== locale)
+        || Object.values(read.entries).some((entry) => typeof entry?.source !== "string" || typeof entry.text !== "string" || typeof entry.reviewed !== "boolean")) {
+        setError("localization.packs.badFile");
+        return;
+      }
       setEntries(read.entries);
       setChecked(undefined);
-    } catch (failure) {
-      setError(errorText(failure));
+    } catch {
+      setError("localization.packs.badFile");
     }
   }
   function download() {
@@ -161,12 +185,13 @@ function Language({ locale }: { locale: string }) {
   }
 
   const counted = english && coverage(english, entries);
+  const partlyTranslated = counted && counted.translated < counted.total && counted.state === "partial";
   const changed = JSON.stringify(entries) !== JSON.stringify(view?.entries ?? {}) || glossary.trim() !== (view?.current.glossary ?? "");
   return <>
     <p className="lp-back"><a className="ad-link" href={PAGE}>{t("localization.packs.title")}</a></p>
     <h1><span lang={locale}>{name}</span> <code className="ad-code">{locale}</code></h1>
     <p className="ad-lead">{t("localization.packs.languageLead")}</p>
-    {error && <p className="ad-error" role="alert">{error}</p>}
+    {error && <p className="ad-error" role="alert">{t(error, { language: locale })}</p>}
     {notice && <p className="ad-message" role="status">{notice}</p>}
     {view === undefined && !error && <LoadingBar label={t("localization.packs.loading")}/>}
 
@@ -175,7 +200,7 @@ function Language({ locale }: { locale: string }) {
       <div className="ad-card lp-panel">
         <p className="ad-message">{view ? t("localization.packs.current", { version: view.current.version, when: formatWhen(Date.parse(view.current.publishedAt), shown) }) : t("localization.packs.notPublished")}</p>
         {counted && <div className="ad-message lp-coverage-status" data-testid="lp-coverage">
-          <span className={`ad-status lp-${counted.state}`}>{t(stateLabel(counted.state))}</span>
+          <span className={`ad-status lp-${counted.state}`}>{t(partlyTranslated ? "localization.packs.partlyTranslated" : stateLabel(counted.state))}</span>
           <span>{t("localization.packs.counts", { total: counted.total, translated: counted.translated, reviewed: counted.reviewed, stale: counted.stale.length })}</span>
         </div>}
       </div>
@@ -217,14 +242,17 @@ function Language({ locale }: { locale: string }) {
           <label className="ad-field lp-glossary">{t("localization.packs.glossary")}
             <input className="ad-input" value={glossary} onChange={(event) => { setGlossary(event.target.value); setChecked(undefined); }}/></label>
           <div className="ad-actions">
-            <button type="button" className="ad-button" onClick={() => void check()} disabled={busy}>{t("localization.packs.check")}</button>
+            <button type="button" className="ad-button" onClick={() => void run(validate)} disabled={busy}>{t("localization.packs.check")}</button>
             <button type="button" className="ad-button primary" onClick={() => void publish()} disabled={busy || !changed || !Object.keys(entries).length}>{t("localization.packs.publish")}</button>
           </div>
         </div>
         {checked && <div className="lp-findings" role="status">
           <p className="ad-message">{checked.valid ? t("localization.packs.valid", { entries: checked.entries, reviewed: checked.reviewed }) : t("localization.packs.invalid", { count: checked.problems.length })}</p>
           {[...checked.problems.map((finding) => ({ ...finding, warning: false })), ...checked.warnings.map((finding) => ({ ...finding, warning: true }))].slice(0, 100)
-            .map((finding, index) => <p key={index} className={finding.warning ? "ad-hint" : "ad-error"}>{finding.message}</p>)}
+            .map((finding, index) => <p key={index} className={finding.warning ? "ad-hint" : "ad-error"}>
+              {finding.id && <><bdi><code>{finding.id}</code></bdi>{" "}</>}{t(findingLabel(finding))}
+              {finding.detail && <>{" "}<bdi><code>{finding.detail}</code></bdi></>}
+            </p>)}
         </div>}
       </div>
     </section>}

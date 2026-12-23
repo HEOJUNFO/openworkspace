@@ -26,25 +26,25 @@ export async function checkEntry(id: string, entry: PackEntry, terms: readonly T
   if (entry.source.trim() && !entry.text.trim()) problems.push({ id, code: "empty", message: `${id} has no text.` });
   const source = new Set(tags(entry.source));
   const added = [...tags(entry.text)].filter((tag) => !source.has(tag));
-  if (added.length) problems.push({ id, code: "markup", message: `${id} adds markup its source does not have: ${added.join(" ")}.` });
+  if (added.length) problems.push({ id, code: "markup", detail: added.join(" "), message: `${id} adds markup its source does not have: ${added.join(" ")}.` });
   let wanted: Set<string> | undefined;
   try {
     wanted = await argumentsOf(entry.source);
   } catch (error) {
-    problems.push({ id, code: "syntax", message: `${id}: the source does not parse: ${(error as Error).message}` });
+    problems.push({ id, code: "syntax", field: "source", message: `${id}: the source does not parse: ${(error as Error).message}` });
   }
   try {
     const got = await argumentsOf(entry.text);
     const difference = wanted && argumentDifference(wanted, got);
-    if (difference) problems.push({ id, code: "arguments", message: `${id}: the arguments differ from the source's (${difference}).` });
+    if (difference) problems.push({ id, code: "arguments", detail: difference, message: `${id}: the arguments differ from the source's (${difference}).` });
   } catch (error) {
-    problems.push({ id, code: "syntax", message: `${id} does not parse: ${(error as Error).message}` });
+    problems.push({ id, code: "syntax", field: "text", message: `${id} does not parse: ${(error as Error).message}` });
   }
   const source_ = entry.source.toLocaleLowerCase("en-US");
-  const text = entry.text.toLocaleLowerCase();
+  const text = entry.text.toLowerCase();
   for (const term of terms) {
-    if (source_.includes(term.source.toLocaleLowerCase("en-US")) && !text.includes(term.target.toLocaleLowerCase())) {
-      warnings.push({ id, code: "glossary", message: `${id}: the glossary translates "${term.source}" as "${term.target}", which the text does not use.` });
+    if (source_.includes(term.source.toLocaleLowerCase("en-US")) && !text.includes(term.target.toLowerCase())) {
+      warnings.push({ id, code: "glossary", detail: `${term.source} → ${term.target}`, message: `${id}: the glossary translates "${term.source}" as "${term.target}", which the text does not use.` });
     }
   }
   return { problems, warnings };

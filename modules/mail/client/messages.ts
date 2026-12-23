@@ -323,7 +323,7 @@ export default {
   "mail.import.reason.worker_unavailable": "Import worker unavailable",
   "mail.import.reason.copy_failed": "Copy failed",
 
-  "mail.import.wizard.title": "Bulk mail migration (<100 people)",
+  "mail.import.wizard.title": "Bulk mail migration (up to 100 mailboxes)",
   "mail.import.wizard.hint": "Migrate up to 100 mailboxes at once from a webmail or IMAP server with folder preservation, deduplication, and per-mailbox error tracking.",
   "mail.import.wizard.jobName": "Migration name",
   "mail.import.wizard.jobNamePlaceholder": "Q4 team mail migration",
@@ -341,7 +341,7 @@ export default {
   "mail.import.wizard.csvPaste": "Paste CSV rows",
   "mail.import.wizard.csvApply": "Load CSV rows",
   "mail.import.wizard.csvEmpty": "No valid mailbox mapping rows were found in the CSV.",
-  "mail.import.wizard.csvLoaded": "Loaded {count} mailbox mappings from CSV.",
+  "mail.import.wizard.csvLoaded": "Loaded {count, plural, one {# mailbox mapping} other {# mailbox mappings}} from CSV.",
   "mail.import.wizard.tooMany": "A bulk migration job supports at most {max} mailboxes.",
   "mail.import.wizard.password": "Password or token",
   "mail.import.wizard.addRow": "Add mailbox",

@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { test, type TestContext } from "node:test";
+import { deriveContext } from "@open-workspace/intl/context";
 import { fileURLToPath } from "node:url";
 import type { ConfigValue } from "@open-workspace/core/configuration";
 import { WorkspaceError } from "@open-workspace/core/errors";
@@ -72,6 +73,11 @@ test("without a configured native mail server the route is not ready, with why, 
   const offSettings = mailSettingsOf({ value: async () => undefined, secret: async () => undefined });
   const dynamicOff = dynamicSelfHostedOutbound({ settings: offSettings });
   assert.equal((await dynamicOff.state("default")).ready, false);
+  const view = await dynamicOff.state("default", {
+    localization: deriveContext({ uiLocale: "ja-JP", formatLocale: "ja-JP", timeZone: "UTC" }).context,
+  });
+  assert.ok(!view.ready);
+  assert.match(view.reason, /メールサーバー/);
 });
 
 test("a message leaves through the native mail server from the sender's address, with an envelope id, and nobody keeps it", async (context) => {

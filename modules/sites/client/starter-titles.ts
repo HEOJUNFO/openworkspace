@@ -1,4 +1,4 @@
-/** The gallery and the language catalog both use the same English edition. */
+/** The gallery resolves localized names and subtitles using each starter's stable ID. */
 export const siteStarters = [
   { id: "growth", name: "Audience growth", subtitle: "Dashboard", category: "reports" },
   { id: "revenue", name: "Revenue report", subtitle: "Dashboard", category: "reports" },

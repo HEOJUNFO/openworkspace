@@ -1,0 +1,21 @@
+export default {
+  "automation.breaker.openedBody": "La protección de {connection} se ha activado tras {failures, number} fallos consecutivos. Las ejecuciones afectadas quedan en espera hasta que se restablezca la conexión. Contacto externo (solo manual): {contact}.",
+  "automation.breaker.openedNoContact": "La protección de {connection} se ha activado tras {failures, number} fallos consecutivos. Las ejecuciones afectadas quedan en espera hasta que se restablezca la conexión.",
+  "automation.breaker.openedTitle": "Se ha activado el interruptor de protección de la conexión externa ({connection})",
+  "automation.connector.poisoningAcknowledged": "Herramienta MCP marcada y aprobada tras aceptar el riesgo ({connector})",
+  "automation.connector.poisoningAcknowledgedBody": "Un administrador ha reconocido los indicios de inyección de instrucciones ({rules}) y ha permitido usar {tools} en {connector}.",
+  "automation.connector.poisoningDetected": "Herramienta MCP marcada por riesgo de inyección de instrucciones ({connector})",
+  "automation.connector.poisoningDetectedBody": "Se han detectado patrones de inyección de instrucciones ({rules}). Se ha suspendido el uso de {tools} en {connector} hasta que se revisen.",
+  "automation.datasync.schemadrift": "Flujo en pausa por un cambio de esquema",
+  "automation.datasync.schemadriftBody": "Se ha pausado «{flow}» porque cambió el esquema de origen. Revisa y confirma el nuevo esquema antes de continuar.",
+  "automation.notify.announcement": "Hay un anuncio de tu organización pendiente de tu revisión",
+  "automation.notify.answerKept": "{app} te ha respondido en privado",
+  "automation.notify.answerKeptBody": "Es posible que alguien de la conversación no pueda ver esta respuesta, así que se ha guardado en la página de la tarea.",
+  "automation.notify.review": "Tu flujo personal está pendiente de revisión",
+  "automation.review.announcement": "¿Publicar como {service} en {space} ({id}) para {count, plural, one {# miembro actual} other {# miembros actuales}}?",
+  "flows.missingEvent": "El evento {event} no se publica aquí.",
+  "flows.missingStep": "{step} no está instalado o no está disponible para los flujos aquí.",
+  "flows.restart": "La sesión ha caducado o no se puede leer. Vuelve a iniciarla en Configuración › Conexiones.",
+  "flows.timeout": "Se agotó el tiempo de espera. Vuelve a iniciar sesión.",
+  "flows.untitled": "Flujo sin título"
+};

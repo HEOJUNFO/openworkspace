@@ -1,4 +1,8 @@
 export default {
+  "meet.answer.withheld": "我无法在这里回答这个问题。",
+  "meet.speech.introduction": "我是{owner}的 AI 助手{name}。",
+  "meet.narration.empty": "这是《{fileName}》的第 {number, number} {kind, select, slide {张幻灯片，共 {totalPages, number} 张} sheet {个工作表，共 {totalPages, number} 个} other {页，共 {totalPages, number} 页}}。",
+  "meet.narration.page": "第 {number, number} {kind, select, slide {张幻灯片} sheet {个工作表} other {页}}{hasTitle, select, yes {：{title}} other {}}。",
   "meet.guestMail.title": "会议邀请",
   "meet.guestMail.passcode": "会议密码：{password}",
   "meet.guestMail.instructions": "打开会议链接，输入称呼和会议密码即可免登录入会。",
@@ -11,4 +15,11 @@ export default {
   "meet.minutesPost.ready": "会议纪要已生成，详见下方。",
   "meet.minutesPost.recap": "{name} 的会议回顾：{title}",
   "meet.minutesPost.untitled": "{name} 的会议回顾",
+  "meet.notify.agentMuted": "{agent} 已将你的麦克风静音（{reason}）。你可以随时自行取消静音。",
+  "meet.notify.agentMutedDefault": "{agent} 已将你的麦克风静音。你可以随时自行取消静音。",
+  "meet.notify.waitingGuest": "{name} 正在等候室等待加入会议。请审批 {agent} 的准入请求。",
+  "meet.notify.minutesReview": "「{title}」的会议纪要已准备好，发布前请审核",
+  "meet.notify.followupDue": "{agent}提醒：「{title}」将于 {due} 到期",
+  "meet.notify.followupOverdue": "{agent}提醒：{owner} 负责的「{title}」已逾期（截止 {due}）",
+  "meet.notify.followupMuted": "{owner} 已请{agent}停止发送关于「{title}」的提醒",
 };

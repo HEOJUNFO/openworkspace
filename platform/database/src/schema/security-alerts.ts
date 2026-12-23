@@ -1,6 +1,7 @@
 import type {
-  SecurityAlert, SecurityAlertAuditFilter, SecurityAlertKind, SecurityAlertSeverity, SecurityAlertStatus,
+  SecurityAlertAuditFilter, SecurityAlertKind, SecurityAlertSeverity, SecurityAlertStatus,
 } from "@open-workspace/core/admin-reports";
+import type { StoredSecurityAlert } from "@open-workspace/server-core/security-alerts";
 import type { Migration } from "./migration.ts";
 
 /*
@@ -68,7 +69,29 @@ export interface SecurityAlertRow {
   audit_filter: string;
 }
 
-export function securityAlertOf(row: SecurityAlertRow): SecurityAlert {
+// Earlier records contain plain text. Keep the fallback and its arguments together on a deduplicating update.
+export function securityAlertSummary({ summary, display }: StoredSecurityAlert): string {
+  return display ? JSON.stringify({ alertText: 1, summary, display }) : summary;
+}
+
+function readSummary(summary: string): Pick<StoredSecurityAlert, "summary" | "display"> {
+  if (summary.startsWith('{"alertText":1,')) {
+    try {
+      const value = JSON.parse(summary);
+      const display = value.display;
+      if (typeof value.summary === "string" && typeof display?.variant === "string"
+        && display.parameters && typeof display.parameters === "object" && !Array.isArray(display.parameters)
+        && Object.values(display.parameters).every((v) => typeof v === "string" || typeof v === "number")) {
+        return { summary: value.summary, display };
+      }
+    } catch {
+      // A legacy summary may itself start with punctuation.
+    }
+  }
+  return { summary };
+}
+
+export function securityAlertOf(row: SecurityAlertRow): StoredSecurityAlert {
   return {
     id: row.id,
     workspace: row.workspace_id,
@@ -76,7 +99,7 @@ export function securityAlertOf(row: SecurityAlertRow): SecurityAlert {
     severity: row.severity as SecurityAlertSeverity,
     status: row.status as SecurityAlertStatus,
     title: row.title,
-    summary: row.summary,
+    ...readSummary(row.summary),
     dedupeKey: row.dedupe_key,
     ...(row.actor_id ? { actorId: row.actor_id } : {}),
     ...(row.actor_name ? { actorName: row.actor_name } : {}),
@@ -99,10 +122,10 @@ export const securityAlertColumns = `
   first_seen_at, last_seen_at, assignee, resolution_note, updated_by, updated_at, audit_filter
 `.trim().replaceAll(/\s+/g, " ");
 
-export function securityAlertValues(alert: SecurityAlert) {
+export function securityAlertValues(alert: StoredSecurityAlert) {
   return [
     alert.workspace, alert.id, alert.kind, alert.severity, alert.status,
-    alert.title, alert.summary, alert.dedupeKey,
+    alert.title, securityAlertSummary(alert), alert.dedupeKey,
     alert.actorId ?? null, alert.actorName ?? null,
     alert.resourceType ?? null, alert.resourceId ?? null,
     alert.eventCount, alert.firstSeenAt, alert.lastSeenAt,

@@ -3,6 +3,9 @@
 import actions from "./actions/messages.zh-CN.ts";
 
 export default {
+  "workspace.languageChange.loading": "正在加载{language}…",
+  "workspace.languageChange.failed": "未能切换到{language}，已保留当前语言。",
+  "workspace.languageChange.retry": "重试",
   "workspace.import.filesName": "{count} 个文件",
   "workspace.embedPickerTitle": "文件选择器 · Open Workspace",
   "workspace.embedEditorTitle": "文档编辑器 · Open Workspace",
@@ -137,7 +140,7 @@ export default {
   "workspace.attention.kindName.todos.task.assigned": "分配给我的任务",
   "workspace.attention.kindName.todos.task.proposed": "待确认的任务建议",
   "workspace.attention.kindName.todos.task.updated": "任务更新",
-  "workspace.attention.kindName.admin.emergencystop": "紧急停用",
+  "workspace.attention.kindName.admin.emergencystop": "紧急停止",
   "workspace.attention.kindName.admin.incident": "运维事件",
   "workspace.attention.kindName.admin.patrol.prediction": "运维风险预测",
   "workspace.attention.kindName.admin.security.alert": "安全提醒",
@@ -1574,7 +1577,7 @@ export default {
   "workspace.help.memberGuide.step.decision.title": "将消息添加到项目",
   "workspace.help.memberGuide.step.decision.desc": "先找到一个你可以编辑的项目。然后在聊天或邮件中打开消息菜单，选择“添加到项目”。",
   "workspace.help.memberGuide.step.personalize.title": "设置界面语言与起始页",
-  "workspace.help.memberGuide.step.personalize.desc": "选择英文或简体中文，并设置登录后默认进入的工作区页面。",
+  "workspace.help.memberGuide.step.personalize.desc": "选择界面语言，并设置登录后默认打开的页面。",
   "workspace.help.memberGuide.step.feedback.title": "试试发送反馈",
   "workspace.help.memberGuide.step.feedback.desc": "随时通过账号菜单提交问题或建议，并可在截图上涂黑敏感区域。",
   "workspace.help.adminGuide.title": "首次配置指南（管理员）",

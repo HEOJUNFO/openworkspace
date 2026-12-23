@@ -3,6 +3,7 @@ import { useState } from "react";
 import { AiFeedbackControls } from "@open-workspace/client-core/AiFeedbackControls";
 import { recordImplicitFeedbackSignal } from "@open-workspace/client-core/ai-feedback";
 import { callCapability } from "@open-workspace/client-core/capabilities";
+import { displayNumber } from "@open-workspace/client-core/localization";
 import { useT } from "@open-workspace/client-core/i18n";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import { capability, useOffered } from "./availability";
@@ -114,7 +115,7 @@ export function ImageStudio() {
     {result && <article className="cp-bp-card" aria-label={t("copilot.bp29.images.preview")}>
       <div className="cp-bp-card-head">
         <h3>{t(result.mode === "edit" ? "copilot.bp29.images.editedPreview" : "copilot.bp29.images.preview")}</h3>
-        <span className="cp-bp-badge">{result.width}×{result.height} · {result.mediaType}</span>
+        <span className="cp-bp-badge">{displayNumber(result.width, { useGrouping: false })}×{displayNumber(result.height, { useGrouping: false })} · {result.mediaType}</span>
       </div>
       <img className="cp-bp-image" src={`data:${result.mediaType};base64,${result.data}`} alt={result.alt}/>
       <label className="cp-plan-field">

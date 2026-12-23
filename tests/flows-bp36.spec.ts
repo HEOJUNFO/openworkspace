@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { turnOff, turnOnWithDefaults } from "./support/features";
 import { STUB_KEY, startModelStub } from "./support/model-stub.mjs";
+import { resetPreferences, setLanguage } from "./support/localization";
 import { SERVER, startEmpty } from "./support/workspace";
 import { clickOnceWhilePending } from "./support/pending-action";
 
@@ -218,7 +219,18 @@ test.describe("BP36 Flows parity", () => {
     // 5. Return to Copilot Agent page: inspect last run, pause, resume, and delete.
     await page.goto("/#/copilot/scheduled");
     const backRow = section.locator(".ag-scheduled-row").filter({ hasText: "Morning Drive digest" });
-    await expect(backRow).toContainText("Last run: done");
+    await expect(backRow).toContainText("Last run: Done");
+    try {
+      await setLanguage(request, "de-DE");
+      await page.reload();
+      const translated = page.locator(".ag-scheduled-row").filter({ hasText: "Morning Drive digest" });
+      await expect(translated).toContainText("Letzter Lauf: Erledigt");
+      await expect(translated).toContainText("45 8 * * 1-5 · America/New_York");
+      await expect(translated).not.toContainText(/\d{4}-\d{2}-\d{2}T08:45/);
+    } finally {
+      await resetPreferences({ request });
+      await page.reload();
+    }
     await clickOnceWhilePending(backRow.getByRole("button", { name: "Pause" }), "automation.flow.turnoff");
     await expect(backRow).toContainText("Paused");
     await expect(section.getByText("0 of 10 active")).toBeVisible();

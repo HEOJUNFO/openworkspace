@@ -13,7 +13,8 @@
 // Usage: node scripts/modules.mjs          writes them
 //        node scripts/modules.mjs --check  fails when they are not what the modules and the choice say
 //        --web or --server writes only the consuming app; --development selects the dev server's browser exports.
-import { readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { installedFeatures, loadFeatures } from "./features.mjs";
@@ -210,11 +211,41 @@ export function moduleLists(root, selected, mode = buildMode()) {
   return { problems, written, serverEntries: entries.server, counts: { server: entries.server.length, client: entries.client.length, admin: entries.admin.length, interfaces: sortedPacks.length } };
 }
 
+// The first two setup pages precede the signed-in workspace. Include the titles of
+// later steps for the rail, without downloading their apps or their full catalogs.
+function setupCatalogs(root, selected) {
+  const require = createRequire(import.meta.url);
+  const shared = join(root, "platform/client-core/src/i18n");
+  if (!existsSync(shared)) return [];
+  const { interfaceLanguages } = require(join(root, "platform/core/src/localization.ts"));
+  const modules = [...selected].sort().map(id => join(root, "modules", id, "client"))
+    .filter(dir => {
+      const source = join(dir, "messages.ts");
+      return existsSync(source) && readFileSync(source, "utf8").includes(".setup.");
+    });
+  const titles = /^[\w-]+\.setup\.[^.]+\.title$/;
+  const sharedKeys = /^workspace\.(setup|brand|account|owed|signInError|appearance\.palette|languageChange)\.|^workspace\.(signIn|noOrganization|openingYourWorkspace|loadingContent|loadingPage|retrySave|close|language)$/;
+  const layout = /^admin\.(interface\.|setup\.interface\.|loading$|save$)/;
+  return interfaceLanguages.filter(entry => entry.state !== "fallback").map(({ tag }) => {
+    const catalog = {};
+    for (const dir of [shared, ...modules]) {
+      const file = tag === "en-US" ? "messages.ts" : tag === "zh-CN" ? (dir === shared ? "zh-CN.ts" : "messages.zh-CN.ts") : `locales/${tag}.ts`;
+      if (!existsSync(join(dir, file))) continue;
+      const messages = require(join(dir, file)).default;
+      for (const [id, text] of Object.entries(messages)) {
+        if (sharedKeys.test(id) || titles.test(id) || layout.test(id)) catalog[id] = text;
+      }
+    }
+    return { file: `apps/web/src/setup-${tag}.json`, text: JSON.stringify(catalog) + "\n" };
+  });
+}
+
 /** Writes what is out of date and says what it wrote; throws with every problem the descriptions have. */
 export function writeModuleLists(root, { check = false, quiet = false, app, mode } = {}) {
   const { selected } = installedFeatures(root);
   const { problems, written, counts } = moduleLists(root, selected, mode);
   if (problems.length) throw new Error(`The modules do not all say what they are:\n  ${problems.join("\n  ")}`);
+  if (app !== "api") written.push(...setupCatalogs(root, selected));
   const outputs = app ? written.filter(({ file }) => file.startsWith(`apps/${app}/`)) : written;
   const stale = outputs.filter(({ file, text }) => { try { return readFileSync(join(root, file), "utf8") !== text; } catch { return true; } });
   if (check) {

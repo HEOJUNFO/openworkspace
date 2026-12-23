@@ -651,7 +651,8 @@ export function createAiFeedbackService(options: AiFeedbackServiceOptions): AiFe
       }
       const topReasons = [...reasonCounts.entries()]
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .slice(0, 3)
+        .slice(0, 3);
+      const diagnosticReasons = topReasons
         .map(([reason, count]) => `${reason} (${count})`)
         .join(", ") || "unspecified";
 
@@ -674,16 +675,16 @@ export function createAiFeedbackService(options: AiFeedbackServiceOptions): AiFe
         key: `copilot.feedback.spike:${dedupHash}`,
         title: {
           id: "copilot.notify.feedback.spike.title",
-          params: { target: dim.label },
+          params: { target: dim.key },
         },
         body: {
           id: "copilot.notify.feedback.spike.body",
           params: {
-            target: dim.label,
-            rate: `${Math.round(recentBadRate * 100)}%`,
-            baseline: `${Math.round(baselineBadRate * 100)}%`,
-            reasons: topReasons,
-            examples: capturedExamples.length > 0 ? capturedExamples.join(", ") : "none (content capture off)",
+            target: dim.key,
+            rate: { fraction: recentBadRate },
+            baseline: { fraction: baselineBadRate },
+            reasons: { counts: Object.fromEntries(topReasons) },
+            examples: capturedExamples.join(", ") || "—",
           },
         },
         link: "/#/admin/p/models.ai/feedback",
@@ -693,7 +694,7 @@ export function createAiFeedbackService(options: AiFeedbackServiceOptions): AiFe
         attention: {
           kind: "copilot.feedback.spike",
           level: "P2",
-          levelReason: `Bad feedback rate on ${dim.label} doubled in the past 7 days (${Math.round(recentBadRate * 100)}% vs ${Math.round(baselineBadRate * 100)}% baseline). Top reasons: ${topReasons}.`,
+          levelReason: `Bad feedback rate on ${dim.label} doubled in the past 7 days (${Math.round(recentBadRate * 100)}% vs ${Math.round(baselineBadRate * 100)}% baseline). Top reasons: ${diagnosticReasons}.`,
           decision: false,
           secondLevelLinks: [
             { kind: "other", label: "Review AI feedback in Admin", href: "/#/admin/p/models.ai/feedback" },

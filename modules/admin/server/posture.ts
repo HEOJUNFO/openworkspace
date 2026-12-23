@@ -16,12 +16,8 @@ import type { Capability } from "@open-workspace/server-core/capabilities";
 import type { Config } from "@open-workspace/server-core/config";
 import type { ConfigurationService } from "@open-workspace/server-core/config/service";
 import type { RetentionPort } from "@open-workspace/server-core/retention";
-import { moduleMessages } from "@open-workspace/server-core/localization";
-import english from "./messages.ts";
-import chinese from "./messages.zh-CN.ts";
 import type { PostureSignals } from "@open-workspace/server-core/security-posture";
-
-const postureMessages = moduleMessages(english, { "zh-CN": chinese });
+import { texts } from "./texts.ts";
 
 /*
  * Security posture recommendations (BP31):
@@ -115,7 +111,7 @@ export function securityPostureCapabilities(options: SecurityPostureOptions): Ca
       const scimActive = (identitySignal?.scimActiveTokenCount ?? 0) > 0;
       const hasRetention = retentionRules.length > 0 || retentionHolds.length > 0;
 
-      const t = await postureMessages(context);
+      const t = await texts(context);
       const toggle = (on: boolean) => on ? t("admin.posture.value.on") : t("admin.posture.value.off");
       const requirement = (value: string) => {
         if (value === "required") return t("admin.posture.value.required");
@@ -255,7 +251,12 @@ export function securityPostureCapabilities(options: SecurityPostureOptions): Ca
           })(),
           title: t("admin.posture.mail.security.title"),
           summary: (spamFilter && virusScan && blockExec)
-            ? t("admin.posture.mail.security.pass", { domains: mailSignal?.configuredDomains ?? 0, ready: mailSignal?.dkimReadyDomains ?? 0 })
+            ? t("admin.posture.mail.security.pass", {
+              domains: mailSignal?.configuredDomains ?? 0,
+              dkim: mailSignal?.dkimReadyDomains ?? 0,
+              spf: mailSignal?.spfReadyDomains ?? 0,
+              dmarc: mailSignal?.dmarcReadyDomains ?? 0,
+            })
             : t("admin.posture.mail.security.fail", { spam: toggle(spamFilter), virus: toggle(virusScan), block: toggle(blockExec) }),
           recommendation: t("admin.posture.mail.security.recommendation"),
           currentValue: t("admin.posture.mail.security.current", { spam: toggle(spamFilter), virus: toggle(virusScan), block: toggle(blockExec) }),

@@ -1,5 +1,7 @@
 import { trustedDomainSettingKeys } from "@open-workspace/core/trusted-domains";
 import { LOCALIZATION } from "@open-workspace/server-core/localization";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/context";
@@ -29,7 +31,7 @@ import { TEXT_TRANSLATOR } from "@open-workspace/server-core/translation";
 import { AI_DISCLOSURE_PORT } from "@open-workspace/server-core/ai-disclosure";
 import { PROJECT_IDENTITY_PORT } from "@open-workspace/server-core/projects";
 import { REGION_POLICY } from "@open-workspace/server-core/region";
-import { createMeetAfterMeeting, FOLLOWUP_CHECK_TASK, meetAfterMeetingNotificationTexts, meetAfterMeetingSettings } from "./after-meeting.ts";
+import { createMeetAfterMeeting, FOLLOWUP_CHECK_TASK, meetAfterMeetingSettings } from "./after-meeting.ts";
 import { meetAgent } from "./agent.ts";
 import { meetAgenda, meetAgendaSettings } from "./agenda.ts";
 import { createMeetAnswers } from "./answers.ts";
@@ -66,8 +68,8 @@ import { createPresentationService } from "./presentation.ts";
 import { guestAccess } from "./guest-access.ts";
 import { MEET_REPOSITORY, linkedScheduleTime, meetingAccess, type MeetingAccess, type MeetingRecord } from "./repository.ts";
 import { createMeetService, MEETING_ORIGIN, newCode, type MeetingView } from "./service.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
-import featuresZhCN from "./features.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
+import featuresTranslations from "./features.translations.ts";
 
 /*
  * Meet (R2; docs/requirements-rtc-meet.md, RTC-009, RTC-012, RTC-022, RTC-026, RTC-057). Meetings with a link and
@@ -149,7 +151,7 @@ export const meet: ServerModule = {
       { ...AI_DISCLOSURE_PORT, lookup: "on-use" },
       { ...PROJECT_IDENTITY_PORT, lookup: "on-use" },
     ],
-    configuration: translateSettings(settings, { "zh-CN": settingsZhCN }), events,
+    configuration: translateSettings(settings, settingsTranslations), events,
     resourceLinks: [meetResourceLinks],
     resourceRoles: [
       {
@@ -229,7 +231,7 @@ export const meet: ServerModule = {
         uses: [MEET_INTERPRETATION_SPEECH_USE], runs: "asked", proposed: true,
         setupRequires: [LIVE_CAPTIONS_USE, MEET_CAPTION_TRANSLATION_USE],
       },
-    ], { "zh-CN": featuresZhCN }),
+    ], featuresTranslations),
     attentionKinds: [
       {
         id: "meet.call.incoming",
@@ -316,18 +318,7 @@ export const meet: ServerModule = {
     let answersService: ReturnType<typeof createMeetAnswers> | undefined;
     let agentService: ReturnType<typeof meetAgent> | undefined;
     const notifications = services.find(NOTIFICATIONS);
-    notifications?.catalog("meet", {
-      "en-US": {
-        "meet.notify.agentMuted": "{agent} muted your microphone ({reason}). You can unmute yourself at any time.",
-        "meet.notify.agentMutedDefault": "{agent} muted your microphone. You can unmute yourself at any time.",
-        "meet.notify.waitingGuest": "{name} is waiting to join the meeting. Review {agent}'s request to admit them.",
-      },
-      "zh-CN": {
-        "meet.notify.agentMuted": "{agent} 已将你的麦克风静音（{reason}）。你可以随时自行取消静音。",
-        "meet.notify.agentMutedDefault": "{agent} 已将你的麦克风静音。你可以随时自行取消静音。",
-        "meet.notify.waitingGuest": "{name} 正在等候室等待加入会议。请审批 {agent} 的准入请求。",
-      },
-    });
+    notifications?.catalog("meet", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
     const timeService = services.find(TIME);
     const now = timeService ? () => epochMilliseconds(timeService.now()) : Date.now;
     const visitors = guestAccess(context, {
@@ -542,7 +533,6 @@ export const meet: ServerModule = {
       log: (error, message) => context.app.log.error(error, message),
     });
     calls.origin(interaction.breakoutRules);
-    notifications?.catalog("meet", meetAfterMeetingNotificationTexts);
     const afterMeeting = createMeetAfterMeeting({
       localization: services.find(LOCALIZATION),
       repository,

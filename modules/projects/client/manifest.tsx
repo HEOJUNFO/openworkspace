@@ -12,7 +12,8 @@ import sprite from "./product-mark.svg?no-inline";
 registerMessages("projects", {
   "en-US": () => import("./messages"),
   "zh-CN": () => import("./messages.zh-CN"),
-});
+},
+  locale => import(`./locales/${locale}.ts`));
 
 const LazyEditorGoalBar = lazy(() => import("./EditorGoalBar"));
 

@@ -19,7 +19,7 @@ import { manageGlossaries } from "./glossaries.ts";
 import { currentPacks, manageCatalogs } from "./packs.ts";
 import { createPreferences, defaultLanguage, offeredLanguages, places } from "./preferences.ts";
 import { catalogModeKey, fallbackKey, settings, timeZone } from "./settings.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 
 function person(context: ExecutionContext, input: LocalizationPreferencesInput) {
   const subject = subjectOf(context);
@@ -32,7 +32,7 @@ function person(context: ExecutionContext, input: LocalizationPreferencesInput) 
 export const localization: ServerModule = {
   manifest: {
     id: "localization", version: "0.1.0", platform: PLATFORM_API, essential: true,
-    requires: [CONFIGURATION, EVENTS, GLOSSARY_REPOSITORY, LANGUAGE_PACK_REPOSITORY], optional: [SERVER_SKILLS], provides: [LOCALIZATION, GLOSSARIES], configuration: translateSettings(settings, { "zh-CN": settingsZhCN }),
+    requires: [CONFIGURATION, EVENTS, GLOSSARY_REPOSITORY, LANGUAGE_PACK_REPOSITORY], optional: [SERVER_SKILLS], provides: [LOCALIZATION, GLOSSARIES], configuration: translateSettings(settings, settingsTranslations),
     events: [changed, glossaryChanged, catalogPublished],
     privileges: [
       {

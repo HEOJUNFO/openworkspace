@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  asksToClosePoll, asksToCreatePoll, formatPollSummary, formatStandupDigest, formatSurveySummary,
+  asksToClosePoll, asksToCreatePoll,
   isPersonOffOnDay, parsePollRequest,
 } from "./space-async.ts";
 
@@ -67,39 +67,4 @@ test("isPersonOffOnDay detects all-day leave, full-workday busy block, and non-w
   assert.equal(isPersonOffOnDay(dayStart, dayEnd, "2026-12-07", "UTC", [], {
     timeZone: "UTC", workingDays: [2, 3, 4, 5], hours: [{ start: "09:00", end: "17:00" }],
   }), true);
-});
-
-test("formatters produce concise summaries and never include identities for anonymous surveys", () => {
-  const pollText = formatPollSummary({
-    question: "Lunch?",
-    options: [{ index: 0, text: "Pizza", count: 2 }, { index: 1, text: "Sushi", count: 1 }],
-    totalVoters: 3,
-    anonymous: true,
-  });
-  assert.match(pollText, /Poll closed/);
-  assert.match(pollText, /Pizza: 2 votes \(67%\) ★/);
-  assert.match(pollText, /anonymous poll/);
-
-  const surveyText = formatSurveySummary({
-    title: "Retro",
-    anonymous: true,
-    responseCount: 2,
-    compiled: [
-      { questionId: "q1", prompt: "Mood?", kind: "choice", responseCount: 2, choices: [{ index: 0, text: "Good", count: 2 }] },
-      { questionId: "q2", prompt: "Improve?", kind: "text", responseCount: 2, textAnswers: ["Faster CI", "Clearer specs"] },
-    ],
-  });
-  assert.match(surveyText, /Survey results.*Retro/);
-  assert.match(surveyText, /Good: 2 \(100%\)/);
-  assert.match(surveyText, /Faster CI/);
-
-  const standupText = formatStandupDigest({
-    date: "2026-12-07",
-    entries: [{ name: "Ada", answers: [{ question: "Today", answer: "Ship CA7" }, { question: "Any blockers?", answer: "Waiting on review" }] }],
-    missing: ["Bob"],
-  });
-  assert.match(standupText, /Daily stand-up · 2026-12-07/);
-  assert.match(standupText, /\*\*Blockers\*\*/);
-  assert.match(standupText, /Ada: Waiting on review/);
-  assert.match(standupText, /\*\*Not checked in\*\*: Bob/);
 });

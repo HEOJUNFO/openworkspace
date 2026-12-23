@@ -11,36 +11,72 @@
       "description": "视频会议，支持共享屏幕、字幕和录制。"
     },
     "zh-TW": {
-      "name": "視訊會議",
+      "name": "會議",
       "description": "舉行視訊會議，分享螢幕、顯示字幕及錄製會議。"
     },
     "ja-JP": {
-      "name": "ビデオ会議",
+      "name": "会議",
       "description": "画面共有、字幕、録画に対応したビデオ会議を開けます。"
     },
     "ko-KR": {
-      "name": "화상 회의",
+      "name": "회의",
       "description": "화면 공유, 자막, 녹화를 지원하는 화상 회의를 엽니다."
     },
     "de-DE": {
-      "name": "Videokonferenzen",
+      "name": "Besprechungen",
       "description": "Videokonferenzen mit Bildschirmfreigabe, Untertiteln und Aufzeichnung abhalten."
     },
     "fr-FR": {
-      "name": "Visioconférences",
+      "name": "Réunions",
       "description": "Organisez des réunions vidéo avec partage d’écran, sous-titres et enregistrement."
     },
     "es-ES": {
-      "name": "Videoconferencias",
+      "name": "Reuniones",
       "description": "Celebra reuniones por vídeo con pantalla compartida, subtítulos y grabaciones."
     },
     "pt-BR": {
-      "name": "Videoconferências",
+      "name": "Reuniões",
       "description": "Faça reuniões por vídeo com compartilhamento de tela, legendas e gravações."
     },
     "ar-SA": {
-      "name": "اجتماعات الفيديو",
+      "name": "الاجتماعات",
       "description": "اعقد اجتماعات فيديو مع مشاركة الشاشة والترجمة النصية المباشرة والتسجيل."
+    },
+    "zh-HK": {
+      "name": "會議",
+      "description": "視像會議，支援螢幕分享、字幕及錄製。"
+    },
+    "ca-ES": {
+      "name": "Reunions",
+      "description": "Videotrucades amb pantalla compartida, subtítols i enregistrament."
+    },
+    "it-IT": {
+      "name": "Riunioni",
+      "description": "Riunioni video con condivisione dello schermo, sottotitoli e registrazione."
+    },
+    "ru-RU": {
+      "name": "Встречи",
+      "description": "Видеовстречи с демонстрацией экрана, субтитрами и записью."
+    },
+    "pl-PL": {
+      "name": "Spotkania",
+      "description": "Spotkania wideo z udostępnianiem ekranu, napisami i nagrywaniem."
+    },
+    "sk-SK": {
+      "name": "Stretnutia",
+      "description": "Videostretnutia so zdieľaním obrazovky, titulkami a nahrávaním."
+    },
+    "id-ID": {
+      "name": "Rapat",
+      "description": "Rapat video dengan berbagi layar, teks, dan rekaman."
+    },
+    "vi-VN": {
+      "name": "Cuộc họp",
+      "description": "Họp video với tính năng chia sẻ màn hình, phụ đề và ghi hình."
+    },
+    "fa-IR": {
+      "name": "جلسه‌ها",
+      "description": "جلسه‌های ویدیویی با اشتراک‌گذاری صفحه، زیرنویس و ضبط."
     }
   }
 }

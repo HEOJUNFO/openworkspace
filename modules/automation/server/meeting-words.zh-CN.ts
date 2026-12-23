@@ -1,6 +1,7 @@
 import type { MeetingWords } from "./meeting-words.ts";
 
 export const chineseMeetingWords: MeetingWords = {
+  instructions: "以日历说明为会议目标，使用目标的语言撰写简短的私人会前简报。说明预期成果，按会议时长拟定议程，列出准备问题及待决事项。区分建议与事实。仅使用提供的信息，切勿声称已阅读附件。",
   reportLink: "粘贴员工待办或共享报告窗口给出的已审核版本链接。",
   reportSender: "分配给组织智能体的内网发件地址。",
   reportRecipient: "要接收报告的人的邮箱地址。",

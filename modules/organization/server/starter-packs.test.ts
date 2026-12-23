@@ -4,11 +4,13 @@ import type { ApprovalChainSpec, ApprovalFormSchema } from "@open-workspace/core
 import { UNREACHABLE_MS } from "@open-workspace/core/cluster";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
+import { interfaceLanguages } from "@open-workspace/core/localization";
 import { memberWelcomeSettings, type WorkspaceRole } from "@open-workspace/core/organization";
 import { scimSettingKeys } from "@open-workspace/core/scim";
 import { platformSteps } from "@open-workspace/core/setup";
 import { skillCapabilities, skillWelcomeDepartmentSetting } from "@open-workspace/core/skills";
 import {
+  loadStarterPackLanguage,
   STARTER_PACKS,
   starterPackCapabilities,
   starterPackEvents,
@@ -766,7 +768,8 @@ test("simulated-company (M.9) applies and removes 100% deterministically with NO
 });
 
 test("industry sheets, memos and presentations use one language and a shared decision model", async () => {
-  for (const locale of ["en", "zh-CN"] as const) {
+  for (const { tag: locale } of interfaceLanguages) {
+    const language = await loadStarterPackLanguage(locale);
     const h = await createHarness({ noModel: true });
     const owner = ctx("u-owner", "owner", locale);
     for (const pack of STARTER_PACKS) {
@@ -781,12 +784,46 @@ test("industry sheets, memos and presentations use one language and a shared dec
       assert.equal(rows[7][4], "=SUM(E3:E7)");
       assert.equal(rows[7][6], "=SUM(G3:G7)");
       assert.notEqual(rows[2][2], rows[2][5]);
-      assert.ok(memo.text?.includes(pack.review.decision[locale]));
+      assert.ok(memo.text?.includes(language.text(pack.review.decision)));
       assert.equal(deck.slides?.length, 6);
-      assert.equal(deck.slides![0].body, pack.review.question[locale]);
-      assert.ok(deck.slides![2].body.includes(pack.review.after.toLocaleString("en-US")));
-      assert.equal(deck.slides![5].body, pack.review.check[locale]);
+      assert.equal(deck.slides![0].body, language.text(pack.review.question));
+      assert.ok(deck.slides![2].body.includes(language.number(pack.review.after)));
+      assert.equal(deck.slides![5].body, language.text(pack.review.check));
     }
+  }
+});
+
+test("localized pack previews match created resources and reopening in another language preserves them", async () => {
+  const pack = STARTER_PACKS.find(item => item.id === "healthcare-clinic")!;
+  const owner = ctx("u-owner", "owner", "en-US");
+  for (const { tag } of interfaceLanguages) {
+    if (tag === "en-US" || tag === "zh-CN") continue;
+    const h = await createHarness({ organizationLanguage: tag, noModel: true });
+    const { text } = await loadStarterPackLanguage(tag);
+    const list = await h.registry.execute(starterPackCapabilities.list.id, {}, owner) as {
+      defaultLocale: string; packs: { id: string; name: Record<string, string> }[];
+    };
+    assert.equal(list.defaultLocale, tag);
+    const name = list.packs.find(item => item.id === pack.id)!.name;
+    assert.equal(name[tag], text(pack.name));
+    assert.equal(name.en, pack.name.en);
+    assert.equal(name["zh-CN"], pack.name["zh-CN"]);
+    const input = { packId: pack.id };
+    const preview = await h.registry.execute(starterPackCapabilities.preview.id, input, owner) as StarterPackPreview;
+    const { resources } = await h.registry.execute(starterPackCapabilities.apply.id, input, owner) as AppliedStarterPack;
+    assert.deepEqual(resources.policyFileIds.map(id => h.files.get(id)?.name), preview.items.policyDocs);
+    assert.deepEqual(resources.policyFileIds.map(id => h.files.get(id)?.text), pack.policiesDrive!.documents.map(doc => text(doc.body)));
+    assert.deepEqual(resources.skillIds.map(id => h.orgSkills.get(id)?.name), preview.items.skills);
+    assert.deepEqual(resources.approvalTemplateIds.map(id => h.approvalTemplates.get(id)?.name), preview.items.approvals);
+    assert.deepEqual(resources.sampleFileIds.map(id => h.files.get(id)?.name), preview.items.samples);
+    const supplied = [...h.approvalTemplates.values()].find(item => item.slug === "medical-supply-requisition")!;
+    const urgency = supplied.formSchema.fields.find(field => field.id === "urgency")!;
+    assert.ok(urgency.options?.includes("Emergency"));
+    assert.notEqual(urgency.label, "Urgency");
+    const saved = structuredClone([h.files, h.orgSkills, h.approvalTemplates]);
+    const reopened = await h.registry.execute(starterPackCapabilities.apply.id, { ...input, locale: "en-US" }, owner) as AppliedStarterPack;
+    assert.deepEqual(reopened.resources, resources);
+    assert.deepEqual([h.files, h.orgSkills, h.approvalTemplates], saved);
   }
 });
 

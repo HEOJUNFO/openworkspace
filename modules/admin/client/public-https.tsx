@@ -1,7 +1,7 @@
 import { displayDate, displayDateTime } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
-import { getLocale, useT } from "@open-workspace/client-core/i18n";
+import { getLocale, translateParts, useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
 import { WorkspaceAddress } from "./WorkspaceAddress";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
@@ -81,8 +81,8 @@ function DeviceTrust({ lan }: { lan?: { ip: string; fingerprint: string } }) {
   return <section aria-labelledby="https-devices"><h3 id="https-devices">{t("admin.https.devices")}</h3>
     <p className="ad-hint">{t("admin.https.deviceHint")}</p>
     {lan ? <div className="ad-https-lan">
-      <p>{t("admin.https.lanEnrolled", { ip: lan.ip })}</p>
-      <p>SHA-256 <code>{lan.fingerprint}</code></p>
+      <p>{translateParts("admin.https.lanEnrolled", { ip: <bdi dir="ltr" key="ip">{lan.ip}</bdi> })}</p>
+      <p>SHA-256 <code dir="ltr">{lan.fingerprint}</code></p>
       <h4>{t("admin.https.desktopTrust")}</h4>
       <p className="ad-hint">{t("admin.https.desktopTrustHint")}</p>
       <div className="ad-https-downloads">
@@ -91,8 +91,12 @@ function DeviceTrust({ lan }: { lan?: { ip: string; fingerprint: string } }) {
             onClick={() => void download(item.format)}>{t(item.labelKey)}</button>
         ))}
       </div>
-      {downloaded && <p role="status">{t("admin.https.downloaded", { filename: downloaded.filename })}</p>}
-    </div> : <p className="ad-hint">{t("admin.https.lanNotEnrolled")}</p>}
+      {downloaded && <p role="status">{translateParts("admin.https.downloaded", {
+        filename: <bdi dir="ltr" key="filename">{downloaded.filename}</bdi>,
+      })}</p>}
+    </div> : <p className="ad-hint">{translateParts("admin.https.lanNotEnrolled", {
+      command: <code dir="ltr" key="command">ows https init --ip 192.168.x.x</code>,
+    })}</p>}
     <h4>{t("admin.https.phoneQr")}</h4>
     <label className="ad-field">{t("admin.https.format")}<SelectControl className="ad-input" value={format} onChange={e => { setFormat(e.target.value); setTicket(undefined); }}>
       <option value="cer">{t("admin.https.cer")}</option><option value="mobileconfig">{t("admin.https.apple")}</option></SelectControl></label>
@@ -100,8 +104,8 @@ function DeviceTrust({ lan }: { lan?: { ip: string; fingerprint: string } }) {
     {error && <p className="ad-error" role="alert">{error}</p>}
     {ticket && <div className="ad-https-qr"><img width={176} height={176} src={ticket.image} alt={t("admin.https.qrAlt")}/>
       <p>{t("admin.https.qrUntil", { when: displayDate(ticket.expiresAt, getLocale(), { timeStyle: "medium" }) })}</p>
-      <p><code>{ticket.url}</code></p>
-      <p>SHA-256 <code>{ticket.fingerprint}</code></p></div>}
+      <p><code dir="ltr">{ticket.url}</code></p>
+      <p>SHA-256 <code dir="ltr">{ticket.fingerprint}</code></p></div>}
   </section>;
 }
 
@@ -151,15 +155,15 @@ export default function PublicHttps() {
       {state.startupFailure && <p role="alert" className="ad-error">{t("admin.https.startup")}</p>}
       <form onSubmit={save}><fieldset disabled={busy} className="ad-https-fields">
         <legend>{t("admin.https.source")}</legend>
-        <label className="ad-field">{t("admin.https.domain")}<input className="ad-input" required maxLength={253} value={domain} onChange={e => setDomain(e.target.value)}/></label>
-        <label className="ad-field">{t("admin.https.email")}<input className="ad-input" required type="email" value={email} onChange={e => setEmail(e.target.value)}/></label>
+        <label className="ad-field">{t("admin.https.domain")}<input className="ad-input" dir="ltr" required maxLength={253} value={domain} onChange={e => setDomain(e.target.value)}/></label>
+        <label className="ad-field">{t("admin.https.email")}<input className="ad-input" dir="ltr" required type="email" value={email} onChange={e => setEmail(e.target.value)}/></label>
         <label className="ad-field">{t("admin.https.provider")}<SelectControl className="ad-input" value={provider} onChange={e => { setProvider(e.target.value as Provider); setCredential(""); }}>
           <option value="cloudflare">{t("admin.https.cloudflare")}</option><option value="alidns">{t("admin.https.alidns")}</option></SelectControl></label>
-        {provider === "alidns" && <label className="ad-field">{t("admin.https.account")}<input className="ad-input" required value={account} onChange={e => setAccount(e.target.value)}/></label>}
+        {provider === "alidns" && <label className="ad-field">{t("admin.https.account")}<input className="ad-input" dir="ltr" required value={account} onChange={e => setAccount(e.target.value)}/></label>}
         <label className="ad-field">{t(provider === "alidns" ? "admin.https.secret" : "admin.https.token")}
-          <input className="ad-input" type="password" autoComplete="new-password" value={credential} onChange={e => setCredential(e.target.value)}/></label>
+          <input className="ad-input" dir="ltr" type="password" autoComplete="new-password" value={credential} onChange={e => setCredential(e.target.value)}/></label>
         <p className="ad-hint">{t(state.credentialSet ? "admin.https.savedKey" : "admin.https.scope")}</p>
-        <label className="ad-field">{t("admin.https.port")}<input className="ad-input" type="number" min={1} max={65535} required value={port} onChange={e => setPort(e.target.value)}/></label>
+        <label className="ad-field">{t("admin.https.port")}<input className="ad-input" dir="ltr" type="number" min={1} max={65535} required value={port} onChange={e => setPort(e.target.value)}/></label>
         <button type="submit" className="ad-button primary" disabled={!changed}>{t("admin.https.save")}</button>
       </fieldset></form>
       {state.configured && <section aria-label={t("admin.https.validation")}>
@@ -168,7 +172,9 @@ export default function PublicHttps() {
         <button className="ad-button" disabled={busy || changed} onClick={() => void change("issue", { action: "staging" })}>{t("admin.https.test")}</button>{" "}
         <button className="ad-button" disabled={busy || changed} onClick={() => setConfirm("production")}>{t("admin.https.issue")}</button>{" "}
         <button className="ad-button" disabled={busy || changed} onClick={() => setConfirm("disable")}>{t("admin.https.disable")}</button>
-        {confirm && <div><p>{t(confirm === "disable" ? "admin.https.disableConfirm" : "admin.https.publishConfirm", { domain: state.domain ?? "", port: state.port ?? 8443 })}</p>
+        {confirm && <div><p>{confirm === "disable" ? t("admin.https.disableConfirm") : translateParts("admin.https.publishConfirm", {
+          domain: <bdi dir="ltr" key="domain">{state.domain}</bdi>, port: <bdi dir="ltr" key="port">{state.port ?? 8443}</bdi>,
+        })}</p>
           <button className="ad-button" disabled={busy || changed} onClick={() => void (confirm === "disable" ? change("disable", {}) : change("issue", { action: "production" }))}>{t("admin.https.confirm")}</button>{" "}
           <button className="ad-button" onClick={() => setConfirm(undefined)}>{t("admin.https.cancel")}</button></div>}
         {state.busy && <p role="status">{t("admin.https.working")}</p>}
@@ -176,9 +182,9 @@ export default function PublicHttps() {
       </section>}
       {state.configured && <p><a href="#/admin/p/rtc.settings">{t("admin.https.mediaPorts")}</a></p>}
       {state.serving && <section><h3>{t("admin.https.live")}</h3>
-        <p><code>https://{state.serving.domain}:{state.serving.port}</code></p>
+        <p><code dir="ltr">https://{state.serving.domain}:{state.serving.port}</code></p>
         <p>{t("admin.https.expires", { when: displayDateTime(state.serving.expiresAt) })}</p>
-        <p>SHA-256 <code>{state.serving.fingerprint}</code></p>
+        <p>SHA-256 <code dir="ltr">{state.serving.fingerprint}</code></p>
         {state.serving.restartNeeded && <p role="status">{t("admin.https.restart")}</p>}</section>}
       <DeviceTrust lan={state.lan}/>
     </>}

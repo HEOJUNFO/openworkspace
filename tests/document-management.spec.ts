@@ -41,7 +41,7 @@ test("DOCM-AT-01: an administrator restricts document creation in Admin and disa
     const kindsInput = kindsRow.getByRole("textbox", { name: "Allowed file kinds for creation" });
     await kindsInput.fill("sheet, folder");
     await kindsRow.getByRole("button", { name: "Save" }).click();
-    await expect(hedy.getByText(/sheet, folder/)).toBeVisible();
+    await expect(kindsRow.locator(".ad-value")).toHaveText("sheet and folder");
 
     // Step 2: Member opens Drive and clicks New — Docs and File upload are disabled with the policy reason, while Sheets stays enabled.
     await visit(grace, "#/files");

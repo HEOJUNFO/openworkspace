@@ -1,7 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { moduleMessages } from "@open-workspace/server-core/localization";
-import english from "./messages.ts";
-import chinese from "./messages.zh-CN.ts";
+import { texts } from "./texts.ts";
 import { currentRelays } from "./relay-settings.ts";
 import { CALL_DEFAULTS, type IceServer } from "@open-workspace/core/call";
 import { administrationLeftOut } from "@open-workspace/core/capability";
@@ -34,7 +32,6 @@ export interface DeploymentCheck { id: string; state: CheckState; affects: "disp
 
 const SECRET_BYTES = MEDIA_RPC.secretBytes;
 /** Addresses only a private network reaches (RFC 1918, RFC 4193, loopback and link-local). */
-const statusMessages = moduleMessages(english, { "zh-CN": chinese });
 const PRIVATE = /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0$|::1?$|f[cd][0-9a-f]{2}:|fe80:|localhost$)/i;
 type DescribedNode = Omit<MediaNode, "nodeId" | "bootId">;
 
@@ -72,10 +69,10 @@ export function rtcStatus({ configuration, residency, cluster, describe, probe =
   async function media(context: ExecutionContext) {
     const settings = await deployment();
     const region = await residency.region();
-    if (!cluster && !settings.url) return { state: "not_configured" as const, reason: "This workspace has no media service: calls ring and people join them, without audio or video." };
-    if (!settings.secretOk || !settings.grantKeyOk) return { state: "not_configured" as const, reason: "The media service is not completely set up: an administrator can see what is missing in Admin › Apps › Calls." };
+    if (!cluster && !settings.url) return { state: "not_configured" as const, reason: (await texts(context))("rtc.media.missing") };
+    if (!settings.secretOk || !settings.grantKeyOk) return { state: "not_configured" as const, reason: (await texts(context))("rtc.media.incomplete") };
     if (cluster && !(await cluster(settings.secret!, settings.timeoutMs)).some(node => !node.draining)) {
-      return { state: "unavailable" as const, reason: "No active media machine is available for a new call." };
+      return { state: "unavailable" as const, reason: (await texts(context))("rtc.media.unavailable") };
     }
     const refused = await residency.refusal(context, undefined, false);
     if (refused) return { ...refused, ...(region ? { region } : {}) };
@@ -100,7 +97,7 @@ export function rtcStatus({ configuration, residency, cluster, describe, probe =
     if (!administers(context.role) && !context.scopes.includes("admin")) throw new WorkspaceError("forbidden", "Only administrators check how calls are set up.");
     const settings = await deployment();
     const chosen = await provider();
-    const t = await statusMessages(context);
+    const t = await texts(context);
     const checks: DeploymentCheck[] = [];
     const add = (id: string, state: CheckState, affects: DeploymentCheck["affects"], message: string) => checks.push({ id, state, affects, message });
     add("provider", "ok", "business", t("rtc.status.provider", {
@@ -173,7 +170,7 @@ export function rtcStatus({ configuration, residency, cluster, describe, probe =
 
     // Each address asked as a browser would, so that what is blocked is located, not guessed (RAT-16).
     if (settings.turn.length && !invalid.length) {
-      const probes = await Promise.all(settings.turn.map((address) => probe(address, { secret: settings.turnKey, timeoutMs: settings.timeoutMs, allowLoopback })));
+      const probes = await Promise.all(settings.turn.map((address) => probe(address, { t, secret: settings.turnKey, timeoutMs: settings.timeoutMs, allowLoopback })));
       const said = (entry: IceProbe) => `${entry.url}: ${entry.detail}`;
       const working = probes.filter((entry) => entry.ok), relaying = working.filter((entry) => entry.relay);
       const state: CheckState = working.length === probes.length ? "ok" : relays.length && !relaying.length ? "failed" : "degraded";
@@ -224,8 +221,9 @@ export function rtcStatus({ configuration, residency, cluster, describe, probe =
 
   /** Structured per-URL STUN/TURN/TURNS connectivity probe for deployment administrators (TRN-003). */
   async function testTurn(context: ExecutionContext, input: { urls?: string[] } = {}) {
+    const t = await texts(context);
     if (!context.scopes.includes("admin")) {
-      throw new WorkspaceError("forbidden", "Only deployment administrators test TURN relays.");
+      throw new WorkspaceError("forbidden", t("rtc.probe.admin"));
     }
     const settings = await deployment();
     const explicit = input.urls && input.urls.length > 0;
@@ -233,18 +231,18 @@ export function rtcStatus({ configuration, residency, cluster, describe, probe =
     const knownHosts = new Set(settings.turn.map(parseIceUrl).filter((item) => item?.relay).map((item) => item!.host.toLowerCase()));
     if (explicit) {
       if (new Set(targets).size !== targets.length) {
-        throw new WorkspaceError("invalid_input", "Use distinct STUN or TURN URLs.");
+        throw new WorkspaceError("invalid_input", t("rtc.probe.distinct"));
       }
       for (const target of targets) {
         const problem = iceUrlSafetyProblem(target, { allowLoopback });
-        if (problem) throw new WorkspaceError("invalid_input", `${target}: ${problem}`);
+        if (problem) throw new WorkspaceError("invalid_input", `${target}: ${t(problem)}`);
       }
     }
     const probes = await Promise.all(targets.map(async (target) => {
       const parsed = parseIceUrl(target);
       // Never send HMAC credentials derived from the deployment secret to an unconfigured candidate host.
       const mayUseSecret = !explicit || (parsed?.relay === true && knownHosts.has(parsed.host.toLowerCase()));
-      const result = await probe(target, { secret: mayUseSecret ? settings.turnKey : undefined, timeoutMs: settings.timeoutMs, allowLoopback });
+      const result = await probe(target, { t, secret: mayUseSecret ? settings.turnKey : undefined, timeoutMs: settings.timeoutMs, allowLoopback });
       const scheme = parsed?.scheme ?? "stun";
       const port = parsed?.port ?? 3478;
       const tls443 = result.relay && result.transport === "tls" && port === 443;

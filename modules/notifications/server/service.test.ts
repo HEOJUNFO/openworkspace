@@ -310,6 +310,80 @@ test("the notification is rendered in the recipient's language and zone", async 
   await assert.rejects(service.notify(as("ada"), { recipients: ["bob"], app: "calendar", category: "invitation", key: "k", title: { id: "calendar.nothing" } }), /is in no catalog/);
 });
 
+test("an inbox resolves one stored notification per reader, caches the pack and preserves literal titles", async (context) => {
+  const { service, close } = await setUp();
+  context.after(close);
+  const requested: string[] = [];
+  service.catalog("projects", {
+    "en-US": { "projects.notify.reminder": "Project reminder · {title}" },
+    "zh-CN": { "projects.notify.reminder": "项目提醒 · {title}" },
+  }, async tag => {
+    requested.push(tag);
+    return { default: { "projects.notify.reminder": "プロジェクトのリマインダー · {title}" } };
+  });
+  const title = "OpenAI × Microsoft {title}";
+  await service.notify(as("ada"), {
+    recipients: ["bob", "carol"], app: "projects", category: "reminder", key: "project-reminder",
+    title: { id: "projects.notify.reminder", params: { title } },
+  });
+  const read = async (user: string, uiLocale: string) => {
+    const localization = deriveContext({ uiLocale, formatLocale: "en-US", timeZone: "UTC" }).context;
+    return (await service.list(as(user, { localization }), {})).notifications[0];
+  };
+  const first = await read("bob", "ja-JP");
+  assert.equal(first.title, "プロジェクトのリマインダー · " + title);
+  assert.equal((await read("carol", "zh-CN")).title, "项目提醒 · " + title);
+  const switched = await read("bob", "en-US");
+  assert.equal(switched.id, first.id);
+  assert.equal(switched.title, "Project reminder · " + title);
+  assert.equal((await read("carol", "ja-JP")).title, first.title);
+  assert.deepEqual(requested, ["ja-JP"]);
+});
+
+test("only declared enum parameters use catalog labels, including legacy stored values", async (context) => {
+  const { service, close } = await setUp();
+  context.after(close);
+  const reason = new Map([["out of date", "knowledge.outdated"], ["out_of_date", "knowledge.outdated"]]);
+  service.catalog("knowledge", {
+    "en-US": { "knowledge.review": "{title} ({reason})", "knowledge.outdated": "out of date" },
+    "zh-CN": { "knowledge.review": "{title}（{reason}）", "knowledge.outdated": "内容已过时" },
+  }, async () => ({ default: { "knowledge.review": "{title}（{reason}）", "knowledge.outdated": "情報が古い" } }), {
+    "knowledge.review": { reason },
+  });
+  for (const value of ["out of date", "out_of_date", "knowledge.outdated"]) {
+    await service.notify(as("ada"), {
+      recipients: ["bob"], app: "knowledge", category: "reminder", key: value,
+      title: { id: "knowledge.review", params: { title: "out_of_date", reason: value } },
+    });
+  }
+  const titles = async (uiLocale: string) => {
+    const localization = deriveContext({ uiLocale, formatLocale: "en-US", timeZone: "UTC" }).context;
+    return (await service.list(as("bob", { localization }), {})).notifications.map(({ title }) => title).sort();
+  };
+  assert.deepEqual(await titles("ja-JP"), ["out_of_date（knowledge.outdated）", "out_of_date（情報が古い）", "out_of_date（情報が古い）"]);
+  assert.deepEqual(await titles("zh-CN"), ["out_of_date（knowledge.outdated）", "out_of_date（内容已过时）", "out_of_date（内容已过时）"]);
+  assert.deepEqual(await titles("en-US"), ["out_of_date (knowledge.outdated)", "out_of_date (out of date)", "out_of_date (out of date)"]);
+});
+
+test("feedback notifications localize counted labels and format rates for each reader", async (context) => {
+  const { service, close } = await setUp();
+  context.after(close);
+  service.catalog("copilot", {
+    "en-US": { "copilot.spike": "{rate} · {reasons}", "copilot.stale": "Out of date" },
+    "zh-CN": { "copilot.spike": "{rate} · {reasons}", "copilot.stale": "内容已过时" },
+  }, undefined, { "copilot.spike": { reasons: new Map([["out_of_date", "copilot.stale"]]) } });
+  await service.notify(as("ada"), {
+    recipients: ["bob"], app: "copilot", category: "alert", key: "counts",
+    title: { id: "copilot.spike", params: { rate: { fraction: 0.85 }, reasons: { counts: { out_of_date: 1234 } } } },
+  });
+  const title = async (uiLocale: string, formatLocale: string) => {
+    const localization = deriveContext({ uiLocale, formatLocale, timeZone: "UTC" }).context;
+    return (await service.list(as("bob", { localization }), {})).notifications[0].title;
+  };
+  assert.equal(await title("zh-CN", "de-DE"), "85\u00a0% · 内容已过时（1.234）");
+  assert.equal(await title("en-US", "en-US"), "85% · Out of date (1,234)");
+});
+
 test("one stored notification formats its count for each reader's region (GAT-09)", async (context) => {
   const { service, close } = await setUp();
   context.after(close);

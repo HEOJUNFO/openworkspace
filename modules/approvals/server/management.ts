@@ -13,7 +13,8 @@ import { aggregateApprovals } from "./report.ts";
 import english from "./messages.ts";
 import chinese from "./messages.zh-CN.ts";
 
-const messages = moduleMessages(english, { "zh-CN": chinese });
+const messages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 const builtIns = Object.entries(defaultApprovalCategories);
 const normalize = (name: string) => name.trim().normalize("NFKC").toLowerCase();
 export interface ReportChange {

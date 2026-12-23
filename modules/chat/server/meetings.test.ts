@@ -3,6 +3,7 @@ import { after, before, test } from "node:test";
 import { MESSAGE } from "@open-workspace/chat-contracts";
 import { AUDIENCE_DEFAULTS, type AudienceVerdict } from "@open-workspace/core/audience";
 import type { ExecutionContext } from "@open-workspace/core/context";
+import { interfaceLanguages } from "@open-workspace/core/localization";
 import type { WorkspaceRole } from "@open-workspace/core/organization";
 import { createTimeService } from "@open-workspace/intl/time";
 import type { Audiences } from "@open-workspace/server-core/audiences";
@@ -25,7 +26,7 @@ after(async () => { await homeserver.stop(); });
 
 const MONDAY_8AM = Date.parse("2026-12-07T08:00:00.000Z");
 
-async function setup() {
+async function setup(uiLocale = "en-US") {
   let clock = MONDAY_8AM;
   const now = () => clock;
   const time = createTimeService({ clock: { now: () => new Date(clock).toISOString() } });
@@ -195,7 +196,7 @@ async function setup() {
       async describe(_w, id) { return summaryById.get(id); },
     }),
     time,
-    localization: async (_w, user) => ({ uiLocale: "en-US", timeZone: (user && zones[user]) || "UTC" }),
+    localization: async (_w, user) => ({ uiLocale, timeZone: (user && zones[user]) || "UTC" }),
     reminderDefault: async () => 10,
     schedule: async (kind, task, runAfter, key) => { scheduled.push({ kind, task, runAfter, key }); },
     now,
@@ -444,4 +445,22 @@ test("B3: concurrent confirm() and postMinutes() claims prevent duplicate Meet r
   await firstMinutes;
   env.setBeforeDocCreate(undefined);
   assert.deepEqual(env.counts(), { eventCount: 1, meetCount: 1, docCount: 1 });
+});
+
+test("posted meeting polls use the room language and keep the title, slot and zone intact", async () => {
+  for (const { tag } of interfaceLanguages) {
+    const env = await setup(tag);
+    const title = "OpenAI + Microsoft Teams (OW-204)";
+    const proposed = await env.cap("chat.meeting.propose").run({
+      conversation: env.space.id, thread: env.root.id, title, durationMinutes: 30,
+    }, env.ctx("ada")) as { meeting: { slots: { start: string }[] }; message: string };
+    assert.equal(proposed.meeting.slots[0].start, "2026-12-07T15:30:00.000Z", tag);
+    const page = await env.chat.messages(env.ctx("bob"), { conversation: env.space.id, thread: env.root.id });
+    const text = page.messages.find(message => message.id === proposed.message)?.text;
+    assert.ok(text, tag);
+    assert.ok(text.includes(title) && text.includes("(UTC)"), tag);
+    assert.equal(text.includes("Proposed times for"), tag === "en-US", tag);
+    if (tag === "zh-CN") assert.match(text, /候选时间/);
+    if (tag === "ja-JP") assert.match(text, /投票/);
+  }
 });

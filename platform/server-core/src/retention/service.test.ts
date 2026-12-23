@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ExecutionContext } from "@open-workspace/core/context";
+import { deriveContext } from "@open-workspace/intl/context";
 import type { AuditRecord, AuditRepository } from "../audit.ts";
 import type { Events } from "../events/bus.ts";
 import { memoryRetentionRepository } from "./repository.ts";
@@ -141,6 +142,24 @@ test("RET-003: keep rules beat expire rules, indefinite keep blocks always, and 
     app: "drive", resourceId: "file-1", createdAt: 1,
   });
   assert.equal(orgBDecision.allowed, true);
+});
+
+test("RET-003: retention explanations follow the reader and preserve rule names and legal reasons", async () => {
+  const { service } = harness();
+  const admin = ctxFor("org-a");
+  const reader = { ...admin, localization: deriveContext({ uiLocale: "ja-JP", formatLocale: "en-US-u-nu-arab", timeZone: "UTC" }).context };
+  const input = { app: "chat", resourceId: "event-1" } as const;
+  const rule = await service.saveRule(admin, { app: "chat", action: "expire", retentionDays: 10, name: "Microsoft {days}" });
+  const decision = await service.canDeleteByPolicy(reader, input);
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.ruleId, rule.id);
+  assert.match(decision.reason!, /Microsoft \{days\}.*١٠ 日/);
+  assert.doesNotMatch(decision.reason!, /blocks deletion/);
+  const hold = await service.createHold(admin, { app: "chat", name: "OpenAI", reason: "Case {name} #123" });
+  const blocked = await service.canDeleteByPolicy(reader, input);
+  assert.equal(blocked.holdId, hold.id);
+  assert.match(blocked.reason!, /訴訟ホールド.*OpenAI.*Case \{name\} #123/);
+  assert.match((await service.canDeleteByPolicy(admin, input)).reason!, /Blocked by active legal hold/);
 });
 
 test("RET-004: recordPolicyDeletion emits admin.retention.deleted event and writes an audit record", async () => {

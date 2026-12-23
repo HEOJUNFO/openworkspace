@@ -40,6 +40,15 @@ for (const language of ["en-US", "zh-CN"]) {
   });
 }
 
+test("weekly report language is independent of the date format and stored names", async () => {
+  const locale = deriveContext({ uiLocale: "fr-FR", formatLocale: "en-US", timeZone: "America/New_York", firstDayOfWeek: 1 }).context;
+  const week = reportWeek(time, time.now(), locale);
+  const file = { id: "one", name: "Microsoft · OpenAI v2", createdAt: week.start, modifiedAt: week.start };
+  const report = await weeklyReport([file], week, locale, false);
+  assert.match(report.text, /^Rapport hebdomadaire, Nov 2, 2026–Nov 8, 2026/);
+  assert.equal(report.text.split("\n")[1], file.name);
+});
+
 test("a nonempty report needs a configured HTTPS workspace address for links", async () => {
   const locale = deriveContext({ uiLocale: "en-US", formatLocale: "en-US", timeZone: "UTC" }).context;
   const week = reportWeek(time, time.now(), locale);

@@ -1,5 +1,6 @@
 import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
+import { displayFormats } from "@open-workspace/client-core/localization";
 import { displayDate } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { callCapability as capability } from "@open-workspace/client-core/capabilities";
@@ -56,6 +57,11 @@ export default function Notices() {
 
   const toggle = (channel: NoticeChannel, on: boolean) => setChannels((current) => on ? CHANNELS.filter((entry) => entry === channel || current.includes(entry)) : current.filter((entry) => entry !== channel));
   const ready = title.trim() && text.trim() && channels.length && (kind === "organization" || target);
+
+  function channelNames(channels: readonly NoticeChannel[]) {
+    const labels = channels.map((channel) => t(`admin.notices.channel.${channel}`));
+    return displayFormats()?.list(labels) ?? labels.join(", ");
+  }
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -131,7 +137,7 @@ export default function Notices() {
         <tbody>{notices.map((notice) => <tr key={notice.id}>
           <td className="ad-record-title">{notice.title}{notice.urgency === "high" && <p className="ad-hint">{t("admin.notices.urgent")}</p>}</td>
           <td data-label={t("admin.notices.to")}>{audience(notice)}</td>
-          <td data-label={t("admin.notices.where")}>{notice.channels.map((channel) => t(`admin.notices.channel.${channel}`)).join(", ")}</td>
+          <td data-label={t("admin.notices.where")}>{channelNames(notice.channels)}</td>
           <td data-label={t("admin.notices.by")}><PersonChip id={notice.author.id} name={notice.author.name} size={22}/></td>
           <td data-label={t("admin.notices.when")}>{when(notice.createdAt)}</td>
           <td className="ad-record-status">

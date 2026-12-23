@@ -1,8 +1,10 @@
-import { FALLBACK_LANGUAGE, type LocaleTag, type LocalizationContext } from "@open-workspace/core/localization";
+import { FALLBACK_LANGUAGE, interfaceLanguages, type LocaleTag, type LocalizationContext } from "@open-workspace/core/localization";
 import type { NotificationParam, NotificationText } from "@open-workspace/core/notification";
 import { formatters } from "@open-workspace/intl/format";
 import { formatMessage, loadMessageRuntime, type MessageParams } from "@open-workspace/intl/messages";
 import { fallbackChain } from "@open-workspace/intl/negotiate";
+import { lazyCatalog } from "@open-workspace/server-core/localization";
+import type { NotificationLabels, Notifications } from "@open-workspace/server-core/notifications";
 
 /*
  * Turning what happened into a sentence for one reader (GLB-025). The words come from the sending module's catalog in
@@ -13,7 +15,9 @@ import { fallbackChain } from "@open-workspace/intl/negotiate";
 
 export interface Renderer {
   /** Adds a module's messages. Ids are the module's own, so a second module cannot replace another's. */
-  catalog(module: string, messages: Record<LocaleTag, Record<string, string>>): void;
+  catalog: Notifications["catalog"];
+  /** Resolve the packs needed by a batch before formatting its stored parameters. */
+  prepare(language: LocaleTag, ids: string[]): Promise<void>;
   /** Whether a catalog holds the message at all. */
   knows(id: string): boolean;
   /** The text for a reader. `names` holds the people it mentions, by id. */
@@ -32,6 +36,9 @@ const styles: Record<"time" | "date" | "dateTime", Intl.DateTimeFormatOptions> =
 export const loadRenderer = () => loadMessageRuntime();
 
 export function createRenderer(): Renderer {
+  const loaders = new Map<string, ReturnType<typeof lazyCatalog>>();
+  const labels = new Map<string, NotificationLabels[string]>();
+  const ready = new Set<string>();
   const catalogs = new Map<LocaleTag, Map<string, string>>();
   const source = (id: string, language: LocaleTag): { text: string; language: LocaleTag } | undefined => {
     for (const tag of fallbackChain(language, [...catalogs.keys()], FALLBACK_LANGUAGE)) {
@@ -54,12 +61,42 @@ export function createRenderer(): Renderer {
   }
 
   return {
-    catalog(module, messages) {
+    catalog(module, messages, load, parameters) {
+      for (const [id, mappings] of Object.entries(parameters ?? {})) {
+        if (!id.startsWith(`${module}.`) || !Object.hasOwn(messages[FALLBACK_LANGUAGE], id)) throw new Error(`Unknown notification: ${id}`);
+        for (const values of Object.values(mappings)) {
+          for (const label of values.values()) {
+            if (!Object.hasOwn(messages[FALLBACK_LANGUAGE], label)) throw new Error(`Unknown label for ${id}: ${label}`);
+          }
+        }
+        labels.set(id, mappings);
+      }
+      if (load) loaders.set(module, lazyCatalog(load));
       for (const [language, entries] of Object.entries(messages)) {
         const kept = catalogs.get(language) ?? catalogs.set(language, new Map()).get(language)!;
         for (const [id, text] of Object.entries(entries)) {
           if (!id.startsWith(`${module}.`)) throw new Error(`${id} is not a message of ${module}: a module's notification texts are in its own namespace.`);
           kept.set(id, text);
+        }
+      }
+    },
+    async prepare(language, ids) {
+      const chain = fallbackChain(language, interfaceLanguages.map(({ tag }) => tag), FALLBACK_LANGUAGE);
+      const modules = new Set(["notifications", ...ids.map(id => id.split(".", 1)[0])]);
+      for (const tag of chain) {
+        if (tag === FALLBACK_LANGUAGE || tag === "zh-CN") continue;
+        for (const module of modules) {
+          const load = loaders.get(module);
+          const key = module + ":" + tag;
+          if (!load || ready.has(key)) continue;
+          const entries = await load(tag);
+          if (!entries) continue;
+          const kept = catalogs.get(tag) ?? catalogs.set(tag, new Map()).get(tag)!;
+          // A package's general catalog can also hold unrelated messages. Keep only registered notification ids.
+          for (const [id, text] of Object.entries(entries)) {
+            if (id.startsWith(`${module}.`) && catalogs.get(FALLBACK_LANGUAGE)?.has(id)) kept.set(id, text);
+          }
+          ready.add(key);
         }
       }
     },
@@ -72,11 +109,28 @@ export function createRenderer(): Renderer {
       if (!found) return unavailable();
       const someone = () => source("notifications.someone", reader.uiLocale)?.text ?? "Someone";
       const params: MessageParams = {};
-      for (const [name, param] of Object.entries(text.params ?? {})) {
-        params[name] = typeof param !== "object" ? param : "person" in param ? names.get(param.person) ?? someone() : instant(param, reader);
-      }
+      const mappings = labels.get(text.id);
+      const display = formatters(reader);
       try {
-        return formatMessage(found.language, found.text, params, formatters(reader).messages);
+        for (const [name, param] of Object.entries(text.params ?? {})) {
+          const keys = mappings && Object.hasOwn(mappings, name) ? mappings[name] : undefined;
+          const label = (value: string) => {
+            const id = keys?.get(value);
+            return id ? source(id, found.language)?.text ?? value : value;
+          };
+          if (typeof param === "string") params[name] = label(param);
+          else if (typeof param === "number") params[name] = param;
+          else if ("person" in param) params[name] = names.get(param.person) ?? someone();
+          else if ("fraction" in param) params[name] = display.number(param.fraction, { style: "percent" });
+          else if ("counts" in param) {
+            const pattern = source("notifications.labelCount", found.language);
+            if (!pattern) return unavailable();
+            const items = Object.entries(param.counts).map(([code, count]) =>
+              formatMessage(pattern.language, pattern.text, { label: label(code), count }, display.messages));
+            params[name] = items.length ? formatters({ ...reader, formatLocale: found.language }).list(items) : "—";
+          } else params[name] = instant(param, reader);
+        }
+        return formatMessage(found.language, found.text, params, display.messages);
       } catch {
         return unavailable();
       }

@@ -294,7 +294,7 @@ img.file-cover.whole { height: 100%; object-fit: contain; }
 .sign-in-ways a:hover { background: color-mix(in srgb, var(--ow-color-primary) 8%, transparent); }
 .sign-in-ways a:first-of-type { border-color: var(--ow-color-primary); background: var(--ow-color-primary); color: var(--ow-color-on-primary); }
 .sign-in-ways a:first-of-type:hover { background: color-mix(in srgb, var(--ow-color-primary) 92%, var(--ow-color-primary-shade)); box-shadow: var(--ow-elevation-control); }
-.sign-in-ways a:focus-visible, .sign-in-foot button:focus-visible { outline: 2px solid var(--ow-color-primary); outline-offset: 2px; }
+.sign-in-ways a:focus-visible { outline: 2px solid var(--ow-color-primary); outline-offset: 2px; }
 .sign-in-ways .sign-in-error { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 4px; color: var(--ow-color-error); }
 .sign-in-error svg { flex: none; margin-top: 2px; }
 /* Who signed in, as Google's password step shows the account: a chip 32px high. */
@@ -344,8 +344,7 @@ img.file-cover.whole { height: 100%; object-fit: contain; }
 .sign-in-card.own .sign-in-ways a:first-of-type { border-color: var(--ow-color-outline); background: transparent; color: var(--ow-color-primary); }
 
 .sign-in-foot { position: relative; z-index: 1; display: flex; width: min(1080px, 100%); padding: 16px 20px 0; }
-.sign-in-foot button { margin-inline-start: -16px; padding: 8px 16px; border: 0; border-radius: var(--ow-radius-8); background: transparent; font: inherit; font-size: var(--ow-font-size-12); line-height: var(--ow-font-line-16); color: var(--ow-color-on-surface); cursor: pointer; }
-.sign-in-foot button:hover { background: var(--ow-color-state-hover); }
+.sign-in-foot .ow-ui-select { width: auto; max-width: 100%; }
 @media (max-width: 840px) {
   .sign-in { align-content: start; padding: 24px 16px; }
   .sign-in-shell { grid-template-columns: minmax(0, 1fr); gap: 20px; width: min(520px, 100%); }

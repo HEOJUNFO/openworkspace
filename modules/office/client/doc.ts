@@ -72,6 +72,7 @@ export interface DocSession extends EditorSession {
  */
 /** On a phone the SDK's mobile interface draws the controls (phone.ts). */
 export const phone = true;
+export const prepareLocale = (locale: string) => docLocales[packLanguage(locale)]();
 
 export const createMount = (flavor: DocumentFlavor.TRADITIONAL | DocumentFlavor.MODERN): MountEditor<DocSession> => async (container, file, data, options) => {
   const { locale, formFactor } = options;
@@ -84,7 +85,7 @@ export const createMount = (flavor: DocumentFlavor.TRADITIONAL | DocumentFlavor.
   const kind = flavor === DocumentFlavor.MODERN ? "smartdoc" : "doc";
   const joined = together && await together.collaborationPlugins(kind, container, true, file.protected, file.id, options.view, options.presentation, file.capabilities);
   const type = univerLocale(locale);
-  const packs = await docLocales[packLanguage(locale)]();
+  const packs = await prepareLocale(locale);
   const phone = !options.review && await phoneFor(formFactor, () => import("./phone.doc"));
   const [resolvedLocale, editorLicense] = await Promise.all([placed, resolvedLicense]);
   const { univer, univerAPI } = createUniver({

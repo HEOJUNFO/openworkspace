@@ -1,4 +1,6 @@
 import { translateSettings } from "@open-workspace/core/configuration";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import { fileRef } from "@open-workspace/core/files";
 import { confirmedSpeechType, expertiseSetting, speakerRelation } from "@open-workspace/core/knowledge";
@@ -20,7 +22,7 @@ import { meetingActionEvidence } from "./knowledge-actions.ts";
 import { EVENTS } from "@open-workspace/server-core/events";
 import { NOTIFICATIONS } from "@open-workspace/server-core/notifications";
 import { MEMBERSHIPS } from "@open-workspace/server-core/memberships";
-import featuresZhCN from "./features.zh-CN.ts";
+import featuresTranslations from "./features.translations.ts";
 import { MODELS, translateFeatures } from "@open-workspace/server-core/models";
 import { PLATFORM_API, type ServerModule } from "@open-workspace/server-core/module";
 import { REGION_POLICY } from "@open-workspace/server-core/region";
@@ -29,7 +31,7 @@ import { AI_FEEDBACK_PORT } from "@open-workspace/server-core/ai-feedback";
 import { MEETING_SUMMARIES } from "./repository.ts";
 import { kind, meetingMinutes, use } from "./service.ts";
 import { actionProposals } from "./action-todos.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 
 const id = { type: "string", minLength: 1, maxLength: 256 } as const;
 const object = (properties: Record<string, unknown>, required = Object.keys(properties)) => ({ type: "object" as const, properties, required, additionalProperties: false });
@@ -39,12 +41,12 @@ const read = { ...common, requires: { scopes: ["read"] }, kind: "query", openWor
 export const minutes: ServerModule = {
   manifest: { id: "minutes", version: "0.1.0", platform: PLATFORM_API, requires: [CAPABILITIES, CONFIGURATION, MEETING_TRANSCRIPT_SOURCE, ARTIFACT_PERMISSIONS, MEETING_SUMMARIES, MODELS, EVENTS, TASKS], optional: [PASSAGE_SOURCES, CALLS, RECORDING_SPEECH_SOURCE, REGION_POLICY, MINUTES_DOCUMENTS, MEMBERSHIPS, NOTIFICATIONS, MEETING_TODOS, DOCUMENTS, AUTHORIZATION, { ...CALL_AGENDA_NOTES, lookup: "on-use" }, { ...CALL_OPEN_QUESTIONS, lookup: "on-use" }, { ...CALL_MEETING_INFO, lookup: "on-use" }, { ...AI_FEEDBACK_PORT, lookup: "on-use" }], provides: [MEETING_MINUTES_SOURCE],
     configuration: translateSettings([{ key: "minutes.automatic", type: "boolean", version: 1, effect: "live", scopes: ["organization"], default: false,
-      label: "Automatically take meeting notes", description: "When an organizer's automatic meeting transcript finishes, generate cited minutes and save them as a private Smart Doc when Office is installed. Requires automatic transcription and a configured minutes model." }], { "zh-CN": settingsZhCN }),
+      label: "Automatically take meeting notes", description: "When an organizer's automatic meeting transcript finishes, generate cited minutes and save them as a private Smart Doc when Office is installed. Requires automatic transcription and a configured minutes model." }], settingsTranslations),
     knowledge: { bindings: [{ type: "Document", resource: "minutes.summary", events: ["minutes.summary.ready", "minutes.summary.edited"] }],
       types: [{ id: confirmedSpeechType, description: "A statement cited in meeting minutes with a human-confirmed transcript speaker." }],
       relations: [{ id: speakerRelation, description: "The person was confirmed as the speaker of the cited meeting statement.", from: ["Person"], to: [confirmedSpeechType] }] },
     models: [{ id: use, label: "Meeting minutes", kind: "chat", description: "Draft minutes from authorized transcript passages with evidence.", needs: ["structured-output"], sends: ["recordings"], priority: "batch", roleFallback: true }],
-    aiFeatures: translateFeatures([{ id: "minutes.meetings", name: "Meeting minutes", description: "Draft cited minutes on request or when the organization enables notes for a meeting organizer’s automatic transcript.", uses: [use], runs: "itself" }], { "zh-CN": featuresZhCN }),
+    aiFeatures: translateFeatures([{ id: "minutes.meetings", name: "Meeting minutes", description: "Draft cited minutes on request or when the organization enables notes for a meeting organizer’s automatic transcript.", uses: [use], runs: "itself" }], featuresTranslations),
     events: [{ type: "minutes.actions.available", version: 1, resource: "minutes.summary", description: "A minutes revision contains new or edited action items for an authorized personal flow.", data: object({ summary: id, revision: { type: "integer", minimum: 1 } }) },
       { type: "minutes.recording.requested", version: 1, resource: "recording.recording", description: "The organizer requested private notes for one active recording.", data: object({ recording: id, call: id, task: id }) }, ...["ready", "requested", "edited"].map(state => ({ type: "minutes.summary." + state, version: 1, description: state === "ready" ? "A private meeting summary is ready to read." : state === "edited" ? "A caller edited one point in the private minutes." : "A person requested private meeting minutes.",
       resource: "minutes.summary", data: object({ summary: id, revision: { type: "integer", minimum: 1 }, ...(state === "ready" && { recording: id }) }, ["summary", "revision"]) }))] ,
@@ -182,7 +184,7 @@ export const minutes: ServerModule = {
     };
     const native = services.find(MINUTES_DOCUMENTS);
     const notifications = services.find(NOTIFICATIONS);
-    notifications?.catalog("minutes", { "en-US": { "minutes.notify.ready": "Your meeting minutes are ready" }, "zh-CN": { "minutes.notify.ready": "你的会议纪要已准备好" } });
+    notifications?.catalog("minutes", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
     const notify: Capability<{ summary: string; expectedRevision: number; document?: string }> = {
       definition: { ...common, id: "minutes.summary.notify", kind: "command", effect: "external", openWorld: true, requires: { scopes: ["read", "write"] },
         acts: [{ act: "notify", resource: "minutes.summary", target: "summary", reaches: ["people"] }, { act: "read", resource: "drive.file", target: "document", when: "document" }],

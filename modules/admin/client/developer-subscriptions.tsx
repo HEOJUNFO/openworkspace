@@ -3,7 +3,7 @@ import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { useCallback, useEffect, useState } from "react";
 import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
-import { displayFormats } from "@open-workspace/client-core/localization";
+import { displayFormats, displayNumber } from "@open-workspace/client-core/localization";
 import { errorText } from "@open-workspace/client-core/shell";
 import type { DeliveryView, SubscriptionView } from "@open-workspace/core/subscription";
 import { finished, type TaskView } from "@open-workspace/core/task";
@@ -165,7 +165,7 @@ function SubscriptionDetail({ id }: { id: string }) {
             <td className="ad-record-title">{when(attempt.at)}</td>
             <td data-label={t("admin.developer.eventType")}><code className="ad-code">{attempt.type}</code><p className="ad-hint ad-developer-event-id">{attempt.event}</p>
               {attempt.test && <p className="ad-hint">{t("admin.developer.testDelivery")}</p>}</td>
-            <td data-label={t("admin.developer.attempt")}>{attempt.attempt}</td>
+            <td data-label={t("admin.developer.attempt")}>{displayNumber(attempt.attempt)}</td>
             <td className="ad-record-status"><span className={`ad-status${attempt.outcome === "delivered" ? "" : attempt.outcome === "retrying" ? " task-retrying" : " refused"}`}>
               {t(`admin.developer.delivery.${attempt.outcome}`)}
             </span>{attempt.error && <p className="ad-hint">{attempt.error}</p>}

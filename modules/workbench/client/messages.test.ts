@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { interfaceLanguages } from "@open-workspace/core/localization";
 import { argumentsOf, compareCatalogs } from "@open-workspace/intl/messages";
 import { categories } from "./activity.ts";
 import english from "./messages.ts";
@@ -15,13 +16,14 @@ test("Workbench's Chinese catalog has every message, with its English source's a
   }
 });
 
-test("every Workbench metric has a label, explanation and destination in both languages", () => {
-  for (const kind of categories) {
-    const fields = ["stat", "tab", "noActivity", "counts", "open"];
+test("every Workbench metric has its labels, explanation and destination in all languages", async () => {
+  const ids = categories.flatMap((kind) => {
+    const fields = ["stat", "feed", "tab", "noActivity", "counts", "open"];
     if (kind === "tasks" || kind === "chat" || kind === "calendar") fields.push("now");
-    for (const field of fields) {
-      const id = `workbench.${field}.${kind}`;
-      assert.ok(id in english && id in chinese, id);
-    }
+    return fields.map(field => `workbench.${field}.${kind}`);
+  });
+  for (const { tag } of interfaceLanguages) {
+    const catalog: Record<string, string> = tag === "en-US" ? english : tag === "zh-CN" ? chinese : (await import(`./locales/${tag}.ts`)).default;
+    for (const id of ids) assert.ok(catalog[id]?.trim(), tag + " " + id);
   }
 });

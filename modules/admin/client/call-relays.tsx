@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
-import { useT } from "@open-workspace/client-core/i18n";
+import { translateParts, useT } from "@open-workspace/client-core/i18n";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { errorText } from "@open-workspace/client-core/shell";
 
@@ -68,9 +68,11 @@ export function RelaySettings({ onSaved }: { onSaved(): void }) {
       <p className="ad-relay-lead">{t(profile.managed ? "admin.calls.relays.managed" : "admin.calls.relays.host")}</p>
       <div className="ad-relay-grid">
         <div className="ad-relay-group">
-          <label className="ad-field">{t("admin.calls.relays.addresses")}<textarea className="ad-input" rows={4} value={addresses}
+          <label className="ad-field">{t("admin.calls.relays.addresses")}<textarea dir="ltr" className="ad-input" rows={4} value={addresses}
             onChange={event => { setAddresses(event.target.value); setSaved(false); }}/></label>
-          <p className="ad-hint">{t("admin.calls.relays.tls443Hint")}</p>
+          <p className="ad-hint">{translateParts("admin.calls.relays.tls443Hint", {
+            url: <code dir="ltr" key="url">{"turns:<host>:443?transport=tcp"}</code>,
+          })}</p>
         </div>
         <div className="ad-relay-col">
           <div className="ad-relay-group">
@@ -115,9 +117,9 @@ export function RelaySettings({ onSaved }: { onSaved(): void }) {
           </thead>
           <tbody>
             {probeReport.results.map((item) => <tr key={item.url}>
-              <td><code className="ad-code">{item.url}</code></td>
+              <td><code dir="ltr" className="ad-code">{item.url}</code></td>
               <td>
-                <code className="ad-code">{item.transport.toUpperCase()}:{item.port}</code>
+                <code dir="ltr" className="ad-code">{item.transport.toUpperCase()}:{item.port}</code>
                 {item.tls443 && <span className="ad-status rg-ok">{t("admin.calls.relays.tls443Badge")}</span>}
               </td>
               <td><span className={`ad-status ${item.ok ? "rg-ok" : "rg-failed"}`}>{t(item.ok ? "admin.operations.state.ok" : "admin.operations.state.failed")}</span></td>

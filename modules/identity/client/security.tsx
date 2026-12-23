@@ -8,7 +8,8 @@ import { installProofs } from "./proofs";
 // Requests that reach protected files carry this browser's proof, from wherever on the page they are made (EN2).
 installProofs();
 
-registerMessages("identity", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("identity", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /**
  * "Signing in and security", in the account menu among the person's own settings (K7): their passkeys, password and

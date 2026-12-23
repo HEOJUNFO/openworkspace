@@ -1,10 +1,14 @@
 /** Version of the deployment-installed extension manifest understood by the host and the public SDK. */
 export const EXTENSION_API = 1;
 
-export interface ExtensionText {
-  "en-US": string;
-  "zh-CN"?: string;
-}
+// This file also builds as a standalone SDK. Keep its manifest vocabulary independent of the
+// host runtime and check it against the interface language registry in the SDK contract test.
+const labelLanguages = [
+  "en-US", "zh-CN", "zh-TW", "zh-HK", "ja-JP", "ko-KR", "fr-FR", "de-DE", "es-ES", "ca-ES",
+  "it-IT", "pt-BR", "ru-RU", "pl-PL", "sk-SK", "id-ID", "vi-VN", "ar-SA", "fa-IR",
+] as const;
+type LabelLanguage = typeof labelLanguages[number];
+export type ExtensionText = { "en-US": string } & Partial<Record<LabelLanguage, string>>;
 
 export interface ExtensionFileAction {
   /** A capability ID in the extension's namespace, for example northstar.review.copy. */
@@ -28,7 +32,7 @@ export interface ExtensionManifest {
   fileActions?: ExtensionFileAction[];
 }
 
-function object(input: unknown, fields: string[], where: string): Record<string, unknown> {
+function object(input: unknown, fields: readonly string[], where: string): Record<string, unknown> {
   if (typeof input !== "object" || input === null || Array.isArray(input)) throw new Error(where + " must be an object.");
   const result = input as Record<string, unknown>;
   for (const field of Object.keys(result)) {
@@ -43,8 +47,12 @@ function text(input: unknown, where: string): string {
 }
 
 function translated(value: unknown, where: string): ExtensionText {
-  const labels = object(value, ["en-US", "zh-CN"], where);
-  return { "en-US": text(labels["en-US"], where + ".en-US"), ...(labels["zh-CN"] === undefined ? {} : { "zh-CN": text(labels["zh-CN"], where + ".zh-CN") }) };
+  const labels = object(value, labelLanguages, where);
+  const result: ExtensionText = { "en-US": text(labels["en-US"], where + ".en-US") };
+  for (const tag of labelLanguages) {
+    if (tag !== "en-US" && labels[tag] !== undefined) result[tag] = text(labels[tag], where + "." + tag);
+  }
+  return result;
 }
 
 function list<T>(value: unknown, where: string, read: (item: unknown) => T): T[] {
@@ -99,8 +107,8 @@ export const defineExtension = (manifest: ExtensionManifest) => parseExtension(m
 /** The host supplies its negotiated message fallback chain, preserving script and region boundaries. */
 export function extensionText(value: ExtensionText, locales: readonly string[]): string {
   for (const locale of locales) {
-    if (locale === "zh-CN" && value["zh-CN"]) return value["zh-CN"];
-    if (locale === "en-US") return value["en-US"];
+    const tag = labelLanguages.find(language => language === locale);
+    if (tag && value[tag]) return value[tag];
   }
   return value["en-US"];
 }

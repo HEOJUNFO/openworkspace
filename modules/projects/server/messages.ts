@@ -128,4 +128,9 @@ export default {
   "projects.review.file": "Project file",
   "projects.review.task": "Project task",
   "projects.review.title": "{title} · Project review",
+  "projects.notify.reminder": "Project reminder · {title}",
+  "projects.notify.policyUpdated": "Policy updated: {title} (v{version})",
+  "projects.notify.policyUpdatedBody": "Effective {effectiveFrom}: {summary}",
+  "projects.availability.guest": "Guests cannot access workspace project workflows.",
+  "projects.availability.service": "Service accounts cannot access member project workflows.",
 };

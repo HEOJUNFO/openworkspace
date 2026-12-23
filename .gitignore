@@ -16,6 +16,7 @@ apps/api/src/modules.ts
 apps/api/src/interfaces.ts
 apps/web/src/apps/modules.ts
 apps/web/src/apps/admin.ts
+apps/web/src/setup-*.json
 apps/web/src/interfaces.ts
 services/mail/target/
 

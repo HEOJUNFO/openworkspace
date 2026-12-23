@@ -29,9 +29,24 @@
         "display": {
           "name": "Office import and export",
           "translations": {
-            "zh-CN": {
-              "name": "Office 导入导出"
-            }
+            "zh-CN": { "name": "Office 导入导出" },
+            "zh-TW": { "name": "Office 匯入與匯出" },
+            "zh-HK": { "name": "Office 匯入及匯出" },
+            "ja-JP": { "name": "Office のインポートとエクスポート" },
+            "ko-KR": { "name": "Office 가져오기 및 내보내기" },
+            "fr-FR": { "name": "Importation et exportation Office" },
+            "de-DE": { "name": "Office-Import und -Export" },
+            "es-ES": { "name": "Importación y exportación de Office" },
+            "ca-ES": { "name": "Importació i exportació de l’Office" },
+            "it-IT": { "name": "Importazione ed esportazione di Office" },
+            "pt-BR": { "name": "Importação e exportação do Office" },
+            "ru-RU": { "name": "Импорт и экспорт Office" },
+            "pl-PL": { "name": "Import i eksport plików Office" },
+            "sk-SK": { "name": "Import a export súborov Office" },
+            "id-ID": { "name": "Impor dan ekspor Office" },
+            "vi-VN": { "name": "Nhập và xuất tệp Office" },
+            "ar-SA": { "name": "استيراد ملفات Office وتصديرها" },
+            "fa-IR": { "name": "درون‌ریزی و برون‌بری فایل‌های Office" }
           }
         }
       },
@@ -42,9 +57,24 @@
         "display": {
           "name": "File covers",
           "translations": {
-            "zh-CN": {
-              "name": "文件封面"
-            }
+            "zh-CN": { "name": "文件封面" },
+            "zh-TW": { "name": "檔案封面" },
+            "zh-HK": { "name": "檔案封面" },
+            "ja-JP": { "name": "ファイルの表紙" },
+            "ko-KR": { "name": "파일 표지" },
+            "fr-FR": { "name": "Couvertures des fichiers" },
+            "de-DE": { "name": "Dateideckblätter" },
+            "es-ES": { "name": "Portadas de archivos" },
+            "ca-ES": { "name": "Portades dels fitxers" },
+            "it-IT": { "name": "Copertine dei file" },
+            "pt-BR": { "name": "Capas de arquivos" },
+            "ru-RU": { "name": "Обложки файлов" },
+            "pl-PL": { "name": "Okładki plików" },
+            "sk-SK": { "name": "Titulné strany súborov" },
+            "id-ID": { "name": "Sampul file" },
+            "vi-VN": { "name": "Ảnh bìa tệp" },
+            "ar-SA": { "name": "أغلفة الملفات" },
+            "fa-IR": { "name": "جلد فایل‌ها" }
           }
         }
       },
@@ -55,9 +85,24 @@
         "display": {
           "name": "Document tools",
           "translations": {
-            "zh-CN": {
-              "name": "文档工具"
-            }
+            "zh-CN": { "name": "文档工具" },
+            "zh-TW": { "name": "文件工具" },
+            "zh-HK": { "name": "文件工具" },
+            "ja-JP": { "name": "ドキュメント ツール" },
+            "ko-KR": { "name": "문서 도구" },
+            "fr-FR": { "name": "Outils de document" },
+            "de-DE": { "name": "Dokumentwerkzeuge" },
+            "es-ES": { "name": "Herramientas de documentos" },
+            "ca-ES": { "name": "Eines de documents" },
+            "it-IT": { "name": "Strumenti per i documenti" },
+            "pt-BR": { "name": "Ferramentas de documentos" },
+            "ru-RU": { "name": "Инструменты для документов" },
+            "pl-PL": { "name": "Narzędzia do dokumentów" },
+            "sk-SK": { "name": "Nástroje pre dokumenty" },
+            "id-ID": { "name": "Alat dokumen" },
+            "vi-VN": { "name": "Công cụ tài liệu" },
+            "ar-SA": { "name": "أدوات المستندات" },
+            "fa-IR": { "name": "ابزارهای سند" }
           }
         }
       },
@@ -68,9 +113,24 @@
         "display": {
           "name": "Document settings",
           "translations": {
-            "zh-CN": {
-              "name": "文档设置"
-            }
+            "zh-CN": { "name": "文档设置" },
+            "zh-TW": { "name": "文件設定" },
+            "zh-HK": { "name": "文件設定" },
+            "ja-JP": { "name": "ドキュメントの設定" },
+            "ko-KR": { "name": "문서 설정" },
+            "fr-FR": { "name": "Paramètres des documents" },
+            "de-DE": { "name": "Dokumenteinstellungen" },
+            "es-ES": { "name": "Configuración de documentos" },
+            "ca-ES": { "name": "Configuració dels documents" },
+            "it-IT": { "name": "Impostazioni dei documenti" },
+            "pt-BR": { "name": "Configurações de documentos" },
+            "ru-RU": { "name": "Настройки документов" },
+            "pl-PL": { "name": "Ustawienia dokumentów" },
+            "sk-SK": { "name": "Nastavenia dokumentov" },
+            "id-ID": { "name": "Setelan dokumen" },
+            "vi-VN": { "name": "Chế độ cài đặt tài liệu" },
+            "ar-SA": { "name": "إعدادات المستندات" },
+            "fa-IR": { "name": "تنظیمات سند" }
           }
         }
       }

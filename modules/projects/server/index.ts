@@ -1,5 +1,5 @@
 import { workspacePage } from "@open-workspace/server-core/address";
-import { LOCALIZATION } from "@open-workspace/server-core/localization";
+import { LOCALIZATION, moduleMessages } from "@open-workspace/server-core/localization";
 import { type PinnedAnchor } from "@open-workspace/core/anchors";
 import type { Availability } from "@open-workspace/core/capability";
 import { translateSettings, type ConfigScope } from "@open-workspace/core/configuration";
@@ -42,6 +42,9 @@ import { registerPolicyRoutes } from "./policy-routes.ts";
 import { PROJECTS_REPOSITORY, memoryProjectsRepository } from "./project-repository.ts";
 import { createProjectsService } from "./project-service.ts";
 import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
+import featuresTranslations from "./features.translations.ts";
 import { createGoalAdvisorService } from "./project-advisor-service.ts";
 import { createGoalWatchService } from "./project-watch-service.ts";
 import { createGoalReportService } from "./report-service.ts";
@@ -49,25 +52,14 @@ import { createGoalPassageSource } from "./project-knowledge.ts";
 import { createProjectCapabilities, projectEvents } from "./project-capabilities.ts";
 import { registerGoalRoutes } from "./project-routes.ts";
 
-const notificationTexts = {
-  "en-US": {
-    "projects.notify.reminder": "Project reminder · {title}",
-    "projects.notify.policyUpdated": "Policy updated: {title} (v{version})",
-    "projects.notify.policyUpdatedBody": "Effective {effectiveFrom}: {summary}",
-  },
-  "zh-CN": {
-    "projects.notify.reminder": "项目提醒 · {title}",
-    "projects.notify.policyUpdated": "制度已更新：{title}（v{version}）",
-    "projects.notify.policyUpdatedBody": "自 {effectiveFrom} 起生效：{summary}",
-  },
-};
+const messages = moduleMessages(english, { "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
 
-const memberAvailability = (context: ExecutionContext): Availability => {
+const memberAvailability = async (context: ExecutionContext): Promise<Availability> => {
   if (context.role === "guest") {
-    return { state: "unsupported", reason: "Guests cannot access workspace project workflows." };
+    return { state: "unsupported", reason: (await messages(context))("projects.availability.guest") };
   }
   if (context.actor.kind === "service") {
-    return { state: "unsupported", reason: "Service accounts cannot access member project workflows." };
+    return { state: "unsupported", reason: (await messages(context))("projects.availability.service") };
   }
   return { state: "ready" };
 };
@@ -137,23 +129,9 @@ export const projects: ServerModule = {
           proposed: true,
         },
       ],
-      {
-        "zh-CN": {
-          [PROJECT_AI_FEATURE]: {
-            name: "项目摘要与汇报",
-            description: "根据当前可见的项目资料总结进展并起草汇报。",
-          },
-        },
-      },
+      featuresTranslations,
     ),
-    configuration: translateSettings(projectSettings, {
-      "zh-CN": {
-        "projects.managerVisibility": {
-          label: "允许组织架构上级只读查看下属项目",
-          description: "开启后，组织架构中的直属与隔级上级可以只读查看团队成员的项目，便于统筹进展与复盘；所有关联云盘文件、历史快照与 OA 审批仍严格遵循查看者本人的实时访问权限。",
-        },
-      },
-    }),
+    configuration: translateSettings(projectSettings, settingsTranslations),
     privileges: [
       {
         id: POLICY_DRAFT_PRIVILEGE,
@@ -340,7 +318,7 @@ export const projects: ServerModule = {
 
   start(server, services) {
     const notifications = services.find(NOTIFICATIONS);
-    notifications?.catalog("projects", notificationTexts);
+    notifications?.catalog("projects", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
     services.find(SERVER_SKILLS)?.add("projects", new URL("../skills/", import.meta.url));
 
     const projectRecordsRepository = services.get(PROJECT_RECORDS_REPOSITORY);

@@ -89,8 +89,11 @@
   background: var(--ow-color-surface-container);
 }
 .app-dialog.lr-chooser input[type=search] { width: 100%; min-width: 0; background: var(--ow-color-surface); }
+.lr-language-results { block-size: min(320px, 44dvh); overflow-y: auto; padding-inline: 4px; margin-inline: -4px; }
+.lr-language-results[data-compact=true] { block-size: 88px; }
 .lr-choices { display: flex; align-items: center; flex-wrap: wrap; min-height: var(--ow-control-height-compact); gap: var(--ow-control-gap-inline); margin-block-start: var(--ow-control-gap-inline); }
-.lr-choices [role="status"] { margin: 0; }
+.lr-choices small { flex-basis: 100%; }
+.lr-chooser [role="status"] { margin: 0; }
 .lr-choices button {
   min-height: var(--ow-control-height-compact); padding: 0 12px; border: 1px solid var(--ow-color-outline); border-radius: var(--ow-radius-16);
   background: transparent; color: var(--ow-color-on-surface); cursor: pointer;

@@ -115,7 +115,8 @@ test("BP31: an administrator manages SCIM 2.0 tokens, runs a bulk CSV import wit
     await expect(previewTable).toContainText("Error");
     await expect(previewTable).toContainText("formula");
 
-    await hedy.getByRole("button", { name: "Apply 1 change(s)" }).click();
+    await expect(hedy.getByRole("status")).toContainText("Preview of 2 rows. 1 to create, 0 to update, 0 to suspend, 0 to reactivate, 1 error.");
+    await hedy.getByRole("button", { name: "Apply 1 change", exact: true }).click();
     await expect(hedy.getByRole("heading", { name: "Import applied" })).toBeVisible();
 
     // Confirm both SCIM-provisioned and CSV-imported users appear in Admin › Directory › Users.

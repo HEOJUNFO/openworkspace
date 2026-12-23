@@ -20,6 +20,8 @@ export default {
   "identity.request.definition.empty": "None",
   "identity.request.definition.missing": "The changes could not be loaded. Reopen the request to review them.",
   "identity.request.definition.base": "Version {version}",
+  "identity.setup.administrator.title": "The administrator and the organization",
+  "identity.setup.administrator.description": "Who administers the workspace and how they sign in, the organization's name, and its language, formats and time zone.",
   "identity.request.file.confirmDecline": "Confirm decline",
   "identity.request.file.confirmApprove": "Confirm approval",
   "identity.request.file.declineTitle": "Decline this request?",

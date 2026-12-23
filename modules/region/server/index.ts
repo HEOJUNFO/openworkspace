@@ -18,12 +18,13 @@ import { REGION_POLICY, residencyActions, type ResidencyAction } from "@open-wor
 import { TASKS } from "@open-workspace/server-core/tasks";
 import { TIME } from "@open-workspace/server-core/time";
 import { createComplianceReporter, resolveDepartmentRegionViews, type ComplianceReport, type DepartmentRegionView } from "./compliance.ts";
+import { findingMessage, regionMessages, type RegionTranslator } from "./localization.ts";
 import { assignmentChanged, createMoves, migrationChanged, oldCopiesKey, type Moves } from "./moves.ts";
 import { createOperations } from "./operations.ts";
 import { createResidency, HOST_ENTRY, policyKeys, REGION_ID, RESIDENCY_CHECK, type Residency } from "./policy.ts";
 import { migrationEnded, migrationStates, REGION_REPOSITORY, type MigrationRecord, type RegionRecord, type RegionRepository } from "./repository.ts";
 import { REGION_TRANSPORT } from "./transport.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 
 /*
  * Region on the server (G9). It keeps four things apart from everything a person sets for themselves:
@@ -373,7 +374,7 @@ export const regionOperations = {
         languages: {
           type: "array", items: {
             type: "object", required: ["tag", "name", "texts", "formats"],
-            properties: { tag: { type: "string" }, name: { type: "string" }, texts: { type: "string", description: "complete, or fallback when it has no texts of its own yet." }, formats: { type: "boolean", description: "Whether the runtime formats it itself." } },
+            properties: { tag: { type: "string" }, name: { type: "string" }, texts: { type: "string", description: "complete after review, partial while awaiting review, or fallback when the language has no texts of its own." }, formats: { type: "boolean", description: "Whether the runtime formats it itself." } },
           },
         },
         fonts: { type: "object", required: ["managed", "families"], properties: { managed: { type: "boolean" }, families: { type: "array", items: { type: "string" } } } },
@@ -443,10 +444,12 @@ export const departmentRegionChanged = {
 export const regionEvents = [policyChanged, regionRegistered, regionRemoved, assignmentChanged, migrationChanged, departmentRegionChanged];
 
 /** A move as it is shown: its times as instants, and whether anything blocks it. */
-export function shownMigration(move: MigrationRecord): MigrationView {
+export function shownMigration(move: MigrationRecord, t: RegionTranslator): MigrationView {
   const { workspace: _workspace, assignmentVersion: _assignmentVersion, requestedAt, authorizedAt, switchedAt, endedAt, recoveryPoint, oldCopies, history, ...rest } = move;
   return {
-    ...rest, ready: !move.findings.some((finding) => finding.state === "blocked"), requestedAt: instant(requestedAt),
+    ...rest,
+    findings: move.findings.map((finding) => ({ check: finding.check, state: finding.state, message: findingMessage(finding, t) })),
+    ready: !move.findings.some((finding) => finding.state === "blocked"), requestedAt: instant(requestedAt),
     ...(authorizedAt !== undefined ? { authorizedAt: instant(authorizedAt) } : {}), ...(switchedAt !== undefined ? { switchedAt: instant(switchedAt) } : {}),
     ...(endedAt !== undefined ? { endedAt: instant(endedAt) } : {}), ...(recoveryPoint ? { recoveryPoint: { id: recoveryPoint.id, at: instant(recoveryPoint.at) } } : {}),
     ...(oldCopies ? { oldCopies: { state: oldCopies.state, until: instant(oldCopies.until), ...(oldCopies.removedAt !== undefined ? { removedAt: instant(oldCopies.removedAt) } : {}) } } : {}),
@@ -611,24 +614,25 @@ export function regionCapabilities(options: {
     }),
     capability<{ target: string; note?: string }>(ops.planMigration, async (input, context) => {
       organization(context, "plan moving it to another region");
-      return shownMigration(await moves.plan(context, input));
+      return shownMigration(await moves.plan(context, input), await regionMessages(context));
     }),
     capability<{ id: string }>(ops.getMigration, async (input, context) => {
       organization(context, "read its moves between regions");
-      return shownMigration(await moves.get(context.workspace, input.id));
+      return shownMigration(await moves.get(context.workspace, input.id), await regionMessages(context));
     }),
     capability<{ limit?: number }>(ops.listMigrations, async (input, context) => {
       organization(context, "read its moves between regions");
-      return (await moves.list(context.workspace, input.limit ?? 20)).map(shownMigration);
+      const t = await regionMessages(context);
+      return (await moves.list(context.workspace, input.limit ?? 20)).map((move) => shownMigration(move, t));
     }),
     capability<{ id: string; expectedVersion: number }>(ops.executeMigration, async (input, context) => {
       // Moving data between regions is the operator's to authorize: the organization asked for it by planning it.
       deployment(context, "start a move between regions");
-      return shownMigration(await moves.execute(context, input));
+      return shownMigration(await moves.execute(context, input), await regionMessages(context));
     }),
     capability<{ id: string }>(ops.cancelMigration, async (input, context) => {
       organization(context, "cancel its move to another region");
-      return shownMigration(await moves.cancel(context, input));
+      return shownMigration(await moves.cancel(context, input), await regionMessages(context));
     }),
     capability<Record<string, never>>(ops.getOperations, async (_input, context) => {
       deployment(context, "see what the server runs on");
@@ -655,7 +659,7 @@ export const region: ServerModule = {
   manifest: {
     id: "region", version: "0.1.0", platform: PLATFORM_API, essential: true,
     requires: [REGION_REPOSITORY, CONFIGURATION, EVENTS, TASKS], optional: [AUDIT_LOG, REGION_TRANSPORT, TIME, SERVER_SKILLS, { ...MEMBERSHIPS, lookup: "on-use" }], provides: [REGION_POLICY],
-    configuration: translateSettings(regionSettings, { "zh-CN": settingsZhCN }), events: regionEvents,
+    configuration: translateSettings(regionSettings, settingsTranslations), events: regionEvents,
     privileges: [
       {
         id: "region.residency.manage",

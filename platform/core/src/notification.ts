@@ -21,12 +21,15 @@ export const NOTIFICATION_INBOX = "notifications.inbox";
 /**
  * A parameter of a notification's text. Text and numbers are used as they are. A person is named by id and drawn from
  * the directory when rendered, so a renamed person reads right. An instant is shown in the reader's time zone, and
- * names the zone it was planned in when that differs (GLB-025, GLB-028).
+ * names the zone it was planned in when that differs (GLB-025, GLB-028). Fractions and counts remain numeric
+ * so the reader's format region applies. Only codes the sender registered for this field have translated labels.
  */
 export type NotificationParam =
   | string
   | number
   | { person: string }
+  | { fraction: number }
+  | { counts: Record<string, number> }
   | { instant: Instant; timeZone?: TimeZoneId; style?: "time" | "date" | "dateTime" };
 
 /** A message of the sending module's catalog, by id, with its parameters. Never a sentence put together (GLB-019). */

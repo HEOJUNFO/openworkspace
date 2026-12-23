@@ -80,7 +80,7 @@ import { adminFileCapabilities } from "./admin.ts";
 import { blobOf, byteRange, capped, newBlobKey, releasing, sweepBlobs, textOf, UPLOAD_LIFETIME } from "./blobs.ts";
 import { firstDayFiles, withdrawSamples } from "./first-day.ts";
 import { documentsOf, type Announce } from "./documents.ts";
-import featuresZhCN from "./features.zh-CN.ts";
+import featuresTranslations from "./features.translations.ts";
 import { assertNoDriveLegalHold, assertSharedDrivePlacementLimits, readSharedDriveLimits, sharedDriveGovernanceCapabilities } from "./limits.ts";
 import { planChange, prepareMove } from "./moves.ts";
 import { CREATE_TEAM_DRIVE, fileWriter } from "./projects.ts";
@@ -96,8 +96,8 @@ import { readableSentPlaces, sendingCapabilities } from "./sending.ts";
 import { partsInUseReaders, spaceCapabilities, spaceOf } from "./space.ts";
 import { createDriveQuotaCheck, driveStorageContributor, driveStorageSummaryCap } from "./storage-quota.ts";
 import { draftEvents, draftsOf } from "./drafts.ts";
-import driveSettingsZhCN from "./drive-settings.zh-CN.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import driveSettingsTranslations from "./drive-settings.translations.ts";
+import settingsTranslations from "./settings.translations.ts";
 
 /*
  * The file catalog and the content of the files, kept on the server so that every browser, and every program
@@ -110,7 +110,8 @@ import settingsZhCN from "./settings.zh-CN.ts";
  * sees of it and may do there, every route and every capability asks the authorization service (access.ts).
  */
 
-const creationMessages = moduleMessages(english, { "zh-CN": chinese });
+const creationMessages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 
 // Ids are made here or come from a browser's catalog on import. Either way they also make the keys of their bytes.
 const ID = "^[A-Za-z0-9_-]{1,80}$";
@@ -226,7 +227,7 @@ export const files: ServerModule = {
   manifest: {
     id: "files", version: "0.1.0", platform: 1, essential: true, requires: [FILES_REPOSITORY, CONFIGURATION, BLOB_STORAGE], optional: [{ ...IMAGE_RESULT, lookup: "on-use" }, ADDRESS_BOOK, ADDRESS_BOOK_DIRECTORY, EVENTS, AUTHORIZATION, AUDIENCES, MEMBERSHIPS, TRUSTED_DOMAINS, { ...ORGANIZATION_ROLES, lookup: "on-use" }, SERVICE_ACCOUNTS, PASSAGE_SOURCES, UPLOAD_PASSAGES, PDF_PASSAGES, AUDIT_LOG, REQUESTS, RESOURCE_LINKS, DOCUMENT_REVIEW, CAPABILITIES, DATA_EXPORTERS, STORAGE_QUOTA_PORT, RETENTION_PORT, MODELS, REGION_POLICY, { ...AI_DISCLOSURE_PORT, lookup: "on-use" }, { ...APPROVAL_CATEGORIES, lookup: "on-use" }, { ...AWAY_DELEGATE_PORT, lookup: "on-use" }, { ...PROJECT_IDENTITY_PORT, lookup: "on-use" }], provides: [DOCUMENTS, DRIVE_APPROVALS_PORT, FILE_LABELS, FIRST_DAY_FILES, MINUTES_DOCUMENTS, CREATE_TEAM_DRIVE, DRIVE_SOURCES, HANDOVERS, DRIVE_IMPORT_PORT, PARTS_IN_USE],
     resourceLinks: [driveResourceLinks],
-    configuration: translateSettings(settings, { "zh-CN": settingsZhCN }), events: [...fileEvents, ...draftEvents],
+    configuration: translateSettings(settings, settingsTranslations), events: [...fileEvents, ...draftEvents],
     // Who made a file, for the knowledge graph (KNO-020). Taken from the file, so only those who may read it are shown
     // it, and it leaves the graph with the file. Folders and shared drives are places, not documents.
     knowledge: { facts: [{ event: "files.file.created", source: { resource: "drive.file", id: "id" }, when: { field: "kind", notIn: ["folder", "project"] },
@@ -1795,10 +1796,10 @@ export const teamDrives: ServerModule = {
   manifest: {
     id: "drive", version: "0.1.0", platform: 1, essential: true,
     requires: [FILES_REPOSITORY, CREATE_TEAM_DRIVE, AUTHORIZATION], optional: [EVENTS, MEMBERSHIPS, TRUSTED_DOMAINS, SERVICE_ACCOUNTS, SERVER_SKILLS, CONFIGURATION, REQUESTS],
-    configuration: translateSettings(driveApprovalSettings, { "zh-CN": driveSettingsZhCN }),
+    configuration: translateSettings(driveApprovalSettings, driveSettingsTranslations),
     events: [...Object.values(teamDriveEvents), ...Object.values(teamDriveGovernanceEvents), ...Object.values(driveLabelEvents), ...Object.values(driveAiEvents), ...Object.values(driveApprovalEvents)],
     models: [...driveModelUses],
-    aiFeatures: translateFeatures(driveModelFeatures, { "zh-CN": featuresZhCN }),
+    aiFeatures: translateFeatures(driveModelFeatures, featuresTranslations),
     notificationResources: [{ app: "drive", type: FILE }],
     attentionKinds: [
       {

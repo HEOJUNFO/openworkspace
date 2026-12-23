@@ -265,6 +265,25 @@ for (const engine of ["sqlite", "postgres"] as const) {
   });
 }
 
+test("sqlite: call readiness and deployment checks follow the reader and keep service identifiers (GLB-019, RAT-28)", async (t) => {
+  const { app, http } = await start(t, "sqlite", { WORKSPACE_MODULES: "organization,authorization,admin,localization,rtc,meet" });
+  const owner = await app.person("ada", "owner");
+  const readers: [string, RegExp][] = [
+    ["en-US", /no media service/i], ["zh-CN", /媒体服务/], ["ja-JP", /メディアサービス/], ["ar-SA", /خدمة وسائط/],
+  ];
+  for (const [expectedVersion, [value, match]] of readers.entries()) {
+    await http("localization.preferences.update", { changes: { uiLocale: { value, expectedVersion } } }, owner);
+    const { media } = await http("rtc.service.get", {}, owner);
+    assert.equal(media.state, "not_configured");
+    assert.match(media.reason, match);
+    const { checks } = await http("rtc.deployment.check", {}, owner);
+    const message = checks.find((entry: { id: string }) => entry.id === "media").message;
+    assert.match(message, match);
+    assert.match(message, /WORKSPACE_RTC_MEDIA_URL/);
+    assert.match(message, /WORKSPACE_RTC_MEDIA_SECRET/);
+  }
+});
+
 test("sqlite: a media service whose region nobody declared does not meet a policy that limits processing (RAT-28)", async (t) => {
   const secret = randomBytes(32).toString("hex");
   const media = await mediaStandIn(t, secret);

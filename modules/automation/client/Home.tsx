@@ -301,7 +301,7 @@ export function Discover({ compact, approvals }: { compact?: boolean; approvals?
 }
 
 /** What a flow's starter is, in a few words. */
-export function starterLine(flow: FlowView, t: (id: string, params?: Record<string, string>) => string) {
+export function starterLine(flow: FlowView, t: ReturnType<typeof useT>) {
   const kind = starterKind(flow.definition);
   const label = t(starterKinds[kind]);
   if (kind === "schedule") return `${label} · ${scheduleLine(flow.definition, t)}`;
@@ -408,7 +408,7 @@ export function MyFlows({ compact, me, onRan }: { compact?: boolean; me?: string
     </>}
     {failing.map((flow) => <p key={flow.id} className="fl-notice" role="alert">
       {flow.paused ? <CirclePause size={18}/> : <CircleAlert size={18}/>}
-      {flow.paused ? t("flows.mine.paused", { name: flow.name, reason: flow.paused.reason }) : t("flows.mine.failing", { name: flow.name, count: String(flow.failing!.runs), message: flow.failing!.error ? failureMessage(flow.failing!.error, t) : "" })}
+      {flow.paused ? t("flows.mine.paused", { name: flow.name, reason: flow.paused.reason }) : t("flows.mine.failing", { name: flow.name, count: flow.failing!.runs, message: flow.failing!.error ? failureMessage(flow.failing!.error, t) : "" })}
       <a href={`#/flows/f/${flow.id}`}>{t("flows.mine.open")}</a>
     </p>)}
     {problem && <p className="fl-error" role="alert">{problem}</p>}

@@ -1,4 +1,6 @@
 import { useAdminList } from "@open-workspace/client-core/admin";
+import { displayNumber } from "@open-workspace/client-core/localization";
+import { displayStorageBytes } from "@open-workspace/client-core/model";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useSession } from "@open-workspace/client-core/account";
@@ -9,7 +11,7 @@ import { errorText } from "@open-workspace/client-core/shell";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import {
-  BYTES_PER_GB, BYTES_PER_KB, BYTES_PER_MB, BYTES_PER_TB, adminStorageCapabilities, formatStorageBytes,
+  BYTES_PER_GB, BYTES_PER_KB, BYTES_PER_MB, BYTES_PER_TB, adminStorageCapabilities,
   type StorageDriveUsage, type StorageLimitsView, type StoragePoolOverview, type StorageUserUsage,
 } from "@open-workspace/core/storage-quota";
 import "./storage.css";
@@ -263,9 +265,9 @@ export default function Storage() {
             <span className={`stg-badge ${overview.status}`}>{t(`admin.storage.status.${overview.status}`)}</span>
           </div>
           <div className="stg-big-stat">
-            <strong>{formatStorageBytes(overview.usedBytes)}</strong>
+            <strong>{displayStorageBytes(overview.usedBytes)}</strong>
             <span className="stg-muted">
-              {t("admin.storage.ofPoolTotal", { total: formatStorageBytes(overview.poolTotalBytes), percent: String(overview.percentUsed) })}
+              {t("admin.storage.ofPoolTotal", { total: displayStorageBytes(overview.poolTotalBytes), percent: displayNumber(overview.percentUsed / 100, { style: "percent", maximumFractionDigits: 1 }) })}
             </span>
           </div>
           <div
@@ -280,10 +282,10 @@ export default function Storage() {
           </div>
           <p className="stg-muted">
             {t("admin.storage.poolFormula", {
-              seats: String(overview.licensedSeats),
-              perSeat: formatStorageBytes(overview.perSeatBytes),
-              extra: formatStorageBytes(overview.extraPoolBytes),
-              remaining: formatStorageBytes(overview.remainingBytes),
+              seats: overview.licensedSeats,
+              perSeat: displayStorageBytes(overview.perSeatBytes),
+              extra: displayStorageBytes(overview.extraPoolBytes),
+              remaining: displayStorageBytes(overview.remainingBytes),
             })}
           </p>
         </section>
@@ -291,7 +293,7 @@ export default function Storage() {
         <section className="stg-card" aria-label={t("admin.storage.appsHeading")}>
           <div className="stg-card-head">
             <h2>{t("admin.storage.appsHeading")}</h2>
-            <span className="stg-muted">{formatStorageBytes(overview.usedBytes)}</span>
+            <span className="stg-muted">{displayStorageBytes(overview.usedBytes)}</span>
           </div>
           <div className="stg-stack" aria-hidden="true">
             {overview.byApp.drive > 0 && <div className="stg-seg-drive" style={{ width: `${(overview.byApp.drive / appTotal) * 100}%` }}/>}
@@ -305,7 +307,7 @@ export default function Storage() {
                 <span className={`stg-dot stg-seg-${app}`} aria-hidden="true"/>
                 <div className="stg-app-meta">
                   <span className="stg-muted">{t(`admin.storage.app.${app}`)}</span>
-                  <strong>{formatStorageBytes(overview.byApp[app])}</strong>
+                  <strong>{displayStorageBytes(overview.byApp[app])}</strong>
                 </div>
               </div>
             ))}
@@ -411,12 +413,12 @@ export default function Storage() {
                       <div><PersonChip id={user.userId} name={user.name} size={22}/></div>
                       {user.email && <div className="stg-muted">{user.email}</div>}
                     </td>
-                    <td data-label={t("admin.storage.app.drive")}>{formatStorageBytes(user.byApp.drive)}</td>
-                    <td data-label={t("admin.storage.app.mail")}>{formatStorageBytes(user.byApp.mail)}</td>
-                    <td data-label={t("admin.storage.app.chat")}>{formatStorageBytes(user.byApp.chat)}</td>
-                    <td data-label={t("admin.storage.app.meet")}>{formatStorageBytes(user.byApp.meet)}</td>
-                    <td data-label={t("admin.storage.col.total")}><strong>{formatStorageBytes(user.usedBytes)}</strong></td>
-                    <td data-label={t("admin.storage.col.limit")}>{user.effectiveLimitBytes !== null ? formatStorageBytes(user.effectiveLimitBytes) : t("admin.storage.poolShared")}</td>
+                    <td data-label={t("admin.storage.app.drive")}>{displayStorageBytes(user.byApp.drive)}</td>
+                    <td data-label={t("admin.storage.app.mail")}>{displayStorageBytes(user.byApp.mail)}</td>
+                    <td data-label={t("admin.storage.app.chat")}>{displayStorageBytes(user.byApp.chat)}</td>
+                    <td data-label={t("admin.storage.app.meet")}>{displayStorageBytes(user.byApp.meet)}</td>
+                    <td data-label={t("admin.storage.col.total")}><strong>{displayStorageBytes(user.usedBytes)}</strong></td>
+                    <td data-label={t("admin.storage.col.limit")}>{user.effectiveLimitBytes !== null ? displayStorageBytes(user.effectiveLimitBytes) : t("admin.storage.poolShared")}</td>
                     <td className="ad-record-status"><span className={`stg-badge ${user.status}`}>{t(`admin.storage.status.${user.status}`)}</span></td>
                     <td>
                       <button type="button" className="ad-button" onClick={() => openUserEditor(user)}>
@@ -458,10 +460,10 @@ export default function Storage() {
                 {drivePage.rows.map((drive) => (
                   <tr key={drive.driveId}>
                     <td className="ad-record-title">{drive.name}</td>
-                    <td data-label={t("admin.storage.col.files")}>{drive.fileCount}</td>
-                    <td data-label={t("admin.storage.col.trash")}>{formatStorageBytes(drive.trashedBytes)}</td>
-                    <td data-label={t("admin.storage.col.total")}><strong>{formatStorageBytes(drive.usedBytes)}</strong></td>
-                    <td data-label={t("admin.storage.col.limit")}>{drive.limitBytes !== null ? formatStorageBytes(drive.limitBytes) : t("admin.storage.poolShared")}</td>
+                    <td data-label={t("admin.storage.col.files")}>{displayNumber(drive.fileCount)}</td>
+                    <td data-label={t("admin.storage.col.trash")}>{displayStorageBytes(drive.trashedBytes)}</td>
+                    <td data-label={t("admin.storage.col.total")}><strong>{displayStorageBytes(drive.usedBytes)}</strong></td>
+                    <td data-label={t("admin.storage.col.limit")}>{drive.limitBytes !== null ? displayStorageBytes(drive.limitBytes) : t("admin.storage.poolShared")}</td>
                     <td className="ad-record-status"><span className={`stg-badge ${drive.status}`}>{t(`admin.storage.status.${drive.status}`)}</span></td>
                     <td>
                       <button type="button" className="ad-button" onClick={() => openDriveEditor(drive)}>
@@ -482,15 +484,15 @@ export default function Storage() {
         <div className="stg-cleanup-kpis">
           <div className="stg-kpi">
             <span className="stg-muted">{t("admin.storage.reclaimable")}</span>
-            <strong>{formatStorageBytes(overview.cleanup.totalReclaimableBytes)}</strong>
+            <strong>{displayStorageBytes(overview.cleanup.totalReclaimableBytes)}</strong>
           </div>
           <div className="stg-kpi">
-            <span className="stg-muted">{t("admin.storage.trashItems", { count: String(overview.cleanup.trashedCount) })}</span>
-            <strong>{formatStorageBytes(overview.cleanup.trashedBytes)}</strong>
+            <span className="stg-muted">{t("admin.storage.trashItems", { count: overview.cleanup.trashedCount })}</span>
+            <strong>{displayStorageBytes(overview.cleanup.trashedBytes)}</strong>
           </div>
           <div className="stg-kpi">
-            <span className="stg-muted">{t("admin.storage.draftItems", { count: String(overview.cleanup.draftsCount) })}</span>
-            <strong>{formatStorageBytes(overview.cleanup.draftsBytes)}</strong>
+            <span className="stg-muted">{t("admin.storage.draftItems", { count: overview.cleanup.draftsCount })}</span>
+            <strong>{displayStorageBytes(overview.cleanup.draftsBytes)}</strong>
           </div>
         </div>
         {overview.cleanup.largestFiles.length === 0
@@ -510,7 +512,7 @@ export default function Storage() {
                   <tr key={item.id}>
                     <td className="ad-record-title">{item.name}</td>
                     <td data-label={t("admin.storage.col.owner")}>{item.ownerId ? <PersonChip id={item.ownerId} name={item.ownerName} size={22}/> : "—"}</td>
-                    <td data-label={t("admin.storage.col.size")}><strong>{formatStorageBytes(item.bytes)}</strong></td>
+                    <td data-label={t("admin.storage.col.size")}><strong>{displayStorageBytes(item.bytes)}</strong></td>
                     <td className="stg-muted">{item.kind === "trash" ? t("admin.storage.removeTrash")
                       : item.kind === "large_file" ? t("admin.storage.reviewFile") : item.recommendation}</td>
                   </tr>

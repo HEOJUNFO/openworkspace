@@ -57,11 +57,13 @@ export function isCheckMarkEmoji(emoji: string): boolean {
 }
 
 /** Whether a reply to a reminder thread indicates the owner completed the to-do (AGH-234). */
-export function isDoneReply(text: string): boolean {
+export function isDoneReply(text: string, localizedReply?: string): boolean {
   const cleaned = text.trim();
   if (!cleaned || cleaned.length > 160) return false;
   if (/[?？]\s*$/u.test(cleaned)) return false;
   if (isCheckMarkEmoji(cleaned)) return true;
+  // A translated command must stand alone. A negation or question must never complete a task.
+  if (localizedReply && cleaned.normalize("NFC").toLowerCase() === localizedReply.normalize("NFC").toLowerCase()) return true;
   if (/\b(not\s+done|not\s+yet|not\s+finished|not\s+completed|haven'?t|didn'?t)\b/iu.test(cleaned)) return false;
   if (/(还没|未完成|没有完成|没做完|还没发)/u.test(cleaned)) return false;
   return /\b(done|all\s+done|completed|finished|sent\s+it|taken\s+care\s+of|wrapped\s+up|marked\s+done)\b/iu.test(cleaned)

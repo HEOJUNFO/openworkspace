@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
-import { useLocale, useT } from "@open-workspace/client-core/i18n";
-import { deviceTimeZone, useLocalizationPreferences } from "@open-workspace/client-core/localization";
+import { useT } from "@open-workspace/client-core/i18n";
+import { useFormatLocale } from "@open-workspace/client-core/localization";
+import { displayDate } from "@open-workspace/client-core/model";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import { errorText } from "@open-workspace/client-core/shell";
 import type { GuestLink, GuestLinkMode } from "@open-workspace/core/call-management";
 import type { MeetingView } from "./common";
 
 export function GuestLinkControls({ meeting }: { meeting: MeetingView }) {
-  const t = useT(), locale = useLocale(), zone = useLocalizationPreferences()?.context.timeZone ?? deviceTimeZone();
+  const t = useT(), locale = useFormatLocale();
   const policy = meeting.guestLink;
   const current = policy?.mode;
   const initial = current === "open" && !policy?.openAllowed ? "password" : current ?? "password";
@@ -78,7 +79,7 @@ export function GuestLinkControls({ meeting }: { meeting: MeetingView }) {
       {invitation?.mode === mode && <div className="mv-invitation">
         <input aria-label={t("meet.visitor.url")} readOnly value={invitation.link} onFocus={event => event.target.select()}/>
         {invitation.password && <strong>{t("meet.visitor.passcode", { password: invitation.password })}</strong>}
-        <small>{t("meet.visitor.expiry", { time: new Intl.DateTimeFormat(locale, { timeZone: zone, dateStyle: "medium", timeStyle: "short" }).format(invitation.expiresAt) })}</small>
+        <small>{t("meet.visitor.expiry", { time: displayDate(invitation.expiresAt, locale, { dateStyle: "medium", timeStyle: "short" }) })}</small>
       </div>}
     </>}
     {confirming && <p>{t("meet.visitor.revokeHint")}</p>}

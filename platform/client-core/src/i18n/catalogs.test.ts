@@ -4,9 +4,31 @@ import { grantActs } from "@open-workspace/core/grant";
 import { DEFAULT_LEARNING_EMPLOYEE_NOTICE } from "@open-workspace/core/learning";
 import { computeDocumentFacts, documentCount } from "@open-workspace/core/pending-changes";
 import { argumentsOf, compareCatalogs, formatMessage, loadMessageRuntime } from "@open-workspace/intl/messages";
+import { capabilityLabel, capabilityText } from "../capabilities.ts";
 import { englishMessages, loadLocale, missingMessages, pickLocalized, registerMessages, setOrganizationTexts, translate } from "./index.ts";
 import english from "./messages.ts";
 import chinese from "./zh-CN.ts";
+
+test("Office action labels describe the affected content or permission and keep custom text intact (GLB-021)", async () => {
+  for (const locale of ["en-US", "zh-CN", "de-DE"] as const) {
+    await loadLocale(locale);
+    const t = (id: string) => translate(id, locale);
+    for (const [id, en, zh, de] of [
+      ["office.board.add", "Add whiteboard elements", "添加白板元素", "Whiteboard-Elemente hinzufügen"],
+      ["office.board.change", "Edit a whiteboard element", "编辑白板元素", "Whiteboard-Element bearbeiten"],
+      ["office.part.grant", "Grant edit access to a protected part", "授予受保护区域的编辑权限", "Bearbeitungsrecht für geschützten Bereich erteilen"],
+      ["office.range.append", "Append a record to a range or table", "向区域或表格追加记录", "Datensatz an Bereich oder Tabelle anhängen"],
+      ["office.range.remove", "Remove a range name", "移除区域名称", "Bereichsnamen entfernen"],
+      ["office.review.get", "View review settings for agent changes", "查看智能体改动审核设置", "Prüfeinstellungen für Änderungen durch Agenten anzeigen"],
+      ["office.sheet.ai.cell", "Process cells with AI", "使用 AI 处理单元格", "Zellen mit KI verarbeiten"],
+      ["office.sheet.canvas", "Create or refine a spreadsheet canvas", "新建或完善电子表格画布", "Tabellenarbeitsfläche erstellen oder verfeinern"],
+    ]) {
+      assert.equal(capabilityLabel(t, id), locale === "en-US" ? en : locale === "zh-CN" ? zh : de, id);
+    }
+    assert.equal(capabilityText(t, "office.board.add.xlsx"), "office.board.add.xlsx");
+    assert.equal(capabilityText(t, "OpenAI – office.range.remove"), "OpenAI – office.range.remove");
+  }
+});
 
 test("import names count files and embedded titles retain the product name", async () => {
   await loadMessageRuntime();
@@ -122,4 +144,31 @@ test("a failed English catalog waits for other modules before first paint and ca
   fail = false;
   await loadLocale("zh-CN");
   assert.equal(translate("missingChunk.ready", "zh-CN"), "Ready");
+});
+
+test("a language switch includes catalogs registered while the organization pack is pending (GAT-11)", async () => {
+  let release!: () => void;
+  let entered!: () => void;
+  const pack = new Promise<void>(resolve => { release = resolve; });
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  let attempts = 0;
+  registerMessages("offlineModule", {
+    "de-DE": async () => {
+      attempts++;
+      entered();
+      throw new Error("offline");
+    },
+  });
+  const switching = loadLocale("de-DE", { organizationPack: pack });
+  await started;
+  assert.equal(attempts, 1);
+  registerMessages("lateModule", {
+    "en-US": async () => ({ default: { "lateModule.subject": "Subject" } }),
+    "de-DE": async () => ({ default: { "lateModule.subject": "Betreff" } }),
+  });
+  await loadLocale("en-US");
+  release();
+  await switching;
+  assert.equal(translate("lateModule.subject", "de-DE"), "Betreff");
+  assert.equal(attempts, 1);
 });

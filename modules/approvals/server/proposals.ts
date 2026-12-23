@@ -8,7 +8,8 @@ import { designRules, planExample, validNode } from "./design.ts";
 import english from "./messages.ts";
 import chinese from "./messages.zh-CN.ts";
 
-const messages = moduleMessages(english, { "zh-CN": chinese });
+const messages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 export interface DesignEdit {
   action: "insert" | "replace" | "remove" | "addField" | "updateField" | "rename" | "settings";
   anchor?: string;

@@ -38,6 +38,42 @@
     "ar-SA": {
       "name": "الإشعارات",
       "description": "يتلقى كل شخص ما يهمه بلغته وحسب منطقته الزمنية عبر جرس الإشعارات وتنبيهات الهاتف والبريد الإلكتروني. ترسل الخدمة أيضًا بريد مساحة العمل وإعلانات المشرفين."
+    },
+    "zh-HK": {
+      "name": "通知",
+      "description": "按每位使用者的語言和時區，在頁面鈴鐺清單、手機推送和電郵中顯示相關通知，並傳送工作區郵件和管理員公告。"
+    },
+    "ca-ES": {
+      "name": "Notificacions",
+      "description": "Avisa cada persona en la seva llengua i zona horària amb la campana de la pàgina, notificacions al mòbil i correu. Envia el correu de l’espai i els avisos d’administració."
+    },
+    "it-IT": {
+      "name": "Notifiche",
+      "description": "Avvisi nella lingua e nel fuso orario di ciascuno tramite la campanella nella pagina, notifiche sul telefono ed email. Invia la posta dell’area di lavoro e gli avvisi degli amministratori."
+    },
+    "ru-RU": {
+      "name": "Уведомления",
+      "description": "Уведомления на языке и в часовом поясе получателя в списке под значком колокольчика, на телефоне и по почте. Отправка писем рабочей области и объявлений администраторов."
+    },
+    "pl-PL": {
+      "name": "Powiadomienia",
+      "description": "Powiadomienia w języku i strefie czasowej odbiorcy na liście pod dzwonkiem, w telefonie i e-mailem. Wysyłka poczty obszaru roboczego i ogłoszeń administratorów."
+    },
+    "sk-SK": {
+      "name": "Upozornenia",
+      "description": "Upozornenia v jazyku a časovom pásme príjemcu pod zvončekom na stránke, v telefóne a e-mailom. Odosiela poštu pracovného priestoru a oznamy správcov."
+    },
+    "id-ID": {
+      "name": "Notifikasi",
+      "description": "Beri tahu pengguna dalam bahasa dan zona waktu mereka melalui ikon lonceng, notifikasi ponsel, dan email. Kirim email ruang kerja serta pengumuman admin."
+    },
+    "vi-VN": {
+      "name": "Thông báo",
+      "description": "Thông báo theo ngôn ngữ và múi giờ của từng người qua danh sách dưới biểu tượng chuông, thông báo đẩy và email. Gửi thư của không gian làm việc và thông báo quản trị."
+    },
+    "fa-IR": {
+      "name": "اعلان‌ها",
+      "description": "اعلان‌ها به زبان و منطقهٔ زمانی هر کاربر در فهرست زنگ صفحه، روی تلفن و با ایمیل نمایش داده می‌شوند. ایمیل‌های فضای کاری و اطلاعیه‌های مدیران نیز ارسال می‌شوند."
     }
   }
 }

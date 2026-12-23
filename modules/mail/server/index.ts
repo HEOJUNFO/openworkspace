@@ -35,10 +35,10 @@ import { REGION_POLICY } from "@open-workspace/server-core/region";
 import { STORAGE_QUOTA_PORT } from "@open-workspace/server-core/storage-quota";
 import { TIME } from "@open-workspace/server-core/time";
 import { OUTSIDE_CONNECTIONS_PORT } from "@open-workspace/server-core/outside-connections";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 import { createInboxWorker } from "./sync.ts";
 import { createMailAi } from "./ai.ts";
-import featuresZhCN from "./features.zh-CN.ts";
+import featuresTranslations from "./features.translations.ts";
 import { mailKnowledge } from "./knowledge.ts";
 import { createAccounts, importStatePrefix, OAUTH_CALLBACK } from "./accounts.ts";
 import { welcomeNewMailboxes } from "./welcome.ts";
@@ -137,8 +137,8 @@ export const mail = {
         description: "Generate, refine (formalize, elaborate, shorten, polish), or proofread email text for review. The selected model receives only the instructions or draft body the writer submits." },
       { id: "mail.assistant", name: "Mail AI assistant", uses: [MAIL_ASSISTANT_USE], runs: "asked",
         description: "Summarize email threads, propose contextual replies, answer questions about readable mail, and suggest meeting times. The selected model receives readable messages, optional CRM context, and instructions you submit." },
-    ], { "zh-CN": featuresZhCN }),
-    configuration: translateSettings(mailSettings, { "zh-CN": settingsZhCN }), events: [...mailEvents, vacationChanged, signatureChanged],
+    ], featuresTranslations),
+    configuration: translateSettings(mailSettings, settingsTranslations), events: [...mailEvents, vacationChanged, signatureChanged],
     attentionKinds: [
       {
         id: "mail.import.status",

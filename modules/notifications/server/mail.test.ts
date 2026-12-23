@@ -56,7 +56,7 @@ async function setUp(options: { sends?: boolean } = {}) {
     mail: () => options.sends === false ? undefined : outbound, origin: () => "https://workspace.example.test/",
     localization: { resolve: async ({ user }) => settings.get(user ?? "") ?? reader("en-US", "UTC"), defaultLanguage: async () => ({ key: "localization.uiLocale", source: "default" }) },
   });
-  service.catalog("notifications", { "en-US": english, "zh-CN": chinese });
+  service.catalog("notifications", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
   service.catalog("calendar", {
     "en-US": { "calendar.invitation.title": "{organizer} invited you to {title}", "calendar.invitation.body": "Starts {start}" },
     "zh-CN": { "calendar.invitation.title": "{organizer}邀请你参加{title}", "calendar.invitation.body": "开始时间：{start}" },
@@ -70,6 +70,24 @@ const invitation = (key: string, recipients = ["bob", "carol", "dan"]) => ({
   title: { id: "calendar.invitation.title", params: { organizer: { person: "ada" }, title: "Review" } },
   body: { id: "calendar.invitation.body", params: { start: { instant: "2026-12-03T09:00:00.000Z", timeZone: "Europe/London" } } },
   mail: { calendar: { method: "REQUEST" as const, content: ICS } },
+});
+
+test("one stored notification loads each recipient's language without changing names or links (GLB-025)", async () => {
+  const { service, work, sent, settings } = await setUp();
+  settings.set("bob", reader("fr-FR", "Europe/Paris"));
+  settings.set("carol", reader("ja-JP", "Asia/Tokyo"));
+  const notice = {
+    recipients: ["bob", "carol"], app: "drive", category: "sharing", key: "shared:one", actor: "ada", link: "/d/OpenAI-v2",
+    title: { id: "notifications.fileShared", params: { actor: { person: "ada" } } }, mail: {},
+  };
+  assert.deepEqual(await service.notify(as("ada"), notice), { told: ["bob", "carol"] });
+  await work();
+  const french = sent.find(message => message.to === "bob@example.test")!;
+  const japanese = sent.find(message => message.to === "carol@example.test")!;
+  assert.equal(french.subject, "Ada Lovelace a partagé un fichier ou un dossier avec vous");
+  assert.equal(japanese.subject, "Ada Lovelace さんがファイルまたはフォルダをあなたと共有しました");
+  assert.ok(french.text.includes("Ouvrir : https://workspace.example.test/d/OpenAI-v2"));
+  assert.ok(japanese.text.includes("開く：https://workspace.example.test/d/OpenAI-v2"));
 });
 
 test("a notification sent by mail is written for each recipient in their own language and zone, not the sender's, once (GLB-025)", async () => {

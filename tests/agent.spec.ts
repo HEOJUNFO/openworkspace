@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { STUB_KEY, startModelStub } from "./support/model-stub.mjs";
 import { turnOff, turnOnWithDefaults } from "./support/features";
 import { synthesizedMicrophone } from "./support/microphone";
-import { resetPreferences, setLanguage } from "./support/localization";
+import { preferences, resetPreferences, setLanguage } from "./support/localization";
 import { openAccountSettings, SERVER, startEmpty } from "./support/workspace";
 import { clickOnceWhilePending } from "./support/pending-action";
 import { expectContrast } from "./support/contrast";
@@ -192,10 +192,11 @@ test("personal checks use the workspace limits and keep the saved interval acros
     const save = cadence.getByRole("button", { name: "保存" });
     await expect(cadence).toContainText("最短间隔 1 分钟");
     await expect(field).toHaveAttribute("min", "1");
+    await expect(field).toHaveAttribute("max", "1440");
     await expect(cadence).not.toContainText("default");
     await expect(save).toBeDisabled();
     await field.fill("0");
-    await expect(cadence.getByRole("alert")).toBeVisible();
+    await expect(cadence.getByRole("alert")).toContainText("请输入 1 到 1,440 之间的整数分钟数");
     await expect(save).toBeDisabled();
     await field.fill("5");
     await expect(page.getByTestId("personal-wake-preview")).toBeVisible();
@@ -205,6 +206,15 @@ test("personal checks use the workspace limits and keep the saved interval acros
     expect(saveBox?.y).toBe(inputBox?.y);
     await clickOnceWhilePending(save, "copilot.wake.set");
     await expect(cadence).toContainText("你的设置");
+    const { uiLocale, formatLocale } = (await preferences(request)).preferences;
+    await api("localization.preferences.update", { changes: {
+      uiLocale: { value: "de-DE", expectedVersion: uiLocale.version },
+      formatLocale: { value: "de-DE", expectedVersion: formatLocale.version },
+    } });
+    await page.reload();
+    await expect(field).toHaveValue("5");
+    await field.fill("1441");
+    await expect(cadence.getByRole("alert")).toContainText("1.440 Minuten");
     await setLanguage(request, "en-US");
     await page.goto("about:blank");
     await page.goto("/#/copilot/tasks");

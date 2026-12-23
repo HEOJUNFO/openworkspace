@@ -166,6 +166,87 @@ export const localePacks = {
     import("@univerjs-pro/slides-table-ui/locale/ar-SA"), import("@univerjs-pro/slides-thread-comment-ui/locale/ar-SA"),
     import("@univerjs-pro/slides-print/locale/ar-SA"),
   ]),
+  "zh-HK": () => Promise.all([
+    import("@univerjs/design/locale/zh-HK"), import("@univerjs/ui/locale/zh-HK"), import("@univerjs/docs-ui/locale/zh-HK"),
+    import("@univerjs/drawing-ui/locale/zh-HK"), import("@univerjs/thread-comment-ui/locale/zh-HK"),
+    import("@univerjs-pro/slides/locale/zh-HK"), import("@univerjs-pro/slides-ui/locale/zh-HK"),
+    import("@univerjs-pro/chart-ui/locale/zh-HK"), import("@univerjs-pro/engine-chart/locale/zh-HK"),
+    import("@univerjs-pro/shape-editor-ui/locale/zh-HK"), import("@univerjs-pro/slides-chart-ui/locale/zh-HK"),
+    import("@univerjs-pro/slides-table-ui/locale/zh-HK"), import("@univerjs-pro/slides-thread-comment-ui/locale/zh-HK"),
+    import("@univerjs-pro/slides-print/locale/zh-HK"),
+  ]),
+  "ca-ES": () => Promise.all([
+    import("@univerjs/design/locale/ca-ES"), import("@univerjs/ui/locale/ca-ES"), import("@univerjs/docs-ui/locale/ca-ES"),
+    import("@univerjs/drawing-ui/locale/ca-ES"), import("@univerjs/thread-comment-ui/locale/ca-ES"),
+    import("@univerjs-pro/slides/locale/ca-ES"), import("@univerjs-pro/slides-ui/locale/ca-ES"),
+    import("@univerjs-pro/chart-ui/locale/ca-ES"), import("@univerjs-pro/engine-chart/locale/ca-ES"),
+    import("@univerjs-pro/shape-editor-ui/locale/ca-ES"), import("@univerjs-pro/slides-chart-ui/locale/ca-ES"),
+    import("@univerjs-pro/slides-table-ui/locale/ca-ES"), import("@univerjs-pro/slides-thread-comment-ui/locale/ca-ES"),
+    import("@univerjs-pro/slides-print/locale/ca-ES"),
+  ]),
+  "it-IT": () => Promise.all([
+    import("@univerjs/design/locale/it-IT"), import("@univerjs/ui/locale/it-IT"), import("@univerjs/docs-ui/locale/it-IT"),
+    import("@univerjs/drawing-ui/locale/it-IT"), import("@univerjs/thread-comment-ui/locale/it-IT"),
+    import("@univerjs-pro/slides/locale/it-IT"), import("@univerjs-pro/slides-ui/locale/it-IT"),
+    import("@univerjs-pro/chart-ui/locale/it-IT"), import("@univerjs-pro/engine-chart/locale/it-IT"),
+    import("@univerjs-pro/shape-editor-ui/locale/it-IT"), import("@univerjs-pro/slides-chart-ui/locale/it-IT"),
+    import("@univerjs-pro/slides-table-ui/locale/it-IT"), import("@univerjs-pro/slides-thread-comment-ui/locale/it-IT"),
+    import("@univerjs-pro/slides-print/locale/it-IT"),
+  ]),
+  "ru-RU": () => Promise.all([
+    import("@univerjs/design/locale/ru-RU"), import("@univerjs/ui/locale/ru-RU"), import("@univerjs/docs-ui/locale/ru-RU"),
+    import("@univerjs/drawing-ui/locale/ru-RU"), import("@univerjs/thread-comment-ui/locale/ru-RU"),
+    import("@univerjs-pro/slides/locale/ru-RU"), import("@univerjs-pro/slides-ui/locale/ru-RU"),
+    import("@univerjs-pro/chart-ui/locale/ru-RU"), import("@univerjs-pro/engine-chart/locale/ru-RU"),
+    import("@univerjs-pro/shape-editor-ui/locale/ru-RU"), import("@univerjs-pro/slides-chart-ui/locale/ru-RU"),
+    import("@univerjs-pro/slides-table-ui/locale/ru-RU"), import("@univerjs-pro/slides-thread-comment-ui/locale/ru-RU"),
+    import("@univerjs-pro/slides-print/locale/ru-RU"),
+  ]),
+  "pl-PL": () => Promise.all([
+    import("@univerjs/design/locale/pl-PL"), import("@univerjs/ui/locale/pl-PL"), import("@univerjs/docs-ui/locale/pl-PL"),
+    import("@univerjs/drawing-ui/locale/pl-PL"), import("@univerjs/thread-comment-ui/locale/pl-PL"),
+    import("@univerjs-pro/slides/locale/pl-PL"), import("@univerjs-pro/slides-ui/locale/pl-PL"),
+    import("@univerjs-pro/chart-ui/locale/pl-PL"), import("@univerjs-pro/engine-chart/locale/pl-PL"),
+    import("@univerjs-pro/shape-editor-ui/locale/pl-PL"), import("@univerjs-pro/slides-chart-ui/locale/pl-PL"),
+    import("@univerjs-pro/slides-table-ui/locale/pl-PL"), import("@univerjs-pro/slides-thread-comment-ui/locale/pl-PL"),
+    import("@univerjs-pro/slides-print/locale/pl-PL"),
+  ]),
+  "sk-SK": () => Promise.all([
+    import("@univerjs/design/locale/sk-SK"), import("@univerjs/ui/locale/sk-SK"), import("@univerjs/docs-ui/locale/sk-SK"),
+    import("@univerjs/drawing-ui/locale/sk-SK"), import("@univerjs/thread-comment-ui/locale/sk-SK"),
+    import("@univerjs-pro/slides/locale/sk-SK"), import("@univerjs-pro/slides-ui/locale/sk-SK"),
+    import("@univerjs-pro/chart-ui/locale/sk-SK"), import("@univerjs-pro/engine-chart/locale/sk-SK"),
+    import("@univerjs-pro/shape-editor-ui/locale/sk-SK"), import("@univerjs-pro/slides-chart-ui/locale/sk-SK"),
+    import("@univerjs-pro/slides-table-ui/locale/sk-SK"), import("@univerjs-pro/slides-thread-comment-ui/locale/sk-SK"),
+    import("@univerjs-pro/slides-print/locale/sk-SK"),
+  ]),
+  "id-ID": () => Promise.all([
+    import("@univerjs/design/locale/id-ID"), import("@univerjs/ui/locale/id-ID"), import("@univerjs/docs-ui/locale/id-ID"),
+    import("@univerjs/drawing-ui/locale/id-ID"), import("@univerjs/thread-comment-ui/locale/id-ID"),
+    import("@univerjs-pro/slides/locale/id-ID"), import("@univerjs-pro/slides-ui/locale/id-ID"),
+    import("@univerjs-pro/chart-ui/locale/id-ID"), import("@univerjs-pro/engine-chart/locale/id-ID"),
+    import("@univerjs-pro/shape-editor-ui/locale/id-ID"), import("@univerjs-pro/slides-chart-ui/locale/id-ID"),
+    import("@univerjs-pro/slides-table-ui/locale/id-ID"), import("@univerjs-pro/slides-thread-comment-ui/locale/id-ID"),
+    import("@univerjs-pro/slides-print/locale/id-ID"),
+  ]),
+  "vi-VN": () => Promise.all([
+    import("@univerjs/design/locale/vi-VN"), import("@univerjs/ui/locale/vi-VN"), import("@univerjs/docs-ui/locale/vi-VN"),
+    import("@univerjs/drawing-ui/locale/vi-VN"), import("@univerjs/thread-comment-ui/locale/vi-VN"),
+    import("@univerjs-pro/slides/locale/vi-VN"), import("@univerjs-pro/slides-ui/locale/vi-VN"),
+    import("@univerjs-pro/chart-ui/locale/vi-VN"), import("@univerjs-pro/engine-chart/locale/vi-VN"),
+    import("@univerjs-pro/shape-editor-ui/locale/vi-VN"), import("@univerjs-pro/slides-chart-ui/locale/vi-VN"),
+    import("@univerjs-pro/slides-table-ui/locale/vi-VN"), import("@univerjs-pro/slides-thread-comment-ui/locale/vi-VN"),
+    import("@univerjs-pro/slides-print/locale/vi-VN"),
+  ]),
+  "fa-IR": () => Promise.all([
+    import("@univerjs/design/locale/fa-IR"), import("@univerjs/ui/locale/fa-IR"), import("@univerjs/docs-ui/locale/fa-IR"),
+    import("@univerjs/drawing-ui/locale/fa-IR"), import("@univerjs/thread-comment-ui/locale/fa-IR"),
+    import("@univerjs-pro/slides/locale/fa-IR"), import("@univerjs-pro/slides-ui/locale/fa-IR"),
+    import("@univerjs-pro/chart-ui/locale/fa-IR"), import("@univerjs-pro/engine-chart/locale/fa-IR"),
+    import("@univerjs-pro/shape-editor-ui/locale/fa-IR"), import("@univerjs-pro/slides-chart-ui/locale/fa-IR"),
+    import("@univerjs-pro/slides-table-ui/locale/fa-IR"), import("@univerjs-pro/slides-thread-comment-ui/locale/fa-IR"),
+    import("@univerjs-pro/slides-print/locale/fa-IR"),
+  ]),
 };
 
 export { SlidePageLayoutTypeEnum };
@@ -233,6 +314,7 @@ export type PageEdge = "left" | "center" | "right" | "top" | "middle" | "bottom"
 
 /** On a phone the SDK's mobile interface draws the controls (phone.ts). */
 export const phone = true;
+export const prepareLocale = (locale: string) => localePacks[packLanguage(locale)]();
 
 // The default ruler service persists changes across all decks and tabs. A
 // read-only preview has no rulers and must never write the editor preference.
@@ -280,7 +362,7 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
   // A document collaborated on through the workspace server (W8) is loaded from it instead of made here.
   const together = options.collaboration ? await import("./collaboration") : undefined;
   const type = univerLocale(locale);
-  const packs = await localePacks[packLanguage(locale)]();
+  const packs = await prepareLocale(locale);
   const phone = !options.readOnly && await phoneFor(formFactor, () => import("./phone.slide"));
   const joined = together && await together.collaborationPlugins("slide", container, true, file.protected, file.id, options.view, options.presentation, file.capabilities);
   const [resolvedLocale, editorLicense] = await Promise.all([placed, resolvedLicense]);

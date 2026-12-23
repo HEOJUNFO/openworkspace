@@ -513,6 +513,20 @@ test("BP60 Part N: pending changes panel one-click confirm, high-impact detail g
       await highCard.getByRole("button", { name: "View details", exact: true }).click();
       await expect(highConfirm).toBeVisible({ timeout: 15_000 });
       await expect(highConfirm).toBeEnabled();
+      await expect(highCard.locator(".cp-pending-details")).toContainText("1 sheet removed");
+      try {
+        await setAccountLanguage(hedy, "de-DE");
+        await visit(hedy, "#/copilot/approvals");
+        const translated = hedy.locator(".cp-pending-card").filter({ hasText: `PartN ${stamp}` }).first();
+        await translated.getByRole("button", { name: "Details ansehen", exact: true }).click();
+        const details = translated.locator(".cp-pending-details");
+        await expect(details).toContainText("Entfernte Tabellenblätter: 1");
+        await expect(details).not.toContainText("Deletes 1 sheet");
+        await expect(translated.getByRole("button", { name: "Bestätigen", exact: true })).toBeEnabled();
+      } finally {
+        await setAccountLanguage(hedy, "en-US");
+        await visit(hedy, "#/copilot/approvals");
+      }
       await highConfirm.click();
       await expect(highCard).toBeHidden({ timeout: 20_000 });
 

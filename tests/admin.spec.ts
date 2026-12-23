@@ -3,7 +3,7 @@ import { expandAdmin, openAdminPage } from "./support/admin";
 import type { CatalogEntry } from "@open-workspace/core/capability";
 import type { DeliveryView, SubscriptionView } from "@open-workspace/core/subscription";
 import type { TaskView } from "@open-workspace/core/task";
-import { resetPreferences, setLanguage } from "./support/localization";
+import { preferences, resetPreferences, setLanguage } from "./support/localization";
 import { startReceiver } from "./support/receiver";
 import { SERVER, startEmpty, tool } from "./support/workspace";
 
@@ -151,7 +151,7 @@ test("an administrator finds every module's settings and changes the organizatio
   // The files module declared its setting; Admin lists it under Drive without having been told.
   await openAdminPage(page, "Apps", "Files & documents", "Drive");
   const uploads = setting(page, "Largest upload");
-  await expect(uploads.locator(".ad-value")).toHaveText("1024");
+  await expect(uploads.locator(".ad-value")).toHaveText("1,024");
   await expect(uploads.locator(".ad-source")).toContainText("Default");
   await expect(uploads.locator(".ad-source")).toContainText("A limit: here it can only be made stricter");
 
@@ -171,7 +171,7 @@ test("an administrator finds every module's settings and changes the organizatio
   await expect(setting(page, "Largest upload").locator(".ad-value")).toHaveText("20");
   // Back to what the deployment gives, for the cases that follow.
   await setting(page, "Largest upload").getByRole("button", { name: "Use the inherited value" }).click();
-  await expect(setting(page, "Largest upload").locator(".ad-value")).toHaveText("1024");
+  await expect(setting(page, "Largest upload").locator(".ad-value")).toHaveText("1,024");
 });
 
 test("the server's own settings are shown as its environment set them, and are not changed in Admin", async ({ page }) => {
@@ -302,6 +302,11 @@ test("an administrator pauses and resumes a webhook and sees a test delivery rea
   const receiver = await startReceiver();
   let subscription: string | undefined;
   try {
+    const { formatLocale } = (await preferences(request)).preferences;
+    const saved = await request.post(SERVER + "/workspace-api/capabilities/localization.preferences.update", {
+      data: { changes: { formatLocale: { value: "en-US-u-nu-arab", expectedVersion: formatLocale.version } } },
+    });
+    expect(saved.ok()).toBeTruthy();
     const title = "Developer tools webhook";
     const created = await tool(request, "workspace_subscription_create", {
       address: receiver.url("/admin-hook"), description: title, types: ["files.file.created"],
@@ -326,7 +331,8 @@ test("an administrator pauses and resumes a webhook and sees a test delivery rea
     await expect(page.locator(".ad-main").getByRole("status")).toContainText("Test delivery succeeded.", { timeout: 20_000 });
     const attempt = page.getByRole("table", { name: "Delivery attempts" }).getByRole("row").filter({ hasText: "workspace.subscription.tested" });
     await expect(attempt).toContainText("Delivered");
-    await expect(attempt).toContainText("204");
+    await expect(attempt.getByRole("cell", { name: "١", exact: true })).toBeVisible();
+    await expect(attempt.getByRole("cell", { name: "204", exact: true })).toBeVisible();
     expect(receiver.at("/admin-hook").map(({ event }) => event.type)).toEqual(["workspace.subscription.tested"]);
     const log = await tool(request, "workspace_delivery_list", { subscription }) as DeliveryView[];
     expect(log).toMatchObject([{ test: true, outcome: "delivered", status: 204 }]);
@@ -377,7 +383,7 @@ test("an administrator pauses and resumes a webhook and sees a test delivery rea
     }
   } finally {
     try { if (subscription) await tool(request, "workspace_subscription_delete", { id: subscription }); }
-    finally { await receiver.stop(); }
+    finally { await receiver.stop(); await resetPreferences({ request }); }
   }
 });
 

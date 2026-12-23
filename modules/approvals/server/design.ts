@@ -9,7 +9,8 @@ import { moduleMessages } from "@open-workspace/server-core/localization";
 import english from "./messages.ts";
 import chinese from "./messages.zh-CN.ts";
 
-const messages = moduleMessages(english, { "zh-CN": chinese });
+const messages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 const text = { type: "string", minLength: 1 };
 const names = { type: "array", items: text, uniqueItems: true };
 const positive = { type: "integer", minimum: 1 };

@@ -1,5 +1,6 @@
 import { PersonFilter } from "./person-filter";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
+import { displayLocalField, displayNumber } from "@open-workspace/client-core/localization";
 import { displayDate } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState } from "react";
 import { callCapability as capability } from "@open-workspace/client-core/capabilities";
@@ -155,10 +156,7 @@ export default function OrganizationReports() {
       <label className="ad-field">
         {t("admin.reports.period")}
         <SelectControl className="ad-input" aria-label={t("admin.reports.period")} value={days} onChange={(event) => setDays(Number(event.target.value))}>
-          <option value={7}>{t("admin.reports.days7")}</option>
-          <option value={14}>{t("admin.reports.days14")}</option>
-          <option value={30}>{t("admin.reports.days30")}</option>
-          <option value={90}>{t("admin.reports.days90")}</option>
+          {[7, 14, 30, 90].map((count) => <option key={count} value={count}>{t("admin.reports.days", { count })}</option>)}
         </SelectControl>
       </label>
 
@@ -197,17 +195,17 @@ export default function OrganizationReports() {
       ? trends.message ? <p className="ad-message" role="status">{trends.message}</p> : <LoadingBar label={t("admin.loading")}/>
       : <>
       <div className="rp-metrics" aria-label={t("admin.reports.summaryHeading")}>
-        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.activeUsers")}</span><span className="rp-metric-value">{trends.totals.activeUsers}</span></div>
-        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.totalEvents")}</span><span className="rp-metric-value">{trends.totals.totalEvents}</span></div>
-        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.filesCreated")}</span><span className="rp-metric-value">{trends.totals.filesCreated}</span></div>
-        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.filesShared")}</span><span className="rp-metric-value">{trends.totals.filesShared}</span></div>
-        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.filesDownloaded")}</span><span className="rp-metric-value">{trends.totals.filesDownloaded}</span></div>
-        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.meetingsHeld")}</span><span className="rp-metric-value">{trends.totals.meetingsHeld}</span></div>
-        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.messagesSent")}</span><span className="rp-metric-value">{trends.totals.messagesSent}</span></div>
-        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.signIns")}</span><span className="rp-metric-value">{trends.totals.signIns}</span></div>
-        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.failedSignIns")}</span><span className="rp-metric-value">{trends.totals.failedSignIns}</span></div>
-        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.aiRuns")}</span><span className="rp-metric-value">{trends.totals.aiRuns}</span></div>
-        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.adminActions")}</span><span className="rp-metric-value">{trends.totals.adminActions}</span></div>
+        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.activeUsers")}</span><span className="rp-metric-value">{displayNumber(trends.totals.activeUsers)}</span></div>
+        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.totalEvents")}</span><span className="rp-metric-value">{displayNumber(trends.totals.totalEvents)}</span></div>
+        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.filesCreated")}</span><span className="rp-metric-value">{displayNumber(trends.totals.filesCreated)}</span></div>
+        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.filesShared")}</span><span className="rp-metric-value">{displayNumber(trends.totals.filesShared)}</span></div>
+        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.filesDownloaded")}</span><span className="rp-metric-value">{displayNumber(trends.totals.filesDownloaded)}</span></div>
+        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.meetingsHeld")}</span><span className="rp-metric-value">{displayNumber(trends.totals.meetingsHeld)}</span></div>
+        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.messagesSent")}</span><span className="rp-metric-value">{displayNumber(trends.totals.messagesSent)}</span></div>
+        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.signIns")}</span><span className="rp-metric-value">{displayNumber(trends.totals.signIns)}</span></div>
+        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.failedSignIns")}</span><span className="rp-metric-value">{displayNumber(trends.totals.failedSignIns)}</span></div>
+        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.aiRuns")}</span><span className="rp-metric-value">{displayNumber(trends.totals.aiRuns)}</span></div>
+        <div className="rp-metric"><span className="rp-metric-label">{t("admin.reports.metric.adminActions")}</span><span className="rp-metric-value">{displayNumber(trends.totals.adminActions)}</span></div>
       </div>
 
       <section className="ad-section">
@@ -231,19 +229,19 @@ export default function OrganizationReports() {
                 const width = Math.round((bucket.totalEvents / maxDayEvents) * 100);
                 return (
                   <tr key={bucket.date}>
-                    <td className="ad-record-title"><code className="ad-code">{bucket.date}</code></td>
+                    <td className="ad-record-title"><code className="ad-code">{displayLocalField("date", bucket.date) ?? bucket.date}</code></td>
                     <td className="rp-bar-cell">
                       <div className="rp-bar-wrap">
                         <div className="rp-bar-track"><div className="rp-bar-fill" style={{ width: `${width}%` }} /></div>
-                        <span className="rp-pct">{bucket.totalEvents}</span>
+                        <span className="rp-pct">{displayNumber(bucket.totalEvents)}</span>
                       </div>
                     </td>
-                    <td data-label={t("admin.reports.metric.activeUsers")}>{bucket.activeUsers}</td>
-                    <td data-label={t("admin.reports.metric.filesCreated")}>{bucket.filesCreated}</td>
-                    <td data-label={t("admin.reports.metric.filesDownloaded")}>{bucket.filesDownloaded}</td>
-                    <td data-label={t("admin.reports.metric.signIns")}>{bucket.signIns}</td>
-                    <td data-label={t("admin.reports.metric.failedSignIns")}>{bucket.failedSignIns}</td>
-                    <td data-label={t("admin.reports.metric.adminActions")}>{bucket.adminActions}</td>
+                    <td data-label={t("admin.reports.metric.activeUsers")}>{displayNumber(bucket.activeUsers)}</td>
+                    <td data-label={t("admin.reports.metric.filesCreated")}>{displayNumber(bucket.filesCreated)}</td>
+                    <td data-label={t("admin.reports.metric.filesDownloaded")}>{displayNumber(bucket.filesDownloaded)}</td>
+                    <td data-label={t("admin.reports.metric.signIns")}>{displayNumber(bucket.signIns)}</td>
+                    <td data-label={t("admin.reports.metric.failedSignIns")}>{displayNumber(bucket.failedSignIns)}</td>
+                    <td data-label={t("admin.reports.metric.adminActions")}>{displayNumber(bucket.adminActions)}</td>
                   </tr>
                 );
               })}
@@ -278,15 +276,15 @@ export default function OrganizationReports() {
                 return (
                   <tr key={row.app}>
                     <td className="ad-record-title">{t(`admin.reports.app.${row.app}`)}</td>
-                    <td data-label={t("admin.reports.metric.activeUsers")}>{row.activeUsers}</td>
+                    <td data-label={t("admin.reports.metric.activeUsers")}>{displayNumber(row.activeUsers)}</td>
                     <td className="rp-bar-cell">
                       <div className="rp-bar-wrap">
                         <div className="rp-bar-track"><div className="rp-bar-fill" style={{ width: `${pct}%` }} /></div>
-                        <span className="rp-pct">{pct}%</span>
+                        <span className="rp-pct">{displayNumber(row.adoptionRate, { style: "percent", maximumFractionDigits: 0 })}</span>
                       </div>
                     </td>
-                    <td data-label={t("admin.reports.col.actions")}>{row.totalActions}</td>
-                    <td data-label={t("admin.reports.col.refused")}>{row.refusedActions}</td>
+                    <td data-label={t("admin.reports.col.actions")}>{displayNumber(row.totalActions)}</td>
+                    <td data-label={t("admin.reports.col.refused")}>{displayNumber(row.refusedActions)}</td>
                     <td data-label={t("admin.reports.col.lastActivity")}>{formatDateTime(row.lastActivityAt)}</td>
                     <td><a className="rp-link" href={auditHref({ kind: APP_KIND_PREFIX[row.app] })}>{t("admin.reports.investigate")}</a></td>
                   </tr>
@@ -324,9 +322,9 @@ export default function OrganizationReports() {
                       <code className="ad-code">{row.actorId}</code>
                     </td>
                     <td className="ad-record-status"><span className="rp-chip">{t(`admin.reports.role.${row.role}`)}</span></td>
-                    <td data-label={t("admin.reports.col.actions")}>{row.totalActions}</td>
-                    <td data-label={t("admin.reports.col.refused")}>{row.refusedActions}</td>
-                    <td data-label={t("admin.reports.metric.adminActions")}>{row.adminActions}</td>
+                    <td data-label={t("admin.reports.col.actions")}>{displayNumber(row.totalActions)}</td>
+                    <td data-label={t("admin.reports.col.refused")}>{displayNumber(row.refusedActions)}</td>
+                    <td data-label={t("admin.reports.metric.adminActions")}>{displayNumber(row.adminActions)}</td>
                     <td data-label={t("admin.reports.col.appsUsed")}>
                       <div className="rp-chips">
                         {row.appsUsed.map((app) => <span key={app} className="rp-chip">{t(`admin.reports.app.${app}`)}</span>)}

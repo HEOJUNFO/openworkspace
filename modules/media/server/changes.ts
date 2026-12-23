@@ -4,7 +4,7 @@ import type { ImageArea } from "@open-workspace/media-contracts/draw";
 import type { Capability } from "@open-workspace/server-core/capabilities";
 import { translateFeatures, type ModelUseDeclaration } from "@open-workspace/server-core/models";
 import type { Ask, AskedState, ImageAsks } from "./asks.ts";
-import zhCN from "./features.zh-CN.ts";
+import featuresTranslations from "./features.translations.ts";
 import { areaSchema, idInput, shared, stateSchema } from "./schemas.ts";
 
 /*
@@ -30,7 +30,7 @@ export const mediaFeatures = translateFeatures([{
 }, {
   id: "media.imageEditing", name: "Image editing with a prompt", uses: [EDIT_USE], runs: "asked",
   description: "Changes a picture in the image editor, or a chosen part of it, as a person describes. What lies outside the part stays, and the picture as it arrived can be returned to. It sends the picture as it is shown, without what was cropped away, and the description to the chosen image model.",
-}], { "zh-CN": zhCN });
+}], featuresTranslations);
 
 /** What a person wrote, on one line, without the characters that print nothing. */
 const line = (value: string | undefined) => (value ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]/gu, " ").replace(/\s+/g, " ").trim();

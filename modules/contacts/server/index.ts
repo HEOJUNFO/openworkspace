@@ -15,6 +15,7 @@ import {
   type DirectoryBrowseResult,
 } from "@open-workspace/core/address-book";
 import { administrationLeftOut, type CapabilityDefinition } from "@open-workspace/core/capability";
+import settingsTranslations from "./settings.translations.ts";
 import { translateSettings, type ConfigDefinition } from "@open-workspace/core/configuration";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
@@ -70,18 +71,7 @@ const rawSettings: ConfigDefinition[] = [
   },
 ];
 
-const contactsSettings = translateSettings(rawSettings, {
-  "zh-CN": {
-    [contactsSettingKeys.autoCaptureOther]: {
-      label: "自动保存“其他联系人”",
-      description: "自动将成员发送邮件、共享文件或发送日历邀请的对象保存到其“其他联系人”列表中。",
-    },
-    [contactsSettingKeys.carddavEnabled]: {
-      label: "CardDAV 同步",
-      description: "允许组织成员通过 CardDAV 在手机或桌面客户端同步个人联系人。",
-    },
-  },
-});
+const contactsSettings = translateSettings(rawSettings, settingsTranslations);
 
 function contactEvent(verb: string, description: string): EventDefinition {
   return {

@@ -5,7 +5,8 @@ import { apps, appById, appIdentityName, appName, appOfKind, brandSource, homeAp
 import { applyBrand, followBrand, useBrand } from "./brand";
 import { catalogRefresh } from "./catalog";
 import { useFormFactor } from "./formFactor";
-import { useT } from "./i18n";
+import { LanguageProgress } from "./LanguageProgress";
+import { useT, usingSetupCatalogs } from "./i18n";
 import { useLiveEvents } from "./live";
 import { refreshLocalization, useLocalizationPreferences } from "./localization";
 import { ancestry, isContainer, isTrashed, type WorkspaceFile } from "./model";
@@ -72,7 +73,7 @@ export function Workspace() {
     const change = () => {
       const next = getRoute();
       // Crossing this boundary discards the organization's localization and account caches.
-      if (Boolean(publicPageFor(next)) !== inPublicPage) location.reload();
+      if (Boolean(publicPageFor(next)) !== inPublicPage || (usingSetupCatalogs() && !/^\/setup(?:[/?]|$)/.test(next))) location.reload();
       else setRoute(next);
     };
     window.addEventListener("hashchange", change);
@@ -80,7 +81,7 @@ export function Workspace() {
   }, [inPublicPage]);
   if (Guest) return <Suspense fallback={<main><LoadingBar/></main>}><Guest key={route} route={route}/></Suspense>;
   // What must keep running across pages, a call, is held beside them, so that changing the page does not end it.
-  return <PanelAppsProvider><WorkspacePage route={route}/><KeptHost/><SessionOverlays/></PanelAppsProvider>;
+  return <PanelAppsProvider><LanguageProgress/><WorkspacePage route={route}/><KeptHost/><SessionOverlays/></PanelAppsProvider>;
 }
 
 function SessionOverlays() {

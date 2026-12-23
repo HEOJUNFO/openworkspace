@@ -3,17 +3,20 @@ import { test } from "node:test";
 import { CONVERSATION, MESSAGE } from "@open-workspace/chat-contracts";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
-import { spaceTodoListId } from "@open-workspace/core/space-todos";
+import { interfaceLanguages } from "@open-workspace/core/localization";
+import { isDoneReply, spaceTodoListId } from "@open-workspace/core/space-todos";
 import { createTimeService } from "@open-workspace/intl/time";
 import type { Audiences } from "@open-workspace/server-core/audiences";
 import type { CapabilityRegistry } from "@open-workspace/server-core/capabilities";
 import type { SpaceTodoItem, SpaceTodos } from "@open-workspace/server-core/space-todos";
 import { memoryChat } from "./memory.ts";
 import type { StoredConversation, StoredSpaceAgent } from "./repository.ts";
+import { chatTextsFor } from "./summary-messages.ts";
 import { spaceTodosService } from "./space-todos.ts";
 
 function fixture(options: {
   openItems?: SpaceTodoItem[];
+  uiLocale?: string;
   readable?: (ids: string[]) => boolean[];
   postImpl?: (input: Record<string, unknown>, check?: () => Promise<void>) => Promise<{ id: string }>;
   onComplete?: (todoId: string, context: ExecutionContext) => void;
@@ -122,6 +125,7 @@ function fixture(options: {
     audiences: () => audiences,
     registry: () => registry,
     time: createTimeService(),
+    localization: async () => ({ uiLocale: options.uiLocale ?? "en-US", timeZone: "UTC" }),
     schedule: async () => {},
     notifications: {
       notify: async (_ctx, input) => {
@@ -342,4 +346,28 @@ test("replying done directly to a main-timeline reminder completes the to-do as 
 
   assert.deepEqual(completed, [{ id: "todo-main", actor: "bob" }]);
   assert.equal(world.items.get("todo-main")?.state, "done");
+});
+
+test("reminders offer a working completion reply in every room language", async () => {
+  for (const { tag } of interfaceLanguages) {
+    const title = "Microsoft Teams OW-204";
+    const todo: SpaceTodoItem = {
+      id: "todo-local", list: spaceTodoListId("space-1"), owner: { id: "bob", name: "Bob" },
+      title, state: "open", due: { date: "2026-12-07" }, overdue: false,
+      createdBy: { kind: "person", id: "bob" }, version: 1, access: "manage",
+    };
+    const world = fixture({ openItems: [todo], uiLocale: tag });
+    await world.setup();
+    await world.caps.get("chat.agent.todos.remind")!.run({
+      conversation: "space-1", todo: todo.id, kind: "before_due", dueKey: "2026-12-07",
+    }, world.agentContext);
+    const text = world.posted[0].text;
+    const t = await chatTextsFor(tag);
+    const reply = t("chat.tasks.reply");
+    assert.ok(text.includes(title) && text.includes("@Bob") && text.includes(reply), tag);
+    assert.equal(text.includes("Reminder for"), tag === "en-US", tag);
+    assert.equal(isDoneReply(reply, reply), true, tag);
+    assert.equal(isDoneReply(reply + "?", reply), false, tag);
+    assert.equal(isDoneReply("not " + reply, reply), false, tag);
+  }
 });

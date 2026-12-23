@@ -64,7 +64,8 @@ const JUDGE_MS = 120_000;
 /** How long repeated work is remembered without happening again: four weeks and a week to spare. */
 const REPEAT_DAYS = 35;
 const REPEATS_KEPT = 50;
-const reviewMessages = moduleMessages(english, { "zh-CN": chinese });
+const reviewMessages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 const DAY = 86_400_000;
 
 type Values = Record<string, unknown>;

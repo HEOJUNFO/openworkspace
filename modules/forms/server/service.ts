@@ -20,6 +20,7 @@ import {
   formTemplates,
   gradeQuizResponse,
   localizeStarter,
+  starterCatalog,
   questionTypesForField,
   sanitizeResponseForRespondent,
   templateById,
@@ -842,7 +843,8 @@ export function createFormsService(options: FormsServiceOptions) {
     },
     async listTemplates(context: ExecutionContext) {
       requireMemberOrAdminService(context, "list form templates");
-      return (await visibleStarters(context)).map(template => localizeStarter(template, context.localization?.uiLocale));
+      const catalog = await starterCatalog(context.localization?.uiLocale);
+      return (await visibleStarters(context)).map(template => localizeStarter(template, catalog));
     },
     async searchTemplates(context: ExecutionContext, { query, offset = 0, limit = 5 }: { query: string; offset?: number; limit?: number }) {
       requireMemberOrAdminService(context, "search form templates");
@@ -850,13 +852,16 @@ export function createFormsService(options: FormsServiceOptions) {
       if (!terms[0]) throw new WorkspaceError("invalid_input", "Give a keyword to search template names or categories.");
       const templates = [];
       let matched = 0;
+      const catalog = await starterCatalog(context.localization?.uiLocale);
       for (const template of await visibleStarters(context)) {
         const { id, name, zhName, category, description, zhDescription } = template;
+        const localized = catalog[id];
         const keywords = Object.hasOwn(templateKeywords, id) ? templateKeywords[id as keyof typeof templateKeywords] : "";
-        const text = [id, name, zhName, category, description, zhDescription, keywords].join(" ").toLowerCase();
+        const text = [id, name, zhName, category, description, zhDescription, keywords,
+          localized?.name, localized?.category, localized?.description].join(" ").toLowerCase();
         if (!terms.every(term => text.includes(term)) || matched++ < offset) continue;
         if (templates.length === limit) return { templates, next: offset + limit };
-        templates.push({ id, name: context.localization?.uiLocale === "zh-CN" ? zhName : name, category, headerArtwork: template.theme.headerArtwork });
+        templates.push({ id, name: localized?.name ?? name, category, headerArtwork: template.theme.headerArtwork });
       }
       return { templates };
     },
@@ -898,7 +903,7 @@ export function createFormsService(options: FormsServiceOptions) {
         throw new WorkspaceError("not_found", `Unknown form template "${input.templateId}".`);
       }
 
-      const tpl = source && localizeStarter(source, locale);
+      const tpl = source && localizeStarter(source, await starterCatalog(locale));
       const defaults = defaultSectionsAndQuestions(words);
       const sections: FormSection[] = input.sections?.length
         ? input.sections

@@ -6,7 +6,8 @@ import type { ModelFeatureDeclaration } from "@open-workspace/server-core/models
 import english from "./messages.ts";
 import chinese from "./messages.zh-CN.ts";
 
-export const refusalMessages = moduleMessages(english, { "zh-CN": chinese });
+export const refusalMessages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 
 export function featureTranslation(feature: ModelFeatureDeclaration, context: ExecutionContext) {
   const locale = context.localization?.uiLocale ?? FALLBACK_LANGUAGE;

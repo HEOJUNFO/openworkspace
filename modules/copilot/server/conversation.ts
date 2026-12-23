@@ -11,7 +11,6 @@ import type { ModelService } from "@open-workspace/server-core/models";
 import type { Notifications } from "@open-workspace/server-core/notifications";
 import { RetryLater, type Tasks } from "@open-workspace/server-core/tasks";
 import { copilotMessages } from "./run-messages.ts";
-import { notificationTexts } from "./notification-texts.ts";
 import { currentFollowup } from "./mail-followups.ts";
 import { callerOf, type Documents } from "@open-workspace/server-core/documents";
 import type { MeetingMinutesSource } from "@open-workspace/server-core/call-permissions";
@@ -95,7 +94,7 @@ export function createConversation(options: {
     requirePrivateChat(context);
     const person = context.actor.id, workspace = context.workspace, session = personalAgentSession(person);
     const entry = await repository.notice(workspace, session, id);
-    if (!entry?.highlight || entry.highlight.hiddenUntil !== undefined) throw new WorkspaceError("not_found", "Open a current highlight in your own secretary conversation.");
+    if (!entry?.highlight || entry.highlight.hiddenUntil !== undefined) throw new WorkspaceError("not_found", (await copilotMessages(context))("copilot.highlights.open"));
     const work = await workOf(repository, context);
     const actor = await options.sourceActor(context);
     const sources: NonNullable<Awaited<ReturnType<typeof currentHighlight>>>[] = [];
@@ -104,7 +103,7 @@ export function createConversation(options: {
       if (source) sources.push(source);
     }
     if (!sources.length || highlightRevision(sources) !== revision)
-      throw new WorkspaceError("conflict", "These messages changed. Open the current highlight before creating an output.");
+      throw new WorkspaceError("conflict", (await copilotMessages(context))("copilot.highlights.changed"));
     return { person, workspace, session, entry, sources, actor };
   }
 
@@ -115,15 +114,15 @@ export function createConversation(options: {
     if (entry.projectReview) return "copilot.notify.conversation.projects";
     if (entry.minutes) return "copilot.notify.conversation.minutes";
     if (entry.meetingRecap) return "copilot.notify.conversation.meetingRecap";
-    return "copilot.notify.conversation." + (entry.kind === "proposal" ? "proposal" : entry.scheduled ? "callback" : "work");
+    return entry.kind === "proposal" ? "copilot.notify.conversation.proposal" : entry.scheduled ? "copilot.notify.conversation.callback" : "copilot.notify.conversation.work";
   }
 
   async function present(context: ExecutionContext, entry: StoredNotice, work?: StoredWork, sourceActor?: ExecutionContext, records?: ProjectRecord[], overlaps?: ReturnType<typeof plannedOverlaps>): Promise<AgentNotice> {
     const event = entry.calendarEvent ? await calendar(context, entry.calendarEvent) : undefined;
-    const texts = notificationTexts[context.localization?.uiLocale ?? "en-US"] ?? notificationTexts["en-US"];
+    const t = await copilotMessages(context);
     const todo = entry.due ? await currentDueTodo(registry, context, options.time, entry.due) : undefined;
     // Retain the private history entry without a stale title, task link or daily reminder reference.
-    const title = texts[entry.due && !todo ? "copilot.notify.conversation.pastDueReminder" : messageId(entry)];
+    const title = t(entry.due && !todo ? "copilot.notify.conversation.pastDueReminder" : messageId(entry));
     const projects = entry.projectReview && work?.projectReview && sourceActor
       ? await currentProjects(registry, sourceActor, work.projectReview, entry.id, now(), records, overlaps) : undefined;
     let minutes: AgentNotice["minutes"];
@@ -139,7 +138,6 @@ export function createConversation(options: {
             .map(item => item.text);
           // A summary can shorten the action while retaining an exact name or timing quote separately.
           // Neither is a confirmed assignment or deadline. Respect corrections and avoid repeating the quote.
-          const t = await copilotMessages(context);
           const unassigned = source.structuredResult.filter(item => item.kind === "action" && !item.todo && !item.assigneeId)
             .map(item => {
               const task = item.text;
@@ -459,7 +457,7 @@ export function createConversation(options: {
       }, actor);
       await authorize();
       const text = result.text.trim();
-      if (!text) throw new WorkspaceError("unavailable", "A reply could not be drafted. Try again.");
+      if (!text) throw new WorkspaceError("unavailable", (await copilotMessages(context))("copilot.highlights.noReply"));
       const { conversation, root } = sources[0];
       return { workspace, user: person, conversation, ...(root && { thread: root }), text };
     },
@@ -468,13 +466,13 @@ export function createConversation(options: {
       const { person, workspace, session, entry, sources } = await reviewedHighlight(context, id, revision);
       const previous = savedOutput(entry.highlight, format, revision);
       if (previous) {
-        if (!await readableOutput(context, format, previous.id)) throw new WorkspaceError("not_found", "Your previously created output is unavailable.");
+        if (!await readableOutput(context, format, previous.id)) throw new WorkspaceError("not_found", (await copilotMessages(context))("copilot.highlights.unavailable"));
         return { id: previous.id, format };
       }
       // Office writes the initial content in the same transaction that creates the personal file. Retrying a
       // delivery after the file commits reuses its capability receipt until this private result is recorded.
       const key = createHash("sha256").update(JSON.stringify([workspace, person, id, revision, format])).digest("hex");
-      const made = await registry.execute(format === "todo" ? "todos.item.create" : "office.document.create", highlightDraft(format, sources, context.localization?.uiLocale), {
+      const made = await registry.execute(format === "todo" ? "todos.item.create" : "office.document.create", highlightDraft(format, sources, await copilotMessages(context)), {
         ...context, idempotencyKey: "chat-output:" + key,
       }) as { id: string };
       return repository.atomically(async store => {

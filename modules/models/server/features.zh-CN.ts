@@ -10,6 +10,14 @@ export default {
     name: "测试语音输入",
     description: "把用户说的话转成文字。由模型模块的测试夹具声明。",
   },
+  "modelsfixture.documents": {
+    name: "测试文档摘要",
+    description: "总结用户提供的文档。由模型模块的测试夹具声明。",
+  },
+  "modelsfixture.pictures": {
+    name: "测试图片生成",
+    description: "根据用户描述绘制图片。由模型模块的测试夹具声明。",
+  },
   "modelsfixture.indexing": {
     name: "测试索引",
     description: "在后台把文本转成向量。由模型模块的测试夹具声明。",

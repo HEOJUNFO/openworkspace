@@ -30,6 +30,22 @@ export function organizationRepositoryContract(name: string, make: (people: { id
     }
   });
 
+  test(`${name}: member pages match Unicode names and email addresses before applying offsets`, async () => {
+    const entries = [
+      { id: "first", name: "Élodie A" }, { id: "second", name: "Élodie B" },
+      { id: "other", name: "Ольга", email: "MÜLLER@example.com" },
+    ];
+    const store = await make(entries);
+    for (const { id } of entries) await store.putMember("default", id, "member", "active", "test", 1);
+    const search = async (query: string, offset = 0, ids?: string[]) =>
+      (await store.memberPage("default", { query, activeOnly: true, offset, limit: 1 }, ids)).map(member => member.userId);
+    assert.deepEqual(await search("élo", 1), ["second"]);
+    assert.deepEqual(await search("ÉLODIE", 2), []);
+    assert.deepEqual(await search("ольга"), ["other"]);
+    assert.deepEqual(await search("müller@"), ["other"]);
+    assert.deepEqual(await search("Élodie", 0, ["other"]), []);
+  });
+
   test(`${name}: active role ids respect membership, department state and organization boundaries`, async () => {
     const store = await make(people);
     await store.putMember("default", "u-ada", "member", "active", "test", 1);

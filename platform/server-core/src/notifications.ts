@@ -1,6 +1,7 @@
 import type { ExecutionContext } from "@open-workspace/core/context";
 import type { LocaleTag } from "@open-workspace/core/localization";
 import type { CommentNotificationLevel, EditNotificationLevel, NotificationRequest } from "@open-workspace/core/notification";
+import type { CatalogLoader } from "./localization.ts";
 import { token } from "./module.ts";
 
 /** The existing workspace-and-person deadline, shared with Chat even when its UI is absent. */
@@ -23,6 +24,9 @@ export const NOTIFICATION_PAUSES = token<NotificationPauses>("notifications.paus
  */
 export type HandoverCheck = (workspace: string, resource: { type: string; id: string }, delegate: string) => Promise<boolean>;
 
+/** Only explicitly listed values of a particular message parameter refer to catalog labels. */
+export type NotificationLabels = Record<string, Record<string, ReadonlyMap<string, string>>>;
+
 export interface Notifications {
   /** The owner of a decision kind may require more than read access to take it over. */
   registerHandoverCheck?(kind: string, check: HandoverCheck): void;
@@ -32,7 +36,7 @@ export interface Notifications {
    * The texts a module's notifications are rendered from, by language: ICU messages under ids in the module's
    * namespace, English (`en-US`) complete and the other languages beside it. Called once, while the module starts.
    */
-  catalog(module: string, messages: Record<LocaleTag, Record<string, string>>): void;
+  catalog(module: string, messages: Record<LocaleTag, Record<string, string>>, load?: CatalogLoader, labels?: NotificationLabels): void;
   /**
    * Tells each recipient once per `key`. Answers the people a notification was kept for now: not those told under
    * this key before, and not those who turned the app's notifications off.

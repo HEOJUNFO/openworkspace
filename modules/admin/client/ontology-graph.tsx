@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
-import { pickLocalized, useLocale, useT } from "@open-workspace/client-core/i18n";
+import { text } from "@open-workspace/intl/text";
+import { displayNumber } from "@open-workspace/client-core/localization";
+import { termDescription, termSource } from "./ontology-labels";
+import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { errorText } from "@open-workspace/client-core/shell";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
@@ -90,16 +93,17 @@ export default function OntologyGraph({
       if (current) setFailure(errorText(error));
     });
     return () => { current = false; };
-  }, [workspace, revision, sourceFilter, versionFilter]);
+  }, [workspace, revision, sourceFilter, versionFilter, locale]);
 
   const layout = useMemo(() => {
     if (!graph) return { lanes: [] as LaneBox[], nodes: new Map<string, PositionedNode>(), width: 800, height: 360 };
     // Group order: core first, then alphabetical modules, then organization (org.) last.
-    const orderedSources = [...graph.sources]
+    const { compare } = text.collation(locale);
+    const orderedSources = graph.sources.map(src => ({ ...src, label: termSource(src.id, src.display, locale) }))
       .filter((s) => !sourceFilter || s.id === sourceFilter)
       .sort((a, b) => {
         const rank = (k: string) => k === "core" ? 0 : k === "organization" ? 2 : 1;
-        return rank(a.kind) - rank(b.kind) || a.label.localeCompare(b.label);
+        return rank(a.kind) - rank(b.kind) || compare(a.label, b.label);
       });
 
     const groups = orderedSources.map((src) => ({
@@ -117,10 +121,7 @@ export default function OntologyGraph({
     groups.forEach((group, colIndex) => {
       const lx = CANVAS_PAD + colIndex * (laneWidth + COL_GAP);
       const ly = CANVAS_PAD;
-      const localizedLabel = group.src.kind === "organization"
-        ? t("admin.ontology.graph.sourceOrg")
-        : pickLocalized(group.src.display?.name ?? group.src.label, group.src.display?.translations, locale, `admin.module.${group.src.id}`);
-      lanes.push({ id: group.src.id, label: localizedLabel, kind: group.src.kind, x: lx, y: ly, w: laneWidth, h: laneHeight });
+      lanes.push({ id: group.src.id, label: group.src.label, kind: group.src.kind, x: lx, y: ly, w: laneWidth, h: laneHeight });
 
       group.items.forEach((node, rowIndex) => {
         const nx = lx + LANE_PAD_X;
@@ -132,11 +133,28 @@ export default function OntologyGraph({
     const width = Math.max(720, CANVAS_PAD * 2 + groups.length * laneWidth + Math.max(0, groups.length - 1) * COL_GAP);
     const height = Math.max(320, CANVAS_PAD * 2 + laneHeight);
     return { lanes, nodes, width, height };
-  }, [graph, sourceFilter, locale, t]);
+  }, [graph, sourceFilter, locale]);
 
   const selectedEdge = graph?.edges.find((e) => e.id === selectedId && e.edgeKey === selectedEdgeKey);
   const selectedNode = selectedEdge ? undefined : layout.nodes.get(selectedId)?.node;
   const connections = selectedNode ? graph?.edges.filter(edge => edge.from === selectedId || edge.to === selectedId) ?? [] : [];
+
+  function edgeDescription(edge: OntologyGraphEdge) {
+    if (edge.sourceKind !== "organization") return termDescription(edge, locale);
+    if (edge.label === "mapsFrom") {
+      const topic = edge.mapping?.topic;
+      return topic
+        ? t("admin.ontology.graph.mappedTopic", { term: edge.from, source: edge.to, topic })
+        : t("admin.ontology.graph.mapped", { term: edge.from, source: edge.to });
+    }
+    if (edge.label === "suggestedFrom") {
+      const suggestion = layout.nodes.get(edge.from)?.node;
+      if (suggestion?.topic && suggestion.suggestionCount !== undefined) {
+        return t("admin.ontology.graph.suggested", { topic: suggestion.topic, count: suggestion.suggestionCount });
+      }
+    }
+    return edge.description;
+  }
 
   function handlePointerDown(event: ReactPointerEvent<SVGSVGElement>) {
     if ((event.target as HTMLElement).closest("[data-graph-interactive='true']")) return;
@@ -231,9 +249,7 @@ export default function OntologyGraph({
           <option value="">{t("admin.ontology.graph.allSources")}</option>
           {(graph?.sources ?? []).map((src) => (
             <option key={src.id} value={src.id}>
-              {src.kind === "organization"
-                ? t("admin.ontology.graph.sourceOrg")
-                : pickLocalized(src.display?.name ?? src.label, src.display?.translations, locale, `admin.module.${src.id}`)}
+              {termSource(src.id, src.display, locale)}
             </option>
           ))}
         </SelectControl>
@@ -257,7 +273,7 @@ export default function OntologyGraph({
 
       <div className="ad-onto-zoom" role="group" aria-label={t("admin.ontology.graph.zoomControls")}>
         <button type="button" className="ad-button" aria-label={t("admin.mappings.zoomOut")} onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.15) * 100) / 100))}>−</button>
-        <span className="ad-onto-zoom-label">{Math.round(zoom * 100)}%</span>
+        <span className="ad-onto-zoom-label">{displayNumber(zoom, { style: "percent" })}</span>
         <button type="button" className="ad-button" aria-label={t("admin.mappings.zoomIn")} onClick={() => setZoom((z) => Math.min(2, Math.round((z + 0.15) * 100) / 100))}>+</button>
         <button type="button" className="ad-button" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}>{t("admin.ontology.graph.resetView")}</button>
       </div>
@@ -368,11 +384,11 @@ export default function OntologyGraph({
               >
                 <rect className="ad-onto-node-bg" x={0} y={0} width={w} height={h} rx={10} ry={10}/>
                 <rect className="ad-onto-node-accent" x={0} y={0} width={6} height={h} rx={3} ry={3}/>
-                <text x={16} y={25} className="ad-onto-node-title">{node.label.length > 22 ? `${node.label.slice(0, 21)}…` : node.label}</text>
+                <text x={16} y={25} className="ad-onto-node-title">{text.truncate(node.label, 22)}</text>
                 <text x={16} y={44} className="ad-onto-node-sub">
-                  {(node.description || node.kindOf || "").slice(0, 28)}{(node.description || "").length > 28 ? "…" : ""}
+                  {text.truncate(termDescription(node, locale) || node.kindOf || "", 29)}
                 </text>
-                <text x={16} y={60} className="ad-onto-node-badge">{badgeText}{node.suggestionCount ? ` · ${node.suggestionCount}` : ""}</text>
+                <text x={16} y={60} className="ad-onto-node-badge">{badgeText}{node.suggestionCount ? ` · ${displayNumber(node.suggestionCount)}` : ""}</text>
               </g>
             );
           })}
@@ -385,7 +401,7 @@ export default function OntologyGraph({
       <div className="ad-onto-selection" role="status">
         <div>
           <strong>{selectedEdge ? `${selectedEdge.label} (${selectedEdge.from} → ${selectedEdge.to})` : selectedNode!.id}</strong>
-          <p className="ad-hint">{selectedEdge ? selectedEdge.description : selectedNode!.description}</p>
+          <p className="ad-hint">{selectedEdge ? edgeDescription(selectedEdge) : termDescription(selectedNode!, locale)}</p>
         </div>
         <div className="ad-actions">
           {selectedNode?.status === "suggested" && selectedNode.topic && (

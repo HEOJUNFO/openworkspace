@@ -4,7 +4,8 @@ import type { AppManifest } from "@open-workspace/client-core/apps";
 import { registerMessages } from "@open-workspace/client-core/i18n";
 import { Assistant, History, ShieldCheck, Users } from "@open-workspace/client-core/ui/icons";
 
-registerMessages("identity", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("identity", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /** Agent access and history remain available without a configured assistant. */
 export const myAgents: AppManifest = {

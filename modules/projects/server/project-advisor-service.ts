@@ -28,7 +28,8 @@ import {
 import type { ProjectsService } from "./project-service.ts";
 import type { PoliciesService } from "./policy-service.ts";
 
-const messages = moduleMessages(english, { "zh-CN": chinese });
+const messages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 const ruleMessages = [
   ["projects.checks.pin", "projects.checks.pinHint"],
   ["projects.checks.discount", "projects.checks.discountHint"],

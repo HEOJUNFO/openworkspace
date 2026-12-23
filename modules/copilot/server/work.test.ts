@@ -28,7 +28,8 @@ import { memoryTasks } from "@open-workspace/server-core/tasks/memory";
 import type { AgentProvider, AgentRun, AgentTask } from "./agent.ts";
 import type { Contexts } from "./context.ts";
 import { memoryCopilot } from "./memory.ts";
-import { notificationTexts } from "./notification-texts.ts";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import { createPolicy, policySettings } from "./policy.ts";
 import type { Profiles } from "./profile.ts";
 import { memoryAiFeedback } from "./feedback-repository.ts";
@@ -1388,8 +1389,8 @@ test("a monthly refusal notifies once per UTC month, across local midnight and a
   w.at("2026-11-30T15:01Z");
   await wake();
   assert.equal(notices().length, 1, "December started for this person, while the UTC budget still belongs to November");
-  assert.match(notificationTexts["en-US"][notices()[0].title.id], /monthly AI budget/);
-  assert.match(notificationTexts["zh-CN"][notices()[0].title.id], /本月 AI 预算/);
+  assert.match(english[notices()[0].title.id as keyof typeof english], /monthly AI budget/);
+  assert.match(chinese[notices()[0].title.id as keyof typeof chinese], /本月 AI 预算/);
   w.at("2026-12-01T00:01Z");
   await wake();
   assert.equal(notices().length, 2);
@@ -1802,7 +1803,8 @@ test("the first-hour setup offer waits for personal opt-in and creates one docum
   assert.equal(timer.kind, "copilot.first-hour.check");
   assert.equal(timer.runAfter, w.now + 60_000);
   w.at(timer.runAfter);
-  await w.kinds.get(timer.kind)!.run(timer.input, wakeOf(ada));
+  await w.kinds.get(timer.kind)!.run(timer.input, wakeOf({ ...ada, localization: { ...utc, uiLocale: "ja-JP" } }));
+  // The note keeps the language selected when queued, even if the approving session uses another language.
   const note = (await w.waiting()).find(task => task.kind === "copilot.upload.propose")!;
   await w.kinds.get(note.kind)!.run(note.input, { ...wakeOf(ada), task: note });
   const proposal = (await w.waiting()).find(task => task.kind === PROPOSAL)!;
@@ -1812,6 +1814,9 @@ test("the first-hour setup offer waits for personal opt-in and creates one docum
   await w.requests.decide(ada, asked.id, "approve");
   await w.kinds.get(PROPOSAL)!.run(proposal.input, { ...wakeOf({ ...ada, actor: proposal.actor, correlationId: proposal.correlationId }), task: proposal });
   assert.deepEqual(w.executed.map(each => each.id), ["office.document.create"]);
+  const document = w.executed[0].input as { name: string; text: string };
+  assert.equal(document.name, "ワークスペース エージェントとの初日");
+  assert.ok(document.text.includes("このワークスペース"));
 });
 
 test("the note and an upload reserve a single first-hour task in either order", async () => {

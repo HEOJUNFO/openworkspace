@@ -12,6 +12,7 @@ import { refreshSession } from "@open-workspace/client-core/account";
 import type { AdminPageProps } from "@open-workspace/client-core/admin";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { useT } from "@open-workspace/client-core/i18n";
+import { displayFormats } from "@open-workspace/client-core/localization";
 import { errorText } from "@open-workspace/client-core/shell";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { Lock } from "@open-workspace/client-core/ui/icons";
@@ -19,7 +20,7 @@ import "./feature-suites.css";
 
 /*
  * Admin › Account › Feature suites (`#/admin/p/workspace.featureSuites`, BP93):
- * Progressive workspace capability control across the 8 canonical Feature Suites.
+ * Progressive workspace capability control across the registered feature suites.
  * Toggling a suite immediately persists to `workspace_feature_suites`, refreshes the
  * cached browser session (so Admin nav, Launcher, and Decisions UI update live), and
  * surfaces dependency cascades and model-free P.3 auto-hide badges.
@@ -91,9 +92,8 @@ export default function AdminFeatureSuites(_props: AdminPageProps) {
       await refreshSession();
       const cascaded = (updated.changedSuites ?? []).filter((id) => id !== suite.id);
       if (cascaded.length > 0) {
-        const names = cascaded
-          .map((id) => suiteLabel(id, updated.suites.find((s) => s.id === id)?.name))
-          .join(", ");
+        const labels = cascaded.map((id) => suiteLabel(id, updated.suites.find((s) => s.id === id)?.name));
+        const names = displayFormats()?.list(labels) ?? labels.join(", ");
         setNotice(
           nextEnabled
             ? t("admin.featureSuites.noticeEnabledCascade", { suite: suiteLabel(suite.id, suite.name), others: names })
@@ -169,7 +169,7 @@ export default function AdminFeatureSuites(_props: AdminPageProps) {
                     <div className="fs-card-top">
                       <div className="fs-card-title-wrap">
                         <h3 className="fs-card-title">{suiteLabel(suite.id, suite.name)}</h3>
-                        <span className="fs-card-id">{suite.id}</span>
+                        <span className="fs-card-id" dir="ltr">{suite.id}</span>
                       </div>
                       <label className={`fs-switch ${suite.locked ? "is-locked" : ""}`}>
                         <input

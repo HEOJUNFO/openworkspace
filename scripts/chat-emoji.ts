@@ -35,12 +35,21 @@ for (const line of (await download(unicode)).split(/\r?\n/)) {
   entries.set(match[1], { group: groups[group], name: match[2] });
 }
 
+// Keep fixes for the pinned annotation release when refreshing the generated data.
+const chineseNames: Record<string, string> = {
+  "🦙": "美洲驼", "🐿": "花栗鼠", "🦕": "蜥脚类恐龙", "🦑": "鱿鱼", "🇨🇶": "旗: 萨克岛",
+  "🦺": "反光安全背心", "🪮": "宽齿梳", "🪠": "马桶吸盘",
+  "🥞": "松饼", "🌮": "墨西哥夹饼", "🌯": "墨西哥卷饼", "🍤": "炸虾",
+};
+const keepPreviousName = new Set(["🐿", "🦑", "🥞", "🌮", "🌯", "🍤"]);
 const catalog: Record<string, string[][]> = {};
 for (const [glyph, { group, name }] of entries) {
   if (/\p{Emoji_Modifier}/u.test(glyph)) continue;
   const key = glyph.replaceAll("\uFE0F", "");
-  const chinese = zh[key]?.tts[0] ?? name;
+  const chinese = chineseNames[key] ?? zh[key]?.tts[0] ?? name;
   const terms = new Set([...(en[key]?.default ?? []), ...(zh[key]?.default ?? [])]);
+  if (keepPreviousName.has(key) && zh[key]) terms.add(zh[key].tts[0]);
+  if (key === "🪮") terms.delete("夹子");
   const extra = [...terms].filter((term) => !name.includes(term) && !chinese.includes(term));
   const row = [glyph, name, chinese, extra.join(" ")];
   // Use only attested variants. In particular a skin tone can replace a presentation selector.

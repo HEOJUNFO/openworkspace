@@ -2,7 +2,7 @@ import { roles as accessRoles, type Role, type Subject } from "@open-workspace/c
 import { passageAnchorSchema } from "@open-workspace/core/knowledge";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import type { projectMaterials } from "./materials.ts";
-import type { Availability, CapabilityDefinition, JsonSchema } from "@open-workspace/core/capability";
+import type { CapabilityDefinition, JsonSchema } from "@open-workspace/core/capability";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import {
   PROJECT_CAPABILITIES,
@@ -264,14 +264,14 @@ export function createProjectCapabilities(options: {
   advisorService: GoalAdvisorService;
   watchService: GoalWatchService;
   reportService?: GoalReportService;
-  memberAvailability: (context: ExecutionContext) => Availability;
+  memberAvailability: NonNullable<Capability["availability"]>;
 }): Capability[] {
   const { goalsService, advisorService, watchService, reportService, memberAvailability } = options;
 
   const define = <Input,>(
     definition: CapabilityDefinition,
     run: (input: Input, context: ExecutionContext) => Promise<unknown>,
-    availability: (context: ExecutionContext) => Availability = memberAvailability,
+    availability: NonNullable<Capability["availability"]> = memberAvailability,
   ): Capability => ({
     definition,
     availability,

@@ -4,12 +4,10 @@ import { WorkspaceError } from "@open-workspace/core/errors";
 import { isContainer, type WorkspaceFile } from "@open-workspace/core/files";
 import type { Instant, LocalizationContext } from "@open-workspace/core/localization";
 import { formatters } from "@open-workspace/intl/format";
-import { formatMessage, loadMessageRuntime } from "@open-workspace/intl/messages";
 import { byCodeUnit } from "@open-workspace/intl/text";
 import { addDays, dateOf, epochMilliseconds, weekDayOf, type ITimeService } from "@open-workspace/intl/time";
 import type { Caller, Documents } from "@open-workspace/server-core/documents";
-import english from "./messages.ts";
-import chinese from "./messages.zh-CN.ts";
+import { texts } from "./texts.ts";
 
 export type ListedFile = Pick<WorkspaceFile, "id" | "kind" | "parentId" | "driveId" | "modifiedAt">;
 type ReportFile = Pick<WorkspaceFile, "id" | "name" | "createdAt" | "modifiedAt">;
@@ -52,8 +50,7 @@ export async function reportFiles(visible: ListedFile[], sourceId: string, since
 
 export async function weeklyReport(files: readonly ReportFile[], week: ReturnType<typeof reportWeek>, locale: LocalizationContext,
   supportsLinks: boolean, workspaceUrl?: string): Promise<Pick<PlatformAnswer, "text" | "links">> {
-  await loadMessageRuntime();
-  const catalog = locale.uiLocale === "zh-CN" ? chinese : english;
+  const t = await texts({ localization: locale });
   const format = formatters(locale);
   const dates = { start: format.plainDate(week.first, { dateStyle: "medium" }), end: format.plainDate(week.last, { dateStyle: "medium" }) };
   const inWeek = (at: number) => at >= week.start && at < week.end;
@@ -65,14 +62,14 @@ export async function weeklyReport(files: readonly ReportFile[], week: ReturnTyp
     if (created) added++;
     recent.push({ file, at: changed ? file.modifiedAt : file.createdAt });
   }
-  if (!recent.length) return { text: formatMessage(locale.uiLocale, catalog["identity.platformSchedule.quiet"], dates) };
+  if (!recent.length) return { text: t("identity.platformSchedule.quiet", dates) };
   recent.sort((a, b) => b.at - a.at || byCodeUnit(a.file.id, b.file.id));
-  const lines = [formatMessage(locale.uiLocale, catalog["identity.platformSchedule.summary"],
+  const lines = [t("identity.platformSchedule.summary",
     { ...dates, added: format.number(added), changed: format.number(recent.length - added) })];
   const shown = recent.slice(0, 10).map(({ file }) => ({ id: file.id, text: file.name.replace(/[\r\n\u0085\u2028\u2029]+/g, " ") }));
   if (!supportsLinks) lines.push(...shown.map(file => file.text));
-  if (recent.length > 10) lines.push(formatMessage(locale.uiLocale, catalog["identity.platformSchedule.more"], { count: format.number(recent.length - 10) }));
-  lines.push(catalog["identity.platformSchedule.stillPresent"]);
+  if (recent.length > 10) lines.push(t("identity.platformSchedule.more", { count: format.number(recent.length - 10) }));
+  lines.push(t("identity.platformSchedule.stillPresent"));
   const text = lines.join("\n");
   if (!supportsLinks) return { text };
   const address = workspaceUrl ? URL.parse(workspaceUrl) : null;

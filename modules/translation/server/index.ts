@@ -23,8 +23,8 @@ import { messageTranslator } from "./messages.ts";
 import { hasWords } from "./protect.ts";
 import { TRANSLATION_REPOSITORY } from "./repository.ts";
 import { translateSnapshot } from "./snapshots.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
-import featuresZhCN from "./features.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
+import featuresTranslations from "./features.translations.ts";
 
 async function languages(input: TranslationLanguages, workspace: string, reader?: GlossaryReader) {
   const from = input.from === undefined ? undefined : canonicalize(input.from);
@@ -51,7 +51,7 @@ export const translation: ServerModule = {
     id: "translation", version: "0.1.0", platform: PLATFORM_API,
     requires: [CAPABILITIES, EVENTS, TASKS], provides: [TEXT_TRANSLATOR], optional: [DOCUMENTS, EDITOR_SNAPSHOTS, MODELS, GLOSSARIES, CONFIGURATION, TRANSLATION_REPOSITORY, SERVER_SKILLS],
     events: [translatedDocumentCreated, automaticTranslationChanged],
-    configuration: translateSettings(automaticSettings, { "zh-CN": settingsZhCN }),
+    configuration: translateSettings(automaticSettings, settingsTranslations),
     resourceRoles: [
       { resourceKind: "translation.preference", label: "Translation preference", roles: [{ role: "viewer", coreRole: "viewer" }, { role: "manager", coreRole: "manager" }] },
     ],
@@ -65,7 +65,7 @@ export const translation: ServerModule = {
         description: "Translates a document, spreadsheet or presentation a person asks for into a new file, sending its text." },
       { id: "translation.chat", name: "Translation in Chat", uses: [translationUses.message], runs: "asked", proposed: true,
         description: "Translates Chat messages for the person reading them, by hand or automatically for those who turned it on, sending those messages' text." },
-    ], { "zh-CN": featuresZhCN }),
+    ], featuresTranslations),
   },
   start(_host, services) {
     // Its runbooks for administrators' agents, beside its code (AGF-018, X9): the registry is the server's, absent in a test that binds none.

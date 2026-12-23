@@ -13,6 +13,8 @@ import {
   approvalTemplateStatuses,
 } from "@open-workspace/core/approvals";
 import { administrationLeftOut, type Availability, type CapabilityDefinition, type JsonSchema } from "@open-workspace/core/capability";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import { LOCALIZATION } from "@open-workspace/server-core/localization";
@@ -31,7 +33,7 @@ import {
 import { AUTHORIZATION } from "@open-workspace/server-core/authorization";
 import { MODELS, translateFeatures } from "@open-workspace/server-core/models";
 import { chainContract, designRules, planExample } from "./design.ts";
-import featuresZhCN from "./features.zh-CN.ts";
+import featuresTranslations from "./features.translations.ts";
 import { editSchema } from "./proposals.ts";
 import { CAPABILITIES, type Capability } from "@open-workspace/server-core/capabilities";
 import { DRIVE_APPROVALS_PORT } from "@open-workspace/server-core/drive-approvals";
@@ -54,27 +56,6 @@ import { createApprovalsService } from "./service.ts";
  * strict record-level READ visibility, Chat card & phone-link decisions,
  * AX1 never-list guard with explicit template delegation, and read-only Bases reporting sync.
  */
-
-const notificationTexts = {
-  "en-US": {
-    "approvals.notify.report": "{name} · {total} requests, {pending} pending, {overdue} overdue",
-    "approvals.notify.assigned": "Approval needed: {title} ({step})",
-    "approvals.notify.summary": "{summary}",
-    "approvals.notify.copied": "Copied on approval: {title}",
-    "approvals.notify.completed": "Approval {outcome}: {title}",
-    "approvals.notify.returned": "Changes requested on approval: {title}",
-    "approvals.notify.reminder": "Reminder: approval waiting on {title} ({step})",
-  },
-  "zh-CN": {
-    "approvals.notify.report": "{name} · 共 {total} 单，待处理 {pending} 单，已逾期 {overdue} 单",
-    "approvals.notify.assigned": "待您审批：{title}（{step}）",
-    "approvals.notify.summary": "{summary}",
-    "approvals.notify.copied": "抄送审批：{title}",
-    "approvals.notify.completed": "审批结果（{outcome, select, approved {已通过} declined {已拒绝} returned {已退回} expired {已过期} withdrawn {已撤回} other {已处理}}）：{title}",
-    "approvals.notify.returned": "审批已退回修改：{title}",
-    "approvals.notify.reminder": "审批提醒：{title}（{step}）待您处理",
-  },
-};
 
 const base = { version: 1, module: "approvals", execution: "inline", openWorld: false } as const;
 const allChannels = ["http", "mcp", "cli", "automation"] as const;
@@ -171,7 +152,7 @@ export const approvals: ServerModule = {
     models: [{ id: "approvals.design", kind: "chat", needs: ["structured-output"], sends: ["typed", "documents"],
       label: "Approval designer", description: "Proposes edits to approval steps and fields for review." }],
     aiFeatures: translateFeatures([{ id: "approvals.drafts", name: "Draft approval workflows", uses: ["approvals.design"], runs: "asked",
-      description: "Sends the goal, template name, fields and reviewer rules to draft changes. Does not publish." }], { "zh-CN": featuresZhCN }),
+      description: "Sends the goal, template name, fields and reviewer rules to draft changes. Does not publish." }], featuresTranslations),
     optional: [
       MODELS, CAPABILITIES,
       AUTHORIZATION,
@@ -286,7 +267,7 @@ export const approvals: ServerModule = {
   start(server, services) {
     services.find(SERVER_SKILLS)?.add("approvals", new URL("../skills/", import.meta.url));
     const notifications = services.find(NOTIFICATIONS);
-    notifications?.catalog("approvals", notificationTexts);
+    notifications?.catalog("approvals", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
 
     const repository = services.get(APPROVALS_REPOSITORY);
     const service = createApprovalsService({

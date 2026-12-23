@@ -16,7 +16,8 @@ import english from "./messages.ts";
 import chinese from "./messages.zh-CN.ts";
 import type { KnowledgeRepository } from "./repository.ts";
 
-const messages = moduleMessages(english, { "zh-CN": chinese });
+const messages = moduleMessages(english, { "zh-CN": chinese },
+  locale => import(`./locales/${locale}.ts`));
 function editable({ description, aliases = [], states = [], watchStates = [] }: OntologyMapping): BusinessDefinition {
   return { description, aliases, states, watchStates };
 }

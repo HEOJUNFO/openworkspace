@@ -220,6 +220,27 @@ for (const engine of ["sqlite", "postgres"] as const) {
     const mcpSources = await tool(dataExportCapabilities.sources.id, {}, adminApp.headers);
     assert.equal(mcpSources.refused, false, JSON.stringify(mcpSources.body));
 
+    // Exercise the live exporter registry. Preserve identifiers and localize both the titles and the scope.
+    const originals = httpSources.body as DataExportSource[];
+    let version = 0;
+    for (const language of ["zh-CN", "ja-JP"]) {
+      const changed = await capability("localization.preferences.update", {
+        changes: { uiLocale: { value: language, expectedVersion: version++ } },
+      }, ada);
+      assert.equal(changed.status, 200);
+      const localized = (await capability(dataExportCapabilities.sources.id, {}, ada)).body as DataExportSource[];
+      assert.deepEqual(localized.map((source) => source.id), sourceIds);
+      for (const original of originals) {
+        const entry = localized.find((source) => source.id === original.id)!;
+        assert.equal(entry.module, original.module);
+        assert.notEqual(entry.name, original.name, entry.id);
+        assert.notEqual(entry.description, original.description, entry.id);
+      }
+      const personal = await capability(dataExportCapabilities.personalSources.id, {}, ada);
+      assert.deepEqual(personal.body, localized.filter((source) => source.id !== "admin"));
+    }
+    assert.equal((await capability("localization.preferences.reset", { expectedVersions: { uiLocale: version } }, ada)).status, 200);
+
     // 2. Non-admin member is refused on HTTP and MCP.
     assert.equal((await capability(dataExportCapabilities.sources.id, {}, grace)).status, 403);
     assert.equal((await capability(dataExportCapabilities.create.id, { apps: ["drive"] }, grace)).status, 403);

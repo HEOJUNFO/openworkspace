@@ -1,4 +1,6 @@
 import { MEETING_MINUTES_SOURCE } from "@open-workspace/server-core/call-permissions";
+import english from "../messages.ts";
+import chinese from "../messages.zh-CN.ts";
 import { minutesDocumentTool } from "./minutes-document.ts";
 import { randomUUID } from "node:crypto";
 import { summarySource, writeSummary } from "./doc-summary.ts";
@@ -50,8 +52,8 @@ import { createCoverStore } from "../covers/store.ts";
 import { templateCovers } from "../covers/templates.ts";
 import { starterLibraries } from "../template-access.ts";
 import { orgTemplateCapabilities, templateSettings } from "../templates.ts";
-import settingsZhCN from "../settings.zh-CN.ts";
-import featuresZhCN from "../features.zh-CN.ts";
+import settingsTranslations from "../settings.translations.ts";
+import featuresTranslations from "../features.translations.ts";
 import { DOCUMENT_EXPORT } from "../conversions.ts";
 import { OFFICE_COMMENTS } from "../comments.ts";
 import { EDITOR_LICENSE } from "../managed-license.ts";
@@ -98,7 +100,6 @@ import { PENDING_CHANGES_PORT, PENDING_CHANGE_WORKTREE_PORT, type PendingChangeW
 import { STORAGE_QUOTA_PORT } from "@open-workspace/server-core/storage-quota";
 import { WORKTREE_ENGINE } from "../review/engine.ts";
 import { isOwnSecretaryConversationCall, reviewHolds, worktreesOffered } from "../review/holds.ts";
-import { officeReviewNotificationTexts } from "../review/notification-texts.ts";
 import { documentReviews, WORKTREE_COVERS, worktreeStalenessSettings } from "../review/service.ts";
 import { reviewEventDefinitions, reviewTools } from "../review/tools.ts";
 import { restoreSnapshotToMain } from "./restore.ts";
@@ -165,7 +166,7 @@ const documentRange = {
 };
 
 export const office: ServerModule = {
-  manifest: { id: "office", version: "0.1.0", platform: 1, requires: [DOCUMENTS], provides: [PENDING_CHANGE_WORKTREE_PORT, WORKTREE_COVERS, OFFICE_FORMS_PORT, BASE_REPORTING_PORT], optional: [FILE_LABELS, { ...EDITOR_SNAPSHOTS, lookup: "on-use" }, { ...SITE_TEMPLATES, lookup: "on-use" }, { ...ADMIN_PRIVILEGES, lookup: "on-use" }, { ...MEMBERSHIPS, lookup: "on-use" }, { ...AUTHORIZATION, lookup: "on-use" }, MINUTES_DOCUMENTS, { ...MEETING_MINUTES_SOURCE, lookup: "on-use" }, { ...BASE_RECORD_LOCKS, lookup: "on-use" }, { ...APPROVAL_BASE_RECORD_LOCKS, lookup: "on-use" }, { ...DRIVE_APPROVALS_PORT, lookup: "on-use" }, FIRST_DAY_FILES, SETUP, { ...IDENTITY, lookup: "on-use" }, COLLABORATION, EDITOR_LICENSE, EMBEDDED_FILES, DOCUMENT_EXPORT, EVENTS, CAPABILITIES, TASKS, OFFICE_COMMENTS, TEXT_TRANSLATOR, OFFICE_REPOSITORY, LOCALIZATION, WORKTREE_ENGINE, AUDIT_LOG, CONFIGURATION, MODELS, BLOB_STORAGE, REGION_POLICY, RESOURCE_LINKS, NOTIFICATIONS, STORAGE_QUOTA_PORT, { ...PENDING_CHANGES_PORT, lookup: "on-use" }, { ...AI_DISCLOSURE_PORT, lookup: "on-use" }, { ...AI_FEEDBACK_PORT, lookup: "on-use" }, AUTHORIZATION, REQUESTS], resourceLinks: [officeResourceLinks], configuration: translateSettings([...generationSettings, ...brandingSettings, ...worktreeStalenessSettings, ...templateSettings, quietMentions], { "zh-CN": settingsZhCN }), models: generationUses, aiFeatures: translateFeatures(generationFeatures, { "zh-CN": featuresZhCN }), events: [...Object.values(officeEvents), ...Object.values(officeMentionEvents), ...Object.values(localeEvents), ...reviewEventDefinitions, ...Object.values(officeBrandingEvents), ...Object.values(officeTemplateEvents)], privileges: [{
+  manifest: { id: "office", version: "0.1.0", platform: 1, requires: [DOCUMENTS], provides: [PENDING_CHANGE_WORKTREE_PORT, WORKTREE_COVERS, OFFICE_FORMS_PORT, BASE_REPORTING_PORT], optional: [FILE_LABELS, { ...EDITOR_SNAPSHOTS, lookup: "on-use" }, { ...SITE_TEMPLATES, lookup: "on-use" }, { ...ADMIN_PRIVILEGES, lookup: "on-use" }, { ...MEMBERSHIPS, lookup: "on-use" }, { ...AUTHORIZATION, lookup: "on-use" }, MINUTES_DOCUMENTS, { ...MEETING_MINUTES_SOURCE, lookup: "on-use" }, { ...BASE_RECORD_LOCKS, lookup: "on-use" }, { ...APPROVAL_BASE_RECORD_LOCKS, lookup: "on-use" }, { ...DRIVE_APPROVALS_PORT, lookup: "on-use" }, FIRST_DAY_FILES, SETUP, { ...IDENTITY, lookup: "on-use" }, COLLABORATION, EDITOR_LICENSE, EMBEDDED_FILES, DOCUMENT_EXPORT, EVENTS, CAPABILITIES, TASKS, OFFICE_COMMENTS, TEXT_TRANSLATOR, OFFICE_REPOSITORY, LOCALIZATION, WORKTREE_ENGINE, AUDIT_LOG, CONFIGURATION, MODELS, BLOB_STORAGE, REGION_POLICY, RESOURCE_LINKS, NOTIFICATIONS, STORAGE_QUOTA_PORT, { ...PENDING_CHANGES_PORT, lookup: "on-use" }, { ...AI_DISCLOSURE_PORT, lookup: "on-use" }, { ...AI_FEEDBACK_PORT, lookup: "on-use" }, AUTHORIZATION, REQUESTS], resourceLinks: [officeResourceLinks], configuration: translateSettings([...generationSettings, ...brandingSettings, ...worktreeStalenessSettings, ...templateSettings, quietMentions], settingsTranslations), models: generationUses, aiFeatures: translateFeatures(generationFeatures, featuresTranslations), events: [...Object.values(officeEvents), ...Object.values(officeMentionEvents), ...Object.values(localeEvents), ...reviewEventDefinitions, ...Object.values(officeBrandingEvents), ...Object.values(officeTemplateEvents)], privileges: [{
     id: "office.templates.manage",
     name: "Office templates & branding",
     description: "Publishes, edits, and removes organization Office templates and sets Office branding defaults.",
@@ -263,7 +264,7 @@ export const office: ServerModule = {
     const engine = services.find(WORKTREE_ENGINE);
     const holds = store ? reviewHolds(store, services.find(TASKS), offered, configuration, documents) : undefined;
     const notifications = services.find(NOTIFICATIONS);
-    notifications?.catalog("office", officeReviewNotificationTexts);
+    notifications?.catalog("office", { "en-US": english, "zh-CN": chinese }, locale => import(`../locales/${locale}.ts`));
     configuration?.onChange("office", async (_scope, at, changed, reader) => {
       const touchesStaleness = changed.some((entry) =>
         entry.key === WORKTREE_STALE_RESYNC_DAYS_SETTING || entry.key === WORKTREE_STALE_DISCARD_DAYS_SETTING,

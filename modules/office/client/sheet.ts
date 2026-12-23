@@ -53,6 +53,7 @@ export interface SheetSession extends EditorSession {
 
 /** On a phone the SDK's mobile interface draws the controls (phone.ts). */
 export const phone = true;
+export const prepareLocale = (locale: string) => sheetLocales[packLanguage(locale)]();
 
 export const mount: MountEditor<SheetSession> = async (container, file, data, options) => {
   const { locale, formFactor } = options;
@@ -64,7 +65,7 @@ export const mount: MountEditor<SheetSession> = async (container, file, data, op
   const together = options.collaboration ? await import("./collaboration") : undefined;
   const joined = together && await together.collaborationPlugins("sheet", container, true, file.protected, file.id, options.view, options.presentation, file.capabilities);
   const type = univerLocale(locale);
-  const packs = await sheetLocales[packLanguage(locale)]();
+  const packs = await prepareLocale(locale);
   const phone = await phoneFor(formFactor, () => import("./phone.sheet"));
   const [resolvedLocale, editorLicense] = await Promise.all([placed, resolvedLicense]);
   const presets = sheetPresets(container, Boolean(together), editorLicense);

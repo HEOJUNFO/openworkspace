@@ -1,4 +1,22 @@
+import { interfaceLanguageTag } from "./localization.ts";
 import { chinese } from "./form-validation.zh-CN.ts";
+import arSA from "./validation-locales/ar-SA.ts";
+import caES from "./validation-locales/ca-ES.ts";
+import deDE from "./validation-locales/de-DE.ts";
+import esES from "./validation-locales/es-ES.ts";
+import faIR from "./validation-locales/fa-IR.ts";
+import frFR from "./validation-locales/fr-FR.ts";
+import idID from "./validation-locales/id-ID.ts";
+import itIT from "./validation-locales/it-IT.ts";
+import jaJP from "./validation-locales/ja-JP.ts";
+import koKR from "./validation-locales/ko-KR.ts";
+import plPL from "./validation-locales/pl-PL.ts";
+import ptBR from "./validation-locales/pt-BR.ts";
+import ruRU from "./validation-locales/ru-RU.ts";
+import skSK from "./validation-locales/sk-SK.ts";
+import viVN from "./validation-locales/vi-VN.ts";
+import zhHK from "./validation-locales/zh-HK.ts";
+import zhTW from "./validation-locales/zh-TW.ts";
 
 // Forms and approval chains also validate synchronously without an ICU runtime.
 const english = {
@@ -65,6 +83,27 @@ const english = {
 
 export type ValidationMessages = typeof english;
 
+const translations = new Map<string, ValidationMessages>([
+  ["ar-SA", arSA],
+  ["ca-ES", caES],
+  ["de-DE", deDE],
+  ["es-ES", esES],
+  ["fa-IR", faIR],
+  ["fr-FR", frFR],
+  ["id-ID", idID],
+  ["it-IT", itIT],
+  ["ja-JP", jaJP],
+  ["ko-KR", koKR],
+  ["pl-PL", plPL],
+  ["pt-BR", ptBR],
+  ["ru-RU", ruRU],
+  ["sk-SK", skSK],
+  ["vi-VN", viVN],
+  ["zh-CN", chinese],
+  ["zh-HK", zhHK],
+  ["zh-TW", zhTW],
+]);
+
 export function validationMessages(locale?: string): ValidationMessages {
-  return locale === "zh-CN" ? chinese : english;
+  return translations.get(interfaceLanguageTag(locale)) ?? english;
 }

@@ -8,12 +8,15 @@ import { Building, Folder, ListChecks, Sparkles } from "@open-workspace/client-c
 import { Select, SelectControl } from "@open-workspace/client-core/ui/Select";
 import { loadLocale, localeNames, useT } from "@open-workspace/client-core/i18n";
 import type { SetupStepProps } from "@open-workspace/client-core/setup";
+import { interfaceLanguages } from "@open-workspace/core/localization";
 import { localizationSettingKeys } from "@open-workspace/core/localization-settings";
 import {
   DEFAULT_STARTER_PACK_LOCALE,
+  loadStarterPackLanguage,
   localizeStarterPackText,
   previewStarterPack,
   STARTER_PACKS,
+  starterLanguage,
   starterPackById,
   starterPackCapabilities,
   starterPackComponents,
@@ -21,6 +24,7 @@ import {
   type AppliedStarterPack,
   type StarterPackComponent,
   type StarterPackId,
+  type StarterPackLanguage,
   type StarterPackLocalizedText,
   type StarterPackPreview,
 } from "@open-workspace/core/starter-packs";
@@ -46,13 +50,37 @@ type StarterPackCategory =
   | "industry"
   | "demo";
 
-const PACK_LANGUAGES = [DEFAULT_STARTER_PACK_LOCALE, "zh-CN"];
+const PACK_LANGUAGES = interfaceLanguages.map(language => language.tag);
 const componentIcons = { departments: Building, policiesDrive: Folder, skills: Sparkles, approvals: ListChecks };
 
 // Older servers omit defaultLocale. Read the organization scope without the viewer's overrides.
 async function organizationLanguage() {
   const settings = await capability<{ key: string; effective: { value: unknown } }[]>("admin.setting.list", { scope: "organization" });
   return settings.find(item => item.key === localizationSettingKeys.uiLocale)?.effective.value;
+}
+
+// The pack language is independent of the viewer's interface. Only the interactive preview
+// also needs interface messages for the selected language, not a previously installed team.
+function usePackLanguage(tag: string, preview = false) {
+  const [loaded, setLoaded] = useState<StarterPackLanguage>(() => starterLanguage());
+  const [failure, setFailure] = useState<{ tag: string; error: unknown }>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (tag === DEFAULT_STARTER_PACK_LOCALE) return;
+    let active = true;
+    Promise.all([loadStarterPackLanguage(tag), preview && loadLocale(tag)]).then(
+      ([language]) => {
+        if (!active) return;
+        setLoaded(language);
+        setFailure(undefined);
+      },
+      error => { if (active) setFailure({ tag, error }); },
+    );
+    return () => { active = false; };
+  }, [tag, preview, attempt]);
+  const retry = () => { setFailure(undefined); setAttempt(value => value + 1); };
+  const language = tag === DEFAULT_STARTER_PACK_LOCALE ? starterLanguage() : loaded;
+  return { language, failure: failure?.tag === tag ? failure : undefined, retry };
 }
 
 const CATEGORIES: readonly StarterPackCategory[] = [
@@ -156,11 +184,11 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
   const t = useT();
   const [defaultLocale, setDefaultLocale] = useState<string>(DEFAULT_STARTER_PACK_LOCALE);
   const [languageOverride, setLanguageOverride] = useState<string>();
-  const locale = languageOverride ?? defaultLocale;
-  useEffect(() => {
-    // English is already bundled. Load the optional translation only when requested.
-    if (locale !== DEFAULT_STARTER_PACK_LOCALE) void loadLocale(locale).catch(() => undefined);
-  }, [locale]);
+  const requested = languageOverride ?? defaultLocale;
+  const selectedLanguage = usePackLanguage(requested, true);
+  const language = selectedLanguage.language;
+  const locale = language.tag;
+  const changingLanguage = requested !== locale;
   const session = useSession();
   const current = session?.principal?.workspace;
   const accounts = session?.methods.some(method => method.kind !== "local");
@@ -179,7 +207,9 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
 
   const [packs, setPacks] = useState<StarterPackSummaryRow[]>([]);
   const [canStartTeam, setCanStartTeam] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [fetching, setLoading] = useState(true);
+  // Keep the open details and exercise state mounted while the next catalog loads.
+  const loading = fetching || changingLanguage;
   const [customizing, setCustomizing] = useState(false);
   const [includeTeam, setIncludeTeam] = useState(false);
   const [category, setCategory] = useState<StarterPackCategory>("all");
@@ -223,7 +253,13 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
   }, [loadPacks]);
 
   const catalogPacks = useMemo<StarterPackSummaryRow[]>(() => {
-    if (packs.length > 0) return packs;
+    // Wire objects have no catalog identity. Resolve shipped labels by pack id while retaining
+    // the server's availability, applied resources, counts and component selection.
+    if (packs.length > 0) return packs.map(row => {
+      const pack = starterPackById(row.id);
+      if (!pack) return row;
+      return { ...row, name: pack.name, tagline: pack.tagline, description: pack.description, audience: pack.audience };
+    });
     return STARTER_PACKS.map((pack) => ({
       id: pack.id,
       name: pack.name,
@@ -232,9 +268,9 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
       audience: pack.audience,
       defaultComponents: [...pack.defaultComponents],
       ...(pack.simulatedCompanyId ? { simulatedCompanyId: pack.simulatedCompanyId } : {}),
-      counts: previewStarterPack(pack, pack.defaultComponents, locale).counts,
+      counts: previewStarterPack(pack, pack.defaultComponents, language).counts,
     }));
-  }, [packs, locale]);
+  }, [packs, language]);
 
   const selectedPack = useMemo(
     () => catalogPacks.find((entry) => entry.id === selectedId) ?? catalogPacks[0],
@@ -251,8 +287,8 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
   // Full preview (all default components) so unchecked components still show what they contain.
   const fullPreview = useMemo(() => {
     const def = starterPackById(selectedId);
-    return def ? previewStarterPack(def, def.defaultComponents, locale) : undefined;
-  }, [selectedId, locale]);
+    return def ? previewStarterPack(def, def.defaultComponents, language) : undefined;
+  }, [selectedId, language]);
 
   // Fetch authoritative server preview whenever selected pack or components change.
   useEffect(() => {
@@ -363,7 +399,7 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
         t("organization.starterPack.appliedNotice", {
           name: localizeStarterPackText(
             (starterPackById(effectivePackId) ?? pack).name,
-            locale,
+            language,
           ),
         }),
       );
@@ -397,7 +433,7 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
       await loadPacks();
       setStatusMessage(
         t("organization.starterPack.removedNotice", {
-          name: localizeStarterPackText(pack.name, locale),
+          name: localizeStarterPackText(pack.name, language),
         }),
       );
     } catch (error) {
@@ -416,24 +452,32 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
       if (!needle) return true;
       const categoryLabel = t(`organization.starterPack.category.${packCategory}`).toLowerCase();
       const haystack = [
-        localizeStarterPackText(pack.name, locale),
+        localizeStarterPackText(pack.name, language),
         pack.name.en,
         pack.name["zh-CN"],
-        localizeStarterPackText(starterPackById(pack.id)?.review?.question ?? pack.tagline, locale),
-        localizeStarterPackText(pack.tagline, locale),
-        localizeStarterPackText(pack.description, locale),
-        localizeStarterPackText(pack.audience, locale),
+        localizeStarterPackText(starterPackById(pack.id)?.review?.question ?? pack.tagline, language),
+        localizeStarterPackText(pack.tagline, language),
+        localizeStarterPackText(pack.description, language),
+        localizeStarterPackText(pack.audience, language),
         categoryLabel,
         packCategory,
         pack.id,
       ].join(" ").toLowerCase();
       return haystack.includes(needle);
     });
-  }, [catalogPacks, category, query, locale, t]);
+  }, [catalogPacks, category, query, language, t]);
 
   const installed = appliedPacks.map(pack => pack.applied!).filter(pack => reviewFiles(pack, reader.id))
     .sort((a, b) => b.appliedAt - a.appliedAt);
   const active = installed.find(pack => pack.packId === reviewId) ?? installed[0];
+  const teamLocale = (ready ?? active)?.resources.team?.locale;
+  const savedLanguage = usePackLanguage(teamLocale && teamLocale !== locale ? teamLocale : DEFAULT_STARTER_PACK_LOCALE);
+  function pending(state: ReturnType<typeof usePackLanguage>) {
+    return state.failure
+      ? <><Failure text={refusal(state.failure.error)}/><Button onClick={state.retry}>{t("organization.spaces.retry")}</Button></>
+      : <LoadingBar label={t("organization.loading")}/>;
+  }
+  if (selectedLanguage.failure) return pending(selectedLanguage);
   const isBlankChoice = !selectedPack || selectedPack.id === "blank" || components.length === 0;
   const availableComponents = selectedPack?.defaultComponents ?? [];
   const busy = busyPack.length > 0;
@@ -447,16 +491,18 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
     return { component, checked, ...details };
   });
 
-  function renderInstalled(pack: AppliedStarterPack) {
+  const renderInstalled = (pack: AppliedStarterPack) => {
     const files = reviewFiles(pack, reader.id);
     if (pack.resources.team) {
-      return <StarterTeamPanel team={pack.resources.team} packId={pack.packId} files={files}/>;
+      const teamLanguage = pack.resources.team.locale === locale ? language : savedLanguage.language;
+      if (teamLanguage.tag !== pack.resources.team.locale) return pending(savedLanguage);
+      return <StarterTeamPanel team={pack.resources.team} locale={teamLanguage} packId={pack.packId} files={files}/>;
     }
     if (inSetup) {
       return files && <div className="og-demo"><ReviewFiles packId={pack.packId} files={files}/></div>;
     }
-    return <CaseReview locale={locale} key={pack.packId} packId={pack.packId} files={files}/>;
-  }
+    return <CaseReview locale={language} key={pack.packId} packId={pack.packId} files={files}/>;
+  };
 
   if (inSetup && ready) {
     return <div className="og-sp-shell" ref={review} tabIndex={-1}>
@@ -481,9 +527,9 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
           if (pack) selectPack(pack);
         }}>
         {catalogPacks.filter(pack => !firstRun || pack.id !== "blank").map(pack =>
-          <option key={pack.id} value={pack.id}>{localizeStarterPackText(pack.name, locale)}</option>)}
+          <option key={pack.id} value={pack.id}>{localizeStarterPackText(pack.name, language)}</option>)}
       </Select>
-      <Select label={t("organization.starterPack.language")} value={locale} disabled={busy || loading}
+      <Select label={t("organization.starterPack.language")} value={requested} disabled={busy || loading}
         onChange={event => setLanguageOverride(event.target.value)}>
         {PACK_LANGUAGES.map(tag => <option key={tag} value={tag}>{localeNames[tag]}</option>)}
       </Select>
@@ -495,8 +541,9 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
       <h1>{t("organization.setup.starterPack.title")}</h1>
       {loading && !packs.length ? <LoadingBar label={t("organization.loading")}/> : <>
         <Failure text={failure}/>
+        {changingLanguage && pending(selectedLanguage)}
         {choices}
-        <StarterPackExample packId={example.id} locale={locale} withTeam={canStartTeam}/>
+        <StarterPackExample packId={example.id} locale={language} withTeam={canStartTeam}/>
         <p className="og-hint">{canStartTeam
           ? t("organization.starterPack.quickTeam", { name: current?.name ?? "", count: starterTeamSize(example.id) })
           : t("organization.starterPack.quickFiles", { name: current?.name ?? "" })}</p>
@@ -546,7 +593,7 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
         }
       }}/>}
       {removing && <ConfirmAction
-        title={t("organization.starterPack.confirm", { name: localizeStarterPackText(removing.name, removing.applied?.resources.team?.locale ?? locale) })}
+        title={t("organization.starterPack.confirm", { name: localizeStarterPackText(removing.name, language) })}
         action={t("organization.starterPack.removeAction")} onClose={() => setRemoving(undefined)}
         onConfirm={() => { setRemoving(undefined); void removePack(removing); }}>
         <p>{t("organization.starterPack.cleanup", { count: totalTrackedCount(removing.applied!) })}</p>
@@ -555,6 +602,7 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
 
       {!reader.administrator && <p className="ad-error" role="alert">{t("organization.notAllowed")}</p>}
       <Failure text={failure}/>
+      {changingLanguage && pending(selectedLanguage)}
       {statusMessage && !failure && <p className="ad-message" role="status">{statusMessage}</p>}
 
       {active && <div ref={review} tabIndex={-1}>{renderInstalled(active)}</div>}
@@ -569,7 +617,7 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
               return (
                 <li key={pack.id} className="og-sp-applied-row">
                   <div className="og-sp-applied-meta">
-                    <strong>{localizeStarterPackText(pack.name, locale)}</strong>
+                    <strong>{localizeStarterPackText(pack.name, language)}</strong>
                     <small>
                       {t("organization.starterPack.appliedMeta", {
                         date: date(record.appliedAt),
@@ -604,7 +652,7 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
 
       {inSetup ? <>
         {choices}
-        {selectedPack && <section className="og-sp-options" aria-label={localizeStarterPackText(selectedPack.name, locale)}>
+        {selectedPack && <section className="og-sp-options" aria-label={localizeStarterPackText(selectedPack.name, language)}>
           {selectedId !== "blank" && <>
             <h2>{t("organization.starterPack.addTo", { name: current?.name ?? "" })}</h2>
             <div className="og-sp-checks">
@@ -613,7 +661,7 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
                   <Checkbox checked={checked} disabled={busy || loading || !reader.administrator}
                     onChange={() => toggleComponent(component)}/>
                   <span>{t(`organization.starterPack.component.${component}`)}</span>
-                  {component === "samples" && checked && <StarterPackMarks packId={selectedId} locale={locale} withTeam={false}/>}
+                  {component === "samples" && checked && <StarterPackMarks packId={selectedId} locale={language} withTeam={false}/>}
                   <small>{t("organization.starterPack.itemCount", { count })}</small>
                 </label>
               ))}
@@ -621,7 +669,7 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
                 <Checkbox checked={withTeam} disabled={busy || loading || !components.includes("samples")}
                   onChange={event => setIncludeTeam(event.target.checked)}/>
                 <span>{t("organization.starterPack.team")}</span>
-                {withTeam && <StarterPackMarks packId={selectedId} locale={locale} withTeam/>}
+                {withTeam && <StarterPackMarks packId={selectedId} locale={language} withTeam/>}
                 <small>{components.includes("samples")
                   ? t("organization.starterPack.people", { count: starterTeamSize(selectedId) })
                   : t("organization.starterPack.needsFiles")}</small>
@@ -633,7 +681,7 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
             <details className="og-sp-details">
               <summary>{t("organization.starterPack.details")}</summary>
               <div className="og-sp-contents" key={selectedId}>
-                {components.includes("samples") && <StarterPackExample packId={selectedId} locale={locale} withTeam={withTeam} custom/>}
+                {components.includes("samples") && <StarterPackExample packId={selectedId} locale={language} withTeam={withTeam} custom/>}
                 {options.map(({ component, checked, items }) => {
                   if (!checked || component === "samples") return null;
                   const Icon = componentIcons[component];
@@ -648,11 +696,11 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
           {!isBlankChoice && <p className="og-hint">{t("organization.starterPack.safetyNote")}</p>}
         </section>}
       </> : <>
-        <StarterPackDemo locale={locale} onPreview={previewDemo} disabled={busy || loading} canStartTeam={canStartTeam}/>
+        <StarterPackDemo locale={language} onPreview={previewDemo} disabled={busy || loading} canStartTeam={canStartTeam}/>
 
         <div className="og-sp-toolbar">
           <label className="og-sp-scope-row">{t("organization.starterPack.language")}
-            <SelectControl className="og-select" value={locale} disabled={busy} onChange={event => setLanguageOverride(event.target.value)}>
+            <SelectControl className="og-select" value={requested} disabled={busy || loading} onChange={event => setLanguageOverride(event.target.value)}>
               {PACK_LANGUAGES.map(tag => <option key={tag} value={tag}>{localeNames[tag]}</option>)}
             </SelectControl>
           </label>
@@ -720,14 +768,14 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
                   onClick={() => selectPack(pack)}
                 >
                   <div className="og-sp-card-head">
-                    <strong>{localizeStarterPackText(pack.name, locale)}</strong>
+                    <strong>{localizeStarterPackText(pack.name, language)}</strong>
                     <div className="og-sp-card-badges">
                       {isApplied && <span className="og-dept-badge primary">{t("organization.starterPack.statusApplied")}</span>}
                       {pack.simulatedCompanyId && <span className="og-dept-badge">{t("organization.starterPack.demoBadge")}</span>}
                     </div>
                   </div>
-                  <p className="og-sp-tagline">{localizeStarterPackText(starterPackById(pack.id)?.review?.question ?? pack.tagline, locale)}</p>
-                  <small className="og-sp-audience">{localizeStarterPackText(pack.audience, locale)}</small>
+                  <p className="og-sp-tagline">{localizeStarterPackText(starterPackById(pack.id)?.review?.question ?? pack.tagline, language)}</p>
+                  <small className="og-sp-audience">{localizeStarterPackText(pack.audience, language)}</small>
                 </button>
               );
             })}
@@ -737,22 +785,22 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
         {selectedPack && (
           <section className="og-sp-preview" aria-labelledby={`${id}-preview`}>
             <div className="og-sp-preview-head">
-              <h2 ref={previewHeading} tabIndex={-1} id={`${id}-preview`}>{localizeStarterPackText(selectedPack.name, locale)}</h2>
-              <p className="og-hint">{localizeStarterPackText(selectedPack.description, locale)}</p>
+              <h2 ref={previewHeading} tabIndex={-1} id={`${id}-preview`}>{localizeStarterPackText(selectedPack.name, language)}</h2>
+              <p className="og-hint">{localizeStarterPackText(selectedPack.description, language)}</p>
             </div>
 
             {selectedPack.id !== active?.packId && components.includes("samples") && <>
               {offerTeam ? <>
-                <StarterTeamPanel packId={selectedPack.id} locale={locale} organization={current?.name}
+                <StarterTeamPanel packId={selectedPack.id} locale={language} organization={current?.name}
                   progress={coverProgress} onContinue={() => preparation.current?.abort()}
                   busy={busy || loading} onStart={() => void applyPack(selectedPack, components, true)}/>
                 <details className="og-review-answer">
                   <summary>{t("organization.demo.previewMaterials")}</summary>
-                  <CaseReview locale={locale} key={selectedPack.id} packId={selectedPack.id}/>
+                  <CaseReview locale={language} key={selectedPack.id} packId={selectedPack.id}/>
                 </details>
               </> : <>
                 {!loading && !canStartTeam && <p className="og-hint">{t("organization.demo.teamRequirement")}</p>}
-                <CaseReview locale={locale} key={selectedPack.id} packId={selectedPack.id}/>
+                <CaseReview locale={language} key={selectedPack.id} packId={selectedPack.id}/>
               </>}
             </>}
 

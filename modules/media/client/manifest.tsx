@@ -4,7 +4,8 @@ import { registerMessages } from "@open-workspace/client-core/i18n";
 import { FileImage } from "@open-workspace/client-core/ui/icons";
 import { ImageMiniature } from "./ImageMiniature";
 
-registerMessages("images", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("images", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /**
  * Images: the image editor of the media module. An image file is made from an uploaded picture, which stays as it

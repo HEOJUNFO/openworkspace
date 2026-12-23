@@ -42,6 +42,42 @@
     "ar-SA": {
       "name": "التفريغ النصي",
       "description": "حوّل التسجيلات إلى نص باستخدام النموذج الصوتي الذي يختاره المشرف، مع تحديد المتحدثين وحفظ المراجعات."
+    },
+    "zh-HK": {
+      "name": "轉錄",
+      "description": "用管理員選擇的語音模型轉錄錄音，標示講者並保留修訂紀錄。"
+    },
+    "ca-ES": {
+      "name": "Transcripció",
+      "description": "Transcripcions d’enregistraments amb el model de veu triat per l’administrador, amb parlants i revisions."
+    },
+    "it-IT": {
+      "name": "Trascrizione",
+      "description": "Trascrizioni delle registrazioni tramite il modello vocale scelto dall’amministratore, con indicazione di chi parla e delle revisioni."
+    },
+    "ru-RU": {
+      "name": "Расшифровка",
+      "description": "Расшифровка записей с помощью речевой модели, выбранной администратором, с указанием говорящих и историей правок."
+    },
+    "pl-PL": {
+      "name": "Transkrypcja",
+      "description": "Transkrypcje nagrań z informacjami o mówcach i poprawkach, tworzone przez model mowy wybrany przez administratora."
+    },
+    "sk-SK": {
+      "name": "Prepis",
+      "description": "Prepisy nahrávok pomocou modelu reči vybraného správcom, s označením hovoriacich a revíziami."
+    },
+    "id-ID": {
+      "name": "Transkripsi",
+      "description": "Transkripsi rekaman dengan model suara pilihan admin, lengkap dengan penutur dan riwayat revisi."
+    },
+    "vi-VN": {
+      "name": "Chép lời",
+      "description": "Chép lời bản ghi bằng mô hình giọng nói do quản trị viên chọn, kèm người nói và các lần chỉnh sửa."
+    },
+    "fa-IR": {
+      "name": "رونویسی",
+      "description": "رونویسی ضبط‌ها با مدل گفتاری منتخب مدیر، همراه با نام گویندگان و تاریخچهٔ ویرایش‌ها."
     }
   }
 }

@@ -414,11 +414,11 @@ export function createOutsideHealthService(options: OutsideHealthServiceOptions)
           params: { connection: meta.name },
         },
         body: {
-          id: "automation.breaker.openedBody",
+          id: health.outsideContact?.name || health.outsideContact?.email ? "automation.breaker.openedBody" : "automation.breaker.openedNoContact",
           params: {
             connection: meta.name,
-            failures: String(health.consecutiveFailures),
-            contact: [health.outsideContact?.name, health.outsideContact?.email].filter(Boolean).join(" · ") || "none",
+            failures: health.consecutiveFailures,
+            contact: [health.outsideContact?.name, health.outsideContact?.email].filter(Boolean).join(" · "),
           },
         },
         link: "/#/admin/p/automation.connections",

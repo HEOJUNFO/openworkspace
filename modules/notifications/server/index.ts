@@ -39,7 +39,7 @@ import { createNotifications } from "./service.ts";
 import { notificationSettings } from "./settings.ts";
 import { testOutbox } from "./test-mail.ts";
 import { appOf, handleEvent, listenedTypes, reconcileChatRead } from "./sources.ts";
-import settingsZhCN from "./settings.zh-CN.ts";
+import settingsTranslations from "./settings.translations.ts";
 
 /*
  * Tells each person what concerns them, in their language and time zone (K3; design/clients.md, section 2): a list in
@@ -65,7 +65,7 @@ export const notifications: ServerModule = {
       { ...MINIMUM_GROUP_SIZE, lookup: "on-use" },
       MENTION_ALERTS,
     ],
-    provides: [NOTIFICATIONS, ATTENTION_METRICS_PORT, MENTION_DELAY], configuration: translateSettings(notificationSettings, { "zh-CN": settingsZhCN }), events: [...notificationEvents, ...mentionHoldEvents, ...noticeEvents, ...attentionEvents],
+    provides: [NOTIFICATIONS, ATTENTION_METRICS_PORT, MENTION_DELAY], configuration: translateSettings(notificationSettings, settingsTranslations), events: [...notificationEvents, ...mentionHoldEvents, ...noticeEvents, ...attentionEvents],
     privileges: [
       {
         id: "notifications.gateway.read",
@@ -161,7 +161,7 @@ export const notifications: ServerModule = {
       origin: () => workspaceOrigin(config),
       log: (error) => app.log.error(error),
     });
-    service.catalog("notifications", { "en-US": english, "zh-CN": chinese });
+    service.catalog("notifications", { "en-US": english, "zh-CN": chinese }, locale => import(`./locales/${locale}.ts`));
     // Administrators' notices are listed under an app of their own, which each person can choose about (K3).
     service.source(NOTICE_APP);
     let cachedActionSigningKey: Buffer | undefined;

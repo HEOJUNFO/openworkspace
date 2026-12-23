@@ -1,3 +1,4 @@
+import { chatTextsFor } from "./summary-messages.ts";
 import { fileCard } from "./capabilities.ts";
 import { readableFloor } from "./lifecycle.ts";
 import { agentReader } from "./space-reader.ts";
@@ -56,35 +57,6 @@ export interface WelcomeTask { conversation: string; batchId: string }
 const DAY_MS = 86_400_000;
 const WELCOME_PREFIX = "agent-welcome-";
 const DECISION_PATTERN = /^(decision|agreed|policy|announcement|决定|决议|公告)\s*[:：]/iu;
-
-export const managementMessages = {
-  "en-US": {
-    "chat.agentFlag.title": "A message may break a space rule",
-    "chat.agentFlag.body": "The space's agent flagged a message for managers to review against the space's rules.",
-    "chat.agentInactive.title": "Inactive space members to review",
-    "chat.agentInactive.body": "The space's agent found {count} inactive member(s) for managers to review.",
-  },
-  "zh-CN": {
-    "chat.agentFlag.title": "有消息可能违反聊天室规则",
-    "chat.agentFlag.body": "聊天室智能体标记了一条消息，请管理员对照聊天室规则查看。",
-    "chat.agentInactive.title": "有长期未活跃的成员待处理",
-    "chat.agentInactive.body": "聊天室智能体发现了 {count} 位长期未活跃的成员，请管理员查看决定。",
-  },
-};
-
-const welcomePhrases = {
-  en: {
-    greeting: (names: string, space: string) => `Welcome to ${space}, ${names}!`,
-    rulesHeading: "Space rules:",
-    startHeading: "Where to start:",
-  },
-  zh: {
-    greeting: (names: string, space: string) => `欢迎 ${names} 加入「${space}」！`,
-    rulesHeading: "聊天室规则：",
-    startHeading: "从这里开始：",
-  },
-};
-const welcomePhrasesFor = (locale: string | undefined) => locale?.toLowerCase().startsWith("zh") ? welcomePhrases.zh : welcomePhrases.en;
 
 const appointed = (record: StoredSpaceAgent | undefined): record is StoredSpaceAgent & Required<Pick<StoredSpaceAgent, "agent" | "delegation" | "appointedBy">> =>
   Boolean(record?.delegation && record.agent && record.appointedBy);
@@ -644,10 +616,10 @@ export function spaceManagement(deps: ManagementDeps) {
     if (!space || space.deletedAt || space.kind !== "space" || space.encrypted) throw new WorkspaceError("precondition_failed", "Only an unencrypted space can welcome members.");
     const people = new Map((await deps.memberships?.people(workspace, users).catch(() => []) ?? []).map((p) => [p.id, p.name]));
     const { uiLocale } = await localized(workspace);
-    const words = welcomePhrasesFor(uiLocale);
+    const t = await chatTextsFor(uiLocale);
     const labels = users.map((id) => ({ id, label: "@" + (people.get(id) ?? id) }));
     const nameList = labels.map((entry) => entry.label).join(", ");
-    const opening = record.welcome?.intro ? `${record.welcome.intro} ${nameList}` : words.greeting(nameList, space.name);
+    const opening = record.welcome?.intro ? `${record.welcome.intro} ${nameList}` : t("chat.welcome.greeting", { names: nameList, space: space.name });
     const mentions: Mention[] = [];
     let cursor = 0;
     for (const entry of labels) {
@@ -659,10 +631,10 @@ export function spaceManagement(deps: ManagementDeps) {
     }
     const sections = [opening];
     if (record.rules?.length) {
-      sections.push(`${words.rulesHeading}\n${record.rules.map((rule, index) => `${index + 1}. ${rule}`).join("\n")}`);
+      sections.push(`${t("chat.welcome.rules")}\n${record.rules.map((rule, index) => `${index + 1}. ${rule}`).join("\n")}`);
     }
     if (record.welcome?.startHere) {
-      sections.push(`${words.startHeading}\n${record.welcome.startHere}`);
+      sections.push(`${t("chat.welcome.start")}\n${record.welcome.startHere}`);
     }
     const text = sections.join("\n\n");
     const id = WELCOME_PREFIX + createHash("sha256").update(`${space.id}:${batch}`).digest("hex").slice(0, 40);

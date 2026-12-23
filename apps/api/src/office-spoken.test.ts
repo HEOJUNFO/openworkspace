@@ -222,18 +222,28 @@ scenario("GEN-AT-08: Ada creates a spoken audio version of a three-section docum
   assert.equal(afterEdit.spoken.sourceRevision, initialRev);
   assert.equal(afterEdit.spoken.outOfDate, true);
 
-  // Smart doc spoken audio over MCP works too.
+  // The audio label follows the creator's interface language, independently of the speech language.
+  await ok("localization.preferences.update", { changes: { uiLocale: { value: "zh-CN", expectedVersion: 0 } } });
   const smartId = (await ok("office.document.create", { kind: "smartdoc", name: "Launch Memo", text: "# Overview\nAll systems go." })).id as string;
-  const smartQueued = await tool("office.doc.speak", { id: smartId });
+  const smartQueued = await tool("office.doc.speak", { id: smartId, language: "en-US" });
   assert.equal(smartQueued.refused, false, JSON.stringify(smartQueued.output));
   const smartDone = await taskDone(smartQueued.output.id);
   assert.equal(smartDone.state, "done", JSON.stringify(smartDone.error));
+  assert.equal((smartDone.output as typeof out).file.name, "Launch Memo（音频）.wav");
+  await ok("localization.preferences.update", { changes: { uiLocale: { value: "ja-JP", expectedVersion: 1 } } });
+  assert.equal((await ok("office.doc.spoken.get", { id: smartId })).spoken.file.name, "Launch Memo（音频）.wav");
+  const japanese = await taskDone((await ok("office.doc.speak", { id: smartId })).id);
+  assert.equal(japanese.state, "done", JSON.stringify(japanese.error));
+  assert.equal((japanese.output as typeof out).file.name, "Launch Memo（音声）.wav");
+  const named = await taskDone((await ok("office.doc.speak", { id: smartId, name: "OpenAI (Audio).WAV" })).id);
+  assert.equal(named.state, "done", JSON.stringify(named.error));
+  assert.equal((named.output as typeof out).file.name, "OpenAI (Audio).WAV");
 
   // Declared event and model usage were recorded.
   const events = await ok("admin.event.list", { type: "office.doc.spoken", limit: 20 }) as { subject: string; data: { file: string; revision: number; sections: number } }[];
   assert.ok(events.some((event) => event.subject === docId && event.data.file === out.file.id && event.data.revision === initialRev && event.data.sections === 3));
   const usage = await ok("models.usage.list", { use: "office.speech" }) as { outcome: string }[];
-  assert.equal(usage.filter((entry) => entry.outcome === "done").length, 4);
+  assert.equal(usage.filter((entry) => entry.outcome === "done").length, 6);
 });
 
 scenario("GEN-AT-09: a deck where one of three slides has no speaker notes returns three scripts (the missing one written from its slide) and audio for each, over HTTP and MCP", async (context, variables) => {

@@ -1,4 +1,4 @@
-import { industryApprovalSummaries, starterSummary } from "./approval-starters.ts";
+import { industryApprovalSummaries, savedStarterText, starterSummary } from "./approval-starters.ts";
 import {
   approvalStarterTemplates,
   defaultSpecialCases,
@@ -8,16 +8,20 @@ import {
 } from "./approvals.ts";
 import { administrationLeftOut, type CapabilityDefinition, type JsonSchema } from "./capability.ts";
 import type { EventDefinition } from "./event.ts";
+import { interfaceLanguages } from "./localization.ts";
 import { industryCase, type StarterPackReview } from "./starter-pack-cases.ts";
+import { starterPackFields } from "./starter-pack-fields.ts";
+import { packLanguage, starterLanguage, starterPackTag, type StarterPackLanguage } from "./starter-pack-text.ts";
 import { northstarSamples } from "./northstar-samples.ts";
 import { SIMULATED_COMPANY } from "./simulated-company.ts";
 
-export { starterTeamScenario, starterTeamSize } from "./starter-team.ts";
+export { starterCompany, starterTeamScenario, starterTeamSize } from "./starter-team.ts";
+export { starterLanguage, starterPackTag, type StarterPackLanguage };
 
 /*
  * Enterprise Starter Packs (2026-12-08 Plan Part 0 / Z.10 / Z.16 Policies Drive & M.9 Simulated Company).
  *
- * Sixteen original, bilingual (English & Simplified Chinese) starter blueprints that administrators can preview,
+ * Sixteen original starter blueprints in the interface languages that administrators can preview,
  * apply selectively by component (departments & org roles, a governed Policies Organization Shared Drive for
  * Policies, Templates & Standards, organization skills, starter approvals, and sample files), and cleanly
  * remove. Every pack is pure data with zero external dependencies and 100% model-free (BP70).
@@ -146,7 +150,7 @@ export interface StarterPackDefinition {
 
 /** Resource ids created when a starter pack is applied, kept so removal only cleans pack-owned items. */
 export interface StarterPackTeam {
-  locale: "en-US" | "zh-CN";
+  locale: string;
   memberIds: string[];
   directIds: string[];
   eventIds: string[];
@@ -2203,17 +2207,38 @@ export function starterPackById(id: string): StarterPackDefinition | undefined {
   return PACKS_BY_ID.get(id);
 }
 
-/** Resolves a localized starter pack text entry for a BCP 47 locale tag, falling back to English. */
-export function localizeStarterPackText(text: StarterPackLocalizedText, locale?: string): string {
-  if (locale && locale.toLowerCase().startsWith("zh")) return text["zh-CN"];
-  return text.en;
+// Index only the immutable definitions. Neither an applied record nor a caller's text can
+// acquire a catalog key because it happens to contain the same words.
+const fieldIds = new Map(Object.entries(starterPackFields(STARTER_PACKS)).map(([id, field]) => [field, id]));
+
+/** Load one whitelisted language at the preview or creation boundary, never every pack locale. */
+export async function loadStarterPackLanguage(locale?: string): Promise<StarterPackLanguage> {
+  const tag = starterPackTag(locale);
+  if (tag === DEFAULT_STARTER_PACK_LOCALE || tag === "zh-CN") return starterLanguage(tag);
+  const labels: Record<string, string> = (await import(`./starter-pack-locales/${tag}.ts`)).default;
+  const approvals = new Map<StarterPackLocalizedText, string>();
+  for (const pack of STARTER_PACKS) {
+    for (const item of pack.customApprovals ?? []) {
+      for (const key of ["name", "description"] as const) {
+        approvals.set(item[key], savedStarterText(item.slug, key, item[key].en, tag));
+      }
+    }
+  }
+  return packLanguage(tag, field => {
+    const id = fieldIds.get(field);
+    return id ? labels[id] : approvals.get(field);
+  });
+}
+
+export function localizeStarterPackText(text: StarterPackLocalizedText, locale?: string | StarterPackLanguage): string {
+  return starterLanguage(locale).text(text);
 }
 
 /** Computes a deterministic dry-run preview of what applying `pack` with `components` will create. */
 export function previewStarterPack(
   pack: StarterPackDefinition,
   components: readonly StarterPackComponent[] = pack.defaultComponents,
-  locale?: string,
+  locale?: string | StarterPackLanguage,
 ): StarterPackPreview {
   const chosen = starterPackComponents.filter((component) => components.includes(component));
   const includeDepartments = chosen.includes("departments");
@@ -2235,7 +2260,7 @@ export function previewStarterPack(
     ? [
         ...pack.approvals.map(slug => {
           const starter = approvalStarterTemplates.find(item => item.slug === slug);
-          return starter ? starterSummary(starter, locale).name : slug;
+          return starter ? starterSummary(starter, starterLanguage(locale).tag).name : slug;
         }),
         ...(pack.customApprovals ?? []).map((item) => localizeStarterPackText(item.name, locale)),
       ]
@@ -2268,13 +2293,14 @@ export function previewStarterPack(
 
 /* ---- Capabilities & Events ---- */
 
+const packLocales = interfaceLanguages.map(language => language.tag);
 const localizedTextSchema: JsonSchema = {
   type: "object",
   required: ["en", "zh-CN"],
   additionalProperties: false,
   properties: {
     en: { type: "string" },
-    "zh-CN": { type: "string" },
+    ...Object.fromEntries(packLocales.map(tag => [tag, { type: "string" }])),
   },
 };
 
@@ -2293,7 +2319,7 @@ const appliedResourcesSchema: JsonSchema = {
     team: {
       type: "object", additionalProperties: false, required: ["locale", "memberIds", "directIds", "eventIds"],
       properties: {
-        locale: { type: "string", enum: ["en-US", "zh-CN"] },
+        locale: { type: "string", enum: packLocales },
         memberIds: { type: "array", items: { type: "string" } },
         directIds: { type: "array", items: { type: "string" } },
         eventIds: { type: "array", items: { type: "string" } },
@@ -2409,7 +2435,7 @@ export const starterPackCapabilities = {
       additionalProperties: false,
       properties: {
         packs: { type: "array", items: starterPackSummarySchema },
-        defaultLocale: { type: "string", enum: ["en-US", "zh-CN"], description: "The organization's default starter pack language." },
+        defaultLocale: { type: "string", enum: packLocales, description: "The organization's default starter pack language." },
         canStartTeam: { type: "boolean" },
       },
     },

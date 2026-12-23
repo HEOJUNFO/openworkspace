@@ -1,3 +1,4 @@
+import type messages from "./messages.ts";
 import { token } from "@open-workspace/server-core/module";
 
 /*
@@ -55,6 +56,11 @@ export interface MigrationFinding {
   check: string;
   state: "passed" | "warning" | "blocked";
   message: string;
+  /** Preserve the diagnostic for existing readers and resolve our own checks for each reviewer. */
+  display?: {
+    key: Extract<keyof typeof messages, `region.finding.${string}`>;
+    params: Record<string, string | number>;
+  };
 }
 
 export interface MigrationRecord {

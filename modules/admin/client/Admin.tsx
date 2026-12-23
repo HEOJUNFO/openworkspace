@@ -22,7 +22,7 @@ import { useFormFactor } from "@open-workspace/client-core/form-factor";
 import { PhoneDrawer } from "@open-workspace/client-core/home/dialogs";
 import { PageSurface, SurfaceSearchBox } from "@open-workspace/client-core/frames/PageSurface";
 import { localeNames, locales, pickLocalized, useLocale, useT, type Locale } from "@open-workspace/client-core/i18n";
-import { formatRegionChoices, refreshLocalization } from "@open-workspace/client-core/localization";
+import { displayFormats, displayNumber, formatRegionChoices, refreshLocalization } from "@open-workspace/client-core/localization";
 import { errorText } from "@open-workspace/client-core/shell";
 import { askSecretary, provideAdminSurface } from "@open-workspace/client-core/surface";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
@@ -112,7 +112,8 @@ function shown(setting: Setting, value: ConfigValue | undefined, locale: string,
   if (value === undefined) return t("admin.notSet");
   if (typeof value === "boolean") return value ? t("admin.on") : t("admin.off");
   if (setting.repeatInterval && typeof value === "string") return t("admin.repeat.every", { interval: repeatIntervalLabel(value, locale) });
-  if (Array.isArray(value)) return value.length ? value.join(", ") : t("admin.none");
+  if (typeof value === "number") return displayNumber(value, { maximumSignificantDigits: 21 });
+  if (Array.isArray(value)) return value.length ? displayFormats()?.list(value) ?? value.join(", ") : t("admin.none");
   if (setting.key === workspaceSettingKey("startPage")) {
     if (value === "company") return t("admin.startPage.companyHome");
     const app = startPageApps().find(item => item.id === value);
@@ -511,7 +512,8 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
     impact?: { evaluated: number; changed: number; sample: { name: string; before: EffectiveSetting; after: EffectiveSetting }[] };
   }>();
   const [history, setHistory] = useState<StoredSettingState[]>();
-  const [explanation, setExplanation] = useState<SettingExplanation>();
+  const [explanationResult, setExplanation] = useState<{ locale: Locale; data: SettingExplanation }>();
+  const explanation = explanationResult?.locale === locale ? explanationResult.data : undefined;
   const [showOrder, setShowOrder] = useState(false);
   const { effective, own } = setting;
   const localization = setting.module === "localization";
@@ -557,7 +559,7 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
       setEditing(false);
       onSaved();
       // Re-resolve the administrator's own preferences before displaying an inherited change.
-      if (localization) void refreshLocalization().catch(() => undefined);
+      if (localization) void refreshLocalization({ languageChange: true }).catch(() => undefined);
     } catch (failure) {
       setError(failure instanceof Refusal ? { code: failure.code, message: failure.message } : { code: "internal", message: errorText(failure) });
     } finally {
@@ -592,7 +594,8 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
       return t("admin.sourceDepartment", { name: departmentsById?.get(effective.sourceDepartment) ?? effective.sourceDepartment });
     }
     if (effective.source === "group" && effective.sourceGroups?.length) {
-      const names = effective.sourceGroups.map((id) => groupsById?.get(id) ?? id).join(", ");
+      const groups = effective.sourceGroups.map((id) => groupsById?.get(id) ?? id);
+      const names = displayFormats()?.list(groups) ?? groups.join(", ");
       return effective.sourceGroupRank !== undefined
         ? t("admin.sourceGroupRanked", { name: names, rank: effective.sourceGroupRank })
         : t("admin.sourceGroupNamed", { name: names });
@@ -617,10 +620,11 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
     setBusy(true);
     setError(undefined);
     try {
-      setExplanation(await capability<SettingExplanation>(aiopsCapabilities.explainSetting.id, {
+      const data = await capability<SettingExplanation>(aiopsCapabilities.explainSetting.id, {
         key: setting.key,
         ...targetParams,
-      }));
+      });
+      setExplanation({ locale, data });
     } catch (failure) {
       setError(failure instanceof Refusal ? { code: failure.code, message: failure.message } : { code: "internal", message: errorText(failure) });
     } finally {
@@ -688,16 +692,16 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
           </button>}
         </div>
         {explanation && <div className="aiops-explain-box" role="region" aria-label={t("admin.aiops.explainHeading")} data-testid={`explain-setting-${setting.key}`}>
-          <strong>{t("admin.aiops.explainSource", { source: explanation.effectiveSource })}</strong>
-          {explanation.locked && <span className="ad-locked"><Lock size={16}/>{t("admin.aiops.explainLocked", { layer: explanation.lockLayer ?? explanation.effectiveSource, reason: explanation.lockReason || t("admin.aiops.noReason") })}</span>}
+          <strong>{t("admin.aiops.explainSource", { source: t(layers[explanation.effectiveSource]) })}</strong>
+          {explanation.locked && <span className="ad-locked"><Lock size={16}/>{t("admin.aiops.explainLocked", { layer: t(layers[explanation.lockLayer ?? explanation.effectiveSource]), reason: explanation.lockReason || t("admin.aiops.noReason") })}</span>}
           <p style={{ margin: 0 }}>{explanation.reason}</p>
           {explanation.layers.length > 0 && <ol className="aiops-explain-layers">
             {explanation.layers.map((layer, index) => (
               <li key={`${layer.layer}-${index}`}>
-                <strong>{layer.layer}</strong>{layer.scopeId ? ` (${layer.scopeId})` : ""}:{" "}
+                <strong>{t(layers[layer.layer])}</strong>{layer.scopeId ? ` (${layer.scopeId})` : ""}:{" "}
                 {setting.type === "secret"
                   ? (layer.set ? t("admin.secretSet") : t("admin.secretNotSet"))
-                  : layer.value === undefined ? t("admin.notSet") : String(layer.value)}
+                  : shown(setting, layer.value, locale, t)}
                 {layer.lock ? ` · ${t("admin.access.locked")} (${layer.lock})` : ""}
               </li>
             ))}
@@ -736,7 +740,9 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
         </label>}
         {setting.type === "secret" && <p className="ad-hint">{t("admin.secretHint")}</p>}
         {preview?.impact && <div className="ad-hint" role="status">
-          <strong>{t("admin.policyImpact", { changed: preview.impact.changed, count: preview.impact.evaluated })}</strong>
+          <strong>{t("admin.policyImpact", {
+            changed: preview.impact.changed, count: preview.impact.evaluated, shown: preview.impact.sample.length,
+          })}</strong>
           {preview.impact.sample.map(({ name, before, after }, i) => <div key={i}>
             {name} · {display(before.value)} {before.locked?.reason} → {display(after.value)} {after.locked?.reason}
           </div>)}
@@ -758,12 +764,18 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
 
 function DeploymentLanguage() {
   const t = useT();
+  const locale = useLocale();
   const [settings, setSettings] = useState<Setting[]>();
   const [failure, setFailure] = useState<string>();
   useEffect(() => {
-    void capability<Setting[]>("admin.setting.list", { scope: "deployment" }).then((answer) => setSettings(answer.filter(({ module }) => module === "localization")))
-      .catch(() => setFailure(t("admin.notAdministrator")));
-  }, []);
+    let current = true;
+    void capability<Setting[]>("admin.setting.list", { scope: "deployment" }).then((answer) => {
+      if (!current) return;
+      setSettings(answer.filter(({ module }) => module === "localization"));
+      setFailure(undefined);
+    }).catch(() => { if (current) setFailure(t("admin.notAdministrator")); });
+    return () => { current = false; };
+  }, [locale]);
   return <>
     <a className="ad-button" href="#/admin/localization">{t("admin.organizationLanguages")}</a>
     <h1>{t("admin.deploymentLanguages")}</h1>
@@ -922,10 +934,16 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
   const assigned = Boolean(grants);
   // What the server lists follows the privileges, so a role changed while the console is open reads the settings again.
   const held = grants && JSON.stringify(grants.roleAssignments.map((entry) => [entry.id, entry.effectivePrivileges]));
+  const settingsRequest = useRef(0);
   const load = useCallback(() => {
+    const request = ++settingsRequest.current;
     capability<Setting[]>("admin.setting.list", { scope: "organization" })
-      .then((answer) => { setSettings(answer); setForbiddenSettings(false); setFailure(undefined); })
+      .then((answer) => {
+        if (request !== settingsRequest.current) return;
+        setSettings(answer); setForbiddenSettings(false); setFailure(undefined);
+      })
       .catch((error: unknown) => {
+        if (request !== settingsRequest.current) return;
         const isForbidden = error instanceof Refusal && error.code === "forbidden";
         setForbiddenSettings(isForbidden);
         // A role such as Audit reader has pages and no settings.
@@ -934,7 +952,7 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
           ? t("admin.notAdministrator") : error instanceof Refusal && error.code === "internal" ? t("admin.noServer") : errorText(error));
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held]);
+  }, [held, locale]);
   useEffect(load, [load]);
 
   const displayByModule = useMemo(() => {
@@ -1197,6 +1215,7 @@ const departmentFromRoute = (route: string) => segmentAfter(route.replace(/\/pol
 
 function DepartmentPolicy({ departmentId, workspace, standalone }: { departmentId: string; workspace?: string; standalone?: boolean }) {
   const t = useT();
+  const locale = useLocale();
   const [settings, setSettings] = useState<Setting[]>();
   const [departments, setDepartments] = useState<Department[]>([]);
   const [error, setError] = useState("");
@@ -1215,7 +1234,7 @@ function DepartmentPolicy({ departmentId, workspace, standalone }: { departmentI
       },
     );
     return () => { current = false; };
-  }, [departmentId, revision]);
+  }, [departmentId, revision, locale]);
 
   const departmentsById = useMemo(
     () => new Map(departments.map((dept) => [dept.id, dept.displayPath ?? dept.name])),
@@ -1241,6 +1260,7 @@ function DepartmentPolicy({ departmentId, workspace, standalone }: { departmentI
 
 function GroupPolicy({ groupId, workspace }: { groupId: string; workspace?: string }) {
   const t = useT();
+  const locale = useLocale();
   const [settings, setSettings] = useState<Setting[]>();
   const [groups, setGroups] = useState<Group[]>([]);
   const [error, setError] = useState("");
@@ -1255,7 +1275,7 @@ function GroupPolicy({ groupId, workspace }: { groupId: string; workspace?: stri
       (failure: unknown) => { if (current) { setSettings(undefined); setError(errorText(failure)); } },
     );
     return () => { current = false; };
-  }, [groupId, revision]);
+  }, [groupId, revision, locale]);
 
   const groupsById = useMemo(
     () => new Map(groups.map((group) => [group.id, group.name])),

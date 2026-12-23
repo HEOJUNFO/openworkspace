@@ -269,6 +269,7 @@ export function createNotifications(options: ServiceOptions): NotificationsServi
 
   /** Notifications as one reader sees them: every person named as the directory names them now. */
   async function views(workspace: string, stored: StoredNotification[], reader: LocalizationContext): Promise<NotificationView[]> {
+    await renderer.prepare(reader.uiLocale, stored.flatMap(({ title, body }) => body ? [title.id, body.id] : [title.id]));
     const blocked = await blockedTargets(workspace, stored);
     const kept = new Map<string, string>();
     const pictures = new Map<string, string>();
@@ -588,7 +589,9 @@ export function createNotifications(options: ServiceOptions): NotificationsServi
       const blocked = await blockedTargets(context.workspace, [{ ...notification, user: delegate }]);
       const check = handoverChecks.get(kind);
       if (blocked.has(notification.id) || (check && (!notification.resource || !await check(context.workspace, notification.resource, delegate)))) {
-        throw new WorkspaceError("forbidden", renderer.text({ id: "notifications.delegateNeedsAccess" }, await readerOf(context), new Map()));
+        const reader = await readerOf(context);
+        await renderer.prepare(reader.uiLocale, []);
+        throw new WorkspaceError("forbidden", renderer.text({ id: "notifications.delegateNeedsAccess" }, reader, new Map()));
       }
     },
     async renderNotifications(workspace, stored, user) {
@@ -597,8 +600,8 @@ export function createNotifications(options: ServiceOptions): NotificationsServi
       const rendered = await views(workspace, stored, reader);
       return new Map(rendered.map((view) => [view.id, view]));
     },
-    catalog(module, messages) {
-      renderer.catalog(module, messages);
+    catalog(module, messages, load, labels) {
+      renderer.catalog(module, messages, load, labels);
       sources.add(module);
     },
     source(app) { sources.add(app); },

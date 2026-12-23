@@ -1,22 +1,19 @@
-import { useLocale, useT } from "@open-workspace/client-core/i18n";
+import { useT } from "@open-workspace/client-core/i18n";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
+import { useEmojiCatalog } from "./useEmojiCatalog";
 import { animatedEmoji, EmojiGlyph } from "./AnimatedEmoji";
 import { emojiQuery } from "./emoji-draft";
 import { useOrganizationEmoji } from "./OrganizationEmoji";
 
-type Catalog = typeof import("./emoji-catalog");
-
 export function useEmojiCompletion(insert: (token: string, start: number, end: number) => void) {
   const t = useT();
-  const locale = useLocale();
   const id = useId();
   const [match, setMatch] = useState<{ start: number; query: string; index: number }>();
-  const [catalog, setCatalog] = useState<Catalog>();
-  const open = Boolean(match);
+  const catalog = useEmojiCatalog(Boolean(match));
   const { list } = useOrganizationEmoji(Boolean(match?.query));
   useEffect(() => {
-    if (open && !catalog) void import("./emoji-catalog").then(setCatalog, () => setMatch(undefined));
-  }, [open, catalog]);
+    if (catalog === null) setMatch(undefined);
+  }, [catalog]);
 
   const query = match?.query.toLowerCase();
   const options = useMemo(() => {
@@ -67,7 +64,7 @@ export function useEmojiCompletion(insert: (token: string, start: number, end: n
     {options.map((token, index) => <div key={token} id={`${id}-${index}`} role="option" aria-selected={index === active}
       onMouseDown={event => event.preventDefault()} onClick={() => choose(token)}>
       <span aria-hidden="true"><EmojiGlyph value={token}/></span>
-      {token.startsWith(":org_") ? token.slice(5, -1) : catalog?.emojiName(token, locale) ?? token}
+      {token.startsWith(":org_") ? token.slice(5, -1) : catalog?.emojiName(token) ?? token}
       {token.startsWith(":") && <small>{token}</small>}
     </div>)}
   </div>;

@@ -128,4 +128,9 @@ export default {
   "projects.review.file": "项目文件",
   "projects.review.task": "项目任务",
   "projects.review.title": "{title} · 项目复盘",
+  "projects.notify.reminder": "项目提醒 · {title}",
+  "projects.notify.policyUpdated": "制度已更新：{title}（v{version}）",
+  "projects.notify.policyUpdatedBody": "自 {effectiveFrom} 起生效：{summary}",
+  "projects.availability.guest": "访客无法使用工作区的项目流程。",
+  "projects.availability.service": "服务账号无法使用成员的项目流程。",
 };

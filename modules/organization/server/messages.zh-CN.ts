@@ -55,7 +55,7 @@ export default {
   "organization.departmentCsv.removeSecondary": "第 {row} 行中，无法移除管理范围外的次要部门。",
   "organization.departmentCsv.profile": "第 {row} 行中，更新“{member}”的个人资料超出了你的部门管理范围。",
   "organization.departmentCsv.scim": "部门树由 SCIM 预配服务管理。",
-  "organization.departmentCsv.refused": "CSV 导入失败，共有 {count} 个验证错误。{first}",
+  "organization.departmentCsv.refused": "CSV 导入失败，共有 {count, number} 个验证错误。{first}",
   "organization.roleCsv.empty": "CSV 内容不能为空。",
   "organization.roleCsv.size": "CSV 内容超过了 {limit} 字节的上限。",
   "organization.roleCsv.rows": "CSV 包含 {rows} 行，超过了 {limit} 行的上限。",

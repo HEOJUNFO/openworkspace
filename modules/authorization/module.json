@@ -12,28 +12,72 @@
       "description": "谁能对哪个文件或记录做什么，适用于所有模块。"
     },
     "zh-TW": {
-      "name": "權限"
+      "name": "權限",
+      "description": "設定各模組中每個人對檔案或記錄可執行的操作。"
     },
     "ja-JP": {
-      "name": "権限"
+      "name": "権限",
+      "description": "各モジュールのファイルやレコードに対して、誰がどの操作を行えるかを設定します。"
     },
     "ko-KR": {
-      "name": "권한"
+      "name": "권한",
+      "description": "각 모듈에서 파일이나 레코드별로 사용자가 수행할 수 있는 작업을 설정합니다."
     },
     "de-DE": {
-      "name": "Berechtigungen"
+      "name": "Berechtigungen",
+      "description": "Für jedes Modul festlegen, wer welche Aktionen an Dateien oder Datensätzen ausführen darf."
     },
     "fr-FR": {
-      "name": "Autorisations"
+      "name": "Autorisations",
+      "description": "Définissez qui peut effectuer quelles actions sur chaque fichier ou enregistrement dans chaque module."
     },
     "es-ES": {
-      "name": "Permisos"
+      "name": "Permisos",
+      "description": "Define quién puede realizar cada acción en los archivos y registros de cada módulo."
     },
     "pt-BR": {
-      "name": "Permissões"
+      "name": "Permissões",
+      "description": "Defina quem pode realizar cada ação nos arquivos e registros de cada módulo."
     },
     "ar-SA": {
-      "name": "الأذونات"
+      "name": "الأذونات",
+      "description": "تحديد من يمكنه تنفيذ كل إجراء على الملفات أو السجلات في كل وحدة."
+    },
+    "zh-HK": {
+      "name": "權限",
+      "description": "設定各模組中每個人可對檔案或記錄執行的操作。"
+    },
+    "ca-ES": {
+      "name": "Permisos",
+      "description": "Defineix qui pot fer cada acció als fitxers i registres de cada mòdul."
+    },
+    "it-IT": {
+      "name": "Autorizzazioni",
+      "description": "Definisci chi può eseguire quali azioni sui file e sui record di ogni modulo."
+    },
+    "ru-RU": {
+      "name": "Права доступа",
+      "description": "Настройте, кто и какие действия может выполнять с файлами и записями в каждом модуле."
+    },
+    "pl-PL": {
+      "name": "Uprawnienia",
+      "description": "Określ, kto i jakie działania może wykonywać na plikach i rekordach w każdym module."
+    },
+    "sk-SK": {
+      "name": "Oprávnenia",
+      "description": "Určte, kto môže v jednotlivých moduloch vykonávať konkrétne akcie so súbormi a záznamami."
+    },
+    "id-ID": {
+      "name": "Izin",
+      "description": "Tentukan siapa yang boleh melakukan tindakan tertentu pada file atau data di setiap modul."
+    },
+    "vi-VN": {
+      "name": "Quyền",
+      "description": "Xác định ai được thực hiện thao tác nào trên từng tệp hoặc bản ghi trong mỗi mô-đun."
+    },
+    "fa-IR": {
+      "name": "مجوزها",
+      "description": "تعیین کنید چه کسی در هر ماژول چه کارهایی می‌تواند روی فایل‌ها یا رکوردها انجام دهد."
     }
   }
 }

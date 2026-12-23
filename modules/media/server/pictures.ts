@@ -140,7 +140,7 @@ export function pictureCapabilities({ files, documents, renderer, tasks, events,
         const parentId = folder !== undefined ? folder : upload ? await beside(context, upload) : null;
         await documents.checkPart?.(caller, parentId, picture.bytes.length);
         await documents.create(caller, {
-          id, kind: IMAGE_KIND, name: named(name) ?? (upload ? upload.name.replace(/\.[^.]+$/, "") || upload.name : "Untitled image"), parentId,
+          id, kind: IMAGE_KIND, name: named(name) ?? (upload ? upload.name.replace(/\.[^.]+$/, "") || upload.name : (await texts(context))("media.untitledImage")), parentId,
         }, undefined, undefined, upload && { source: upload.id, previous: async () => undefined });
       }
       try {

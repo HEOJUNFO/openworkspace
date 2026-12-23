@@ -178,7 +178,7 @@ test("Group purposes, subscriptions, departmental mail and effective policy prev
     await setting.getByRole("button", { name: "Change" }).click();
     await setting.getByRole("combobox", { name: "Department directory visibility" }).selectOption("selected_departments");
     await setting.getByRole("button", { name: "Preview" }).click();
-    await expect(setting).toContainText("1 of 1");
+    await expect(setting).toContainText("Members checked: 1. Effective value or lock changes: 1. Shown: 1.");
     await setting.scrollIntoViewIfNeeded();
     await capture(page, "21-impact");
     await open("admin/p/organization.accessReview/person/" + encodeURIComponent(userId));

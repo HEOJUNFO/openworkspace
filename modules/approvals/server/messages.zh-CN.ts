@@ -221,4 +221,11 @@ export default {
   "approvals.summary.status.declined": "已拒绝",
   "approvals.summary.status.withdrawn": "已撤回",
   "approvals.summary.status.expired": "已过期",
+  "approvals.notify.report": "{name} · 共 {total} 单，待处理 {pending} 单，已逾期 {overdue} 单",
+  "approvals.notify.assigned": "待您审批：{title}（{step}）",
+  "approvals.notify.summary": "{summary}",
+  "approvals.notify.copied": "抄送审批：{title}",
+  "approvals.notify.completed": "审批结果（{outcome, select, approved {已通过} declined {已拒绝} returned {已退回} expired {已过期} withdrawn {已撤回} other {已处理}}）：{title}",
+  "approvals.notify.returned": "审批已退回修改：{title}",
+  "approvals.notify.reminder": "审批提醒：{title}（{step}）待您处理",
 };

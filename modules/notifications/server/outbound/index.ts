@@ -14,14 +14,11 @@ import { PLATFORM_API, type ServerModule } from "@open-workspace/server-core/mod
 import { SERVER_SKILLS } from "@open-workspace/server-core/server-skills";
 import { OUTBOUND_MAIL } from "@open-workspace/server-core/outbound-mail";
 import { TASKS } from "@open-workspace/server-core/tasks";
-import { formatMessage, loadMessageRuntime } from "@open-workspace/intl/messages";
-import { fallbackChain } from "@open-workspace/intl/negotiate";
-import english from "../messages.ts";
-import chinese from "../messages.zh-CN.ts";
+import { texts } from "../texts.ts";
 import { NOTIFICATIONS_REPOSITORY } from "../repository.ts";
 import { createSender, outboundEvents, type Sender } from "./sender.ts";
 import { outboundSettings } from "./settings.ts";
-import settingsZhCN from "../settings.zh-CN.ts";
+import settingsTranslations from "../settings.translations.ts";
 
 /*
  * The workspace's own mail, as a module of the notifications package (K3): it
@@ -78,15 +75,6 @@ const definitions = {
 
 const administers = (context: ExecutionContext) => context.role === "owner" || context.role === "admin" || context.scopes.includes("admin");
 const ADDRESS = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
-const catalogs: Record<string, Record<string, string>> = { "en-US": english, "zh-CN": chinese };
-/** A message of the module's own in the caller's language, falling back to English. */
-function words(language: string, id: string, params: Record<string, string>) {
-  for (const tag of fallbackChain(language, Object.keys(catalogs), FALLBACK_LANGUAGE)) {
-    const text = catalogs[tag]?.[id];
-    if (text !== undefined) return { text: formatMessage(tag, text, params), language: tag };
-  }
-  return { text: id, language: FALLBACK_LANGUAGE };
-}
 
 function capabilities(sender: Sender): Capability[] {
   const guard = (context: ExecutionContext) => {
@@ -95,20 +83,23 @@ function capabilities(sender: Sender): Capability[] {
     }
   };
   return [
-    { definition: definitions.get, async run(_input, context) { guard(context); return sender.view(context.workspace); } },
+    { definition: definitions.get, async run(_input, context) { guard(context); return sender.view(context.workspace, context); } },
     {
       definition: definitions.test,
       async run(input, context) {
         guard(context);
         const to = String((input as { to: string }).to).trim().toLowerCase();
         if (!ADDRESS.test(to)) throw new WorkspaceError("invalid_input", "That is not an email address.", { detail: { fields: ["to"] } });
-        const resolved = await sender.resolve(context.workspace);
+        const resolved = await sender.resolve(context.workspace, context);
         if (resolved.problem || !resolved.from) throw new WorkspaceError("not_configured", `This organization sends no mail: ${resolved.problem}`, { hint: "Choose how mail leaves in Admin › Apps › Workspace mail, then try again." });
         const language = context.localization?.uiLocale ?? FALLBACK_LANGUAGE;
         const params = { organization: resolved.from.name, from: resolved.from.address, route: resolved.route, host: resolved.relay?.host ?? resolved.server.host ?? "" };
-        const subject = words(language, "notifications.outbound.test.subject", params);
-        const text = words(language, "notifications.outbound.test.text", params);
-        const { task } = await sender.test(context, to, { subject: subject.text, text: text.text, language: text.language });
+        const t = await texts(context);
+        const { task } = await sender.test(context, to, {
+          subject: t("notifications.outbound.test.subject", params),
+          text: t("notifications.outbound.test.text", params),
+          language,
+        });
         return { task, from: resolved.from.address };
       },
     },
@@ -119,7 +110,7 @@ export const outbound: ServerModule = {
   manifest: {
     id: MODULE, version: "0.1.0", platform: PLATFORM_API, essential: true,
     requires: [CONFIGURATION, TASKS, NOTIFICATIONS_REPOSITORY], optional: [SECRETS, EVENTS, AUDIT_LOG, SERVER_SKILLS],
-    provides: [OUTBOUND_MAIL], configuration: translateSettings(outboundSettings, { "zh-CN": settingsZhCN }), events: outboundEvents,
+    provides: [OUTBOUND_MAIL], configuration: translateSettings(outboundSettings, settingsTranslations), events: outboundEvents,
     privileges: [
       {
         id: "outbound.mail.manage",
@@ -138,7 +129,6 @@ export const outbound: ServerModule = {
   async start({ app }, services) {
     // Its skills for agents, beside its code (AGF-018, X9): the registry is the server's, absent in a test that binds none.
     services.find(SERVER_SKILLS)?.add("outbound", new URL("../../skills/", import.meta.url));
-    await loadMessageRuntime();
     const sender = createSender({
       configuration: services.get(CONFIGURATION), tasks: services.get(TASKS), repository: services.get(NOTIFICATIONS_REPOSITORY),
       secrets: services.find(SECRETS), events: services.find(EVENTS), audit: services.find(AUDIT_LOG), log: (error) => app.log.error(error),

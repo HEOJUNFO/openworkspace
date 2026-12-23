@@ -207,6 +207,7 @@ test("AUD-BP-AT-01 to AUD-BP-AT-06: an administrator investigates all six BP37 a
     await page.getByLabel("Export stage", { exact: true }).selectOption("downloaded");
     await expect(table.locator("code", { hasText: "admin.export.download" }).first()).toBeVisible({ timeout: 15_000 });
 
+    await expect(table.getByRole("row").filter({ hasText: "admin.export.download" }).first()).toContainText("Personal · Downloaded");
     const [csvDownload] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "Export CSV", exact: true }).click(),
@@ -246,6 +247,24 @@ test("AUD-BP-AT-01 to AUD-BP-AT-06: an administrator investigates all six BP37 a
     for (const label of ["全部事件", "邮件活动", "群组变更", "组织搜索", "资料与目录变更", "规则与自动化执行", "Takeout 数据导出"]) {
       await expect(zhTablist.getByRole("tab", { name: label, exact: true })).toBeVisible();
     }
+    await zhTablist.getByRole("tab", { name: "群组变更" }).click();
+    await page.getByLabel("变更类型", { exact: true }).selectOption("department_sync");
+    const sync = page.getByRole("row").filter({ hasText: "organization.group.department.sync" }).first();
+    await expect(sync).toContainText("部门自动群组同步");
+
+    const current = await post<{ preferences: { uiLocale: { version: number } } }>("localization.preferences.get", {});
+    await post("localization.preferences.update", {
+      changes: { uiLocale: { value: "ja-JP", expectedVersion: current.preferences.uiLocale.version } },
+    });
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "ja-JP");
+    await page.getByRole("tab", { name: "グループの変更", exact: true }).click();
+    await page.getByLabel("変更の種類", { exact: true }).selectOption("department_sync");
+    await expect(sync).toContainText("部門の自動グループを同期");
+    await sync.getByRole("button", { name: "詳細を表示" }).click();
+    const details = page.getByRole("dialog", { name: "organization.group.department.sync" });
+    await expect(details).toContainText("部門の自動グループを同期");
+    await expect(details).not.toContainText("department_sync");
   } finally {
     await ctx?.close();
     await server?.stop();

@@ -20,10 +20,12 @@ export const TRIAGE_USE = "copilot.triage";
 export const DAILY_BUDGET_SETTING = "copilot.agentDailyBudget";
 /** How often the agent looks on its own within working hours, in minutes (WSA-014, K.7: min 1, default 10). */
 export const WAKE_MINUTES_SETTING = "copilot.agentWakeMinutes";
+export const wakeIntervalMinutes = { minimum: 1, maximum: 1440, default: 10 } as const;
 /** Minimum allowed wake interval (in minutes) that lower scopes may pick (K.7 ceiling; default 10). */
 export const WAKE_MIN_MINUTES_SETTING = "copilot.agentWakeMinMinutes";
 /** Per-organization concurrent wake tasks on the `copilot.agents` queue (K.7 capacity; default 4). */
 export const WAKE_CONCURRENCY_SETTING = "copilot.agentWakeConcurrency";
+export const wakeConcurrency = { minimum: 1, maximum: 64, default: 4 } as const;
 /** Organization-wide recurring checks, expressed as an iCalendar frequency and interval. */
 export const WAKE_SCHEDULE_SETTING = "copilot.agentWakeSchedule";
 

@@ -4,7 +4,8 @@ import { registerMessages } from "@open-workspace/client-core/i18n";
 import { ShieldCheck } from "@open-workspace/client-core/ui/icons";
 import { FEATURE_SUITES } from "@open-workspace/core/feature-suites";
 
-registerMessages("models", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("models", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /**
  * Personal learning privacy view (Part L.6): "What of my work was used for learning",

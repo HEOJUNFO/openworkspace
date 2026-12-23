@@ -200,7 +200,7 @@ export default function AdminDataSync({ delegatedScopes }: AdminPageProps) {
     setNotice("");
     try {
       const res = await api.pruneRunDetails();
-      setNotice(t("flows.datasync.prunedNotice", { count: String(res.prunedSteps), days: String(res.retentionDays) }));
+      setNotice(t("flows.datasync.prunedNotice", { count: res.prunedSteps, days: res.retentionDays }));
     } catch (error) {
       setProblem(errorText(error));
     } finally {
@@ -270,9 +270,9 @@ export default function AdminDataSync({ delegatedScopes }: AdminPageProps) {
                 <span className="fl-conn-sub">{t(`flows.datasync.mode.${conn.accessMode}`)}</span>
               </td>
               <td>
-                <span className="fl-conn-sub">{t("flows.datasync.concurrencySummary", { max: String(conn.maxConcurrentQueries) })}</span>
+                <span className="fl-conn-sub">{t("flows.datasync.concurrencySummary", { max: conn.maxConcurrentQueries })}</span>
                 {conn.allowedRunWindow && <span className="fl-conn-sub">
-                  {t("flows.datasync.windowSummary", { start: String(conn.allowedRunWindow.startHour), end: String(conn.allowedRunWindow.endHour), tz: conn.allowedRunWindow.timezone })}
+                  {t("flows.datasync.windowSummary", { start: conn.allowedRunWindow.startHour, end: conn.allowedRunWindow.endHour, tz: conn.allowedRunWindow.timezone })}
                 </span>}
                 {conn.allowAdhocSql && <span className="fl-badge">{t("flows.datasync.adhocEnabled")}</span>}
               </td>
@@ -329,7 +329,7 @@ export default function AdminDataSync({ delegatedScopes }: AdminPageProps) {
               </td>
               <td>v{node.currentVersion}</td>
               <td>
-                <span className="fl-conn-sub">{t("flows.datasync.rowLimitSummary", { limit: String(node.rowLimit) })}</span>
+                <span className="fl-conn-sub">{t("flows.datasync.rowLimitSummary", { limit: node.rowLimit })}</span>
                 {node.sensitivityLabelName && <span className="fl-badge">{t("flows.datasync.labelBadge", { name: node.sensitivityLabelName })}</span>}
                 {Object.keys(node.callerBindings).length > 0 && <span className="fl-conn-sub">
                   {t("flows.datasync.step.callerBound", { fields: Object.values(node.callerBindings).join(", ") })}
@@ -385,7 +385,7 @@ export default function AdminDataSync({ delegatedScopes }: AdminPageProps) {
               </td>
               <td>
                 {conn.lastUsedAt
-                  ? t("flows.datasync.lastUsed", { when: formatWhen(conn.lastUsedAt, locale), count: String(conn.runCount) })
+                  ? t("flows.datasync.lastUsed", { when: formatWhen(conn.lastUsedAt, locale), count: conn.runCount })
                   : t("flows.connectors.notUsed")}
               </td>
               <td><span className={`fl-badge ${conn.enabled ? "done" : "failed"}`}>{t(conn.enabled ? "flows.datasync.enabled" : "flows.datasync.disabled")}</span></td>
@@ -403,7 +403,7 @@ export default function AdminDataSync({ delegatedScopes }: AdminPageProps) {
       <div className="fl-conn-heading">
         <div>
           <h2>{t("flows.datasync.retentionTitle")}</h2>
-          <p className="fl-field-hint">{t("flows.datasync.retentionLead", { days: String(DEFAULT_RUN_DETAILS_RETENTION_DAYS) })}</p>
+          <p className="fl-field-hint">{t("flows.datasync.retentionLead", { days: DEFAULT_RUN_DETAILS_RETENTION_DAYS })}</p>
         </div>
         <button type="button" className="ad-button" disabled={pruning} onClick={() => void pruneRuns()}>
           {t("flows.datasync.pruneNow")}
@@ -766,7 +766,7 @@ function NodeVersionsModal({ node, onClose }: { node: DataNodeAdminView; onClose
       {versions?.map((ver) => <div key={ver.version} className="fl-ds-version-row">
         <div>
           <strong>v{ver.version}</strong> · {formatWhen(ver.createdAt, locale)}
-          <span className="fl-conn-sub">{t("flows.datasync.rowLimitSummary", { limit: String(ver.rowLimit) })}</span>
+          <span className="fl-conn-sub">{t("flows.datasync.rowLimitSummary", { limit: ver.rowLimit })}</span>
           {ver.sensitivityLabelName && <span className="fl-badge">{ver.sensitivityLabelName}</span>}
         </div>
       </div>)}

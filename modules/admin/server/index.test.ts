@@ -2,12 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { translateSettings, type ConfigDefinition, type ServiceDisplay } from "@open-workspace/core/configuration";
 import type { ExecutionContext } from "@open-workspace/core/context";
+import { interfaceLanguages } from "@open-workspace/core/localization";
 import type { WorkspaceRole } from "@open-workspace/core/organization";
+import type { SecurityPostureReport } from "@open-workspace/core/security-posture";
+import { readConfig } from "@open-workspace/server-core/config";
 import { loadDeployment } from "@open-workspace/server-core/config/loader";
-import { memoryConfig } from "@open-workspace/server-core/config/memory";
+import { memoryConfig, memoryConfiguration } from "@open-workspace/server-core/config/memory";
 import { sealedSecrets } from "@open-workspace/server-core/config/secrets";
 import { createConfiguration } from "@open-workspace/server-core/config/service";
+import { productLocalization } from "@open-workspace/server-core/localization";
+import { postureSignals } from "@open-workspace/server-core/security-posture";
 import { adminCapabilities } from "./index.ts";
+import { securityPostureCapabilities } from "./posture.ts";
 
 const uploads: ConfigDefinition = {
   key: "files.maxUploadMegabytes", version: 1, type: "integer", label: "Largest upload", description: "In megabytes.",
@@ -140,4 +146,40 @@ test("only deployment administrators can opt in, and a host denial takes precede
   await assert.rejects(async () => locked.capability("change").run({ ...enable, expectedVersion: 1 }, administrator), { code: "forbidden" });
   await capability("change").run({ ...enable, value: false, expectedVersion: 1 }, administrator);
   assert.equal(await configuration.value(key, { organization: "second" }), false);
+});
+
+test("BP31: the reader's language changes posture text and preserves individual mail verification counts", async () => {
+  const signals = postureSignals();
+  signals.registerIdentity(async () => ({
+    ssoProviderCount: 2, enabledSsoProviderCount: 1, scimActiveTokenCount: 2,
+    ownAccountsEnabled: true, deploymentUrlHttps: false,
+  }));
+  signals.registerMail(async () => ({
+    nativeMailMode: "on", configuredDomains: 3, dkimReadyDomains: 3, spfReadyDomains: 2, dmarcReadyDomains: 1,
+  }));
+  const [posture] = securityPostureCapabilities({
+    config: readConfig({}), signals, configuration: await memoryConfiguration(),
+  });
+  const read = async (uiLocale: string) => await posture.run({}, {
+    ...as("owner"), localization: { ...productLocalization, uiLocale, formatLocale: "en-US" },
+  }) as SecurityPostureReport;
+  const source = await read("en-US");
+  for (const { tag } of interfaceLanguages) {
+    const report = await read(tag);
+    assert.equal(report.score, source.score);
+    const mail = report.checks.find(check => check.id === "mail.security")!;
+    assert.equal(mail.status, "action_needed");
+    assert.match(mail.summary, /DKIM 3\/3.*SPF 2\/3.*DMARC 1\/3/);
+    for (const check of report.checks) {
+      const original = source.checks.find(c => c.id === check.id)!;
+      assert.equal(check.remediationCapability, original.remediationCapability);
+      assert.equal(check.remediationHref, original.remediationHref);
+      assert.equal(check.settingKey, original.settingKey);
+      if (tag !== "en-US") {
+        for (const field of ["title", "summary", "recommendation"] as const) {
+          assert.notEqual(check[field], original[field], [tag, check.id, field].join(" "));
+        }
+      }
+    }
+  }
 });

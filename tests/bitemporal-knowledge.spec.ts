@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { api, call as accountCall, closeAccounts, prepareAccounts, visit } from "./support/accounts";
+import { preferences, resetPreferences } from "./support/localization";
 import { SERVER, startEmpty } from "./support/workspace";
 
 test.describe("BP68 Bitemporal Knowledge (U.1–U.8, ADR 0081)", () => {
@@ -137,6 +138,8 @@ test.describe("BP68 Bitemporal Knowledge (U.1–U.8, ADR 0081)", () => {
       subject: { type: "Document", id: `contract-globex-${stamp}`, name: "Globex Renewal" },
       predicate: "effectiveDate",
       value: "2026-11-01",
+      extracted: true,
+      confidence: 0.95,
       source: { workspace: "default", type: "drive.file", id: contractA.id },
       validFrom: "2026-10-01",
       mode: "assert",
@@ -162,6 +165,18 @@ test.describe("BP68 Bitemporal Knowledge (U.1–U.8, ADR 0081)", () => {
     await expect(conflictCard).toContainText("2026-11-01");
     await expect(conflictCard).toContainText("2026-12-01");
 
+    const { formatLocale } = (await preferences(request)).preferences;
+    try {
+      await cap("localization.preferences.update", { changes: {
+        formatLocale: { value: "de-DE", expectedVersion: formatLocale.version },
+      } });
+      await page.reload();
+      await expect(conflictCard).toContainText("Extracted (95 %)");
+      await expect(conflictCard).toContainText("2026-11-01");
+    } finally {
+      await resetPreferences({ request });
+    }
+    await page.reload();
     await conflictCard.getByLabel("Resolution note (optional)").fill("Signed addendum overrides draft.");
     const winningCandidate = conflictCard.locator(`[data-fact-id="${raised.fact.id}"]`);
     await winningCandidate.getByRole("button", { name: "Accept this value" }).click();

@@ -3,6 +3,9 @@
 import actions from "./actions/messages.ts";
 
 export default {
+  "workspace.languageChange.loading": "Loading {language}…",
+  "workspace.languageChange.failed": "Couldn’t switch to {language}. Your language is unchanged.",
+  "workspace.languageChange.retry": "Retry",
   "workspace.import.filesName": "{count, plural, one {# file} other {# files}}",
   "workspace.embedPickerTitle": "File picker · Open Workspace",
   "workspace.embedEditorTitle": "Document editor · Open Workspace",
@@ -1572,7 +1575,7 @@ export default {
   "workspace.help.memberGuide.step.decision.title": "Add a message to a project",
   "workspace.help.memberGuide.step.decision.desc": "Find a project you can edit. In Chat or Mail, open a message menu and choose Add to project.",
   "workspace.help.memberGuide.step.personalize.title": "Personalize language & start page",
-  "workspace.help.memberGuide.step.personalize.desc": "Choose English or Simplified Chinese and set the page you want to open first.",
+  "workspace.help.memberGuide.step.personalize.desc": "Choose your interface language and the first page to open after sign-in.",
   "workspace.help.memberGuide.step.feedback.title": "Try Send feedback",
   "workspace.help.memberGuide.step.feedback.desc": "Report an issue or suggestion anytime from your account menu with optional redacted screenshots.",
   "workspace.help.adminGuide.title": "First set-up guide (Administrators)",

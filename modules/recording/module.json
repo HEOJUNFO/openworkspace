@@ -41,6 +41,42 @@
     "ar-SA": {
       "name": "التسجيل",
       "description": "سجّل المكالمات والاجتماعات على مسارات منفصلة ضمن خط زمني واحد. تُحفظ التسجيلات في مساحة خاصة ولها أذونات وصول مستقلة."
+    },
+    "zh-HK": {
+      "name": "錄製",
+      "description": "錄製通話和會議，在同一時間軸上保留獨立音軌和視訊軌，私密儲存並獨立授權。"
+    },
+    "ca-ES": {
+      "name": "Enregistrament",
+      "description": "Enregistraments de trucades i reunions amb pistes separades en una sola línia de temps, emmagatzematge privat i permisos propis."
+    },
+    "it-IT": {
+      "name": "Registrazione",
+      "description": "Registrazioni di chiamate e riunioni con tracce separate su un’unica sequenza temporale, archivio privato e autorizzazioni dedicate."
+    },
+    "ru-RU": {
+      "name": "Запись",
+      "description": "Записи звонков и встреч с отдельными дорожками на одной временной шкале, в закрытом хранилище с собственными правами доступа."
+    },
+    "pl-PL": {
+      "name": "Nagrywanie",
+      "description": "Nagrania połączeń i spotkań z oddzielnymi ścieżkami na jednej osi czasu, przechowywane prywatnie z osobnymi uprawnieniami."
+    },
+    "sk-SK": {
+      "name": "Nahrávanie",
+      "description": "Nahrávky hovorov a stretnutí so samostatnými stopami na jednej časovej osi, súkromným úložiskom a vlastnými právami prístupu."
+    },
+    "id-ID": {
+      "name": "Perekaman",
+      "description": "Rekaman panggilan dan rapat dengan trek terpisah pada satu linimasa, penyimpanan pribadi, serta izin akses tersendiri."
+    },
+    "vi-VN": {
+      "name": "Ghi âm và ghi hình",
+      "description": "Bản ghi cuộc gọi và cuộc họp có các rãnh riêng trên một dòng thời gian, được lưu riêng tư và cấp quyền độc lập."
+    },
+    "fa-IR": {
+      "name": "ضبط",
+      "description": "ضبط تماس‌ها و جلسه‌ها با مسیرهای جدا روی یک خط زمان، ذخیره‌سازی خصوصی و مجوزهای مستقل."
     }
   }
 }

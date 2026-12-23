@@ -16,7 +16,7 @@ import {
   type ExportImportSource,
   type ExportImportStatus,
 } from "@open-workspace/core/export-import";
-import { formatStorageBytes } from "@open-workspace/core/storage-quota";
+import { displayStorageBytes } from "../model";
 import { callCapability } from "../capabilities";
 import { useLocale, useT } from "../i18n";
 import { errorText } from "../shell";
@@ -163,7 +163,7 @@ export default function ImportWizard({ mode, members, defaultTargetUserId, onCom
       if (selectedFiles.length === 1 && selectedFiles[0].name.toLowerCase().endsWith(".zip")) {
         const archive = selectedFiles[0];
         if (archive.size > EXPORT_IMPORT_MAX_ARCHIVE_BYTES) {
-          setError(t("workspace.import.archiveTooLarge", { limit: formatStorageBytes(EXPORT_IMPORT_MAX_ARCHIVE_BYTES) }));
+          setError(t("workspace.import.archiveTooLarge", { limit: displayStorageBytes(EXPORT_IMPORT_MAX_ARCHIVE_BYTES) }));
           return;
         }
         const bytes = new Uint8Array(await archive.arrayBuffer());
@@ -175,12 +175,12 @@ export default function ImportWizard({ mode, members, defaultTargetUserId, onCom
           return;
         }
         if (totalSelectedBytes > EXPORT_IMPORT_MAX_UNCOMPRESSED_BYTES) {
-          setError(t("workspace.import.batchTooLarge", { limit: formatStorageBytes(EXPORT_IMPORT_MAX_UNCOMPRESSED_BYTES) }));
+          setError(t("workspace.import.batchTooLarge", { limit: displayStorageBytes(EXPORT_IMPORT_MAX_UNCOMPRESSED_BYTES) }));
           return;
         }
         for (const file of selectedFiles) {
           if (file.size > EXPORT_IMPORT_MAX_SINGLE_FILE_BYTES) {
-            setError(t("workspace.import.fileTooLarge", { name: file.name, limit: formatStorageBytes(EXPORT_IMPORT_MAX_SINGLE_FILE_BYTES) }));
+            setError(t("workspace.import.fileTooLarge", { name: file.name, limit: displayStorageBytes(EXPORT_IMPORT_MAX_SINGLE_FILE_BYTES) }));
             return;
           }
         }
@@ -334,7 +334,7 @@ export default function ImportWizard({ mode, members, defaultTargetUserId, onCom
         <p className="ow-iw-hint">
           {t("workspace.import.selectedSummary", {
             count: String(selectedFiles.length),
-            size: formatStorageBytes(totalSelectedBytes),
+            size: displayStorageBytes(totalSelectedBytes),
           })}
         </p>
       )}

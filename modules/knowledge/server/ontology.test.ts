@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { EventEnvelope } from "@open-workspace/core/event";
+import { interfaceLanguages } from "@open-workspace/core/localization";
 import type { KnowledgeDeclaration } from "@open-workspace/core/ontology";
+import { productLocalization } from "@open-workspace/server-core/localization";
 import { entityOf, ontologyOf } from "./ontology.ts";
 
 const chat: KnowledgeDeclaration = {
@@ -63,7 +65,8 @@ test("an agent's event names an agent, the workspace's own names nobody, and a c
 });
 
 test("the ontology described is the core's and that of the modules an organization has on (KNO-011)", () => {
-  const all = ontology.describe(new Set());
+  const noneDisabled = new Set<string>();
+  const all = ontology.describe(noneDisabled);
   assert.deepEqual(all.types.filter(type => type.module !== "core").map(type => [type.id, type.module, type.kindOf, type.resources]), [["chat.Space", "chat", "Conversation", ["chat.conversation"]]]);
   assert.deepEqual(all.types.find(type => type.id === "Message")?.resources, ["chat.message"]);
   assert.deepEqual(all.types.find(type => type.id === "Document")?.resources, ["drive.file"]);
@@ -76,6 +79,16 @@ test("the ontology described is the core's and that of the modules an organizati
   assert.deepEqual(all.relations.find(relation => relation.id === "chat.pinnedIn"), {
     id: "chat.pinnedIn", module: "chat", description: "The first is pinned in the second.", from: ["Message"], to: ["Conversation"], events: [],
   });
+  for (const { tag } of interfaceLanguages) {
+    const reader = { localization: { ...productLocalization, uiLocale: tag } };
+    const view = ontology.describe(noneDisabled, reader);
+    const expected = tag === "en-US" ? "zh-CN" : tag;
+    for (const item of [...view.types, ...view.relations].filter(entry => entry.module === "core")) {
+      assert.deepEqual(Object.keys(item.moduleDisplay?.translations ?? {}), [expected]);
+      assert.ok(item.moduleDisplay?.translations?.[expected]?.trim());
+    }
+    assert.deepEqual(view.types.map(type => type.id), all.types.map(type => type.id));
+  }
   const withoutChat = ontology.describe(new Set(["chat"]));
   assert.equal(withoutChat.types.some(type => type.module === "chat"), false);
   assert.deepEqual(withoutChat.types.find(type => type.id === "Message")?.resources, []);

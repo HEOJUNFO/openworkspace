@@ -9,28 +9,72 @@
       "description": "每个人和组织的界面语言、格式区域和时区。"
     },
     "zh-TW": {
-      "name": "語言與地區"
+      "name": "語言與地區",
+      "description": "設定每位使用者和機構的介面語言、格式地區和時區。"
     },
     "ja-JP": {
-      "name": "言語と地域"
+      "name": "言語と地域",
+      "description": "ユーザーと組織ごとに表示言語、書式の地域、タイムゾーンを設定します。"
     },
     "ko-KR": {
-      "name": "언어 및 지역"
+      "name": "언어 및 지역",
+      "description": "사용자와 조직별로 인터페이스 언어, 지역별 형식, 시간대를 설정합니다."
     },
     "de-DE": {
-      "name": "Sprache und Region"
+      "name": "Sprache und Region",
+      "description": "Oberflächensprache, regionale Formate und Zeitzone für jede Person und Organisation festlegen."
     },
     "fr-FR": {
-      "name": "Langue et région"
+      "name": "Langue et région",
+      "description": "Définissez la langue de l’interface, les formats régionaux et le fuseau horaire de chaque personne et organisation."
     },
     "es-ES": {
-      "name": "Idioma y región"
+      "name": "Idioma y región",
+      "description": "Configura el idioma de la interfaz, los formatos regionales y la zona horaria de cada persona y organización."
     },
     "pt-BR": {
-      "name": "Idioma e região"
+      "name": "Idioma e região",
+      "description": "Defina o idioma da interface, os formatos regionais e o fuso horário de cada pessoa e organização."
     },
     "ar-SA": {
-      "name": "اللغة والمنطقة"
+      "name": "اللغة والمنطقة",
+      "description": "ضبط لغة الواجهة والتنسيقات الإقليمية والمنطقة الزمنية لكل شخص ومؤسسة."
+    },
+    "zh-HK": {
+      "name": "語言和地區",
+      "description": "設定每位用戶和機構的介面語言、格式地區和時區。"
+    },
+    "ca-ES": {
+      "name": "Llengua i regió",
+      "description": "Configura la llengua de la interfície, els formats regionals i el fus horari de cada persona i organització."
+    },
+    "it-IT": {
+      "name": "Lingua e area geografica",
+      "description": "Imposta lingua dell’interfaccia, formati regionali e fuso orario per ogni persona e organizzazione."
+    },
+    "ru-RU": {
+      "name": "Язык и регион",
+      "description": "Язык интерфейса, региональные форматы и часовой пояс для каждого пользователя и организации."
+    },
+    "pl-PL": {
+      "name": "Język i region",
+      "description": "Język interfejsu, formaty regionalne i strefa czasowa dla każdej osoby i organizacji."
+    },
+    "sk-SK": {
+      "name": "Jazyk a oblasť",
+      "description": "Jazyk rozhrania, miestne formáty a časové pásmo pre každú osobu a organizáciu."
+    },
+    "id-ID": {
+      "name": "Bahasa dan wilayah",
+      "description": "Atur bahasa antarmuka, format wilayah, dan zona waktu untuk setiap orang dan organisasi."
+    },
+    "vi-VN": {
+      "name": "Ngôn ngữ và khu vực",
+      "description": "Đặt ngôn ngữ giao diện, định dạng khu vực và múi giờ cho từng người và tổ chức."
+    },
+    "fa-IR": {
+      "name": "زبان و منطقه",
+      "description": "تنظیم زبان رابط کاربری، قالب‌های منطقه‌ای و منطقهٔ زمانی هر فرد و سازمان."
     }
   }
 }

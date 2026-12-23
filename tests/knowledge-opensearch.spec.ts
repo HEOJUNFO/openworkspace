@@ -47,6 +47,21 @@ test("an administrator verifies the search connection, watches synchronization a
     await expect(ocr.getByRole("row")).toHaveCount(4);
     await expect(ocr.getByRole("columnheader", { name: "Overall accuracy" })).toBeVisible();
     await expect(ocr.getByRole("row").filter({ hasText: "Small" })).toContainText("81.3%");
+    const { uiLocale, formatLocale } = (await call("localization.preferences.get", {})).preferences;
+    const saved = await call("localization.preferences.update", { changes: {
+      uiLocale: { value: "ja-JP", expectedVersion: uiLocale.version },
+      formatLocale: { value: "de-DE", expectedVersion: formatLocale.version },
+    } });
+    await page.reload();
+    const localized = region("スキャン文書と画像の認識");
+    await expect(localized.getByRole("rowheader")).toHaveText(["Tiny", "Small", "Medium"]);
+    await expect(localized.getByRole("row").filter({ hasText: "Small" })).toContainText("81,3 %");
+    await expect(localized.getByRole("row").filter({ hasText: "Medium" })).toContainText("1.400");
+    await expect(localized).toContainText("Xeon 8350C");
+    await call("localization.preferences.reset", { expectedVersions: {
+      uiLocale: saved.preferences.uiLocale.version, formatLocale: saved.preferences.formatLocale.version,
+    } });
+    await page.reload();
     await setting("Local OCR model", "medium");
     await expect(region("Local OCR model").locator(".ad-value")).toHaveText("Medium");
     await ocr.getByRole("button", { name: "Test OCR connection" }).click();
@@ -68,7 +83,7 @@ test("an administrator verifies the search connection, watches synchronization a
     await expect(region("OCR subscription key")).toHaveCount(0);
     const connection = region("Search index connection");
     await expect(connection).toContainText(/local Tantivy index|Local keyword searches use the workspace database/);
-    await expect(connection).toContainText("pending resources");
+    await expect(connection).toContainText(/ · (?:1 pending resource|(?:0|[2-9]|[1-9][\d,]+) pending resources) · /);
     await connection.getByRole("button", { name: "Test OpenSearch connection" }).click();
     await expect(connection.getByRole("status")).toHaveText("Set the cluster URL before testing.");
     await setting("OpenSearch cluster URL", cluster.url);

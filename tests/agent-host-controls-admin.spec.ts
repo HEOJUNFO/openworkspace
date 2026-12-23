@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openAccountSettings } from "./support/workspace";
-import { api, call, closeAccounts, prepareAccounts, visit } from "./support/accounts";
+import { api, call, closeAccounts, prepareAccounts, setAccountLanguage, visit } from "./support/accounts";
 import { STUB_KEY, startModelStub } from "./support/model-stub.mjs";
 
 /*
@@ -75,6 +75,38 @@ test.afterAll(async () => {
   await stub?.close();
 });
 
+test("meeting policies translate sources and missing setup while retaining technical keys (GLB-021)", async () => {
+  const [hedy] = accounts;
+  const endpoint = api("capabilities/models.feature.list");
+  // A deployment can have hosting enabled while its model is no longer configured.
+  await hedy.route(endpoint, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const hosting = body.features.find(({ id }: { id: string }) => id === "copilot.callHosting");
+    hosting.enabled = true;
+    hosting.availability = { state: "not_configured" };
+    await route.fulfill({ response, json: body });
+  });
+  try {
+    for (const [language, source, status] of [
+      ["en-US", "Source: Default", "Not set up"],
+      ["zh-CN", "来源：默认值", "未设置"],
+      ["de-DE", "Quelle: Standard", "Nicht eingerichtet"],
+    ]) {
+      await setAccountLanguage(hedy, language);
+      await visit(hedy, "#/admin/p/copilot.agents/meetings");
+      const rule = hedy.locator('tr[data-setting-key="copilot.agentHostRemoveParticipant"]');
+      await expect(rule.locator("code")).toHaveText("copilot.agentHostRemoveParticipant");
+      await expect(rule).toContainText(source);
+      const feature = hedy.getByRole("row").filter({ has: hedy.getByText("copilot.callHosting", { exact: true }) });
+      await expect(feature.locator(".ad-status")).toHaveText(status);
+    }
+  } finally {
+    await hedy.unroute(endpoint);
+    await setAccountLanguage(hedy, "en-US");
+  }
+});
+
 test("Admin configures Meetings & Spaces agent controls, budgets, Activity + Undo, and Audit filters (HAT-16 to HAT-19)", async () => {
   const [hedy, ada] = accounts;
   await hedy.setViewportSize({ width: 1440, height: 900 });
@@ -87,11 +119,12 @@ test("Admin configures Meetings & Spaces agent controls, budgets, Activity + Und
 
   // Tighten "Hosting agent: remove participant" to "never" and lock it with a reason.
   const removeRow = hedy.locator('tr[data-setting-key="copilot.agentHostRemoveParticipant"]');
-  await expect(removeRow).toBeVisible();
+  await expect(removeRow).toContainText("Source: Default");
   await removeRow.locator("select").selectOption("never");
   await expect(hedy.getByText("Saved. It applies from the next call.")).toBeVisible();
   await hedy.getByLabel("Lock reason (optional)").fill("Hosts remove participants in person.");
   await removeRow.getByRole("button", { name: "Lock", exact: true }).click();
+  await expect(removeRow).toContainText("Source: Organization");
   await expect(removeRow.getByText(/Locked: Hosts remove participants in person\./)).toBeVisible();
   await expect(removeRow.getByRole("button", { name: "Unlock", exact: true })).toBeVisible();
 

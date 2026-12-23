@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -24,7 +25,16 @@ test("native: add mail --test provisions open-workspace-mail, keeps mail on retr
   assert.ok(bin, "open-workspace-mail binary should be built in services/mail");
 
   const root = await mkdtemp(join(tmpdir(), "workspace-mail-native-test-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  let child: ChildProcess | undefined;
+  t.after(async () => {
+    // On Windows the mail process holds the data directory open until it exits.
+    if (child && child.exitCode === null && child.signalCode === null) {
+      const exited = once(child, "exit");
+      child.kill("SIGTERM");
+      await exited;
+    }
+    await rm(root, { recursive: true, force: true, maxRetries: 3 });
+  });
   const data = join(root, "data");
   const lines: string[] = [];
   const log = (line: string) => { lines.push(line); };
@@ -46,15 +56,8 @@ test("native: add mail --test provisions open-workspace-mail, keeps mail on retr
 
   // `startMailTest` starts open-workspace-mail beside the workspace and exports WORKSPACE_MAIL_* env.
   const env: Record<string, string | undefined> = {};
-  const child = await startMailTest(data, env);
+  child = await startMailTest(data, env);
   assert.ok(child);
-  t.after(async () => {
-    if (child.exitCode === null && child.signalCode === null) {
-      const exited = once(child, "exit");
-      child.kill("SIGTERM");
-      await exited;
-    }
-  });
   assert.equal(env.WORKSPACE_MAIL_ENGINE, "native");
   assert.equal(env.WORKSPACE_MAIL_ENDPOINT, first.endpoint);
   assert.equal(env.WORKSPACE_MAIL_INTERNAL_SECRET, first.secret);

@@ -29,7 +29,7 @@ import { isPdfFile, type SharedDriveStorageStatus } from "@open-workspace/core/d
 import { emptyFileQuery, fileTypeOf, formatFileQuery, hasFileFilters, matchesFileQuery, nameWordsOf, type FileQuery } from "@open-workspace/core/file-query";
 import { downloadEntry } from "./download";
 import type { KnowledgeSearchPage } from "@open-workspace/core/knowledge";
-import { driveStorageSummaryCapability, formatStorageBytes, type PersonalStorageSummary } from "@open-workspace/core/storage-quota";
+import { driveStorageSummaryCapability, type PersonalStorageSummary } from "@open-workspace/core/storage-quota";
 import { CONTEXT_MAX_RESOURCES, FILE_RESOURCE } from "@open-workspace/core/surface";
 import { capability, provideSurface, providerId } from "@open-workspace/client-core/surface";
 import { useSession } from "@open-workspace/client-core/account";
@@ -38,7 +38,7 @@ import { callCapability, partsRefused } from "@open-workspace/client-core/capabi
 import { teamDriveEvents, teamDriveOperations, type TeamDrive } from "@open-workspace/core/team-drives";
 import { extensionText } from "@open-workspace/core/extensions";
 import { messageFallbacks, useLocale, useT, type MessageParams } from "@open-workspace/client-core/i18n";
-import { activityCalendar, ancestry, can, formatWhen, isContainer, isDocument, isMine, isTrashed, type Kind, type WorkspaceFile } from "@open-workspace/client-core/model";
+import { activityCalendar, ancestry, can, displayStorageBytes, formatWhen, isContainer, isDocument, isMine, isTrashed, type Kind, type WorkspaceFile } from "@open-workspace/client-core/model";
 import { serverStatus } from "@open-workspace/client-core/server";
 import { byName, nameFilter } from "@open-workspace/client-core/names";
 import { arrangeNavigation, NAVIGATION_SEPARATOR, navigationGroups, type NavigationEntry } from "@open-workspace/client-core/navigation";
@@ -1115,7 +1115,7 @@ export function Drive({ app, route, files }: AppPageProps) {
   const title = searching ? t("drive.searchResults") : home ? t("drive.welcomeToDrive") : here ? here.name : t(pageName ?? "drive.myFiles");
   const missing = inside && !here;
   const usage = storageSummary
-    ? t("drive.storageUsed", { used: formatStorageBytes(storageSummary.usedBytes), quota: formatStorageBytes(storageSummary.effectiveQuotaBytes) })
+    ? t("drive.storageUsed", { used: displayStorageBytes(storageSummary.usedBytes), quota: displayStorageBytes(storageSummary.effectiveQuotaBytes) })
     : estimate && t("drive.storageUsed", { used: formatSize(estimate.usage), quota: formatSize(estimate.quota) });
   const storageBarPct = storageSummary
     ? Math.min(100, Math.max(storageSummary.usedBytes > 0 ? 1 : 0, storageSummary.percentUsed))
@@ -1259,12 +1259,12 @@ export function Drive({ app, route, files }: AppPageProps) {
               {driveStorage && driveStorage.driveId === driveRoot.id && <span className={`dr-drive-quota dr-drive-quota-${driveStorage.status}`} role="status">
                 {driveStorage.limitBytes !== null
                   ? t("drive.teamDrives.storageWithLimit", {
-                    used: formatStorageBytes(driveStorage.usedBytes),
-                    limit: formatStorageBytes(driveStorage.limitBytes),
+                    used: displayStorageBytes(driveStorage.usedBytes),
+                    limit: displayStorageBytes(driveStorage.limitBytes),
                     items: String(driveStorage.itemCount),
                   })
                   : t("drive.teamDrives.storageSummary", {
-                    used: formatStorageBytes(driveStorage.usedBytes),
+                    used: displayStorageBytes(driveStorage.usedBytes),
                     items: String(driveStorage.itemCount),
                   })}
               </span>}
@@ -1350,18 +1350,18 @@ export function Drive({ app, route, files }: AppPageProps) {
 
       <div className="dr-content">
         {page === "storage" && !searching && (storageSummary ? <div className="dr-usage">
-          <p><strong>{formatStorageBytes(storageSummary.usedBytes)}</strong> {t("drive.ofQuotaUsed", { quota: formatStorageBytes(storageSummary.effectiveQuotaBytes) })}</p>
+          <p><strong>{displayStorageBytes(storageSummary.usedBytes)}</strong> {t("drive.ofQuotaUsed", { quota: displayStorageBytes(storageSummary.effectiveQuotaBytes) })}</p>
           <span className="dr-meter"><i className={storageStatus !== "ok" ? `dr-meter-${storageStatus}` : undefined} style={{ width: `${Math.min(100, Math.max(storageSummary.usedBytes > 0 ? 1 : 0, storageSummary.percentUsed))}%` }}/></span>
           <div className="dr-storage-apps">
-            <span>{t("drive.storage.appDrive", { size: formatStorageBytes(storageSummary.byApp.drive) })}</span>
-            <span>{t("drive.storage.appMail", { size: formatStorageBytes(storageSummary.byApp.mail) })}</span>
-            <span>{t("drive.storage.appChat", { size: formatStorageBytes(storageSummary.byApp.chat) })}</span>
-            <span>{t("drive.storage.appMeet", { size: formatStorageBytes(storageSummary.byApp.meet) })}</span>
+            <span>{t("drive.storage.appDrive", { size: displayStorageBytes(storageSummary.byApp.drive) })}</span>
+            <span>{t("drive.storage.appMail", { size: displayStorageBytes(storageSummary.byApp.mail) })}</span>
+            <span>{t("drive.storage.appChat", { size: displayStorageBytes(storageSummary.byApp.chat) })}</span>
+            <span>{t("drive.storage.appMeet", { size: displayStorageBytes(storageSummary.byApp.meet) })}</span>
           </div>
           <small>
             {t("drive.storage.poolSummary", {
-              used: formatStorageBytes(storageSummary.orgPool.usedBytes),
-              total: formatStorageBytes(storageSummary.orgPool.totalBytes),
+              used: displayStorageBytes(storageSummary.orgPool.usedBytes),
+              total: displayStorageBytes(storageSummary.orgPool.totalBytes),
               seats: String(storageSummary.orgPool.licensedSeats),
             })}
           </small>

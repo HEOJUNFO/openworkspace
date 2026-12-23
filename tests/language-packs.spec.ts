@@ -44,7 +44,7 @@ test("publishes an organization's text, refuses a stale version and publishes an
   await expect(page.getByRole("heading", { name: "Language packs", exact: true })).toBeVisible();
   const languages = page.getByRole("table", { name: "Interface languages" });
   await expect(languages.getByRole("row")).toHaveCount(20);
-  await expect(languages.getByRole("row", { name: /Deutsch/ })).toContainText("Not translated");
+  await expect(languages.getByRole("row", { name: /Deutsch/ })).toContainText("Awaiting review");
   await languages.getByRole("link", { name: "Manage the English pack" }).click();
   await expect(page.getByRole("heading", { name: /English/ })).toBeVisible();
 
@@ -105,4 +105,43 @@ test("keeps a draft being typed when the language changes right after the page l
   await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
   await expect(page.getByRole("heading", { name: "Coverage", exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveValue("A draft nobody saved");
+});
+
+test("pack findings follow the display language and keep technical details (GLB-021, GAT-11)", async ({ page, request }) => {
+  await page.goto("/#/admin/p/localization.packs/en-US");
+  await expect(page.getByRole("heading", { name: "Coverage", exact: true })).toBeVisible();
+  await addText(page, LEAD, "<b>{extra}</b>");
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  const findings = page.locator(".lp-findings");
+  await expect(findings).toContainText("The arguments differ from the source text.");
+  await expect(findings).toContainText("+extra");
+  await expect(findings).toContainText("<b> </b>");
+  await expect(findings.locator("b")).toHaveCount(0);
+
+  for (const [locale, message] of [["zh-CN", "参数与原文不一致。"], ["de-DE", "Die Argumente weichen vom Ausgangstext ab."]]) {
+    await setLanguage(request, locale);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    await expect(findings).toContainText(message);
+    await expect(findings).toContainText(LEAD);
+    await expect(findings).toContainText("+extra");
+    await expect(findings).not.toContainText("The arguments differ");
+  }
+  await page.locator('input[type="file"]').setInputFiles({ name: "pack.json", mimeType: "application/json", buffer: Buffer.from("{") });
+  await expect(page.getByRole("alert")).toContainText("Die Datei ist kein Sprachpaket für en-US.");
+});
+
+test("the entire downloaded catalog fits a single pack validation (GLB-023)", async ({ page, request }) => {
+  await page.goto("/#/admin/p/localization.packs/en-US");
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download all texts" }).click();
+  const chunks: Buffer[] = [];
+  for await (const chunk of await (await pending).createReadStream()) chunks.push(chunk as Buffer);
+  const draft = JSON.parse(Buffer.concat(chunks).toString()) as { locale: string; entries: Record<string, { source: string; text: string }> };
+  expect(draft.locale).toBe("en-US");
+  expect(draft.entries[LEAD].source).toBeTruthy();
+  for (const entry of Object.values(draft.entries)) entry.text = entry.source;
+  const response = await capability(request, "localization.catalog.validate", draft);
+  expect(response.ok()).toBeTruthy();
+  expect(await response.json()).toMatchObject({ valid: true, entries: Object.keys(draft.entries).length, problems: [] });
 });

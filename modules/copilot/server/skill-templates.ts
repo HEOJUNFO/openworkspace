@@ -1,12 +1,14 @@
-import type { SkillTemplate } from "@open-workspace/core/skills";
+import { FALLBACK_LANGUAGE, interfaceLanguages } from "@open-workspace/core/localization";
+import type { SkillTemplate, SkillTemplateTranslation } from "@open-workspace/core/skills";
+import { negotiate } from "@open-workspace/intl/negotiate";
 
 /*
- * Enterprise bilingual skill templates offered by Open Workspace (WSA-006). Each template is instructions only and
+ * Enterprise skill templates offered by Open Workspace (WSA-006). Each template is instructions only and
  * never widens permissions: when a person creates a skill from a template, the server defaults its name, description,
  * and instructions to the caller's language when available in `translations`. A new personal skill starts off until
  * the person turns it on.
  */
-export const skillTemplates: readonly SkillTemplate[] = [
+export const skillTemplates = [
   /* ---- General (6: 4 featured defaults + 2) ---- */
   {
     id: "project-summary",
@@ -372,7 +374,7 @@ export const skillTemplates: readonly SkillTemplate[] = [
     translations: {
       "zh-CN": {
         name: "合同关键条款与风险摘要",
-        description: "当需要审阅合同、服务协议或保密协议并提炼商务条款与风险点时。",
+        description: "审阅合同、主服务协议（MSA）、服务级别协议（SLA）或保密协议（NDA），提炼商务条款与风险点时。",
         outcomeSummary: "汇总核心商务条款，标注高风险条款（责任上限、知识产权、续约与解约），并列出需法务确认的问题。",
         examplePrompt: "@合同关键条款与风险摘要 梳理这份合作协议的核心条款和风险点",
         instructions: [
@@ -478,7 +480,7 @@ export const skillTemplates: readonly SkillTemplate[] = [
           "对比计费周期、账期、可用性 SLA 与违约补偿、技术支持响应级别、锁定期及退出与数据迁移条款。",
           "",
           "## 安全、隐私与合规缺口",
-          "标注各家缺失的安全认证（如 ISO 27001 / SOC 2）、数据驻留说明、数据处理协议或审计配合条款。",
+          "标注各家缺失的安全认证（如 ISO 27001 / SOC 2）、数据驻留说明、数据处理协议（DPA）和分包处理方披露或审计权条款。",
           "",
           "## 选型建议与谈判抓手",
           "给出入围排序与权衡依据，并列出 3 至 5 条可在最终报价轮（BAFO）争取的商务或服务范围筹码。",
@@ -773,7 +775,7 @@ export const skillTemplates: readonly SkillTemplate[] = [
           "按 MEDDPICC 框架对商机资料进行严格检验，清晰区分“客户已证实的证据”与“销售单方推测”：",
           "",
           "## 商机快照与预测判断",
-          "客户名称、当前阶段、金额、预计关单日，以及基于证据的预测定级（稳拿 / 冲刺 / 高风险）。",
+          "客户名称、当前阶段、年度合同价值（ACV）或交易金额、预计关单日，以及基于证据的预测定级（稳拿 / 冲刺 / 高风险）。",
           "",
           "## MEDDPICC 八维评分卡",
           "逐项标出状态（已证实 / 部分掌握 / 缺失）并写明依据或信息缺口：",
@@ -1361,7 +1363,7 @@ export const skillTemplates: readonly SkillTemplate[] = [
           "针对最常见的 3 至 5 条客户质疑或竞品口径，按“认同关切 → 重构视角 → 事实佐证”给出应对话术。",
           "",
           "## 引导式探索问题（Trap Questions）",
-          "设计 3 至 5 个开放式提问，帮助客户自然发现竞品在安全、总成本、锁定风险或落地周期上的短板。",
+          "设计 3 至 5 个开放式提问，帮助客户自然发现竞品在安全、总拥有成本（TCO）、锁定风险或落地周期上的短板。",
           "",
           "## 证明点与待核实提示",
           "仅使用经证实的客户案例与客观数据；未经确认的竞品动态标为“【待核实：……】”，不使用未经证实的传闻贬损对手。",
@@ -1395,7 +1397,7 @@ export const skillTemplates: readonly SkillTemplate[] = [
     translations: {
       "zh-CN": {
         name: "核心指标异动归因分析",
-        description: "当需要排查核心指标异动、数据波动、转化率下滑、营收异常或仪表板指标归因分析时。",
+        description: "当需要排查核心指标异动、数据波动、转化率下滑、营收异常，或分析仪表板上关键绩效指标（KPI）的变化原因时。",
         outcomeSummary: "先核验数据质量，再拆解细分维度与漏斗、排查外部与季节因素，输出按可能性排序的假设与验证方案。",
         examplePrompt: "@核心指标异动归因分析 分析本周二新用户激活率环比下降 18% 的可能原因",
         instructions: [
@@ -1416,7 +1418,21 @@ export const skillTemplates: readonly SkillTemplate[] = [
       },
     },
   },
-];
+] as const satisfies readonly SkillTemplate[];
+
+export type SkillTemplatePack = Record<typeof skillTemplates[number]["id"], Required<SkillTemplateTranslation>>;
+const languages = interfaceLanguages.map(({ tag }) => tag);
+
+/** Send only the reader's pack alongside the original. A skill file keeps the text chosen at creation. */
+export async function skillTemplatesFor(locale?: string): Promise<{ tag: string; templates: readonly SkillTemplate[] }> {
+  const { locale: tag } = negotiate(locale ? [locale] : [], languages, FALLBACK_LANGUAGE);
+  if (tag === FALLBACK_LANGUAGE || tag === "zh-CN") return { tag, templates: skillTemplates };
+  const pack: SkillTemplatePack = (await import(`./skill-templates/${tag}.ts`)).default;
+  const templates = skillTemplates.map(({ translations: _chinese, ...template }) => ({
+    ...template, translations: { [tag]: pack[template.id] },
+  }));
+  return { tag, templates };
+}
 
 /** Backwards-compatible aliases from pre-redesign template ids to their enterprise successors. */
 export const legacySkillTemplateAliases: Readonly<Record<string, string>> = {
@@ -1425,7 +1441,7 @@ export const legacySkillTemplateAliases: Readonly<Record<string, string>> = {
 };
 
 /** Resolves a shipped workspace skill template by canonical id or legacy alias. */
-export function resolveSkillTemplate(id: string): SkillTemplate | undefined {
+export function resolveSkillTemplate(id: string, templates: readonly SkillTemplate[] = skillTemplates): SkillTemplate | undefined {
   const canonical = legacySkillTemplateAliases[id] ?? id;
-  return skillTemplates.find((entry) => entry.id === canonical);
+  return templates.find((entry) => entry.id === canonical);
 }

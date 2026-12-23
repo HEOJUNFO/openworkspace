@@ -5,6 +5,7 @@ import { useSession } from "@open-workspace/client-core/account";
 import type { AdminPageProps } from "@open-workspace/client-core/admin";
 import { applyBrand, useBrand, type Brand, type BrandLink } from "@open-workspace/client-core/brand";
 import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
+import { displayNumber } from "@open-workspace/client-core/localization";
 import { useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
 import { UserText } from "@open-workspace/client-core/text";
@@ -25,6 +26,8 @@ import "./brand.css";
  */
 
 const overrides = ["favicon", "signInLogo", "signInLogoDark", "logo", "logoDark", "mark", "markDark"] as const;
+const contrastRatio = (ratio: number) => displayNumber(ratio, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 type PictureSlot = "sharedLogo" | "sharedLogoDark" | (typeof overrides)[number];
 type Part = "name" | "productName" | PictureSlot | "color" | "font" | "shape" | "navigation";
 interface PartState { value: unknown; source: ConfigLayer; own: unknown; version: number }
@@ -266,10 +269,10 @@ export default function BrandPage(_props: AdminPageProps) {
           {colorProblem === "form" ? t("admin.brand.colorForm")
             : measured && !measured.readable ? <>
               <span>{t(measured.onTint < measured.needed ? "admin.brand.colorUnreadableOnTint" : "admin.brand.colorUnreadableUnderWhite",
-                { ratio: (measured.onTint < measured.needed ? measured.onTint : measured.underWhite).toFixed(2), needed: measured.needed })}</span>
+                { ratio: contrastRatio(measured.onTint < measured.needed ? measured.onTint : measured.underWhite), needed: measured.needed })}</span>
               {measured.nearest && <button type="button" className="ad-button" onClick={() => edit({ color: measured.nearest! })}>{t("admin.brand.colorUseNearest", { color: measured.nearest })}</button>}
             </>
-            : measured ? t("admin.brand.colorReadable", { onTint: measured.onTint.toFixed(2), underWhite: measured.underWhite.toFixed(2), needed: measured.needed })
+            : measured ? t("admin.brand.colorReadable", { onTint: contrastRatio(measured.onTint), underWhite: contrastRatio(measured.underWhite), needed: measured.needed })
             : color === "" ? t("admin.brand.colorNone") : ""}
         </div>
         {source("color")}

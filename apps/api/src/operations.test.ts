@@ -230,6 +230,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
     assert.equal((await capability("drive.access.revoke", { id: budget.id, subject: { kind: "user", id: "grace" } }, ada)).status, 200);
     const revoked = await explain("grace");
     assert.equal(revoked.actions.open.allowed, false);
+    assert.deepEqual(revoked.revocations.map(reason => reason.detail), [{ type: "grantRemoved", everyone: false, subject: "grace" }]);
     assert.deepEqual(revoked.revocations.map((reason) => reason.message), ["Access of grace taken away by ada."]);
 
     // Suspended: not a member, nothing open.

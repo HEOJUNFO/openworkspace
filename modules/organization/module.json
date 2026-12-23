@@ -12,28 +12,72 @@
       "description": "工作区及其成员：成员、群组、邀请和访客。"
     },
     "zh-TW": {
-      "name": "機構"
+      "name": "機構",
+      "description": "管理工作區及其成員、群組、邀請和訪客。"
     },
     "ja-JP": {
-      "name": "組織"
+      "name": "組織",
+      "description": "ワークスペースとそのメンバー、グループ、招待、ゲストを管理します。"
     },
     "ko-KR": {
-      "name": "조직"
+      "name": "조직",
+      "description": "워크스페이스와 구성원, 그룹, 초대, 게스트를 관리합니다."
     },
     "de-DE": {
-      "name": "Organisationen"
+      "name": "Organisationen",
+      "description": "Arbeitsbereiche sowie deren Mitglieder, Gruppen, Einladungen und Gäste verwalten."
     },
     "fr-FR": {
-      "name": "Organisations"
+      "name": "Organisations",
+      "description": "Gérez les espaces de travail, leurs membres, groupes, invitations et invités."
     },
     "es-ES": {
-      "name": "Organizaciones"
+      "name": "Organizaciones",
+      "description": "Gestiona espacios de trabajo, miembros, grupos, invitaciones e invitados."
     },
     "pt-BR": {
-      "name": "Organizações"
+      "name": "Organizações",
+      "description": "Gerencie espaços de trabalho, membros, grupos, convites e convidados."
     },
     "ar-SA": {
-      "name": "المؤسسات"
+      "name": "المؤسسات",
+      "description": "إدارة مساحات العمل وأعضائها والمجموعات والدعوات والضيوف."
+    },
+    "zh-HK": {
+      "name": "機構",
+      "description": "管理工作區及其成員、群組、邀請和訪客。"
+    },
+    "ca-ES": {
+      "name": "Organitzacions",
+      "description": "Gestiona espais de treball, membres, grups, invitacions i convidats."
+    },
+    "it-IT": {
+      "name": "Organizzazioni",
+      "description": "Gestisci aree di lavoro, membri, gruppi, inviti e ospiti."
+    },
+    "ru-RU": {
+      "name": "Организации",
+      "description": "Управление рабочими пространствами, участниками, группами, приглашениями и гостями."
+    },
+    "pl-PL": {
+      "name": "Organizacje",
+      "description": "Zarządzanie obszarami roboczymi, członkami, grupami, zaproszeniami i gośćmi."
+    },
+    "sk-SK": {
+      "name": "Organizácie",
+      "description": "Správa pracovných priestorov, členov, skupín, pozvánok a hostí."
+    },
+    "id-ID": {
+      "name": "Organisasi",
+      "description": "Kelola ruang kerja beserta anggota, grup, undangan, dan tamunya."
+    },
+    "vi-VN": {
+      "name": "Tổ chức",
+      "description": "Quản lý không gian làm việc, thành viên, nhóm, lời mời và khách."
+    },
+    "fa-IR": {
+      "name": "سازمان‌ها",
+      "description": "مدیریت فضاهای کاری و اعضا، گروه‌ها، دعوت‌نامه‌ها و مهمانان آن‌ها."
     }
   }
 }

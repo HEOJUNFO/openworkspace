@@ -14,9 +14,9 @@ const option = (name: string, description: string) => `${name}: ${description}`;
 const wideOption = (name: string, description: string) => `${name}：${description}`;
 const items = (ids: string[]) => ids.join(", ");
 const wideItems = (ids: string[]) => ids.join("、");
-// Paths and machine-readable IDs retain their own order inside Arabic terminal text.
+// Paths and machine-readable IDs retain their own order inside Arabic and Persian terminal text.
 const isolated = (value: string) => `\u2068${value}\u2069`;
-const arabicIds = (ids: string[]) => ids.map(isolated).join("، ");
+const isolatedIds = (ids: string[]) => ids.map(isolated).join("، ");
 
 export const cohortTerminal = {
   "zh-TW": {
@@ -95,8 +95,98 @@ export const cohortTerminal = {
     option,
     choose: "أدخل أرقام الميزات التي تريد تحديدها أو إلغاء تحديدها وافصل بينها بمسافات. اضغط على Enter لتثبيت الميزات المحددة: ",
     invalid: value => `الرقم ${isolated(value)} غير موجود في القائمة.`,
-    unknown: (ids, available) => `ميزات غير معروفة: ${arabicIds(ids)}. الميزات المتاحة: ${arabicIds(available)}.`,
-    planned: ids => `هذه الميزات قيد التخطيط ولم تتوفر بعد: ${arabicIds(ids)}.`,
-    installing: (ids, path) => `جارٍ تثبيت الميزات في ${isolated(path)}. العدد: ${ids.length}، والميزات: ${arabicIds(ids)}.`,
+    unknown: (ids, available) => `ميزات غير معروفة: ${isolatedIds(ids)}. الميزات المتاحة: ${isolatedIds(available)}.`,
+    planned: ids => `هذه الميزات قيد التخطيط ولم تتوفر بعد: ${isolatedIds(ids)}.`,
+    installing: (ids, path) => `جارٍ تثبيت الميزات في ${isolated(path)}. العدد: ${ids.length}، والميزات: ${isolatedIds(ids)}.`,
+  },
+  "zh-HK": {
+    data: path => `工作區資料要儲存在哪裏？[${path}] `,
+    core: names => `請選擇要安裝的功能。以下核心功能會自動安裝：${wideItems(names)}。`,
+    option: wideOption,
+    choose: "輸入編號以選取或取消選取，多個編號請以空格分隔。按 Enter 安裝已選功能：",
+    invalid: value => `清單中沒有編號 ${value}。`,
+    unknown: (ids, available) => `找不到以下功能：${wideItems(ids)}。可用功能：${wideItems(available)}。`,
+    planned: ids => `以下功能仍在規劃中，暫時無法安裝：${wideItems(ids)}。`,
+    installing: (ids, path) => `正在將 ${ids.length} 項功能安裝到 ${path}：${wideItems(ids)}。`,
+  },
+  "ca-ES": {
+    data: path => `On vols desar les dades de l’espai de treball? [${path}] `,
+    core: names => `Tria les funcions de l’espai de treball. Aquestes funcions bàsiques s’instal·len sempre: ${items(names)}.`,
+    option,
+    choose: "Escriu els números separats per espais per seleccionar o desmarcar funcions. Prem Retorn per instal·lar les funcions seleccionades: ",
+    invalid: value => `El número ${value} no és a la llista.`,
+    unknown: (ids, available) => `Funcions desconegudes: ${items(ids)}. Disponibles: ${items(available)}.`,
+    planned: ids => `Aquestes funcions estan previstes però encara no estan disponibles: ${items(ids)}.`,
+    installing: (ids, path) => `S’estan instal·lant ${ids.length} funcions a ${path}: ${items(ids)}.`,
+  },
+  "it-IT": {
+    data: path => `Dove vuoi salvare i dati dell’area di lavoro? [${path}] `,
+    core: names => `Scegli le funzionalità. Queste funzionalità di base vengono installate sempre: ${items(names)}.`,
+    option,
+    choose: "Inserisci i numeri separati da spazi per selezionare o deselezionare le funzionalità. Premi Invio per installare quelle selezionate: ",
+    invalid: value => `Il numero ${value} non è nell’elenco.`,
+    unknown: (ids, available) => `Funzionalità sconosciute: ${items(ids)}. Disponibili: ${items(available)}.`,
+    planned: ids => `Queste funzionalità sono previste ma non ancora disponibili: ${items(ids)}.`,
+    installing: (ids, path) => `Installazione di ${ids.length} funzionalità in ${path}: ${items(ids)}.`,
+  },
+  "ru-RU": {
+    data: path => `Где хранить данные рабочей области? [${path}] `,
+    core: names => `Выберите функции рабочей области. Базовые функции устанавливаются всегда: ${items(names)}.`,
+    option,
+    choose: "Введите номера через пробел, чтобы выбрать функции или снять выбор. Нажмите Enter, чтобы установить выбранные функции: ",
+    invalid: value => `Номера ${value} нет в списке.`,
+    unknown: (ids, available) => `Неизвестные функции: ${items(ids)}. Доступные функции: ${items(available)}.`,
+    planned: ids => `Эти функции запланированы, но пока недоступны: ${items(ids)}.`,
+    installing: (ids, path) => `Установка в ${path}. Количество функций: ${ids.length}. Список: ${items(ids)}.`,
+  },
+  "pl-PL": {
+    data: path => `Gdzie zapisać dane obszaru roboczego? [${path}] `,
+    core: names => `Wybierz funkcje obszaru roboczego. Te podstawowe funkcje są instalowane zawsze: ${items(names)}.`,
+    option,
+    choose: "Wpisz numery oddzielone spacjami, aby zaznaczyć lub odznaczyć funkcje. Naciśnij Enter, aby zainstalować wybrane funkcje: ",
+    invalid: value => `Na liście nie ma numeru ${value}.`,
+    unknown: (ids, available) => `Nieznane funkcje: ${items(ids)}. Dostępne funkcje: ${items(available)}.`,
+    planned: ids => `Te funkcje są planowane, ale jeszcze niedostępne: ${items(ids)}.`,
+    installing: (ids, path) => `Instalowanie w ${path}. Liczba funkcji: ${ids.length}. Lista: ${items(ids)}.`,
+  },
+  "sk-SK": {
+    data: path => `Kam sa majú uložiť údaje pracovného priestoru? [${path}] `,
+    core: names => `Vyberte funkcie pracovného priestoru. Tieto základné funkcie sa nainštalujú vždy: ${items(names)}.`,
+    option,
+    choose: "Zadaním čísel oddelených medzerami vyberte funkcie alebo zrušte ich výber. Stlačením klávesu Enter nainštalujete vybrané funkcie: ",
+    invalid: value => `Číslo ${value} nie je v zozname.`,
+    unknown: (ids, available) => `Neznáme funkcie: ${items(ids)}. Dostupné funkcie: ${items(available)}.`,
+    planned: ids => `Tieto funkcie sú plánované, ale ešte nie sú dostupné: ${items(ids)}.`,
+    installing: (ids, path) => `Inštalácia do ${path}. Počet funkcií: ${ids.length}. Zoznam: ${items(ids)}.`,
+  },
+  "id-ID": {
+    data: path => `Di mana data ruang kerja akan disimpan? [${path}] `,
+    core: names => `Pilih fitur ruang kerja ini. Fitur inti berikut selalu diinstal: ${items(names)}.`,
+    option,
+    choose: "Masukkan nomor yang dipisahkan spasi untuk memilih atau membatalkan pilihan. Tekan Enter untuk menginstal fitur yang dipilih: ",
+    invalid: value => `Nomor ${value} tidak ada dalam daftar.`,
+    unknown: (ids, available) => `Fitur tidak dikenal: ${items(ids)}. Fitur tersedia: ${items(available)}.`,
+    planned: ids => `Fitur berikut masih direncanakan dan belum tersedia: ${items(ids)}.`,
+    installing: (ids, path) => `Menginstal ${ids.length} fitur di ${path}: ${items(ids)}.`,
+  },
+  "vi-VN": {
+    data: path => `Bạn muốn lưu dữ liệu của không gian làm việc ở đâu? [${path}] `,
+    core: names => `Chọn tính năng cho không gian làm việc. Các tính năng cốt lõi sau luôn được cài đặt: ${items(names)}.`,
+    option,
+    choose: "Nhập các số cách nhau bằng dấu cách để chọn hoặc bỏ chọn. Nhấn Enter để cài đặt các tính năng đã chọn: ",
+    invalid: value => `Số ${value} không có trong danh sách.`,
+    unknown: (ids, available) => `Không tìm thấy tính năng: ${items(ids)}. Các tính năng có sẵn: ${items(available)}.`,
+    planned: ids => `Các tính năng sau đang được lên kế hoạch và chưa thể cài đặt: ${items(ids)}.`,
+    installing: (ids, path) => `Đang cài đặt ${ids.length} tính năng vào ${path}: ${items(ids)}.`,
+  },
+  "fa-IR": {
+    data: path => `داده‌های فضای کاری کجا ذخیره شوند؟ [${isolated(path)}] `,
+    core: names => `قابلیت‌های فضای کاری را انتخاب کنید. این قابلیت‌های اصلی همیشه نصب می‌شوند: ${names.join("، ")}.`,
+    option,
+    choose: "برای انتخاب یا لغو انتخاب، شماره‌ها را با فاصله وارد کنید. برای نصب موارد انتخابی Enter را بزنید: ",
+    invalid: value => `شمارهٔ ${isolated(value)} در فهرست نیست.`,
+    unknown: (ids, available) => `قابلیت‌های ناشناخته: ${isolatedIds(ids)}. قابلیت‌های موجود: ${isolatedIds(available)}.`,
+    planned: ids => `این قابلیت‌ها برنامه‌ریزی شده‌اند اما هنوز قابل نصب نیستند: ${isolatedIds(ids)}.`,
+    installing: (ids, path) => `در حال نصب ${ids.length} قابلیت در ${isolated(path)}: ${isolatedIds(ids)}.`,
   },
 } satisfies Record<string, TerminalWords>;

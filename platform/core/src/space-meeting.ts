@@ -267,7 +267,7 @@ export function parseMeetingRequest(text: string, nowMs: number): { durationMinu
 /**
  * Deterministic agenda drafted from audience-checked thread messages when no model is configured (AGH-251).
  */
-export function draftAgendaFromMessages(messages: readonly { author: string; text: string }[], title?: string): string {
+export function draftAgendaFromMessages(messages: readonly { author: string; text: string }[]): string {
   const points: string[] = [];
   for (const message of messages) {
     const line = message.text.replace(/\s+/g, " ").trim();
@@ -276,6 +276,5 @@ export function draftAgendaFromMessages(messages: readonly { author: string; tex
     if (!points.includes(clipped)) points.push(clipped);
     if (points.length >= 5) break;
   }
-  if (!points.length) return title ? `• Discuss ${title}` : "• Align on the thread's open points and next steps";
   return points.map((point) => `• ${point}`).join("\n");
 }

@@ -1,5 +1,6 @@
 import { workspaceOrigin } from "@open-workspace/client-core/server";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
+import { displayNumber } from "@open-workspace/client-core/localization";
 import { displayDateTime } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState } from "react";
 import type { ClusterRole, ClusterView, NodeView, TokenView } from "@open-workspace/core/cluster";
@@ -22,7 +23,7 @@ import "./cluster.css";
  */
 
 const EXPIRIES = [60, 24 * 60, 7 * 24 * 60];
-const percent = (value: number | undefined) => value === undefined ? "" : `${Math.round(value * 100)}%`;
+const percent = (value: number) => displayNumber(value, { style: "percent", maximumFractionDigits: 0 });
 const when = (at: string | undefined) => at ? displayDateTime(at) : "";
 
 /** Account › Cluster. */
@@ -67,12 +68,12 @@ export default function Cluster() {
         <h2 id="cl-cluster">{t("admin.cluster.about")}</h2>
         <table className="ad-table rg-facts" aria-labelledby="cl-cluster">
           <tbody>
-            <tr><th scope="row">{t("admin.cluster.id")}</th><td><code className="ad-code">{cluster.id}</code></td></tr>
-            <tr><th scope="row">{t("admin.cluster.version")}</th><td>{cluster.version}</td></tr>
+            <tr><th scope="row">{t("admin.cluster.id")}</th><td><code dir="ltr" className="ad-code">{cluster.id}</code></td></tr>
+            <tr><th scope="row">{t("admin.cluster.version")}</th><td dir="ltr">{cluster.version}</td></tr>
             <tr><th scope="row">{t("admin.cluster.features")}</th><td><details><summary>{t("admin.cluster.featureCount", { count: cluster.features.length })}</summary>
-              <p className="rg-missing">{cluster.features.map((feature) => <code key={feature} className="ad-code">{feature}</code>)}</p></details></td></tr>
-            <tr><th scope="row">{t("admin.cluster.fingerprint")}</th><td><code className="ad-code">{cluster.fingerprint}</code></td></tr>
-            <tr><th scope="row">{t("admin.cluster.stores")}</th><td><div className="rg-region-cell"><span>{cluster.stores.database}, {cluster.stores.objects}</span>
+              <p className="rg-missing">{cluster.features.map((feature) => <code dir="ltr" key={feature} className="ad-code">{feature}</code>)}</p></details></td></tr>
+            <tr><th scope="row">{t("admin.cluster.fingerprint")}</th><td><code dir="ltr" className="ad-code">{cluster.fingerprint}</code></td></tr>
+            <tr><th scope="row">{t("admin.cluster.stores")}</th><td><div className="rg-region-cell"><span dir="ltr">{cluster.stores.database}, {cluster.stores.objects}</span>
               <span className={`ad-status${cluster.stores.shared ? "" : " rg-degraded"}`}>{t(cluster.stores.shared ? "admin.cluster.shared" : "admin.cluster.oneMachine")}</span></div></td></tr>
           </tbody>
         </table>
@@ -87,9 +88,9 @@ export default function Cluster() {
           </tr></thead>
           <tbody>{cluster.nodes.map((node) => <tr key={node.id}>
             <td>{node.name}</td>
-            <td>{node.roles.join(", ")}</td>
-            <td><code className="ad-code">{node.address}</code></td>
-            <td>{node.version}</td>
+            <td dir="ltr">{node.roles.join(", ")}</td>
+            <td><code dir="ltr" className="ad-code">{node.address}</code></td>
+            <td dir="ltr">{node.version}</td>
             <td><span className={`ad-status${stateOf(node) === "running" ? "" : stateOf(node) === "removed" ? " refused" : " rg-degraded"}`}>{t(`admin.cluster.state.${stateOf(node)}`)}</span></td>
             <td>{when(node.heartbeatAt)}</td>
             <td>{[node.load.cpu !== undefined && t("admin.cluster.cpu", { value: percent(node.load.cpu) }), node.load.memory !== undefined && t("admin.cluster.memory", { value: percent(node.load.memory) })].filter(Boolean).join(" · ")}</td>
@@ -111,10 +112,10 @@ export default function Cluster() {
             <th>{t("admin.cluster.state")}</th><th>{t("admin.cluster.note")}</th><th><span className="ad-hint">{t("admin.cluster.actions")}</span></th>
           </tr></thead>
           <tbody>{tokens.map((token) => <tr key={token.id}>
-            <td>{token.roles.join(", ")}</td>
+            <td dir="ltr">{token.roles.join(", ")}</td>
             <td><PersonChip id={token.createdBy.id} name={token.createdBy.name} size={22}/></td>
             <td>{when(token.expiresAt)}</td>
-            <td>{token.usesLeft}</td>
+            <td>{displayNumber(token.usesLeft)}</td>
             <td><span className={`ad-status${token.state === "usable" ? "" : " rg-degraded"}`}>{t(`admin.cluster.token.${token.state}`)}</span></td>
             <td>{token.note ?? ""}</td>
             <td>{token.state === "usable" && <button type="button" className="ad-button" disabled={busy} aria-label={t("admin.cluster.revokeNamed", { roles: token.roles.join(", ") })}
@@ -169,7 +170,7 @@ function MakeToken({ shared, url, onClose }: { shared: boolean; url: string; onC
           const unavailable = holdsStores([role]) && !shared;
           return <label key={role} className="ad-switch">
             <input type="checkbox" aria-label={role} checked={roles.includes(role)} disabled={unavailable} onChange={() => toggle(role)}/>
-            <span>{role}</span>{role === "exchange" && <span className="ad-hint">{t("admin.cluster.exchange")}</span>}{unavailable && <span className="ad-hint"> {t("admin.cluster.needsShared")}</span>}
+            <span dir="ltr">{role}</span>{role === "exchange" && <span className="ad-hint">{t("admin.cluster.exchange")}</span>}{unavailable && <span className="ad-hint"> {t("admin.cluster.needsShared")}</span>}
           </label>;
         })}
       </fieldset>
@@ -192,7 +193,7 @@ function MakeToken({ shared, url, onClose }: { shared: boolean; url: string; onC
     </> : <>
       <p>{t("admin.cluster.madeNotice")}</p>
       <label className="ad-field cl-field">{t("admin.cluster.joinCommand")}
-        <textarea className="ad-input cl-command" readOnly rows={4} value={command} onFocus={(event) => event.target.select()}/>
+        <textarea dir="ltr" className="ad-input cl-command" readOnly rows={4} value={command} onFocus={(event) => event.target.select()}/>
       </label>
       <div className="ad-actions">
         <button type="button" className="ad-button" onClick={() => void navigator.clipboard?.writeText(command!)}>{t("admin.cluster.copy")}</button>

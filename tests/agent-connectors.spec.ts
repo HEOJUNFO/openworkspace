@@ -122,7 +122,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
         await main.getByRole("radio", { name: choice }).check();
         if (choice === "Chosen people and groups") await main.getByRole("checkbox", { name: "Local user" }).check();
         await main.getByRole("button", { name: "Save" }).click();
-        await expect(row.getByRole("cell", { name: choice === "Nobody" ? "Nobody" : "1 people, 0 groups", exact: true })).toBeVisible();
+        await expect(row.getByRole("cell", { name: choice === "Nobody" ? "Nobody" : "1 person, 0 groups", exact: true })).toBeVisible();
       }
       await actions.click();
       await menu.getByRole("menuitem", { name: "View details" }).click();

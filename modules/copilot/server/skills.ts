@@ -9,7 +9,7 @@ import { CHANGED_ELSEWHERE, contentRevision, fileRef, type WorkspaceFile } from 
 import { administers } from "@open-workspace/core/organization";
 import {
   agentSkillRoles, BUILTIN_ROLE_SKILLS, mentionedSkills, PERSONAL_SKILLS_SETTING, readSkillMarkdown, SKILL_KIND, SKILL_LIMITS, skillEvents, skillMarkdown, skillPreview, skillProblem, skillSlug,
-  type AgentSkillRole, type RoleSkillSummary, type SkillState, type SkillTemplate, type SkillText, type SkillView, type UsedSkill,
+  type AgentSkillRole, type RoleSkillSummary, type SkillProblemMessage, type SkillState, type SkillTemplate, type SkillText, type SkillView, type UsedSkill,
 } from "@open-workspace/core/skills";
 import type { Authorization } from "@open-workspace/server-core/authorization";
 import type { CapabilityRegistry } from "@open-workspace/server-core/capabilities";
@@ -21,7 +21,8 @@ import type { ModelService } from "@open-workspace/server-core/models";
 import type { AppliedSkill, OrganizationSkillSnapshot, RefusedSkill, ResolvedRoleSkill, Skills as SkillsPort } from "@open-workspace/server-core/skills";
 import { capabilitiesNamed, skillText, type ServerSkill, type ServerSkills } from "@open-workspace/server-core/server-skills";
 import type { CopilotRepository, StoredSkill } from "./repository.ts";
-import { resolveSkillTemplate, skillTemplates } from "./skill-templates.ts";
+import { copilotMessages } from "./run-messages.ts";
+import { resolveSkillTemplate, skillTemplatesFor } from "./skill-templates.ts";
 
 /*
  * The skills a person writes (WA6; WSA-006, FLW-016; DESIGN.md, "Skills"). A person's skill is a Drive file of the kind
@@ -54,30 +55,15 @@ export const personalSkillsSetting: ServerConfigDefinition = {
 interface SkillContent { skill: string }
 const contentOf = (text: SkillText) => ({ snapshot: { skill: skillMarkdown(text) } satisfies SkillContent, preview: skillPreview(text) });
 
+async function skillMessages(context: ExecutionContext): Promise<SkillProblemMessage> {
+  const t = await copilotMessages(context);
+  return (issue, params) => t(`copilot.invalidSkill.${issue}`, params);
+}
+
 /** Resolves the caller's preferred UI locale from execution context, falling back to optional locale/language fields. */
 function callerLocale(context: ExecutionContext): string | undefined {
   const extra = context as ExecutionContext & { locale?: string; language?: string };
   return context.localization?.uiLocale ?? extra.locale ?? extra.language;
-}
-
-/** Applies matching template translation fields for the caller's locale when available. */
-function localizeTemplate(tpl: SkillTemplate, locale: string | undefined): SkillText {
-  const fallback: SkillText = { name: tpl.name, description: tpl.description, instructions: tpl.instructions };
-  if (!locale || !tpl.translations) return fallback;
-  const normalized = locale.trim().toLowerCase();
-  if (!normalized) return fallback;
-  const entries = Object.entries(tpl.translations);
-  const exact = entries.find(([tag]) => tag.toLowerCase() === normalized)?.[1];
-  const matched = exact ?? entries.find(([tag]) => {
-    const primary = tag.toLowerCase().split("-")[0];
-    return normalized === primary || normalized.startsWith(`${primary}-`);
-  })?.[1];
-  if (!matched) return fallback;
-  return {
-    name: matched.name ?? tpl.name,
-    description: matched.description ?? tpl.description,
-    instructions: matched.instructions ?? tpl.instructions,
-  };
 }
 
 export interface SkillsOptions {
@@ -177,8 +163,14 @@ export function createSkills(options: SkillsOptions) {
     }
     const { text, revision } = await textOf(context, file!);
     const mine = stored.owner.id === context.actor.id;
-    const reason = !mine ? `${stored.owner.name} shared this skill with you. Make a copy to turn on your own.`
-      : !personal && state === "on" ? "The organization switched people's own skills off: it is used nowhere until an administrator turns them on again." : undefined;
+    let reason: string | undefined;
+    if (!mine) {
+      const t = await copilotMessages(context);
+      reason = t("copilot.skill.shared", { owner: stored.owner.name });
+    } else if (!personal && state === "on") {
+      const t = await copilotMessages(context);
+      reason = t("copilot.skill.disabled");
+    }
     return {
       ...common, ...text, slug: skillSlug(text.name), mine, state: mine ? state : "off", active: mine && personal && state === "on", revision,
       canEdit: await documents().allowed(callerOf(context), stored.id, "edit"), ...(reason ? { reason } : {}),
@@ -213,7 +205,7 @@ export function createSkills(options: SkillsOptions) {
 
   /** Makes a person's skill as a new file of theirs, off. */
   async function make(context: ExecutionContext, text: SkillText, origin: Pick<StoredSkill, "template" | "copiedFrom">): Promise<SkillView> {
-    const problem = skillProblem(text);
+    const problem = skillProblem(text, await skillMessages(context));
     if (problem) throw new WorkspaceError("invalid_input", problem);
     const clean = { name: text.name.trim(), description: text.description.trim(), instructions: text.instructions.trim() };
     const id = randomUUID();
@@ -227,22 +219,29 @@ export function createSkills(options: SkillsOptions) {
   }
 
   /** A template by its id: the workspace's (including legacy aliases), or a skill the organization published. */
-  async function template(context: ExecutionContext, id: string): Promise<SkillTemplate> {
-    const shipped = resolveSkillTemplate(id);
-    if (shipped) return shipped;
+  async function template(context: ExecutionContext, id: string): Promise<SkillText> {
+    const { tag, templates } = await skillTemplatesFor(callerLocale(context));
+    const shipped = resolveSkillTemplate(id, templates);
+    if (shipped) {
+      const text = shipped.translations?.[tag];
+      return {
+        name: text?.name ?? shipped.name,
+        description: text?.description ?? shipped.description,
+        instructions: text?.instructions ?? shipped.instructions,
+      };
+    }
     const published = await repository.skill(context.workspace, id);
-    if (published?.scope === "organization" && published.text) return { id, source: "organization", ...published.text };
+    if (published?.scope === "organization" && published.text) return published.text;
     throw new WorkspaceError("not_found", "There is no such template.", { hint: "List the templates with copilot.skill.template.list." });
   }
 
   async function create(context: ExecutionContext, input: Partial<SkillText> & { template?: string; markdown?: string }): Promise<SkillView> {
     let base: Partial<SkillText> = {};
     if (input.template) {
-      const resolved = await template(context, input.template);
-      base = localizeTemplate(resolved, callerLocale(context));
+      base = await template(context, input.template);
     }
     if (input.markdown !== undefined) {
-      try { base = readSkillMarkdown(input.markdown); } catch (error) { throw new WorkspaceError("invalid_input", error instanceof Error ? error.message : String(error)); }
+      try { base = readSkillMarkdown(input.markdown, await skillMessages(context)); } catch (error) { throw new WorkspaceError("invalid_input", error instanceof Error ? error.message : String(error)); }
     }
     const text = { name: input.name ?? base.name ?? "", description: input.description ?? base.description ?? "", instructions: input.instructions ?? base.instructions ?? "" };
     return make(context, text, input.template ? { template: input.template } : {});
@@ -266,7 +265,7 @@ export function createSkills(options: SkillsOptions) {
     }
     const current = await textOf(context, file);
     const text = { name: (input.name ?? current.text.name).trim(), description: (input.description ?? current.text.description).trim(), instructions: (input.instructions ?? current.text.instructions).trim() };
-    const problem = skillProblem(text);
+    const problem = skillProblem(text, await skillMessages(context));
     if (problem) throw new WorkspaceError("invalid_input", problem);
     if (current.revision !== input.expectedRevision) {
       throw new WorkspaceError("conflict", `${file.name} was saved again after you read it (revision ${input.expectedRevision}, now ${current.revision}). Read it again before changing it.`);
@@ -300,7 +299,8 @@ export function createSkills(options: SkillsOptions) {
         throw new WorkspaceError("forbidden", `${mine.owner.name} shared ${file.name} with you: it is theirs to turn on or off. Make a copy to turn on your own.`, { hint: "Copy it with copilot.skill.copy." });
       }
       if (state === "on" && !await personalAllowed(context.workspace)) {
-        throw new WorkspaceError("precondition_failed", "The organization switched people's own skills off, so this skill cannot be turned on.", { hint: "Ask an administrator of the organization." });
+        const t = await copilotMessages(context);
+        throw new WorkspaceError("precondition_failed", t("copilot.skill.cannotEnable"), { hint: "Ask an administrator of the organization." });
       }
       name = file.name;
     }
@@ -444,7 +444,8 @@ export function createSkills(options: SkillsOptions) {
 
   async function templates(context: ExecutionContext): Promise<SkillTemplate[]> {
     const published = (await repository.skills(context.workspace, "organization")).flatMap((stored) => stored.text ? [{ id: stored.id, source: "organization" as const, ...stored.text }] : []);
-    return [...skillTemplates, ...published];
+    const { templates } = await skillTemplatesFor(callerLocale(context));
+    return [...templates, ...published];
   }
 
   /**

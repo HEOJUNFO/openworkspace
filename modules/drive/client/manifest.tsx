@@ -7,7 +7,8 @@ import { isContainer, isTrashed } from "@open-workspace/client-core/model";
 import { File, HardDrive } from "@open-workspace/client-core/ui/icons";
 import { drivePages } from "./pages";
 
-registerMessages("drive", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") });
+registerMessages("drive", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
+  locale => import(`./locales/${locale}.ts`));
 
 /**
  * Drive is the home app: the file manager most visits start on. Its page loads on demand like every other app's, so

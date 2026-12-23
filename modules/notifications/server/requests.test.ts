@@ -40,3 +40,13 @@ test("a change that publishes on approval opens the full comparison without quic
   assert.equal(notice?.expiresAt, news.request.expiresAt);
   assert.equal(JSON.stringify(notice).includes("Internal justification"), false);
 });
+
+test("the completion notice renders a business definition in the recipient's current language", () => {
+  const notice = requestNotification({ ...news, what: "approved", request: {
+    ...news.request, app: undefined, payload: undefined, action: "applyOnApproval", capability: "knowledge.ontology.submit",
+    state: "approved", resource: { type: "knowledge.ontology", id: "org.Contract", name: "Microsoft Teams" },
+    description: "更新业务定义 · Microsoft Teams", message: "Internal justification",
+  } });
+  assert.deepEqual(notice?.body, { id: "knowledge.definition.title", params: { name: "Microsoft Teams" } });
+  assert.equal(JSON.stringify(notice).includes("Internal justification"), false);
+});

@@ -135,7 +135,7 @@ test("a localized editor recognizes English dashboard columns and keeps the bind
   try {
     const site = await capability<{ id: string }>(request, "sites.project.create", { name, template: "revenue" });
     await page.goto(`/#/file/${site.id}`);
-    await expect(frame.getByRole("heading", { name: "Revenue report" })).toBeVisible();
+    await expect(frame.getByRole("heading", { name: "营收报告" })).toBeVisible();
     await page.getByRole("button", { name: "关联表格", exact: true }).click();
     const bind = page.getByRole("dialog", { name: "显示表格中的数据" });
     await bind.getByLabel("电子表格", { exact: true }).click();
@@ -145,10 +145,11 @@ test("a localized editor recognizes English dashboard columns and keeps the bind
     await bind.getByRole("button", { name: "读取列" }).click();
     await expect(bind.getByRole("combobox", { name: "退款额" })).toHaveValue("Refunds");
     await bind.getByRole("button", { name: "绑定", exact: true }).click();
-    await expect(frame.getByRole("status").first()).toHaveText("Linked sheet", { timeout: 45_000 });
+    await expect(frame.getByRole("status").first()).toHaveText("已关联的工作表", { timeout: 45_000 });
   } finally { await resetPreferences({ request }); }
   await page.reload();
-  await expect(frame.locator(".metrics strong").first()).toHaveText("$750", { timeout: 15_000 });
+  await expect(frame.getByRole("heading", { name: "营收报告" })).toBeVisible();
+  await expect(frame.locator(".metrics strong").first()).toHaveText("US$750", { timeout: 15_000 });
 });
 
 test("employee services can be found from the gallery and searched after publication", async ({ page, request }) => {

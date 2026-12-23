@@ -5,12 +5,11 @@ import {
   officeReviewCapabilities as ids, type DocumentReviewSetting, type DocumentWorktree, type WorktreeParty, type WorktreeStep,
 } from "@open-workspace/core/office-review";
 import { DRIVE_FILE_TARGET_KIND, pendingChangeCapabilities as pcIds, type PendingChangeView } from "@open-workspace/core/pending-changes";
-import { formatStorageBytes } from "@open-workspace/core/storage-quota";
 import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
 import type { EditorDialogProps } from "@open-workspace/client-core/editor/session";
 import { Dialog } from "@open-workspace/client-core/home/dialogs";
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
-import { formatWhen } from "@open-workspace/client-core/model";
+import { displayStorageBytes, formatWhen } from "@open-workspace/client-core/model";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { MergeReview } from "./MergeReview";
 import "./settings.css";
@@ -137,7 +136,7 @@ export function AgentReviewDialog({ file, onClose }: EditorDialogProps) {
             return <tr key={worktree.id}>
               <td>
                 <div><span className={`office-review-state office-review-state-${worktree.state}`}>{t(states[worktree.state])}</span></div>
-                {worktree.storageBytes !== undefined && worktree.storageBytes > 0 && <div className="office-review-meta">{formatStorageBytes(worktree.storageBytes)}</div>}
+                {worktree.storageBytes !== undefined && worktree.storageBytes > 0 && <div className="office-review-meta">{displayStorageBytes(worktree.storageBytes)}</div>}
                 {worktree.siblingConflict && <div className="office-review-badge office-review-badge-warn">{t("office.review.siblingConflict")}</div>}
                 {pending?.provenance.suggestedByContent && <div className="office-review-badge office-review-badge-warn">{t("office.review.suggestedByContent")}</div>}
                 {pending && pending.computedFacts.summaryLines.length > 0 && <div className="office-review-meta">{attentionFacts(t, pending.computedFacts).slice(0, 2).join(" · ")}</div>}

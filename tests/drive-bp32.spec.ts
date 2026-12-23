@@ -190,7 +190,7 @@ test("DRV-BP-AT-01..04: Drive AI side panel answers PDF questions with citations
     // Confirm and apply!
     await previewCard.getByRole("button", { name: "Apply organization" }).click();
     const appliedCard = orgRegion.getByRole("status", { name: "Organization applied" });
-    await expect(appliedCard).toContainText("1 folder(s) created, 1 file(s) moved, 1 label(s) applied", { timeout: 20_000 });
+    await expect(appliedCard).toContainText("1 folder created, 1 file moved, 1 label applied", { timeout: 20_000 });
     await expect(row(page, "Finance Reports")).toBeVisible();
 
     // 5. Desktop (1440×900) and mobile (390×844) zero horizontal overflow checks!
@@ -201,21 +201,26 @@ test("DRV-BP-AT-01..04: Drive AI side panel answers PDF questions with citations
     const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(mobileOverflow).toBe(false);
 
-    // 6. Simplified Chinese (zh-CN) check for Drive AI side panel!
+    // Switching the reader's language keeps the PDF name and the actions available.
     await page.setViewportSize({ width: 1440, height: 900 });
-    const prefView = await call("localization.preferences.get", {}) as { preferences: { uiLocale: { version: number } } };
-    await call("localization.preferences.update", {
-      changes: { uiLocale: { value: "zh-CN", expectedVersion: prefView.preferences.uiLocale.version } },
-    });
-    await page.goto(`${site.origin}/#/files`);
-    await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
-    await row(page, "LaunchBrief.pdf").click();
-    await page.locator('button[data-panel="copilot"]').click();
-    const zhPanel = page.getByRole("complementary");
-    await expect(zhPanel.getByRole("button", { name: "向此 PDF 提问" })).toBeVisible({ timeout: 15_000 });
-    await expect(zhPanel.getByRole("button", { name: "PDF 语音摘要" })).toBeVisible();
-    await expect(zhPanel.getByRole("button", { name: "使用 AI 整理" })).toBeVisible();
+    for (const [language, ask, spoken, organize] of [
+      ["zh-CN", "向此 PDF 提问", "PDF 语音摘要", "使用 AI 整理"],
+      ["de-DE", "Frage zu dieser PDF-Datei stellen", "Audiozusammenfassung der PDF-Datei", "Mit KI organisieren"],
+    ]) {
+      const { preferences } = await call("localization.preferences.get", {}) as { preferences: { uiLocale: { version: number } } };
+      await call("localization.preferences.update", {
+        changes: { uiLocale: { value: language, expectedVersion: preferences.uiLocale.version } },
+      });
+      await page.goto(`${site.origin}/#/files`);
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("lang", language);
+      await row(page, "LaunchBrief.pdf").click();
+      await page.locator('button[data-panel="copilot"]').click();
+      const localized = page.getByRole("complementary");
+      await expect(localized.getByRole("button", { name: ask })).toBeVisible({ timeout: 15_000 });
+      await expect(localized.getByRole("button", { name: spoken })).toBeVisible();
+      await expect(localized.getByRole("button", { name: organize })).toBeVisible();
+    }
   } finally {
     try { await model.close(); } finally { await site.stop(); }
   }

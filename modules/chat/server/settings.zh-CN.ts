@@ -218,7 +218,7 @@ export default {
   },
   "chat.guests.allowed": {
     label: "允许访客使用聊天",
-    description: "默认开启。关闭后，所有访客立即失去聊天访问权限，成员仍保留原有会话。",
+    description: "默认开启。关闭后，所有访客立即失去聊天访问权限，成员仍保留原有会话。这与 Google Workspace 外部聊天的默认设置一致。",
   },
   "chat.guests.whoMayAdd": {
     label: "谁可以添加访客",
@@ -278,15 +278,15 @@ export default {
   },
   "chat.retention.directDays": {
     label: "私聊和群聊消息保留天数",
-    description: "超过保留期限后，所有人的相应消息都会被删除。设为 0 表示永久保留。",
+    description: "超过保留期限后，所有人的相应消息都会被删除。设为 0 表示永久保留，这也是 Google Workspace 的默认做法。",
   },
   "chat.retention.spaceDays": {
     label: "聊天室消息保留天数",
-    description: "超过保留期限后，所有人的相应聊天室消息都会被删除。设为 0 表示永久保留。",
+    description: "超过保留期限后，所有人的相应聊天室消息都会被删除。设为 0 表示永久保留，这也是 Google Workspace 的默认做法。",
   },
   "chat.messages.perMinute": {
     label: "每分钟消息数",
-    description: "每人每分钟可发送的消息数，默认为 60 条。",
+    description: "每人每分钟可发送的消息数，默认为 60 条，与 Google Chat API 在单个聊天室每分钟的写入上限一致。",
   },
   "chat.forward.outsideScope": {
     label: "允许向外部转发的会话",

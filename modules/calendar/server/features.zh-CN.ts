@@ -4,6 +4,6 @@ import type { FeatureTranslation } from "@open-workspace/server-core/models";
 export default {
   "calendar.scheduling": {
     name: "日历智能排程助手",
-    description: "根据参会成员空闲时段、工作时间、工作地点和会议室可用性，为单人或多人会议及改期推荐最佳时段与会议室。",
+    description: "为一对一或多人会议的安排和改期推荐时段、会议室和草稿。仅向模型发送共同空闲时段、会议室容量、各地点匿名人数和用户的请求。",
   },
 } satisfies Record<string, FeatureTranslation>;

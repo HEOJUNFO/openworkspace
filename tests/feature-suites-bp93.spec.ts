@@ -133,6 +133,17 @@ test("BP93: Project creation policy stays available without the retired register
     await expect(chatMsg.getByTestId("chat-use-as-evidence")).toHaveCount(0);
     await expect(chatMsg.getByTestId("chat-make-decision")).toHaveCount(0);
     await expect(chatMsg.getByTestId("chat-propose-for-decision")).toHaveCount(0);
+
+    const { preferences } = await call<{ preferences: { uiLocale: { version: number } } }>("localization.preferences.get", {});
+    await call("localization.preferences.update", { changes: { uiLocale: { value: "ar-SA", expectedVersion: preferences.uiLocale.version } } });
+    await page.goto(server.origin + "/#/admin/p/workspace.featureSuites");
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(coreToggle).toHaveAccessibleName("تفعيل المشاريع");
+    const core = page.getByTestId("feature-suite-card-workspace.core");
+    await expect(core).toContainText("مساحات التخزين المشتركة ومحررات Office");
+    await expect(core.getByText("workspace.core", { exact: true })).toHaveAttribute("dir", "ltr");
+    await expect(page.getByTestId("feature-suite-card-ai.operations")).toContainText("LLMOps");
   } finally {
     await db.close();
     await server.stop();

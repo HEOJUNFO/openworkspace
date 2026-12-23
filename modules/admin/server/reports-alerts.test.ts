@@ -6,6 +6,7 @@ import type {
 import type { ExecutionContext } from "@open-workspace/core/context";
 import type { EventEnvelope } from "@open-workspace/core/event";
 import { SAML_SIGN_IN_FAILED_AUDIT } from "@open-workspace/core/sso";
+import { deriveContext } from "@open-workspace/intl/context";
 import { memoryAudit, type AuditRecord } from "@open-workspace/server-core/audit";
 import type { Events, Subscriber } from "@open-workspace/server-core/events";
 import type { Memberships } from "@open-workspace/server-core/memberships";
@@ -229,6 +230,22 @@ test("security alerts evaluate audit rules, filter durable events via wants(), a
   const listed = await caps.get("admin.alert.list")!.run({}, adminCtx()) as SecurityAlert[];
   assert.equal(listed.length, 6); // 5 from evaluate + 1 saml_sso_failure from subscriber
 
+  const japanese = adminCtx("org-a", {
+    localization: deriveContext({ uiLocale: "ja-JP", formatLocale: "ja-JP", timeZone: "Asia/Tokyo" }).context,
+  });
+  const translated = await caps.get("admin.alert.list")!.run({}, japanese) as SecurityAlert[];
+  assert.deepEqual(translated.map((a) => a.id), listed.map((a) => a.id));
+  for (const alert of translated) {
+    const original = listed.find((a) => a.id === alert.id)!;
+    assert.notEqual(alert.title, original.title);
+    assert.notEqual(alert.summary, original.summary);
+    assert.equal("display" in alert, false);
+    assert.deepEqual(alert.auditFilter, original.auditFilter);
+  }
+  assert.match(translated.find((a) => a.kind === "saml_sso_failure")!.summary, /idp-1.*ログイン.*invalid_signature/);
+  assert.match(translated.find((a) => a.kind === "mass_download")!.summary, /Grace.*u-grace.*10 件/);
+  assert.deepEqual(await caps.get("admin.alert.list")!.run({}, adminCtx()), listed);
+
   const targetAlert = listed.find((a) => a.kind === "brute_force_signin")!;
   // Delegated app / agent CANNOT triage alerts (personInPerson required).
   const delegatedAdmin = adminCtx("org-a", { delegation: { client: "app-1", name: "Admin CLI", grant: "grant-1" } });
@@ -250,10 +267,15 @@ test("security alerts evaluate audit rules, filter durable events via wants(), a
   assert.equal(updated.status, "resolved");
   assert.equal(updated.assignee, "u-ada");
   assert.equal(updated.resolutionNote, "Account locked and verified.");
+  const reread = await caps.get("admin.alert.get")!.run({ id: targetAlert.id }, japanese) as SecurityAlert;
+  assert.match(reread.title, /ログイン.*5 回/);
+  assert.equal(reread.resolutionNote, updated.resolutionNote);
+  assert.equal("display" in reread, false);
   // Empty string clears assignee.
   const cleared = await caps.get("admin.alert.update")!.run({
     id: targetAlert.id, status: "resolved", assignee: "",
-  }, adminCtx()) as SecurityAlert;
+  }, japanese) as SecurityAlert;
+  assert.equal(cleared.title, reread.title);
   assert.equal(cleared.assignee, undefined);
   assert.ok(published.some((e) => e.type === "admin.alert.updated"));
 });
