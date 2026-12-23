@@ -1,7 +1,9 @@
 /*
  * Records how mediasoup-client negotiates a call, for the tests of the desktop client, which negotiates in Rust.
  *
- *   node --experimental-strip-types apps/desktop/calls/tests/negotiation/record.ts
+ *   node --experimental-strip-types scripts/desktop-negotiation.ts
+ *
+ * It writes three files to `apps/desktop/calls/tests/negotiation`:
  *
  * - `rules.json`: what the library's rules (`ortc`, `h264-profile-level-id`) make of fixed capabilities.
  * - `sending.json`, `receiving.json`: the page's own media device (modules/meet/client/call/device.ts) driven through a
@@ -18,8 +20,8 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { build } from "vite";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const root = resolve(here, "../../../../..");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const here = join(root, "apps/desktop/calls/tests/negotiation");
 const require = createRequire(join(root, "package.json"));
 const library = dirname(require.resolve("mediasoup-client"));
 const ortc = require(join(library, "ortc.js"));

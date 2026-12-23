@@ -1,6 +1,6 @@
-//! The media device against the page's, call by call: `negotiation/record.ts` wrote down what the page's device asked of
-//! the browser and of the server through a call, and what the browser answered. This device is given the same answers
-//! and must ask the same.
+//! The media device against the page's, call by call: `scripts/desktop-negotiation.ts` wrote down what the page's
+//! device asked of the browser and of the server through a call, and what the browser answered. This device is given the
+//! same answers and must ask the same.
 
 use ows_calls::{
     contract::{Consumer, Dtls, Ice, IceServer, Source, Transport},

@@ -1,4 +1,4 @@
-//! The rules of formats against what mediasoup-client makes of the same capabilities (`negotiation/record.ts`).
+//! The rules of formats against what mediasoup-client makes of the same capabilities (`scripts/desktop-negotiation.ts`).
 
 use ows_calls::rtp::{self, Capabilities, Kind, Sent};
 use serde_json::Value;
