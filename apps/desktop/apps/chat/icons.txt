@@ -1,0 +1,9 @@
+# The chat's own icons.
+add_reaction
+format_quote
+forward
+keep
+keep_off
+mark_chat_read
+mark_chat_unread
+move_to_inbox

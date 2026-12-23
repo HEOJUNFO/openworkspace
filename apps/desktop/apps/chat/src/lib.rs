@@ -1,6 +1,8 @@
 //! Chat: conversations on the left, the one that is open on the right. The page's app is `modules/chat/client`.
 
+mod actions;
 mod book;
+mod emoji;
 mod faces;
 mod message;
 mod place;
@@ -18,8 +20,8 @@ use gpui::{
 };
 use ows_api::chat;
 use ows_ui::{
-    Calls, Entry, Loaded, Page, Route, Words, page,
-    parts::{column, empty, failed, heading, main_head, quiet, row, waiting},
+    Calls, Entry, Loaded, Named, Page, Paints, Route, Words, open, page,
+    parts::{column, empty, failed, heading, icon_button, main_head, quiet, row, waiting},
 };
 use place::{Place, RoomPlace};
 use timeline::Timeline;
@@ -46,6 +48,8 @@ pub struct Chat {
     book: Entity<Book>,
     place: Place,
     room: Loaded<Entity<Timeline>>,
+    /// The thread that is open beside the conversation, by the message it began with.
+    thread: Option<(String, Entity<Timeline>)>,
     _follows: Subscription,
 }
 
@@ -57,12 +61,14 @@ impl Chat {
             book,
             place: Place::Home,
             room: Loaded::Waiting,
+            thread: None,
             _follows: follows,
         }
     }
 
     fn open_room(&mut self, place: RoomPlace, window: &Window, cx: &mut Context<Self>) {
         self.room = Loaded::Waiting;
+        self.thread = None;
         let input = chat::ConversationGetInput {
             conversation: place.room.clone(),
             omit_preview: Some(true),
@@ -73,17 +79,68 @@ impl Chat {
             if this.place != Place::Room(place.clone()) {
                 return;
             }
-            this.room = match answer {
+            match answer {
                 Ok(room) => {
+                    let message = place.message.clone().filter(|_| place.thread.is_none());
+                    let book = this.book.clone();
                     let timeline = |cx: &mut Context<Timeline>| {
-                        Timeline::new(room, place.thread, place.message, window, cx)
+                        Timeline::new(book, room, None, message, window, cx)
                     };
-                    Loaded::Ready(cx.new(timeline))
+                    this.room = Loaded::Ready(cx.new(timeline));
+                    this.open_thread(&place, window, cx);
                 }
-                Err(error) => Loaded::Failed(error),
-            };
+                Err(error) => this.room = Loaded::Failed(error),
+            }
             cx.notify();
         });
+    }
+
+    /// Shows the thread a place names, or none.
+    fn open_thread(&mut self, place: &RoomPlace, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(thread), Loaded::Ready(room)) = (&place.thread, &self.room) else {
+            self.thread = None;
+            return;
+        };
+        if let Some((open, timeline)) = &self.thread
+            && open == thread
+        {
+            if let Some(message) = &place.message {
+                timeline.update(cx, |timeline, cx| timeline.jump(message, window, cx));
+            }
+            return;
+        }
+        let (book, room) = (self.book.clone(), room.read(cx).room.clone());
+        let (root, message) = (Some(thread.clone()), place.message.clone());
+        let timeline = cx.new(|cx| Timeline::new(book, room, root, message, window, cx));
+        self.thread = Some((thread.clone(), timeline));
+    }
+
+    fn thread_pane(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        let (_, timeline) = self.thread.as_ref()?;
+        let room = &timeline.read(cx).room;
+        let (name, back) = (room.name(cx), RoomPlace::of(&room.id).route());
+        let close = icon_button("close-thread", "close", cx.text("chat.closeThread"))
+            .on_click(move |_, window, cx| open(back.clone(), window, cx))
+            .named("close-thread");
+        let head = main_head(cx)
+            .child(
+                column()
+                    .flex_1()
+                    .min_w_0()
+                    .child(heading(cx.text("chat.thread")))
+                    .child(quiet(name, cx).truncate()),
+            )
+            .child(close);
+        let pane = column()
+            .relative()
+            .w(px(400.))
+            .flex_none()
+            .h_full()
+            .border_l_1()
+            .border_color(cx.paint().outline_variant)
+            .child(head)
+            .child(gpui::div().flex_1().min_h(px(0.)).child(timeline.clone()));
+        Some(pane.named("thread").into_any_element())
     }
 
     fn main(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -133,9 +190,19 @@ impl Page for Chat {
         if place == self.place {
             return;
         }
-        self.place = place.clone();
+        let before = std::mem::replace(&mut self.place, place.clone());
         if let Place::Room(place) = place {
-            self.open_room(place, window, cx);
+            // Another place in the conversation that is open leaves the conversation as it is.
+            let here = matches!(&before, Place::Room(before) if before.room == place.room);
+            match &self.room {
+                Loaded::Ready(timeline) if here => {
+                    if let (None, Some(message)) = (&place.thread, &place.message) {
+                        timeline.update(cx, |timeline, cx| timeline.jump(message, window, cx));
+                    }
+                    self.open_thread(&place, window, cx);
+                }
+                _ => self.open_room(place, window, cx),
+            }
         }
         cx.notify();
     }
@@ -151,6 +218,7 @@ impl Render for Chat {
             .size_full()
             .child(self.side(cx))
             .child(gpui::div().flex_1().min_w_0().h_full().child(self.main(cx)))
+            .children(self.thread_pane(cx))
     }
 }
 
@@ -159,7 +227,9 @@ mod tests {
     #[test]
     fn every_text_is_there_in_both_languages() {
         let code = [
+            include_str!("actions.rs"),
             include_str!("book.rs"),
+            include_str!("emoji.rs"),
             include_str!("faces.rs"),
             include_str!("lib.rs"),
             include_str!("message.rs"),

@@ -2,21 +2,25 @@
 //! while older messages come in above, and stays at the end while new ones arrive.
 
 use crate::{
+    actions::Held,
+    book::Book,
     message,
-    wire::{GetPost, ListPosts, Post, Posts, Room, SendPost},
+    wire::{EditPost, GetPost, ListPosts, Post, Posts, Room, SendPost},
 };
 use gpui::{
     AnyElement, AppContext, Context, Entity, FollowMode, IntoElement, ListAlignment, ListOffset,
-    ListState, ParentElement, Render, SharedString, Styled, Subscription, Window, div, list, px,
+    ListState, ParentElement, Render, SharedString, Styled, Subscription, Window, div, list,
+    prelude::*, px,
 };
 use gpui_component::{
     Disableable,
+    button::ButtonVariants,
     input::{InputEvent, Textarea, TextareaState},
 };
 use ows_api::chat;
 use ows_ui::{
     CallError, Calls, Loaded, Named, News, Paints, When, Words, Workspace,
-    parts::{column, empty, failed, icon_button, row, waiting_rows},
+    parts::{column, empty, failed, icon_button, quiet, row, symbol, toast_problem, waiting_rows},
 };
 use std::collections::HashMap;
 
@@ -41,10 +45,12 @@ enum Row {
 pub struct Unsent {
     pub id: String,
     pub text: String,
+    pub quote: Option<String>,
     pub problem: Option<CallError>,
 }
 
 pub struct Timeline {
+    pub book: Entity<Book>,
     pub room: Room,
     pub thread: Option<String>,
     root: Option<Post>,
@@ -61,11 +67,23 @@ pub struct Timeline {
     read_to: i64,
     unsent: Vec<Unsent>,
     field: Entity<TextareaState>,
+    /// The message that is answered, or the one that is written anew.
+    quoted: Option<String>,
+    edited: Option<String>,
+    /// What the person recalled just now, to be written again.
+    pub recalled: HashMap<String, String>,
+    pub hovered: Option<String>,
+    pub held: Option<Held>,
+    /// The person marked something unread here: it stays so until they go on.
+    pub kept_unread: bool,
+    /// The message a link led to.
+    pub target: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl Timeline {
     pub fn new(
+        book: Entity<Book>,
         room: Room,
         thread: Option<String>,
         message: Option<String>,
@@ -111,6 +129,7 @@ impl Timeline {
         });
         let came_at = room.read_position;
         let mut this = Self {
+            book,
             room,
             thread,
             root: None,
@@ -126,8 +145,17 @@ impl Timeline {
             read_to: came_at.unwrap_or(0),
             unsent: vec![],
             field,
+            quoted: None,
+            edited: None,
+            recalled: HashMap::new(),
+            hovered: None,
+            held: None,
+            kept_unread: false,
+            target: message.clone(),
             _subscriptions: vec![entered, live, back],
         };
+        // Whoever opens a conversation or a thread writes there next, not where they wrote before.
+        this.field.update(cx, |field, cx| field.focus(window, cx));
         this.read(message, window, cx);
         this
     }
@@ -234,7 +262,9 @@ impl Timeline {
             if !self.newer {
                 self.read_newer(cx);
             }
-        } else if kind.starts_with("message.") || kind == "reaction.changed" {
+        } else if kind.starts_with("message.")
+            || matches!(kind, "reaction.changed" | "read.changed")
+        {
             // A reply changes what stands under the message its thread began with.
             for id in [given("message"), thread].into_iter().flatten() {
                 self.read_one(id, cx);
@@ -242,7 +272,7 @@ impl Timeline {
         }
     }
 
-    fn read_one(&mut self, id: &str, cx: &mut Context<Self>) {
+    pub fn read_one(&mut self, id: &str, cx: &mut Context<Self>) {
         let is_root = self.root.as_ref().is_some_and(|root| root.id == id);
         if !is_root && !self.posts.iter().any(|post| post.id == id) {
             return;
@@ -254,15 +284,76 @@ impl Timeline {
         };
         cx.call::<GetPost>(input, move |this, answer, cx| {
             let Ok(post) = answer else { return };
-            if is_root {
-                this.root = Some(post);
-            } else {
-                this.put(post);
-            }
-            this.lay(cx);
+            this.changed(post, cx);
         });
     }
+    /// Takes a message as it is now.
+    pub fn changed(&mut self, post: Post, cx: &mut Context<Self>) {
+        if self.root.as_ref().is_some_and(|root| root.id == post.id) {
+            self.root = Some(post);
+        } else {
+            self.put(post);
+        }
+        self.lay(cx);
+    }
 
+    /// Goes to a message: at once where it is laid out, else by reading what stands around it.
+    pub fn jump(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) {
+        self.target = Some(id.to_owned());
+        match self.row_of(id) {
+            Some(at) => self.list.scroll_to_reveal_item(at),
+            None => self.read(Some(id.to_owned()), window, cx),
+        }
+        cx.notify();
+    }
+    /// Goes back to what was said last.
+    fn latest(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.target = None;
+        if self.newer {
+            self.read(None, window, cx);
+        }
+        self.list.scroll_to_end();
+        cx.notify();
+    }
+
+    pub fn quote(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.edited = None;
+        self.quoted = Some(id.to_owned());
+        self.field.update(cx, |field, cx| field.focus(window, cx));
+        cx.notify();
+    }
+    pub fn edit(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(text) = self.post(id).map(|post| post.text.clone()) else {
+            return;
+        };
+        self.quoted = None;
+        self.edited = Some(id.to_owned());
+        self.write(text, window, cx);
+    }
+    /// Puts a text into the field.
+    pub fn write(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.field.update(cx, |field, cx| {
+            field.set_value(text, window, cx);
+            field.focus(window, cx);
+        });
+        cx.notify();
+    }
+    /// Gives up answering or editing. Says whether there was something to give up.
+    fn give_up(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.edited.take().is_some() {
+            self.write(String::new(), window, cx);
+            return true;
+        }
+        cx.notify();
+        self.quoted.take().is_some()
+    }
+
+    pub fn post_mut(&mut self, id: &str) -> Option<&mut Post> {
+        if self.root.as_ref().is_some_and(|root| root.id == id) {
+            return self.root.as_mut();
+        }
+        self.posts.get_mut(*self.places.get(id)?)
+    }
     pub fn post(&self, id: &str) -> Option<&Post> {
         if let Some(root) = self.root.as_ref().filter(|root| root.id == id) {
             return Some(root);
@@ -351,7 +442,12 @@ impl Timeline {
         let Some(last) = self.posts.last() else {
             return;
         };
-        if !at_end || self.newer || last.position <= self.read_to || !window.is_window_active() {
+        if !at_end
+            || self.newer
+            || self.kept_unread
+            || last.position <= self.read_to
+            || !window.is_window_active()
+        {
             return;
         }
         self.read_to = last.position;
@@ -369,17 +465,46 @@ impl Timeline {
         if text.is_empty() || self.room.may("post", cx).is_err() {
             return;
         }
+        if let Some(message) = self.edited.take() {
+            return self.save(message, text, window, cx);
+        }
+        self.kept_unread = false;
         self.field
             .update(cx, |field, cx| field.set_value("", window, cx));
         let id = new_id();
         self.unsent.push(Unsent {
             id: id.clone(),
             text,
+            quote: self.quoted.take(),
             problem: None,
         });
         self.lay(cx);
         self.list.scroll_to_end();
         self.deliver(&id, window, cx);
+    }
+
+    /// Saves a message that was written anew. Where that fails, the text stays in the field.
+    fn save(&mut self, message: String, text: String, window: &Window, cx: &mut Context<Self>) {
+        let input = chat::MessageEditInput {
+            conversation: self.room.id.clone(),
+            message: message.clone(),
+            text,
+            ..Default::default()
+        };
+        cx.call_in::<EditPost>(
+            window,
+            input,
+            move |this, answer, window, cx| match answer {
+                Ok(post) => {
+                    this.changed(post, cx);
+                    this.write(String::new(), window, cx);
+                }
+                Err(error) => {
+                    this.edited = Some(message);
+                    toast_problem(&error, window, cx);
+                }
+            },
+        );
     }
 
     /// Sends what waits. The id stays the same, so that a second try never makes a second message.
@@ -392,6 +517,7 @@ impl Timeline {
             conversation: self.room.id.clone(),
             thread: self.thread.clone(),
             text: Some(unsent.text.clone()),
+            quote: unsent.quote.clone(),
             id: Some(id.to_owned()),
             ..Default::default()
         };
@@ -450,6 +576,30 @@ impl Timeline {
         }
     }
 
+    /// What the field is about: the message that is answered, or that one is written anew.
+    fn above_field(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (icon, words, cancel) = if self.edited.is_some() {
+            ("edit", cx.text("chat.editingMessage"), "chat.cancel")
+        } else {
+            let post = self.post(self.quoted.as_deref()?)?;
+            let words = format!("{}: {}", post.sender.name, post.line(cx));
+            ("format_quote", words.into(), "chat.quote.cancel")
+        };
+        let strip = row()
+            .relative()
+            .gap(px(8.))
+            .pl(px(8.))
+            .pb(px(4.))
+            .child(symbol(icon).size(px(16.)))
+            .child(quiet(words, cx).flex_1().min_w_0().truncate())
+            .child(
+                icon_button("give-up", "close", cx.text(cancel))
+                    .on_click(cx.listener(|this, _, window, cx| _ = this.give_up(window, cx)))
+                    .named("give-up"),
+            );
+        Some(strip.named("above-field").into_any_element())
+    }
+
     fn compose(&self, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
         let frame = column().flex_none().px(px(20.)).pb(px(16.)).pt(px(4.));
@@ -468,6 +618,12 @@ impl Timeline {
         let nothing = self.field.read(cx).value().trim().is_empty();
         let label = cx.text("chat.messageField");
         frame
+            .children(self.above_field(cx))
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" && this.give_up(window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
             .child(
                 row()
                     .items_end()
@@ -487,7 +643,11 @@ impl Timeline {
                                     .bordered(false)
                                     .aria_label(label),
                             )
-                            .named("field"),
+                            .named(if self.thread.is_some() {
+                                "thread-field"
+                            } else {
+                                "field"
+                            }),
                     )
                     .child(
                         icon_button("send", "send", cx.text("chat.send"))
@@ -526,6 +686,14 @@ impl Render for Timeline {
                 .size_full()
                 .into_any_element(),
         };
+        let away = self.newer || self.list.is_scrolled_to_end() == Some(false);
+        let back = away.then(|| {
+            let latest = icon_button("latest", "arrow_downward", cx.text("chat.latest"))
+                .outline()
+                .on_click(cx.listener(|this, _, window, cx| this.latest(window, cx)));
+            let place = div().absolute().right(px(24.)).bottom(px(12.));
+            place.child(latest.named("latest"))
+        });
         column()
             .size_full()
             .min_w_0()
@@ -535,9 +703,11 @@ impl Render for Timeline {
                     .flex_1()
                     .min_h_0()
                     .child(body)
+                    .children(back)
                     .named("timeline"),
             )
             .child(self.compose(cx))
+            .children(self.held_view())
     }
 }
 

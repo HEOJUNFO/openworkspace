@@ -1,6 +1,8 @@
 //! One message as it stands in a timeline: who wrote it and when, what it says and carries, and what people did with it.
 
 use crate::{
+    actions::who,
+    place::RoomPlace,
     rich,
     timeline::{Timeline, Unsent},
     wire::{Notice, Post, Room},
@@ -12,7 +14,7 @@ use gpui::{
 use gpui_component::button::{Button, ButtonVariants};
 use ows_api::chat;
 use ows_ui::{
-    Named, Paints, When, Words,
+    Named, Paints, When, Words, Workspace, open,
     parts::{chip, column, quiet, row, symbol},
     people::{Face, agent, person},
 };
@@ -93,27 +95,51 @@ pub fn draw(
     let words = if post.is_whole() {
         rich::blocks(&post.id, &post.blocks(), cx)
     } else {
-        div()
-            .italic()
-            .text_color(paint.on_surface_variant)
-            .child(post.line(cx))
+        gone(timeline, post, cx)
     };
+    let id = post.id.clone();
+    let lit = timeline.target.as_deref() == Some(&post.id);
     let name = format!("message {}", post.line(cx));
     frame(div().children(gutter))
+        .id(SharedString::from(format!("row {id}")))
+        .when(lit, |row| row.bg(paint.warning_container.opacity(0.5)))
         .hover(|row| row.bg(paint.surface_hover))
+        .on_hover(cx.listener({
+            let id = id.clone();
+            move |this, over: &bool, _, cx| {
+                if *over {
+                    this.hovered = Some(id.clone());
+                } else if this.hovered.as_ref() == Some(&id) {
+                    this.hovered = None;
+                }
+                cx.notify();
+            }
+        }))
+        .on_mouse_down(
+            gpui::MouseButton::Right,
+            cx.listener({
+                let id = id.clone();
+                move |this, event: &gpui::MouseDownEvent, window, cx| {
+                    this.open_menu(&id, event.position, window, cx);
+                }
+            }),
+        )
         .child(
             column()
                 .flex_1()
                 .min_w_0()
                 .gap(px(2.))
                 .children(head)
+                .children(quote(post, cx))
                 .child(words)
                 .when(post.edited.is_some() && post.is_whole(), |body| {
                     body.child(quiet(cx.text("chat.edited"), cx))
                 })
                 .children(files(post, cx))
-                .children(reactions(post, cx)),
+                .children(reactions(timeline, post, cx))
+                .children(replies(timeline, post, cx)),
         )
+        .children(timeline.toolbar(post, cx))
         .named(name)
         .into_any_element()
 }
@@ -140,35 +166,167 @@ fn files(post: &Post, cx: &App) -> Option<Div> {
     })
 }
 
-fn reactions(post: &Post, cx: &App) -> Option<Div> {
+/// What is left of a message that was taken back. The one who recalled it just now may write it again.
+fn gone(timeline: &Timeline, post: &Post, cx: &mut Context<Timeline>) -> Div {
     let paint = cx.paint();
-    (post.is_whole() && !post.reactions.is_empty()).then(|| {
-        row()
-            .flex_wrap()
-            .gap(px(4.))
-            .pt(px(4.))
-            .children(post.reactions.iter().map(|given| {
-                let mine = given.mine == Some(true);
-                let emoji = given.emoji.clone().unwrap_or_default();
-                row()
-                    .relative()
-                    .gap(px(4.))
-                    .h(px(24.))
-                    .px(px(8.))
-                    .border_1()
-                    .rounded(px(12.))
-                    .text_size(px(12.))
-                    .border_color(if mine {
-                        paint.primary
-                    } else {
-                        paint.outline_variant
-                    })
-                    .when(mine, |chip| chip.bg(paint.primary_container))
-                    .child(emoji.clone())
-                    .child(given.count.unwrap_or(0).to_string())
-                    .named(format!("reaction {emoji}"))
+    let removed = post.removed.as_ref();
+    let recalled = removed.is_some_and(|removed| removed.mode.as_deref() == Some("recall"));
+    let by_manager = removed.and_then(|removed| removed.by.as_deref()) == Some("manager");
+    let name = [("name", (&post.sender.name).into())];
+    let words = if !recalled {
+        post.line(cx)
+    } else if by_manager {
+        cx.text_with("chat.managerRemoved", &name)
+    } else if post.is_mine(&Workspace::of(cx).me.user.id) {
+        cx.text("chat.youRecalled")
+    } else {
+        cx.text_with("chat.recalledBy", &name)
+    };
+    let again = timeline.recalled.get(&post.id).cloned().map(|text| {
+        Button::new(SharedString::from(format!("again {}", post.id)))
+            .link()
+            .compact()
+            .label(cx.text("chat.reedit"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.write(text.clone(), window, cx);
             }))
-    })
+            .named("write-again")
+    });
+    row()
+        .gap(px(4.))
+        .italic()
+        .text_color(paint.on_surface_variant)
+        .child(words)
+        .children(again)
+}
+
+/// The message this one answers.
+fn quote(post: &Post, cx: &App) -> Option<Div> {
+    let quote = post.quote.as_ref().filter(|_| post.is_whole())?;
+    let text = quote
+        .text
+        .as_deref()
+        .map(|text| crate::text::snippet(text, 240));
+    let text = text.filter(|text| !text.is_empty());
+    let words = match text {
+        _ if quote.state == "unavailable" => cx.text("chat.quote.unavailable"),
+        Some(text) => text.into(),
+        None => cx.text(match quote.kind.as_deref() {
+            Some("voice") => "chat.voice.message",
+            Some("meeting") => "chat.meeting",
+            _ => "chat.files",
+        }),
+    };
+    let name = format!("quote {words}");
+    let me = &Workspace::of(cx).me.user.id;
+    let sender = quote.sender.as_ref().map(|sender| {
+        if sender.id == *me {
+            cx.text("chat.you")
+        } else {
+            sender.name.clone().into()
+        }
+    });
+    let paint = cx.paint();
+    let place = quote.message.as_ref().map(|message| {
+        let place = RoomPlace::of(&post.conversation).thread(quote.thread.as_deref());
+        place.message(message).route()
+    });
+    let body = column()
+        .id(SharedString::from(format!("quote {}", post.id)))
+        .relative()
+        .my(px(2.))
+        .pl(px(10.))
+        .border_l_3()
+        .border_color(paint.outline_variant)
+        .text_color(paint.on_surface_variant)
+        .children(sender.map(|name| div().font_weight(FontWeight::MEDIUM).child(name)))
+        .child(div().truncate().child(words))
+        .when_some(place, |quote, place| {
+            quote
+                .cursor_pointer()
+                .on_click(move |_, window, cx| open(place.clone(), window, cx))
+        });
+    Some(div().child(body.named(name)))
+}
+
+fn reactions(timeline: &Timeline, post: &Post, cx: &mut Context<Timeline>) -> Option<Div> {
+    let paint = cx.paint();
+    if !post.is_whole() || post.reactions.is_empty() {
+        return None;
+    }
+    let chips = post.reactions.iter().map(|given| {
+        let mine = given.mine == Some(true);
+        let emoji = given.emoji.clone().unwrap_or_default();
+        let id = post.id.clone();
+        let names = who(
+            &timeline.room,
+            given.people.as_deref().unwrap_or_default(),
+            cx,
+        );
+        row()
+            .id(SharedString::from(format!("{} {emoji}", post.id)))
+            .relative()
+            .gap(px(4.))
+            .h(px(24.))
+            .px(px(8.))
+            .border_1()
+            .rounded(px(12.))
+            .text_size(px(12.))
+            .cursor_pointer()
+            .border_color(if mine {
+                paint.primary
+            } else {
+                paint.outline_variant
+            })
+            .when(mine, |chip| chip.bg(paint.primary_container))
+            .child(emoji.clone())
+            .child(given.count.unwrap_or(0).to_string())
+            .tooltip(move |window, cx| {
+                gpui_component::tooltip::Tooltip::new(names.clone()).build(window, cx)
+            })
+            .on_click(cx.listener({
+                let emoji = emoji.clone();
+                move |this, _, window, cx| this.react(&id, &emoji, window, cx)
+            }))
+            .named(format!("reaction {emoji}"))
+    });
+    let chips: Vec<_> = chips.collect();
+    Some(row().flex_wrap().gap(px(4.)).pt(px(4.)).children(chips))
+}
+
+/// How the thread that began with this message goes on. It opens beside the conversation.
+fn replies(timeline: &Timeline, post: &Post, cx: &App) -> Option<Div> {
+    let state = post.message.replies.as_ref()?;
+    let count = state.replies.unwrap_or(0);
+    if count == 0 || timeline.thread.is_some() {
+        return None;
+    }
+    let paint = cx.paint();
+    let place = RoomPlace::of(&post.conversation)
+        .thread(Some(&post.id))
+        .route();
+    let faces = state.repliers.as_deref().unwrap_or_default().iter().take(4);
+    let faces = faces.map(|one| person(&one.id, one.name.clone(), one.picture.clone(), 20., cx));
+    let unread = usize::try_from(state.unread.unwrap_or(0)).unwrap_or(0);
+    let last = state.last_at.map(|at| quiet(cx.short(at), cx));
+    let line = row()
+        .id(SharedString::from(format!("replies {}", post.id)))
+        .relative()
+        .gap(px(6.))
+        .py(px(4.))
+        .cursor_pointer()
+        .children(faces.map(|face| face.square()).collect::<Vec<_>>())
+        .child(
+            div()
+                .text_color(paint.primary)
+                .font_weight(FontWeight::MEDIUM)
+                .child(cx.text_with("chat.replies", &[("count", count.into())])),
+        )
+        .children(ows_ui::parts::count(unread, cx).map(|new| new.relative().named("replies-new")))
+        .children(last)
+        .on_click(move |_, window, cx| open(place.clone(), window, cx))
+        .named(format!("replies {count}"));
+    Some(row().child(line))
 }
 
 /// A message that has not arrived yet, or could not.
