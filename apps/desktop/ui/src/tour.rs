@@ -84,6 +84,8 @@ pub struct Tour {
     window: AnyWindowHandle,
     folder: PathBuf,
     prefix: String,
+    /// Where the mouse holds something that is dragged.
+    held: Option<Point<Pixels>>,
 }
 
 impl Tour {
@@ -144,6 +146,7 @@ impl Tour {
             window,
             folder,
             prefix: format!("{name}-{}-{tag}", look.replace([':', '.'], "-")),
+            held: None,
         };
         tour.settle();
         tour
@@ -428,6 +431,48 @@ impl Tour {
             position,
             delta: ScrollDelta::Pixels(point(px(0.), px(-down))),
             ..Default::default()
+        }));
+    }
+
+    /// Presses the mouse on something and moves it a little, as the beginning of a drag.
+    pub fn take_up(&mut self, name: &str) {
+        let at = self.steady(name).center();
+        self.held = Some(at);
+        self.send(PlatformInput::MouseDown(MouseDownEvent {
+            position: at,
+            button: MouseButton::Left,
+            modifiers: Modifiers::default(),
+            click_count: 1,
+            first_mouse: false,
+        }));
+        self.carry_by(0., 4.);
+    }
+    /// Moves what was taken up.
+    pub fn carry_by(&mut self, right: f32, down: f32) {
+        let held = self.held.expect("something was taken up");
+        self.carry(held + point(px(right), px(down)));
+    }
+    /// Moves what was taken up onto something, which may only be there while one drags.
+    pub fn carry_to(&mut self, name: &str) {
+        let at = self.steady(name).center();
+        self.carry(at);
+    }
+    fn carry(&mut self, to: Point<Pixels>) {
+        self.held = Some(to);
+        self.send(PlatformInput::MouseMove(MouseMoveEvent {
+            position: to,
+            modifiers: Modifiers::default(),
+            pressed_button: Some(MouseButton::Left),
+        }));
+        self.pass(Duration::from_millis(60));
+    }
+    pub fn let_go(&mut self) {
+        let at = self.held.take().expect("something was taken up");
+        self.send(PlatformInput::MouseUp(MouseUpEvent {
+            position: at,
+            button: MouseButton::Left,
+            modifiers: Modifiers::default(),
+            click_count: 1,
         }));
     }
 
