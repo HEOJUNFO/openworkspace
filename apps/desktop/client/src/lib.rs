@@ -3,19 +3,25 @@
 //! in `apps/desktop/DESIGN.md`. Calls block; the application makes them off its main thread.
 
 pub mod address;
+pub mod api;
 pub mod handover;
 pub mod http;
 pub mod link;
+pub mod live;
 pub mod session;
+pub mod store;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+pub mod transfer;
 pub mod vault;
 
 pub use address::{Address, AddressError};
+pub use api::{Api, CallError};
 pub use handover::Handover;
 pub use http::{Client, Failure, Found, Refusal};
 pub use link::Link;
 pub use session::Session;
+pub use store::Store;
 pub use vault::{Keychain, Unavailable, Vault};
 
 /// How the client names itself. The server reads the part before the slash.

@@ -11,6 +11,10 @@ publish.workspace = true
 testing = []
 
 [dependencies]
+ows-api = { path = "../api" }
+rusqlite.workspace = true
+rustls-platform-verifier.workspace = true
+tungstenite.workspace = true
 base64.workspace = true
 getrandom.workspace = true
 keyring.workspace = true

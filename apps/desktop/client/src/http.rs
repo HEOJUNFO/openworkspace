@@ -106,6 +106,10 @@ impl Default for Client {
 }
 
 impl Client {
+    pub(crate) fn agent(&self) -> &Agent {
+        &self.agent
+    }
+
     /// Asks what is at an address. The answer's address is another only where the same host moved to HTTPS.
     pub fn find(&self, address: &Address) -> Result<(Address, Found), Failure> {
         let response = self.agent.get(address.at(INFO)).call().map_err(failure)?;
