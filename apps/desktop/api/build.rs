@@ -39,8 +39,20 @@ fn main() {
         for capability in &capabilities {
             let id = capability["id"].as_str().unwrap();
             let name = pascal(id.split_once('.').unwrap().1);
+            types.sending = true;
             let input = types.named(&capability["input"], &format!("{name}Input"));
-            let output = types.named(&capability["output"], &format!("{name}Output"));
+            types.sending = false;
+            let output = &capability["output"];
+            // `chat.conversation.list` answers conversations, and `chat.conversation.create` one of the same type.
+            let noun = pascal(id.split('.').rev().nth(1).unwrap());
+            let thing = fields(output).filter(|thing| thing.required.contains(&"id".into()));
+            let output = if kind(output) == Some("array") {
+                format!("Vec<{}>", types.of(&output["items"], &noun))
+            } else if let Some(thing) = thing {
+                types.object(thing, &noun)
+            } else {
+                types.named(output, &format!("{name}Output"))
+            };
             writeln!(
                 listed,
                 "/// `{id}`\npub struct {name};\nimpl Capability for {name} {{\n    const ID: &'static str = {id:?};\n    type Input = {input};\n    type Output = {output};\n}}"
@@ -63,6 +75,8 @@ struct Types {
     /// The struct of a shape, by the shape's text.
     known: HashMap<String, String>,
     taken: HashMap<String, usize>,
+    /// Whether it is an input: there a field left out keeps what is, and `null` takes it away.
+    sending: bool,
 }
 
 /// An object with fields, or the union of the fields of its alternatives.
@@ -99,6 +113,18 @@ impl Types {
         }
         if let Some(options) = alternatives(schema) {
             // Alternatives that are no objects: one type where they agree, and the plain value where they do not.
+            // A text beside an object is the id alone of what the object is in full.
+            let (whole, rest): (Vec<_>, Vec<_>) = options
+                .iter()
+                .cloned()
+                .partition(|option| fields(option).is_some());
+            if !whole.is_empty()
+                && !rest.is_empty()
+                && rest.iter().all(|option| kind(option) == Some("string"))
+            {
+                let whole = serde_json::json!({ "oneOf": whole });
+                return format!("super::OrId<{}>", self.of(&whole, name));
+            }
             let mut kinds: Vec<_> = options.iter().map(|option| self.of(option, name)).collect();
             kinds.dedup();
             return if kinds.len() == 1 {
@@ -123,9 +149,10 @@ impl Types {
 
     fn object(&mut self, object: Fields, name: &str) -> String {
         let shape = format!(
-            "{}|{}",
+            "{}|{}|{}",
             Value::Object(object.fields.clone()),
-            object.required.join(",")
+            object.required.join(","),
+            self.sending
         );
         let whole = name.ends_with("Input") || name.ends_with("Output");
         if !whole && let Some(known) = self.known.get(&shape) {
@@ -150,7 +177,11 @@ impl Types {
             if rust.trim_start_matches("r#") != field {
                 write!(attributes, "rename = {field:?}").unwrap();
             }
-            if !object.required.contains(field) || nullable(schema) {
+            let optional = !object.required.contains(field);
+            if optional && self.sending && nullable(schema) {
+                kind = format!("Option<{kind}>");
+            }
+            if optional || nullable(schema) {
                 kind = format!("Option<{kind}>");
                 if !attributes.is_empty() {
                     attributes.push_str(", ");

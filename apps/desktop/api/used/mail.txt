@@ -1,1 +1,2 @@
 mail.message.search
+mail.mailbox.list

@@ -13,4 +13,20 @@ pub trait Capability {
     type Output: serde::de::DeserializeOwned + Send + 'static;
 }
 
+/// Something in full, or its id where only that was asked for or given.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum OrId<T> {
+    Id(String),
+    Whole(T),
+}
+impl<T> OrId<T> {
+    pub fn whole(self) -> Option<T> {
+        match self {
+            Self::Whole(whole) => Some(whole),
+            Self::Id(_) => None,
+        }
+    }
+}
+
 include!(concat!(env!("OUT_DIR"), "/api.rs"));

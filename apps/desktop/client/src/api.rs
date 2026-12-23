@@ -112,6 +112,17 @@ impl Api {
         }))
     }
 
+    /// The same, answered in another language.
+    pub fn speaking(&self, language: &str) -> Self {
+        let inner = &self.0;
+        Self(Arc::new(Inner {
+            agent: inner.agent.clone(),
+            address: inner.address.clone(),
+            cookie: inner.cookie.clone(),
+            language: language.to_owned(),
+        }))
+    }
+
     pub fn address(&self) -> &Address {
         &self.0.address
     }
