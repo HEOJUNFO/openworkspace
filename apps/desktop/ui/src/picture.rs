@@ -45,12 +45,14 @@ fn carried_bytes(carried: &str) -> Option<(String, Vec<u8>)> {
 }
 
 /// What the bytes are. They say it better than a header does.
-fn format(kind: &str, bytes: &[u8]) -> Option<ImageFormat> {
+pub fn format(kind: &str, bytes: &[u8]) -> Option<ImageFormat> {
     Some(match bytes {
         [0x89, b'P', b'N', b'G', ..] => ImageFormat::Png,
         [0xff, 0xd8, ..] => ImageFormat::Jpeg,
         [b'G', b'I', b'F', ..] => ImageFormat::Gif,
         [b'B', b'M', ..] => ImageFormat::Bmp,
+        [b'I', b'I', 42, 0, ..] | [b'M', b'M', 0, 42, ..] => ImageFormat::Tiff,
+        [0, 0, 1, 0, ..] => ImageFormat::Ico,
         [
             b'R',
             b'I',
