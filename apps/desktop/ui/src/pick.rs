@@ -22,7 +22,7 @@ use ows_api::contacts::{
     AddressbookResolve, AddressbookResolveInput, AddressbookSearch, AddressbookSearchInput,
     addressbook_search::Result as Found,
 };
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
 
 /// The list under a field is there only while the field has the focus: whatever dialog is open is its own, and it
 /// stands over that one.
@@ -97,6 +97,39 @@ impl From<Found> for Someone {
     }
 }
 
+/// Whether something typed is an e-mail address, alone or behind a name.
+fn is_address(typed: &str) -> bool {
+    let address = bare(typed);
+    let mut halves = address.split('@');
+    let (name, host) = (
+        halves.next().unwrap_or_default(),
+        halves.next().unwrap_or_default(),
+    );
+    halves.next().is_none()
+        && !name.is_empty()
+        && host.contains('.')
+        && !host.starts_with('.')
+        && !host.ends_with('.')
+        && !address.contains([' ', '<', '>', '"'])
+}
+/// The address of `Ada <ada@example.com>`.
+fn bare(typed: &str) -> &str {
+    let inner = typed
+        .trim()
+        .strip_suffix('>')
+        .and_then(|typed| typed.rsplit_once('<'));
+    inner.map_or(typed.trim(), |(_, address)| address.trim())
+}
+fn typed_address(address: &str) -> Someone {
+    Someone {
+        kind: "address".into(),
+        id: address.to_owned(),
+        name: address.to_owned(),
+        email: Some(address.to_owned()),
+        ..Default::default()
+    }
+}
+
 /// Said when who is chosen changes.
 pub struct Chosen;
 
@@ -110,11 +143,14 @@ pub struct People {
     turn: usize,
     kinds: Vec<String>,
     sources: Vec<String>,
+    /// The addresses behind the labels that were found.
+    behind: HashMap<String, Vec<String>>,
     /// How many may be chosen.
     most: usize,
     addresses: bool,
     /// Whether it waits for something to be typed before it offers anyone.
     patient: bool,
+    inline: bool,
     without: Vec<String>,
     _heard: Subscription,
 }
@@ -134,7 +170,13 @@ impl People {
     ) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder.into()));
         let heard = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
-            InputEvent::Change => this.look(cx),
+            InputEvent::Change => {
+                // A list that is pasted, or a comma after an address, is taken at once.
+                if this.addresses && this.input.read(cx).value().contains([',', ';']) {
+                    this.take_typed(window, cx);
+                }
+                this.look(cx);
+            }
             InputEvent::Focus => this.look(cx),
             InputEvent::Blur => {
                 // A click on someone found takes the focus first.
@@ -160,9 +202,11 @@ impl People {
             turn: 0,
             kinds: vec!["person".into()],
             sources: vec!["directory".into()],
+            behind: HashMap::new(),
             most: usize::MAX,
             addresses: false,
             patient: false,
+            inline: false,
             without: vec![],
             _heard: heard,
         }
@@ -178,7 +222,14 @@ impl People {
         self.most = 1;
         self
     }
-    /// Takes an e-mail address nobody is found for.
+    /// Stands in a line of its own without a frame, those who are chosen before what is typed, as at the head of a mail.
+    /// It suggests nobody until something is typed.
+    pub fn inline(mut self) -> Self {
+        self.inline = true;
+        self
+    }
+    /// Finds those who have an e-mail address, a label as all the addresses in it, and takes an address nobody is found
+    /// for.
     pub fn addresses(mut self) -> Self {
         self.addresses = true;
         self
@@ -239,6 +290,40 @@ impl People {
             cx.notify();
         });
     }
+    /// The addresses of who is chosen, where it takes addresses.
+    pub fn emails(&self) -> Vec<String> {
+        let all = self.chosen.iter();
+        all.map(|one| one.email.clone().unwrap_or_else(|| one.id.clone()))
+            .collect()
+    }
+    /// Takes the addresses that are typed and not yet chosen. What is none stays in the field, and is the answer.
+    pub fn take_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<String> {
+        let typed = self.input.read(cx).value().to_string();
+        let parts = typed
+            .split([',', ';', '\n'])
+            .map(str::trim)
+            .filter(|part| !part.is_empty());
+        let (good, bad): (Vec<_>, Vec<_>) = parts.partition(|part| is_address(part));
+        if good.is_empty() {
+            return (!bad.is_empty()).then(|| bad.join(", "));
+        }
+        for address in good {
+            let bare = bare(address);
+            if !self
+                .emails()
+                .iter()
+                .any(|one| one.eq_ignore_ascii_case(bare))
+            {
+                self.chosen.push(typed_address(bare));
+            }
+        }
+        let left = bad.join(", ");
+        self.input
+            .update(cx, |input, cx| input.set_value(left.clone(), window, cx));
+        cx.emit(Chosen);
+        cx.notify();
+        (!left.is_empty()).then_some(left)
+    }
     pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.chosen.clear();
         self.input
@@ -250,7 +335,8 @@ impl People {
         self.turn += 1;
         let turn = self.turn;
         let query = self.input.read(cx).value().trim().to_owned();
-        if self.patient && query.is_empty() {
+        if (self.patient || self.inline) && query.is_empty() {
+            self.found.clear();
             self.open = false;
             return cx.notify();
         }
@@ -278,8 +364,23 @@ impl People {
                             this.without.contains(&one.id)
                                 || this.chosen.iter().any(|chosen| chosen.id == one.id)
                         };
-                        this.found = answer
+                        let deliverable = |one: &Found| {
+                            let label = one
+                                .member_emails
+                                .as_ref()
+                                .is_some_and(|all| !all.is_empty());
+                            !this.addresses || one.email.is_some() || label
+                        };
+                        let results: Vec<_> = answer
                             .results
+                            .into_iter()
+                            .filter(|one| deliverable(one))
+                            .collect();
+                        let behind = results
+                            .iter()
+                            .filter_map(|one| Some((one.id.clone(), one.member_emails.clone()?)));
+                        this.behind = behind.collect();
+                        this.found = results
                             .into_iter()
                             .map(Someone::from)
                             .filter(|one| !known(one))
@@ -298,19 +399,8 @@ impl People {
             return self.choose(one, window, cx);
         }
         let typed = self.input.read(cx).value().trim().to_owned();
-        if self.addresses
-            && typed
-                .split_once('@')
-                .is_some_and(|(_, host)| host.contains('.'))
-        {
-            let one = Someone {
-                kind: "address".into(),
-                id: typed.clone(),
-                name: typed.clone(),
-                email: Some(typed),
-                ..Default::default()
-            };
-            self.choose(one, window, cx);
+        if self.addresses && is_address(&typed) {
+            self.choose(typed_address(bare(&typed)), window, cx);
         }
     }
 
@@ -318,7 +408,19 @@ impl People {
         while self.chosen.len() >= self.most {
             self.chosen.remove(0);
         }
-        self.chosen.push(one);
+        match self
+            .behind
+            .get(&one.id)
+            .filter(|_| self.addresses && one.kind == "label")
+        {
+            Some(all) => {
+                let known = self.emails();
+                let new = all.iter().filter(|address| !known.contains(address));
+                self.chosen
+                    .extend(new.map(|address| typed_address(address)));
+            }
+            None => self.chosen.push(one),
+        }
         self.found.clear();
         self.open = false;
         self.input.update(cx, |input, cx| {
@@ -450,15 +552,24 @@ impl Render for People {
                     _ => {}
                 }
             }))
-            .when(!chips.is_empty(), |field| {
-                field.child(row().flex_wrap().gap(px(6.)).children(chips))
+            .map(|field| {
+                if self.inline {
+                    let typed = Input::new(&self.input).appearance(false).bordered(false);
+                    let typed = div().flex_1().min_w(px(140.)).child(typed);
+                    let line = row().flex_wrap().gap(px(6.)).children(chips).child(typed);
+                    return field.child(div().relative().child(line).children(found));
+                }
+                field
+                    .when(!chips.is_empty(), |field| {
+                        field.child(row().flex_wrap().gap(px(6.)).children(chips))
+                    })
+                    .child(
+                        div()
+                            .relative()
+                            .child(Input::new(&self.input))
+                            .children(found),
+                    )
             })
-            .child(
-                div()
-                    .relative()
-                    .child(Input::new(&self.input))
-                    .children(found),
-            )
     }
 }
 
