@@ -9,7 +9,7 @@ Technical design: [DESIGN.md](DESIGN.md). Implementation plan: [PLAN.md](PLAN.md
 | Work packages | DT1 to DT9, in the [roadmap](../../docs/roadmap.md#the-desktop-client) |
 | Read first | [Decision 0138](../../docs/decisions/0138-native-desktop-client.md), [Clients](../../docs/design/clients.md) |
 | Depends on | The server's published protocols at run time; the token files of `interfaces/` when it is built. No package of the page or the server |
-| Today | DT1 is in progress. The client finds a workspace, signs the person in through their browser, keeps the session in the system's keychain and shows who is connected where. It has no application of the workspace yet, and no package to install |
+| Today | DT1 is done. The client finds a workspace, signs the person in through their browser, keeps the session in the system's keychain and shows who is connected where. It has no application of the workspace yet, and no package to install |
 
 ## Run it
 
@@ -52,7 +52,7 @@ cd apps/desktop && cargo run -p ows-desktop
 
 | Step | Delivers | State |
 | --- | --- | --- |
-| DT1.1 | What an address answers, the hand-over of a session, the page's two ways to it | in progress |
-| DT1.2 | The first window: address, sign-in, the packs' colors, English and Chinese, and the workflow on three systems | in progress |
+| DT1.1 | What an address answers, the hand-over of a session, the page's two ways to it | done |
+| DT1.2 | The first window: address, sign-in, the packs' colors, English and Chinese, and the workflow on three systems | done |
 
 Set a step's state here when it is merged (`planned`, `in progress`, `done`), and keep the "Today" line true.
