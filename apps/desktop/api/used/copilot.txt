@@ -1,3 +1,4 @@
 copilot.meetingprep.get
 copilot.meetingprep.settings
 copilot.meetingprep.configure
+copilot.pendingchange.undo

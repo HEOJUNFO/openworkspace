@@ -11,3 +11,17 @@ notifications.attention.snooze
 notifications.attention.dismiss
 notifications.attention.restore
 notifications.attention.open
+notifications.notification.test
+notifications.subscription.list
+notifications.subscription.set
+notifications.device.list
+notifications.device.revoke
+notifications.attention.nextcard
+notifications.attention.present
+notifications.attention.collapse
+notifications.attention.mutekind
+notifications.attention.preferences.get
+notifications.attention.preferences.update
+notifications.attention.digest
+notifications.attention.kinds
+notifications.attention.create

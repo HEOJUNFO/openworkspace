@@ -1,3 +1,6 @@
 workspace.module.list
+workspace.request.cancel
+workspace.request.decide
+workspace.request.get
 workspace.request.list
 workspace.task.cancel

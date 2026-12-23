@@ -4,3 +4,5 @@ drive.file.trash
 drive.file.update
 drive.file.versions
 drive.policy.creation.get
+drive.access.request
+drive.approval.request
