@@ -5765,6 +5765,7 @@ dependencies = [
  "ows-todos",
  "ows-ui",
  "ows-web",
+ "serde_json",
  "winresource",
 ]
 

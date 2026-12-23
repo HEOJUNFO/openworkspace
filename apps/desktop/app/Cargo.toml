@@ -28,6 +28,13 @@ gpui_platform = { workspace = true, features = ["test-support"] }
 ows-client = { path = "../client", features = ["testing"] }
 ows-shell = { path = "../shell", features = ["testing"] }
 ows-ui = { path = "../ui", features = ["testing"] }
+ows-web = { path = "../web", features = ["testing"] }
+serde_json.workspace = true
+
+# Real windows on the main thread, for what pages draw.
+[[test]]
+name = "pages"
+harness = false
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 gpui_platform_apple = "=0.3.0"
