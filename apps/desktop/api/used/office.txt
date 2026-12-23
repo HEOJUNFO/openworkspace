@@ -1,1 +1,2 @@
+office.document.create
 office.template.builtin.gallery
