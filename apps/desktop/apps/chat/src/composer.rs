@@ -208,6 +208,11 @@ impl Composer {
         cx.notify();
     }
 
+    /// Begins a message with what is already written.
+    pub fn start(&mut self, draft: Draft, window: &mut Window, cx: &mut Context<Self>) {
+        self.show(draft, window, cx);
+        self.field.update(cx, |field, cx| field.focus(window, cx));
+    }
     pub fn quote(&mut self, quoted: Quoted, window: &mut Window, cx: &mut Context<Self>) {
         self.stop_editing(window, cx);
         self.quote = Some(quoted);

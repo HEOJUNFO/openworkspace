@@ -2,6 +2,7 @@
 
 use super::{Found, Line, Of};
 use crate::faces::{cover, room_face};
+use crate::feeds;
 use crate::message::sender_face;
 use crate::place::RoomPlace;
 use crate::wire::{JoinRoom, Post};
@@ -39,6 +40,13 @@ impl Found {
             Line::Nothing(words) => {
                 let words = quiet(cx.text(words), cx);
                 words.px(px(16.)).py(px(8.)).into_any_element()
+            }
+            Line::Notice(notice) => {
+                let view = cx.entity().downgrade();
+                let marks: feeds::Marks = std::rc::Rc::new(move |id, read, window, cx| {
+                    let _ = view.update(cx, |_, cx| feeds::mark(vec![id], read, window, cx));
+                });
+                feeds::card(notice, marks, cx)
             }
             Line::Room(room) => self.room_line(room, cx),
             Line::Space(space) => self.space_line(space, cx),
@@ -220,6 +228,7 @@ impl Found {
         let action = if space.joined {
             let to = route.clone();
             button("open-space", "chat.open")
+                .outline()
                 .on_click(move |_, window, cx| open(to.clone(), window, cx))
                 .named(format!("open-space {name}"))
                 .into_any_element()

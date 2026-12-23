@@ -1,6 +1,11 @@
 //! What can be done with a conversation or a section of the list, as menus.
 
-use crate::{Chat, place::Place, side::Shown, wire::Room};
+use crate::{
+    Chat,
+    place::Place,
+    side::{ALL, Shown},
+    wire::Room,
+};
 use gpui::{
     AnyElement, App, Context, DismissEvent, Entity, Focusable, IntoElement, ParentElement, Pixels,
     Point, SharedString, Subscription, Window, anchored, deferred, px,
@@ -504,6 +509,27 @@ impl Chat {
                 move |_, _, cx| Shown::change(&waiting, cx, |shown| shown.unread = !shown.unread),
             ),
         ];
+        let (whole, usual) = (id.to_owned(), id.to_owned());
+        let height = vec![
+            item(
+                "all rows",
+                "expand_content",
+                cx.text("chat.sections.all"),
+                move |this, _, cx| {
+                    this.whole.remove(&whole);
+                    Shown::change(&whole, cx, |shown| shown.rows = Some(ALL));
+                },
+            ),
+            item(
+                "usual rows",
+                "height",
+                cx.text("chat.sections.reset"),
+                move |this, _, cx| {
+                    this.whole.remove(&usual);
+                    Shown::change(&usual, cx, |shown| shown.rows = None);
+                },
+            ),
+        ];
         let sections = &self.book.read(cx).sections;
         let mut own = vec![];
         if let Some(at) = sections.iter().position(|section| section.id == id) {
@@ -551,6 +577,6 @@ impl Chat {
                 },
             ));
         }
-        self.pop(at, vec![display, own], window, cx);
+        self.pop(at, vec![display, height, own], window, cx);
     }
 }

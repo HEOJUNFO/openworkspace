@@ -1,7 +1,12 @@
 //! Forwarding a message: to whom, with what words and which copies of its files. The person sees what each one will
 //! get before anything is sent.
 
-use crate::{new::Recipients, sending::new_id, timeline::Timeline, wire::Post};
+use crate::{
+    new::{Finds, Recipients},
+    sending::new_id,
+    timeline::Timeline,
+    wire::Post,
+};
 use gpui::{
     AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Window, div, prelude::*, px,
@@ -78,7 +83,10 @@ impl Timeline {
 impl Forward {
     fn new(post: Post, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let kinds = ["me", "member", "conversation", "target", "outsidePerson"];
-        let from = Some((post.conversation.clone(), post.id.clone()));
+        let from = Finds::Forward {
+            from: post.conversation.clone(),
+            message: post.id.clone(),
+        };
         let finds = cx.new(|cx| Recipients::new(&kinds, from, window, cx));
         let picked = cx.subscribe(
             &finds,
@@ -372,6 +380,7 @@ impl Render for Forward {
         let done = self.sent.is_some();
         let edit = (self.review.is_some() && !done).then(|| {
             Button::new("forward-edit")
+                .outline()
                 .label(cx.text("chat.forward.edit"))
                 .on_click(cx.listener(|this, _, _, cx| {
                     (this.review, this.problem) = (None, None);
@@ -380,6 +389,7 @@ impl Render for Forward {
                 .named("forward-edit")
         });
         let close = Button::new("forward-close")
+            .outline()
             .label(cx.text(if done { "chat.done" } else { "chat.cancel" }))
             .on_click(|_, window, cx| window.close_dialog(cx))
             .named("forward-close");

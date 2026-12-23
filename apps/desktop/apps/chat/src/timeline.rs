@@ -1,6 +1,8 @@
 //! One timeline: the messages of a conversation or of a thread in it, and the field below them. It holds its place
 //! while older messages come in above, and stays at the end while new ones arrive.
 
+mod news;
+
 use crate::{
     actions::Held,
     arrange,
@@ -14,7 +16,7 @@ use crate::{
     survey,
     tasks::{Wanted, ask_task},
     translate::Read,
-    wire::{GetPost, GetRoom, ListPosts, Post, Posts, Room},
+    wire::{ListPosts, Post, Posts, Room},
 };
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FollowMode, IntoElement, ListAlignment,
@@ -23,7 +25,7 @@ use gpui::{
 };
 use ows_api::chat;
 use ows_ui::{
-    Calls, Loaded, Named, News, Paints, When, Words, Workspace,
+    Calls, Loaded, Named, Paints, When, Words, Workspace,
     parts::{column, empty, failed, icon_button, row, toast, toast_problem, waiting_rows},
 };
 use std::collections::{HashMap, HashSet};
@@ -55,6 +57,8 @@ pub struct Timeline {
     older: bool,
     newer: bool,
     reading: bool,
+    /// Something came while messages were read already.
+    late: bool,
     pub rows: Vec<Row>,
     places: HashMap<String, usize>,
     pub list: ListState,
@@ -81,6 +85,8 @@ pub struct Timeline {
     pub revealed: HashSet<String>,
     /// The messages in the reader's own language.
     pub read_in: HashMap<String, Read>,
+    /// Why the workspace did not translate what was asked of it.
+    pub untranslated: Option<SharedString>,
     pub receipts: Receipts,
     /// What the agent can sum up of what was unread when the conversation was opened.
     pub catchup: Option<(Entity<CatchUp>, Subscription)>,
@@ -134,6 +140,7 @@ impl Timeline {
             older: false,
             newer: false,
             reading: false,
+            late: false,
             rows: vec![],
             places: HashMap::new(),
             list,
@@ -151,21 +158,17 @@ impl Timeline {
             unfolded: HashSet::new(),
             revealed: HashSet::new(),
             read_in: HashMap::new(),
+            untranslated: None,
             receipts: Receipts::default(),
             catchup: None,
             _subscriptions: vec![written, extra, live, back],
         };
+        let drafts = cx.observe(&this.book, |this, _, cx| this.drafts_changed(cx));
+        this._subscriptions.push(drafts);
         // One that was under way when the client ended may have arrived: sending it again under its id is safe.
         let unsent: Option<Vec<Unsent>> = Workspace::of(cx).store.choice(&this.unsent_place());
         this.unsent = unsent.unwrap_or_default();
-        for id in this
-            .unsent
-            .iter()
-            .map(|unsent| unsent.id.clone())
-            .collect::<Vec<_>>()
-        {
-            this.deliver(&id, window, cx);
-        }
+        this.deliver_all(cx);
         this.read(message, window, cx);
         this.watch_receipts(window, cx);
         this.watch_end(window, cx);
@@ -220,22 +223,7 @@ impl Timeline {
                 this.older = page.older;
                 this.take(page, cx);
             }
-        });
-    }
-
-    /// Reads what came after the last message that is shown.
-    fn read_newer(&mut self, cx: &mut Context<Self>) {
-        if std::mem::replace(&mut self.reading, true) {
-            return;
-        }
-        let mut input = self.page();
-        input.after = Some(self.posts.last().map_or(0, |post| post.position));
-        cx.call::<ListPosts>(input, |this, answer, cx| {
-            this.reading = false;
-            if let Ok(page) = answer {
-                this.newer = page.newer;
-                this.take(page, cx);
-            }
+            this.catch_up(cx);
         });
     }
 
@@ -255,98 +243,6 @@ impl Timeline {
             Ok(at) => self.posts[at] = post,
             Err(at) => self.posts.insert(at, post),
         }
-    }
-
-    fn hear(&mut self, news: &News, cx: &mut Context<Self>) {
-        let event = match news {
-            News::Event(event) => event,
-            News::Reread => return self.read_newer(cx),
-            _ => return,
-        };
-        let given = |name: &str| event.data.get(name).and_then(|value| value.as_str());
-        if given("conversation") != Some(&self.room.id) {
-            return;
-        }
-        let Some(kind) = event.kind.strip_prefix("chat.") else {
-            return;
-        };
-        let about = [
-            "conversation.",
-            "member.",
-            "membership.",
-            "preference.",
-            "policy.",
-            "agent.",
-            "ephemeral.",
-        ];
-        if about.iter().any(|about| kind.starts_with(about)) {
-            self.read_room(cx);
-        }
-        let of_message = [
-            "message.",
-            "reaction.changed",
-            "read.changed",
-            "thread.",
-            "call.",
-            "agent.disputed",
-            "ephemeral.displayed",
-        ];
-        let thread = given("thread");
-        if kind == "message.created" && thread == self.thread.as_deref() {
-            if !self.newer {
-                self.read_newer(cx);
-            }
-            // Whoever answers follows the thread from then on, and its replies are counted at its root.
-            if let Some(root) = thread {
-                self.read_one(root, cx);
-            }
-        } else if of_message.iter().any(|about| kind.starts_with(about)) {
-            // A reply changes what stands under the message its thread began with.
-            for id in [given("message"), thread].into_iter().flatten() {
-                self.read_one(id, cx);
-            }
-        }
-    }
-
-    /// Reads what the conversation is now: its name, who is in it, and what one may do there.
-    fn read_room(&mut self, cx: &mut Context<Self>) {
-        let input = chat::ConversationGetInput {
-            conversation: self.room.id.clone(),
-            ..Default::default()
-        };
-        cx.call::<GetRoom>(input, |this, answer, cx| {
-            let Ok(room) = answer else { return };
-            this.room = room.clone();
-            this.composer.update(cx, |composer, cx| {
-                composer.room = room;
-                cx.notify();
-            });
-        });
-    }
-
-    pub fn read_one(&mut self, id: &str, cx: &mut Context<Self>) {
-        let is_root = self.root.as_ref().is_some_and(|root| root.id == id);
-        if !is_root && !self.posts.iter().any(|post| post.id == id) {
-            return;
-        }
-        let input = chat::MessageGetInput {
-            conversation: self.room.id.clone(),
-            message: id.to_owned(),
-            ..Default::default()
-        };
-        cx.call::<GetPost>(input, move |this, answer, cx| {
-            let Ok(post) = answer else { return };
-            this.changed(post, cx);
-        });
-    }
-    /// Takes a message as it is now.
-    pub fn changed(&mut self, post: Post, cx: &mut Context<Self>) {
-        if self.root.as_ref().is_some_and(|root| root.id == post.id) {
-            self.root = Some(post);
-        } else {
-            self.put(post);
-        }
-        self.lay(cx);
     }
 
     /// Goes to a message: at once where it is laid out, else by reading what stands around it.
@@ -430,7 +326,7 @@ impl Timeline {
             ..Default::default()
         };
         self.composer
-            .update(cx, |composer, cx| composer.show(draft, window, cx));
+            .update(cx, |composer, cx| composer.start(draft, window, cx));
     }
 
     /// The messages that are there, in their order, without the one a thread began with.
@@ -648,9 +544,14 @@ impl Render for Timeline {
         let away = self.newer || self.list.is_scrolled_to_end() == Some(false);
         let back = away.then(|| {
             let latest = icon_button("latest", "arrow_downward", cx.text("chat.latest"))
+                .outline()
                 .on_click(cx.listener(|this, _, window, cx| this.latest(window, cx)));
             let place = div().absolute().right(px(24.)).bottom(px(12.));
             place.child(latest.named("latest"))
+        });
+        let draft = self.draft_waits(cx).map(|draft| {
+            let place = div().absolute().top(px(8.)).right(px(24.));
+            place.child(draft)
         });
         column()
             .size_full()
@@ -661,6 +562,7 @@ impl Render for Timeline {
                     .flex_1()
                     .min_h_0()
                     .child(body)
+                    .children(draft)
                     .children(back)
                     .named("timeline"),
             )

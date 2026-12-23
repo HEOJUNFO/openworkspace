@@ -192,6 +192,9 @@ pub struct Post {
     pub notice: Option<Notice>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approval_card: Option<Approval>,
+    /// How the message may be shown in place of its text.
+    #[serde(rename = "post", skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<Presentation>,
     pub ai_generated: bool,
 }
 impl Deref for Post {
@@ -303,6 +306,21 @@ pub struct NoticeAgent {
     pub id: String,
     pub name: String,
     pub of: Option<String>,
+}
+
+/// A message with a title, a lead and points under it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Presentation {
+    pub title: String,
+    pub lead: String,
+    pub points: Vec<Point>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Point {
+    pub label: String,
+    pub detail: String,
 }
 
 /// A request that waits for a decision, as its card in a conversation.

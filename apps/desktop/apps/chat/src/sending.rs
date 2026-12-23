@@ -56,7 +56,7 @@ impl Timeline {
         self.keep_unsent(cx);
         self.lay(cx);
         self.latest(window, cx);
-        self.deliver(&id, window, cx);
+        self.deliver(vec![id], cx);
     }
 
     pub fn unsent_place(&self) -> String {
@@ -76,19 +76,27 @@ impl Timeline {
         self.lay(cx);
     }
 
-    /// Sends what waits. The id stays the same, so that a second try never makes a second message.
-    pub fn deliver(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) {
+    /// Sends everything that waits, as when the connection is back.
+    pub fn deliver_all(&mut self, cx: &mut Context<Self>) {
+        let ids = self.unsent.iter().map(|unsent| unsent.id.clone());
+        self.deliver(ids.collect(), cx);
+    }
+    /// Sends what waits, one after the other, so that it arrives in the order it was written in. The ids stay the
+    /// same, so that a second try never makes a second message.
+    pub fn deliver(&mut self, ids: Vec<String>, cx: &mut Context<Self>) {
+        let mut ids = ids.into_iter();
+        let Some(id) = ids.next() else { return };
+        let rest = ids.collect();
         let Some(unsent) = self.unsent.iter_mut().find(|unsent| unsent.id == id) else {
-            return;
+            return self.deliver(rest, cx);
         };
         unsent.problem = None;
         let input = chat::MessageSendInput {
             thread: self.thread.clone(),
-            id: Some(id.to_owned()),
+            id: Some(id.clone()),
             ..unsent.draft.message(&home(cx), &self.room.id)
         };
-        let id = id.to_owned();
-        cx.call_in::<SendPost>(window, input, move |this, answer, _, cx| {
+        cx.call::<SendPost>(input, move |this, answer, cx| {
             match answer {
                 Ok(post) => this.put(post),
                 Err(error) => {
@@ -100,6 +108,7 @@ impl Timeline {
             }
             this.keep_unsent(cx);
             this.lay(cx);
+            this.deliver(rest, cx);
         });
         cx.notify();
     }

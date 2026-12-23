@@ -296,10 +296,16 @@ impl Timeline {
                 )
                 .named("more")
         };
+        // At a message of one's own it stands beside the mark that says who read it.
+        let aside = if post.is_mine(&Workspace::of(cx).me.user.id) {
+            46.
+        } else {
+            20.
+        };
         let bar = row()
             .absolute()
-            .top(px(-2.))
-            .right(px(20.))
+            .top(px(-6.))
+            .right(px(aside))
             .p(px(2.))
             .gap(px(2.))
             // It must not hide the row from the mouse: the row would no longer be hovered, and take the buttons away

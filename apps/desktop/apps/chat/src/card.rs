@@ -1,10 +1,11 @@
 //! Files in messages and lists: pictures as they are, everything else as a card, and what can be done with them.
 
+use crate::viewer;
 use gpui::{
     AnyElement, App, ClickEvent, Div, IntoElement, ObjectFit, ParentElement, SharedString,
     Stateful, Styled, Window, div, prelude::*, px,
 };
-use gpui_component::{Sizable, WindowExt, button::ButtonVariants};
+use gpui_component::{Sizable, button::ButtonVariants};
 use ows_api::chat;
 use ows_client::transfer;
 use ows_ui::{
@@ -62,18 +63,19 @@ pub fn about(file: &chat::message_get::File, cx: &App) -> SharedString {
 }
 
 /// Saves a file on this computer, where the person says.
-pub fn save(file: &chat::message_get::File, window: &mut Window, cx: &mut App) {
-    let (id, name) = (file.id.clone(), file.name.clone().unwrap_or_default());
+pub fn save(id: &str, name: &str, window: &mut Window, cx: &mut App) {
+    let id = id.to_owned();
     let api = Workspace::of(cx).api.clone();
-    // The question where to save belongs to a view of its own: a card has none.
+    // The question where to save belongs to a view of its own: a card has none. The answer holds on to it, for
+    // nobody else does.
     let keeper = cx.new(|_| Keeper);
+    let kept = keeper.clone();
     keeper.update(cx, |_, cx| {
-        files::place(&name, window, cx, move |_, to, window, cx| {
+        files::place(name, window, cx, move |_, to, window, cx| {
             let saved = work::aside(move || {
                 let route = transfer::content_of(&id);
                 transfer::download(&api, &route, Path::new(&to), |_, _| true)
             });
-            let kept = cx.entity();
             cx.spawn_in(window, async move |_, cx| {
                 let Ok(answer) = saved.await else { return };
                 let _ = cx.update(|window, cx| match answer {
@@ -88,10 +90,12 @@ pub fn save(file: &chat::message_get::File, window: &mut Window, cx: &mut App) {
 }
 struct Keeper;
 
-/// What a click on a file does: a picture grows, everything else opens in the app it belongs to.
+/// What a click on a file does: a picture or a text is shown here, everything else opens in the app it belongs to.
 fn open_file(file: &chat::message_get::File, window: &mut Window, cx: &mut App) {
-    if picture_of(file).is_some() {
-        view_picture(file, window, cx);
+    let name = name_of(file, cx);
+    let kind = file.media_type.as_deref();
+    if has(file) && is_upload(file) && viewer::shows(&name, kind) {
+        viewer::show(&file.id, name, kind, window, cx);
     } else if has(file) {
         open(
             route_of(&file.id, file.kind.as_deref().unwrap_or_default()),
@@ -99,53 +103,6 @@ fn open_file(file: &chat::message_get::File, window: &mut Window, cx: &mut App) 
             cx,
         );
     }
-}
-
-/// A picture as large as the window allows, with its name and what can be done with it.
-pub fn view_picture(file: &chat::message_get::File, window: &mut Window, cx: &mut App) {
-    let file = file.clone();
-    let size = window.viewport_size();
-    window.open_dialog(cx, move |dialog, window, cx| {
-        let path = transfer::content_of(&file.id);
-        let shown = picture(&path, window, cx).map(|picture| {
-            picture
-                .size_full()
-                .object_fit(ObjectFit::Contain)
-                .into_any_element()
-        });
-        let shown = shown.unwrap_or_else(|| ows_ui::parts::waiting(cx).into_any_element());
-        let (saved, there) = (file.clone(), route_of(&file.id, "upload"));
-        let actions = row()
-            .gap(px(4.))
-            .child(
-                icon_button("save-picture", "download", cx.text("chat.media.download"))
-                    .on_click(move |_, window, cx| save(&saved, window, cx))
-                    .named("save-picture"),
-            )
-            .child(
-                icon_button(
-                    "picture-in-drive",
-                    "open_in_new",
-                    cx.text("chat.media.openInDrive"),
-                )
-                .on_click(move |_, window, cx| {
-                    window.close_dialog(cx);
-                    open(there.clone(), window, cx);
-                })
-                .named("picture-in-drive"),
-            );
-        dialog
-            .w(size.width * 0.86)
-            .title(row().gap(px(12.)).child(name_of(&file, cx)).child(actions))
-            .child(
-                div()
-                    .relative()
-                    .w_full()
-                    .h(size.height * 0.68)
-                    .child(shown)
-                    .named("picture-viewer"),
-            )
-    });
 }
 
 /// A file as a line: its icon, its name and what is known of it. A click opens it.
@@ -178,7 +135,8 @@ pub fn line(file: &chat::message_get::File, lead: SharedString, cx: &App) -> Sta
         .children(saves)
 }
 fn save_button(file: &chat::message_get::File, cx: &App) -> AnyElement {
-    let (saved, name) = (file.clone(), name_of(file, cx));
+    let (saved, name) = (file.id.clone(), name_of(file, cx));
+    let named = format!("save {name}");
     icon_button(
         SharedString::from(format!("save {}", file.id)),
         "download",
@@ -188,9 +146,9 @@ fn save_button(file: &chat::message_get::File, cx: &App) -> AnyElement {
     .ghost()
     .on_click(move |_, window, cx| {
         cx.stop_propagation();
-        save(&saved, window, cx);
+        save(&saved, &name, window, cx);
     })
-    .named(format!("save {name}"))
+    .named(named)
     .into_any_element()
 }
 
@@ -230,7 +188,7 @@ pub fn draw(
                     .cursor_pointer()
                     .children(shown)
                     .children(waits)
-                    .on_click(move |_, window, cx| view_picture(&opened, window, cx)),
+                    .on_click(move |_, window, cx| open_file(&opened, window, cx)),
             )
             .child(
                 row()

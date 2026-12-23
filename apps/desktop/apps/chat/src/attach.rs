@@ -4,7 +4,7 @@
 use crate::{
     composer::Composer,
     draft::{Draft, File},
-    drive,
+    drive, viewer,
 };
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, Image, IntoElement, ParentElement, Styled,
@@ -151,14 +151,14 @@ impl Composer {
                 size,
                 step: Step::Going(Arc::default()),
             };
-            self.start(&mut file, cx);
+            self.upload(&mut file, cx);
             self.files.push(file);
         }
         self.field.update(cx, |field, cx| field.focus(window, cx));
         cx.notify();
     }
 
-    fn start(&self, file: &mut Attached, cx: &mut Context<Self>) {
+    fn upload(&self, file: &mut Attached, cx: &mut Context<Self>) {
         let Some(path) = file.path.clone() else {
             return;
         };
@@ -227,7 +227,7 @@ impl Composer {
             return;
         };
         let mut file = self.files.remove(at);
-        self.start(&mut file, cx);
+        self.upload(&mut file, cx);
         self.files.insert(at, file);
         cx.notify();
     }
@@ -279,9 +279,17 @@ impl Composer {
                 }
             };
             let failed = again.is_some();
+            let shown = file.ready().filter(|file| viewer::shows(&file.name, None));
             let words = column()
+                .id(("look", key))
+                .relative()
                 .flex_1()
                 .min_w_0()
+                .when_some(shown, |words, file| {
+                    words.cursor_pointer().on_click(move |_, window, cx| {
+                        viewer::show(&file.id, file.name.clone().into(), None, window, cx);
+                    })
+                })
                 .child(div().truncate().child(name.clone()))
                 .child(
                     quiet(lead, cx)
@@ -308,7 +316,7 @@ impl Composer {
                 })
                 .rounded(px(8.))
                 .child(symbol(icon_of(&name)).size(px(20.)))
-                .child(words)
+                .child(words.named(format!("look {name}")))
                 .children(again)
                 .child(away)
                 .children(bar)

@@ -42,9 +42,12 @@ chat.file.list
 chat.flag.list
 chat.flag.resolve
 chat.forward.preview
+chat.forwardrule.create
+chat.forwardrule.customize
 chat.forwardrule.list
 chat.forwardrule.members
 chat.forwardrule.pause
+chat.forwardrule.preview
 chat.forwardrule.remove
 chat.forwardrule.resume
 chat.forwardrule.supervise

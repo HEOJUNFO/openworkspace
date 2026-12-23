@@ -1,6 +1,6 @@
 //! A question to an agent of the organization about what is shared in a space. Only the one who asks sees the answer.
 
-use crate::{card::route_of, place::RoomPlace, wire::Room};
+use crate::{apps::question_title, card::route_of, place::RoomPlace, wire::Room};
 use gpui::{
     App, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Window, div,
     prelude::*, px,
@@ -81,10 +81,7 @@ pub fn open(room: &Room, agent: &str, window: &mut Window, cx: &mut App) {
         problem: None,
         busy: false,
     });
-    let title = cx.text_with(
-        "chat.spaceQuestion.withMessages",
-        &[("name", (&agent.name).into())],
-    );
+    let title = question_title(room, &agent.name, cx);
     window.open_dialog(cx, move |dialog, _, _| {
         dialog
             .w(px(560.))
@@ -242,6 +239,7 @@ impl Render for Question {
             answer.named("agent-answer")
         });
         let look = Button::new("find-sources")
+            .outline()
             .label(cx.text("chat.spaceQuestion.look"))
             .disabled(!ready)
             .on_click(cx.listener(|this, _, window, cx| this.look(window, cx)))

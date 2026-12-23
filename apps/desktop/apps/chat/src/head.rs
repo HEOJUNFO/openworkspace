@@ -3,6 +3,8 @@
 use crate::{
     Chat,
     agent::{agent_entry, open_agent},
+    apps::question_title,
+    arrange::{arranges, ask_meeting},
     faces::room_face,
     menus::item,
     panel::Tool,
@@ -170,8 +172,9 @@ impl Chat {
         };
         let mine = ends.initiator == Workspace::of(cx).me.user.id;
         let (timed, ended) = (room.clone(), room.clone());
-        let button =
-            |name: &'static str, label: &str| Button::new(name).small().label(cx.text(label));
+        let button = |name: &'static str, label: &str| {
+            Button::new(name).small().outline().label(cx.text(label))
+        };
         let timers = mine.then(|| {
             button("timers", "chat.ephemeral.timersAction")
                 .on_click(
@@ -307,6 +310,9 @@ impl Chat {
                 label,
                 to(Self::space_settings),
             ));
+            let label = cx.text("chat.rules.title");
+            let show = to(Self::show_forwarding);
+            manage.push(item("forwarding", "forward", label, show));
             // Where there is none, a manager who may not appoint one is told why.
             if room.agent.is_some() || room.manages() {
                 let label = cx.text(if room.agent.is_some() {
@@ -350,6 +356,33 @@ impl Chat {
                 to(Self::make_space),
             ));
         }
+        if room.allows("enableApps") && room.kind() != "self" && room.kind() != "ephemeral" {
+            let label = cx.text("chat.appsAndIntegrations");
+            manage.push(item("apps", "widgets", label, to(Self::show_apps)));
+        }
+        let asked = room.mentionable_organization_agents.iter().flatten();
+        let mut tools: Vec<_> = asked
+            .map(|agent| {
+                let place = RoomPlace {
+                    ask: Some(agent.id.clone()),
+                    ..RoomPlace::of(id)
+                };
+                let label = question_title(&room, &agent.name, cx);
+                let name = format!("ask {}", agent.name);
+                item(name, "smart_toy", label, move |_, window, cx| {
+                    open(place.route(), window, cx)
+                })
+            })
+            .collect();
+        if arranges(&room) {
+            let label = cx.text("chat.meeting.arrange");
+            tools.push(item(
+                "arrange",
+                "event",
+                label,
+                to(|_, room, window, cx| ask_meeting(room, None, window, cx)),
+            ));
+        }
         let mut exit = vec![];
         if room.kind() != "ephemeral" {
             let label = cx.text("chat.clearHistory.action");
@@ -376,6 +409,6 @@ impl Chat {
             exit.extend(self.direct_items(&room, cx));
         }
         let news = self.news_items(&room, at, cx);
-        self.pop(at, vec![keep, news, manage, exit], window, cx);
+        self.pop(at, vec![keep, news, tools, manage, exit], window, cx);
     }
 }

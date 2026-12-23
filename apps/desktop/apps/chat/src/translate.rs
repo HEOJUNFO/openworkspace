@@ -114,7 +114,13 @@ impl Timeline {
             for id in &messages {
                 this.read_in.insert(id.clone(), Read::AsWritten);
             }
-            let Ok(answer) = answer else { return };
+            let answer = match answer {
+                Ok(answer) => answer,
+                Err(error) => {
+                    this.untranslated = Some(cx.problem(&error));
+                    return cx.notify();
+                }
+            };
             for one in answer.messages.into_iter().flatten() {
                 if let Some(text) = one.text.filter(|_| one.state == "translated") {
                     let read = Read::Translated {

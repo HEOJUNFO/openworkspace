@@ -1,6 +1,11 @@
 //! The tasks of a conversation, and the dialog that makes or changes one.
 
-use crate::{form::Form, place::RoomPlace, wire::Room};
+use crate::{
+    form::Form,
+    place::RoomPlace,
+    task_card,
+    wire::{Room, SendPost},
+};
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, Window, div, prelude::*, px,
@@ -183,6 +188,25 @@ impl Tasks {
             .small()
             .on_click(move |_, window, cx| open(place.route(), window, cx))
         });
+        let discuss = known.filter(|_| self.room.allows("post")).map(|person| {
+            let workspace = Workspace::of(cx).me.workspace.as_ref();
+            let workspace = workspace.map(|one| one.id.clone()).unwrap_or_default();
+            let (room, id) = (&self.room.id, &item.id);
+            let input = task_card::message(room, id, &person.id, &person.name, &workspace);
+            let name = SharedString::from(format!("discuss {}", item.title));
+            icon_button(
+                SharedString::from(format!("discuss {id}")),
+                "chat",
+                cx.text("chat.tasks.discuss"),
+            )
+            .small()
+            .on_click(cx.listener(move |_, _, window, cx| {
+                cx.call_in::<SendPost>(window, input.clone(), |this, answer, window, cx| {
+                    this.done(answer.map(|_| ()), window, cx);
+                });
+            }))
+            .named(name)
+        });
         let remove = mine.then(|| {
             let (view, name) = (cx.entity(), format!("remove-task {}", item.title));
             let (item, label) = (item.clone(), cx.text("chat.tasks.remove"));
@@ -247,6 +271,7 @@ impl Tasks {
                     .named(format!("task {}", item.title)),
             )
             .children(source)
+            .children(discuss)
             .children(remove)
             .child(person(
                 &owner.id,
@@ -267,7 +292,11 @@ impl Tasks {
             let button = Button::new(SharedString::from(format!("{word} {id}")))
                 .small()
                 .label(cx.text(label));
-            let button = if yes { button.primary() } else { button };
+            let button = if yes {
+                button.primary()
+            } else {
+                button.outline()
+            };
             button
                 .on_click(cx.listener(move |_, _, window, cx| {
                     let id = id.clone();
@@ -349,6 +378,13 @@ pub fn ask_task(
             &owner,
             wanted.people.clone(),
         )
+        .note(cx.text("chat.tasks.spaceHint"))
+        .only_if({
+            let me = me.clone();
+            move |form, cx| form.text("task-owner", cx) == me
+        })
+        .note(cx.text("chat.tasks.invitationHint"))
+        .only_if(move |form, cx| form.text("task-owner", cx) != me)
     } else {
         let hint = if wanted.list.is_some() {
             "chat.tasks.spaceHint"
@@ -435,6 +471,7 @@ impl Render for Tasks {
             board.items.iter().partition(|item| item.state == "done");
         let add = board.can_create.then(|| {
             Button::new("add-task")
+                .outline()
                 .icon(symbol("add"))
                 .label(cx.text("chat.tasks.new"))
                 .on_click(cx.listener(|this, _, window, cx| this.edit(None, window, cx)))

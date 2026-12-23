@@ -126,10 +126,12 @@ pub fn draw(
     if let Some(notice) = &post.notice {
         let words = crate::notice::said(notice, &timeline.room, cx);
         return quiet(words, cx)
+            .relative()
             .w_full()
             .px(px(20.))
             .py(px(6.))
             .text_center()
+            .named(format!("told {}", notice.kind))
             .into_any_element();
     }
     let gutter = headed.then(|| sender_face(&post.sender, 36., cx));
@@ -149,9 +151,14 @@ pub fn draw(
             .child(quiet(cx.clock().time(post.sent_at), cx))
     });
     let voice = timeline.voice(post, cx);
+    let cards = post.links.as_deref().unwrap_or_default();
+    let presentation = post.presentation.as_ref();
+    let presentation = presentation.filter(|shown| shown.matches(&post.text, cards));
     let words = if !post.is_whole() {
         Some(gone(timeline, post, cx))
-    } else if voice.is_some() || post.text.is_empty() {
+    } else if let Some(shown) = presentation {
+        Some(shown.draw(&post.id, cx))
+    } else if voice.is_some() || post.text.is_empty() || timeline.task_of(post).is_some() {
         None
     } else {
         let blocks = timeline.shown_blocks(post);
@@ -212,7 +219,9 @@ pub fn draw(
                 .children(timeline.translation_line(post, cx))
                 .children(files(timeline, post, window, cx))
                 .children(timeline.cards(post, window, cx))
+                .children(crate::secretary::received(post, cx))
                 .children(reactions(timeline, post, window, cx))
+                .children(timeline.review(post, window, cx))
                 .children(replies(timeline, post, cx)),
         )
         .child(div().absolute().right(px(20.)).bottom(px(4.)).child(state))
@@ -457,17 +466,17 @@ pub fn draw_unsent(unsent: &Unsent, cx: &mut Context<Timeline>) -> AnyElement {
                             let id = unsent.id.clone();
                             move |this, _, _, cx| this.drop_unsent(&id, cx)
                         }))
-                        .named("drop-unsent"),
+                        .named(format!("drop-unsent {}", unsent.draft.text)),
                 )
                 .child(
                     Button::new(SharedString::from(format!("retry {id}")))
                         .link()
                         .compact()
                         .label(cx.text("chat.retry"))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.deliver(&id, window, cx);
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.deliver(vec![id.clone()], cx);
                         }))
-                        .named("send-again"),
+                        .named(format!("send-again {}", unsent.draft.text)),
                 )
                 .into_any_element()
         }

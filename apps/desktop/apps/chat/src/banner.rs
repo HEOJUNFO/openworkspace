@@ -3,7 +3,8 @@
 
 use crate::{Chat, new::span, place::RoomPlace, wire::Room};
 use gpui::{
-    AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, px,
+    AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, prelude::*,
+    px,
 };
 use ows_api::chat;
 use ows_ui::{
@@ -79,6 +80,39 @@ impl Chat {
             lines.push(
                 line("history", words, cx)
                     .named("banner-history")
+                    .into_any_element(),
+            );
+        }
+        let open = self.room.ready();
+        if let Some(reason) = open.and_then(|open| open.read(cx).untranslated.clone()) {
+            let reason = reason.to_string();
+            let words = cx.text_with("chat.translationRefused", &[("reason", (&reason).into())]);
+            let close = icon_button("close-untranslated", "close", cx.text("chat.dismiss"));
+            let close = close.on_click(cx.listener(|this, _, _, cx| {
+                if let Some(open) = this.room.ready() {
+                    open.update(cx, |open, _| open.untranslated = None);
+                }
+                cx.notify();
+            }));
+            lines.push(
+                line("translate", words, cx)
+                    .child(close.named("close-untranslated"))
+                    .named("banner-untranslated")
+                    .into_any_element(),
+            );
+        }
+        let rules = self.rules.as_ref();
+        let rules = rules.map(|rules| rules.read(cx).lines(room.manages(), cx));
+        for (name, words) in rules.into_iter().flatten() {
+            let room = room.clone();
+            lines.push(
+                line("forward", words, cx)
+                    .id(name)
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.show_forwarding(&room, window, cx);
+                    }))
+                    .named(name)
                     .into_any_element(),
             );
         }

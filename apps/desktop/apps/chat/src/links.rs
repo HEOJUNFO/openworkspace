@@ -78,6 +78,9 @@ fn told(card: &chat::message_get::Card, room: &Room, cx: &App) -> SharedString {
 impl Timeline {
     /// The cards of the links in a message.
     pub fn links(&self, post: &Post, window: &mut Window, cx: &mut Context<Self>) -> Parts {
+        if let Some(task) = self.task_of(post) {
+            return vec![self.task_card(post, task, cx)];
+        }
         let links = post.links.iter().flatten();
         let mut cards: Parts = links
             .map(|card| self.link(post, card, window, cx))
@@ -90,7 +93,7 @@ impl Timeline {
         cards
     }
 
-    fn link(
+    pub fn link(
         &self,
         post: &Post,
         card: &chat::message_get::Card,
@@ -192,6 +195,7 @@ impl Timeline {
                 "chat.card.requestAccess"
             });
             Button::new(SharedString::from(format!("ask {id}")))
+                .outline()
                 .small()
                 .label(label)
                 .disabled(asked)
@@ -244,6 +248,7 @@ impl Timeline {
         };
         let (card, message) = (card.clone(), post.id.clone());
         let button = Button::new(SharedString::from(format!("access {}", card.r#ref.id)))
+            .outline()
             .xsmall()
             .label(label)
             .icon(symbol("arrow_drop_down"))
@@ -329,6 +334,8 @@ impl Timeline {
         let message = message.to_owned();
         cx.call_in::<chat::FileGrant>(window, input, move |this, answer, window, cx| {
             this.acted(&message, answer.map(|_| ()), window, cx);
+            // A draft that names the file tells who cannot open it.
+            this.book.update(cx, |book, cx| book.read_prepared(cx));
         });
     }
 }

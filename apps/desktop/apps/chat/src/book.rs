@@ -1,7 +1,10 @@
 //! What every part of the chat shares: the conversations, the person's own settings, their sections and invitations.
 //! It is read once, kept for the next start, and follows what changes.
 
-use crate::wire::{ListRooms, Room};
+use crate::{
+    secretary::{self, Prepared},
+    wire::{ListRooms, Room},
+};
 use gpui::{Context, Subscription, Task, Window};
 use ows_api::{chat, translation};
 use ows_ui::{Answer, Calls, Loaded, News, Workspace, parts::toast_problem};
@@ -17,12 +20,16 @@ const GROUPS: &str = "chat.groups";
 pub struct Book {
     pub rooms: Loaded<Vec<Room>>,
     pub status: chat::StatusGetOutput,
+    /// The workspace has no message server, so nobody writes to anybody here.
+    pub absent: bool,
     pub settings: chat::PreferenceUpdateOutput,
     pub sections: Vec<chat::section_list::Section>,
     pub invitations: Vec<chat::invitation_list::Invitation>,
     pub agents: Vec<chat::agent_home::Space>,
     /// The organization's own emoji, by name.
     pub emoji: Vec<String>,
+    /// What the person's own secretary wrote for them to send or discard.
+    pub prepared: Vec<Prepared>,
     /// Whether messages can be translated, and whether that happens by itself.
     pub translation: Option<translation::StatusGetOutput>,
     /// Whether one may write to people outside the organization, and have them in spaces.
@@ -43,11 +50,13 @@ impl Book {
         let mut this = Self {
             rooms: Loaded::Waiting,
             status: chat::StatusGetOutput::default(),
+            absent: false,
             settings: chat::PreferenceUpdateOutput::default(),
             sections: vec![],
             invitations: vec![],
             agents: vec![],
             emoji: vec![],
+            prepared: vec![],
             translation: None,
             guests: false,
             guest_spaces: false,
@@ -71,6 +80,7 @@ impl Book {
         );
         cx.read::<chat::StatusGet>("", chat::StatusGetInput {}, |this, status, _| {
             if let Ok(status) = status {
+                this.absent = !status.configured;
                 this.status = status;
             }
         });
@@ -78,6 +88,7 @@ impl Book {
         self.read_sections(cx);
         self.read_invitations(cx);
         self.read_emoji(cx);
+        self.read_prepared(cx);
         self.read_policy(cx);
         self.read_translation(cx);
         cx.read::<chat::AgentHome>("", chat::AgentHomeInput {}, |this, home, _| {
@@ -138,12 +149,26 @@ impl Book {
         });
     }
 
+    pub fn read_prepared(&mut self, cx: &mut Context<Self>) {
+        let me = Workspace::of(cx).me.user.id.clone();
+        cx.work(
+            move |api| secretary::prepared(&api, &me),
+            |this, drafts, cx| {
+                this.prepared = drafts.unwrap_or_default();
+                cx.notify();
+            },
+        );
+    }
+
     fn hear(&mut self, news: &News, cx: &mut Context<Self>) {
         let event = match news {
             News::Event(event) => event,
             News::Reread => return self.read(cx),
             _ => return,
         };
+        if event.kind.starts_with("workspace.request.") {
+            return self.read_prepared(cx);
+        }
         let Some(kind) = event.kind.strip_prefix("chat.") else {
             return;
         };

@@ -48,12 +48,21 @@ pub fn people_field(
     })
 }
 
+/// Whether someone from outside is chosen, who will be labeled so.
+pub fn from_outside(form: &Form, cx: &App) -> bool {
+    let chosen = form.chosen("people", cx);
+    chosen.iter().any(|one| one.source == "external")
+}
+
 impl Chat {
     /// A direct message with one person, or a group with several.
     pub fn new_conversation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let guests = self.book.read(cx).guests;
         let people = people_field(vec![], guests, window, cx);
-        let form = Form::new().people("people", cx.text("chat.people"), people);
+        let form = Form::new()
+            .people("people", cx.text("chat.people"), people)
+            .note(cx.text("chat.addingGuests"))
+            .only_if(from_outside);
         form.open(
             cx.text("chat.startConversation"),
             cx.text("chat.start"),
@@ -95,6 +104,8 @@ impl Chat {
                 cx,
             )
             .people("people", cx.text("chat.addPeople"), people)
+            .note(cx.text("chat.addingGuests"))
+            .only_if(from_outside)
             .switch(
                 "space-guests",
                 cx.text("chat.allowGuests"),
@@ -243,8 +254,8 @@ impl Chat {
 
     /// Finds a person or a conversation by name, and opens the chat with them.
     pub fn find_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let find =
-            cx.new(|cx| Recipients::new(&["me", "member", "conversation"], None, window, cx));
+        let find = cx
+            .new(|cx| Recipients::new(&["me", "member", "conversation"], Finds::Chat, window, cx));
         let label = cx.text("chat.find.title");
         let picked = window.subscribe(
             &find,
@@ -359,12 +370,26 @@ pub fn room_of(found: &chat::recipient_search::Result) -> Option<String> {
         .filter(|_| found.kind == "conversation")
 }
 
+/// What recipients are found for: the workspace leaves out, or says why not, where it may not go.
+#[derive(Clone)]
+pub enum Finds {
+    Chat,
+    /// One message of a conversation.
+    Forward {
+        from: String,
+        message: String,
+    },
+    /// Every new message of a conversation.
+    Rule {
+        from: String,
+    },
+}
+
 /// People and conversations one can write to, found by name.
 pub struct Recipients {
     input: Entity<InputState>,
     kinds: Vec<String>,
-    /// The message that is to be forwarded, which leaves out where it may not go.
-    forwards: Option<(String, String)>,
+    finds: Finds,
     pub hits: Loaded<Vec<chat::recipient_search::Result>>,
     at: usize,
     turn: usize,
@@ -372,12 +397,7 @@ pub struct Recipients {
 }
 impl EventEmitter<chat::recipient_search::Result> for Recipients {}
 impl Recipients {
-    pub fn new(
-        kinds: &[&str],
-        forwards: Option<(String, String)>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(kinds: &[&str], finds: Finds, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let label = cx.text("chat.find.label");
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(label));
         input.update(cx, |input, cx| input.focus(window, cx));
@@ -389,7 +409,7 @@ impl Recipients {
         let mut this = Self {
             input,
             kinds: kinds.iter().map(|kind| (*kind).to_owned()).collect(),
-            forwards,
+            finds,
             hits: Loaded::Waiting,
             at: 0,
             turn: 0,
@@ -415,11 +435,15 @@ impl Recipients {
     fn read(&mut self, cx: &mut Context<Self>) {
         self.turn += 1;
         let (turn, query) = (self.turn, self.input.read(cx).value().trim().to_owned());
-        let (from, message) = self.forwards.clone().unzip();
+        let (purpose, from, message) = match self.finds.clone() {
+            Finds::Chat => (None, None, None),
+            Finds::Forward { from, message } => (Some("forward"), Some(from), Some(message)),
+            Finds::Rule { from } => (Some("rule"), Some(from), None),
+        };
         let input = chat::RecipientSearchInput {
             query: Some(query),
             kinds: Some(self.kinds.clone()),
-            purpose: from.is_some().then(|| "forward".to_owned()),
+            purpose: purpose.map(str::to_owned),
             from,
             message,
             me_name: Some(Workspace::of(cx).me.user.name.clone()),

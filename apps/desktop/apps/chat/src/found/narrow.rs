@@ -3,13 +3,23 @@
 use super::{Found, Sieve};
 use crate::place::Terms;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, div, px};
-use gpui_component::button::Button;
+use gpui_component::Sizable;
+use gpui_component::button::{Button, ButtonVariants};
 use gpui_component::date_picker::DatePicker;
-use gpui_component::{Selectable, Sizable};
 use ows_ui::parts::{column, row};
 use ows_ui::pick::choice_button;
 use ows_ui::{Named, Words};
 use std::collections::HashSet;
+
+/// A button that leaves things out, or in. The one that holds now stands out.
+pub fn sieve_button(name: impl Into<SharedString>, label: SharedString, on: bool) -> Button {
+    let button = Button::new(name.into()).small().label(label);
+    if on {
+        button.primary()
+    } else {
+        button.outline()
+    }
+}
 
 impl Found {
     /// What narrows a search.
@@ -27,10 +37,7 @@ impl Found {
             let label = cx.text(&format!("chat.searchType.{}", kind.unwrap_or("all")));
             let now = terms.kind.as_deref() == kind;
             let word = kind.unwrap_or("all");
-            Button::new(SharedString::from(format!("kind {word}")))
-                .small()
-                .label(label)
-                .selected(now)
+            sieve_button(format!("kind {word}"), label, now)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     let kind = kind.map(str::to_owned);
                     this.look(
@@ -118,14 +125,29 @@ impl Found {
             )
             .into_any_element()
     }
+    /// Whether all mentions are shown or only the ones that are not read yet.
+    pub(super) fn unread_sieve(&self, cx: &mut Context<Self>) -> AnyElement {
+        let button = |name: &'static str, label: &str, unread: bool, cx: &mut Context<Self>| {
+            sieve_button(name, cx.text(label), self.sieve.unread == unread)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.sieve.unread = unread;
+                    this.read(cx);
+                }))
+                .named(name)
+        };
+        row()
+            .gap(px(6.))
+            .px(px(16.))
+            .pt(px(12.))
+            .child(button("mentions-all", "chat.feed.all", false, cx))
+            .child(button("mentions-unread", "chat.unreadOnly", true, cx))
+            .into_any_element()
+    }
     pub(super) fn sieves(&self, cx: &mut Context<Self>) -> AnyElement {
         let sieve = self.sieve;
         let button =
             |word: &'static str, label: &str, on: bool, next: Sieve, cx: &mut Context<Self>| {
-                Button::new(word)
-                    .small()
-                    .label(cx.text(label))
-                    .selected(on)
+                sieve_button(word, cx.text(label), on)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.sieve = next;
                         this.read(cx);

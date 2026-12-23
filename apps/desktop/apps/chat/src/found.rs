@@ -4,7 +4,10 @@
 mod lines;
 mod narrow;
 
+pub use narrow::sieve_button;
+
 use crate::book::Book;
+use crate::feeds;
 use crate::place::{Place, Terms};
 use crate::wire::{FindPosts, ListMentions, ListThreads, Post};
 use gpui::{
@@ -14,7 +17,10 @@ use gpui::{
 use gpui_component::calendar::Date;
 use gpui_component::date_picker::{DatePickerEvent, DatePickerState};
 use gpui_component::input::{Input, InputEvent, InputState};
-use ows_api::chat;
+use ows_api::{
+    chat,
+    notifications::{NotificationList, NotificationListInput, notification_list::Notification},
+};
 use ows_ui::parts::{column, empty, failed, heading, main_head, symbol, waiting};
 use ows_ui::{CallError, Calls, Loaded, Named, When, Words, open};
 use std::collections::HashSet;
@@ -46,6 +52,8 @@ enum Line {
     Nothing(&'static str),
     /// A message, and the name of its conversation where the list says it.
     Post(Box<Post>, Option<String>),
+    /// What another app told, where it names the person.
+    Notice(Box<Notification>),
     Room(String),
     Space(Box<chat::conversation_browse::Conversation>),
 }
@@ -74,6 +82,8 @@ pub struct Found {
     words: Entity<InputState>,
     days: Entity<DatePickerState>,
     sieve: Sieve,
+    /// Mentions in other apps that are older than the messages that are read so far.
+    told: Vec<Notification>,
     /// The spaces that were asked for and wait for a manager.
     requested: HashSet<String>,
     turn: usize,
@@ -117,6 +127,7 @@ impl Found {
             words,
             days,
             sieve: Sieve::default(),
+            told: vec![],
             requested: HashSet::new(),
             turn: 0,
             _follows: vec![typed, picked],
@@ -127,7 +138,7 @@ impl Found {
             Of::Browse => &["chat.conversation.", "chat.membership."],
             Of::Starred => &["chat.message.", "chat.conversation.", "chat.preference."],
             // A mention counts a while after it was written, when the workspace tells of it.
-            Of::Mentions => &["chat.message.", "chat.notification."],
+            Of::Mentions => &["chat.message.", "chat.notification.", "notifications."],
             Of::Threads(_) => &["chat.message.", "chat.thread.", "chat.read."],
         };
         if !kinds.is_empty() {
@@ -215,16 +226,21 @@ impl Found {
         let words = self.words.read(cx).value().trim().to_owned();
         match self.of.clone() {
             Of::Mentions => {
-                let limit = Some(PAGE);
-                let input = chat::MentionListInput { before, limit };
-                cx.call::<ListMentions>(input, move |this, found, cx| {
-                    let next = |posts: &Vec<Post>| {
-                        let last = posts.last().filter(|_| posts.len() >= PAGE as usize);
-                        last.map(|post| Next::Before(post.position))
-                    };
-                    let found = found.map(|posts| (next(&posts), posts_of(posts)));
-                    this.took(turn, later, found, cx);
-                });
+                let unread = self.sieve.unread;
+                let sources =
+                    Some(feeds::mention_sources(cx)).filter(|all| !later && !all.is_empty());
+                cx.work(
+                    move |api| mentions(&api, before, unread, sources),
+                    move |this, found, cx| {
+                        let found = found.map(|(posts, next, told)| {
+                            if !later {
+                                this.told = told;
+                            }
+                            (next.map(Next::Before), this.mixed(posts, next.is_some()))
+                        });
+                        this.took(turn, later, found, cx);
+                    },
+                );
             }
             Of::Starred => {
                 let limit = Some(PAGE);
@@ -407,6 +423,24 @@ impl Found {
         lines.extend(fresh);
     }
 
+    /// Puts the mentions of other apps between the messages, each at its time.
+    fn mixed(&mut self, posts: Vec<Post>, more: bool) -> Vec<Line> {
+        let mut told = std::mem::take(&mut self.told).into_iter().peekable();
+        let mut lines = vec![];
+        for post in posts {
+            while let Some(notice) = told.next_if(|notice| notice.at > post.sent_at) {
+                lines.push(Line::Notice(Box::new(notice)));
+            }
+            lines.push(Line::Post(Box::new(post), None));
+        }
+        if more {
+            self.told = told.collect();
+        } else {
+            lines.extend(told.map(|notice| Line::Notice(Box::new(notice))));
+        }
+        lines
+    }
+
     fn nothing(&self) -> (&'static str, &'static str, Option<&'static str>) {
         match &self.of {
             Of::Mentions => (
@@ -424,6 +458,39 @@ impl Found {
             Of::Search(_) => ("search", "chat.noResults", None),
         }
     }
+}
+
+/// Messages that name the person, where older ones begin, and what other apps told of it.
+type Mentions = (Vec<Post>, Option<i64>, Vec<Notification>);
+fn mentions(
+    api: &ows_client::Api,
+    mut before: Option<i64>,
+    unread: bool,
+    sources: Option<Vec<ows_api::notifications::notification_list::Source>>,
+) -> ows_ui::Answer<Mentions> {
+    let mut posts: Vec<Post> = vec![];
+    loop {
+        let limit = Some(PAGE);
+        let page = api.call::<ListMentions>(&chat::MentionListInput { before, limit })?;
+        before = page.last().map(|post| post.position);
+        before = before.filter(|_| page.len() >= PAGE as usize);
+        let fits = |post: &Post| !unread || post.unread_mention == Some(true);
+        posts.extend(page.into_iter().filter(fits));
+        if before.is_none() || posts.len() >= PAGE as usize {
+            break;
+        }
+    }
+    let told = sources.map(|sources| {
+        let input = NotificationListInput {
+            sources: Some(sources),
+            limit: Some(PAGE),
+            unread: unread.then_some(true),
+            ..Default::default()
+        };
+        api.call::<NotificationList>(&input)
+    });
+    let told = told.transpose()?.map(|told| told.notifications);
+    Ok((posts, before, told.unwrap_or_default()))
 }
 
 fn posts_of(posts: Vec<Post>) -> Vec<Line> {
@@ -460,6 +527,7 @@ impl Render for Found {
         let narrows = match self.of.clone() {
             Of::Search(terms) => Some(self.narrows(&terms, cx)),
             Of::Threads(_) => Some(self.sieves(cx)),
+            Of::Mentions => Some(self.unread_sieve(cx)),
             _ => None,
         };
         let body = match &self.lines {

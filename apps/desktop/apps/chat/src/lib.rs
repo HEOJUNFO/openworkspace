@@ -2,6 +2,7 @@
 
 mod actions;
 mod agent;
+mod apps;
 mod arrange;
 mod ask;
 mod attach;
@@ -14,9 +15,11 @@ mod draft;
 mod drive;
 mod emoji;
 mod faces;
+mod feeds;
 mod form;
 mod format;
 mod forward;
+mod forwarding;
 mod found;
 mod head;
 mod home;
@@ -35,21 +38,27 @@ mod poll;
 mod profile;
 mod receipts;
 mod rich;
+mod rows;
 mod run;
+mod secretary;
 mod sending;
 mod settings;
 mod side;
 mod stickers;
 mod survey;
+mod task_card;
 mod tasks;
 mod text;
 mod thread;
 mod timeline;
 mod translate;
 mod vanish;
+mod viewer;
 mod wire;
 
 use book::Book;
+use feeds::{Counts, Feed};
+use forwarding::Rules;
 use found::{Found, Of};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Pixels, Render,
@@ -64,6 +73,8 @@ use ows_ui::{
 };
 use panel::{Panel, Tool};
 use place::{Place, RoomPlace};
+use rows::Branches;
+use std::collections::HashSet;
 use timeline::Timeline;
 use wire::{GetRoom, Room};
 
@@ -90,6 +101,9 @@ pub struct Chat {
     home: Entity<Home>,
     /// The last list of what was found. It is kept, so that coming back to it finds it as it was.
     found: Option<Entity<Found>>,
+    /// What another app told, where that is open, and how much of it is unread.
+    feed: Option<Entity<Feed>>,
+    counts: Entity<Counts>,
     room: Loaded<Entity<Timeline>>,
     /// The thread that is open beside the conversation, by the message it began with.
     thread: Option<(String, Entity<Timeline>)>,
@@ -97,11 +111,18 @@ pub struct Chat {
     tool: Option<Tool>,
     panel: Option<Entity<Panel>>,
     menu: Option<Popped>,
+    /// The sections of the list that show everything for now, and the one whose height is drawn.
+    whole: HashSet<String>,
+    drawn: Option<side::Drawn>,
+    /// The threads that are unfolded below their conversations in the list.
+    branches: Entity<Branches>,
     /// Conversations open beside the list of Home.
     split: bool,
     _follows: Vec<Subscription>,
     /// What a link led to that is not there any more, in words.
     gone: Option<SharedString>,
+    /// What is forwarded from the open space by itself, and into it.
+    rules: Option<Entity<Rules>>,
     /// Hears what becomes of the open conversation.
     _kept_up: Option<Subscription>,
 }
@@ -114,6 +135,10 @@ impl Chat {
         let split = split.unwrap_or(false);
         let home = cx.new(|cx| Home::new(book.clone(), cx));
         let follows = cx.observe(&book, |_, _, cx| cx.notify());
+        let counts = cx.new(Counts::new);
+        let branches = cx.new(Branches::new);
+        let unfolded = cx.observe(&branches, |_, _, cx| cx.notify());
+        let counted = cx.observe(&counts, |_, _, cx| cx.notify());
         let asked = cx.subscribe_in(&home, window, |this, _, asked: &home::Asked, window, cx| {
             this.room_menu(&asked.room, asked.at, window, cx);
         });
@@ -122,14 +147,20 @@ impl Chat {
             place: Place::Home,
             home,
             found: None,
+            feed: None,
+            counts,
             room: Loaded::Waiting,
             thread: None,
             tool: None,
             panel: None,
             menu: None,
+            whole: HashSet::new(),
+            drawn: None,
+            branches,
             split: false,
-            _follows: vec![follows, asked],
+            _follows: vec![follows, asked, counted, unfolded],
             gone: None,
+            rules: None,
             _kept_up: None,
         };
         this.set_split(split, cx);
@@ -178,6 +209,12 @@ impl Chat {
                         ask::open(&timeline.read(cx).room.clone(), &agent, window, cx);
                     }
                     this._kept_up = Some(cx.observe(&timeline, Self::keep_panel_up));
+                    let space = timeline.read(cx).room.is_space();
+                    this.rules = space.then(|| {
+                        let rules = cx.new(|cx| Rules::new(place.room.clone(), cx));
+                        cx.observe(&rules, |_, _, cx| cx.notify()).detach();
+                        rules
+                    });
                     this.room = Loaded::Ready(timeline);
                     this.open_thread(&place, window, cx);
                     this.use_tool(this.tool, window, cx);
@@ -282,7 +319,7 @@ impl Chat {
     }
 
     /// How the width of the window is shared now.
-    fn shares(&self, window: &Window) -> Shares {
+    fn shares(&self, window: &Window, cx: &App) -> Shares {
         let free = window.viewport_size().width - APPS - LISTS;
         let beside =
             matches!(self.place, Place::Room(_)) && (self.thread.is_some() || self.panel.is_some());
@@ -294,11 +331,14 @@ impl Chat {
         } else {
             left
         };
+        // The name of the space's agent stands beside the buttons, too.
+        let open = self.room.ready();
+        let agent = open.is_some_and(|open| open.read(cx).room.agent.is_some());
         Shares {
             pane,
             covers: beside && left < LEAST,
             home,
-            narrow: room < px(480.),
+            narrow: room < px(if agent { 620. } else { 480. }),
         }
     }
 
@@ -368,12 +408,19 @@ impl Chat {
 
     fn main(&self, shares: &Shares, cx: &mut Context<Self>) -> AnyElement {
         let place = match &self.place {
+            Place::App(_) => {
+                let feed = self.feed.clone().map(|feed| feed.into_any_element());
+                return feed.unwrap_or_else(|| Self::nothing_open(cx));
+            }
+            _ if self.book.read(cx).absent => {
+                let (title, lead) = ("chat.notSetUp", "chat.notSetUpHint");
+                let words = empty("chat", cx.text(title), Some(cx.text(lead)), cx);
+                return words.named("not-set-up").into_any_element();
+            }
             Place::Home | Place::Threads if self.split && shares.home => {
                 return self.beside_home(Self::nothing_open(cx), cx);
             }
-            Place::Home | Place::Threads | Place::App(_) => {
-                return self.home.clone().into_any_element();
-            }
+            Place::Home | Place::Threads => return self.home.clone().into_any_element(),
             Place::Room(place) => place,
             _ => {
                 let found = self.found.clone().map(|found| found.into_any_element());
@@ -484,6 +531,10 @@ impl Page for Chat {
                 self.found = Some(cx.new(|cx| Found::new(book, of, window, cx)));
             }
         }
+        if let Place::App(app) = &place {
+            let app = app.clone();
+            self.feed = Some(cx.new(|cx| Feed::new(app, cx)));
+        }
         if let Place::Room(place) = place {
             // Another place in the conversation that is open leaves the conversation as it is.
             let here = matches!(&before, Place::Room(before) if before.room == place.room);
@@ -509,7 +560,7 @@ impl Page for Chat {
 
 impl Render for Chat {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let shares = self.shares(window);
+        let shares = self.shares(window, cx);
         let main = (!shares.covers).then(|| {
             let main = self.main(&shares, cx);
             div().flex_1().min_w_0().h_full().child(main)

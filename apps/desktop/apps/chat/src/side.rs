@@ -3,27 +3,23 @@
 
 use crate::{
     Chat,
-    faces::room_face,
     place::{Place, RoomPlace, Terms},
+    rows::Dragged,
     wire::Room,
 };
 use gpui::{
-    AnyElement, App, AppContext, Context, Div, FontWeight, IntoElement, MouseButton,
-    MouseDownEvent, ParentElement, Pixels, Point, Render, SharedString, Styled, Window, div,
-    prelude::*, px,
+    AnyElement, App, Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent,
+    MouseMoveEvent, ParentElement, Pixels, SharedString, Styled, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable, button::ButtonVariants, scroll::ScrollableElement, tooltip::Tooltip,
-};
+use gpui_component::{Sizable, button::ButtonVariants, scroll::ScrollableElement};
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, open,
-    parts::{
-        Parts, chip, count, failed, side, side_button, side_head, side_row, symbol, waiting_rows,
-    },
+    parts::{Parts, count, failed, side, side_button, side_head, side_row, symbol, waiting_rows},
     people::agent,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 /// How one section of the list is shown on this computer.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
@@ -33,7 +29,16 @@ pub struct Shown {
     pub closed: bool,
     pub unread: bool,
     pub alpha: bool,
+    /// How many of its conversations are in sight. None is as many as the chat finds right.
+    pub rows: Option<usize>,
 }
+/// Everything is shown.
+pub const ALL: usize = usize::MAX;
+/// How many direct messages are shown where nobody said how many.
+const FEW: usize = 5;
+/// How high a line is, for making a section higher or lower.
+const LINE: f32 = 32.;
+
 impl Shown {
     fn name(section: &str) -> String {
         format!("chat.section/{section}")
@@ -50,28 +55,17 @@ impl Shown {
     }
 }
 
-/// A conversation that is dragged to another section.
-#[derive(Clone)]
-struct Dragged {
-    id: String,
-    name: SharedString,
-}
-impl Render for Dragged {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
-        div()
-            .px(px(10.))
-            .py(px(4.))
-            .rounded(px(6.))
-            .bg(paint.chrome_selected)
-            .text_color(paint.on_chrome_selected)
-            .child(self.name.clone())
-    }
+/// The lower edge of a section while it is drawn up or down.
+pub struct Drawn {
+    section: String,
+    from: Pixels,
+    rows: usize,
+    all: usize,
 }
 
 impl Chat {
     pub fn side(&self, cx: &mut Context<Self>) -> Div {
-        let mentions = self.book.read(cx).mentions();
+        let mentions = self.book.read(cx).mentions() + self.counts.read(cx).mentions(cx);
         let search = Place::Search(Terms::default());
         let is_search = matches!(self.place, Place::Search(_));
         let shortcuts = [
@@ -98,6 +92,7 @@ impl Chat {
                 .into_any_element()
         });
         let rooms: Parts = match &self.book.read(cx).rooms {
+            _ if self.book.read(cx).absent => self.apps(cx),
             Loaded::Waiting => vec![waiting_rows(8).into_any_element()],
             Loaded::Failed(error) => {
                 let again = cx.listener(|this, _, _, cx| {
@@ -109,6 +104,7 @@ impl Chat {
                 let mut parts = self.invitations(cx);
                 parts.extend(self.agents(cx));
                 parts.extend(self.sections(cx));
+                parts.extend(self.apps(cx));
                 parts
             }
         };
@@ -120,8 +116,27 @@ impl Chat {
                 this.new_menu(event.position(), window, cx);
             }))
             .named("new-chat");
+        // While a conversation is dragged there is a place to make a section of it.
+        let new_section = cx.has_active_drag().then(|| {
+            div()
+                .id("new-section")
+                .relative()
+                .m(px(8.))
+                .p(px(10.))
+                .rounded(px(8.))
+                .border_1()
+                .border_dashed()
+                .text_size(px(12.))
+                .drag_over::<Dragged>(|place, _, _, cx| place.bg(cx.paint().chrome_selected))
+                .on_drop(cx.listener(|this, dragged: &Dragged, window, cx| {
+                    this.name_section(None, Some(dragged.id.clone()), window, cx);
+                }))
+                .child(cx.text("chat.sections.drop"))
+                .named("new-section")
+        });
         side(cx)
             .relative()
+            .on_mouse_move(cx.listener(|this, event, _, cx| this.draw_height(event, cx)))
             .child(side_head(
                 cx.text("chat.name"),
                 ows_ui::parts::row().child(settings).child(plus),
@@ -132,6 +147,7 @@ impl Chat {
                         .size_full()
                         .pb(px(12.))
                         .children(shortcuts)
+                        .children(new_section)
                         .children(rooms)
                         .overflow_y_scrollbar(),
                 ),
@@ -156,7 +172,11 @@ impl Chat {
                 let button =
                     gpui_component::button::Button::new(SharedString::from(format!("{word} {id}")));
                 let button = button.small().label(cx.text(label));
-                let button = if accept { button.primary() } else { button };
+                let button = if accept {
+                    button.primary()
+                } else {
+                    button.outline()
+                };
                 button
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.answer_invitation(&id, &room, accept, window, cx);
@@ -302,7 +322,11 @@ impl Chat {
             }
             if closed.contains(&id) || shown.closed {
                 let open_one = rooms.iter().find(|room| self.is_open(&room.id));
-                out.extend(open_one.map(|room| self.room_row(room, cx)));
+                out.extend(
+                    open_one
+                        .into_iter()
+                        .flat_map(|room| self.room_rows(room, cx)),
+                );
                 continue;
             }
             if rooms.is_empty() {
@@ -314,17 +338,123 @@ impl Chat {
                 let words = div().px(px(16.)).text_size(px(12.)).opacity(0.8);
                 out.push(words.child(cx.text(nothing)).into_any_element());
             }
-            out.extend(rooms.iter().map(|room| self.room_row(room, cx)));
+            let whole = self.whole.contains(&id);
+            let few = if id == "direct" { FEW } else { ALL };
+            let limit = shown.rows.unwrap_or(few);
+            let folded = self.folded(&rooms, limit);
+            let in_sight = rooms
+                .iter()
+                .filter(|room| whole || !folded.contains(&room.id));
+            let lines: Vec<_> = in_sight
+                .clone()
+                .flat_map(|room| self.room_rows(room, cx))
+                .collect();
+            let count = in_sight.count();
+            out.extend(lines);
+            if !folded.is_empty() {
+                out.push(self.more_rows(&id, &rooms, &folded, cx));
+            }
+            if !whole && !rooms.is_empty() {
+                out.push(self.height(&id, count, rooms.len(), cx));
+            }
         }
         out
     }
 
-    fn is_open(&self, room: &str) -> bool {
+    /// The conversations a section leaves out. One's own, the pinned ones and the open one always stay.
+    fn folded(&self, rooms: &[Room], limit: usize) -> HashSet<String> {
+        let stays = |room: &&Room| {
+            room.kind() == "self" || room.pinned_at.is_some() || self.is_open(&room.id)
+        };
+        let kept = rooms.iter().filter(stays).count();
+        let others = rooms.iter().filter(|room| !stays(room));
+        let folded = others.skip(limit.saturating_sub(kept));
+        folded.map(|room| room.id.clone()).collect()
+    }
+    fn more_rows(
+        &self,
+        id: &str,
+        rooms: &[Room],
+        folded: &HashSet<String>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let whole = self.whole.contains(id);
+        let left = i64::try_from(folded.len()).unwrap_or(i64::MAX);
+        let words = if whole {
+            cx.text("chat.directLess")
+        } else {
+            cx.text_with("chat.directMore", &[("count", left.into())])
+        };
+        let hidden = rooms.iter().filter(|room| folded.contains(&room.id));
+        let unread: i64 = hidden
+            .filter(|room| !room.muted())
+            .map(|room| room.unread)
+            .sum();
+        let unread = usize::try_from(unread).unwrap_or(0);
+        let section = id.to_owned();
+        side_row(SharedString::from(format!("more rows {id}")), false, cx)
+            .text_size(px(12.))
+            .child(div().flex_1().opacity(0.85).child(words))
+            .children((!whole).then(|| count(unread, cx)).flatten())
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if !this.whole.remove(&section) {
+                    this.whole.insert(section.clone());
+                }
+                cx.notify();
+            }))
+            .named(format!("more-rows {id}"))
+            .into_any_element()
+    }
+    /// The edge under a section, which is drawn to make it higher or lower.
+    fn height(&self, id: &str, now: usize, all: usize, cx: &mut Context<Self>) -> AnyElement {
+        let section = id.to_owned();
+        div()
+            .id(SharedString::from(format!("height {id}")))
+            .relative()
+            .h(px(5.))
+            .mx(px(12.))
+            .cursor_row_resize()
+            .hover(|edge| edge.bg(cx.paint().chrome_hover))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    this.drawn = Some(Drawn {
+                        section: section.clone(),
+                        from: event.position.y,
+                        rows: now,
+                        all,
+                    });
+                }),
+            )
+            .named(format!("height {id}"))
+            .into_any_element()
+    }
+    fn draw_height(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+        let Some(drawn) = &self.drawn else { return };
+        if event.pressed_button != Some(MouseButton::Left) {
+            self.drawn = None;
+            return;
+        }
+        let lines = ((event.position.y - drawn.from) / px(LINE)).round() as isize;
+        let rows = drawn.rows.saturating_add_signed(lines).clamp(1, drawn.all);
+        let section = drawn.section.clone();
+        if Shown::of(&section, cx).rows != Some(rows) {
+            Shown::change(&section, cx, |shown| shown.rows = Some(rows));
+        }
+    }
+
+    pub fn is_open(&self, room: &str) -> bool {
         matches!(&self.place, Place::Room(place) if place.room == room && place.ask.is_none())
     }
 
     /// The name of a section, which opens and closes it, and takes conversations that are dropped on it.
-    fn section_head(&self, id: &str, title: SharedString, cx: &mut Context<Self>) -> AnyElement {
+    pub fn section_head(
+        &self,
+        id: &str,
+        title: SharedString,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let paint = cx.paint();
         let own = self
             .book
@@ -336,7 +466,7 @@ impl Chat {
         let closed = own
             .as_ref()
             .map_or(Shown::of(id, cx).closed, |section| section.collapsed);
-        let has_menu = !matches!(id, "agents" | "invitations");
+        let has_menu = !matches!(id, "agents" | "invitations" | "apps");
         let icon = if closed {
             "chevron_right"
         } else {
@@ -391,152 +521,6 @@ impl Chat {
                 });
             }))
             .named(format!("section {name}"))
-            .into_any_element()
-    }
-
-    fn room_row(&self, room: &Room, cx: &Context<Self>) -> AnyElement {
-        let paint = cx.paint();
-        let name = room.name(cx);
-        let bold = !room.muted() && room.is_unread();
-        let route = RoomPlace::of(&room.id).route();
-        let waiting = if room.muted() { 0 } else { room.unread };
-        let id = SharedString::from(room.id.clone());
-        let small = |icon: &str, why: &str| {
-            let why = cx.text(why);
-            div()
-                .id(SharedString::from(format!("{icon} {id}")))
-                .flex_none()
-                .child(symbol(icon).size(px(14.)))
-                .tooltip(move |window, cx| Tooltip::new(why.clone()).build(window, cx))
-        };
-        let me = &Workspace::of(cx).me.user.id;
-        let gone = room.is_direct().then(|| room.other(me)).flatten();
-        let gone = match gone.and_then(|person| person.state.as_deref()) {
-            Some("erased") => Some("chat.deletedUser"),
-            Some("departed") => Some("chat.formerMember"),
-            _ => None,
-        };
-        // Something new only in threads is a dot that leads to them.
-        let threads = (waiting == 0 && !room.muted() && room.thread_unread > 0).then(|| {
-            let why = cx.text_with(
-                "chat.unreadThreads",
-                &[("count", room.thread_unread.into())],
-            );
-            let room = room.id.clone();
-            div()
-                .id(SharedString::from(format!("dot {id}")))
-                .relative()
-                .flex_none()
-                .size(px(10.))
-                .rounded_full()
-                .bg(paint.error)
-                .tooltip(move |window, cx| Tooltip::new(why.clone()).build(window, cx))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    cx.stop_propagation();
-                    this.browse_threads(&room, window, cx);
-                }))
-                .named(format!("new-threads {name}"))
-        });
-        let ends = room.ephemeral.as_ref().map(|ephemeral| {
-            let over = ephemeral.ended_at.is_some();
-            let why = if over {
-                "chat.ephemeral.endedBadge"
-            } else {
-                "chat.ephemeral.badge"
-            };
-            small("timer", why)
-        });
-        let mention = (room.mentions > 0).then(|| chip("@", paint.error, paint.surface));
-        let huddle = room.huddle.clone().map(|call| {
-            let join = cx.text_with(
-                "chat.huddle.joinIn",
-                &[("name", (&name.to_string()).into())],
-            );
-            side_button(
-                SharedString::from(format!("huddle {id}")),
-                "headphones",
-                join,
-                cx,
-            )
-            .small()
-            .on_click(move |_, _, cx| {
-                cx.stop_propagation();
-                ows_ui::workspace::open_in_browser(&crate::head::call_route(&call), cx);
-            })
-            .named(format!("huddle {name}"))
-        });
-        let (menu, hint) = (room.id.clone(), room.id.clone());
-        let pressed = move |this: &mut Self,
-                            at: Point<Pixels>,
-                            window: &mut Window,
-                            cx: &mut Context<Self>| {
-            this.room_menu(&menu, at, window, cx);
-        };
-        let dragged = Dragged {
-            id: room.id.clone(),
-            name: name.clone(),
-        };
-        let more = cx.text_with(
-            "chat.sections.conversationActions",
-            &[("name", (&name.to_string()).into())],
-        );
-        let more = side_button(
-            SharedString::from(format!("more {id}")),
-            "more_vert",
-            more,
-            cx,
-        )
-        .small()
-        .on_click(
-            cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
-                cx.stop_propagation();
-                this.room_menu(&hint, event.position(), window, cx);
-            }),
-        )
-        .named(format!("room-menu {name}"));
-        side_row(id.clone(), self.is_open(&room.id), cx)
-            .group("room")
-            .child(room_face(room, 24., cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .when(bold, |name| name.font_weight(FontWeight::BOLD))
-                    .when(room.muted(), |name| name.opacity(0.7))
-                    .child(name.clone()),
-            )
-            .children(gone.map(|gone| div().text_size(px(11.)).opacity(0.7).child(cx.text(gone))))
-            .when(room.pinned_at.is_some(), |row| {
-                row.child(small("keep", "chat.pinned"))
-            })
-            .children(ends)
-            .when(room.muted(), |row| {
-                row.child(small("notifications_off", "chat.notify.ignored"))
-            })
-            .when(room.paused_until(cx).is_some() && !room.muted(), |row| {
-                row.child(small("notifications_paused", "chat.pauseNotifications"))
-            })
-            .children(huddle)
-            .children(mention)
-            .children(threads)
-            .children(count(usize::try_from(waiting).unwrap_or(0), cx))
-            .child(
-                div()
-                    .invisible()
-                    .group_hover("room", |more| more.visible())
-                    .child(more),
-            )
-            .on_click(move |_, window, cx| open(route.clone(), window, cx))
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                    cx.stop_propagation();
-                    pressed(this, event.position, window, cx);
-                }),
-            )
-            .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
-            .named(format!("room {name}"))
             .into_any_element()
     }
 }

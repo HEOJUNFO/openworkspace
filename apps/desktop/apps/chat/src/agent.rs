@@ -650,9 +650,15 @@ impl Render for SpaceAgent {
             .gap(px(12.))
             .child(
                 div()
+                    .relative()
                     .h(px(520.))
-                    .overflow_y_scrollbar()
-                    .child(div().pr(px(12.)).child(body)),
+                    .child(
+                        div()
+                            .size_full()
+                            .overflow_y_scrollbar()
+                            .child(div().pr(px(12.)).child(body)),
+                    )
+                    .named("agent-body"),
             )
             .children(problem)
             .child(

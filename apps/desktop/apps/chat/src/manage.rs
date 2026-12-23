@@ -3,7 +3,7 @@
 use crate::{
     Chat,
     form::Form,
-    new::{open_room, people_field, timers},
+    new::{from_outside, open_room, people_field, timers},
     wire::{As, ChangeRoom, Room},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -25,7 +25,10 @@ pub fn ask_people(room: &Room, window: &mut Window, cx: &mut App) {
         .map(|person| person.id.clone())
         .collect();
     let people = people_field(here, room.allows("addGuests"), window, cx);
-    let form = Form::new().people("people", cx.text("chat.addPeople"), people);
+    let form = Form::new()
+        .people("people", cx.text("chat.addPeople"), people)
+        .note(cx.text("chat.addingGuests"))
+        .only_if(from_outside);
     let said = room.last_at() > room.created_at.unwrap_or(0);
     let offers = room
         .history
