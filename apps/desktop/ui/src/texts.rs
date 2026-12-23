@@ -306,6 +306,7 @@ mod tests {
             include_str!("../texts/zh-CN.json"),
             &[
                 include_str!("fields.rs"),
+                include_str!("report.rs"),
                 include_str!("markdown.rs"),
                 include_str!("parts.rs"),
                 include_str!("passage.rs"),

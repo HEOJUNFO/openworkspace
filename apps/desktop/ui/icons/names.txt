@@ -129,3 +129,5 @@ web-fill
 database
 hard_drive
 article
+# To tell of a problem: report.rs.
+flag
