@@ -16,6 +16,11 @@ The packages and their order are in the [roadmap](../../docs/roadmap.md#the-desk
 2. **The shell.** `ows-ui` with the packs' colors, texts, times, faces, parts and the tour; `ows-shell` with the bar, the rail, going from place to place, search, notices and settings; the first run leads into it. DAT-09 to DAT-11.
 3. **The first app.** To-dos, as the example the others follow, and [the guide](AGENTS.md) for them.
 
+## DT9, the release
+
+1. **Installed and kept up to date.** The contract of the release and the report in `platform/core/src/desktop.ts`, given out and taken by the server; "Get the desktop app" on the page; `ows-computer`; the packages, and the workflow that installs each one and lets it update itself. It needs nothing of DT4 to DT8, so it is built beside them. DAT-26 to DAT-28 with a key made for the test.
+2. **Published.** With the owner's keys: signed packages in the project's release and their description in the server's. The whole client is walked through on the three systems.
+
 ## After DT1
 
 DT2 and DT3 start side by side. DT2 writes its measurements here, with the computer, the versions and the date.

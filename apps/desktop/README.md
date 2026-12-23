@@ -9,7 +9,7 @@ Technical design: [DESIGN.md](DESIGN.md). Implementation plan: [PLAN.md](PLAN.md
 | Work packages | DT1 to DT9, in the [roadmap](../../docs/roadmap.md#the-desktop-client) |
 | Read first | [Decision 0138](../../docs/decisions/0138-native-desktop-client.md), [Clients](../../docs/design/clients.md) |
 | Depends on | The server's published protocols at run time; the token files of `interfaces/` when it is built. No package of the page or the server |
-| Today | DT1 is done and DT3 in progress. The client finds a workspace, signs the person in through their browser and keeps the session in the system's keychain. It has the shell with search, notices and settings, and the first app, To-dos. There is no package to install yet |
+| Today | DT1 is done, and DT3 and DT9 are in progress. The client finds a workspace, signs the person in through their browser and keeps the session in the system's keychain. It has the shell with search, notices and settings, and the first app, To-dos. Packages can be built, installed and updated; the project publishes none before it has its signing keys |
 
 ## Run it
 
@@ -29,6 +29,36 @@ cd apps/desktop && cargo run -p ows-desktop
 | The apps, walked through against a workspace that runs | [The tour](AGENTS.md#the-tour) |
 | Licenses, advisories and sources | `cargo deny check licenses advisories bans sources` |
 
+## Packages
+
+```bash
+pnpm desktop:package --version 1.2.3 --out <directory>
+```
+
+It makes the package for the system it runs on, with the `ows` command line and a Node.js inside. Windows needs [NSIS](https://nsis.sourceforge.io), Linux `dpkg-deb`. Without signatures the package works, and the system warns whoever opens it.
+
+`node scripts/test-desktop-package.ts <older> <newer>` installs a package, starts it, uses its command line and lets it update itself, with two folders that `desktop:package` and `desktop:package manifest` made. On Windows and Linux it installs on the computer it runs on, so [the workflow](../../.github/workflows/desktop-package.yml) runs it there. A tour that sits in an installed client takes the pictures of an update (`an_installed_client_updates_itself`).
+
+## Releases
+
+A client takes only updates signed with the key it was built with. Whoever publishes packages, the project or a company with a build of its own, makes that key once:
+
+1. `pnpm desktop:package keys <file>` writes the private key to the file and prints the public one.
+2. Put the public key in `apps/desktop/release.pub`, or give it as `OWS_RELEASE_KEY` where packages are built.
+3. Keep the private key where releases are signed, with a copy in a safe place. A lost key means that every person installs the next version by hand.
+4. After the packages of every system are in one folder, `OWS_RELEASE_SIGNING_KEY="$(cat <file>)" pnpm desktop:package manifest <folder>` describes and signs them.
+
+The project's release workflow does this when the repository's variable `DESKTOP_RELEASES` is `true`, with these secrets:
+
+| Secret | Holds |
+| --- | --- |
+| `DESKTOP_RELEASE_KEY` | The private key of step 1 |
+| `DESKTOP_MACOS_CERTIFICATE`, `DESKTOP_MACOS_CERTIFICATE_PASSWORD` | The Developer ID Application certificate as `.p12` in base64, and its password |
+| `DESKTOP_MACOS_IDENTITY` | The certificate's name, as `codesign` takes it |
+| `DESKTOP_NOTARY_KEY`, `DESKTOP_NOTARY_KEY_ID`, `DESKTOP_NOTARY_ISSUER` | The App Store Connect key for Apple's notary service |
+
+Windows packages are signed by the command in `OWS_WINDOWS_SIGN`, which the workflow does not set yet: it depends on whether the owner takes a certificate or a signing service.
+
 ## Owns
 
 - The windows, menus, notifications and system integration on the three systems
@@ -38,6 +68,7 @@ cd apps/desktop && cargo run -p ows-desktop
 ## Offers to others
 
 - The address scheme `open-workspace:`, which the page's "Open in the desktop app" uses
+- The packages people install, and their signed description, which the server gives out
 
 ## Rules
 
@@ -57,5 +88,7 @@ cd apps/desktop && cargo run -p ows-desktop
 | DT1.2 | The first window: address, sign-in, the packs' colors, English and Chinese, and the workflow on three systems | done |
 | DT3.1 | Types from the server's description, calls, the live channel, the store, uploads and downloads | in progress |
 | DT3.2 | The parts every app is drawn with, the shell, search, notices and settings | in progress |
+| DT9.1 | The download on the page, packages for the three systems, updates from the workspace, reports of an unexpected end, and what the client changes on the computer | in progress |
+| DT9.2 | Signed releases, and the whole client accepted on the three systems | planned |
 
 Set a step's state here when it is merged (`planned`, `in progress`, `done`), and keep the "Today" line true.

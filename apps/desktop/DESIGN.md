@@ -9,7 +9,8 @@ The choices and their reasons are in [decision 0138](../../docs/decisions/0138-n
 | `ows-api` | The types of the capabilities the client calls, made from the server's description when it is built | nothing of ours |
 | `ows-client` | The address, the hand-over, the session, calls, the live channel, moving files and the store on the computer. No interface | `ows-api` |
 | `ows-ui` | What every app is drawn with and works through: colors, texts, times, faces, fields for people, parts, routes, the workspace, and the tour that tests drive | `ows-api`, `ows-client` |
-| `ows-shell` | The window around the apps: the bar, the rail, search, notices, settings, and the way from place to place | the three above |
+| `ows-computer` | What the client does to the computer it is installed on: one client at a time, starting with the computer, the command line, reports of an unexpected end, and updates. No interface | `ows-client` |
+| `ows-shell` | The window around the apps: the bar, the rail, search, notices, settings, and the way from place to place | the four above |
 | `ows-<app>` in `apps/` | One app each | `ows-ui`, `ows-api`, `ows-client`; the shell only in its tests |
 | `ows-desktop` | The program: the first run, the window, the system's integration, the list of apps | all of them |
 
@@ -30,7 +31,7 @@ Both ways end in the same call, and in a session of the desktop's own.
 
 **The desktop asks.** It makes a secret and a state, listens on a free port of `127.0.0.1`, and opens `<origin>/#/desktop?challenge=…&state=…&port=…&device=…` in the browser. The page has the person sign in where they are not, then shows the account, the organization, the computer's name and what connecting means. Connect answers with a code and sends the browser to `http://127.0.0.1:<port>/connected?code=…&state=…`. Cancel sends it there with `error=declined`. The desktop checks the state, sends the browser back to `<origin>/#/desktop?ended=connected` or `ended=declined`, where the page says that it can be closed, and exchanges the code with its secret.
 
-**The page asks.** "Open in the desktop app" makes a code that is bound to no secret, and opens `open-workspace://connect?server=…&code=…&open=…`. The desktop shows the address and connects only when the person clicks. A desktop that is connected to that address already drops the code and opens the place. Until DT9 publishes packages, the account menu offers this only in a browser that has connected a desktop before; DT9 offers it to everyone, beside the download.
+**The page asks.** "Open in the desktop app" makes a code that is bound to no secret, and opens `open-workspace://connect?server=…&code=…&open=…`. The desktop shows the address and connects only when the person clicks. A desktop that is connected to that address already drops the code and opens the place. The account menu offers it in a browser that has connected a desktop before, and "Get the desktop app" to everyone on a computer the client runs on.
 
 | Call | Who | Does |
 | --- | --- | --- |
@@ -77,6 +78,37 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 - **Notices** are the workspace's own list: who is told what, and when it is quiet, is the server's decision. In front, a new one shows in the window; behind, as the system's own notification. Which apps notify is the same setting as on the page.
 - **Settings** hold the palette, light or dark or the system's, the language, notifications, and the account with signing out.
 
+## On the computer
+
+- **One client.** The first one locks a file in its folder and listens on a free port of `127.0.0.1`; the port and a random key stand in a file only its person reads. A later start hands over the link it was opened with and ends, and the first comes to the front.
+- **Closing the window** leaves the client running for notices, on macOS by default as applications do there, and on Windows and Linux when the person turns it on. Quitting ends it.
+- **Starting with the computer** and **the command line** are off until the person turns them on, at the first run or in Settings › This computer. Both change only what belongs to the person: a login item of their own (a LaunchAgent, the `Run` key, an autostart entry), and one link in a folder the terminal already looks in. A file of that name which the client did not put there is left alone.
+- **The command line** is the `ows` of [apps/cli](../cli/README.md) with a Node.js of its own beside it. It signs in for itself, as a program: the person's session is not handed to scripts.
+- **An unexpected end** writes a report on the computer: the version, the system, the thread and the functions that were running, with the person's folder taken out, at most 16,000 characters. It holds nothing the client showed. The next start shows the whole of it and asks: send it to the workspace, report it to the project, or drop it. `identity.desktop.report` takes it to the server's log and the event `identity.desktop.ended`.
+
+## Packages and updates
+
+`scripts/desktop-package.ts` makes a package on the system it is for.
+
+| System | Package | Installs | Replaces itself |
+| --- | --- | --- | --- |
+| macOS | Disk image, signed and notarized | By dragging | Yes: the new bundle is checked, put beside the old one and takes its name |
+| Windows | NSIS installer, signed | For the signed-in user, without administrator rights | Yes: the installer runs silently and starts the client |
+| Linux | Debian package | Through the package manager | No: Settings leads to the page's download |
+| Linux | Archive | By unpacking; the client registers the scheme and its icon at its start | Yes: the folder is replaced |
+
+A release has a description, `desktop.json`, with each package's name, size and SHA-256, and an Ed25519 signature over its bytes. The server gives both out at `GET /workspace-api/desktop/release` and the packages at `/workspace-api/desktop/packages/<name>`: from `WORKSPACE_DESKTOP_PACKAGES`, or as a redirect to the project's release.
+
+The client asks the workspace it is connected to twenty seconds after its start and every four hours. It takes a description that
+
+1. is signed with the key the client was built with,
+2. names the client's product, and
+3. has a newer version than its own.
+
+It then fetches the package, compares its size and hash, and waits for the person to restart. A workspace, or whoever stands between, can hold an update back and cannot make one or lead the client back to an old version. A build without a key takes no updates, and says so. macOS and Windows check their own signatures besides.
+
+TLS stays with `ring`: `aws-lc-rs` offers a post-quantum key exchange and needs CMake and NASM on every computer that builds the client.
+
 ## Colors and texts
 
 `build.rs` reads the token files of the installed packs and writes one table of colors per palette and mode. The client knows the packs' roles, not their values. The components of `gpui-component` get these colors by role in `look.rs`; nothing else names a color. Texts are `texts/en.json` and `texts/zh-CN.json`, with the same ids; a test refuses an id that one of them lacks, or whose arguments differ. The first of the system's languages that has texts is used, and English where none has.
@@ -95,12 +127,14 @@ Light or dark follows the system until the person chooses. The choice is the com
 | DAT-09 | The client calls the capabilities of its list with types made from the description, says a refusal in the person's language, and shows a change made elsewhere without being asked to |
 | DAT-10 | With the workspace out of reach, the client opens with what it last read and says that it is not connected; when it is back, what is shown is read again. Signing out leaves nothing on the computer |
 | DAT-11 | The person goes from a notice, a search result and a link to its place and back, by mouse and by keyboard, in English and in Chinese, in light and in dark, and finds the look and language they chose at the next start |
+| DAT-26 | On each system a person installs the package, starts it, opens it from the page's link, uses `ows` in a terminal, and takes a newer version. A package or a description that was altered, or is older, is refused, and the client that runs goes on |
+| DAT-27 | A workspace without the internet gives out the client and its updates from a folder of the server |
+| DAT-28 | After an unexpected end the next start shows the report. Nothing leaves the computer before the person sends it, and it names neither their folder nor what they were reading |
 
-The scenarios of the packages after DT3 are written here when their package starts.
+The scenarios of the other packages are written here when their package starts.
 
 ## Open
 
-- The system learns of `open-workspace:` from an installed package, so the click in the page reaches the client only from DT9 on. The client takes the link already: as an event on macOS, as an argument on Windows and Linux. There a second start must hand its link to the client that runs, which DT9 adds with the packages.
-- TLS uses `ring`, which has no post-quantum key exchange; `aws-lc-rs` has one, and needs CMake and NASM to build on Windows. DT9 decides with the packages.
+- The project's own signing: a Developer ID and a notary key for macOS, a certificate or a signing service for Windows, and the release key. Until the owner sets them, releases carry no desktop packages ([README](README.md#releases)).
 - A notice to the person when a computer was connected, and a list of their own computers on the account page. Until then an administrator lists and ends sessions in Admin › Security › Session control.
 - What Windows and Linux need to draw video without converting each picture on the processor. DT2 measures it.
