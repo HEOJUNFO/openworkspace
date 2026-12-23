@@ -7,8 +7,8 @@ use crate::{
     workspace::Words,
 };
 use gpui::{
-    AnyElement, App, ClipboardItem, Div, FontWeight, IntoElement, ParentElement, SharedString,
-    Styled, Window, div, prelude::*, px,
+    AnyElement, App, ClipboardItem, Div, ElementId, FontWeight, IntoElement, ParentElement,
+    SharedString, Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
     ActiveTheme, WindowExt,
@@ -16,6 +16,7 @@ use gpui_component::{
     chart::BarChart,
     scroll::ScrollableElement,
 };
+use std::panic::Location;
 
 /// A card: what it is about, a word on it, what can be done with all of it, and its content.
 pub fn block(
@@ -53,16 +54,23 @@ pub fn block(
 }
 
 /// Lines under each other with a rule between them.
+///
+/// A button is told from the others by the ids around it: one that stands in every line works in each only because the
+/// lines have ids of their own, and the lists of a page too.
+#[track_caller]
 pub fn lines(lines: Parts, cx: &App) -> Div {
     let rule = cx.paint().outline_variant;
+    let here = ElementId::CodeLocation(*Location::caller());
+    let lines = lines.into_iter().enumerate().map(|(at, line)| {
+        div()
+            .id(at)
+            .w_full()
+            .when(at > 0, |line| line.border_t_1().border_color(rule))
+            .child(line)
+    });
     column()
         .w_full()
-        .children(lines.into_iter().enumerate().map(|(at, line)| {
-            div()
-                .w_full()
-                .when(at > 0, |line| line.border_t_1().border_color(rule))
-                .child(line)
-        }))
+        .child(column().id(here).w_full().children(lines))
 }
 
 /// A line: a picture or an icon, what it is, words under it, and what can be done with it.
@@ -99,12 +107,14 @@ pub fn line(
 
 /// A small table in a page: its titles, each with a width where it does not take the room that is left, and its rows.
 /// Records that are searched, sorted or chosen are a list of their own ([`crate::records`]).
+#[track_caller]
 pub fn table(titles: Vec<(SharedString, Option<f32>)>, rows: Vec<Parts>, cx: &App) -> Div {
     let paint = cx.paint();
     let cell = |width: Option<f32>| match width {
         Some(width) => div().flex_none().w(px(width)),
         None => div().flex_1().min_w_0(),
     };
+    let here = ElementId::CodeLocation(*Location::caller());
     let widths: Vec<_> = titles.iter().map(|(_, width)| *width).collect();
     let line = move || row().w_full().items_start().gap(px(12.)).py(px(8.));
     let head = titles
@@ -119,13 +129,19 @@ pub fn table(titles: Vec<(SharedString, Option<f32>)>, rows: Vec<Parts>, cx: &Ap
                 .text_color(paint.on_surface_variant)
                 .children(head),
         )
-        .children(rows.into_iter().map(|parts| {
-            let cells = parts.into_iter().zip(&widths);
-            line()
-                .border_t_1()
-                .border_color(paint.outline_variant)
-                .children(cells.map(|(part, width)| cell(*width).child(part)))
-        }))
+        .child(
+            column()
+                .id(here)
+                .w_full()
+                .children(rows.into_iter().enumerate().map(|(at, parts)| {
+                    let cells = parts.into_iter().zip(&widths);
+                    line()
+                        .id(at)
+                        .border_t_1()
+                        .border_color(paint.outline_variant)
+                        .children(cells.map(|(part, width)| cell(*width).child(part)))
+                })),
+        )
 }
 /// Words in a table.
 pub fn words(words: impl Into<SharedString>) -> AnyElement {
