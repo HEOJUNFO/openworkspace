@@ -5702,6 +5702,7 @@ name = "ows-chat"
 version = "0.1.0"
 dependencies = [
  "gpui",
+ "gpui-base",
  "gpui-component",
  "jiff 1.1.1",
  "ows-api",

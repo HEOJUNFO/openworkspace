@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 gpui.workspace = true
+# Holds the selection of text for gpui-component, which does not hand it on.
+gpui-base = "=1.1.0"
 gpui-component.workspace = true
 jiff.workspace = true
 ows-api.workspace = true

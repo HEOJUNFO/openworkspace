@@ -3,5 +3,6 @@
 mod book;
 mod faces;
 mod place;
+mod rich;
 mod text;
 mod wire;
