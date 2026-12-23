@@ -214,6 +214,7 @@
   "drive.fileRestored": "文件已恢复",
   "drive.fileUpload": "上传文件",
   "drive.filesOthersShareAppearHere": "其他人与你共享的文件和文件夹会显示在这里。",
+  "drive.filterDrivesByName": "按名称筛选",
   "drive.find.clearHistory": "清空历史记录",
   "drive.find.overview": "AI 概览搜索",
   "drive.find.remove": "从最近搜索中移除“{query}”",

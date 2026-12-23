@@ -405,7 +405,7 @@ impl Preview {
                 }
                 Loaded::Ready(Some(text)) => {
                     let id = SharedString::from(format!("text {}", entry.path));
-                    markdown(id, text.clone()).into_any_element()
+                    markdown(id, text.clone(), cx).into_any_element()
                 }
             };
             div()
@@ -512,13 +512,11 @@ impl Preview {
                 .id("text")
                 .size_full()
                 .overflow_y_scroll()
-                .child(
-                    div()
-                        .max_w(px(860.))
-                        .mx_auto()
-                        .p(px(24.))
-                        .child(markdown("text-view", text.clone())),
-                )
+                .child(div().max_w(px(860.)).mx_auto().p(px(24.)).child(markdown(
+                    "text-view",
+                    text.clone(),
+                    cx,
+                )))
                 .named("text")
                 .into_any_element(),
             Shown::Lines(lines) => self.draw_lines(lines.clone(), cx),

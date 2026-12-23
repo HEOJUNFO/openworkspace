@@ -15,9 +15,9 @@ use ows_api::{
 use ows_client::{Api, CallError};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace,
-    markdown::markdown,
     parts::{column, icon_button, menu_item, quiet, row, symbol},
     passage::{Passage, source_icon, source_line, source_name},
+    report::{SUBMIT, report_button},
 };
 use serde_json::{Value, json};
 
@@ -41,6 +41,8 @@ pub struct Overview {
     left_out: Vec<String>,
     /// A model is there that can answer.
     usable: bool,
+    /// Whether a problem with an answer can be told.
+    reports: bool,
     answer: Option<Loaded<Answered>>,
 }
 
@@ -50,6 +52,7 @@ impl Overview {
             this.usable = usable;
             cx.notify();
         });
+        cx.usable(SUBMIT, |this, usable, _| this.reports = usable);
         cx.work(
             |api| api.call_value(SourceList::ID, &json!({})),
             |this, answer, cx| {
@@ -72,6 +75,7 @@ impl Overview {
             available: vec![],
             left_out: Workspace::of(cx).store.choice(LEFT_OUT).unwrap_or_default(),
             usable: false,
+            reports: false,
             answer: None,
         }
     }
@@ -225,10 +229,11 @@ impl Render for Overview {
                         source_line(passage, name, Some(at + 1), &self.question, cx)
                     })
                     .collect();
+                // As the page has it: the words as they came, without their marks drawn or their numbers linked.
                 let text = if answer.found {
-                    markdown("overview-text", answer.text.clone()).into_any_element()
+                    SharedString::from(answer.text.clone())
                 } else {
-                    div().child(cx.text("drive.noAnswer")).into_any_element()
+                    cx.text("drive.noAnswer")
                 };
                 Some(
                     column()
@@ -236,7 +241,28 @@ impl Render for Overview {
                         .p(px(12.))
                         .rounded(px(10.))
                         .bg(paint.surface_container)
-                        .child(div().relative().child(text).named("answer"))
+                        .child(
+                            row()
+                                .items_start()
+                                .gap(px(8.))
+                                .child(
+                                    div()
+                                        .relative()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .child(text)
+                                        .named("answer"),
+                                )
+                                .children((answer.found && self.reports).then(|| {
+                                    let about: String =
+                                        self.question.trim().chars().take(120).collect();
+                                    report_button(
+                                        format!("search-answer:{about}"),
+                                        "search_result",
+                                        cx,
+                                    )
+                                })),
+                        )
                         .when(answer.found, |card| {
                             card.child(quiet(cx.text("drive.search.source"), cx))
                                 .children(sources)

@@ -82,9 +82,9 @@ impl Drive {
                 entries.extend(self.drives().map(|drive| self.draw_drive(drive, cx)));
             }
         }
-        let settings = side_button("drive-settings", "settings", cx.text("drive.settings"), cx)
+        let settings = side_button("preferences", "settings", cx.text("drive.settings"), cx)
             .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx)))
-            .named("drive-settings");
+            .named("preferences");
         side(cx)
             .child(side_head(
                 cx.text("drive.name"),

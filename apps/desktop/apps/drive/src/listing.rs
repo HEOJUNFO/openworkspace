@@ -149,7 +149,13 @@ pub fn list(asked: &Asked) -> Listing {
             };
         }
         Place::Mine => kept(&|file| file.parent_id.is_none() && is_mine(file)),
-        Place::Drives => kept(&File::is_drive),
+        Place::Drives => {
+            let words = lower_words(&filter.names());
+            kept(&|file| {
+                let name = file.name.to_lowercase();
+                file.is_drive() && words.iter().all(|word| name.contains(word))
+            })
+        }
         // A file in a folder that was shared with it is found in that folder.
         Place::Shared => kept(&|file| file.is_shared() && catalog.path(file).next().is_none()),
         Place::Recent => {

@@ -102,6 +102,7 @@ impl Review {
                 markdown(
                     SharedString::from(format!("message {}", approval.id)),
                     message.replace("++", ""),
+                    cx,
                 )
             }))
             .children(self.draw_materials(known, approval, cx))

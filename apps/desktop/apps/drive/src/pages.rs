@@ -197,6 +197,8 @@ impl Pages {
             .painted
             .get(&at)
             .and_then(|painted| painted.picture.clone());
+        // Another name than the empty paper's, for whoever has to know whether it can be read already.
+        let name = if picture.is_some() { "painted" } else { "page" };
         let outline = cx.paint().outline_variant;
         row()
             .w_full()
@@ -214,7 +216,7 @@ impl Pages {
                     .bg(gpui::white())
                     .shadow_sm()
                     .children(picture.map(|picture| img(picture).size_full()))
-                    .named(format!("page {}", at + 1)),
+                    .named(format!("{name} {}", at + 1)),
             )
             .into_any_element()
     }

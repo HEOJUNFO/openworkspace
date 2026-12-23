@@ -1,12 +1,13 @@
 //! Drive, walked through as a person: `OWS_TOUR=… OWS_TOUR_COOKIE=… cargo test -p ows-drive --test tour -- --ignored`.
 
-use gpui::Modifiers;
+use gpui::{Context, IntoElement, Modifiers, Render, Window, div, prelude::*};
 use ows_client::{Address, Api, Client};
 use ows_shell::testing::tour;
-use ows_ui::{Language, Route, open, tour::Tour};
+use ows_ui::{Entry, Language, Named, Page, Route, open, page, tour::Tour};
 use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
 
+mod acting;
 mod details;
 mod drives;
 mod places;
@@ -77,10 +78,42 @@ fn begin(name: &str, look: &str, language: Language) -> Option<Tour> {
         look,
         language,
         (1280., 800.),
-        vec![ows_drive::entry()],
+        vec![ows_drive::entry(), stand_in()],
     )?;
     tour.wait("place files");
     Some(tour)
+}
+
+/// Stands where another app opens documents, forms and sites, so that a tour sees what Drive opened.
+struct StandIn(String);
+impl StandIn {
+    fn new(_: &mut Window, _: &mut Context<Self>) -> Self {
+        Self(String::new())
+    }
+}
+impl Page for StandIn {
+    fn go(&mut self, route: &Route, _: &mut Window, cx: &mut Context<Self>) {
+        self.0 = route.part(1).unwrap_or_default().to_owned();
+        cx.notify();
+    }
+}
+impl Render for StandIn {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let id = self.0.clone();
+        div().relative().size_full().named(format!("shown {id}"))
+    }
+}
+fn stand_in() -> Entry {
+    Entry {
+        id: "files",
+        name: "drive.name",
+        icon: ows_drive::entry().icon,
+        module: "files",
+        routes: &["file"],
+        pinned: false,
+        admins: false,
+        page: page!(StandIn),
+    }
 }
 
 /// A folder of its own in the person's files, open.

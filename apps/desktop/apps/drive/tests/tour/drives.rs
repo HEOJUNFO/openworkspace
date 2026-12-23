@@ -22,6 +22,13 @@ fn shared_drive(look: &str, language: Language) {
     tour.click("place shared-drives");
     let line = format!("file {mark}");
     tour.wait(&line);
+    tour.click("name-drives");
+    tour.write("nobody has this one");
+    tour.wait_gone(&line);
+    tour.keys("secondary-a");
+    tour.write(&mark);
+    tour.wait(&line);
+    tour.shot("named");
     tour.click(&line);
     tour.click("do manage");
     tour.wait("new-member");

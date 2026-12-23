@@ -92,3 +92,48 @@ fn files(look: &str, language: Language) {
 fn files_in_english() {
     files("slack:light", Language::English);
 }
+
+/// More than anyone looks through: the list scrolls at once, wherever one goes in it.
+fn many(look: &str, language: Language) {
+    let Some(mut tour) = begin("drive-many", look, language) else {
+        return;
+    };
+    let mark = mark();
+    folder(&mut tour, &mark);
+    let me = Person::me();
+    let id = me.file(&mark).unwrap()["id"].clone();
+    for number in 1..=1500 {
+        let input = json!({
+            "kind": "folder", "name": format!("Part {number:04}"), "parentId": id,
+        });
+        me.0.post::<Value>("/workspace-api/files", &input).unwrap();
+    }
+    tour.click("place files");
+    tour.double_click(&format!("file {mark}"));
+    tour.wait("file Part 0001");
+    // Live events of what was just made still arrive: nothing else is measured than the scrolling.
+    tour.pass(Duration::from_secs(2));
+    let begun = std::time::Instant::now();
+    for _ in 0..60 {
+        tour.scroll("files", 400.);
+    }
+    let each = begun.elapsed() / 60;
+    assert!(!tour.sees("file Part 0001"));
+    assert!(each < Duration::from_millis(100), "{each:?} for each step");
+    tour.shot("scrolled");
+    tour.keys("secondary-a");
+    tour.shot("all-chosen");
+    tour.keys("escape");
+    tour.click("layout");
+    tour.pass(Duration::from_millis(1000));
+    tour.scroll("files", 3000.);
+    tour.shot("cards");
+    tour.click("layout");
+    clean(&mut tour, &mark);
+}
+
+#[test]
+#[ignore = "walks through a running workspace"]
+fn many_in_english() {
+    many("google:light", Language::English);
+}

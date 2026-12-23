@@ -26,6 +26,7 @@ mod listing;
 mod members;
 mod menus;
 mod moving;
+mod naming;
 mod notify;
 mod overview;
 mod pages;
@@ -140,6 +141,8 @@ pub struct Drive {
     wanted: Option<String>,
     /// The shared drive that is open is to be managed as soon as it is in the list.
     managed: bool,
+    /// Where one types which of the shared drives to list.
+    drive_name: Option<naming::Naming>,
     /// The file that was just sent, for which a copy to edit is offered as soon as it is in the list.
     offered: Option<String>,
     /// The transfer whose file is to be chosen so.
@@ -187,6 +190,7 @@ impl Drive {
             turn: 0,
             wanted: None,
             managed: false,
+            drive_name: None,
             offered: None,
             awaited: None,
             _subscriptions,
@@ -454,6 +458,7 @@ impl Drive {
             self.before = self.files().is_some().then_some(before);
         }
         self.filter = Query::default();
+        self.drive_name = self.name_drives(window, cx);
         self.home = HOME;
         self.choice = choosing::Choice::default();
         self.scroll = VirtualListScrollHandle::new();
@@ -572,6 +577,7 @@ mod tests {
                 include_str!("leaving.rs"),
                 include_str!("menus.rs"),
                 include_str!("moving.rs"),
+                include_str!("naming.rs"),
                 include_str!("notify.rs"),
                 include_str!("overview.rs"),
                 include_str!("pages.rs"),

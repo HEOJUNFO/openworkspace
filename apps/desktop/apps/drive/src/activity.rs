@@ -81,6 +81,7 @@ impl Activity {
         this
     }
 
+    /// What is asked for. Read again, as many come as there were, so that nobody loses their place in the list.
     fn input(&self, before: Option<String>, cx: &Context<Self>) -> NotificationListInput {
         let source = |app: &str, category: Option<&str>| Source {
             app: app.to_owned(),
@@ -88,8 +89,12 @@ impl Activity {
         };
         let first = cx.clock().now().date().saturating_sub(DAYS.days());
         let since = cx.clock().zone.to_timestamp(first.at(0, 0, 0, 0));
+        let shown = self.notices.ready().map_or(0, Vec::len) as i64;
         NotificationListInput {
-            limit: Some(PAGE),
+            limit: Some(match before {
+                Some(_) => PAGE,
+                None => shown.clamp(PAGE, 100),
+            }),
             before,
             sources: Some(vec![
                 source("drive", None),

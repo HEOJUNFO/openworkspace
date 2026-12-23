@@ -90,6 +90,24 @@ fn search(look: &str, language: Language) {
         tour.wait("answer");
         tour.pass(Duration::from_millis(600));
         tour.shot("answer");
+        // Only an answer that was found can be wrong.
+        if tour.sees("report") {
+            tour.click("report");
+            tour.wait("wrong inaccurate");
+            tour.pass(Duration::from_millis(500));
+            tour.click("wrong out_of_date");
+            tour.shot("report");
+            tour.click("confirm");
+            let told = tour.until("the problem is told", |_| {
+                let told = me.call("copilot.feedback.list", json!({ "limit": 10 }));
+                let told = told["items"].as_array().unwrap().clone();
+                told.into_iter()
+                    .find(|one| one["outputId"].as_str().unwrap().contains(&word))
+            });
+            assert_eq!(told["reasons"], json!(["out_of_date"]));
+            me.call("copilot.feedback.delete", json!({ "id": told["id"] }));
+            tour.pass(Duration::from_millis(500));
+        }
     }
 
     // Everything at once.

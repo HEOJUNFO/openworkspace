@@ -214,6 +214,7 @@
   "drive.fileRestored": "File restored",
   "drive.fileUpload": "File upload",
   "drive.filesOthersShareAppearHere": "Files and folders others share with you appear here.",
+  "drive.filterDrivesByName": "Filter by name",
   "drive.find.clearHistory": "Clear history",
   "drive.find.overview": "AI Overview search",
   "drive.find.remove": "Remove {query} from recent searches",

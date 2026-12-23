@@ -105,16 +105,17 @@ fn preview(look: &str, language: Language) {
         tour.wait(&format!("file {name}"));
     }
     tour.double_click("file letter.pdf");
-    tour.wait("page 1");
+    tour.wait("painted 1");
     tour.pass(settle);
     tour.shot("letter");
     tour.click("page-after");
     tour.click("page-after");
     tour.click("larger");
-    tour.wait("page 3");
+    tour.wait("painted 3");
     tour.pass(settle);
     tour.shot("letter-larger");
     tour.click("fit");
+    tour.wait("painted 3");
     tour.click("preview-more");
     tour.wait("info");
     tour.shot("more");

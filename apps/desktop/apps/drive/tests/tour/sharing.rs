@@ -131,3 +131,75 @@ fn asking_in_english() {
 fn asking_in_chinese() {
     asking("slack:dark", Language::Chinese);
 }
+
+/// What a second person shares arrives, and what they write is answered from the activity.
+fn receiving(look: &str, language: Language) {
+    let Some(mut tour) = begin("drive-receiving", look, language) else {
+        return;
+    };
+    let (me, other, mark) = (Person::me(), Person::other(), mark());
+    let input = json!({ "kind": "sheet", "name": mark, "parentId": null });
+    let made: Value = other.0.post("/workspace-api/files", &input).unwrap();
+    let id = made["id"].as_str().unwrap().to_owned();
+    let grant = json!({
+        "id": id, "role": "commenter", "notify": true,
+        "subject": { "kind": "user", "id": me.id() },
+    });
+    other.call("drive.access.grant", grant);
+    // It comes by itself, while the place is open.
+    tour.click("place shared");
+    let file = format!("file {mark}");
+    tour.wait(&file);
+    tour.shot("arrived");
+    tour.click(&file);
+    tour.wait("do info");
+    tour.click("do info");
+    tour.pass(Duration::from_millis(900));
+    tour.shot("their-file");
+    tour.keys("escape");
+    let comment = json!({
+        "id": id, "cell": "A1", "text": "Is this the final sum?",
+        "mentions": [{ "person": me.id() }],
+    });
+    let comment = other.call("office.comment.add", comment);
+    tour.click("place activity");
+    tour.wait("reply");
+    tour.shot("activity");
+    tour.click("reply");
+    tour.wait("answer");
+    tour.pass(Duration::from_millis(400));
+    tour.write("Yes, it is.");
+    tour.shot("answering");
+    tour.click("send-answer");
+    tour.wait("answered");
+    let thread = json!({ "id": id, "threadId": comment["threadId"] });
+    let thread = other.call("office.comment.list", thread);
+    let comments = &thread["threads"][0]["comments"];
+    assert_eq!(comments[1]["text"], "Yes, it is.", "{thread}");
+    tour.click("activity-unread");
+    tour.pass(Duration::from_millis(900));
+    tour.shot("unread");
+    tour.click("activity-all");
+    tour.wait("resolve");
+    tour.click("resolve");
+    tour.wait("resolved");
+    tour.shot("resolved");
+    // Taken back, it is gone from here too.
+    tour.click("place shared");
+    tour.wait(&file);
+    let revoke = json!({ "id": id, "subject": { "kind": "user", "id": me.id() } });
+    other.call("drive.access.revoke", revoke);
+    tour.wait_gone(&file);
+    other.call("drive.file.trash", json!({ "id": id }));
+}
+
+#[test]
+#[ignore = "walks through a running workspace"]
+fn receiving_in_english() {
+    receiving("slack:light", Language::English);
+}
+#[test]
+#[ignore = "walks through a running workspace"]
+fn receiving_in_chinese() {
+    receiving("google:dark", Language::Chinese);
+}
