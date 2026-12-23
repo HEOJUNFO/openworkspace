@@ -138,6 +138,8 @@ pub struct Shell {
     entries: Rc<Vec<Entry>>,
     pages: HashMap<usize, Box<dyn Opened>>,
     at: At,
+    /// The address each app was last opened with.
+    places: HashMap<usize, Route>,
     /// Where the person was, and where in that they are.
     trail: Vec<(At, Option<Route>)>,
     step: usize,
@@ -220,6 +222,7 @@ impl Shell {
             entries,
             pages: HashMap::new(),
             at: At::All,
+            places: HashMap::new(),
             trail: vec![],
             step: 0,
             search,
@@ -274,9 +277,13 @@ impl Shell {
     fn show(&mut self, at: At, route: Option<Route>, window: &mut Window, cx: &mut Context<Self>) {
         if let At::App(before) = self.at
             && self.at != at
-            && let Some(page) = self.pages.get(&before)
         {
-            page.shown(false, window, cx);
+            if let Some(page) = self.pages.get(&before) {
+                page.shown(false, window, cx);
+            }
+            if let Some(left) = self.places.get(&before) {
+                Workspace::leave(left.clone(), cx);
+            }
         }
         self.at = at;
         self.notices_open = false;
@@ -287,6 +294,7 @@ impl Shell {
             if new || route.is_some() {
                 let route = route.unwrap_or_else(|| Route::of([self.entries[entry].routes[0]]));
                 page.go(&route, window, cx);
+                self.places.insert(entry, route);
             }
             page.shown(true, window, cx);
         }

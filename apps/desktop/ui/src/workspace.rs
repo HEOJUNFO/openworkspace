@@ -107,6 +107,8 @@ pub struct Workspace {
     pub modules: HashSet<String>,
     /// Whether people without a picture have a portrait. The organization may choose letters instead.
     pub portraits: bool,
+    /// Where the person was in the app they left last, for an app that can say something about it.
+    pub left: Option<Route>,
     hub: Entity<Hub>,
     open: Open,
     /// Which views have read what: only the first time does a kept answer come before the new one.
@@ -167,6 +169,7 @@ impl Workspace {
             clock,
             modules,
             portraits,
+            left: None,
             hub,
             open: Rc::new(open),
             shown: HashSet::new(),
@@ -195,6 +198,10 @@ impl Workspace {
     }
     pub fn try_of(cx: &App) -> Option<&Self> {
         cx.try_global::<Self>()
+    }
+    /// Said by the shell when another app is opened.
+    pub fn leave(route: Route, cx: &mut App) {
+        cx.global_mut::<Self>().left = Some(route);
     }
     pub fn hub(cx: &App) -> Entity<Hub> {
         Self::of(cx).hub.clone()
