@@ -18,3 +18,6 @@ office.template.org.use
 office.template.type.create
 office.template.type.list
 office.template.type.update
+office.worktree.list
+office.worktree.storage
+office.worktree.sweepstale

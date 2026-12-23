@@ -9,3 +9,7 @@ authorization.review.export
 authorization.resourceroles.list
 authorization.project.policy.get
 authorization.project.policy.set
+authorization.approval.list
+authorization.approval.approve
+authorization.approval.decline
+authorization.approval.revoke

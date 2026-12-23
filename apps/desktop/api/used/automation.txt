@@ -74,8 +74,14 @@ automation.flow.turnon
 automation.flow.update
 automation.flow.verify
 automation.function.list
+automation.health.configureSteward
+automation.health.get
+automation.health.list
+automation.health.probe
+automation.health.resetBreaker
 automation.judgment.list
 automation.mentiontask.get
+automation.outsideAgents.telemetry.summary
 automation.run.cancel
 automation.run.get
 automation.run.list

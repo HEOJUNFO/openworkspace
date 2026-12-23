@@ -43,9 +43,11 @@ chat.flag.list
 chat.flag.resolve
 chat.forward.preview
 chat.forwardrule.list
+chat.forwardrule.members
 chat.forwardrule.pause
 chat.forwardrule.remove
 chat.forwardrule.resume
+chat.forwardrule.supervise
 chat.inactive.decide
 chat.inactive.list
 chat.inactive.scan
@@ -92,6 +94,7 @@ chat.reaction.remove
 chat.read.mark
 chat.receipt.list
 chat.recipient.search
+chat.retention.sweep
 chat.section.assign
 chat.section.create
 chat.section.delete

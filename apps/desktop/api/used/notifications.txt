@@ -1,4 +1,5 @@
 notifications.attention.act
+notifications.attention.capalert.ack
 notifications.attention.capalerts
 notifications.attention.collapse
 notifications.attention.create
@@ -16,6 +17,7 @@ notifications.attention.preferences.update
 notifications.attention.present
 notifications.attention.restore
 notifications.attention.snooze
+notifications.attention.sweep
 notifications.device.list
 notifications.device.register
 notifications.device.revoke

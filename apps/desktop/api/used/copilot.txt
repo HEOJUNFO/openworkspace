@@ -21,6 +21,8 @@ copilot.dailyreport.confirm
 copilot.dailyreport.get
 copilot.dailyreport.revoke
 copilot.deck.create
+copilot.feedback.candidates.decide
+copilot.feedback.candidates.list
 copilot.feedback.delete
 copilot.feedback.list
 copilot.feedback.preferences.get
@@ -28,12 +30,17 @@ copilot.feedback.preferences.set
 copilot.feedback.signal
 copilot.feedback.stats
 copilot.feedback.submit
+copilot.feedbackRequest.create
+copilot.feedbackRequest.list
+copilot.feedbackRequest.stop
 copilot.gem.create
 copilot.gem.delete
 copilot.gem.list
 copilot.gem.run
 copilot.image.edit
 copilot.image.generate
+copilot.injection.clear
+copilot.injection.list
 copilot.meetingprep.configure
 copilot.meetingprep.format
 copilot.meetingprep.get
