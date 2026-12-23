@@ -13,7 +13,7 @@ use ows_api::projects::{
     self as api, project_report_generate::Report, project_report_list::Report as Report2,
 };
 use ows_ui::{
-    Calls, Loaded, Named, Off, Route, Words, open, open_link,
+    Calls, Loaded, Named, Route, Words, open, open_link,
     parts::{Ask, card, column, failed, field, quiet, row, symbol, toast_problem, waiting_rows},
 };
 use serde_json::json;
@@ -98,13 +98,13 @@ impl Review {
     }
 }
 
-/// Sharing a review shares its document alone. Who reads it is chosen in Drive, where its name finds it.
+/// Sharing a review shares its document alone. Who reads it is chosen in Drive.
 fn share(report: &Report2, window: &mut Window, cx: &mut App) {
     let (title, link) = (
         SharedString::from(report.title.clone()),
         report.href.clone(),
     );
-    let name = report.title.clone();
+    let file = report.resource.id.clone();
     Ask::new(
         cx.text("projects.review.shareTitle"),
         cx.text("projects.review.audience"),
@@ -118,6 +118,7 @@ fn share(report: &Report2, window: &mut Window, cx: &mut App) {
                 .child(
                     row().child(
                         Button::new("read-review")
+                            .outline()
                             .icon(symbol("description").size(px(16.)))
                             .label(title.clone())
                             .on_click(move |_, window, cx| {
@@ -131,7 +132,7 @@ fn share(report: &Report2, window: &mut Window, cx: &mut App) {
                 .into_any_element()
         },
         move |window, cx| {
-            open(Route::of(["search"]).with("q", &name), window, cx);
+            open(Route::of(["drive", "share", file.as_str()]), window, cx);
             true
         },
         window,
@@ -190,7 +191,7 @@ impl Render for Review {
             };
             let notes = div()
                 .relative()
-                .child(Textarea::new(&self.notes).off(self.busy, cx))
+                .child(Textarea::new(&self.notes).disabled(self.busy))
                 .named("review-notes");
             let label = if self.busy {
                 "projects.retro.generating"
@@ -233,6 +234,7 @@ impl Render for Review {
                 .child(div().min_w_0().child(cx.text(words)))
                 .child(
                     Button::new("open-draft")
+                        .outline()
                         .small()
                         .label(cx.text("projects.panel.openDraft"))
                         .on_click(move |_, window, cx| open_link(&link, window, cx)),
