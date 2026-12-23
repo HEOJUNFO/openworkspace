@@ -88,7 +88,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev \
             mesa-vulkan-drivers xvfb fonts-noto-core dpkg-dev xdg-utils desktop-file-utils
-          desktop-file-validate <(sed s/PROGRAM/true/ apps/desktop/package/open-workspace.desktop)
+          sed s/PROGRAM/true/ apps/desktop/package/open-workspace.desktop > "$RUNNER_TEMP/open-workspace.desktop"
+          desktop-file-validate "$RUNNER_TEMP/open-workspace.desktop"
       - name: Install the maker of installers
         if: runner.os == 'Windows'
         run: test -e "/c/Program Files (x86)/NSIS/makensis.exe" || choco install nsis -y --no-progress
