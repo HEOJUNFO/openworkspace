@@ -227,6 +227,9 @@ impl Types {
             }
             if optional || nullable(schema) {
                 kind = format!("Option<{kind}>");
+            }
+            // What an input needs is sent as `null` too: left out, it would be refused.
+            if optional || nullable(schema) && !self.sending {
                 if !attributes.is_empty() {
                     attributes.push_str(", ");
                 }
