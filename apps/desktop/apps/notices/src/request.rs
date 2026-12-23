@@ -20,14 +20,14 @@ use gpui_component::{
 };
 use ows_api::{
     approvals::{HubList, HubListInput},
-    contacts::{AddressbookSearch, AddressbookSearchInput},
+    contacts::{AddressbookResolve, AddressbookResolveInput},
     workspace::{
         RequestCancel, RequestCancelInput, RequestDecide, RequestDecideInput, RequestGet,
         RequestGetInput, request_list::Request,
     },
 };
 use ows_ui::{
-    CallError, Calls, Loaded, Named, Off, Paints, Route, When, Words, Workspace, open, open_link,
+    CallError, Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open, open_link,
     parts::{
         Ask, card, column, empty, failed, icon_button, main_head, quiet, row, symbol, toast_with,
         waiting_rows,
@@ -201,24 +201,15 @@ impl One {
         if unknown.is_empty() {
             return;
         }
-        cx.work(
-            move |api| {
-                let name = |id: String| {
-                    let input = AddressbookSearchInput {
-                        query: Some(id.clone()),
-                        sources: Some(vec!["directory".into()]),
-                        kinds: Some(vec!["person".into()]),
-                        limit: Some(8),
-                        ..Default::default()
-                    };
-                    let found = api.call::<AddressbookSearch>(&input).ok()?.results;
-                    let person = found.into_iter().find(|other| other.id == id)?;
-                    Some((id, person.name))
-                };
-                unknown.into_iter().filter_map(name).collect::<Vec<_>>()
-            },
-            |this, names, _| this.names.extend(names),
-        );
+        let input = AddressbookResolveInput {
+            ids: Some(unknown),
+            emails: None,
+        };
+        cx.call::<AddressbookResolve>(input, |this, answer, _| {
+            let found = answer.map(|answer| answer.entries).unwrap_or_default();
+            let names = found.into_iter().map(|one| (one.id, one.name));
+            this.names.extend(names);
+        });
     }
     /// The request with the names of its guests, as far as they are known.
     fn named(&self, request: &Request) -> Request {
@@ -395,7 +386,7 @@ impl One {
                 .child(
                     div()
                         .relative()
-                        .child(Textarea::new(&self.reason).off(self.busy, cx))
+                        .child(Textarea::new(&self.reason).disabled(self.busy))
                         .named("reason"),
                 )
         });
@@ -438,6 +429,7 @@ impl One {
                     .child(div().flex_1())
                     .child(
                         Button::new("decline")
+                            .outline()
                             .label(cx.text("notices.request.decline"))
                             .disabled(blocked)
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -535,6 +527,7 @@ impl One {
                 (!request.may_decide && request.state == "waiting").then(|| {
                     row().child(
                         Button::new("take-back")
+                            .outline()
                             .label(cx.text("notices.request.cancel"))
                             .disabled(self.busy)
                             .on_click(cx.listener(|this, _, window, cx| this.take_back(window, cx)))

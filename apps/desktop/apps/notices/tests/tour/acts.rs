@@ -22,8 +22,8 @@ fn mail(how: How) {
     let (ada, mut made) = (api(tour), Made::default());
     let subject = own("offer");
     let input = json!({
-        "mailbox": MAILBOX, "to": ["mara@example.com"], "cc": ["leo@example.com"], "subject": subject,
-        "text": "Hello Mara,\n\nhere is the offer we spoke of. It holds until the end of January.\n\nAda",
+        "mailbox": MAILBOX, "to": ["bob@openworkspace.test"], "cc": ["mara@example.com"], "subject": subject,
+        "text": "Hello Bob,\n\nhere is the offer we spoke of. It holds until the end of January.\n\nAda",
     });
     let Some((403, _)) = program("mail.message.send", &input) else {
         return;
@@ -41,7 +41,8 @@ fn mail(how: How) {
     // The program says the same again, and now it is done.
     let (state, answer) = program("mail.message.send", &input).expect("a program");
     assert_eq!(state, 200, "{answer}");
-    assert_eq!(answer["state"], "submitted");
+    // The server that stands in for mail delivers inside and sends nothing outside.
+    assert_eq!(answer["state"], "partial");
 }
 #[test]
 #[ignore = "needs a workspace that runs"]

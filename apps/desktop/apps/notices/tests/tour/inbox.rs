@@ -18,7 +18,7 @@ fn decision(title: &str, level: &str) -> Value {
         })
     };
     json!({
-        "kind": "admin.incident.open", "title": title, "level": level, "decision": true,
+        "kind": "admin.incident", "title": title, "level": level, "decision": true,
         "levelReason": "A customer waits for it.",
         "body": "The export to the customer stopped twice this morning.",
         "account": "The export stopped because the target folder is full. Two files of 48 are missing.",
@@ -240,4 +240,11 @@ fn together_dark_in_english() {
 
 pub fn urgent(title: &str, level: &str) -> Value {
     decision(title, level)
+}
+/// A decision that can be taken back and stays inside, so that it may be taken on the card itself.
+pub fn easy(title: &str, level: &str) -> Value {
+    let mut decision = decision(title, level);
+    decision["canUndo"] = true.into();
+    decision["facts"] = json!({ "kind": "request", "summaryLines": ["Two files are missing"] });
+    decision
 }

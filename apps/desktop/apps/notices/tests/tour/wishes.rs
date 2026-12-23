@@ -1,6 +1,6 @@
 //! When the person does not want to be disturbed, and the settings of what comes up and when.
 
-use super::{inbox::urgent, *};
+use super::{inbox::easy, *};
 
 const GET: &str = "notifications.attention.preferences.get";
 const UPDATE: &str = "notifications.attention.preferences.update";
@@ -24,7 +24,7 @@ fn quiet(how: How) {
     tour.pass(Duration::from_millis(400));
     tour.shot("on");
     // Not even what is urgent comes up.
-    tell(&ada, &mut made, urgent(&own("held"), "P0"));
+    tell(&ada, &mut made, easy(&own("held"), "P0"));
     tour.pass(Duration::from_millis(1500));
     assert!(!tour.sees("card P0"));
     tour.click("quiet-on");
@@ -82,11 +82,7 @@ fn settings(how: How) {
         "desktopKinds": before["desktopKinds"], "mutedKinds": before["mutedKinds"], "delegateUserId": delegate,
     });
     made.then(&ada, UPDATE, back);
-    ask(
-        &ada,
-        UPDATE,
-        json!({ "mutedKinds": ["admin.incident.open"] }),
-    );
+    ask(&ada, UPDATE, json!({ "mutedKinds": ["admin.incident"] }));
     let file = made.file(&ada, &own("followed"));
     let follow = json!({ "resourceType": "drive.file", "resourceId": file, "comments": "all", "edits": "all" });
     ask(&ada, "notifications.subscription.set", follow);
@@ -131,8 +127,8 @@ fn settings(how: How) {
     settle(tour, "nobody stands in", || {
         now(&ada)["delegateUserId"].is_null()
     });
-    reach(tour, "unmute admin.incident.open");
-    tour.click("unmute admin.incident.open");
+    reach(tour, "unmute admin.incident");
+    tour.click("unmute admin.incident");
     settle(tour, "heard again", || {
         now(&ada)["mutedKinds"]
             .as_array()

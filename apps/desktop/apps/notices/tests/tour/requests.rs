@@ -52,7 +52,6 @@ fn access(how: How) {
     assert!(now.to_string().contains("It is not ready to be read."));
 
     tour.click("back");
-    tour.wait("requests");
     tour.click("list decided");
     tour.wait(&row);
     tour.shot("decided");

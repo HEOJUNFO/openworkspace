@@ -171,6 +171,7 @@ fn plain(request: &Request, shown: &Shown, cx: &App) -> Div {
     let link = link.map(|resource| {
         let id = resource.id.clone();
         Button::new("open-file")
+            .outline()
             .small()
             .icon(symbol("open_in_new"))
             .label(cx.text("notices.request.openFile"))
@@ -204,8 +205,9 @@ fn rows(request: &Request, shown: &Shown, cx: &App) -> Vec<Fact> {
         && request.kind != "access"
         && !file
         && event.is_none_or(|event| event.id != resource.id)
+        // An event stands above by its title. Its id would tell nothing more.
+        && let Some(name) = resource.name.as_ref().or(event.is_none().then_some(&resource.id))
     {
-        let name = resource.name.as_ref().unwrap_or(&resource.id);
         put("fact.resource", name.into());
     }
     let some = |list: &Option<Vec<String>>| {
@@ -318,6 +320,7 @@ fn materials(request: &Request, shown: &Shown, cx: &App) -> Option<Div> {
     let files = files.map(|(at, file)| {
         let id = file.id.clone();
         Button::new(("material", at))
+            .outline()
             .small()
             .icon(symbol("attach_file"))
             .label(attachment(file, cx))
@@ -331,6 +334,7 @@ fn materials(request: &Request, shown: &Shown, cx: &App) -> Option<Div> {
         .map(|(at, id)| {
             let route = id.clone();
             Button::new(("related", at))
+                .outline()
                 .small()
                 .icon(symbol("approval"))
                 .label(cx.text("notices.request.related"))

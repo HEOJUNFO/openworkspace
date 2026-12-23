@@ -47,7 +47,11 @@ fn plan(how: How) {
     tour.shot("approved");
     let now = last()["version"].clone();
     let before = history[0]["value"].clone();
-    let back = json!({ "key": SETTING, "value": before, "expectedVersion": now });
+    // Without a value it goes back to the default.
+    let mut back = json!({ "key": SETTING, "expectedVersion": now });
+    if !before.is_null() {
+        back["value"] = before;
+    }
     ask(&ada, "admin.setting.change", back);
 }
 #[test]

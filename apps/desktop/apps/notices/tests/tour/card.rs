@@ -1,6 +1,9 @@
 //! The card that comes up by itself, whichever app is open.
 
-use super::{inbox::urgent, *};
+use super::{
+    inbox::{easy, urgent},
+    *,
+};
 
 /// What is urgent stays until something is done with it.
 fn urgency(how: How) {
@@ -19,14 +22,22 @@ fn urgency(how: How) {
     tour.click("card-details");
     tour.wait("action confirm");
     tour.shot("details");
-    tour.keys("escape");
+    // Whoever read it knows of it: it stays in the list and comes up no more.
+    tour.click("action confirm");
     tour.wait_gone("details");
+    settle(tour, "decided", || item(&ada, &id)["state"] == "decided");
+    assert!(!tour.sees("card P0"));
+
+    // What can be taken back is decided on the card.
+    let id = tell(&ada, &mut made, easy(&own("import"), "P0"));
     tour.wait("card P0");
+    tour.wait("card-act");
+    tour.shot("easy");
     tour.click("card-act");
     tour.wait_gone("card P0");
     tour.shot("done");
+    settle(tour, "decided", || item(&ada, &id)["state"] == "decided");
     let now = item(&ada, &id);
-    assert_eq!(now["state"], "decided");
     assert_eq!(now["decidedVia"], "card");
 }
 #[test]
@@ -85,9 +96,7 @@ fn ordinary(how: How) {
     tour.shot("muted");
     settle(tour, "kept quiet", || {
         let now = ask(&ada, "notifications.attention.preferences.get", json!({}));
-        now["mutedKinds"]
-            .to_string()
-            .contains("admin.incident.open")
+        now["mutedKinds"].to_string().contains("admin.incident")
     });
     let quiet = urgent(&own("quiet"), "P1");
     let quiet = ask(&ada, "notifications.attention.create", quiet);
