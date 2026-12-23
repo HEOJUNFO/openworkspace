@@ -411,6 +411,8 @@ img.file-cover.whole { height: 100%; object-fit: contain; }
 .consent-scopes li { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--ow-color-outline-variant); font-size: var(--ow-font-size-14); line-height: var(--ow-control-height-20); }
 .consent-scopes svg { flex: none; color: var(--ow-color-primary); }
 .sign-in-ways .consent-note { font-size: var(--ow-font-size-12); line-height: var(--ow-font-line-16); }
+/* The desktop client's packages (GetDesktop.tsx): the size follows the name, quieter by its weight alone. */
+.desktop-package-size { margin-inline-start: 8px; font-weight: var(--ow-font-weight-regular); }
 .consent-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 24px; }
 .consent-actions button { min-height: var(--ow-control-height-40); padding: 0 24px; border-radius: var(--ow-radius-20); font: var(--ow-font-weight-medium) var(--ow-font-size-14)/var(--ow-font-line-20) var(--ow-font-family-display); cursor: pointer; }
 .consent-actions .secondary { border: 0; background: transparent; color: var(--ow-color-primary); }

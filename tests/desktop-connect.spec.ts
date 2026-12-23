@@ -37,6 +37,15 @@ function ask(device = "Grace's laptop") {
   const query = new URLSearchParams({ challenge: createHash("sha256").update(verifier).digest("base64url"), state, port: String(port), device });
   return { verifier, state, route: `#/desktop?${query}` };
 }
+/** What a workspace that gives the client out answers. The server's half is in apps/api/src/desktop-release.test.ts. */
+async function giveOut(page: Page) {
+  const entry = (system: string, arch: string, kind: string) => ({ name: `open-workspace-0.2.0-${system}-${arch}.${kind}`, system, arch, kind, size: 48_000_000, sha256: "a".repeat(64) });
+  const manifest = JSON.stringify({
+    product: "open-workspace-desktop", version: "0.2.0",
+    packages: [entry("macos", "aarch64", "dmg"), entry("macos", "x86_64", "dmg"), entry("windows", "x86_64", "exe"), entry("linux", "x86_64", "deb"), entry("linux", "x86_64", "tar.gz")],
+  });
+  await page.route(api("desktop/release"), (route) => route.fulfill({ json: { manifest } }));
+}
 /** The exchange as the desktop makes it: from no browser. */
 const exchange = async (code: string, verifier?: string) => await fetch(api("desktop/session"), {
   method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "OpenWorkspaceDesktop/0.1.0" },
@@ -138,6 +147,51 @@ test("The page reads in both languages, in both packs, in light and dark, on a d
       }
     }
   } finally {
+    await setAccountLanguage(grace, "en-US");
+    await grace.emulateMedia({ colorScheme: "light" });
+  }
+});
+
+test("The page offers the client for the computer it is on, in both languages and packs (DAT-26)", async ({}, testInfo) => {
+  const [, grace] = accounts;
+  const words = {
+    "en-US": ["Get the desktop app", /^(Mac with|Windows|Debian or Ubuntu)/, "For other computers", "It is installed already: open it"],
+    "zh-CN": ["\u83b7\u53d6\u684c\u9762\u5e94\u7528", /Mac|Windows|Debian/, "\u5176\u4ed6\u7535\u8111", "\u5df2\u7ecf\u5b89\u88c5\uff1a\u76f4\u63a5\u6253\u5f00"],
+  } as const;
+  await grace.setViewportSize({ width: 1440, height: 900 });
+  await visit(grace, "#/files");
+  await grace.evaluate(() => localStorage.removeItem("ow.desktop.connected"));
+  try {
+    // Without a release there is nothing to offer, and the page says so.
+    await visit(grace, "#/desktop");
+    await expect(grace.getByText("This workspace gives out no desktop app yet.")).toBeVisible();
+    await giveOut(grace);
+    for (const [language, [title, own, others, installed]] of Object.entries(words)) {
+      await setAccountLanguage(grace, language);
+      for (const pack of ["google", "slack"]) for (const colorScheme of ["light", "dark"] as const) for (const width of [1440, 390]) {
+        await grace.emulateMedia({ colorScheme });
+        await grace.setViewportSize({ width, height: 844 });
+        await visit(grace, `?pack=${pack}#/desktop`);
+        await expect(grace.getByRole("heading", { name: title })).toBeVisible();
+        const first = grace.locator(".sign-in-ways a").first();
+        await expect(first).toHaveText(own);
+        expect(await first.getAttribute("href")).toMatch(/^\/workspace-api\/desktop\/packages\/open-workspace-0\.2\.0-/);
+        await expect(grace.locator(".sign-in-ways a")).toHaveCount(5);
+        await first.hover();
+        for (const part of [first, first.locator(".desktop-package-size"), grace.getByRole("heading", { name: others }), grace.locator(".sign-in-ways a").last(), grace.getByRole("button", { name: installed })]) await expectContrast(part);
+        expect(await grace.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await grace.screenshot({ path: testInfo.outputPath(`get-${pack}-${language}-${colorScheme}-${width}.png`), fullPage: true });
+      }
+    }
+    await setAccountLanguage(grace, "en-US");
+    await grace.setViewportSize({ width: 1440, height: 900 });
+    // The menu leads there until a computer was connected from this browser.
+    await visit(grace, "#/files");
+    await grace.getByRole("button", { name: /^Account: Grace Hopper/ }).click();
+    await grace.getByRole("link", { name: "Get the desktop app" }).click();
+    await expect(grace.getByRole("heading", { name: "Get the desktop app" })).toBeVisible();
+  } finally {
+    await grace.unroute(api("desktop/release"));
     await setAccountLanguage(grace, "en-US");
     await grace.emulateMedia({ colorScheme: "light" });
   }

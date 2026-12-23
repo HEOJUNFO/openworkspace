@@ -41,6 +41,7 @@ const SignInOwed = lazy(() => import("./SignInOwed"));
 const NoOrganization = lazy(() => import("./NoOrganization"));
 const Consent = lazy(() => import("./Consent"));
 const ConnectDesktop = lazy(() => import("./ConnectDesktop"));
+const GetDesktop = lazy(() => import("./GetDesktop"));
 const EndSession = lazy(() => import("./EndSession"));
 // The pages a link opens (K7): making an account from an invitation, getting back in with a recovery link.
 const FirstDayLink = lazy(() => import("./FirstDayLink"));
@@ -385,7 +386,10 @@ function WorkspacePage({ route: requested }: { route: string }) {
   if (/^\/(authorize|device)(\?|$)/.test(route) && who?.principal) {
     return <Suspense fallback={<main><LoadingBar/></main>}><Consent route={route} user={who.principal.user}/></Suspense>;
   }
-  // The desktop client asking to be connected on this computer (DT1).
+  // Where the desktop client is had (DT9), and the client asking to be connected on this computer (DT1).
+  if (route === "/desktop" && who?.principal) {
+    return <Suspense fallback={<main><LoadingBar/></main>}><GetDesktop who={who}/></Suspense>;
+  }
   if (/^\/desktop(\?|$)/.test(route) && who?.principal) {
     return <Suspense fallback={<main><LoadingBar/></main>}><ConnectDesktop key={route} route={route} who={who}/></Suspense>;
   }

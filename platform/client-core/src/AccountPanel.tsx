@@ -7,7 +7,7 @@ import { AppearanceSection } from "./AppearanceControl";
 import { appById, notificationStream, onboardingFor, personalSettingsRoute, turnedOff } from "./apps";
 import { DoNotDisturbEntry } from "./ui/DoNotDisturb";
 import { callCapability } from "./capabilities";
-import { desktopAddress, desktopConnected, DesktopRefused } from "./desktop";
+import { desktopAddress, desktopConnected, desktopPackages, DesktopRefused, thisComputer } from "./desktop";
 import { openFeedbackDialog } from "./feedback/trigger";
 import { formFactorChoice, setFormFactor, useFormFactor } from "./formFactor";
 import { useT } from "./i18n";
@@ -83,6 +83,15 @@ export default function AccountPanel({ workspaceItem, children }: { workspaceIte
   const invitations = who?.invitations ?? [];
   const attempt = (work: Promise<unknown>) => void work.catch((error: unknown) => setFailure(errorText(error)));
 
+  // Until a computer was connected from this browser, the menu offers the client where there is one for this system.
+  const [offered, setOffered] = useState(false);
+  useEffect(() => {
+    if (!withAccounts || desktopConnected()) return;
+    let shown = true;
+    void Promise.all([desktopPackages(), thisComputer()]).then(([packages, { system }]) => { if (shown) setOffered(packages.some((entry) => entry.system === system)); });
+    return () => { shown = false; };
+  }, [withAccounts]);
+
   /** The place on the screen in the desktop client on this computer (DT1): the client asks before it connects. */
   async function openInDesktop() {
     setFailure("");
@@ -146,6 +155,13 @@ export default function AccountPanel({ workspaceItem, children }: { workspaceIte
               <Monitor size={20}/>
               <span className="account-row-label">{t("workspace.desktop.open")}</span>
             </button>
+          )}
+          {offered && form !== "mobile" && (
+            <a className="account-row" href="#/desktop">
+              <Monitor size={20}/>
+              <span className="account-row-label">{t("workspace.desktop.get")}</span>
+              <ChevronRight size={16} className="account-chevron ow-mirror"/>
+            </a>
           )}
         </div>
         {opening && <p className="account-note" role="status">{t("workspace.desktop.opening")}</p>}
