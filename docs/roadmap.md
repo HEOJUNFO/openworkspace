@@ -251,7 +251,7 @@ From [decision 0138](decisions/0138-native-desktop-client.md). The client is `ap
 | DT6 | The sync folder: Drive's files on the computer, on demand, with conflicts kept and nothing deleted silently | `apps/desktop`, drive | DT3 | DAT-17 to DAT-19 | planned |
 | DT7 | The Workspace Agent on the computer, the command line installed with the client, Approvals, Projects, Flows, Workbench and Admin | `apps/desktop`, copilot, cli | DT3 | DAT-20 to DAT-22 | planned |
 | DT8 | Calls and Meet: capture, sending and receiving, the call window, sharing the screen with sound | `apps/desktop`, meet | DT2, DT3 | DAT-23 to DAT-25 | planned |
-| DT9 | Release: packages and signatures, the download and "Open in the desktop app" for everyone on the page, updates from the workspace, crash reports on request, and the whole client accepted on the three systems | `apps/desktop`, workflows, guides | DT3; its last step DT4 to DT8 | DAT-26 to DAT-28 | in progress |
+| DT9 | Release: packages and signatures, the download and "Open in the desktop app" for everyone on the page, updates from the workspace, crash reports on request, and the whole client accepted on the three systems | `apps/desktop`, workflows, guides | DT3; its last step DT4 to DT8 | DAT-26 to DAT-28 | in progress ([#1742](https://github.com/dream-num/openworkspace/issues/1742), [#1743](https://github.com/dream-num/openworkspace/pull/1743)) |
 
 ## Programs and agents
 
