@@ -1,7 +1,11 @@
 //! Starting with the computer, each system's own way: an agent of the person's on macOS, their `Run` key on Windows,
 //! an autostart entry on Linux. Nothing of it needs an administrator.
 
-use std::{io, path::Path};
+use crate::installed::{Installed, Kind};
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
 
 /// Started with this, the client shows no window until it is asked to.
 pub const BACKGROUND: &str = "--background";
@@ -12,7 +16,7 @@ const NAME: &str = "io.openworkspace.desktop";
 mod system {
     use super::*;
     use crate::home;
-    use std::{fs, path::PathBuf};
+    use std::fs;
 
     fn place() -> io::Result<PathBuf> {
         let home = home().ok_or(io::ErrorKind::NotFound)?;
@@ -61,7 +65,7 @@ mod system {
 mod system {
     use super::*;
     use crate::home;
-    use std::{fs, path::PathBuf};
+    use std::fs;
 
     fn place() -> io::Result<PathBuf> {
         let chosen = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
@@ -82,6 +86,39 @@ mod system {
             None => fs::remove_file(place),
         }
     }
+}
+
+/// Makes an archive known to the desktop of Linux: its name, its icon and the page's links. The other packages do so
+/// when they are installed.
+pub fn register(installed: &Installed) -> io::Result<()> {
+    if installed.kind != Kind::Archive {
+        return Ok(());
+    }
+    let chosen = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from);
+    let share = chosen.or_else(|| crate::home().map(|home| home.join(".local/share")));
+    let share = share.ok_or(io::ErrorKind::NotFound)?;
+    let (entry, icons) = (
+        share.join("applications/open-workspace.desktop"),
+        share.join("icons/hicolor/256x256/apps"),
+    );
+    let program = quoted(&installed.program);
+    let text = std::fs::read_to_string(installed.part("open-workspace.desktop"))?;
+    let text = text.replace("PROGRAM", &format!("\"{program}\""));
+    if std::fs::read_to_string(&entry).is_ok_and(|there| there == text) {
+        return Ok(());
+    }
+    std::fs::create_dir_all(entry.parent().expect("a folder"))?;
+    std::fs::create_dir_all(&icons)?;
+    std::fs::copy(
+        installed.part("open-workspace.png"),
+        icons.join("open-workspace.png"),
+    )?;
+    std::fs::write(&entry, text)?;
+    let scheme = "x-scheme-handler/open-workspace";
+    std::process::Command::new("xdg-mime")
+        .args(["default", "open-workspace.desktop", scheme])
+        .status()?;
+    Ok(())
 }
 
 /// Whether the client starts when the person signs in to the computer.
@@ -131,8 +168,16 @@ fn agent(program: &Path) -> String {
 
 #[cfg(any(all(unix, not(target_os = "macos")), test))]
 fn entry(program: &Path) -> String {
-    // A desktop entry reads these within quotes as its own.
-    let program = program
+    let program = quoted(program);
+    format!(
+        "[Desktop Entry]\nType=Application\nName=Open Workspace\nIcon=open-workspace\n\
+         Exec=\"{program}\" {BACKGROUND}\nX-GNOME-Autostart-enabled=true\n"
+    )
+}
+
+/// A path within the quotes of a desktop entry, which reads some letters as its own.
+fn quoted(program: &Path) -> String {
+    program
         .to_string_lossy()
         .chars()
         .fold(String::new(), |mut quoted, letter| {
@@ -143,11 +188,7 @@ fn entry(program: &Path) -> String {
                 other => quoted.push(other),
             }
             quoted
-        });
-    format!(
-        "[Desktop Entry]\nType=Application\nName=Open Workspace\nIcon=open-workspace\n\
-         Exec=\"{program}\" {BACKGROUND}\nX-GNOME-Autostart-enabled=true\n"
-    )
+        })
 }
 
 #[cfg(test)]

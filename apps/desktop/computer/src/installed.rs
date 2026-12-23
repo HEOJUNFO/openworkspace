@@ -52,8 +52,8 @@ impl Installed {
         if cfg!(target_os = "macos") {
             let bundle = program.ancestors().nth(3)?;
             // One that is opened from the disk image, or that macOS runs from a place of its own, is not installed yet.
-            let elsewhere =
-                bundle.starts_with("/Volumes") || bundle.starts_with("/private/var/folders");
+            let of_its_own = |part: &std::ffi::OsStr| part == "AppTranslocation";
+            let elsewhere = bundle.starts_with("/Volumes") || bundle.iter().any(of_its_own);
             return (bundle.extension()? == "app" && !elsewhere).then(|| of(Kind::Dmg, bundle));
         }
         let folder = program.parent()?;

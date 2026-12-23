@@ -45,6 +45,11 @@ windows-registry = "0.6"
 futures-channel = "0.3"
 futures-util = "0.3"
 
+# The names of functions stay in a release: a report of an unexpected end is of no use without them.
+[profile.release]
+lto = "thin"
+strip = "debuginfo"
+
 # What others wrote is compiled once and runs often: the tours draw every frame with it.
 [profile.dev]
 debug = "line-tables-only"

@@ -167,6 +167,11 @@ pub fn fetch(
     Ok(path)
 }
 
+/// Takes away what was fetched and is no longer wanted, such as the package of the client that runs by now.
+pub fn tidy(folder: &Path) {
+    let _ = fs::remove_dir_all(folder.join("updates"));
+}
+
 fn same(path: &Path, package: &Package) -> bool {
     let hash = || {
         let mut file = File::open(path)?;

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Open Workspace
+Comment=Your workspace: chat, mail, calendar, files and calls
+Comment[zh_CN]=你的工作区：聊天、邮件、日历、文件与通话
+Exec=PROGRAM %u
+Icon=open-workspace
+Terminal=false
+Categories=Office;Network;
+MimeType=x-scheme-handler/open-workspace;
+StartupWMClass=io.openworkspace.desktop

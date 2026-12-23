@@ -4,6 +4,7 @@
 use super::*;
 use gpui::AppContext;
 use ows_client::{Client, Session, Unavailable, Vault, testing::Relay};
+use ows_computer::Installed;
 use ows_ui::{Language, tour::Tour};
 use std::{
     process::Command,
@@ -205,4 +206,40 @@ fn after_an_unexpected_end() {
     tour.shot("1-asked");
     drop(home);
     std::fs::remove_dir_all(folder).unwrap();
+}
+
+/// Run as the program of an installed client, in its bundle or folder, with a workspace that gives out a newer one.
+#[test]
+#[ignore = "needs an installed client, and a workspace with a newer one"]
+fn an_installed_client_updates_itself() {
+    let (Some((address, cookie)), Some(installed)) = (Tour::at(), Installed::here()) else {
+        return;
+    };
+    let address = ows_client::Address::parse(&address).unwrap().unencrypted();
+    let session = ows_client::testing::session(address, &cookie);
+    let vault = Arc::new(Memory(Mutex::new(Some(session))));
+    let store = Store::in_memory();
+    store.choose("computerOffered", &true);
+    let (mut tour, _home) = open("update", Language::Chinese, &vault, &store);
+    tour.wait("app settings");
+    tour.click("app settings");
+    tour.click("settings computer");
+    tour.shot("1-before");
+    tour.click("update look");
+    tour.shot("2-fetching");
+    tour.wait("update restart");
+    tour.shot("3-ready");
+    tour.keys("escape");
+    tour.shot("4-in-the-bar");
+    tour.click("update restart");
+    let program = installed.program;
+    let now = tour.until("the new client in its place", |_| {
+        let said = Command::new(&program).arg("--version").output().ok()?;
+        let said = String::from_utf8(said.stdout).ok()?;
+        let version = said.trim().to_owned();
+        // The program that ran until now is this test, which has no version to say.
+        (said.lines().count() == 1).then_some(version)
+    });
+    assert_ne!(now, ows_client::VERSION);
+    println!("From {} to {now}.", ows_client::VERSION);
 }

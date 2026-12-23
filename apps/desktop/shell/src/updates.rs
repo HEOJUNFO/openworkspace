@@ -108,7 +108,14 @@ impl Updates {
         self.looking = Some(cx.spawn(async move |this, cx| {
             let client = Client::default();
             let (asked, at, here) = (client.clone(), address.clone(), installed.clone());
-            let found = work::aside(move || update::find(&asked, &at, &here)).await;
+            let found = work::aside(move || {
+                let found = update::find(&asked, &at, &here);
+                if matches!(found, Ok(None)) {
+                    update::tidy(&Store::folder());
+                }
+                found
+            })
+            .await;
             let update = match found.unwrap_or(Err(Failed::Stopped)) {
                 Ok(Some(update)) => update,
                 Ok(None) => return drop(this.update(cx, |this, cx| this.be(State::Current, cx))),

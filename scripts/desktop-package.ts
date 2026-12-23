@@ -1,0 +1,262 @@
+/*
+ * Packages of the desktop client (DT9; apps/desktop/DESIGN.md, "Packages and updates"). A package is made on the system
+ * it is for: a disk image on macOS, an installer on Windows, a Debian package and an archive on Linux.
+ *
+ *   node scripts/desktop-package.ts [--version 1.2.3] [--out <folder>] [--built]   makes the packages for this computer
+ *   node scripts/desktop-package.ts manifest <folder> [--version 1.2.3]            describes and signs what is in a folder
+ *   node scripts/desktop-package.ts keys <file>                                    makes a key for one's own releases
+ *
+ * The signatures are the builder's, given by the environment. Without them a package works and is not trusted:
+ *   OWS_RELEASE_KEY            the public key updates are checked with, instead of apps/desktop/release.pub
+ *   OWS_RELEASE_SIGNING_KEY    the private key `manifest` signs with, as `keys` wrote it
+ *   OWS_CODESIGN_IDENTITY      the Developer ID Application identity for codesign
+ *   OWS_NOTARY_KEY, OWS_NOTARY_KEY_ID, OWS_NOTARY_ISSUER   the App Store Connect key for Apple's notary service
+ *   OWS_WINDOWS_SIGN           a command that signs the file whose path follows it
+ */
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { DESKTOP_MANIFEST, DESKTOP_SCHEME, DESKTOP_SIGNATURE, desktopManifest, type DesktopArch, type DesktopManifest, type DesktopPackage, type DesktopPackageKind, type DesktopSystem } from "../platform/core/src/desktop.ts";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const client = join(root, "apps/desktop");
+const PUBLIC_KEY = join(client, "release.pub");
+const ID = "io.openworkspace.desktop";
+const NAME = "Open Workspace";
+
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { version: { type: "string" }, out: { type: "string" }, built: { type: "boolean" } } });
+const version = (values.version ?? JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version as string).replace(/^v/, "");
+const [command = "build", place] = positionals;
+
+const run = (program: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv } = {}) =>
+  void execFileSync(program, args, { stdio: "inherit", cwd: root, ...options });
+
+/** Ed25519 keys travel as their 32 bytes in base64: the client checks with nothing else. */
+const publicOf = (key: ReturnType<typeof createPublicKey>) => Buffer.from(key.export({ format: "jwk" }).x!, "base64url").toString("base64");
+
+function keys(file: string | undefined) {
+  if (!file || existsSync(file)) throw new Error("Name a new file for the private key.");
+  const pair = generateKeyPairSync("ed25519");
+  writeFileSync(file, pair.privateKey.export({ format: "pem", type: "pkcs8" }), { mode: 0o600 });
+  console.log(`The private key is in ${file}. Keep it where releases are signed, and nowhere else.\nThe public key, for apps/desktop/release.pub or OWS_RELEASE_KEY:\n${publicOf(pair.publicKey)}`);
+}
+
+function manifest(folder: string | undefined) {
+  if (!folder) throw new Error("Name the folder that holds the packages.");
+  const packages: DesktopPackage[] = [];
+  for (const name of readdirSync(folder).sort()) {
+    const parts = new RegExp(`^open-workspace-${version.replace(/[.+]/g, "\\$&")}-(macos|windows|linux)-(aarch64|x86_64)\\.(dmg|exe|deb|tar\\.gz)$`).exec(name);
+    if (!parts) continue;
+    const bytes = readFileSync(join(folder, name));
+    packages.push({
+      name, system: parts[1] as DesktopSystem, arch: parts[2] as DesktopArch, kind: parts[3] as DesktopPackageKind,
+      size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"),
+    });
+  }
+  if (!packages.length) throw new Error(`There is no package of version ${version} in ${folder}.`);
+  const described: DesktopManifest = { product: "open-workspace-desktop", version, packages };
+  const text = `${JSON.stringify(described, null, 2)}\n`;
+  if (!desktopManifest(text)) throw new Error("The manifest is not one the workspace would read.");
+  writeFileSync(join(folder, DESKTOP_MANIFEST), text);
+  rmSync(join(folder, DESKTOP_SIGNATURE), { force: true });
+  const key = process.env.OWS_RELEASE_SIGNING_KEY;
+  if (!key) return console.log(`${packages.length} packages are described. No OWS_RELEASE_SIGNING_KEY: no client takes them as an update.`);
+  const signing = createPrivateKey(key);
+  const expected = releaseKey();
+  if (expected && expected !== publicOf(createPublicKey(signing))) throw new Error("The signing key does not belong to the public key the clients are built with.");
+  writeFileSync(join(folder, DESKTOP_SIGNATURE), `${sign(null, Buffer.from(text), signing).toString("base64")}\n`);
+  console.log(`${packages.length} packages are described and signed.`);
+}
+
+function releaseKey() {
+  const given = process.env.OWS_RELEASE_KEY ?? (existsSync(PUBLIC_KEY) ? readFileSync(PUBLIC_KEY, "utf8") : "");
+  const key = given.split("\n").filter((line) => !line.startsWith("#")).join("").trim();
+  if (key && Buffer.from(key, "base64").length !== 32) throw new Error("The public key is not one of Ed25519.");
+  return key || undefined;
+}
+
+function build() {
+  const system = ({ darwin: "macos", win32: "windows", linux: "linux" } as Record<string, DesktopSystem>)[process.platform];
+  const arch: DesktopArch = process.arch === "arm64" ? "aarch64" : "x86_64";
+  const out = resolve(values.out ?? join(client, "target/packages"));
+  mkdirSync(out, { recursive: true });
+  const target = resolve(process.env.CARGO_TARGET_DIR ?? join(client, "target"));
+  const program = join(target, "release", system === "windows" ? "ows-desktop.exe" : "ows-desktop");
+  if (!values.built) {
+    const key = releaseKey();
+    if (!key) console.log("There is no release key: this client takes no updates.");
+    run("cargo", ["build", "--release", "--locked", "-p", "ows-desktop"], { cwd: client, env: { ...process.env, OWS_VERSION: version, ...(key ? { OWS_RELEASE_KEY: key } : {}) } });
+    run(process.execPath, [join(root, "apps/cli/build.mjs")]);
+  }
+  const work = mkdtempSync(join(tmpdir(), "ows-package-"));
+  const named = (kind: DesktopPackageKind) => join(out, `open-workspace-${version}-${system}-${arch}.${kind}`);
+  try {
+    if (system === "macos") macos(work, program, named("dmg"));
+    else if (system === "windows") windows(work, program, named("exe"));
+    else linux(work, program, arch, named);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+  for (const name of readdirSync(out).filter((name) => name.includes(`-${version}-${system}-${arch}.`))) console.log(`${join(out, name)}  ${(statSync(join(out, name)).size / 1024 ** 2).toFixed(1)} MB`);
+}
+
+/** The licenses of what is inside, and the command line with the Node.js it runs on: the one that runs this script. */
+function common(folder: string, node: string) {
+  mkdirSync(folder, { recursive: true });
+  for (const file of ["LICENSE", "NOTICE"]) copyFileSync(join(root, file), join(folder, file));
+  const command = join(folder, "command");
+  cpSync(join(root, "apps/cli/dist"), command, { recursive: true });
+  mkdirSync(dirname(node), { recursive: true });
+  copyFileSync(process.execPath, node);
+  chmodSync(node, 0o755);
+  // Node.js lays its license beside its folder of programs, and on Windows beside the program.
+  const license = [join(dirname(process.execPath), "../LICENSE"), join(dirname(process.execPath), "LICENSE")].find(existsSync);
+  if (!license) throw new Error("This Node.js comes without its license. Use a release from nodejs.org.");
+  copyFileSync(license, join(folder, "LICENSE.nodejs"));
+  return command;
+}
+
+/** Runs the command line from wherever a link to it lies. `node` is seen from the command's own folder. */
+const wrapper = (node: string) => `#!/bin/sh
+self=$0
+while [ -L "$self" ]; do
+  to=$(readlink "$self")
+  case $to in /*) self=$to ;; *) self=$(dirname "$self")/$to ;; esac
+done
+here=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd)
+exec "$here/${node}" "$here/bin/ows.js" "$@"
+`;
+
+function macos(work: string, program: string, to: string) {
+  const app = join(work, "image", `${NAME}.app`), contents = join(app, "Contents"), resources = join(contents, "Resources");
+  mkdirSync(join(contents, "MacOS"), { recursive: true });
+  copyFileSync(program, join(contents, "MacOS/open-workspace"));
+  const command = common(resources, join(contents, "Helpers/node"));
+  writeFileSync(join(command, "ows"), wrapper("../../Helpers/node"), { mode: 0o755 });
+  copyFileSync(join(client, "app/icons/open-workspace.icns"), join(resources, "open-workspace.icns"));
+  // What a version may hold is narrower on macOS: numbers alone.
+  const numbers = version.replace(/[^0-9.].*$/, "");
+  const words = { CFBundleDevelopmentRegion: "en", CFBundleDisplayName: NAME, CFBundleExecutable: "open-workspace", CFBundleIconFile: "open-workspace", CFBundleIdentifier: ID, CFBundleInfoDictionaryVersion: "6.0", CFBundleName: NAME, CFBundlePackageType: "APPL", CFBundleShortVersionString: numbers, CFBundleVersion: numbers, LSApplicationCategoryType: "public.app-category.productivity", LSMinimumSystemVersion: "13.0", ...purposes.en };
+  const entries = Object.entries(words).map(([key, value]) => `\t<key>${key}</key>\n\t<string>${value}</string>\n`).join("");
+  writeFileSync(join(contents, "Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+${entries}	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>${ID}</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>${DESKTOP_SCHEME}</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
+</plist>
+`);
+  for (const [language, texts] of Object.entries(purposes)) {
+    mkdirSync(join(resources, `${language}.lproj`));
+    writeFileSync(join(resources, `${language}.lproj/InfoPlist.strings`), Object.entries(texts).map(([key, text]) => `"${key}" = "${text}";\n`).join(""));
+  }
+  const identity = process.env.OWS_CODESIGN_IDENTITY;
+  // Without an identity the signature is the computer's own: Apple's chips run nothing that has none.
+  const signing = (...more: string[]) => run("codesign", ["--force", "--options", "runtime", ...(identity ? ["--timestamp"] : []), "--sign", identity ?? "-", ...more]);
+  // Node.js comes signed by its own project, with the rights its compiler needs.
+  try { execFileSync("codesign", ["--verify", "--strict", join(contents, "Helpers/node")], { stdio: "ignore" }); } catch { signing(join(contents, "Helpers/node")); }
+  signing("--entitlements", join(client, "package/entitlements.plist"), app);
+  run("codesign", ["--verify", "--strict", "--deep", app]);
+  if (process.env.OWS_NOTARY_KEY) {
+    const zip = join(work, "app.zip");
+    run("ditto", ["-c", "-k", "--keepParent", app, zip]);
+    notarize(zip);
+    run("xcrun", ["stapler", "staple", app]);
+  }
+  symlinkSync("/Applications", join(work, "image/Applications"));
+  rmSync(to, { force: true });
+  run("hdiutil", ["create", "-quiet", "-volname", NAME, "-srcfolder", join(work, "image"), "-format", "ULFO", "-fs", "HFS+", to]);
+  if (identity) run("codesign", ["--timestamp", "--sign", identity, to]);
+  if (process.env.OWS_NOTARY_KEY) { notarize(to); run("xcrun", ["stapler", "staple", to]); }
+}
+/** Why macOS is asked for the microphone and the camera, in the words of its own question. */
+const purposes: Record<"en" | "zh-Hans", Record<string, string>> = {
+  en: { NSMicrophoneUsageDescription: "In calls and voice messages, others hear you.", NSCameraUsageDescription: "In calls, others see you." },
+  "zh-Hans": { NSMicrophoneUsageDescription: "用于在通话和语音消息中让对方听到你。", NSCameraUsageDescription: "用于在通话中让对方看到你。" },
+};
+const notarize = (file: string) => run("xcrun", ["notarytool", "submit", file, "--wait", "--key", process.env.OWS_NOTARY_KEY!, "--key-id", process.env.OWS_NOTARY_KEY_ID!, "--issuer", process.env.OWS_NOTARY_ISSUER!]);
+
+function windows(work: string, program: string, to: string) {
+  const folder = join(work, "client"), exe = join(folder, `${NAME}.exe`);
+  const command = common(folder, join(folder, "command/node.exe"));
+  copyFileSync(program, exe);
+  writeFileSync(join(command, "ows.cmd"), '@"%~dp0node.exe" "%~dp0bin\\ows.js" %*\r\n');
+  writeFileSync(join(folder, "package"), "exe\n");
+  const signs = (file: string) => {
+    const [tool, ...args] = process.env.OWS_WINDOWS_SIGN?.split(" ") ?? [];
+    if (tool) run(tool, [...args, file]);
+  };
+  signs(exe);
+  const makensis = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles].map((programs) => join(programs ?? "", "NSIS/makensis.exe")).find(existsSync) ?? "makensis";
+  run(makensis, ["/V2", "/INPUTCHARSET", "UTF8", `/DFOLDER=${folder}`, `/DOUT=${to}`, `/DVERSION=${version}`, `/DICON=${join(client, "app/icons/open-workspace.ico")}`, join(client, "package/windows.nsi")]);
+  signs(to);
+}
+
+function linux(work: string, program: string, arch: DesktopArch, named: (kind: DesktopPackageKind) => string) {
+  const folder = join(work, "open-workspace");
+  const command = common(folder, join(folder, "command/node"));
+  copyFileSync(program, join(folder, "open-workspace"));
+  chmodSync(join(folder, "open-workspace"), 0o755);
+  writeFileSync(join(command, "ows"), wrapper("node"), { mode: 0o755 });
+  copyFileSync(join(client, "app/icons/256.png"), join(folder, "open-workspace.png"));
+  copyFileSync(join(client, "package/open-workspace.desktop"), join(folder, "open-workspace.desktop"));
+  writeFileSync(join(folder, "package"), "tar.gz\n");
+  run("tar", ["--owner=0", "--group=0", "-czf", named("tar.gz"), "-C", work, "open-workspace"]);
+
+  const deb = join(work, "deb"), to = join(deb, "opt/open-workspace");
+  mkdirSync(join(deb, "opt"), { recursive: true });
+  cpSync(folder, to, { recursive: true });
+  writeFileSync(join(to, "package"), "deb\n");
+  mkdirSync(join(deb, "usr/bin"), { recursive: true });
+  symlinkSync("/opt/open-workspace/open-workspace", join(deb, "usr/bin/open-workspace"));
+  mkdirSync(join(deb, "usr/share/applications"), { recursive: true });
+  writeFileSync(join(deb, "usr/share/applications/open-workspace.desktop"), readFileSync(join(client, "package/open-workspace.desktop"), "utf8").replace("PROGRAM", "/opt/open-workspace/open-workspace"));
+  for (const size of [48, 128, 256, 512]) {
+    const icons = join(deb, `usr/share/icons/hicolor/${size}x${size}/apps`);
+    mkdirSync(icons, { recursive: true });
+    copyFileSync(join(client, `app/icons/${size}.png`), join(icons, "open-workspace.png"));
+  }
+  // What it is linked to, named by the system it is built on, and what it opens while it runs.
+  mkdirSync(join(work, "debian"));
+  writeFileSync(join(work, "debian/control"), "Source: open-workspace\n\nPackage: open-workspace\nArchitecture: any\n");
+  const linked = execFileSync("dpkg-shlibdeps", ["-O", join(to, "open-workspace")], { cwd: work, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/^shlibs:Depends=/, "").trim();
+  mkdirSync(join(deb, "DEBIAN"));
+  writeFileSync(join(deb, "DEBIAN/control"), `Package: open-workspace
+Version: ${version.replace("-", "~")}
+Architecture: ${arch === "aarch64" ? "arm64" : "amd64"}
+Maintainer: Open Workspace <https://github.com/dream-num/openworkspace>
+Section: net
+Priority: optional
+Depends: ${linked}, libvulkan1, libwayland-client0, xdg-utils
+Recommends: mesa-vulkan-drivers, gnome-keyring | kwalletmanager
+Description: Your workspace: chat, mail, calendar, files and calls
+ The desktop client of Open Workspace. It connects to the workspace of your organization.
+`);
+  run("dpkg-deb", ["--build", "--root-owner-group", "-Zxz", deb, named("deb")]);
+}
+
+if (command === "keys") keys(place);
+else if (command === "manifest") manifest(place);
+else if (command === "build") build();
+else throw new Error(`There is no command ${command}.`);

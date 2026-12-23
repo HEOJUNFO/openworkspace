@@ -15,13 +15,15 @@ use gpui::{
 };
 use gpui_component::{Root, TitleBar};
 use home::Home;
-use ows_client::{Client, Keychain, Link, Store};
-use ows_computer::{once, reports, start_up};
+use ows_client::{Address, Client, Keychain, Link, Store};
+use ows_computer::{Installed, once, reports, start_up, update};
 use ows_shell::{Appearance, keeps_running};
 use ows_ui::{Language, Look, assets::Assets};
 use std::sync::Arc;
 
 actions!(open_workspace, [Quit]);
+/// The client's name for the system: its bundle, its windows and its notifications go by it.
+const ID: &str = "io.openworkspace.desktop";
 const QUIT: &str = if cfg!(target_os = "macos") {
     "cmd-q"
 } else {
@@ -38,6 +40,10 @@ struct Start {
     /// For trying a language or a palette without changing the system's.
     language: Option<Language>,
     look: Option<Look>,
+    /// Takes the update of the workspace at this address and ends, without a window: for scripts, and the workflow.
+    update: Option<String>,
+    /// Says which version this is and ends.
+    version: bool,
     /// Ends once the window has been drawn: the workflow's proof that the client starts on a system.
     once: bool,
 }
@@ -50,6 +56,8 @@ impl Start {
             match argument.as_str() {
                 "--language" => start.language = arguments.next().map(|tag| Language::of([tag])),
                 "--look" => start.look = arguments.next().and_then(|look| Look::parse(&look)),
+                "--update" => start.update = arguments.next(),
+                "--version" => start.version = true,
                 "--once" => start.once = true,
                 start_up::BACKGROUND => start.background = true,
                 link if Link::parse(link).is_some() => start.link = Some(argument),
@@ -85,13 +93,23 @@ fn device() -> String {
 
 fn main() {
     let start = Start::read(std::env::args().skip(1));
+    if start.version {
+        return println!("{}", ows_client::VERSION);
+    }
     let folder = Store::folder();
+    if let Some(address) = &start.update {
+        std::process::exit(take_update(address, &folder));
+    }
     // One client runs for a person. A second start hands its link to it, and brings it to the front.
     let first = match once::start(&folder, start.link.as_deref().unwrap_or_default()) {
         Ok(once::Start::Handed) if !start.once => return,
         Ok(once::Start::First(first)) => Some(first),
         _ => None,
     };
+    if let Some(installed) = Installed::here() {
+        // Links lead here from the first start on, also for a client that no package manager put here.
+        let _ = start_up::register(&installed);
+    }
     let left = reports::left(&folder);
     reports::watch(&folder);
     let application = gpui_platform::application().with_assets(Assets);
@@ -114,7 +132,7 @@ fn main() {
         });
     }
     // The person opens an application that has no window in front: from the Dock, or by starting it again.
-    application.on_reopen(|cx| show(cx));
+    application.on_reopen(show);
     if let Some(link) = start.link.as_deref().and_then(Link::parse) {
         let _ = links.unbounded_send(link);
     }
@@ -122,6 +140,7 @@ fn main() {
         // Kept here, so that the channel stays open while the client runs.
         let _links = &links;
         gpui_component::init(cx);
+        cx.set_app_identity(ID, "Open Workspace");
         texts();
         ows_shell::init();
         ows_shell::keys(cx);
@@ -153,6 +172,7 @@ fn main() {
                 cx,
             ))),
             window_min_size: Some(size(px(860.), px(560.))),
+            app_id: Some(ID.into()),
             show: !start.background,
             focus: !start.background,
             ..TitleBar::window_options()
@@ -236,6 +256,30 @@ fn main() {
             cx.activate(true);
         }
     });
+}
+
+fn take_update(address: &str, folder: &std::path::Path) -> i32 {
+    let client = Client::default();
+    let take = || {
+        let installed = Installed::here().ok_or("this client was not installed from a package")?;
+        let address = Address::parse(address).map_err(|_| "that is no address")?;
+        let said = |error: update::Failed| format!("{error:?}");
+        let Some(found) = update::find(&client, &address, &installed).map_err(said)? else {
+            return Ok(None);
+        };
+        let package = update::fetch(&client, &address, &found, folder, |_| true).map_err(said)?;
+        update::install(&package, &installed).map_err(said)?;
+        Ok::<_, String>(Some(found.version))
+    };
+    match take() {
+        Ok(Some(version)) => println!("Open Workspace {version} is in its place."),
+        Ok(None) => println!("Open Workspace {} is up to date.", ows_client::VERSION),
+        Err(why) => {
+            eprintln!("The update could not be taken: {why}");
+            return 1;
+        }
+    }
+    0
 }
 
 /// Closing the window leaves the client running: macOS hides an application, elsewhere it goes to the taskbar.

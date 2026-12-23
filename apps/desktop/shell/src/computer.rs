@@ -202,6 +202,7 @@ impl Computer {
                 .outline()
                 .label(cx.text("shell.update.look"))
                 .on_click(move |_, _, cx| updates.update(cx, |updates, cx| updates.look(cx)))
+                .named("update look")
         };
         let (lead, control) = match &state {
             State::Never => (cx.text("shell.update.never"), None),

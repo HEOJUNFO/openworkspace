@@ -10,7 +10,7 @@ Open the account menu in the workspace and choose "Get the desktop app", or go t
 | --- | --- | --- |
 | macOS | 13 Ventura or later, Apple silicon or Intel | `.dmg` |
 | Windows | Windows 10 version 1903 or later | `.exe`, for the signed-in user, without administrator rights |
-| Linux | glibc 2.39 or later, a desktop with Wayland or X11, and Vulkan | `.deb`, or `.tar.gz` for other distributions |
+| Linux | glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36), a desktop with Wayland or X11, and Vulkan | `.deb`, or `.tar.gz` for other distributions |
 
 At its first start the client asks for the workspace's address: a domain or an IP address, with or without a port. It opens the browser, where one click connects it. "Open in the desktop app" in the account menu goes the other way and opens the place on the screen.
 

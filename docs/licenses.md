@@ -140,6 +140,8 @@ The [desktop client](../apps/desktop/README.md) (DT1, [decision 0138](decisions/
 | `keyring` 4.2 | The system's keychain | MIT or Apache-2.0 |
 | `sha2`, `base64`, `getrandom`, `url`, `serde`, `serde_json`, `sys-locale`, `futures-channel`, `futures-util` | The hand-over's secret, addresses, JSON, the system's language | MIT or Apache-2.0 |
 
+The client's `ring`, `semver` and `windows-registry`, which others bring too, check updates and register the client on Windows (Apache-2.0 and ISC; MIT or Apache-2.0). `winresource` 0.1 (MIT) puts the icon into the program for Windows when it is built. The packages hold the command line of `apps/cli` and Node.js with its license, unmodified as published. NSIS (zlib) makes the Windows installer in the workflow, and its small runtime is in the installer.
+
 Three crates they bring are MPL-2.0 and are used unmodified as published: `cbindgen` (build tool on macOS), `dwrote` (fonts on Windows) and `option-ext` (directories).
 
 ## Planned

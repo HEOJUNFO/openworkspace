@@ -129,8 +129,8 @@ mod tests {
     #[test]
     fn a_report_names_no_person_and_can_be_sent() {
         let text = plain(
-            "at /Users/ada/code/x.rs, in /Users/ada/Drive",
-            Some(Path::new("/Users/ada")),
+            "at /srv/ada/code/x.rs, in /srv/ada/Drive",
+            Some(Path::new("/srv/ada")),
         );
         assert_eq!(text, "at ~/code/x.rs, in ~/Drive");
         let long = plain(&"\u{4f60}".repeat(LONGEST), None);
