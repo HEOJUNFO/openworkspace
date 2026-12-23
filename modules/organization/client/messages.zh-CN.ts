@@ -2,6 +2,7 @@
 export default {
   "organization.previousStep": "上一步",
   "organization.orgRoles.importAssign": "分配",
+  "organization.adminscopes.eligibleGroups": "这里只列出手动维护的群组。该群组和其中的子群组都必须设置为仅限邀请加入。",
   "organization.adminscopes.groupRecipient": "群组 · {name}",
   "organization.adminscopes.groupHelp": "群组成员将获得下一步选定的权限。保存前请核对群组成员。",
   "organization.adminscopes.scopeHelp": "下一步选择可管理的事项。授权只在选定的部门范围内生效。",

@@ -2,6 +2,7 @@
 export default {
   "organization.previousStep": "Back",
   "organization.orgRoles.importAssign": "Assign",
+  "organization.adminscopes.eligibleGroups": "Only manually managed groups are listed. The group and any nested groups must require an invitation to join.",
   "organization.adminscopes.groupRecipient": "Group · {name}",
   "organization.adminscopes.groupHelp": "Members of this group receive the permissions you choose in the next step. Review its membership before saving.",
   "organization.adminscopes.scopeHelp": "Choose what this person can manage in the next step. Their department role grants no organization-wide access.",
