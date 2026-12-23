@@ -9,7 +9,7 @@ use crate::{
     workspace::{Calls, Words},
 };
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    AnyElement, App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, ParentElement, Render, Role, SharedString, Styled,
     Subscription, Window, deferred, div, prelude::*, px,
 };
@@ -671,7 +671,7 @@ pub fn choice_button<T: Clone + PartialEq + 'static>(
     value: &T,
     choices: Vec<(T, SharedString)>,
     chosen: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
-) -> impl IntoElement {
+) -> Div {
     let (id, value) = (id.into(), value.clone());
     let label = choices
         .iter()

@@ -58,6 +58,11 @@ impl From<String> for Given {
         Self::Words(words)
     }
 }
+impl From<SharedString> for Given {
+    fn from(words: SharedString) -> Self {
+        Self::Words(words.into())
+    }
+}
 impl From<i64> for Given {
     fn from(count: i64) -> Self {
         Self::Count(count)

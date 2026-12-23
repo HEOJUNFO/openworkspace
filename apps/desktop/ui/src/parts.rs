@@ -16,6 +16,7 @@ use gpui_component::{
     spinner::Spinner,
 };
 use ows_client::CallError;
+use std::rc::Rc;
 
 /// An icon of `icons/`, by its name.
 pub fn symbol(name: &str) -> Icon {
@@ -418,7 +419,7 @@ pub fn toast_with(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let (action, then) = (action.into(), std::rc::Rc::new(then));
+    let (action, then) = (action.into(), Rc::new(then));
     struct Last;
     let note = Notification::success(text.into())
         .id::<Last>()
@@ -462,6 +463,7 @@ pub fn confirm(
         width: 440.,
         danger,
         careful: false,
+        unsaved: None,
     };
     ask.open(
         move |_, _| div().child(lead.clone()).into_any_element(),
@@ -486,7 +488,9 @@ pub struct Ask {
     pub danger: bool,
     /// What it does reaches others, such as a decision: it waits for a click, as what destroys does.
     pub careful: bool,
+    unsaved: Option<Unsaved>,
 }
+type Unsaved = Rc<dyn Fn(&App) -> bool>;
 impl Ask {
     pub fn new(title: impl Into<SharedString>, action: impl Into<SharedString>) -> Self {
         Self {
@@ -495,6 +499,7 @@ impl Ask {
             width: 480.,
             danger: false,
             careful: false,
+            unsaved: None,
         }
     }
     pub fn width(mut self, width: f32) -> Self {
@@ -507,6 +512,28 @@ impl Ask {
         self
     }
 
+    /// For a longer form: closing it asks first where `unsaved` says that something written would be lost.
+    pub fn guard(mut self, unsaved: impl Fn(&App) -> bool + 'static) -> Self {
+        self.unsaved = Some(Rc::new(unsaved));
+        self
+    }
+    /// Whether the dialog may close now. Where something would be lost it stays, and the question lies over it.
+    fn leave(unsaved: Option<&Unsaved>, window: &mut Window, cx: &mut App) -> bool {
+        if !unsaved.is_some_and(|unsaved| unsaved(cx)) {
+            return true;
+        }
+        confirm(
+            cx.text("ui.discard.title"),
+            cx.text("ui.discard.lead"),
+            cx.text("ui.discard"),
+            true,
+            |window, cx| window.close_dialog(cx),
+            window,
+            cx,
+        );
+        false
+    }
+
     /// `body` draws what is asked, usually a view with fields. `then` answers whether the dialog may close.
     pub fn open(
         self,
@@ -516,9 +543,10 @@ impl Ask {
         cx: &mut App,
     ) {
         let cancel = cx.text("ui.cancel");
-        let then = std::rc::Rc::new(then);
+        let then = Rc::new(then);
         window.open_dialog(cx, move |dialog, window, cx| {
             let (entered, clicked) = (then.clone(), then.clone());
+            let (left, escaped) = (self.unsaved.clone(), self.unsaved.clone());
             let agree = Button::new("confirm").label(self.action.clone());
             let agree = if self.danger {
                 agree.danger()
@@ -541,7 +569,11 @@ impl Ask {
                                 .tab_index(if waits { 0 } else { 1 })
                                 .outline()
                                 .label(cancel.clone())
-                                .on_click(|_, window, cx| window.close_dialog(cx))
+                                .on_click(move |_, window, cx| {
+                                    if Self::leave(left.as_ref(), window, cx) {
+                                        window.close_dialog(cx);
+                                    }
+                                })
                                 .named("cancel"),
                         )
                         .child(agree.named("confirm").on_click(move |_, window, cx| {
@@ -550,6 +582,7 @@ impl Ask {
                             }
                         })),
                 )
+                .on_cancel(move |_, window, cx| Self::leave(escaped.as_ref(), window, cx))
                 .on_ok(move |_, window, cx| !waits && entered(window, cx))
         });
     }
