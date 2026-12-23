@@ -352,14 +352,17 @@ pub fn failed(
 /// The place of what is being read.
 pub fn waiting(_: &App) -> Div {
     column()
+        .relative()
         .size_full()
         .items_center()
         .justify_center()
         .child(Spinner::new().large())
+        .named("waiting")
 }
 /// Rows that stand in for a list while it is read.
 pub fn waiting_rows(rows: usize) -> Div {
     column()
+        .relative()
         .w_full()
         .gap(px(14.))
         .p(px(16.))
@@ -374,6 +377,7 @@ pub fn waiting_rows(rows: usize) -> Div {
                         .rounded(px(4.)),
                 )
         }))
+        .named("waiting")
 }
 
 /// An entry of a menu, with an icon and a name the tour finds. An empty icon leaves its place free, for the entries

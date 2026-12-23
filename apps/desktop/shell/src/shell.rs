@@ -299,16 +299,37 @@ impl Shell {
                     .w(px(96.))
                     .gap(px(2.))
                     .child(
-                        bar_button("back", "arrow_back", cx.text("shell.back"), cx)
-                            .small()
-                            .disabled(self.step == 0)
-                            .on_click(cx.listener(|this, _, window, cx| this.walk(-1, window, cx))),
+                        div()
+                            .relative()
+                            .child(
+                                bar_button("back", "arrow_back", cx.text("shell.back"), cx)
+                                    .small()
+                                    .disabled(self.step == 0)
+                                    .on_click(
+                                        cx.listener(|this, _, window, cx| {
+                                            this.walk(-1, window, cx)
+                                        }),
+                                    ),
+                            )
+                            .named("back"),
                     )
                     .child(
-                        bar_button("forward", "arrow_forward", cx.text("shell.forward"), cx)
-                            .small()
-                            .disabled(self.step + 1 >= self.trail.len())
-                            .on_click(cx.listener(|this, _, window, cx| this.walk(1, window, cx))),
+                        div()
+                            .relative()
+                            .child(
+                                bar_button(
+                                    "forward",
+                                    "arrow_forward",
+                                    cx.text("shell.forward"),
+                                    cx,
+                                )
+                                .small()
+                                .disabled(self.step + 1 >= self.trail.len())
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| this.walk(1, window, cx)),
+                                ),
+                            )
+                            .named("forward"),
                     ),
             )
             .child(
