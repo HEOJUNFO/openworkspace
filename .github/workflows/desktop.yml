@@ -1,0 +1,83 @@
+name: Desktop client
+# The client is compiled nowhere else, and no one machine has the three systems (DAT-05). So it also runs on drafts.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/desktop.yml"
+      - "apps/desktop/**"
+      - "interfaces/google/tokens/**"
+      - "interfaces/slack/tokens/**"
+      - "!**/*.md"
+
+concurrency:
+  group: desktop-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: apps/desktop
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  rules:
+    name: Formatting and licenses
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.3
+      - run: cargo fmt --all -- --check
+      - run: cargo deny --locked check licenses advisories bans sources
+
+  client:
+    name: Client on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Linux, os: ubuntu-24.04, screen: xvfb-run -a }
+          - { system: macOS, os: macos-15 }
+          - { system: Windows, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install what GPUI links to, a software renderer and a screen
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            mesa-vulkan-drivers xvfb fonts-noto-core fonts-noto-cjk
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - name: Start the client and draw its first window
+        timeout-minutes: 3
+        run: |
+          cargo build --locked -p ows-desktop
+          for start in "--language en --look google:light" "--language zh-CN --look slack.plum:dark"; do
+            ${{ matrix.screen }} target/debug/ows-desktop --once $start | tee drawn
+            grep -q "The first window was drawn" drawn
+          done
+      - name: Draw every step of the window
+        if: runner.os != 'Windows'
+        env:
+          OWS_PICTURES: ${{ runner.temp }}/pictures
+        run: cargo test --locked -p ows-desktop -- --ignored pictures
+      - uses: actions/upload-artifact@v4
+        if: runner.os != 'Windows'
+        with:
+          name: desktop-pictures-${{ matrix.system }}
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: error
+          retention-days: 7
