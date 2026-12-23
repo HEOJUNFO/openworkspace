@@ -378,6 +378,30 @@ impl Tour {
         let at = self.wait(name).center();
         self.move_to(at, None);
     }
+    /// Scrolls the page something is on until it stands well within the window, or the page goes no further.
+    pub fn bring(&mut self, name: &str) {
+        let height = self.update(|window, _| window.viewport_size().height);
+        let mut before = None;
+        loop {
+            let at = self.wait(name).center();
+            let down = if at.y > height - px(90.) {
+                px(240.)
+            } else if at.y < px(110.) {
+                px(-240.)
+            } else {
+                return;
+            };
+            if before.replace(at) == Some(at) {
+                return;
+            }
+            self.send(PlatformInput::Scroll(ScrollEvent {
+                position: point(at.x, height / 2.),
+                delta: ScrollDelta::Pixels(point(px(0.), -down)),
+                ..Default::default()
+            }));
+            self.pass(Duration::from_millis(40));
+        }
+    }
     pub fn scroll(&mut self, name: &str, down: f32) {
         let position = self.wait(name).center();
         self.send(PlatformInput::Scroll(ScrollEvent {
