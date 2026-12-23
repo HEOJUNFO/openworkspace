@@ -12,14 +12,24 @@ pub fn choose<V: 'static>(
     cx: &mut Context<V>,
     then: impl FnOnce(&mut V, Vec<PathBuf>, &mut Window, &mut Context<V>) + 'static,
 ) {
+    ask(true, many, window, cx, then);
+}
+
+fn ask<V: 'static>(
+    files: bool,
+    many: bool,
+    window: &Window,
+    cx: &mut Context<V>,
+    then: impl FnOnce(&mut V, Vec<PathBuf>, &mut Window, &mut Context<V>) + 'static,
+) {
     #[cfg(feature = "testing")]
     let said = crate::tour::answered();
     #[cfg(not(feature = "testing"))]
     let said: Option<Vec<PathBuf>> = None;
     let asked = said.is_none().then(|| {
         cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
+            files,
+            directories: !files,
             multiple: many,
             prompt: None,
         })
@@ -34,6 +44,19 @@ pub fn choose<V: 'static>(
         }
     })
     .detach();
+}
+
+/// Asks for a folder, to save several files in. `then` is not called where the person chooses none.
+pub fn folder<V: 'static>(
+    window: &Window,
+    cx: &mut Context<V>,
+    then: impl FnOnce(&mut V, PathBuf, &mut Window, &mut Context<V>) + 'static,
+) {
+    ask(false, false, window, cx, |view, mut paths, window, cx| {
+        if let Some(path) = paths.pop() {
+            then(view, path, window, cx);
+        }
+    });
 }
 
 /// Asks where to save a file, beginning with the folder for downloads. `then` is not called where the person chooses
@@ -124,6 +147,20 @@ pub fn plain(name: &str) -> String {
         .collect();
     let name = name.trim().trim_start_matches('.');
     if name.is_empty() { "file" } else { name }.to_owned()
+}
+
+/// A place in a folder that nothing has yet: a file that is there already is not written over.
+pub fn free(folder: &std::path::Path, name: &str) -> PathBuf {
+    let name = plain(name);
+    let (stem, end) = match name.rsplit_once('.') {
+        Some((stem, end)) if !stem.is_empty() => (stem.to_owned(), format!(".{end}")),
+        _ => (name.clone(), String::new()),
+    };
+    let others = (1..).map(|number| folder.join(format!("{stem} ({number}){end}")));
+    let mut places = std::iter::once(folder.join(&name)).chain(others);
+    places
+        .find(|place| !place.exists())
+        .unwrap_or_else(|| folder.join(name))
 }
 
 #[cfg(test)]

@@ -672,13 +672,12 @@ pub fn choice_button<T: Clone + PartialEq + 'static>(
     choices: Vec<(T, SharedString)>,
     chosen: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
 ) -> impl IntoElement {
-    let value = value.clone();
+    let (id, value) = (id.into(), value.clone());
     let label = choices
         .iter()
         .find(|(choice, _)| *choice == value)
         .map(|(_, label)| label.clone())
         .unwrap_or_default();
-    let id: SharedString = id.into();
     div().relative().named(id.clone()).child(
         Button::new(id)
             .outline()

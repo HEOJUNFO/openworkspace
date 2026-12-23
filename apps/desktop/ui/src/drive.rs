@@ -119,6 +119,8 @@ impl Shelf {
         let input = FileSearchInput {
             q: Some(words).filter(|words| !words.is_empty()),
             r#type: (self.kinds.len() == 1).then(|| self.kinds[0].to_owned()),
+            sort: Some("modifiedAt".into()),
+            order: Some("desc".into()),
             limit: Some(40),
             ..Default::default()
         };
