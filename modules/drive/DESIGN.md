@@ -40,6 +40,10 @@ In the workspace database, in both of its forms, every row with its workspace.
 - Trash marks first; cleaning happens later and never removes a version something still refers to.
 - For linked file cards, access checks include the requested files and their ancestors. Only readable, active files enter the batch for personal marks and the last editor. Preview restrictions are read again before showing the cards. If that lookup fails, the cards stay restricted.
 
+### Draft attachments
+
+Drive supplies the optional draft upload port used by Chat and Copilot. A server supporting it advertises `Upload-Defer-Completion` on upload creation. A new file's last PATCH with that header set to `true` records the byte offset and returns 204 without publishing a file. The owner can discard the session or send an empty PATCH at the final offset without the header to finish through the normal checksum, quota, access and creation checks. The regular seven-day session expiry applies. Replacement uploads cannot be deferred.
+
 ## Mounted files (W11)
 
 A file kept at an outside source is mounted, not imported: its entry names the source (`source: { provider, id, path }`) and holds no content. `server/sources.ts` holds the providers connectors registered and the capabilities; what follows holds for every provider.

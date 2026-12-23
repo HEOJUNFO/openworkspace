@@ -164,7 +164,7 @@ export function AttachmentButton({ entry, onEdit }: { entry: QueuedAttachment; o
   }, [preview, file]);
 
   return <>
-    <button type="button" ref={trigger} className="ch-queue-open" aria-label={label} aria-haspopup="dialog" title={label}
+    <button type="button" ref={trigger} className="ch-queue-open" aria-label={label} aria-haspopup="dialog" title={label} disabled={!file && !drive}
       data-pointer-preview={pointerPreview || undefined}
       onClick={event => { setPointerPreview(event.detail > 0); void open(); }}
       onBlur={() => { if (!preview) setPointerPreview(false); }}>
@@ -175,14 +175,16 @@ export function AttachmentButton({ entry, onEdit }: { entry: QueuedAttachment; o
       </span>
       <span className="ch-queue-meta">
         <span className="ch-queue-name">{name}</span>
-        {entry.state === "uploading" && <small className="ch-queue-status" role="status">{t("chat.uploading")}</small>}
-        {entry.state === "ready" && <small className="ch-queue-status ready">{t("chat.upload.ready")}</small>}
+        {entry.state === "uploading" && <small className="ch-queue-status" role="status">{t("chat.uploading")} {entry.progress !== undefined && entry.progress + "%"}</small>}
+        {entry.state === "ready" && <small className="ch-queue-status ready">{entry.staged
+          ? t(file ? "chat.upload.private" : "chat.upload.restored", { size: formatBytes(entry.staged.size) })
+          : t("chat.upload.ready")}</small>}
         {entry.state === "failed" && <small className="ch-queue-status failed" role="alert">{entry.error || t("chat.upload.failed")}</small>}
       </span>
     </button>
     {preview && (showingImage && preview.src
       ? <ImageLightbox name={preview.file.name} src={preview.src} triggerRef={trigger} onClose={close}
           onEdit={picture => { onEdit(picture); close(); }}/>
-      : <PreviewDialog {...preview} local={file} driveHref={entry.id ? `#/file/${encodeURIComponent(entry.id)}` : undefined} onClose={close}/>)}
+      : <PreviewDialog {...preview} local={file} driveHref={entry.id && !entry.staged ? `#/file/${encodeURIComponent(entry.id)}` : undefined} onClose={close}/>)}
   </>;
 }

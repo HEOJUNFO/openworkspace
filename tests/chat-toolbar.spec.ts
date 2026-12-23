@@ -482,6 +482,7 @@ test.describe("Chat message toolbar and More menu (LK5: CHAT-139 to CHAT-146)", 
       ]);
       await expect(ada.locator(".ch-queue-item.ready")).toHaveCount(2, { timeout: 20000 });
       await expect(box.locator("strong")).toHaveText("Launch notes");
+      await ada.locator('.ch-queue-item[data-file-name="Launch.png"]').hover();
       await ada.getByRole("button", { name: "Remove Launch.png", exact: true }).click();
       await expect(ada.locator(".ch-queue-item")).toHaveCount(1);
       await box.press("ControlOrMeta+Enter");

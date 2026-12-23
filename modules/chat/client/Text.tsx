@@ -32,8 +32,20 @@ function inline(nodes: Inline[], people: Map<string, ChatPerson>, me: string, ke
 }
 
 export function MessageText({ text, mentions, everyone, people, me }: { text: string; mentions: Mention[]; everyone: boolean; people: Map<string, ChatPerson>; me: string }) {
+  // A rectangular spreadsheet selection stays interoperable tab-separated text on the wire.
+  const parts = blocks(text, mentions, everyone);
+  const first = parts[0];
+  if (text.includes("\t") && text.includes("\n") && parts.length === 1 && first.type === "paragraph" &&
+      !first.quote && first.children.every(node => node.type === "text")) {
+    const rows = text.replace(/\n$/, "").split("\n").map(line => line.split("\t"));
+    if (rows.length > 1 && rows[0].length > 1 && rows[0].length <= 32 && rows.every(row => row.length === rows[0].length)) {
+      return <div className="ch-text ch-table"><table><tbody>
+        {rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} dir="auto">{cell}</td>)}</tr>)}
+      </tbody></table></div>;
+    }
+  }
   return <div className={animatedEmoji.includes(text.trim()) || imageEmojiUrl(text.trim()) ? "ch-text ch-solo-emoji" : "ch-text"}>
-    {blocks(text, mentions, everyone).map((block, index) => block.type === "code" ? <pre key={index}><code>{block.text}</code></pre>
+    {parts.map((block, index) => block.type === "code" ? <pre key={index}><code>{block.text}</code></pre>
       : block.type === "list" ? (block.ordered
         ? <ol key={index}>{block.items.map((item, at) => <li key={at}>{inline(item, people, me, `${index}.${at}.`)}</li>)}</ol>
         : <ul key={index}>{block.items.map((item, at) => <li key={at}>{inline(item, people, me, `${index}.${at}.`)}</li>)}</ul>)

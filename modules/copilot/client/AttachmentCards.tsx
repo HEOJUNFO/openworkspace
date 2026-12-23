@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { describe } from "@open-workspace/client-core/apps";
+import { describe, type DraftUpload } from "@open-workspace/client-core/apps";
 import { useT } from "@open-workspace/client-core/i18n";
 import { formatBytes, isDocument } from "@open-workspace/client-core/model";
 import { ProductIcon } from "@open-workspace/client-core/shell";
@@ -16,6 +16,8 @@ export const MAX_COPILOT_ATTACHMENTS = 10;
 
 export interface PendingAttachment {
   key: string;
+  staged?: DraftUpload;
+  file?: File;
   id?: string;
   name: string;
   kind: string;
@@ -47,9 +49,10 @@ export function AttachmentIcon({ file, size = 20 }: { file: { name: string; kind
 }
 
 /** Pending attachment cards rendered inside `.cp-composer` right above the textarea when files are staged. */
-export function PendingAttachmentTray({ items, onRemove, disabled }: {
+export function PendingAttachmentTray({ items, onRemove, onRetry, disabled }: {
   items: PendingAttachment[];
   onRemove: (key: string) => void;
+  onRetry: (item: PendingAttachment) => void;
   disabled?: boolean;
 }) {
   const t = useT();
@@ -58,7 +61,7 @@ export function PendingAttachmentTray({ items, onRemove, disabled }: {
     {items.map((item) => {
       const state = item.error ? "error" : item.uploading ? "uploading" : "ready";
       const previewSrc = item.localPreviewUrl || (item.id ? routes.fileContent(item.id) : undefined);
-      if (isImageAttachment(item) && previewSrc) {
+      if (isImageAttachment(item) && previewSrc && !item.error) {
         return <div
           key={item.key}
           className="cp-att-thumb"
@@ -69,9 +72,6 @@ export function PendingAttachmentTray({ items, onRemove, disabled }: {
           <img src={previewSrc} alt={item.name}/>
           {item.uploading && <span className="cp-att-thumb-overlay" role="status" aria-label={t("copilot.attachments.uploading")}>
             <ProgressActivity size={18} className="cp-spin" aria-hidden/>
-          </span>}
-          {item.error && <span className="cp-att-thumb-overlay cp-att-thumb-error" role="alert" title={item.error}>
-            <CircleAlert size={18} aria-hidden/>
           </span>}
           <button
             type="button"
@@ -105,6 +105,7 @@ export function PendingAttachmentTray({ items, onRemove, disabled }: {
             {item.error ? item.error : item.uploading ? t("copilot.attachments.uploading") : attachmentMeta(item, t("copilot.attachments.file"))}
           </span>
         </span>
+        {item.error && item.file && <button type="button" onClick={() => onRetry(item)} disabled={disabled}>{t("copilot.attachments.retry")}</button>}
         <button
           type="button"
           className="cp-att-remove cp-att-card-remove"

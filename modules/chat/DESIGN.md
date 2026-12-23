@@ -234,6 +234,16 @@ Animated and 3D use `:anim_name:` and `:3d_name:`. Earlier `:blob_name:` and `:f
 
 `chat.emoji.list` reports effective upload access, published emoji and the caller's pending submissions. Administrators also see other submissions. `chat.emoji.upload` validates the image and stores it in the Chat emoji blob area. Migration 846 adds workspace-scoped metadata in both databases. Upload policy applies at submission time. Disabling review does not publish the existing queue. `chat.admin.emoji.review` conditionally transitions one submission by ID, deletes rejected images and reserves retired names to protect old messages. Each change emits `chat.emoji.changed` to the submitter's inbox. A pending image needs an explicit preview ID and a matching submitter or administrator. Approved images are served with private, no-store caching so future reads respect removals.
 
+### Pasting and sending attachments
+
+The paste event supplies plain text, an inert HTML fragment and any binary files available to the browser. Chat keeps supported marks, explicit line breaks and preformatted whitespace. Word's source wrapping collapses to spaces. An Office bitmap accompanying a table or slide selection is an alternative to the text. A small menu at the editor offers the applicable alternatives until the next edit. Undo removes only this paste's text and attachments. Images embedded as supported data URLs become attachments. A remote image URL is never fetched by the importer.
+
+Rectangular tab-separated text is stored as text and rendered as a scrollable table for plain selections of up to 32 columns. Media and document cards follow the message in attachment order. Audio and video wait for playback. Chat admits up to 20 files and runs two uploads at a time. The queue scrolls independently, with local previews and per-file removal, retry and Save to Drive.
+
+The Drive draft upload port keeps new files out of file listings until Save or Send. A recording whose link is copied immediately already needs a Drive file. Chat stores only attachment identifiers, names and session metadata alongside the scoped text draft. Restoring an incomplete or expired attachment blocks sending until it is removed. A restored temporary file needs saving to preview it. Send finishes uploads before checking access. Cancelling the subsequent sharing prompt preserves the files in Drive and the draft in Chat. Only the confirmed message can grant new conversation access.
+
+For supported Office attachments, saving the Drive file triggers the existing background cover queue. Staging a draft never starts a render. Sending proceeds independently. Visible resource cards reserve the preview area and show the file format until the authorized cover arrives. The Drive cover cache is shared across surfaces by file and content revision. When the renderer is unconfigured the format stays visible.
+
 ### Translation for a reader
 
 Chat asks `translation.status.get` once for the signed-in reader. When `message` is unavailable, Chat hides **Translate message** and the automatic translation switch (CAT-46). Chat settings stay available for read receipts and link previews (CHAT-174). An end-to-end encrypted conversation offers no message translation.

@@ -1836,6 +1836,8 @@ export default {
   "copilot.attachments.remove": "移除 {name}",
   "copilot.attachments.openFile": "在云端硬盘中打开 {name}",
   "copilot.attachments.pastedImage": "粘贴的图片",
+  "copilot.attachments.missing": "部分内容无法附加，请从设备添加原文件。",
+  "copilot.attachments.retry": "重新上传",
   "copilot.attachments.defaultPrompt": "请查看已附加的文件。",
   "copilot.attachments.dropTitle": "拖放文件以附加",
   "copilot.attachments.dropHint": "将保存到您的云端硬盘的“Copilot”文件夹",

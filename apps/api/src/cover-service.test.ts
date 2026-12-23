@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
@@ -198,23 +199,25 @@ test("DRV-06: an Office upload gets one background cover per byte revision witho
   const created = await site.call("POST", routes.files, { kind: "upload", name: "Prices.xlsx", parentId: null }, owner);
   assert.equal(created.status, 201);
   const id = created.body.id;
-  const tasks = async () => (await site.database.work.tasks.list({ workspace: "default", limit: 100 }))
-    .filter(task => task.kind === "office.cover.render" && (task.input as { fileId: string }).fileId === id);
+  const tasks = async (fileId: string) => (await site.database.work.tasks.list({ workspace: "default", limit: 100 }))
+    .filter(task => task.kind === "office.cover.render" && (task.input as { fileId: string }).fileId === fileId);
+  const expectCover = async (fileId: string, revision: number, expected: number) => {
+    const until = Date.now() + 15_000;
+    while (!(await tasks(fileId)).some(task => task.state === "done" && (task.output as { revision?: number })?.revision === revision)) {
+      if (Date.now() >= until) assert.fail("The worker did not persist the uploaded workbook cover");
+      await wait(50);
+    }
+    assert.equal((await tasks(fileId)).length, expected);
+    const image = await site.server.app.inject({ method: "GET", url: routes.fileCover(fileId), headers: owner });
+    assert.equal(image.headers[COVER_REVISION.toLowerCase()], String(revision));
+    assert.deepEqual(image.rawPayload, png);
+  };
   const upload = async (expected: number) => {
     const saved = await site.server.app.inject({
       method: "PUT", url: routes.fileBytes(id), headers: { ...owner, "content-type": "application/octet-stream" }, payload: bytes,
     });
     assert.equal(saved.statusCode, 200);
-    const revision = saved.json().savedAt;
-    const until = Date.now() + 15_000;
-    while (!(await tasks()).some(task => task.state === "done" && (task.output as { revision?: number })?.revision === revision)) {
-      if (Date.now() >= until) assert.fail("The worker did not persist the uploaded workbook cover");
-      await wait(50);
-    }
-    assert.equal((await tasks()).length, expected);
-    const image = await site.server.app.inject({ method: "GET", url: routes.fileCover(id), headers: owner });
-    assert.equal(image.headers[COVER_REVISION.toLowerCase()], String(revision));
-    assert.deepEqual(image.rawPayload, png);
+    await expectCover(id, saved.json().savedAt, expected);
     assert.equal(renders, expected);
   };
   await upload(1);
@@ -225,6 +228,30 @@ test("DRV-06: an Office upload gets one background cover per byte revision witho
   const original = await site.server.app.inject({ method: "GET", url: routes.fileContent(id), headers: owner });
   assert.deepEqual(original.rawPayload, bytes);
   await upload(2);
+
+  // Chat and Copilot keep a complete draft private until the sender saves or sends it.
+  const started = await site.call("POST", "/workspace-api/uploads", {
+    name: "Attachment.xlsx", size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"),
+  }, owner);
+  assert.equal(started.status, 201);
+  const { url, fileId } = started.body;
+  const headers = { ...owner, "content-type": "application/offset+octet-stream" };
+  const staged = await site.server.app.inject({
+    method: "PATCH", url, headers: { ...headers, "upload-offset": "0", "upload-defer-completion": "true" }, payload: bytes,
+  });
+  assert.equal(staged.statusCode, 204);
+  assert.equal((await site.call("GET", routes.fileCover(fileId), undefined, owner)).status, 404);
+  assert.equal((await tasks(fileId)).length, 0);
+  assert.equal(renders, 2);
+
+  const finish = () => site.server.app.inject({
+    method: "PATCH", url, headers: { ...headers, "upload-offset": String(bytes.length), "content-length": "0" }, payload: Buffer.alloc(0),
+  });
+  const committed = await finish();
+  assert.equal(committed.statusCode, 200);
+  assert.equal((await finish()).statusCode, 200);
+  await expectCover(fileId, committed.json().savedAt, 1);
+  assert.equal(renders, 3);
 });
 
 test("background cover rendering integrates with OWS TASKS covers queue and coalesces continuous saves across nodes", async (context) => {

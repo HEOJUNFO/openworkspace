@@ -153,7 +153,8 @@ export function RichEditor({ editor, draft, slots, label, disabled, controls, se
     }
     event.preventDefault();
     event.clipboardData.setData("text/plain", draft.text.slice(range.start, range.end));
-    event.clipboardData.setData("text/html", box.innerHTML);
+    box.style.whiteSpace = "pre-wrap";
+    event.clipboardData.setData("text/html", box.outerHTML);
     if (event.type === "cut") onEdit(range.start, range.end, "");
   }
 

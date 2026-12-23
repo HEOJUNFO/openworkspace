@@ -173,7 +173,12 @@ test.describe("Captures from Chat's composer (CP1: CHAT-163 to CHAT-173)", () =>
 
       // Cancelled: the annotator opens, Escape closes it, and nothing was queued or uploaded.
       let uploads = 0;
-      ada.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/workspace-api/files")) uploads++; });
+      let published = 0;
+      ada.on("request", (request) => {
+        if (request.method() !== "POST") return;
+        if (request.url().endsWith("/workspace-api/uploads")) uploads++;
+        if (request.url().endsWith("/workspace-api/files")) published++;
+      });
       await capture.getByRole("button", { name: "Screenshot", exact: true }).click();
       const annotator = ada.getByTestId("image-annotator");
       await expect(annotator).toBeVisible();
@@ -184,6 +189,7 @@ test.describe("Captures from Chat's composer (CP1: CHAT-163 to CHAT-173)", () =>
       await expect(annotator).toBeHidden();
       await expect(ada.locator(".ch-queue-item")).toHaveCount(0);
       expect(uploads).toBe(0);
+      expect(published).toBe(0);
 
       // Taken: crop to the left part, cover the private line with a mosaic, point at it, undo and redo the arrow.
       await capture.getByRole("button", { name: "Screenshot", exact: true }).click();
@@ -214,6 +220,7 @@ test.describe("Captures from Chat's composer (CP1: CHAT-163 to CHAT-173)", () =>
       await expect(queued).toHaveCount(1);
       await expect(queued).toHaveAttribute("data-upload-state", "ready", { timeout: 30_000 });
       expect(uploads).toBe(1);
+      expect(published).toBe(0);
 
       // The clipboard holds the cropped picture. Inside the mosaic every square is one colour; the corner above it is
       // the blue quarter untouched, and the private line's dark text is nowhere in the covered strip.
@@ -410,6 +417,7 @@ test.describe("Captures from Chat's composer (CP1: CHAT-163 to CHAT-173)", () =>
       expect(link).toMatch(new RegExp(`^${PAGE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/#/file/[^/]+$`));
       // The queued recording keeps its own way to copy the link, for when the browser refused the first time.
       await ada.evaluate(() => navigator.clipboard.writeText(""));
+      await queued.hover();
       await queued.getByRole("button", { name: /^Copy the link of Screen recording / }).click();
       await expect(ada.getByText("Link copied", { exact: true })).toBeVisible();
       expect(await ada.evaluate(() => navigator.clipboard.readText())).toBe(link);

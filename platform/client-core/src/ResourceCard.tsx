@@ -17,6 +17,7 @@ import {
 } from "./resource-card-slot";
 import { DRIVE_FILE_TYPE, DRIVE_FOLDER_TYPE, isDriveFileCardType } from "./resource-links";
 import { ProductIcon } from "./shell";
+import { uploadFormatLabel, uploadIcon } from "./uploads";
 import { clearSecretaryFocus, focusSecretaryComposer } from "./surface";
 import { LoadingBar } from "./ui/LoadingBar";
 import { CopyLinkButton } from "./ui/CopyLinkButton";
@@ -100,6 +101,12 @@ function ResourceCardCover({ card }: { card: ResolvedCardOk }) {
         style={coverSpec.ownBackground ? { background: rendered.edge } : undefined}
       />
     );
+  }
+  if (card.kind === "upload") {
+    const Icon = uploadIcon(card);
+    return <span className="ow-rc-miniature ow-rc-upload" aria-hidden="true">
+      <Icon size={40}/>{uploadFormatLabel(card)}
+    </span>;
   }
   return (
     <span className="ow-rc-miniature" aria-hidden="true">
@@ -282,7 +289,8 @@ export function ResourceCard({
 
 
   const AppIcon = !isDriveFileCardType(card.ref.type) && appById(card.ref.type.split(".")[0])?.icon;
-  const icon = AppIcon ? <AppIcon size={20}/> : card.kind === "upload" ? <File size={20}/> : <ProductIcon kind={card.kind} size={20}/>;
+  const UploadIcon = card.kind === "upload" ? uploadIcon(card) : undefined;
+  const icon = AppIcon ? <AppIcon size={20}/> : UploadIcon ? <UploadIcon size={20}/> : <ProductIcon kind={card.kind} size={20}/>;
   const preview = canPreviewResource(card);
   const title = <a className="ow-rc-title" {...link} title={card.name}>{card.name}</a>;
   const defaultBody = (

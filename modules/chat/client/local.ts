@@ -3,6 +3,7 @@ import { MESSAGE_LIMIT } from "@open-workspace/chat-contracts/text";
 import { timelineCache } from "./timeline-cache.ts";
 import type { Draft } from "./api";
 import type { ComposerDraft } from "./mentions";
+import type { SavedAttachment } from "./upload-queue";
 
 /*
  * What this device keeps of Chat: unsent replies, so that coming back from a file restores what was being written
@@ -11,7 +12,7 @@ import type { ComposerDraft } from "./mentions";
  * however often it is tried.
  */
 
-export type SavedDraft = ComposerDraft & { quote?: string; suggestion?: string };
+export type SavedDraft = ComposerDraft & { quote?: string; suggestion?: string; attachments?: SavedAttachment[] };
 export type VoiceMode = "record" | "dictate";
 export interface Pending extends Draft { id: string; conversation: string; at: number; failed?: boolean; mentions?: Mention[] }
 export interface SectionDisplay { rows?: number | "all"; alpha?: boolean; unread?: boolean }
@@ -68,7 +69,7 @@ export function chatStorage(workspace: string, user: string) {
       get: (conversation: string, thread?: string) => read<SavedDraft>(draftKey(conversation, thread)),
       set(conversation: string, thread: string | undefined, draft: SavedDraft) {
         const key = draftKey(conversation, thread);
-        if (draft.text.trim() || draft.quote) write(key, { ...draft, suggestion: draft.suggestion ?? read<SavedDraft>(key)?.suggestion });
+        if (draft.text.trim() || draft.quote || draft.attachments?.length) write(key, { ...draft, suggestion: draft.suggestion ?? read<SavedDraft>(key)?.suggestion });
         else remove(key);
       },
       clear: (conversation: string, thread?: string) => remove(draftKey(conversation, thread)),

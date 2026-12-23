@@ -336,6 +336,14 @@ export interface NotificationReviewProps {
   open(render: (close: (completed?: boolean) => void) => ReactNode): void;
 }
 
+/** An owner's unfinished upload. The reserved file id has no readable file until the owner commits it. */
+export interface DraftUpload {
+  id: string;
+  fileId: string;
+  size: number;
+  expiresAt: number;
+}
+
 export interface AppManifest {
   notificationFeed?: NotificationFeed;
   notificationReview?: { resourceType: string; Content: ComponentType<NotificationReviewProps> };
@@ -373,6 +381,12 @@ export interface AppManifest {
   fileApprovalReview?: ComponentType<{ fileId: string; approvalId: string; onClose: () => void; onChanged: () => void }>;
   fileReview?: ComponentType<{ files: WorkspaceFile[]; versions?: Record<string, number>; initialId: string; onClose: () => void }>;
   downloadArchive?: (files: WorkspaceFile[], versions?: Record<string, number>) => Promise<void>;
+  draftUploads?: {
+    stage(file: File, name: string, folder: string, preview?: string, progress?: (percent: number) => void, signal?: AbortSignal): Promise<DraftUpload>;
+    /** Repeating completion returns the original file. An expired or missing session returns undefined. */
+    finish(upload: DraftUpload): Promise<WorkspaceFile | undefined>;
+    discard(upload: DraftUpload): Promise<void>;
+  };
   /** A lazy navigation rail a pack may keep beside a related app's own sidebar. */
   companionRail?: ComponentType;
   /** App-owned recent entries for a navigation flyout, loaded only while open. */

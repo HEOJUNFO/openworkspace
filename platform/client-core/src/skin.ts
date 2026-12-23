@@ -71,7 +71,7 @@ export const skinClasses: readonly string[] = [
   "ow-rc", "ow-rc-access", "ow-rc-actions", "ow-rc-activity-icon", "ow-rc-avatar", "ow-rc-compact", "ow-rc-compact-cover", "ow-rc-compact-label",
   "ow-rc-cover-img", "ow-rc-footer", "ow-rc-head", "ow-rc-icon", "ow-rc-meta", "ow-rc-miniature", "ow-rc-owner-text", "ow-rc-preview", "ow-rc-restricted", "ow-rc-row",
   "ow-rc-skel", "ow-rc-skel-icon", "ow-rc-skel-title", "ow-rc-state", "ow-rc-state-action", "ow-rc-state-text",
-  "ow-rc-summarize", "ow-rc-title", "ow-rc-well", "ow-rc-well-empty", "ow-restricted-file-cover", "ow-row-item",
+  "ow-rc-summarize", "ow-rc-title", "ow-rc-upload", "ow-rc-well", "ow-rc-well-empty", "ow-restricted-file-cover", "ow-row-item",
   "ow-save-progress", "ow-scroll-thumb", "ow-scrollbars", "ow-search", "ow-search-path", "ow-search-results", "ow-sidebar-list",
   "ow-slack-app", "ow-slack-bar", "ow-slack-bar-btn", "ow-slack-bar-end", "ow-slack-bar-home", "ow-slack-bar-search", "ow-slack-bar-start",
   "ow-slack-body", "ow-slack-compact-body", "ow-slack-drawer", "ow-slack-drawer-brand", "ow-slack-drawer-foot", "ow-slack-drawer-head", "ow-slack-drawer-list",

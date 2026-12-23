@@ -85,6 +85,29 @@ function setup(granularity = 1, limit = 64 * 1024 * 1024) {
 }
 
 for (const [store, granularity] of [["the data directory", 1], ["an object store", 4096]] as const) {
+  test(`K4 on ${store}: draft bytes can be discarded or committed exactly once`, async () => {
+    const { uploads, events, bytesOf } = setup(granularity);
+    const bytes = randomBytes(granularity + 23);
+    async function stage() {
+      const session = await uploads.start(ada, { name: "Draft.pdf", size: bytes.length, sha256: sha256(bytes) });
+      const staged = await uploads.append(ada, session.id, 0, bytes.length, (async function* () { yield bytes; })(), true);
+      assert.equal(staged.file, undefined);
+      assert.equal((await uploads.status(ada, session.id)).offset, bytes.length);
+      assert.equal(events.length, 0);
+      return session;
+    }
+    const abandoned = await stage();
+    await uploads.cancel(ada, abandoned.id);
+    await assert.rejects(uploads.status(ada, abandoned.id));
+    const draft = await stage();
+    const finish = () => uploads.append(ada, draft.id, draft.size, 0, (async function* () {})());
+    assert.equal((await finish()).file?.id, draft.fileId);
+    const count = events.length;
+    assert.equal((await finish()).file?.id, draft.fileId);
+    assert.equal(events.length, count);
+    assert.deepEqual(await bytesOf(draft.fileId), bytes);
+  });
+
   test(`K4 on ${store}: an upload broken off at half goes on from there`, async () => {
     const { uploads, events, bytesOf, keys } = setup(granularity);
     const bytes = randomBytes(granularity * 6 + 1234);

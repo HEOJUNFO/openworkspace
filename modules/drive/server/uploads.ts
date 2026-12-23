@@ -11,7 +11,7 @@ import type { ProgramRoute } from "@open-workspace/server-core/module";
 import { callerOf, type Caller } from "@open-workspace/server-core/documents";
 import type { BlobStorage, PendingBlob, PendingState } from "@open-workspace/server-core/storage";
 import {
-  PART_TYPE, UPLOAD_EXPIRES, UPLOAD_LENGTH, UPLOAD_OFFSET, uploadRoutes, type UploadSession, type UploadStart,
+  PART_TYPE, UPLOAD_DEFER, UPLOAD_EXPIRES, UPLOAD_LENGTH, UPLOAD_OFFSET, uploadRoutes, type UploadSession, type UploadStart,
 } from "@open-workspace/drive-contracts/uploads";
 import type { FilesAccess } from "./access.ts";
 import type { FileApprovalService } from "./approvals.ts";
@@ -294,7 +294,7 @@ export function uploadsOf(options: UploadOptions) {
    * Writes the part of `length` bytes that `body` carries at `offset`. Answers the session afterwards, and the file
    * once the last byte arrived and the whole was verified.
    */
-  async function append(caller: Caller, id: string, offset: number, length: number, body: AsyncIterable<Uint8Array>):
+  async function append(caller: Caller, id: string, offset: number, length: number, body: AsyncIterable<Uint8Array>, defer = false):
     Promise<{ session: UploadSession; file?: FileView }> {
     const { workspace } = caller;
     const upload = await mine(caller, id);
@@ -308,6 +308,7 @@ export function uploadsOf(options: UploadOptions) {
     }
     if (offset + length > upload.size) throw invalid(`The part goes past the end of the file, which is ${upload.size} bytes.`);
     const final = offset + length === upload.size;
+    if (defer && !upload.entry) throw invalid("Only a new file can be held for later completion.");
     if (!final && (length === 0 || length % blobs.granularity !== 0)) {
       throw invalid(`A part that is not the last is a multiple of ${blobs.granularity} bytes.`);
     }
@@ -337,12 +338,14 @@ export function uploadsOf(options: UploadOptions) {
         if (arrived < length) throw invalid("The part ended before its last byte.");
       };
       try {
-        await pending.write(part(), { final });
+        // The last part of a staged file is already in the store. Do not append an empty part on S3.
+        if (length || !received) await pending.write(part(), { final });
+        else for await (const _ of part()) { /* validate the empty body */ }
       } finally {
         state = pending.state;
         received = state.offset;
       }
-      if (!final || received !== upload.size) {
+      if (defer || !final || received !== upload.size) {
         held = false;
         await repository.recordUpload(workspace, id, writer, { received, pending: state });
         return { session: sessionOf({ ...upload, pending: state }, received) };
@@ -487,7 +490,7 @@ export function uploadRoutesOf(scope: FastifyInstance, uploads: Uploads, allow: 
   }, async (request, reply) => {
     try {
       const session = await uploads.start(me(request), request.body);
-      return headersOf(reply.code(201).header("Location", session.url), session).send(session);
+      return headersOf(reply.code(201).header("Location", session.url).header(UPLOAD_DEFER, "supported"), session).send(session);
     } catch (error) { return refuse(reply, error); }
   });
 
@@ -535,7 +538,8 @@ export function uploadRoutesOf(scope: FastifyInstance, uploads: Uploads, allow: 
         return reply.code(415).send({ code: "invalid_input", message: `A part is sent as ${PART_TYPE}.` });
       }
       const body: AsyncIterable<Uint8Array> = request.body ?? (async function* () { /* no bytes */ })();
-      const { session, file } = await uploads.append(me(request), request.params.id, Number(given), Number(length), body);
+      const defer = request.headers[UPLOAD_DEFER.toLowerCase()] === "true";
+      const { session, file } = await uploads.append(me(request), request.params.id, Number(given), Number(length), body, defer);
       headersOf(reply, session);
       return file ? reply.code(200).send(file) : reply.code(204).send();
     } catch (error) {

@@ -20,13 +20,16 @@ export const uploadRoutes = {
   /**
    * HEAD: the offset kept, in `Upload-Offset`, with `Upload-Length` and `Upload-Expires`. GET: the `UploadSession`.
    * PATCH: the bytes from `Upload-Offset`, answered 204 with the new `Upload-Offset`, or, once the last byte arrived
-   * and the whole was verified, 200 with the file. DELETE: gives the upload up, and what was sent of it goes.
+   * and the whole was verified, 200 with the file. For new files Upload-Defer-Completion: true holds even the
+   * last part at 204 until an empty PATCH at the final offset without that header. DELETE abandons staged bytes.
    */
   upload: (id: string) => `${API}/uploads/${id}`,
 } as const;
 
 /** The headers of the parts, as tus 1.0 names them. */
 export const UPLOAD_OFFSET = "Upload-Offset";
+/** With "true", keep a new file's last part private until an empty PATCH at the final offset. */
+export const UPLOAD_DEFER = "Upload-Defer-Completion";
 export const UPLOAD_LENGTH = "Upload-Length";
 export const UPLOAD_EXPIRES = "Upload-Expires";
 /** What a part is sent as, as tus 1.0 names it. `application/octet-stream` is taken too. */

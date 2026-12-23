@@ -47,6 +47,11 @@ export const drive: AppManifest = {
   fileApprovalReview: lazy(() => import("./InboxReview")),
   fileReview: lazy(() => import("./ReviewFiles")),
   downloadArchive: async (files, versions) => (await import("./download")).downloadArchive(files, versions),
+  draftUploads: {
+    stage: async (...args) => (await import("./resumable")).stageUpload(...args),
+    finish: async upload => (await import("./resumable")).finishUpload(upload),
+    discard: async upload => (await import("./resumable")).discardUpload(upload),
+  },
   home: true,
   resourceLinks: [driveResourceLinks],
   startPage: true,

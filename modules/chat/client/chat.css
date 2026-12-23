@@ -397,6 +397,10 @@ a.ch-row:not([aria-current]):hover, .ch-found:hover { background: var(--ow-color
 .ch-head time { font-size: var(--ow-font-size-12); color: var(--ow-color-on-surface-variant); }
 .ch-text { overflow-wrap: anywhere; }
 .ch-text p { white-space: pre-wrap; }
+.ch-table { max-width: 100%; max-height: 42dvh; overflow: auto; overscroll-behavior: contain; }
+.ch-table table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ch-table td { padding: 6px 10px; border: 1px solid var(--ow-color-outline-variant); white-space: pre; }
+.ch-table tr:nth-child(even) { background: var(--ow-color-state-hover); }
 .ch-text p + p, .ch-text ul, .ch-text ol, .ch-text pre { margin-top: 4px; }
 .ch-text ul, .ch-text ol { margin-bottom: 0; padding-inline-start: 24px; }
 .ch-text code { padding: 1px 4px; border-radius: var(--ow-radius-4); background: var(--ow-color-surface-tonal); font-family: var(--ow-font-family-mono); font-size: var(--ow-font-size-13); }
@@ -592,6 +596,9 @@ h2.ch-section-title { margin: 8px 0 0; font-size: var(--ow-font-size-13); font-w
 .ch-card-image .ch-preview-button { border-radius: var(--ow-radius-12); background: transparent; }
 .ch-card.restricted, .ch-card.trashed, .ch-card.deleted, .ch-card.meeting { flex-direction: row; align-items: center; gap: 12px; padding: 12px; color: var(--ow-color-on-surface-variant); }
 .ch-card-video { width: 400px; max-width: 100%; box-sizing: border-box; }
+.ch-audio-file { display: grid; gap: 8px; padding: 12px; min-width: 0; }
+.ch-audio-file a { min-width: 0; overflow-wrap: anywhere; color: var(--ow-color-primary); }
+.ch-audio-file audio { min-width: 0; max-width: 100%; height: 36px; }
 .ch-card-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ow-color-on-surface); }
 .ch-card-open { color: var(--ow-color-primary); font-weight: var(--ow-font-weight-medium); }
 .ch-card-open.disabled { color: var(--ow-color-on-surface-disabled); }
@@ -757,7 +764,20 @@ h2.ch-section-title { margin: 8px 0 0; font-size: var(--ow-font-size-13); font-w
 :root[data-form-factor="mobile"] .ch-voice-play { width: 48px; height: var(--ow-control-height-48); }
 .ch-rec .ch-voice-bars { flex: 1; margin-inline: 4px; }
 .ch-rec:has(.ch-voice-bars) .ch-rec-time { margin-inline-end: 0; }
-.ch-attached { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; padding: 10px 16px 0; }
+.ch-attached { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; padding: 10px 16px 4px; max-height: min(192px, 24dvh); overflow-y: auto; overscroll-behavior: contain; }
+.ch-draft > .ch-paste { position: absolute; inset-inline-end: 10px; inset-block-start: 8px; z-index: 2; }
+.ch-paste > .popover-trigger {
+  width: 32px; height: var(--ow-control-height-32); border-radius: 50%;
+  background: var(--ow-color-surface); color: var(--ow-color-primary); box-shadow: var(--ow-elevation-menu);
+}
+.ch-paste > .popover-trigger:hover, .ch-paste.open > .popover-trigger {
+  background: var(--ow-color-secondary-container); color: var(--ow-color-on-secondary-container);
+}
+.ch-draft:has(.ch-paste) :is(textarea:not([hidden]), .ch-rich, .ch-draft-art) { padding-inline-end: 52px; }
+@media (pointer: coarse) {
+  .ch-paste > .popover-trigger { width: 40px; height: var(--ow-control-height-40); }
+  .ch-draft > .ch-paste { inset-block-start: 4px; }
+}
 .ch-emoji-holder { position: relative; }
 .ch-admin-emoji small { line-height: 1.4; color: var(--ow-color-on-surface-variant); }
 .ch-admin-emoji > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -1529,7 +1549,8 @@ h2.ch-section-title { margin: 8px 0 0; font-size: var(--ow-font-size-13); font-w
   text-align: start;
   cursor: pointer;
 }
-.ch-queue-open:hover { background: var(--ow-color-state-hover); }
+.ch .ch-queue-open:disabled { opacity: 1; }
+.ch-queue-open:hover:not(:disabled) { background: var(--ow-color-state-hover); }
 .ch-queue-open:focus-visible { outline: none; }
 .ch-queue-item:has(> .ch-queue-open:focus-visible:not([data-pointer-preview])) {
   outline: 2px solid var(--ow-color-focus-ring);
@@ -1581,7 +1602,18 @@ h2.ch-section-title { margin: 8px 0 0; font-size: var(--ow-font-size-13); font-w
   overflow-wrap: anywhere;
   color: var(--ow-color-error);
 }
-.ch-queue-retry, .ch-queue-remove {
+.ch-queue-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 601px) {
+  .ch-queue-item.ready:not(:hover, :focus-within) .ch-queue-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+.ch-queue-retry {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1593,15 +1625,15 @@ h2.ch-section-title { margin: 8px 0 0; font-size: var(--ow-font-size-13); font-w
   border: 0;
   border-radius: var(--ow-radius-8);
   background: transparent;
-  color: var(--ow-color-on-surface-variant);
   font-size: var(--ow-font-size-12);
-}
-.ch-queue-retry {
   color: var(--ow-color-primary);
   font-weight: var(--ow-font-weight-medium);
 }
-.ch-queue-retry:hover, .ch-queue-remove:hover {
+.ch-queue-retry:hover {
   background: var(--ow-color-state-hover);
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .ch-queue-actions button, .ch-queue-retry { min-width: 44px; min-height: 44px; }
 }
 @keyframes ch-spin {
   to { transform: rotate(360deg); }
@@ -1881,10 +1913,6 @@ h2.ch-section-title { margin: 8px 0 0; font-size: var(--ow-font-size-13); font-w
   .ch-queue-open { min-height: 44px; }
   .ch-file-preview { width: 100vw; height: 100dvh; border-radius: 0; }
   .ch-file-preview .ch-lightbox-title { flex: 1; }
-  .ch-queue-retry, .ch-queue-remove {
-    min-width: 44px;
-    min-height: 44px;
-  }
   .ch-lightbox-bar {
     flex-wrap: wrap;
     padding: 8px 12px;
@@ -2006,6 +2034,9 @@ h2.ch-section-title { margin: 8px 0 0; font-size: var(--ow-font-size-13); font-w
     width: min(100%, 896px);
   }
   .ch-file-links .ch-rc-wrap { min-width: 0; align-self: stretch; }
+  .ch-file-links .ch-rc-wrap:not(:has(.ow-rc-well)) { align-self: start; }
+  .ch-file-links:has(> .ch-card):has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ch-file-links > .ch-card { box-sizing: border-box; min-width: 0; max-width: 100%; margin-top: 0; align-self: start; }
   .ch-file-links .ow-rc { flex: 1; }
   .ch-file-links .ow-rc-well { height: clamp(144px, 15cqi, 190px); }
   .ch-file-links .ow-rc-owner { flex-wrap: wrap; }
@@ -2252,7 +2283,7 @@ h2.ch-section-title { margin: 8px 0 0; font-size: var(--ow-font-size-13); font-w
 .ch-capture:has(.ch-capture-more) + .ch-video-message { width: calc(var(--ch-tool-target) - 6px); padding-inline-end: 6px; }
 .ch-capture .ch-capture-main:hover:not(:disabled), :is(.ch-capture-more, .ch-voice-more) .popover-trigger:hover, :is(.ch-capture-more, .ch-voice-more).open .popover-trigger { background: var(--ow-color-state-hover-variant); color: var(--ow-color-on-surface); }
 .ch-capture .ch-capture-main:disabled { color: var(--ow-color-on-surface-disabled); cursor: default; }
-.ch-capture button:focus-visible, .ch-capture-panel button:focus-visible, .ch-queue-edit:focus-visible { outline: 2px solid var(--ow-color-focus-ring); outline-offset: 2px; }
+.ch-capture button:focus-visible, .ch-capture-panel button:focus-visible { outline: 2px solid var(--ow-color-focus-ring); outline-offset: 2px; }
 /* While a recording runs the button is a chip that says so: the error container's pair, as wide as its time. */
 .ch-capture.recording .ch-capture-main { display: inline-flex; align-items: center; gap: 8px; width: auto; padding-inline: 12px; border-radius: var(--ow-radius-18); background: var(--ow-color-error-container); color: var(--ow-color-on-error-container); font: var(--ow-font-weight-medium) var(--ow-font-size-12)/var(--ow-font-line-16) var(--ow-font-family-body); font-variant-numeric: tabular-nums; }
 .ch-capture.recording .ch-capture-main:hover { background: color-mix(in srgb, var(--ow-color-error-container) 92%, var(--ow-color-on-error-container)); color: var(--ow-color-on-error-container); }
@@ -2290,9 +2321,6 @@ h2.ch-section-title { margin: 8px 0 0; font-size: var(--ow-font-size-13); font-w
 .ch-capture-review strong { font: var(--ow-font-weight-medium) var(--ow-font-size-14)/var(--ow-font-line-20) var(--ow-font-family-display); }
 .ch-capture-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 /* Edit and copy on a queued file are the queue's own small buttons (CL2), beside Retry and Remove. */
-.ch-queue-edit { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 28px; height: var(--ow-control-height-28); padding: 0 6px; border: 0; border-radius: var(--ow-radius-8); background: transparent; color: var(--ow-color-on-surface-variant); cursor: pointer; }
-.ch-queue-edit:hover { background: var(--ow-color-state-hover); color: var(--ow-color-on-surface); }
-@media (max-width: 600px) { .ch-queue-edit { min-width: 44px; min-height: 44px; } }
 
 /* The recording that follows the person (CAP-003; docs/ui/chat.md "Capture"): the composer's recording panel, docked
    at the start of the page's foot while the composer is not shown, as Meet's docked call is (ui/meet.md). It is drawn

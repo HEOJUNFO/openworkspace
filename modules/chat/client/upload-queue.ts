@@ -1,4 +1,5 @@
 import type { WorkspaceFile } from "@open-workspace/client-core/model";
+import type { DraftUpload } from "@open-workspace/client-core/apps";
 
 /*
  * Bounded concurrency runner and state helpers for the Chat composer's multi-file upload queue (CHAT-042, CHAT-151).
@@ -7,6 +8,7 @@ import type { WorkspaceFile } from "@open-workspace/client-core/model";
  */
 
 export const MAX_CONCURRENT_UPLOADS = 2;
+export const MAX_ATTACHMENTS = 20;
 
 export type UploadState = "uploading" | "ready" | "failed";
 
@@ -15,6 +17,10 @@ export interface QueuedAttachment {
   key: string;
   /** Drive file id once uploaded or picked from Drive. */
   id?: string;
+  staged?: DraftUpload;
+  /** Forwarding from another app is an explicit one-time handoff in this tab. */
+  oneTime?: boolean;
+  progress?: number;
   name: string;
   state: UploadState;
   /** Original File kept in memory so Retry re-uploads the exact file without re-picking. */
@@ -29,6 +35,26 @@ export interface QueuedAttachment {
   captured?: "screenshot" | "recording";
 }
 
+export type SavedAttachment = Pick<QueuedAttachment, "key" | "name" | "id" | "staged">;
+
+/** Never write a blob, cover or a cached Drive permission to localStorage. */
+export function savedAttachments(items: readonly QueuedAttachment[]): SavedAttachment[] {
+  return items.filter(item => !item.oneTime).map(({ key, id, name, staged }) => ({ key, id, name, staged }));
+}
+
+export function restoreAttachments(items: SavedAttachment[] | undefined, unavailable: string): QueuedAttachment[] {
+  if (!Array.isArray(items)) return [];
+  return items.slice(0, MAX_ATTACHMENTS).flatMap<QueuedAttachment>(item => {
+    if (typeof item?.name !== "string" || typeof item.key !== "string") return [];
+    const { key, name, staged, id } = item;
+    if (staged && staged.id && typeof staged.id === "string" && typeof id === "string" && id && staged.fileId === id && staged.expiresAt > Date.now()) {
+      return [{ key, name, id, staged, state: "ready" as const }];
+    }
+    if (!staged && typeof id === "string" && id) return [{ key, id, name, state: "uploading" as const }];
+    return [{ key, name, state: "failed" as const, error: unavailable }];
+  });
+}
+
 export function canSendAttachments(items: readonly QueuedAttachment[]): boolean {
   return !items.some((item) => item.state === "uploading" || item.state === "failed");
 }
@@ -39,11 +65,11 @@ export function readyAttachmentIds(items: readonly QueuedAttachment[]): string[]
 
 interface PendingTask {
   key: string;
-  run: () => Promise<void>;
+  run: (signal: AbortSignal) => Promise<void>;
 }
 
 export interface UploadRunner {
-  enqueue(key: string, run: () => Promise<void>): void;
+  enqueue(key: string, run: PendingTask["run"]): void;
   cancel(key: string): void;
   isCancelled(key: string): boolean;
   dispose(): void;
@@ -57,13 +83,17 @@ export function createUploadRunner(concurrency = MAX_CONCURRENT_UPLOADS): Upload
   let disposed = false;
   const pending: PendingTask[] = [];
   const cancelled = new Set<string>();
+  const running = new Map<string, AbortController>();
 
   function pump() {
     while (!disposed && active < limit && pending.length > 0) {
       const next = pending.shift()!;
       if (cancelled.has(next.key)) continue;
       active += 1;
-      void next.run().catch(() => {}).finally(() => {
+      const controller = new AbortController();
+      running.set(next.key, controller);
+      void next.run(controller.signal).catch(() => {}).finally(() => {
+        running.delete(next.key);
         active -= 1;
         pump();
       });
@@ -79,6 +109,7 @@ export function createUploadRunner(concurrency = MAX_CONCURRENT_UPLOADS): Upload
     },
     cancel(key) {
       cancelled.add(key);
+      running.get(key)?.abort();
       for (let index = pending.length - 1; index >= 0; index -= 1) {
         if (pending[index].key === key) pending.splice(index, 1);
       }
@@ -88,6 +119,7 @@ export function createUploadRunner(concurrency = MAX_CONCURRENT_UPLOADS): Upload
     },
     dispose() {
       disposed = true;
+      for (const controller of running.values()) controller.abort();
       pending.length = 0;
       cancelled.clear();
     },

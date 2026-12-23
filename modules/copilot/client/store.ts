@@ -1,5 +1,6 @@
 import { PROJECT_RESOURCE_TYPE } from "@open-workspace/core/projects";
 import type { PromptToken } from "./project-references";
+import type { PendingAttachment } from "./AttachmentCards";
 import { useSyncExternalStore } from "react";
 import { currentSession, session as whoIsHere } from "@open-workspace/client-core/account";
 import { callCapability, capabilityLabelKey, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
@@ -108,7 +109,7 @@ export function createConversationStore(mode: "regular" | "setup" | "identity" |
   // Both views use the same conversation. Switching views must not silently restore a cleared scope.
   const exitedProject: { current?: string } = {};
   // The panel and full page take turns editing the same unsent question in this tab.
-  const draft: { current?: { scope: string; text: string; tokens?: PromptToken[]; dictated: boolean; selected: RunSourceSelection[] } } = {};
+  const draft: { current?: { scope: string; text: string; tokens?: PromptToken[]; dictated: boolean; selected: RunSourceSelection[]; attachments?: PendingAttachment[] } } = {};
   let generation = 0;
   let state: Conversation = { turns: [] };
   // The id of the conversation the first message will begin, once a file was uploaded for it: both go to one place.

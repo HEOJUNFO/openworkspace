@@ -221,6 +221,176 @@ test.describe("Chat inline media and multi-file upload queue (CL2: CHAT-AT-151, 
     }
   });
 
+  test("CHAT-AT-151: mixed paste is one edit and draft uploads stay private until sent", async ({}, info) => {
+    test.setTimeout(150_000);
+    const [, ada, grace] = accounts;
+    const room = await call<ConversationView>(ada, "chat.conversation.create", {
+      kind: "space", name: `Mixed paste ${Date.now()}`, people: [ids.grace],
+    });
+    const name = `Orbit-${Date.now()}.txt`;
+    const files = async () => (await (await ada.request.get(api("files"))).json() as { name: string }[]).filter(file => file.name === name);
+    try {
+      await openConversation(ada, room.id);
+      const box = ada.getByRole("textbox", { name: "Message", exact: true });
+      const queue = ada.getByRole("list", { name: "Queued attachments" });
+      const paste = async () => {
+        await box.focus();
+        await box.evaluate((element, { image, name }) => {
+          const data = new DataTransfer();
+          data.setData("text/plain", "Orbit briefing");
+          data.setData("text/html", "<p><strong>Orbit</strong> briefing</p><img src='cid:chart'><script>bad()</script>");
+          data.items.add(new File([new Uint8Array(image)], "chart.png", { type: "image/png" }));
+          data.items.add(new File(["Agenda"], name, { type: "text/plain" }));
+          element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+        }, { image: await createPngBytes(ada), name });
+        await expect(queue.locator(".ready.ch-queue-item")).toHaveCount(2);
+        await expect(box.locator("strong")).toHaveText("Orbit");
+        await expect(box).not.toContainText("bad()");
+      };
+      await box.fill("Intro ");
+      await paste();
+      expect(await files()).toHaveLength(0);
+      const options = ada.getByRole("button", { name: "Paste options" });
+      await options.click();
+      await expect(ada.getByRole("button", { name: "Paste as plain text" })).toBeVisible();
+      await ada.screenshot({ path: info.outputPath("mixed-options.png"), animations: "disabled" });
+      await ada.getByRole("button", { name: "Paste as plain text" }).click();
+      await expect(queue).toHaveCount(0);
+      await expect(box).toHaveValue("Intro Orbit briefing");
+      await box.press("ControlOrMeta+z");
+      await expect(box).toHaveValue("Intro ");
+      await paste();
+      await box.press("ControlOrMeta+z");
+      await expect(queue).toHaveCount(0);
+      await expect(box).toHaveValue("Intro ");
+      await paste();
+      await ada.reload();
+      await expect(queue.locator(".ready.ch-queue-item")).toHaveCount(2);
+      await expect(box.locator("strong")).toHaveText("Orbit");
+      expect(await files()).toHaveLength(0);
+      // The server commits the restored picture but the browser never receives that response.
+      // Retrying must use its original session, even though the local File is gone.
+      let completed = "";
+      await ada.route("**/workspace-api/uploads/*", async route => {
+        completed = route.request().url();
+        expect((await route.fetch()).status()).toBe(200);
+        await route.abort("failed");
+      }, { times: 1 });
+      await ada.getByRole("button", { name: "Send message", exact: true }).click();
+      const retry = queue.getByRole("button", { name: "Retry uploading chart.png" });
+      await expect(retry).toBeVisible();
+      const replay = ada.waitForResponse(response => response.url() === completed && response.request().method() === "PATCH");
+      await retry.click();
+      expect((await replay).status()).toBe(200);
+      await expect(queue.locator(".ready.ch-queue-item")).toHaveCount(2);
+      await ada.getByRole("button", { name: "Send message", exact: true }).click();
+      const dialog = ada.getByRole("dialog", { name: "Some people can't open these files" });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: "Share and send" }).click();
+      await openConversation(grace, room.id);
+      await expect(message(timeline(grace), "Orbit briefing")).toContainText(name);
+      expect(await files()).toHaveLength(1);
+    } finally {
+      await call(ada, "chat.conversation.delete", { conversation: room.id }).catch(() => {});
+    }
+  });
+
+  test("CHAT-AT-151: Office bitmap choices, safe images, attachment limits and audio playback", async ({}, info) => {
+    test.setTimeout(150_000);
+    const [, ada, grace] = accounts;
+    const room = await call<ConversationView>(ada, "chat.conversation.create", {
+      kind: "space", name: `Sheet paste ${Date.now()}`, people: [ids.grace],
+    });
+    const tracker = "https://example.invalid/clipboard-image";
+    let requests = 0;
+    await ada.route(tracker, route => { requests++; return route.abort(); });
+    try {
+      await openConversation(ada, room.id);
+      const box = ada.getByRole("textbox", { name: "Message", exact: true });
+      const queue = ada.getByRole("list", { name: "Queued attachments" });
+      const image = await createPngBytes(ada);
+      const audio = Array.from(readFileSync(new URL("./support/silent-microphone.ogg", import.meta.url)));
+      const paste = async (kind: "excess" | "inline-excess" | "html" | "sheet" | "sound") => {
+        await box.focus();
+        await box.evaluate((element, { image, audio, tracker, kind }) => {
+          const data = new DataTransfer();
+          if (kind === "excess") {
+            data.setData("text/plain", "do not split");
+            for (let i = 0; i < 21; i++) data.items.add(new File(["sample"], i + ".txt"));
+          } else if (kind === "inline-excess") {
+            data.setData("text/plain", "reject the whole batch");
+            data.setData("text/html", Array.from({ length: 21 }, (_, i) =>
+              `<img src="data:image/png;base64,${btoa(String.fromCharCode(...image, i))}">`).join(""));
+          } else if (kind === "html") {
+            const source = "data:image/png;base64," + btoa(String.fromCharCode(...image));
+            data.setData("text/html", `<img src="cid:diagram"><img src="${tracker}"><img src="${source}"><img src="${source}"><div style="display:none"><img src="${source} "></div>`);
+            data.items.add(new File([new Uint8Array(image)], "diagram.png", { type: "image/png" }));
+          } else if (kind === "sheet") {
+            data.setData("text/plain", "Orbit\tDate\tRatio\r\nDelta\t\t45%\r\nAlpha\tToday\t\r\n");
+            data.setData("text/html", "<table><tr><th>Orbit</th><th>Date</th><th>Ratio</th></tr><tr><td>Delta</td><td></td><td>45%</td></tr><tr><td>Alpha</td><td>Today</td><td></td></tr></table>");
+            data.items.add(new File([new Uint8Array(image)], "image.png", { type: "image/png" }));
+          } else {
+            data.items.add(new File([new Uint8Array(audio)], "Orbit.ogg", { type: "audio/ogg" }));
+          }
+          element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+        }, { kind, image, audio, tracker });
+      };
+      await paste("excess");
+      await expect(ada.getByText(/Attach up to 20 files/)).toBeVisible();
+      await paste("inline-excess");
+      await expect(ada.getByText(/Attach up to 20 files/)).toBeVisible();
+      await expect(box).toHaveValue("");
+      await expect(queue).toHaveCount(0);
+      await paste("html");
+      await expect(queue.locator(".ch-queue-item.ready")).toHaveCount(2);
+      await expect(ada.getByText(/Some content could not be pasted/)).toBeVisible();
+      expect(requests).toBe(0);
+      await box.press("ControlOrMeta+z");
+      await expect(queue).toHaveCount(0);
+      await paste("sheet");
+      await expect(box).toHaveValue(/Delta\t\t45%/);
+      await expect(queue).toHaveCount(0);
+      await ada.getByRole("button", { name: "Paste options" }).click();
+      await ada.getByRole("button", { name: "Paste as image" }).click();
+      await expect(box).toHaveValue("");
+      const card = queue.getByRole("listitem");
+      const save = card.getByRole("button", { name: "Save image.png to Drive" });
+      const actions = card.locator(".ch-queue-actions");
+      await expect(save).toBeEnabled();
+      await box.hover();
+      await expect(actions).toHaveCSS("opacity", "0");
+      const bounds = await card.boundingBox();
+      await card.hover();
+      await expect(actions).toHaveCSS("opacity", "1");
+      expect(await card.boundingBox()).toEqual(bounds);
+      await box.hover();
+      await card.getByRole("button", { name: "View image image.png" }).focus();
+      await ada.keyboard.press("Tab");
+      await expect(save).toBeFocused();
+      await expect(actions).toHaveCSS("opacity", "1");
+      await save.press("Enter");
+      await expect(save).toHaveCount(0);
+      await box.press("ControlOrMeta+z");
+      await expect(queue).toHaveCount(0);
+      await paste("sheet");
+      await paste("sound");
+      await expect(queue.locator(".ch-queue-item.ready")).toHaveCount(1);
+      await ada.getByRole("button", { name: "Send message", exact: true }).click();
+      await ada.getByRole("button", { name: "Share and send" }).click();
+      await openConversation(grace, room.id);
+      const cells = timeline(grace).locator("td");
+      await expect(cells).toHaveText(["Orbit", "Date", "Ratio", "Delta", "", "45%", "Alpha", "Today", ""]);
+      const player = timeline(grace).locator("audio");
+      await expect(player).toHaveAttribute("preload", "none");
+      await player.evaluate(element => (element as HTMLAudioElement).play());
+      await grace.screenshot({ path: info.outputPath("sheet-and-audio.png"), animations: "disabled" });
+      await expectNoHorizontalOverflow(grace, "table and audio");
+    } finally {
+      await ada.unroute(tracker);
+      await call(ada, "chat.conversation.delete", { conversation: room.id }).catch(() => {});
+    }
+  });
+
   test("CHAT-AT-151: multi-file drag-and-drop queue, simulated failure with Retry & Remove, and clipboard image paste", async () => {
     test.setTimeout(180_000);
     const [, ada, grace] = accounts;
@@ -237,14 +407,14 @@ test.describe("Chat inline media and multi-file upload queue (CL2: CHAT-AT-151, 
     const removeName = `drop-failed-${stamp}.txt`;
     let retryAttempts = 0;
 
-    const filesRoute = "**/workspace-api/files";
+    const filesRoute = "**/workspace-api/uploads";
     try {
       await openConversation(ada, room.id);
       const box = ada.getByRole("textbox", { name: "Message", exact: true });
       const draftText = `Media drop bundle ${stamp}`;
       await box.fill(draftText);
 
-      // Intercept POST /workspace-api/files to fail retryName once and removeName always.
+      // Fail starting retryName once and removeName always, before either reaches the draft.
       await ada.route(filesRoute, async (route) => {
         if (route.request().method() === "POST") {
           const body = route.request().postDataJSON() as { name?: string } | null;

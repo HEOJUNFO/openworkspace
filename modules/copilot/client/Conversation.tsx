@@ -18,7 +18,7 @@ import { callCapability, capabilityLabel } from "@open-workspace/client-core/cap
 import { useT } from "@open-workspace/client-core/i18n";
 import { isContainer, type WorkspaceFile } from "@open-workspace/client-core/model";
 import { errorText } from "@open-workspace/client-core/shell";
-import { createFile } from "@open-workspace/client-core/storage";
+import { pastedContent, pastedFileName } from "@open-workspace/client-core/clipboard";
 import { ADMIN_CONTEXT_PROVIDER, clearSecretaryFocus, consumeSecretaryPrompt, describeSurface, insertSurfaceDraft, providerId, surfaceDraftTarget, surfaceGeneration, watchSecretaryRequests, watchSurface } from "@open-workspace/client-core/surface";
 import { AiFeedbackControls } from "@open-workspace/client-core/AiFeedbackControls";
 import { AiFeedbackRequestBar } from "@open-workspace/client-core/AiFeedbackRequestBar";
@@ -26,7 +26,7 @@ import { recordImplicitFeedbackSignal } from "@open-workspace/client-core/ai-fee
 import { ArrowUp, Build, CircleAlert, CircleCheck, Clock3, CloudUpload, FileText, MessageSquare, Mic, Pencil, Pin, Plus, Presentation, ProgressActivity, RefreshCw, ShieldCheck, SpellCheck, Stop, StopCircle, TriangleAlert, Volume2, X } from "@open-workspace/client-core/ui/icons";
 import { viewerFor } from "@open-workspace/client-core/uploads";
 import type { VoiceHeard } from "@open-workspace/client-core/voice";
-import { MAX_COPILOT_ATTACHMENTS, PendingAttachmentTray, TurnAttachments, type PendingAttachment } from "./AttachmentCards";
+import { isImageAttachment, MAX_COPILOT_ATTACHMENTS, PendingAttachmentTray, TurnAttachments, type PendingAttachment } from "./AttachmentCards";
 import { capability, useAvailability, useOffered } from "./availability";
 import { FilePicker } from "@open-workspace/client-core/files/FilePicker";
 import { DocCondense } from "./DocCondense";
@@ -702,6 +702,13 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
         prompt.reset(pending.text, pending.tokens);
         setDictated(pending.dictated);
         setSelected(pending.selected.filter(s => s.kind !== "project"));
+        if (!privateThread && pending.attachments?.length) {
+          setAttachments(pending.attachments.map(item => {
+            const localPreviewUrl = item.file && isImageAttachment(item) ? URL.createObjectURL(item.file) : undefined;
+            if (localPreviewUrl) previewUrlsRef.current.add(localPreviewUrl);
+            return { ...item, localPreviewUrl };
+          }));
+        }
       }
       return;
     }
@@ -771,6 +778,7 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
   const driveSelection = !store.personal && !conversation.binding && active.provider === providerId("drive", "documents");
   const unavailable = Boolean(available) || (!going && driveSelection && !hasDriveDocuments(active.resolved));
   const blocked = unavailable || Boolean(conversation.pending);
+  const uploads = appById("drive")?.draftUploads;
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const attachmentsRef = useRef<PendingAttachment[]>(attachments);
   attachmentsRef.current = attachments;
@@ -780,6 +788,7 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
   const dragDepth = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrlsRef = useRef(new Set<string>());
+  const activeUploads = useRef(new Map<string, AbortController>());
 
   const revokePreview = (url?: string) => {
     if (!url || !previewUrlsRef.current.has(url)) return;
@@ -787,6 +796,7 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
     previewUrlsRef.current.delete(url);
   };
   const clearAttachments = () => {
+    for (const transfer of activeUploads.current.values()) transfer.abort();
     for (const url of previewUrlsRef.current) URL.revokeObjectURL(url);
     previewUrlsRef.current.clear();
     attachmentsRef.current = [];
@@ -794,12 +804,17 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
     setAttachmentNotice(undefined);
   };
   const removeAttachment = (key: string) => {
+    activeUploads.current.get(key)?.abort();
     const existing = attachmentsRef.current.find((item) => item.key === key);
+    if (existing?.staged) void uploads?.discard(existing.staged).catch(() => undefined);
+    attachmentsRef.current = attachmentsRef.current.filter(item => item.key !== key);
     if (existing?.localPreviewUrl) revokePreview(existing.localPreviewUrl);
     setAttachments((current) => current.filter((item) => item.key !== key));
     setAttachmentNotice(undefined);
   };
   useEffect(() => () => {
+    attachmentsRef.current = [];
+    for (const transfer of activeUploads.current.values()) transfer.abort();
     for (const url of previewUrlsRef.current) URL.revokeObjectURL(url);
     previewUrlsRef.current.clear();
   }, []);
@@ -880,10 +895,12 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
   useEffect(() => {
     if (!scope || privateThread || previousGeneration.current !== store.generation) return;
     // Never offer an in-flight question twice or silently drop a file it depends on.
-    store.draft.current = !submitting && !attachments.length && !documents.length && (draft || limited)
-      ? { scope, text: draft, tokens, dictated, selected: turnSources.selected } : undefined;
-  }, [store, scope, privateThread, submitting, draft, tokens, dictated, limited, turnSources.selected, attachments.length, documents.length]);
-  const hasUploadingAttachments = attachments.some((item) => item.uploading);
+    // Only the live conversation store keeps Files when the panel closes. Object URLs belong to the view.
+    store.draft.current = !submitting && !attachments.some(item => item.uploading) && !documents.length && (draft || limited || attachments.length)
+      ? { scope, text: draft, tokens, dictated, selected: turnSources.selected,
+        attachments: attachments.map(item => ({ ...item, localPreviewUrl: undefined })) } : undefined;
+  }, [store, scope, privateThread, submitting, draft, tokens, dictated, limited, turnSources.selected, attachments, documents.length]);
+  const hasUploadingAttachments = attachments.some((item) => item.uploading || item.error);
   const readyAttachments: RunAttachment[] = useMemo(
     () => attachments
       .filter((item): item is PendingAttachment & { id: string } => !item.uploading && !item.error && Boolean(item.id))
@@ -902,21 +919,19 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
     if (!list.length || !canAttach) return;
     setAttachmentNotice(undefined);
     const remaining = MAX_COPILOT_ATTACHMENTS - attachmentsRef.current.length;
-    if (remaining <= 0) {
+    if (list.length > remaining) {
       setAttachmentNotice(t("copilot.attachments.maxReached", { max: MAX_COPILOT_ATTACHMENTS }));
       return;
     }
-    const accepted = list.slice(0, remaining);
-    if (list.length > remaining) {
-      setAttachmentNotice(t("copilot.attachments.maxTrimmed", { max: MAX_COPILOT_ATTACHMENTS }));
-    }
-    const batch = accepted.map((file) => {
-      const name = file.name || `${t("copilot.attachments.pastedImage")} ${new Date().toISOString().slice(0, 19).replace("T", " ")}.png`;
+    const batch = list.map((file) => {
+      const label = t(file.type.startsWith("image/") ? "copilot.attachments.pastedImage" : "copilot.attachments.file");
+      const name = pastedFileName(file, label + " " + new Date().toISOString().slice(0, 19).replace("T", " "));
       const isImage = viewerFor({ name, mediaType: file.type }) === "image";
       const localPreviewUrl = isImage ? URL.createObjectURL(file) : undefined;
       if (localPreviewUrl) previewUrlsRef.current.add(localPreviewUrl);
       const entry: PendingAttachment = {
         key: `att-${crypto.randomUUID()}`,
+        file,
         name,
         kind: "upload",
         ...(file.type ? { mediaType: file.type } : {}),
@@ -947,26 +962,25 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
     for (const item of batch) {
       // Skip if the user removed this attachment while earlier files were uploading.
       if (!attachmentsRef.current.some((entry) => entry.key === item.entry.key)) continue;
+      const transfer = new AbortController();
+      activeUploads.current.set(item.entry.key, transfer);
       try {
-        const preview = item.isImage && thumbs ? await thumbs.imageThumbnail(item.file) : undefined;
-        const made = await createFile("upload", folder, { name: item.name, blob: item.file, preview });
-        setAttachments((current) => current.map((entry) => entry.key === item.entry.key
-          ? {
-            ...entry,
-            id: made.id,
-            name: made.name,
-            kind: made.kind,
-            mediaType: made.mediaType ?? entry.mediaType,
-            size: made.size ?? item.file.size,
-            uploading: false,
-            error: undefined,
-          }
-          : entry));
+        const preview = item.isImage && thumbs ? await thumbs.imageThumbnail(item.file).catch(() => undefined) : undefined;
+        if (!uploads) throw new Error(t("copilot.attachments.missing"));
+        const staged = await uploads.stage(item.file, item.name, folder, preview, undefined, transfer.signal);
+        if (!attachmentsRef.current.some(entry => entry.key === item.entry.key)) {
+          void uploads.discard(staged).catch(() => undefined);
+          continue;
+        }
+        setAttachments(current => current.map(entry => entry.key === item.entry.key
+          ? { ...entry, staged, id: staged.fileId, uploading: false } : entry));
       } catch (failure) {
         const reason = errorText(failure);
         setAttachments((current) => current.map((entry) => entry.key === item.entry.key
           ? { ...entry, uploading: false, error: reason }
           : entry));
+      } finally {
+        activeUploads.current.delete(item.entry.key);
       }
     }
   }
@@ -1025,9 +1039,15 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
     if (event.dataTransfer.files?.length) void uploadLocalFiles(event.dataTransfer.files);
   };
   const handlePaste = (event: ClipboardEvent<HTMLElement>) => {
-    const pasted = event.clipboardData.getData("text/plain").trim();
+    const { plain, files, missing, overflow } = pastedContent(event.clipboardData, MAX_COPILOT_ATTACHMENTS - attachmentsRef.current.length);
+    if (overflow) {
+      event.preventDefault();
+      setAttachmentNotice(t("copilot.attachments.maxReached", { max: MAX_COPILOT_ATTACHMENTS }));
+      return;
+    }
+    const pasted = plain.trim();
     const element = field.current;
-    if (element && offerSources && !sourceConflict && !hasConnection && /^(https?:\/\/|#\/projects\/p\/)/.test(pasted) && URL.canParse(pasted, location.href)) {
+    if (!files.length && element && offerSources && !sourceConflict && !hasConnection && /^(https?:\/\/|#\/projects\/p\/)/.test(pasted) && URL.canParse(pasted, location.href)) {
       const url = new URL(pasted, location.href);
       const id = /^#\/projects\/p\/([\w-]+)(?:\?.*)?$/.exec(url.hash)?.[1];
       if (id && url.origin === location.origin && url.pathname === location.pathname) {
@@ -1042,31 +1062,22 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
         return;
       }
     }
-    if (!canAttach) return;
-    const dt = event.clipboardData;
-    if (!dt) return;
-    const files: File[] = [];
-    if (dt.files?.length) {
-      for (const file of Array.from(dt.files)) files.push(file);
-    } else if (dt.items?.length) {
-      for (const item of Array.from(dt.items)) {
-        if (item.kind === "file") {
-          const file = item.getAsFile();
-          if (file) files.push(file);
-        }
-      }
+    if (files.length) {
+      event.preventDefault();
+      if (!canAttach) { setAttachmentNotice(t("copilot.attachments.missing")); return; }
+      if (plain && element) prompt.replace(element.selectionStart, element.selectionEnd, plain);
+      void uploadLocalFiles(files);
     }
-    if (!files.length) return;
-    if (!dt.getData("text/plain")) event.preventDefault();
-    void uploadLocalFiles(files);
+    if (missing) setAttachmentNotice(t("copilot.attachments.missing"));
   };
 
   // How often the composer itself sent: the voice input is made anew then, see below.
   const [sends, setSends] = useState(0);
   const canSendAttachments = !going && readyAttachments.length > 0;
-  const canSubmit = !tooManySources && !projectConflict && !blocked && !submitting && !hasUploadingAttachments && (Boolean(draft.trim()) || canSendAttachments) && (going || turnSources.ready);
+  const canSubmit = !tooManySources && !projectConflict && !blocked && !submitting && !hasUploadingAttachments && (!going || !attachments.length) && (Boolean(draft.trim()) || canSendAttachments) && (going || turnSources.ready);
   const deliver = (text: string, input: PromptInput, action?: SurfaceAction, sources = selection) => {
     if (blocked || submitting || hasUploadingAttachments || tooManySources || projectConflict || (going && projects.length)) return false;
+    if (attachments.length && (going || action)) return false;
     const outgoingAttachments = !going && !action && readyAttachments.length ? readyAttachments : undefined;
     const effectiveText = text.trim() ? text : (outgoingAttachments ? t("copilot.attachments.defaultPrompt") : "");
     if (!effectiveText.trim()) return false;
@@ -1079,18 +1090,52 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
       });
       return true;
     }
+    if (outgoingAttachments) {
+      const generation = store.generation;
+      const reference = driveSelection || (currentDoc && documents.length);
+      void requests.run("send", async () => {
+        for (const item of attachments) {
+          if (!item.staged) continue;
+          try {
+            const file = await uploads?.finish(item.staged);
+            if (!file && uploads) {
+              setAttachments(current => current.map(entry => entry.key === item.key
+                ? { ...entry, staged: undefined, id: undefined } : entry));
+            }
+            if (!file || file.id !== item.id) throw new Error(t("copilot.attachments.missing"));
+            setAttachments(current => current.map(entry => entry.key === item.key ? { ...entry, staged: undefined } : entry));
+          } catch (failure) {
+            setAttachments(current => current.map(entry => entry.key === item.key ? { ...entry, error: errorText(failure) } : entry));
+            return;
+          }
+          if (generation !== store.generation || !attachmentsRef.current.some(entry => entry.key === item.key)) return;
+        }
+        const sent = await say(effectiveText, input, reference ? "referenceDocuments" : undefined, reference ? active.generation : undefined, {
+          attachments: outgoingAttachments, ...(currentDoc && documents.length && !driveSelection ? { documents } : {}),
+        });
+        if (sent && store.generation === generation) {
+          settleVoice();
+          prompt.reset("");
+          clearAttachments();
+          setDictated(false);
+          if (currentDoc && documents.length) setSources(undefined);
+        }
+        requestAnimationFrame(prompt.focus);
+      });
+      return true;
+    }
     // Sending settles a proposal: what stands in the composer goes, and the words as said are let go.
     settleVoice();
     prompt.reset("");
     setDictated(false);
     clearAttachments();
     if (!action && !going && driveSelection) {
-      void requests.run("send", () => say(effectiveText, input, "referenceDocuments", active.generation, outgoingAttachments ? { attachments: outgoingAttachments } : undefined));
+      void requests.run("send", () => say(effectiveText, input, "referenceDocuments", active.generation));
     } else if (!action && !going && currentDoc && documents.length) {
-      void requests.run("send", () => say(effectiveText, input, "referenceDocuments", active.generation, { documents, ...(outgoingAttachments ? { attachments: outgoingAttachments } : {}) }));
+      void requests.run("send", () => say(effectiveText, input, "referenceDocuments", active.generation, { documents }));
       setSources(undefined);
     } else {
-      void requests.run("send", () => say(effectiveText, input, action, action ? active.generation : undefined, outgoingAttachments ? { attachments: outgoingAttachments } : undefined));
+      void requests.run("send", () => say(effectiveText, input, action, action ? active.generation : undefined));
     }
     requestAnimationFrame(prompt.focus);
     return true;
@@ -1494,8 +1539,17 @@ export function Conversation({ wide = false, tools, setupStore, privateThread }:
         </details>}
         {showTarget && !files && <ContextChip {...active}/>}
         {offerSources && <SelectedSources sources={turnSources} disabled={submitting}/>}
-        <PendingAttachmentTray items={attachments} onRemove={removeAttachment} disabled={submitting}/>
-        <PromptField draft={prompt} label={promptLabel} disabled={unavailable || (limited && submitting)}
+        <PendingAttachmentTray items={attachments} onRemove={removeAttachment} disabled={submitting} onRetry={item => {
+          // A missing reply may mean Drive already committed the file. Send retries the same session.
+          if (item.staged) {
+            setAttachments(current => current.map(entry => entry.key === item.key ? { ...entry, error: undefined } : entry));
+            return;
+          }
+          if (!item.file) return;
+          removeAttachment(item.key);
+          void uploadLocalFiles([item.file]);
+        }}/>
+        <PromptField draft={prompt} label={promptLabel} disabled={unavailable || ((limited || !!attachments.length) && submitting)}
           controls={mention.options.length || mention.status || mention.loading ? mention.id : undefined} selected={mention.options.length ? `${mention.id}-${mention.active}` : undefined}
           onKeyDown={keys} onPaste={handlePaste} onBlur={mention.close}/>
         <div className="cp-composer-bar">

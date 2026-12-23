@@ -7,7 +7,7 @@ import { captureFileName } from "@open-workspace/client-core/annotator/model";
 import { appById } from "@open-workspace/client-core/apps";
 import { canCapture, captureSource, grabFrame, stopCapture } from "@open-workspace/client-core/capture";
 import { inCall, watchInCall } from "@open-workspace/client-core/capture/call-presence";
-import { workspaceClipboard } from "@open-workspace/client-core/clipboard";
+import { pastedContent, pastedFileName, workspaceClipboard } from "@open-workspace/client-core/clipboard";
 import { useFormFactor } from "@open-workspace/client-core/form-factor";
 import { canRecord, type Recording } from "@open-workspace/client-core/recorder";
 import { parseResourceLink } from "@open-workspace/client-core/resource-links";
@@ -18,9 +18,10 @@ import { extractWorkspaceLinks, isDriveFileCardType } from "@open-workspace/clie
 import { errorText, Popover, PopoverPlacement } from "@open-workspace/client-core/shell";
 import type { ResolvedCard, StoredResourceLink } from "@open-workspace/core/resource-links";
 import { capability, provideSurface } from "@open-workspace/client-core/surface";
-import { createFile } from "@open-workspace/client-core/storage";
+import { createFile, fileAsNow } from "@open-workspace/client-core/storage";
 import { composing as isComposing } from "@open-workspace/client-core/text";
-import { Check, CircleCheck, ListChecks, FileText, ChevronDown, Copy, FolderOpen, Mic, Paperclip, Plus, RefreshCw, ScreenRecord, Scissors, Send, Smile, SpeechToText, Type, Upload, VideoCall, X } from "@open-workspace/client-core/ui/icons";
+import { IconButton } from "@open-workspace/client-core/ui/IconButton";
+import { Check, CircleCheck, ClipboardPaste, ClipboardType, ListChecks, FileText, ChevronDown, Copy, DriveAdd, FolderOpen, Mic, Paperclip, Plus, RefreshCw, ScreenRecord, Scissors, Send, Smile, SpeechToText, Type, Upload, VideoCall, X } from "@open-workspace/client-core/ui/icons";
 import { shortcutText } from "@open-workspace/client-core/ui/menu";
 import { viewerFor } from "@open-workspace/client-core/uploads";
 import { VOICE_LIMITS, type VoiceEnding } from "@open-workspace/core/voice";
@@ -50,7 +51,7 @@ import { pastedRich } from "./rich-clipboard";
 import type { ChatStorage, VoiceMode } from "./local";
 import { createInputHistory, editMessage, readDraft, replaceText, spokenInto, type ComposerDraft, type TextSelection } from "./mentions";
 import { agentPortrait, Avatar, External } from "./Message";
-import { canSendAttachments, createUploadRunner, MAX_CONCURRENT_UPLOADS, readyAttachmentIds, type QueuedAttachment, type UploadRunner } from "./upload-queue";
+import { canSendAttachments, createUploadRunner, MAX_ATTACHMENTS, MAX_CONCURRENT_UPLOADS, readyAttachmentIds, restoreAttachments, savedAttachments, type QueuedAttachment, type UploadRunner } from "./upload-queue";
 import { OutsideLinkPreviewCard } from "./OutsideLinkPreviewCard";
 
 /*
@@ -100,7 +101,17 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
     if (editing) setEdited({ id: editing.id, draft: next });
     else setComposing(next);
   }
-  const [attached, setAttached] = useState<QueuedAttachment[]>([]);
+  const uploads = appById("drive")?.draftUploads;
+  const [attached, setAttached] = useState<QueuedAttachment[]>(() => isEphemeral ? [] :
+    restoreAttachments(drafts.get(conversation.id, thread)?.attachments, t("chat.upload.interrupted")));
+  const [paste, setPaste] = useState<{
+    before: ComposerDraft; after: ComposerDraft; plain?: ComposerDraft; position: number;
+    keys: string[]; rendition?: File; formatted: boolean; start: number; end: number;
+  }>();
+  const [showPaste, setShowPaste] = useState(false);
+  useEffect(() => {
+    if (paste && writing !== paste.after) setPaste(undefined);
+  }, [writing, paste]);
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
   const runnerRef = useRef<UploadRunner | null>(null);
@@ -112,6 +123,17 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
     folderRef.current = undefined;
     const runner = createUploadRunner(MAX_CONCURRENT_UPLOADS);
     runnerRef.current = runner;
+    for (const entry of attached) {
+      if (entry.state !== "uploading" || !entry.id || entry.file) continue;
+      const id = entry.id;
+      runner.enqueue(entry.key, async () => {
+        const file = await fileAsNow(id).catch(() => undefined);
+        if (runner.isCancelled(entry.key)) return;
+        setAttached(current => current.map(item => item.key !== entry.key ? item : file
+          ? { ...item, drive: file, name: file.name, state: "ready" }
+          : { ...item, state: "failed", error: t("chat.attachment.unavailable") }));
+      });
+    }
     return () => { runner.dispose(); };
   }, [conversation.id]);
   const [meeting, setMeeting] = useState<MeetingCard>();
@@ -275,8 +297,9 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
   }, [conversation.id, quoteId]);
   useEffect(() => {
     if (isEphemeral) { drafts.clear(conversation.id, thread); return; }
-    drafts.set(conversation.id, thread, { ...composing, ...(quoteId && { quote: quoteId }) });
-  }, [drafts, composing, conversation.id, thread, quoteId, isEphemeral]);
+    drafts.set(conversation.id, thread, { ...composing, ...(quoteId && { quote: quoteId }),
+      ...(attached.length && { attachments: savedAttachments(attached) }) });
+  }, [drafts, composing, conversation.id, thread, quoteId, isEphemeral, attached]);
   // The field grows with what is written, up to a third of the window.
   useLayoutEffect(() => {
     const element = field.current;
@@ -481,11 +504,11 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
   const canAttachFiles = !isEphemeral && !editing && shareFiles.allowed;
   const shareFilesReason = shareFiles.allowed ? undefined : t(`chat.why.${shareFiles.why}`);
   const postPermission = conversation.may.post ?? { allowed: true as const };
-  function addDriveFiles(files: WorkspaceFile[]) {
+  function addDriveFiles(files: WorkspaceFile[], oneTime = false) {
     setAttached(current => [
       ...current,
       ...files.filter(file => !current.some(entry => entry.id === file.id)).map((file): QueuedAttachment => ({
-        key: `drive-${file.id}`, drive: file, id: file.id, name: file.name, state: "ready",
+        key: `drive-${file.id}`, drive: file, id: file.id, name: file.name, state: "ready", oneTime,
         preview: file.preview?.startsWith("data:image/") ? file.preview : undefined,
       })),
     ]);
@@ -495,11 +518,11 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
     function accept() {
       const file = takeFileDraft(conversationRoute(conversation.id));
       if (!file) return;
-      if (!canAttachFiles || !postPermission.allowed || busy || attached.length >= 20) {
+      if (!canAttachFiles || !postPermission.allowed || busy || attached.length >= MAX_ATTACHMENTS) {
         setError(shareFilesReason ?? t("chat.attachment.unavailable"));
         return;
       }
-      addDriveFiles([file]);
+      addDriveFiles([file], true);
       requestAnimationFrame(focusEditor);
     }
     accept();
@@ -529,7 +552,7 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
   function scheduleUpload(key: string, file: File, name: string) {
     const runner = runnerRef.current;
     if (!runner) return;
-    runner.enqueue(key, async () => {
+    runner.enqueue(key, async signal => {
       try {
         const folder = await resolveUploadFolder();
         if (runner.isCancelled(key)) return;
@@ -537,9 +560,23 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
         let preview: string | undefined;
         if (viewer === "image" || viewer === "video") {
           const thumbs = await import("@open-workspace/client-core/thumbnails");
-          preview = viewer === "image" ? await thumbs.imageThumbnail(file) : await thumbs.videoThumbnail(file);
+          preview = await (viewer === "image" ? thumbs.imageThumbnail(file) : thumbs.videoThumbnail(file)).catch(() => undefined);
         }
         if (runner.isCancelled(key)) return;
+        // A recording is already a saved file because the capture action also copies its link.
+        if (!uploadWaiters.current.has(key)) {
+          if (!uploads) throw new Error(t("chat.attachment.unavailable"));
+          const staged = await uploads.stage(file, name, folder, preview, progress => {
+            if (!runner.isCancelled(key)) setAttached(current => current.map(item => item.key === key ? { ...item, progress } : item));
+          }, signal);
+          if (runner.isCancelled(key)) {
+            void uploads.discard(staged).catch(() => undefined);
+            return;
+          }
+          setAttached(current => current.map(item => item.key === key
+            ? { ...item, staged, id: staged.fileId, state: "ready", preview, error: undefined } : item));
+          return;
+        }
         const made = await createFile("upload", folder, { name, blob: file, preview });
         if (runner.isCancelled(key)) return;
         uploadWaiters.current.get(key)?.resolve(made.id);
@@ -559,20 +596,23 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
   }
 
   function enqueueFiles(files: File[], captured?: QueuedAttachment["captured"], replaces?: string): string[] {
-    if (!files.length || isEphemeral || editing) return [];
+    if (!files.length || isEphemeral || editing || busy) return [];
     if (!shareFiles.allowed) {
       setError(shareFilesReason ?? shareFiles.reason);
+      return [];
+    }
+    if (!replaces && attached.length + files.length > MAX_ATTACHMENTS) {
+      setError(t("chat.upload.tooMany", { max: MAX_ATTACHMENTS }));
       return [];
     }
     setError("");
     const stamp = new Date().toISOString().slice(0, 19).replace("T", " ");
     const entries: QueuedAttachment[] = files.map((file, index) => {
-      const fallback = files.length > 1
-        ? `${t("chat.pastedImage")} ${stamp} (${index + 1}).png`
-        : `${t("chat.pastedImage")} ${stamp}.png`;
+      const label = t(file.type.startsWith("image/") ? "chat.pastedImage" : "chat.pastedFile");
+      const fallback = label + " " + stamp + (files.length > 1 ? " (" + (index + 1) + ")" : "");
       return {
         key: `upload-${crypto.randomUUID()}`,
-        name: file.name || fallback,
+        name: pastedFileName(file, fallback),
         state: "uploading",
         file,
         ...(captured ? { captured } : {}),
@@ -582,6 +622,7 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
       const runner = runnerRef.current;
       if (!runner || runner.isCancelled(replaces)) return [];
       runner.cancel(replaces);
+      discardStaged(replaces);
       setAttached(current => current.flatMap(entry => entry.key === replaces ? entries : [entry]));
     } else {
       setAttached(current => [...current, ...entries]);
@@ -594,15 +635,45 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
 
   function retryAttachment(key: string) {
     const found = attached.find((entry) => entry.key === key);
-    if (!found || found.state !== "failed" || !found.file) return;
+    if (!found || found.state !== "failed" || busy) return;
     setError("");
+    if (found.staged) {
+      setBusy(true);
+      void saveAttachment(found).catch(failure => setError(errorText(failure))).finally(() => setBusy(false));
+      return;
+    }
+    if (!found.file) return;
     setAttached((current) => current.map((entry) => entry.key === key
-      ? { ...entry, state: "uploading", error: undefined }
+      ? { ...entry, state: "uploading", id: undefined, staged: undefined, progress: undefined, error: undefined }
       : entry));
     scheduleUpload(found.key, found.file, found.name);
   }
 
+  function discardStaged(key: string) {
+    const staged = attached.find(entry => entry.key === key)?.staged;
+    if (staged) void uploads?.discard(staged).catch(() => undefined);
+  }
+  async function saveAttachment(entry: QueuedAttachment) {
+    if (!entry.staged) return;
+    try {
+      if (!uploads) throw new Error(t("chat.attachment.unavailable"));
+      const drive = await uploads.finish(entry.staged);
+      if (!drive) {
+        setAttached(current => current.map(item => item.key === entry.key
+          ? { ...item, staged: undefined, id: undefined } : item));
+        throw new Error(t("chat.upload.interrupted"));
+      }
+      if (drive.id !== entry.id) throw new Error(t("chat.attachment.unavailable"));
+      setAttached(current => current.map(item => item.key === entry.key
+        ? { ...item, staged: undefined, drive, name: drive.name, file: undefined, state: "ready", error: undefined } : item));
+    } catch (failure) {
+      setAttached(current => current.map(item => item.key === entry.key
+        ? { ...item, state: "failed", error: errorText(failure) } : item));
+      throw failure;
+    }
+  }
   function removeAttachment(key: string) {
+    discardStaged(key);
     uploadWaiters.current.get(key)?.reject(new Error("removed"));
     uploadWaiters.current.delete(key);
     runnerRef.current?.cancel(key);
@@ -762,28 +833,75 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
   }
 
   function pasted(event: ClipboardEvent<HTMLElement>) {
-    const content = pastedRich(event.clipboardData.getData("text/html"));
-    const plain = event.clipboardData.getData("text/plain").replaceAll("\r\n", "\n");
-    const imported = content && (styled(content) || !plain || /https?:\/\//i.test(content.text)) ? content : undefined;
-    if (imported || (rich && plain)) {
+    const { fragment, plain, files, rendition, missing, overflow } = pastedContent(event.clipboardData, MAX_ATTACHMENTS - attached.length);
+    if (canAttachFiles && overflow) {
       event.preventDefault();
-      const { start, end } = selection();
-      const value = imported?.text ?? plain;
-      if (model.text.length - (end - start) + value.length <= MESSAGE_LIMIT) {
-        commit(editedRange(start, end, value, imported?.styles), start + value.length);
-      }
+      setError(t("chat.upload.tooMany", { max: MAX_ATTACHMENTS }));
       return;
     }
-    if (isEphemeral || editing) return;
-    const fromFiles = [...event.clipboardData.files].filter((file) => file.type.startsWith("image/"));
-    const fromItems = fromFiles.length ? [] : [...event.clipboardData.items]
-      .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
-      .map((item) => item.getAsFile())
-      .filter((file): file is File => Boolean(file));
-    const images = fromFiles.length ? fromFiles : fromItems;
-    if (!images.length) return;
+    // Office's tab-separated flavor preserves blank cells, including trailing ones, across styled headings.
+    const sheet = plain.includes("\t") && fragment.querySelector("table");
+    const content = isEphemeral || sheet ? undefined : pastedRich(fragment);
+    const imported = content && (styled(content) || !plain || /https?:\/\//i.test(content.text)) ? content : undefined;
+    const value = imported?.text ?? plain;
+    setPaste(undefined);
+    if (!value && !files.length) {
+      // Do not let contenteditable insert clipboard markup the importer rejected.
+      event.preventDefault();
+      if (missing) setError(t("chat.paste.missing"));
+      return;
+    }
+    if (!rich && !imported && !files.length && !rendition && !missing && text.length + plain.length <= MESSAGE_LIMIT) return;
     event.preventDefault();
-    enqueueFiles(images);
+    if (busy) return;
+    const { start, end } = selection();
+    const available = MESSAGE_LIMIT - model.text.length + (end - start);
+    if (value.length > available) { setError(t("chat.tooLong")); return; }
+    const insert = (next: string, styles?: string[]) => next
+      ? writeRich(editedRange(start, end, next, styles ?? Array<string>(next.length).fill("")))
+      : writing;
+    const after = insert(value, imported?.styles);
+    if (after.text.length > MESSAGE_LIMIT) { setError(t("chat.tooLong")); return; }
+    const keys = canAttachFiles ? enqueueFiles(files) : [];
+    if (files.length && !canAttachFiles) setError(shareFilesReason ?? t("chat.attachment.unavailable"));
+    else if (missing) setError(t("chat.paste.missing"));
+    else setError("");
+    if (value) saveEdit(after, { start: start + value.length, end: start + value.length, direction: "none" });
+    const unformatted = plain || value;
+    const stripped = unformatted.length > available ? undefined : insert(unformatted);
+    const formatted = stripped?.text !== after.text;
+    const picture = canAttachFiles ? rendition : undefined;
+    setPaste({ before: writing, after, plain: stripped, position: start + unformatted.length,
+      start, end, keys, formatted, rendition: picture });
+    setShowPaste(Boolean(value && (formatted || keys.length || picture)));
+  }
+
+  function changePaste(mode: "original" | "plain" | "text" | "picture" | "undo") {
+    if (!paste || paste.after !== writing || busy) return;
+    setShowPaste(false);
+    if (mode === "original") { focusEditor(); return; }
+    if (mode === "plain" && (!paste.plain || paste.plain.text.length > MESSAGE_LIMIT)) { setError(t("chat.tooLong")); return; }
+    if (mode === "picture" && attached.length >= MAX_ATTACHMENTS) {
+      setError(t("chat.upload.tooMany", { max: MAX_ATTACHMENTS }));
+      return;
+    }
+    for (const key of paste.keys) removeAttachment(key);
+    const restore = mode === "undo" || mode === "picture";
+    const after = restore ? paste.before : mode === "plain" && paste.plain ? paste.plain : paste.after;
+    if (restore) {
+      if (undo.current.at(-1) === paste.before) undo.current.pop();
+      nextSelection.current = { start: paste.start, end: paste.end, direction: "none" };
+    } else if (mode === "plain") {
+      nextSelection.current = { start: paste.position, end: paste.position, direction: "none" };
+    }
+    if (mode === "undo") setPaste(undefined);
+    else {
+      const keys = mode === "picture" && paste.rendition ? enqueueFiles([paste.rendition]) : [];
+      setPaste({ ...paste, after, keys, rendition: undefined });
+    }
+    write(after);
+    setPending(undefined);
+    requestAnimationFrame(focusEditor);
   }
 
   function onDragEnter(event: DragEvent<HTMLDivElement>) {
@@ -846,7 +964,7 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
     const { text, picked } = from;
     const everyone = conversation.may.mentionEveryone.allowed && picked.some((entry) => entry.ref === undefined);
     const mentions = picked.flatMap(({ ref, start, length, secretary }) => ref ? [{ ref, start, length, ...(secretary && { secretary }) }] : []).sort((a, b) => a.start - b.start);
-    const readyFiles = isEphemeral ? [] : readyAttachmentIds(attached);
+    const readyFiles = isEphemeral || editing ? [] : readyAttachmentIds(attached);
     const detected = isEphemeral ? [] : extractWorkspaceLinks(text, { limit: 5 });
     const keptLinks: StoredResourceLink[] | undefined = detected.length > 0
       ? detected
@@ -863,7 +981,7 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
     };
   }
   const uploadsSettled = canSendAttachments(attached);
-  const empty = !text.trim() && !attached.length && !meeting;
+  const empty = !text.trim() && (!attached.length || editing) && !meeting;
 
   const voice = !isEphemeral && !editing && postPermission.allowed;
   const canRecordVoice = voice && !conversation.encrypted && conversation.may.voiceMessage?.allowed !== false;
@@ -886,7 +1004,7 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
 
   async function submit(draft = draftOf(), checked = false, sentText = writing) {
     if (busy) return;
-    if (!uploadsSettled) {
+    if (!editing && !uploadsSettled) {
       setError(t("chat.upload.waitBeforeSend"));
       return;
     }
@@ -909,6 +1027,7 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
     if (!checked && filesToCheck.length) {
       setBusy(true);
       try {
+        for (const entry of attached) if (entry.staged) await saveAttachment(entry);
         const check = await chatApi.checkFiles(conversation.id, filesToCheck);
         if (check.external || check.files.some((entry) => entry.cannotOpen.length)) {
           setChecking({ files: filesToCheck, draft, writing: sentText });
@@ -939,6 +1058,7 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
       setQuoteId(current => current === draft.quote ? undefined : current);
     } catch (failure) {
       if (failure instanceof CapabilityRefusal) {
+        setAttached(current => [...attached, ...current.filter(item => !attached.some(sent => sent.key === item.key))]);
         // Refused for a reason the sender can act on: the text comes back to the field.
         setComposing((current) => {
           if (!current.text) return sentText;
@@ -953,6 +1073,12 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
   function keyDown(event: KeyboardEvent<HTMLElement>) {
     // While the microphone listens, Enter and Escape end the listening and are the voice input's: it has taken the key already.
     if (composingText.current || isComposing(event) || event.defaultPrevented) return;
+    if (paste && paste.after === writing && (event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      changePaste("undo");
+      return;
+    }
+    if (event.key !== "Tab" && !["Shift", "Control", "Meta"].includes(event.key)) setShowPaste(false);
     if (completion.keyDown(event)) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && (rich || redo.current.length)) {
       const from = event.shiftKey ? redo : undo;
@@ -1063,29 +1189,44 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
           setLinkRange(undefined);
         }}/>}
       {dragging && <div className="ch-drop-banner" role="status"><Upload size={16} aria-hidden="true"/><span>{t("chat.dropFilesHint")}</span></div>}
-      {(attached.length > 0 || meeting) && <div className="ch-attached" role="list" aria-label={t("chat.attachmentsQueue")}>
+      {!editing && (attached.length > 0 || meeting) && <div className="ch-attached" role="list" aria-label={t("chat.attachmentsQueue")}>
         {attached.map((entry) => {
           return <div key={entry.key} role="listitem" className={`ch-queue-item ${entry.state}`} data-upload-state={entry.state} data-file-name={entry.name}>
             <AttachmentButton entry={entry} onEdit={picture => void editPicture(entry, picture)}/>
-            {entry.state === "failed" && entry.file && (
-              <button type="button" className="ch-queue-retry" aria-label={t("chat.upload.retryAttachment", { name: entry.name })} title={t("chat.retry")} onClick={() => retryAttachment(entry.key)}>
+            {entry.state === "failed" && (entry.file || entry.staged) && (
+              <button type="button" className="ch-queue-retry" disabled={busy} aria-label={t("chat.upload.retryAttachment", { name: entry.name })} title={t("chat.retry")} onClick={() => retryAttachment(entry.key)}>
                 <RefreshCw size={14} aria-hidden="true"/><span>{t("chat.retry")}</span>
               </button>
             )}
-            {entry.captured === "recording" && entry.state === "ready" && entry.id && (
-              <button type="button" className="ch-queue-edit" aria-label={t("chat.capture.copyLink", { name: entry.name })} title={t("chat.capture.copyLink", { name: entry.name })} onClick={() => copyRecordingLink(entry)}>
-                <Copy size={14} aria-hidden="true"/>
-              </button>
-            )}
-            <button type="button" className="ch-queue-remove" aria-label={t("chat.removeAttachment", { name: entry.name })} title={t("chat.removeAttachment", { name: entry.name })} onClick={() => removeAttachment(entry.key)}>
-              <X size={14} aria-hidden="true"/>
-            </button>
+            <span className="ch-queue-actions">
+              {entry.captured === "recording" && entry.state === "ready" && entry.id && (
+                <IconButton size="sm" icon={Copy} label={t("chat.capture.copyLink", { name: entry.name })} onClick={() => copyRecordingLink(entry)}/>
+              )}
+              {entry.staged && entry.state === "ready" && (
+                <IconButton size="sm" icon={DriveAdd} disabled={busy} label={t("chat.upload.save", { name: entry.name })}
+                  onClick={() => {
+                    setBusy(true);
+                    void saveAttachment(entry).catch(failure => setError(errorText(failure))).finally(() => setBusy(false));
+                  }}/>
+              )}
+              <IconButton size="sm" icon={X} disabled={busy} label={t("chat.removeAttachment", { name: entry.name })} onClick={() => removeAttachment(entry.key)}/>
+            </span>
           </div>;
         })}
         {meeting && <span className="ch-chip file" role="listitem"><VideoCall size={14}/>{t("chat.meeting")}<button type="button" aria-label={t("chat.removeMeeting")} onClick={() => setMeeting(undefined)}><X size={14}/></button></span>}
       </div>}
-      <div className="ch-draft">
-        {rich && <RichEditor editor={editor} draft={model} slots={view.slots} label={label} disabled={!postPermission.allowed}
+      <div className="ch-draft" onPointerDown={event => {
+        if (!(event.target as Element).closest(".ch-paste")) setShowPaste(false);
+      }}>
+        {showPaste && paste && paste.after === writing && !busy && <PopoverPlacement side="top">
+          <Popover className="ch-paste" label={t("chat.paste.options")} title={t("chat.paste.options")} icon={<ClipboardPaste size={18}/>}>
+            <button type="button" onClick={() => changePaste("original")}><Check size={18}/>{t(paste.keys.length ? "chat.paste.all" : "chat.paste.keep")}</button>
+            {!!paste.keys.length && paste.formatted && <button type="button" onClick={() => changePaste("text")}><Type size={18}/>{t("chat.paste.formatted")}</button>}
+            {(paste.formatted || !!paste.keys.length) && <button type="button" onClick={() => changePaste("plain")}><ClipboardType size={18}/>{t("chat.paste.plain")}</button>}
+            {paste.rendition && <button type="button" onClick={() => changePaste("picture")}><ClipboardPaste size={18}/>{t("chat.paste.picture")}</button>}
+          </Popover>
+        </PopoverPlacement>}
+        {rich && <RichEditor editor={editor} draft={model} slots={view.slots} label={label} disabled={!postPermission.allowed || busy}
           composing={composingText} controls={controls} selected={selected} onKeyDown={keyDown} onPaste={pasted}
           onEdit={editRich} onBreak={newLine} onSelect={range => {
             const moved = saved.current.start !== range.start || saved.current.end !== range.end;
@@ -1096,7 +1237,7 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
             suggest(model.text, range.start, range.end);
           }} onBlur={() => { setMention(undefined); completion.close(); }}/>}
         <textarea hidden={rich} ref={field} rows={1} aria-label={label} placeholder={postReason ?? placeholder} value={view.value}
-          maxLength={MESSAGE_LIMIT - (text.length - view.value.length)} disabled={!postPermission.allowed}
+          maxLength={MESSAGE_LIMIT - (text.length - view.value.length)} disabled={!postPermission.allowed || busy}
           aria-autocomplete="list" aria-controls={controls} aria-activedescendant={selected}
           onBlur={() => { setMention(undefined); completion.close(); }}
           onCompositionStart={() => { composingText.current = true; setMention(undefined); completion.close(); }}
@@ -1206,7 +1347,7 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
         <span className="ch-grow"/>
         <button type="button" className="ch-send" aria-label={action} aria-keyshortcuts={multiline ? "Control+Enter Meta+Enter" : "Enter"}
           title={postReason ?? (multiline ? `${action} (${shortcutText("Mod+Enter")})` : action)}
-          disabled={!postPermission.allowed || empty || busy || !uploadsSettled} onClick={() => void submit()}>{editing ? <Check size={24}/> : <Send size={24} filled={!empty}/>}</button>
+          disabled={!postPermission.allowed || empty || busy || (!editing && !uploadsSettled)} onClick={() => void submit()}>{editing ? <Check size={24}/> : <Send size={24} filled={!empty}/>}</button>
       </div>
       <input ref={upload} type="file" multiple hidden aria-label={t("chat.uploadFromDevice")} onChange={(event) => { enqueueFiles([...event.target.files ?? []]); event.target.value = ""; }}/>
     </div>
@@ -1215,7 +1356,7 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
     {VideoMessage && <VideoMessage maxSeconds={allowed?.videoMessageSeconds ?? VIDEO_MESSAGE_SECONDS} onSend={sendVideoMessage} onClose={() => setVideoMessage(undefined)}/>}
     {shot && <shot.Annotator image={shot.image} {...(shot.replaces ? {} : { confirmLabel: t("chat.capture.addToMessage") })} onDone={annotated} onCancel={() => { setShot(undefined); focusEditor(); }}/>}
     {/* The workspace's one picker (OD3): a message carries at most 20 files, those still uploading among them; uploads go to Chat/<conversation>. */}
-    {picking && <FilePicker title={t("chat.addFromDrive")} action={t("chat.insert")} multiple protectedFiles limit={Math.max(0, 20 - attached.filter((entry) => !entry.id).length)}
+    {picking && <FilePicker title={t("chat.addFromDrive")} action={t("chat.insert")} multiple protectedFiles limit={Math.max(0, MAX_ATTACHMENTS - attached.filter((entry) => !entry.id).length)}
       already={attached.flatMap((entry) => entry.id ? [entry.id] : [])} {...(shareFiles.allowed ? { uploadFolder: resolveUploadFolder } : {})}
       onClose={() => setPicking(false)} onPick={({ files }) => {
       setPicking(false);

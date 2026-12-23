@@ -217,7 +217,7 @@ export function MessageResourceCard({
  * CHAT-043, CHAT-152), or falls back to the unified LK3 ResourceCard for documents, non-media uploads, and restricted/
  * trashed/deleted states so unauthorized readers never learn the filename or fetch media bytes.
  */
-function MediaAttachmentCard({ card, message, conversation, me, viewer }: { card: FileCard; message: ChatMessage; conversation?: ConversationView; me?: string; viewer: "image" | "video" }) {
+function MediaAttachmentCard({ card, message, conversation, me, viewer }: { card: FileCard; message: ChatMessage; conversation?: ConversationView; me?: string; viewer: "image" | "video" | "audio" }) {
   const t = useT();
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [live, setLive] = useState<ResolvedCard>(() => cardFromFile(card));
@@ -242,6 +242,10 @@ function MediaAttachmentCard({ card, message, conversation, me, viewer }: { card
     )}
     {video && message.clip && <p className="ch-clip-label"><Video size={16} aria-hidden="true"/>{t("chat.video.label", { time: clock(message.clip.seconds) })}</p>}
     {video && <InlineVideoCard card={card} driveHref={driveHref}/>}
+    {viewer === "audio" && <div className="ch-audio-file">
+      <a href={driveHref} target="_blank" rel="noopener noreferrer"><bdi>{name}</bdi></a>
+      <audio controls preload="none" aria-label={name} src={routes.fileContent(card.id)}/>
+    </div>}
     {card.aiDisclosure?.containsAiGenerated && <span className="ch-chip ch-ai-disclosure" data-testid="chat-attachment-ai-badge" title={t("chat.aiDisclosure.fileMeans")}>{t("chat.aiDisclosure.containsAi")}</span>}
     {live.state === "ok" && conversation && me !== undefined && (
       <div className="ch-media-access" onClick={(event) => event.stopPropagation()}>
@@ -255,7 +259,7 @@ function MediaAttachmentCard({ card, message, conversation, me, viewer }: { card
 export function Card({ card, message, conversation, me }: { card: FileCard; message: ChatMessage; conversation?: ConversationView; me?: string }) {
   if (card.state === "ok" && card.kind === "upload") {
     const viewer = viewerFor({ name: card.name ?? "", mediaType: card.mediaType });
-    if (viewer === "image" || viewer === "video") {
+    if (viewer === "image" || viewer === "video" || viewer === "audio") {
       return <MediaAttachmentCard card={card} message={message} conversation={conversation} me={me} viewer={viewer}/>;
     }
   }
@@ -1014,8 +1018,8 @@ function MessageRow({ message, time, conversation, me, people, actions, compact,
   const pastedMeet = googleMeeting(outside) ? outside : undefined;
   const pending = message.pendingCards;
   const post = reviewedReply && !reviewedActivity && !message.unavailable && (!translation || original) ? message.post : undefined;
-  const fileLinks = !files.length && message.links && message.links.length > 1
-    && message.links.every(opensResourceInNewTab);
+  const fileLinks = files.length + (message.links?.length ?? 0) > 1
+    && (!message.links || message.links.every(opensResourceInNewTab));
   const attachments = !removed && !post && (pending || files.length > 0 || (message.links?.length ?? 0) > 0) && (
     <div className={fileLinks ? "ch-cards ch-file-links" : "ch-cards"} data-message-content={!hasBubble || undefined} data-pending-cards={pending && !delivery ? message.id : undefined}>
       {pending && <div className="ch-card-slots">

@@ -1829,6 +1829,8 @@ export default {
   "copilot.attachments.remove": "Remove {name}",
   "copilot.attachments.openFile": "Open {name} in Drive",
   "copilot.attachments.pastedImage": "Pasted image",
+  "copilot.attachments.missing": "Some content could not be attached. Add the original file from your device.",
+  "copilot.attachments.retry": "Retry upload",
   "copilot.attachments.defaultPrompt": "Review the attached files.",
   "copilot.attachments.dropTitle": "Drop files to attach",
   "copilot.attachments.dropHint": "Saved to Copilot in your Drive",

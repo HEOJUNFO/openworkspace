@@ -42,6 +42,10 @@ The employee can start a follow-up plan from the card. An empty composer receive
 
 The fast sorter returns one decision per change whether or not Knowledge is installed. Only original changes marked for action reach the next run. A disruption may support a private inspection through the existing business review routine when its source can be verified. The sorter cannot supply instructions, evidence or resource IDs. Mail follow-ups use the newest authored text at extraction, checkpoint replay, display and approval. The suggested reply acknowledges the request and leaves unknown facts and commitments to the employee.
 
+### Pasted prompts and draft uploads
+
+Copilot reads plain prompt text and files together through the shared paste reader. A batch over the ten-file limit is refused together. Device files use private Drive upload sessions until Send. The live conversation store can restore settled attachments with their prompt after the panel closes. Local previews use view-scoped object URLs. A failed upload blocks submission until retry or removal. Only completed Drive references enter a model request. Existing Drive selections keep their original identity and access.
+
 ## Evidence in private conversations
 
 At review time, [bindings](server/lookup-bindings.ts) project only message bodies and document text into a run-local set of observations. When two admitted internal sources are requested, the planner may select the direction of a reference lookup. A single record identifier can populate the second search term. The planner cannot specify an argument path, identity, destination URL or capability. The runtime waits for all pages and re-enters the same read pipeline. Related questions can reopen a previously authorized file through its original selection. An explicit refresh comparison may quote the prior value as historical data.

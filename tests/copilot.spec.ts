@@ -1947,7 +1947,7 @@ test("a new conversation clears unsent files and an Admin question replaces a sa
   await expect(side.locator(".cp-context")).toHaveAttribute("data-admin-setting", "files.maxUploadMegabytes");
 });
 
-test("Drive-backed attachments: local PNG upload into Copilot/<conversation>, Drive picker reference, multimodal vision input, and copilot.upload.prepare over HTTP and MCP", async ({ page, request }) => {
+test("Drive-backed attachments: local PNG upload into Copilot/<conversation>, Drive picker reference, multimodal vision input, and copilot.upload.prepare over HTTP and MCP", async ({ page, request }, info) => {
   const existingDoc = await tool(request, "office_document_create", {
     kind: "doc",
     name: "Launch Brief",
@@ -1976,11 +1976,16 @@ test("Drive-backed attachments: local PNG upload into Copilot/<conversation>, Dr
   const prepareResponse = page.waitForResponse(
     (response) => response.url().endsWith("/capabilities/copilot.upload.prepare") && response.ok(),
   );
-  await side.locator('input[type="file"]').setInputFiles({
-    name: "diagram.png",
-    mimeType: "image/png",
-    buffer: tinyPng,
-  });
+  const question = "Summarize the attached brief and diagram.";
+  await composer(page).fill("Summarize ");
+  await composer(page).press("End");
+  await composer(page).evaluate((element, png) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "the attached brief and diagram.");
+    data.items.add(new File([new Uint8Array(png)], "diagram.png", { type: "image/png" }));
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+  }, Array.from(tinyPng));
+  await expect(composer(page)).toHaveValue(question);
   const prepared = (await (await prepareResponse).json()) as { conversation: string; folder: string };
   expect(prepared.folder).toBeTruthy();
 
@@ -1991,6 +1996,11 @@ test("Drive-backed attachments: local PNG upload into Copilot/<conversation>, Dr
   await expect(thumb).toHaveCSS("width", "56px");
   await expect(thumb).toHaveCSS("height", "56px");
   await expect(thumb.locator('img[alt="diagram.png"]')).toBeVisible();
+  await side.locator(".cp-header").getByRole("button", { name: "Close" }).click();
+  await expect(side).toBeHidden();
+  await openPanel(page);
+  await expect(thumb).toHaveAttribute("data-state", "ready");
+  await expect(composer(page)).toHaveValue(question);
 
   type DriveEntry = { id: string; name: string; kind: string; parentId: string | null };
   const afterUpload = (await tool(request, "drive_file_list", {})) as DriveEntry[];
@@ -1999,17 +2009,16 @@ test("Drive-backed attachments: local PNG upload into Copilot/<conversation>, Dr
   expect(folder).toMatchObject({ kind: "folder", name: "New conversation" });
   expect(afterUpload.find((entry) => entry.id === folder!.parentId)).toMatchObject({ name: "Copilot", parentId: null });
   expect(afterUpload.filter((entry) => entry.name === "Copilot temporary files")).toEqual([]);
-  const uploadedImage = afterUpload.find((entry) => entry.parentId === folder!.id && entry.name === "diagram.png");
-  expect(uploadedImage).toMatchObject({ kind: "upload", name: "diagram.png" });
+  expect(afterUpload.some(entry => entry.parentId === folder!.id && entry.name === "diagram.png")).toBe(false);
 
   // Adding an existing Drive doc via "+" -> "Add from Drive" attaches a file card without duplicating it into the folder.
   await addButton.click();
   await side.getByRole("menu", { name: "Add to prompt" }).getByRole("menuitem", { name: "Add from Drive", exact: true }).click();
   const picker = page.getByRole("dialog", { name: "Add from Drive" });
   await expect(picker).toBeVisible();
-  // The workspace's one picker (OD3): the image uploaded already is shown as added; the brief is chosen and added.
+  // The unfinished upload stays out of Drive and its picker until Send.
   await expect(picker.getByRole("tab", { name: "Upload" })).toBeVisible();
-  await expect(picker.getByRole("option", { name: /diagram\.png/ })).toContainText("Already added");
+  await expect(picker.getByRole("option", { name: /diagram\.png/ })).toHaveCount(0);
   const docRow = picker.getByRole("option", { name: /Launch Brief/ });
   await expect(docRow).toBeVisible();
   await docRow.click();
@@ -2022,7 +2031,7 @@ test("Drive-backed attachments: local PNG upload into Copilot/<conversation>, Dr
   await expect(fileCard).toHaveAttribute("data-state", "ready");
 
   const afterPick = (await tool(request, "drive_file_list", {})) as DriveEntry[];
-  expect(afterPick.filter((entry) => entry.parentId === folder!.id).map((entry) => entry.id)).toEqual([uploadedImage!.id]);
+  expect(afterPick.filter((entry) => entry.parentId === folder!.id)).toEqual([]);
   expect(afterPick.find((entry) => entry.id === existingDoc.id)?.parentId).toBeNull();
 
   // Submitting sends both attachment ids to copilot.run.start, renders clickable turn attachments, and passes vision + context to the model.
@@ -2030,9 +2039,12 @@ test("Drive-backed attachments: local PNG upload into Copilot/<conversation>, Dr
   const startRequest = page.waitForRequest(
     (req) => req.url().endsWith("/capabilities/copilot.run.start") && req.method() === "POST",
   );
-  await composer(page).fill("Summarize the attached brief and diagram.");
+  await page.screenshot({ path: info.outputPath("secretary-attachments.png"), animations: "disabled" });
   await composer(page).press("Enter");
   const startPayload = (await startRequest).postDataJSON() as { prompt: string; session?: string; attachments?: string[] };
+  const afterSend = (await tool(request, "drive_file_list", {})) as DriveEntry[];
+  const uploadedImage = afterSend.find(entry => entry.parentId === folder!.id && entry.name === "diagram.png");
+  expect(uploadedImage).toMatchObject({ kind: "upload", name: "diagram.png" });
   expect(startPayload.attachments).toEqual([uploadedImage!.id, existingDoc.id]);
   expect(startPayload.session).toBe(prepared.conversation);
 
