@@ -7,6 +7,7 @@ import { AppearanceSection } from "./AppearanceControl";
 import { appById, notificationStream, onboardingFor, personalSettingsRoute, turnedOff } from "./apps";
 import { DoNotDisturbEntry } from "./ui/DoNotDisturb";
 import { callCapability } from "./capabilities";
+import { desktopAddress, desktopConnected, DesktopRefused } from "./desktop";
 import { openFeedbackDialog } from "./feedback/trigger";
 import { formFactorChoice, setFormFactor, useFormFactor } from "./formFactor";
 import { useT } from "./i18n";
@@ -67,6 +68,7 @@ export default function AccountPanel({ workspaceItem, children }: { workspaceIte
   const t = useT();
   const who = useSession();
   const [failure, setFailure] = useState("");
+  const [opening, setOpening] = useState(false);
   const withAccounts = hasWorkspaceAccounts(who);
   const user: User = who?.principal?.user ?? { id: "local-user", name: "Local user" };
   // The local person's name is a description, so it is said in the reader's language. A real name is not.
@@ -80,6 +82,19 @@ export default function AccountPanel({ workspaceItem, children }: { workspaceIte
   const others = (who?.workspaces ?? []).filter((workspace) => workspace.id !== current?.id);
   const invitations = who?.invitations ?? [];
   const attempt = (work: Promise<unknown>) => void work.catch((error: unknown) => setFailure(errorText(error)));
+
+  /** The place on the screen in the desktop client on this computer (DT1): the client asks before it connects. */
+  async function openInDesktop() {
+    setFailure("");
+    try {
+      const address = await desktopAddress(who!, { approve: true, open: window.location.hash || "#/" });
+      setOpening(true);
+      window.location.assign(address);
+    } catch (error) {
+      setOpening(false);
+      setFailure(t(error instanceof DesktopRefused ? error.text : "workspace.desktop.failed"));
+    }
+  }
 
   // On a phone, the desktop arrangement can be asked for, as Google's pages offer "Desktop version", and given up again.
   const form = useFormFactor();
@@ -126,7 +141,14 @@ export default function AccountPanel({ workspaceItem, children }: { workspaceIte
               <ChevronRight size={16} className="account-chevron ow-mirror"/>
             </a>
           )}
+          {withAccounts && form !== "mobile" && desktopConnected() && (
+            <button type="button" className="account-row" onClick={() => void openInDesktop()}>
+              <Monitor size={20}/>
+              <span className="account-row-label">{t("workspace.desktop.open")}</span>
+            </button>
+          )}
         </div>
+        {opening && <p className="account-note" role="status">{t("workspace.desktop.opening")}</p>}
         <AppearanceSection compact themeOnly/>
       </> : <AppearanceSection/>}
 

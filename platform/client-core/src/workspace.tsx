@@ -40,6 +40,7 @@ const SignIn = lazy(() => import("./SignIn"));
 const SignInOwed = lazy(() => import("./SignInOwed"));
 const NoOrganization = lazy(() => import("./NoOrganization"));
 const Consent = lazy(() => import("./Consent"));
+const ConnectDesktop = lazy(() => import("./ConnectDesktop"));
 const EndSession = lazy(() => import("./EndSession"));
 // The pages a link opens (K7): making an account from an invitation, getting back in with a recovery link.
 const FirstDayLink = lazy(() => import("./FirstDayLink"));
@@ -383,6 +384,10 @@ function WorkspacePage({ route: requested }: { route: string }) {
   // An app or a device asking for access to the account is answered before anything of the workspace is shown.
   if (/^\/(authorize|device)(\?|$)/.test(route) && who?.principal) {
     return <Suspense fallback={<main><LoadingBar/></main>}><Consent route={route} user={who.principal.user}/></Suspense>;
+  }
+  // The desktop client asking to be connected on this computer (DT1).
+  if (/^\/desktop(\?|$)/.test(route) && who?.principal) {
+    return <Suspense fallback={<main><LoadingBar/></main>}><ConnectDesktop key={route} route={route} who={who}/></Suspense>;
   }
   // A tool asking to sign the person out of the workspace is answered here too (K8).
   if (/^\/end-session(\?|$)/.test(route) && who?.principal) {
