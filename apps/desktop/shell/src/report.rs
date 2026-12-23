@@ -116,7 +116,6 @@ impl Render for Ask {
                     .gap(px(8.))
                     .child(
                         Button::new("drop")
-                            .outline()
                             .label(cx.text("shell.report.drop"))
                             .on_click(cx.listener(|this, _, window, cx| this.end(window, cx)))
                             .named("report drop"),
@@ -124,7 +123,6 @@ impl Render for Ask {
                     .child(div().flex_1())
                     .child(
                         Button::new("publish")
-                            .outline()
                             .icon(symbol("open_in_new"))
                             .label(cx.text("shell.report.publish"))
                             .on_click(cx.listener(|this, _, window, cx| this.publish(window, cx)))

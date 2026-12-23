@@ -92,7 +92,6 @@ impl Sites {
             ("keyboard_arrow_down", "sites.templateGallery")
         };
         let gallery = Button::new("gallery")
-            .outline()
             .icon(symbol(icon).size(px(18.)))
             .label(cx.text(text))
             .on_click(cx.listener(|this, _, _, cx| {

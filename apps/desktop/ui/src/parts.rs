@@ -10,6 +10,7 @@ use gpui::{
 use gpui_component::{
     Icon, Sizable, WindowExt,
     button::{Button, ButtonCustomVariant, ButtonVariants},
+    input::{Input, Textarea},
     menu::PopupMenuItem,
     notification::Notification,
     scroll::ScrollableElement,
@@ -48,6 +49,28 @@ impl<E: ParentElement> Named for E {
         )
     }
 }
+
+/// A field that cannot be written in now. The components fill it with the color of its line, too dark to read what it
+/// holds, so it is `field.off(…, cx)` and not `field.disabled(…)`.
+pub trait Off: Styled {
+    fn off(self, off: bool, cx: &App) -> Self;
+}
+macro_rules! off {
+    ($field:ty) => {
+        impl Off for $field {
+            fn off(self, off: bool, cx: &App) -> Self {
+                let field = self.disabled(off);
+                if off {
+                    field.bg(cx.paint().surface_container)
+                } else {
+                    field
+                }
+            }
+        }
+    };
+}
+off!(Input);
+off!(Textarea);
 
 pub fn row() -> Div {
     div().flex().flex_row().items_center()
@@ -345,7 +368,6 @@ pub fn failed(
     };
     empty(icon, cx.problem(error), None, cx).child(
         Button::new("retry")
-            .outline()
             .label(cx.text("ui.retry"))
             .on_click(retry)
             .named("retry"),
@@ -428,7 +450,6 @@ pub fn toast_with(
             let then = then.clone();
             Button::new("toast-action")
                 .small()
-                .outline()
                 .label(action.clone())
                 .on_click(cx.listener(move |note, _, window, cx| {
                     note.dismiss(window, cx);

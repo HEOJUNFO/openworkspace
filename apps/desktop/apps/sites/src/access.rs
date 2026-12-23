@@ -483,7 +483,6 @@ impl Access {
         let name = format!("general {}", part.name());
         let this = cx.entity();
         let button = Button::new(SharedString::from(name.clone()))
-            .outline()
             .small()
             .label(say(at, cx))
             .icon(symbol("keyboard_arrow_down").size(px(16.)))

@@ -374,7 +374,6 @@ fn place(name: impl Into<String>, control: impl IntoElement) -> Div {
 /// A button of a dialog's or the gallery's, with an icon before its words.
 fn named_button(name: &'static str, icon: &str, label: SharedString) -> Button {
     Button::new(name)
-        .outline()
         .icon(ows_ui::parts::symbol(icon).size(px(18.)))
         .label(label)
 }

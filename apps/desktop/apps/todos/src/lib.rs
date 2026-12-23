@@ -289,7 +289,6 @@ impl Todos {
                     .child(
                         row().child(
                             Button::new("only-this")
-                                .outline()
                                 .label(cx.text("todos.leaveSteps"))
                                 .on_click(move |_, window, cx| {
                                     gpui_component::WindowExt::close_dialog(window, cx);
@@ -649,7 +648,6 @@ impl Todos {
                 .gap(px(6.))
                 .child(
                     Button::new("dismiss")
-                        .outline()
                         .label(cx.text("todos.dismiss"))
                         .on_click(cx.listener(move |_, _, window, cx| {
                             cx.stop_propagation();

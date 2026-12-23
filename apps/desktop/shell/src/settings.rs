@@ -199,7 +199,7 @@ impl Settings {
                 if kept.dark == dark {
                     button.primary()
                 } else {
-                    button.outline()
+                    button
                 }
                 .on_click(cx.listener(move |this, _, _, cx| this.look(|look| look.dark = dark, cx)))
             })
@@ -303,7 +303,7 @@ impl Settings {
                 if now == language {
                     button.primary()
                 } else {
-                    button.outline()
+                    button
                 }
                 .on_click(cx.listener(move |this, _, window, cx| this.speak(language, window, cx)))
             })
@@ -429,14 +429,12 @@ impl Settings {
                     .gap(px(8.))
                     .child(
                         Button::new("page")
-                            .outline()
                             .icon(symbol("open_in_new"))
                             .label(cx.text("shell.account.page"))
                             .on_click(move |_, _, cx| cx.open_url(&page)),
                     )
                     .child(
                         Button::new("sign-out")
-                            .outline()
                             .icon(symbol("logout"))
                             .label(cx.text("shell.account.signOut"))
                             .named("sign-out")

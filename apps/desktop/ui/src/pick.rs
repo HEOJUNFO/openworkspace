@@ -639,7 +639,6 @@ pub fn time_button(
         .named(id)
         .child(
             Button::new(id)
-                .outline()
                 .label(label)
                 .dropdown_menu(move |menu, _, _| {
                     let half_hours =
@@ -680,7 +679,6 @@ pub fn choice_button<T: Clone + PartialEq + 'static>(
         .unwrap_or_default();
     div().relative().named(id.clone()).child(
         Button::new(id)
-            .outline()
             .label(label)
             .dropdown_caret(true)
             .dropdown_menu(move |menu, _, _| {

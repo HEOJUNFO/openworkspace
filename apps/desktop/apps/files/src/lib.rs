@@ -300,7 +300,6 @@ impl Render for Files {
                 )
                 .child(
                     Button::new("drive")
-                        .outline()
                         .label(cx.text("files.drive"))
                         .on_click(|_, window, cx| ows_ui::open(Route::of(["drive"]), window, cx))
                         .named("drive"),

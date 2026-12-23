@@ -46,6 +46,7 @@ mod tests {
                     (colors.on_surface_variant, colors.page),
                     (colors.on_primary, colors.primary),
                     (colors.primary, colors.surface),
+                    (colors.on_error, colors.error),
                     (colors.on_error_container, colors.error_container),
                     (colors.on_primary_container, colors.primary_container),
                     (colors.on_chrome, colors.chrome),

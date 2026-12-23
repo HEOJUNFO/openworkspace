@@ -105,6 +105,18 @@ impl Look {
             theme.button_primary_hover = hsla(colors.primary).opacity(0.92);
             theme.button_primary_active = hsla(colors.primary).opacity(0.86);
             theme.button_primary_foreground = hsla(colors.on_primary);
+            // A button of no variant is the page's outlined one: a line around the surface, and a row's color under the
+            // pointer. The components' own `outline()` mixes these from the line's color, which is far too dark: no
+            // button of ours asks for it.
+            theme.button = hsla(colors.surface);
+            theme.button_hover = hsla(colors.surface_hover);
+            theme.button_active = hsla(colors.primary_container);
+            theme.button_foreground = hsla(colors.on_surface);
+            // What destroys is filled, as on the page: the components' pale one looks as if it could not be pressed.
+            theme.button_danger = hsla(colors.error);
+            theme.button_danger_hover = hsla(colors.error).opacity(0.92);
+            theme.button_danger_active = hsla(colors.error).opacity(0.86);
+            theme.button_danger_foreground = hsla(colors.on_error);
             theme.link = hsla(colors.primary);
             theme.link_hover = hsla(colors.primary);
             theme.link_active = hsla(colors.primary);

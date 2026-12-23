@@ -191,14 +191,12 @@ impl Detail {
         });
         let view = project.published.is_some().then(|| {
             let button = Button::new("view")
-                .outline()
                 .icon(symbol("web").size(px(18.)))
                 .label(cx.text("sites.view"));
             to(button, Route::of(["sites", "view", &project.id])).named("view-published")
         });
         let preview = (project.access.can_edit && project.version > 0).then(|| {
             let button = Button::new("preview")
-                .outline()
                 .icon(symbol("visibility").size(px(18.)))
                 .label(cx.text("sites.preview"));
             to(button, preview_of(&project.id, project.version)).named("preview")
@@ -243,7 +241,6 @@ impl Detail {
         let whole_of = whole.clone();
         let publish = (can && project.version > 0).then(|| {
             Button::new("publish")
-                .outline()
                 .label(cx.text("sites.publishTo"))
                 .on_click(cx.listener(move |_, _, window, cx| {
                     crate::publish::ask(cx.entity(), &whole_of, window, cx);
@@ -279,7 +276,6 @@ impl Detail {
         section(cx.text("sites.access"), cx).children(lead).child(
             row().child(
                 Button::new("share")
-                    .outline()
                     .icon(symbol("group_add").size(px(18.)))
                     .label(
                         cx.text(if project.access.can_share || project.access.can_manage {

@@ -257,7 +257,6 @@ impl Publish {
             .collect();
         let (this, at) = (cx.entity(), self.version);
         let button = Button::new("version")
-            .outline()
             .label(label(at, cx))
             .icon(symbol("keyboard_arrow_down").size(px(18.)))
             .dropdown_menu(move |mut menu, _, _| {

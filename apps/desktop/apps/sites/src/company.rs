@@ -125,7 +125,6 @@ impl Company {
         )
         .child(
             Button::new("elsewhere")
-                .outline()
                 .label(cx.text(label))
                 .on_click(move |_, window, cx| ows_ui::open(route.clone(), window, cx))
                 .named("elsewhere"),

@@ -498,7 +498,7 @@ impl Shell {
             .role(Role::Button)
             .aria_label(label.clone())
             .relative()
-            .w(px(64.))
+            .w(px(70.))
             .py(px(4.))
             .gap(px(2.))
             .items_center()
@@ -526,12 +526,11 @@ impl Shell {
             .child(
                 div()
                     .w_full()
-                    .px(px(2.))
                     .text_center()
                     .truncate()
                     .text_size(px(11.))
                     .line_height(px(14.))
-                    .when(open, |label| label.font_weight(FontWeight::BOLD))
+                    .font_weight(FontWeight::MEDIUM)
                     .child(label),
             )
             .named(format!("app {id}"))

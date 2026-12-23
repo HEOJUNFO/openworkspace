@@ -35,6 +35,7 @@ pub fn entry() -> Entry {
 - **The arrangement is fixed**: `side(cx)` on the left in the palette's color with `side_head`, `side_section`, `side_row` and `side_button`; `main_head(cx)` over the content; details in a pane on the right of the content. An app that has no list starts with `main_head`.
 - **Colors by role, from `cx.paint()`.** Nothing names a color. Both modes and all five palettes come from there.
 - **Every button has a name**: an icon alone is `icon_button(id, icon, label)`, whose label is read aloud and shown on hover. Give rows a `Role`. Everything works by keyboard.
+- **A button of no variant is the outlined one**, `.primary()` the one action of a place, `.danger()` what destroys. Never `.outline()`: the components mix its colors too dark. A field that cannot be written in is `field.off(…, cx)`, not `.disabled(…)`.
 - **`.named("…")`** names what the tour clicks. It needs a parent that is `.relative()`.
 - **Texts** are `texts/en.json` and `texts/zh-CN.json`, ICU messages whose ids begin with the app's name. Take the page's wording from `modules/<module>/client/messages.ts` and its Chinese catalog. A test calls `ows_ui::texts::check`. The Chinese says 你.
 - **Ask before what destroys or reaches others**: `parts::confirm`, and `parts::Ask` for a small form.

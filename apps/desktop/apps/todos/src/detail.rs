@@ -26,7 +26,7 @@ use ows_api::todos::{
     ItemUpdateInput, item_list::Item, list_list::List,
 };
 use ows_ui::{
-    Answer, Calls, Named, Paints, Route, When, Words, Workspace, open,
+    Answer, Calls, Named, Off, Paints, Route, When, Words, Workspace, open,
     parts::{
         Ask, column, confirm, field, icon_button, main_head, menu_item, quiet, row, symbol, toast,
         toast_problem,
@@ -493,7 +493,6 @@ impl Detail {
         let this = cx.entity();
         div().relative().named("repeat").child(
             Button::new("repeat")
-                .outline()
                 .icon(symbol("repeat"))
                 .label(label)
                 .disabled(!self.may_edit())
@@ -727,7 +726,6 @@ impl Detail {
             return (self.item.can_delegate == Some(true) && self.may_edit()).then(|| {
                 row().child(
                     Button::new("draft")
-                        .outline()
                         .icon(symbol("smart_toy"))
                         .label(cx.text("todos.draft"))
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -741,7 +739,6 @@ impl Detail {
         let state = known.iter().find(|state| **state == work.state)?;
         let file = work.file.clone().map(|file| {
             Button::new("open-draft")
-                .outline()
                 .label(cx.text("todos.openDraft"))
                 .on_click(move |_, window, cx| open(Route::of(["file", &file]), window, cx))
                 .named("open-draft")
@@ -751,7 +748,6 @@ impl Detail {
                 .gap(px(8.))
                 .child(
                     Button::new("revise")
-                        .outline()
                         .label(cx.text("todos.revise"))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.ask_draft(true, window, cx);
@@ -803,7 +799,6 @@ impl Detail {
         row().child(
             div().relative().named("move").child(
                 Button::new("move")
-                    .outline()
                     .icon(symbol("list_alt"))
                     .label(label)
                     .disabled(!self.may_edit() || choices.len() < 2 || self.item.parent.is_some())
@@ -880,7 +875,6 @@ impl Render for Detail {
         let finish = (self.item.access != "read" && self.item.state != "pending").then(|| {
             let label = cx.text(if done { "todos.undone" } else { "todos.done" });
             Button::new("finish")
-                .outline()
                 .icon(symbol(if done { "undo" } else { "check" }))
                 .label(label)
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(Changed::Done(id.clone()))))
@@ -897,7 +891,6 @@ impl Render for Detail {
             });
             row().child(
                 Button::new("source")
-                    .outline()
                     .icon(symbol(icon))
                     .label(label)
                     .disabled(route.is_none())
@@ -984,7 +977,7 @@ impl Render for Detail {
                                 .relative()
                                 .child(
                                     Input::new(&self.title)
-                                        .disabled(!edit)
+                                        .off(!edit, cx)
                                         .when(!edit, |field| field.bg(still)),
                                 )
                                 .named("title"),
@@ -994,7 +987,7 @@ impl Render for Detail {
                                 .relative()
                                 .child(
                                     Textarea::new(&self.notes)
-                                        .disabled(!edit)
+                                        .off(!edit, cx)
                                         .when(!edit, |field| field.bg(still)),
                                 )
                                 .named("notes"),

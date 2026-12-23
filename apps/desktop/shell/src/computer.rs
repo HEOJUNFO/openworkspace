@@ -200,7 +200,6 @@ impl Computer {
         let look = |updates: &Entity<Updates>| {
             let updates = updates.clone();
             Button::new("look")
-                .outline()
                 .label(cx.text("shell.update.look"))
                 .on_click(move |_, _, cx| updates.update(cx, |updates, cx| updates.look(cx)))
                 .named("update look")
@@ -222,7 +221,6 @@ impl Computer {
                 with("shell.update.byHand", version, cx),
                 Some(
                     Button::new("page")
-                        .outline()
                         .icon(symbol("open_in_new"))
                         .label(cx.text("shell.update.page"))
                         .on_click(|_, _, cx| open_in_browser(&Route::of(["desktop"]), cx)),
@@ -429,7 +427,6 @@ impl Render for Setup {
                             .child(
                                 div().flex_1().relative().child(
                                     Button::new("skip")
-                                        .outline()
                                         .large()
                                         .w_full()
                                         .label(cx.text("shell.setup.skip"))

@@ -13,7 +13,7 @@ const PALETTES: [(&str, Option<&str>); 5] = [
     ("google", None),
 ];
 /// The roles the client draws with, as the packs name them.
-const ROLES: [&str; 33] = [
+const ROLES: [&str; 34] = [
     "page",
     "surface",
     "surface-hover",
@@ -27,6 +27,7 @@ const ROLES: [&str; 33] = [
     "on-primary-container",
     "focus-ring",
     "error",
+    "on-error",
     "error-container",
     "on-error-container",
     "chrome",
