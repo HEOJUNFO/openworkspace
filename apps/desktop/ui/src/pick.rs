@@ -21,6 +21,10 @@ use jiff::civil::Time;
 use ows_api::contacts::{AddressbookSearch, AddressbookSearchInput, Result2 as Found};
 use std::time::Duration;
 
+/// The list under a field is there only while the field has the focus: whatever dialog is open is its own, and it
+/// stands over that one.
+const OVER_DIALOGS: usize = usize::MAX / 4;
+
 /// Someone who was chosen.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Someone {
@@ -32,6 +36,10 @@ pub struct Someone {
     pub picture: Option<String>,
     pub face: Option<Face>,
     pub title: Option<String>,
+    /// Where they were found: `directory`, `contact` and the others `People::finds` names. Empty for who was not.
+    pub source: String,
+    /// The members a label of contacts stands for.
+    pub members: Vec<String>,
 }
 impl Someone {
     pub fn person(id: impl Into<String>, name: impl Into<String>) -> Self {
@@ -80,6 +88,8 @@ impl From<Found> for Someone {
                 eyes: face.eyes,
             }),
             title: found.title,
+            source: found.source,
+            members: found.member_user_ids.unwrap_or_default(),
         }
     }
 }
@@ -100,6 +110,8 @@ pub struct People {
     /// How many may be chosen.
     most: usize,
     addresses: bool,
+    /// Whether it waits for something to be typed before it offers anyone.
+    patient: bool,
     without: Vec<String>,
     _heard: Subscription,
 }
@@ -147,6 +159,7 @@ impl People {
             sources: vec!["directory".into()],
             most: usize::MAX,
             addresses: false,
+            patient: false,
             without: vec![],
             _heard: heard,
         }
@@ -167,9 +180,18 @@ impl People {
         self.addresses = true;
         self
     }
+    /// Offers nobody before something is typed: for a field that has the focus when its dialog opens.
+    pub fn patient(mut self) -> Self {
+        self.patient = true;
+        self
+    }
     pub fn without(mut self, ids: impl IntoIterator<Item = String>) -> Self {
         self.without = ids.into_iter().collect();
         self
+    }
+    /// The same for a field that is there already, when those to leave out are known later.
+    pub fn leave_out(&mut self, ids: impl IntoIterator<Item = String>) {
+        self.without = ids.into_iter().collect();
     }
     pub fn having(mut self, chosen: Vec<Someone>) -> Self {
         self.chosen = chosen;
@@ -196,6 +218,10 @@ impl People {
         self.turn += 1;
         let turn = self.turn;
         let query = self.input.read(cx).value().trim().to_owned();
+        if self.patient && query.is_empty() {
+            self.open = false;
+            return cx.notify();
+        }
         let input = AddressbookSearchInput {
             query: Some(query),
             sources: Some(self.sources.clone()),
@@ -368,7 +394,7 @@ impl Render for People {
                     .shadow_lg()
                     .children(rows),
             )
-            .with_priority(3)
+            .with_priority(OVER_DIALOGS)
         });
         column()
             .w_full()

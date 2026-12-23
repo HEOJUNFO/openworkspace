@@ -376,7 +376,8 @@ pub fn waiting_rows(rows: usize) -> Div {
         }))
 }
 
-/// An entry of a menu, with an icon and a name the tour finds.
+/// An entry of a menu, with an icon and a name the tour finds. An empty icon leaves its place free, for the entries
+/// beside the one that is ticked.
 pub fn menu_item(
     name: impl Into<SharedString>,
     icon: &'static str,
@@ -388,7 +389,11 @@ pub fn menu_item(
         row()
             .relative()
             .gap(px(10.))
-            .child(symbol(icon).size(px(18.)))
+            .child(
+                div()
+                    .size(px(18.))
+                    .children((!icon.is_empty()).then(|| symbol(icon).size(px(18.)))),
+            )
             .child(label.clone())
             .named(name.clone())
     })
