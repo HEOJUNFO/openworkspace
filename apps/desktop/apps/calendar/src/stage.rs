@@ -6,7 +6,7 @@ use crate::{
     details::{Details, Left},
     dialogs::{CalendarsChanged, Discover, NewCalendar},
     drag::Ghost,
-    form::{Form, Kind, Meet, Said, Start},
+    form::{Form, Kind, MEETING, Meet, Said, Start},
     insights::Insights,
     layout,
     mail::FromMail,
@@ -373,8 +373,14 @@ impl Calendar {
             .map(|one| crate::form::someone(&one.id, one.name.as_deref(), one.picture.clone()))
             .collect();
         let lines = event.description_lines.iter().flatten();
+        let has_meeting = event.attachments.iter().any(|one| one.r#type == MEETING);
         let start = Start {
             title: event.title.clone(),
+            meet: if has_meeting {
+                Meet::Wanted
+            } else {
+                Meet::None
+            },
             location: event.location.clone().unwrap_or_default(),
             description: (
                 lines.map(crate::marks::alike).collect(),
@@ -386,6 +392,7 @@ impl Calendar {
             ..Start::at(slot, Self::zone_name(cx))
         };
         let form = self.new_form(start, window, cx);
+        form.update(cx, |form, _| form.take_after(event));
         self.show_form(form, window, cx);
     }
 

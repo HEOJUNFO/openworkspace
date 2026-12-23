@@ -19,6 +19,28 @@ pub fn is_link(address: &str) -> bool {
         .any(|scheme| address.len() > scheme.len() && address.starts_with(scheme))
 }
 
+/// A text cut where a web address that was only typed begins and ends: each piece, and whether it is one.
+pub fn addresses(text: &str) -> Vec<(&str, bool)> {
+    let mut pieces = vec![];
+    let mut rest = text;
+    loop {
+        let begins = ["https://", "http://"];
+        let at = begins.iter().filter_map(|begin| rest.find(begin)).min();
+        let Some(at) = at else { break };
+        let (before, from) = rest.split_at(at);
+        let ends = from
+            .find(|sign: char| sign.is_whitespace() || "<>\"".contains(sign) || !sign.is_ascii());
+        // What closes a sentence is no part of the address.
+        let address = from[..ends.unwrap_or(from.len())]
+            .trim_end_matches(['.', ',', ';', ':', '!', '?', ')', '\'']);
+        pieces.extend((!before.is_empty()).then_some((before, false)));
+        pieces.push((address, is_link(address)));
+        rest = &from[address.len()..];
+    }
+    pieces.extend((!rest.is_empty()).then_some((rest, false)));
+    pieces
+}
+
 /// Reads marked text. `people` are the names that may stand after `@`, with their ids.
 pub fn read(text: &str, people: &[(String, String)]) -> Vec<Line> {
     text.lines().map(|line| read_line(line, people)).collect()
@@ -265,5 +287,25 @@ mod tests {
         assert!(is_link("https://example.com"));
         assert!(!is_link("javascript:alert(1)"));
         assert_eq!(read("[x](file:///etc)", &[])[0].runs.len(), 1);
+    }
+
+    #[test]
+    fn a_typed_address_leads_somewhere_too() {
+        let cut = |text| super::addresses(text);
+        assert_eq!(cut("Bring paper."), [("Bring paper.", false)]);
+        assert_eq!(
+            cut("See https://example.com/plan. Then http://example.org"),
+            [
+                ("See ", false),
+                ("https://example.com/plan", true),
+                (". Then ", false),
+                ("http://example.org", true),
+            ]
+        );
+        assert_eq!(
+            cut("(https://)"),
+            [("(", false), ("https://", false), (")", false)]
+        );
+        assert!(cut("").is_empty());
     }
 }

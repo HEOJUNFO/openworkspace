@@ -1,6 +1,6 @@
 //! Writing a description with marks, and drawing one.
 
-use crate::marks::{has_marks, is_link, plain, read, write};
+use crate::marks::{addresses, has_marks, is_link, plain, read, write};
 use gpui::{
     AppContext, Context, Div, Entity, FontStyle, FontWeight, HighlightStyle, InteractiveText,
     Render, SharedString, StyledText, UnderlineStyle, Window, div, prelude::*, px,
@@ -282,10 +282,19 @@ pub fn draw(name: &'static str, lines: &[Line], cx: &gpui::App) -> Div {
             };
             let mut text = String::new();
             let (mut marks, mut ranges, mut links) = (vec![], vec![], vec![]);
-            for run in &line.runs {
-                let range = text.len()..text.len() + run.text.len();
-                text.push_str(&run.text);
-                let link = run.href.as_ref().filter(|address| is_link(address));
+            let pieces = line.runs.iter().flat_map(|run| {
+                let cut = match run.href {
+                    Some(_) => vec![(run.text.as_str(), false)],
+                    None => addresses(&run.text),
+                };
+                cut.into_iter().map(move |piece| (run, piece))
+            });
+            for (run, (piece, is_address)) in pieces {
+                let range = text.len()..text.len() + piece.len();
+                text.push_str(piece);
+                let typed = is_address.then(|| piece.to_owned());
+                let link = run.href.clone().or(typed);
+                let link = link.filter(|address| is_link(address));
                 let colored = link.is_some() || run.person.is_some();
                 marks.push((
                     range.clone(),
@@ -304,7 +313,7 @@ pub fn draw(name: &'static str, lines: &[Line], cx: &gpui::App) -> Div {
                 ));
                 if let Some(address) = link {
                     ranges.push(range);
-                    links.push(address.clone());
+                    links.push(address);
                 }
             }
             if text.is_empty() {

@@ -15,6 +15,7 @@ use std::{
         Mutex, MutexGuard, PoisonError,
         atomic::{AtomicI64, Ordering},
     },
+    time::Duration,
 };
 
 #[path = "tour/bookings.rs"]
@@ -23,10 +24,16 @@ mod bookings;
 mod calendars;
 #[path = "tour/events.rs"]
 mod events;
+#[path = "tour/facts.rs"]
+mod facts;
 #[path = "tour/links.rs"]
 mod links;
+#[path = "tour/many.rs"]
+mod many;
 #[path = "tour/meetings.rs"]
 mod meetings;
+#[path = "tour/more.rs"]
+mod more;
 #[path = "tour/moves.rs"]
 mod moves;
 

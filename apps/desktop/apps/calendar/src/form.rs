@@ -502,18 +502,8 @@ impl Form {
         let note = event.decline_message.clone().unwrap_or_default();
         this.decline_note
             .update(cx, |field, cx| field.set_value(note, window, cx));
-        this.color = event.color.clone();
-        this.busy = Some(event.busy);
-        this.visibility = event.visibility.clone();
-        this.reminder = event.reminder_minutes;
+        this.take_after(&event);
         this.decline = event.auto_decline.unwrap_or(true);
-        if let Some(own) = &event.guest_permissions {
-            this.permissions = marks::alike(own);
-        } else {
-            this.permissions.invite = false;
-        }
-        let files = event.attachments.iter().filter(|one| one.r#type == FILE);
-        this.files = files.map(|one| (one.id.clone(), None)).collect();
         let rooms = event.resources.iter().flatten();
         this.booked = rooms.map(|one| one.id.clone()).collect();
         this.settings_open = true;
@@ -525,6 +515,21 @@ impl Form {
         this.settle_guests(window, cx);
         this.follow_times(window, cx);
         this
+    }
+
+    /// What an event is besides its words, its time and who comes. A copy has it too: what was private stays so.
+    pub(crate) fn take_after(&mut self, event: &Event) {
+        self.color = event.color.clone();
+        self.busy = Some(event.busy);
+        self.visibility = event.visibility.clone();
+        self.reminder = event.reminder_minutes;
+        if let Some(own) = &event.guest_permissions {
+            self.permissions = marks::alike(own);
+        } else {
+            self.permissions.invite = false;
+        }
+        let files = event.attachments.iter().filter(|one| one.r#type == FILE);
+        self.files = files.map(|one| (one.id.clone(), None)).collect();
     }
 
     fn read(&mut self, cx: &mut Context<Self>) {
