@@ -270,12 +270,25 @@ impl Tour {
             click_count,
         }));
     }
+    /// Where something stands once it no longer moves: a dialog slides into its place, and a click would miss it.
+    fn steady(&mut self, name: &str) -> Bounds<Pixels> {
+        let mut at = self.wait(name);
+        for _ in 0..20 {
+            self.pass(Duration::from_millis(30));
+            let now = self.wait(name);
+            if now == at {
+                break;
+            }
+            at = now;
+        }
+        at
+    }
     pub fn click(&mut self, name: &str) {
-        let at = self.wait(name).center();
+        let at = self.steady(name).center();
         self.press(at, MouseButton::Left);
     }
     pub fn right_click(&mut self, name: &str) {
-        let at = self.wait(name).center();
+        let at = self.steady(name).center();
         self.press(at, MouseButton::Right);
     }
     /// Clicks with keys held, such as `Modifiers::shift()` for a range or `Modifiers::secondary_key()` for one more.
