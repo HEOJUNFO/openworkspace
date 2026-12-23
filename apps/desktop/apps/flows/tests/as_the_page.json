@@ -1,0 +1,3134 @@
+{
+ "steps": [
+  {
+   "does": [
+    "insert",
+    "/do",
+    0,
+    "call",
+    "office.sheet.read:1@default"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead: . } }"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "insert",
+    "/do",
+    1,
+    "call",
+    "office.sheet.read:1@default"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead: . } }"
+       }
+      }
+     },
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "insert",
+    "/do",
+    2,
+    "choice"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead: . } }"
+       }
+      }
+     },
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ () }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfNo": {
+             "then": "checkIfNo"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfNo": {
+          "do": [],
+          "metadata": {
+           "label": "Otherwise"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "path",
+    "/do/2/checkIf",
+    "Third"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead: . } }"
+       }
+      }
+     },
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ () }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "when": "${ () }",
+             "then": "checkIfPath"
+            }
+           },
+           {
+            "checkIfNo": {
+             "then": "checkIfNo"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        },
+        {
+         "checkIfNo": {
+          "do": [],
+          "metadata": {
+           "label": "Otherwise"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "condition",
+    "/do/2/checkIf",
+    "checkIfYes",
+    "${ $workflow.input.amount > 5 }"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead: . } }"
+       }
+      }
+     },
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ $workflow.input.amount > 5 }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "when": "${ () }",
+             "then": "checkIfPath"
+            }
+           },
+           {
+            "checkIfNo": {
+             "then": "checkIfNo"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        },
+        {
+         "checkIfNo": {
+          "do": [],
+          "metadata": {
+           "label": "Otherwise"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "insert",
+    "/do/2/checkIf/do/1/checkIfYes/do",
+    0,
+    "loop",
+    "${ $workflow.input.list }"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead: . } }"
+       }
+      }
+     },
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ $workflow.input.amount > 5 }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "when": "${ () }",
+             "then": "checkIfPath"
+            }
+           },
+           {
+            "checkIfNo": {
+             "then": "checkIfNo"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [
+           {
+            "forEach": {
+             "for": {
+              "each": "item",
+              "in": "${ $workflow.input.list }",
+              "at": "index"
+             },
+             "do": []
+            }
+           }
+          ],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        },
+        {
+         "checkIfNo": {
+          "do": [],
+          "metadata": {
+           "label": "Otherwise"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "insert",
+    "/do/2/checkIf/do/1/checkIfYes/do/0/forEach/do",
+    0,
+    "call",
+    "chat.message.send:1@default"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead: . } }"
+       }
+      }
+     },
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ $workflow.input.amount > 5 }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "when": "${ () }",
+             "then": "checkIfPath"
+            }
+           },
+           {
+            "checkIfNo": {
+             "then": "checkIfNo"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [
+           {
+            "forEach": {
+             "for": {
+              "each": "item",
+              "in": "${ $workflow.input.list }",
+              "at": "index"
+             },
+             "do": [
+              {
+               "messageSend": {
+                "call": "chat.message.send:1@default",
+                "with": {},
+                "export": {
+                 "as": "${ $context + { messageSend: . } }"
+                }
+               }
+              }
+             ]
+            }
+           }
+          ],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        },
+        {
+         "checkIfNo": {
+          "do": [],
+          "metadata": {
+           "label": "Otherwise"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "insert",
+    "/do",
+    1,
+    "filter",
+    "${ $workflow.input.list }"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead: . } }"
+       }
+      }
+     },
+     {
+      "filter": {
+       "set": {
+        "items": "${ ($workflow.input.list) | map(select(true)) }"
+       },
+       "export": {
+        "as": "${ $context + { filter: . } }"
+       },
+       "metadata": {
+        "listFilter": {
+         "list": "${ $workflow.input.list }",
+         "when": "${ true }"
+        }
+       }
+      }
+     },
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ $workflow.input.amount > 5 }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "when": "${ () }",
+             "then": "checkIfPath"
+            }
+           },
+           {
+            "checkIfNo": {
+             "then": "checkIfNo"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [
+           {
+            "forEach": {
+             "for": {
+              "each": "item",
+              "in": "${ $workflow.input.list }",
+              "at": "index"
+             },
+             "do": [
+              {
+               "messageSend": {
+                "call": "chat.message.send:1@default",
+                "with": {},
+                "export": {
+                 "as": "${ $context + { messageSend: . } }"
+                }
+               }
+              }
+             ]
+            }
+           }
+          ],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        },
+        {
+         "checkIfNo": {
+          "do": [],
+          "metadata": {
+           "label": "Otherwise"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "insert",
+    "/do",
+    9,
+    "wait"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead: . } }"
+       }
+      }
+     },
+     {
+      "filter": {
+       "set": {
+        "items": "${ ($workflow.input.list) | map(select(true)) }"
+       },
+       "export": {
+        "as": "${ $context + { filter: . } }"
+       },
+       "metadata": {
+        "listFilter": {
+         "list": "${ $workflow.input.list }",
+         "when": "${ true }"
+        }
+       }
+      }
+     },
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ $workflow.input.amount > 5 }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "when": "${ () }",
+             "then": "checkIfPath"
+            }
+           },
+           {
+            "checkIfNo": {
+             "then": "checkIfNo"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [
+           {
+            "forEach": {
+             "for": {
+              "each": "item",
+              "in": "${ $workflow.input.list }",
+              "at": "index"
+             },
+             "do": [
+              {
+               "messageSend": {
+                "call": "chat.message.send:1@default",
+                "with": {},
+                "export": {
+                 "as": "${ $context + { messageSend: . } }"
+                }
+               }
+              }
+             ]
+            }
+           }
+          ],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        },
+        {
+         "checkIfNo": {
+          "do": [],
+          "metadata": {
+           "label": "Otherwise"
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "wait": {
+       "wait": "PT1H"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "insert",
+    "/do",
+    5,
+    "listen"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead: . } }"
+       }
+      }
+     },
+     {
+      "filter": {
+       "set": {
+        "items": "${ ($workflow.input.list) | map(select(true)) }"
+       },
+       "export": {
+        "as": "${ $context + { filter: . } }"
+       },
+       "metadata": {
+        "listFilter": {
+         "list": "${ $workflow.input.list }",
+         "when": "${ true }"
+        }
+       }
+      }
+     },
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ $workflow.input.amount > 5 }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "when": "${ () }",
+             "then": "checkIfPath"
+            }
+           },
+           {
+            "checkIfNo": {
+             "then": "checkIfNo"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [
+           {
+            "forEach": {
+             "for": {
+              "each": "item",
+              "in": "${ $workflow.input.list }",
+              "at": "index"
+             },
+             "do": [
+              {
+               "messageSend": {
+                "call": "chat.message.send:1@default",
+                "with": {},
+                "export": {
+                 "as": "${ $context + { messageSend: . } }"
+                }
+               }
+              }
+             ]
+            }
+           }
+          ],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        },
+        {
+         "checkIfNo": {
+          "do": [],
+          "metadata": {
+           "label": "Otherwise"
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "wait": {
+       "wait": "PT1H"
+      }
+     },
+     {
+      "waitFor": {
+       "listen": {
+        "to": {
+         "one": {
+          "with": {
+           "type": ""
+          }
+         }
+        }
+       },
+       "export": {
+        "as": "${ $context + { waitFor: . } }"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "insert",
+    "/do",
+    6,
+    "try"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead: . } }"
+       }
+      }
+     },
+     {
+      "filter": {
+       "set": {
+        "items": "${ ($workflow.input.list) | map(select(true)) }"
+       },
+       "export": {
+        "as": "${ $context + { filter: . } }"
+       },
+       "metadata": {
+        "listFilter": {
+         "list": "${ $workflow.input.list }",
+         "when": "${ true }"
+        }
+       }
+      }
+     },
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ $workflow.input.amount > 5 }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "when": "${ () }",
+             "then": "checkIfPath"
+            }
+           },
+           {
+            "checkIfNo": {
+             "then": "checkIfNo"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [
+           {
+            "forEach": {
+             "for": {
+              "each": "item",
+              "in": "${ $workflow.input.list }",
+              "at": "index"
+             },
+             "do": [
+              {
+               "messageSend": {
+                "call": "chat.message.send:1@default",
+                "with": {},
+                "export": {
+                 "as": "${ $context + { messageSend: . } }"
+                }
+               }
+              }
+             ]
+            }
+           }
+          ],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        },
+        {
+         "checkIfNo": {
+          "do": [],
+          "metadata": {
+           "label": "Otherwise"
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "wait": {
+       "wait": "PT1H"
+      }
+     },
+     {
+      "waitFor": {
+       "listen": {
+        "to": {
+         "one": {
+          "with": {
+           "type": ""
+          }
+         }
+        }
+       },
+       "export": {
+        "as": "${ $context + { waitFor: . } }"
+       }
+      }
+     },
+     {
+      "tryThis": {
+       "try": [],
+       "catch": {
+        "as": "error",
+        "do": []
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "insert",
+    "/do/6/tryThis/catch/do",
+    0,
+    "call",
+    "todos.item.create:1@default"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead: . } }"
+       }
+      }
+     },
+     {
+      "filter": {
+       "set": {
+        "items": "${ ($workflow.input.list) | map(select(true)) }"
+       },
+       "export": {
+        "as": "${ $context + { filter: . } }"
+       },
+       "metadata": {
+        "listFilter": {
+         "list": "${ $workflow.input.list }",
+         "when": "${ true }"
+        }
+       }
+      }
+     },
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ $workflow.input.amount > 5 }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "when": "${ () }",
+             "then": "checkIfPath"
+            }
+           },
+           {
+            "checkIfNo": {
+             "then": "checkIfNo"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [
+           {
+            "forEach": {
+             "for": {
+              "each": "item",
+              "in": "${ $workflow.input.list }",
+              "at": "index"
+             },
+             "do": [
+              {
+               "messageSend": {
+                "call": "chat.message.send:1@default",
+                "with": {},
+                "export": {
+                 "as": "${ $context + { messageSend: . } }"
+                }
+               }
+              }
+             ]
+            }
+           }
+          ],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        },
+        {
+         "checkIfNo": {
+          "do": [],
+          "metadata": {
+           "label": "Otherwise"
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "wait": {
+       "wait": "PT1H"
+      }
+     },
+     {
+      "waitFor": {
+       "listen": {
+        "to": {
+         "one": {
+          "with": {
+           "type": ""
+          }
+         }
+        }
+       },
+       "export": {
+        "as": "${ $context + { waitFor: . } }"
+       }
+      }
+     },
+     {
+      "tryThis": {
+       "try": [],
+       "catch": {
+        "as": "error",
+        "do": [
+         {
+          "itemCreate": {
+           "call": "todos.item.create:1@default",
+           "with": {},
+           "export": {
+            "as": "${ $context + { itemCreate: . } }"
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "move",
+    "/do/0/sheetRead",
+    "/do/3/checkIf/do/1/checkIfYes/do",
+    1
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "filter": {
+       "set": {
+        "items": "${ ($workflow.input.list) | map(select(true)) }"
+       },
+       "export": {
+        "as": "${ $context + { filter: . } }"
+       },
+       "metadata": {
+        "listFilter": {
+         "list": "${ $workflow.input.list }",
+         "when": "${ true }"
+        }
+       }
+      }
+     },
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ $workflow.input.amount > 5 }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "when": "${ () }",
+             "then": "checkIfPath"
+            }
+           },
+           {
+            "checkIfNo": {
+             "then": "checkIfNo"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [
+           {
+            "forEach": {
+             "for": {
+              "each": "item",
+              "in": "${ $workflow.input.list }",
+              "at": "index"
+             },
+             "do": [
+              {
+               "messageSend": {
+                "call": "chat.message.send:1@default",
+                "with": {},
+                "export": {
+                 "as": "${ $context + { messageSend: . } }"
+                }
+               }
+              }
+             ]
+            }
+           },
+           {
+            "sheetRead": {
+             "call": "office.sheet.read:1@default",
+             "with": {},
+             "export": {
+              "as": "${ $context + { sheetRead: . } }"
+             }
+            }
+           }
+          ],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        },
+        {
+         "checkIfNo": {
+          "do": [],
+          "metadata": {
+           "label": "Otherwise"
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "wait": {
+       "wait": "PT1H"
+      }
+     },
+     {
+      "waitFor": {
+       "listen": {
+        "to": {
+         "one": {
+          "with": {
+           "type": ""
+          }
+         }
+        }
+       },
+       "export": {
+        "as": "${ $context + { waitFor: . } }"
+       }
+      }
+     },
+     {
+      "tryThis": {
+       "try": [],
+       "catch": {
+        "as": "error",
+        "do": [
+         {
+          "itemCreate": {
+           "call": "todos.item.create:1@default",
+           "with": {},
+           "export": {
+            "as": "${ $context + { itemCreate: . } }"
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "move",
+    "/do/0/filter",
+    "/do",
+    3
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ $workflow.input.amount > 5 }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "when": "${ () }",
+             "then": "checkIfPath"
+            }
+           },
+           {
+            "checkIfNo": {
+             "then": "checkIfNo"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [
+           {
+            "forEach": {
+             "for": {
+              "each": "item",
+              "in": "${ $workflow.input.list }",
+              "at": "index"
+             },
+             "do": [
+              {
+               "messageSend": {
+                "call": "chat.message.send:1@default",
+                "with": {},
+                "export": {
+                 "as": "${ $context + { messageSend: . } }"
+                }
+               }
+              }
+             ]
+            }
+           },
+           {
+            "sheetRead": {
+             "call": "office.sheet.read:1@default",
+             "with": {},
+             "export": {
+              "as": "${ $context + { sheetRead: . } }"
+             }
+            }
+           }
+          ],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "then": "exit",
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        },
+        {
+         "checkIfNo": {
+          "do": [],
+          "metadata": {
+           "label": "Otherwise"
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "filter": {
+       "set": {
+        "items": "${ ($workflow.input.list) | map(select(true)) }"
+       },
+       "export": {
+        "as": "${ $context + { filter: . } }"
+       },
+       "metadata": {
+        "listFilter": {
+         "list": "${ $workflow.input.list }",
+         "when": "${ true }"
+        }
+       }
+      }
+     },
+     {
+      "wait": {
+       "wait": "PT1H"
+      }
+     },
+     {
+      "waitFor": {
+       "listen": {
+        "to": {
+         "one": {
+          "with": {
+           "type": ""
+          }
+         }
+        }
+       },
+       "export": {
+        "as": "${ $context + { waitFor: . } }"
+       }
+      }
+     },
+     {
+      "tryThis": {
+       "try": [],
+       "catch": {
+        "as": "error",
+        "do": [
+         {
+          "itemCreate": {
+           "call": "todos.item.create:1@default",
+           "with": {},
+           "export": {
+            "as": "${ $context + { itemCreate: . } }"
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "unpath",
+    "/do/1/checkIf",
+    "checkIfNo"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "sheetRead2": {
+       "call": "office.sheet.read:1@default",
+       "with": {},
+       "export": {
+        "as": "${ $context + { sheetRead2: . } }"
+       }
+      }
+     },
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ $workflow.input.amount > 5 }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "then": "checkIfPath"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [
+           {
+            "forEach": {
+             "for": {
+              "each": "item",
+              "in": "${ $workflow.input.list }",
+              "at": "index"
+             },
+             "do": [
+              {
+               "messageSend": {
+                "call": "chat.message.send:1@default",
+                "with": {},
+                "export": {
+                 "as": "${ $context + { messageSend: . } }"
+                }
+               }
+              }
+             ]
+            }
+           },
+           {
+            "sheetRead": {
+             "call": "office.sheet.read:1@default",
+             "with": {},
+             "export": {
+              "as": "${ $context + { sheetRead: . } }"
+             }
+            }
+           }
+          ],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "filter": {
+       "set": {
+        "items": "${ ($workflow.input.list) | map(select(true)) }"
+       },
+       "export": {
+        "as": "${ $context + { filter: . } }"
+       },
+       "metadata": {
+        "listFilter": {
+         "list": "${ $workflow.input.list }",
+         "when": "${ true }"
+        }
+       }
+      }
+     },
+     {
+      "wait": {
+       "wait": "PT1H"
+      }
+     },
+     {
+      "waitFor": {
+       "listen": {
+        "to": {
+         "one": {
+          "with": {
+           "type": ""
+          }
+         }
+        }
+       },
+       "export": {
+        "as": "${ $context + { waitFor: . } }"
+       }
+      }
+     },
+     {
+      "tryThis": {
+       "try": [],
+       "catch": {
+        "as": "error",
+        "do": [
+         {
+          "itemCreate": {
+           "call": "todos.item.create:1@default",
+           "with": {},
+           "export": {
+            "as": "${ $context + { itemCreate: . } }"
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "does": [
+    "remove",
+    "/do/0/sheetRead2"
+   ],
+   "makes": {
+    "document": {
+     "dsl": "1.0.0",
+     "namespace": "default",
+     "name": "flow",
+     "version": "1.0.0",
+     "title": "A flow"
+    },
+    "input": {
+     "schema": {
+      "format": "json",
+      "document": {
+       "type": "object",
+       "properties": {
+        "amount": {
+         "type": "number"
+        },
+        "list": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       },
+       "required": [
+        "amount"
+       ]
+      }
+     }
+    },
+    "do": [
+     {
+      "checkIf": {
+       "do": [
+        {
+         "checkIfCondition": {
+          "switch": [
+           {
+            "checkIfYes": {
+             "when": "${ $workflow.input.amount > 5 }",
+             "then": "checkIfYes"
+            }
+           },
+           {
+            "checkIfPath": {
+             "then": "checkIfPath"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "checkIfYes": {
+          "do": [
+           {
+            "forEach": {
+             "for": {
+              "each": "item",
+              "in": "${ $workflow.input.list }",
+              "at": "index"
+             },
+             "do": [
+              {
+               "messageSend": {
+                "call": "chat.message.send:1@default",
+                "with": {},
+                "export": {
+                 "as": "${ $context + { messageSend: . } }"
+                }
+               }
+              }
+             ]
+            }
+           },
+           {
+            "sheetRead": {
+             "call": "office.sheet.read:1@default",
+             "with": {},
+             "export": {
+              "as": "${ $context + { sheetRead: . } }"
+             }
+            }
+           }
+          ],
+          "then": "exit",
+          "metadata": {
+           "label": "Yes"
+          }
+         }
+        },
+        {
+         "checkIfPath": {
+          "do": [],
+          "metadata": {
+           "label": "Third"
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "filter": {
+       "set": {
+        "items": "${ ($workflow.input.list) | map(select(true)) }"
+       },
+       "export": {
+        "as": "${ $context + { filter: . } }"
+       },
+       "metadata": {
+        "listFilter": {
+         "list": "${ $workflow.input.list }",
+         "when": "${ true }"
+        }
+       }
+      }
+     },
+     {
+      "wait": {
+       "wait": "PT1H"
+      }
+     },
+     {
+      "waitFor": {
+       "listen": {
+        "to": {
+         "one": {
+          "with": {
+           "type": ""
+          }
+         }
+        }
+       },
+       "export": {
+        "as": "${ $context + { waitFor: . } }"
+       }
+      }
+     },
+     {
+      "tryThis": {
+       "try": [],
+       "catch": {
+        "as": "error",
+        "do": [
+         {
+          "itemCreate": {
+           "call": "todos.item.create:1@default",
+           "with": {},
+           "export": {
+            "as": "${ $context + { itemCreate: . } }"
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "variables": [
+  {
+   "at": "/do/0/checkIf",
+   "reads": [
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "amount"
+     ],
+     "schema": {
+      "type": "number"
+     }
+    },
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "list"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "/do/0/checkIf/do/1/checkIfYes/do/0/forEach",
+   "reads": [
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "amount"
+     ],
+     "schema": {
+      "type": "number"
+     }
+    },
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "list"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "/do/0/checkIf/do/1/checkIfYes/do/0/forEach/do/0/messageSend",
+   "reads": [
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "amount"
+     ],
+     "schema": {
+      "type": "number"
+     }
+    },
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "list"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    {
+     "variable": "item",
+     "path": [],
+     "schema": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "variable": "item",
+     "path": [
+      "name"
+     ],
+     "schema": {
+      "type": "string"
+     }
+    },
+    {
+     "variable": "index",
+     "path": [],
+     "schema": {
+      "type": "integer"
+     }
+    }
+   ]
+  },
+  {
+   "at": "/do/0/checkIf/do/1/checkIfYes/do/1/sheetRead",
+   "reads": [
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "amount"
+     ],
+     "schema": {
+      "type": "number"
+     }
+    },
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "list"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "/do/1/filter",
+   "reads": [
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "amount"
+     ],
+     "schema": {
+      "type": "number"
+     }
+    },
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "list"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "/do/2/wait",
+   "reads": [
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "amount"
+     ],
+     "schema": {
+      "type": "number"
+     }
+    },
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "list"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    {
+     "variable": "context",
+     "path": [
+      "filter"
+     ],
+     "schema": {
+      "type": "object",
+      "properties": {
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "variable": "context",
+     "path": [
+      "filter",
+      "items"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "/do/3/waitFor",
+   "reads": [
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "amount"
+     ],
+     "schema": {
+      "type": "number"
+     }
+    },
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "list"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    {
+     "variable": "context",
+     "path": [
+      "filter"
+     ],
+     "schema": {
+      "type": "object",
+      "properties": {
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "variable": "context",
+     "path": [
+      "filter",
+      "items"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "/do/4/tryThis",
+   "reads": [
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "amount"
+     ],
+     "schema": {
+      "type": "number"
+     }
+    },
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "list"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    {
+     "variable": "context",
+     "path": [
+      "filter"
+     ],
+     "schema": {
+      "type": "object",
+      "properties": {
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "variable": "context",
+     "path": [
+      "filter",
+      "items"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    {
+     "variable": "context",
+     "path": [
+      "waitFor"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "data": {
+         "type": "object"
+        },
+        "subject": {
+         "type": "string"
+        },
+        "type": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "/do/4/tryThis/catch/do/0/itemCreate",
+   "reads": [
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "amount"
+     ],
+     "schema": {
+      "type": "number"
+     }
+    },
+    {
+     "variable": "workflow",
+     "path": [
+      "input",
+      "list"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    {
+     "variable": "context",
+     "path": [
+      "filter"
+     ],
+     "schema": {
+      "type": "object",
+      "properties": {
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "variable": "context",
+     "path": [
+      "filter",
+      "items"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    {
+     "variable": "context",
+     "path": [
+      "waitFor"
+     ],
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "data": {
+         "type": "object"
+        },
+        "subject": {
+         "type": "string"
+        },
+        "type": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    {
+     "variable": "error",
+     "path": [],
+     "schema": {
+      "type": "object"
+     }
+    },
+    {
+     "variable": "error",
+     "path": [
+      "title"
+     ],
+     "schema": {
+      "type": "string"
+     }
+    },
+    {
+     "variable": "error",
+     "path": [
+      "code"
+     ],
+     "schema": {
+      "type": "string"
+     }
+    },
+    {
+     "variable": "error",
+     "path": [
+      "type"
+     ],
+     "schema": {
+      "type": "string"
+     }
+    },
+    {
+     "variable": "error",
+     "path": [
+      "status"
+     ],
+     "schema": {
+      "type": "integer"
+     }
+    },
+    {
+     "variable": "error",
+     "path": [
+      "detail"
+     ],
+     "schema": {
+      "type": "string"
+     }
+    }
+   ]
+  }
+ ],
+ "conditions": [
+  {
+   "when": "${ $workflow.input.amount > 5 }",
+   "writes": "${ $workflow.input.amount > 5 }"
+  },
+  {
+   "when": "${ $workflow.input.name == \"5\" }",
+   "writes": "${ $workflow.input.name == \"5\" }"
+  },
+  {
+   "when": "${ $context.read.text == \"a > b\" }",
+   "writes": "${ $context.read.text == \"a > b\" }"
+  },
+  {
+   "when": "${ ($context.read.text | tostring | contains(\"x\")) }",
+   "writes": "${ ($context.read.text | tostring | contains(\"x\")) }"
+  },
+  {
+   "when": "${ $context.read.tags | contains(\"x\") }",
+   "writes": "${ ($context.read.tags | contains(\"x\")) }"
+  },
+  {
+   "when": "${ ($context.read.text == null or $context.read.text == \"\") }",
+   "writes": "${ ($context.read.text == null or $context.read.text == \"\") }"
+  },
+  {
+   "when": "${ $context.read.ok != true }",
+   "writes": "${ $context.read.ok != true }"
+  },
+  {
+   "when": "${ () }",
+   "writes": "${ () }"
+  },
+  {
+   "when": "${ true }",
+   "writes": "${ () }"
+  },
+  {
+   "when": "${ $context.a.b <= () }",
+   "writes": "${ $context.a.b <= () }"
+  },
+  {
+   "when": "${ $context.a + 1 > 2 }",
+   "writes": null
+  },
+  {
+   "when": "${ $context.a[0].b >= 3 }",
+   "writes": "${ $context.a[0].b >= 3 }"
+  }
+ ],
+ "items": [
+  {
+   "when": "${ .name == \"x\" }",
+   "writes": "${ .name == \"x\" }"
+  },
+  {
+   "when": "${ .[\"a b\"] > 3 }",
+   "writes": "${ .[\"a b\"] > 3 }"
+  },
+  {
+   "when": "${ (.tags | tostring | contains(\"x\")) }",
+   "writes": "${ (.tags | tostring | contains(\"x\")) }"
+  }
+ ],
+ "rules": [
+  {
+   "when": "${ $a.b > 1 and $a.c == \"x and y\" }",
+   "reads": {
+    "join": "and",
+    "always": false,
+    "parts": [
+     "$a.b > 1",
+     "$a.c == \"x and y\""
+    ],
+    "rows": [
+     null,
+     null
+    ]
+   }
+  },
+  {
+   "when": "${ $a.b > 1 or ($a.c == 2 and ($a.d == 3 or ())) }",
+   "reads": {
+    "join": "or",
+    "always": false,
+    "parts": [
+     "$a.b > 1",
+     "($a.c == 2 and ($a.d == 3 or ()))"
+    ],
+    "rows": [
+     null,
+     {
+      "join": "and",
+      "always": false,
+      "parts": [
+       "$a.c == 2",
+       "($a.d == 3 or ())"
+      ],
+      "rows": [
+       null,
+       {
+        "join": "or",
+        "always": false,
+        "parts": [
+         "$a.d == 3",
+         "()"
+        ],
+        "rows": [
+         null,
+         null
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "when": "${ $a.b > 1 and $a.c == 2 or $a.d == 3 }",
+   "reads": null
+  },
+  {
+   "when": "${ ($a.b | contains(\"x\")) and $a.c == 1 }",
+   "reads": {
+    "join": "and",
+    "always": false,
+    "parts": [
+     "($a.b | contains(\"x\"))",
+     "$a.c == 1"
+    ],
+    "rows": [
+     null,
+     null
+    ]
+   }
+  },
+  {
+   "when": "${ $a.b | contains(\"x\") }",
+   "reads": {
+    "join": "and",
+    "always": false,
+    "parts": [
+     "($a.b | contains(\"x\"))"
+    ],
+    "rows": [
+     null
+    ]
+   }
+  },
+  {
+   "when": "${ true }",
+   "reads": {
+    "join": "and",
+    "always": true,
+    "parts": [
+     "true"
+    ],
+    "rows": [
+     null
+    ]
+   }
+  },
+  {
+   "when": "${ (() and ()) }",
+   "reads": {
+    "join": "and",
+    "always": false,
+    "parts": [
+     "(() and ())"
+    ],
+    "rows": [
+     {
+      "join": "and",
+      "always": false,
+      "parts": [
+       "()",
+       "()"
+      ],
+      "rows": [
+       null,
+       null
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "when": "${ $a | length > 3 }",
+   "reads": null
+  }
+ ]
+}

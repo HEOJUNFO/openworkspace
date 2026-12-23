@@ -1,0 +1,22 @@
+# Material Symbols this app draws beside the shared ones.
+assignment
+wand_stars
+back_hand
+bolt
+call_split
+data_object
+database
+keyboard_arrow_up
+explore
+fit_screen
+hub
+redo
+route
+school
+science
+shield
+slideshow
+table
+webhook
+zoom_in
+zoom_out
