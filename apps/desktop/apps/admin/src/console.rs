@@ -3,6 +3,7 @@
 use crate::{
     catalog::{self, Section, Spec},
     home::Home,
+    knowledge::Knowledge,
     known::Known,
     module::ModuleSettings,
     settings,
@@ -412,6 +413,10 @@ impl Page for Console {
             let page: Option<Box<dyn Opened>> = match catalog::find(&id) {
                 Some(spec) => Some((spec.make)(window, cx)),
                 None if id.contains('.') => None,
+                // Knowledge has more than its settings.
+                None if id == "knowledge" => Some(Box::new(
+                    cx.new(|cx| Board::new(window, cx, Knowledge::new)),
+                )),
                 None => {
                     let module = id.clone();
                     Some(Box::new(cx.new(|cx| {

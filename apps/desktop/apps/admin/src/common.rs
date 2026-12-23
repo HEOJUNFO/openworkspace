@@ -13,8 +13,7 @@ pub use gpui_component::{
     Disableable, Sizable,
     button::{Button, ButtonVariants},
 };
-use ows_client::CallError;
-pub use ows_client::{Api, api::Answer};
+pub use ows_client::{Api, CallError, api::Answer};
 pub use ows_ui::{
     Named, Paints, Route, When, Words, Workspace,
     board::{

@@ -11,29 +11,57 @@ macro_rules! admin {
 
 mod account;
 mod apps;
+mod assistant;
 mod catalog;
 mod code;
 mod common;
 mod connections;
 mod console;
+mod developer;
 mod directory;
 mod home;
 mod intelligence;
+mod knowledge;
 mod known;
+mod mail;
 mod module;
+mod office;
+mod own_security;
 mod pages;
 mod reporting;
 mod security;
 mod settings;
 mod storage;
 
-use ows_ui::{Entry, page};
+use gpui::AppContext;
+use ows_ui::{Entry, board::Board, page};
 
-pub fn entry() -> Entry {
+fn add_texts() {
     ows_ui::texts::add(
         include_str!("../texts/en.json"),
         include_str!("../texts/zh-CN.json"),
     );
+}
+
+/// "Signing in and security": the person's own ways to sign in. Everyone has it, among their own settings.
+pub fn security() -> Entry {
+    add_texts();
+    Entry {
+        id: "security",
+        name: "admin.identity.security.title",
+        icon: "shield",
+        module: "identity",
+        routes: &["security"],
+        pinned: false,
+        admins: false,
+        page: |window, cx| {
+            Box::new(cx.new(|cx| Board::new(window, cx, own_security::Security::new)))
+        },
+    }
+}
+
+pub fn entry() -> Entry {
+    add_texts();
     Entry {
         id: "admin",
         name: "admin.name",

@@ -27,6 +27,13 @@ pub struct Session {
     pub enabled_suites: Vec<String>,
     pub models_configured: bool,
     pub workspaces: Vec<Organization>,
+    pub methods: Vec<Method>,
+}
+/// A way to sign in. The workspace's own accounts begin somewhere; a deployment for one person has none.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Method {
+    pub start: Option<serde_json::Value>,
 }
 
 /// What someone who is no administrator of the organization was given: the privileges in all of it, and in a
@@ -171,6 +178,11 @@ impl Known {
     pub fn is_deployment(cx: &App) -> bool {
         let me = &Workspace::of(cx).me;
         me.scopes.iter().any(|scope| scope == "admin")
+    }
+    /// Whether people sign in with accounts here.
+    pub fn has_accounts(cx: &App) -> bool {
+        let session = Self::of(cx).session.ready();
+        session.is_some_and(|session| session.methods.iter().any(|one| one.start.is_some()))
     }
     /// Whether they hold a privilege, in the organization or in some department.
     pub fn may(privilege: &str, cx: &App) -> bool {
