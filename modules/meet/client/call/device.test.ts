@@ -23,11 +23,19 @@ const client = ((mediasoupClient as unknown as { default?: typeof mediasoupClien
 const fake = client.testFakeParameters;
 const router = () => fake.generateRouterRtpCapabilities() as unknown as MediaRtpCapabilities;
 
+/** What the stand-in browser has, with H.264 as a call carries it: it lacks that by itself. */
+function withH264(): types.RtpCapabilities {
+  const native = fake.generateNativeRtpCapabilities();
+  native.codecs!.push({ mimeType: "video/h264", kind: "video", preferredPayloadType: 125, clockRate: 90000, rtcpFeedback: [{ type: "nack" }],
+    parameters: { "level-asymmetry-allowed": 1, "packetization-mode": 1, "profile-level-id": "42e01f" } });
+  return native;
+}
+
 /** The engine with its stand-in for a browser. `transports` are the library's own, to make their connection fail. */
-function engine() {
+function engine(native = fake.generateNativeRtpCapabilities) {
   const transports: types.Transport[] = [];
   const load = async (): Promise<MediaEngine> => ({ Device: { async factory() {
-    const device = await client.Device.factory({ handlerFactory: client.FakeHandler.createFactory(fake) });
+    const device = await client.Device.factory({ handlerFactory: client.FakeHandler.createFactory({ ...fake, generateNativeRtpCapabilities: native }) });
     device.observer.on("newtransport", (transport) => { transports.push(transport); });
     return device;
   } } });
@@ -160,6 +168,32 @@ test("a receiving transport connects when it is first used, hands each consumer'
   assert.deepEqual([voice.track.readyState, picture.track.readyState], ["ended", "live"]);
   recv.close();
   assert.equal(picture.track.readyState, "ended");
+});
+
+test("video names a codec everyone in the call receives, whatever its source, and says which it was (RTC-031)", async () => {
+  const device = (await loadMediaDevice({ engine: engine(withH264).load }))!;
+  assert.deepEqual(supportedCodecs(await device.load(router())).video, ["video/VP8", "video/H264"]);
+  const sent: unknown[] = [];
+  const send = device.sendTransport(description("send"), {
+    connect: async () => {}, failed: () => {},
+    produce: async (source, rtpParameters) => { sent.push([source, rtpParameters.codecs?.filter((codec) => !codec.mimeType.endsWith("/rtx")).map((codec) => codec.mimeType.toLowerCase())]); return "p" + sent.length; },
+  });
+  const said: unknown[] = [];
+  for (const codecs of [["video/VP8", "video/H264"], ["video/VP8"], ["video/H264"], undefined]) for (const source of ["camera", "screen"] as const) {
+    said.push((await send.produce(capture("video", source), source, codecs)).codec);
+  }
+  assert.deepEqual(sent, [["camera", ["video/vp8"]], ["screen", ["video/vp8"]], ["camera", ["video/vp8"]], ["screen", ["video/vp8"]],
+    ["camera", ["video/h264"]], ["screen", ["video/h264"]], ["camera", ["video/vp8"]], ["screen", ["video/vp8"]]]);
+  assert.deepEqual(said, ["video/VP8", "video/VP8", "video/VP8", "video/VP8", "video/H264", "video/H264", "video/VP8", "video/VP8"]);
+  assert.equal((await send.produce(capture("audio", "mic"), "microphone", ["video/VP8"])).codec, undefined, "sound has one codec, and nothing to choose");
+  assert.deepEqual([device.canProduce("video", ["video/VP8"]), device.canProduce("video", ["video/H264"]), device.canProduce("audio", ["video/H264"])], [true, true, true]);
+
+  // A device without H.264 does not claim it, and sends what it has rather than nothing.
+  const older = (await loadMediaDevice({ engine: engine().load }))!;
+  await older.load(router());
+  assert.deepEqual([older.canProduce("video", ["video/VP8"]), older.canProduce("video", ["video/H264"])], [true, false]);
+  const only = older.sendTransport(description("send"), { connect: async () => {}, failed: () => {}, produce: async () => "p" });
+  assert.equal((await only.produce(capture("video", "camera"), "camera", ["video/H264"])).codec, "video/VP8");
 });
 
 test("a transport whose connection failed says so once it has, and a passing disconnection does not", async () => {

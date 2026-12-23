@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CALL_DEFAULTS, type ProducerView, type TrackSource } from "@open-workspace/core/call";
-import type { SignalingChange, SignalingError, SignalingSnapshot } from "@open-workspace/core/call-signaling";
+import { CALL_DEFAULTS, kindOfSource, type ProducerView, type TrackSource } from "@open-workspace/core/call";
+import { CALL_CODECS, type SignalingChange, type SignalingError, type SignalingSnapshot } from "@open-workspace/core/call-signaling";
 import type { MediaRtpCapabilities } from "@open-workspace/core/media-service";
 import { startCallMedia, type CallMediaOptions, type MediaDevice } from "./session.ts";
 import { SignalingRefused, type Signaling, type SignalingOptions } from "./signaling.ts";
@@ -22,12 +22,12 @@ const settled = async () => { for (let turn = 0; turn < 40; turn++) await new Pr
 function call(producers: ProducerView[] = []) {
   const asked: string[] = [];
   const refuse = new Map<string, SignalingError>();
-  const state = { epoch: 1, version: 5, producers, own: { transports: [] as { id: string; direction: "send" | "recv"; connected: boolean }[], producers: [], consumers: [] }, made: 0 };
+  const state = { epoch: 1, version: 5, producers, own: { transports: [] as { id: string; direction: "send" | "recv"; connected: boolean }[], producers: [], consumers: [] }, made: 0, video: [...CALL_CODECS.video] };
   let channel: SignalingOptions | undefined;
   const opened: { grant: string; resume?: boolean }[] = [];
   const snapshot = (): SignalingSnapshot => ({
     call: { id: "call" } as SignalingSnapshot["call"], you: { participant: "p-ada", endpoint: "ada-desk", role: "participant", actions: ["call.join", "media.subscribe", "media.publishAudio"] },
-    producers: state.producers, own: state.own, mediaEpoch: state.epoch, mediaVersion: state.version, routerRtpCapabilities: chrome, codecs: { audio: ["audio/opus"], video: ["video/VP8", "video/H264"] },
+    producers: state.producers, own: state.own, mediaEpoch: state.epoch, mediaVersion: state.version, routerRtpCapabilities: chrome, codecs: { audio: ["audio/opus"], video: state.video },
   });
   const signaling = (options: SignalingOptions): Signaling => {
     channel = options;
@@ -68,13 +68,13 @@ function call(producers: ProducerView[] = []) {
 }
 
 /** A device that connects a transport the first time it is used, as a browser's does, and makes no connection at all. */
-function deviceOf(capabilities: MediaRtpCapabilities = chrome, options: { cannotConsume?: string } = {}) {
+function deviceOf(capabilities: MediaRtpCapabilities = chrome, options: { cannotConsume?: string; /** The video codecs it sends in, the one it prefers first. */ sends?: string[] } = {}) {
   const did: string[] = [];
   /** By transport: says that its connection failed, as a peer connection does. */
   const fail = new Map<string, () => void>();
   const device: MediaDevice = {
     async load() { did.push("load"); return capabilities; },
-    canProduce: (kind) => (capabilities.codecs ?? []).some((codec) => codec.mimeType.toLowerCase().startsWith(kind + "/")),
+    canProduce: (kind, among) => (!among || !!options.sends?.some((codec) => among.includes(codec))) && (capabilities.codecs ?? []).some((codec) => codec.mimeType.toLowerCase().startsWith(kind + "/")),
     recvTransport(description, handlers) {
       let connected = false;
       fail.set(description.id, handlers.failed);
@@ -92,11 +92,13 @@ function deviceOf(capabilities: MediaRtpCapabilities = chrome, options: { cannot
       let connected = false;
       fail.set(description.id, handlers.failed);
       return {
-        async produce(sent, source) {
+        async produce(sent, source, codecs) {
+          const codec = kindOfSource(source) === "video" ? options.sends?.find((name) => codecs?.includes(name)) ?? options.sends?.[0] : undefined;
           if (!connected) { connected = true; await handlers.connect({ fingerprints: [] }); }
           await handlers.produce(source, { codecs: [] });
-          did.push(`send ${source} ${sent.id}`);
+          did.push(`send ${source} ${sent.id}${codec ? " " + codec.slice(6) : ""}`);
           return {
+            ...(codec ? { codec } : {}),
             pause: () => void did.push("pause " + source), resume: () => void did.push("resume " + source),
             replace: async (next) => void did.push(`replace ${source} ${next.id}`), close: () => void did.push("stop " + source),
           };
@@ -508,4 +510,217 @@ test("a gallery hold shows the avatar and returns the original track without sig
   assert.equal(media.state().remote[1].track, before[1]);
   assert.equal(server.asked.length, requests);
   await media.leave();
+});
+
+/** A device that prefers H.264 in a call, as an HD camera does, and what the server says of its own producers. */
+async function filming(sources: TrackSource[] = ["camera"], extra: Partial<CallMediaOptions> = {}, sends = ["video/H264", "video/VP8"]) {
+  const server = call();
+  const { device, did, fail } = deviceOf(chrome, { sends });
+  const media = start(server, { device, ...extra });
+  await settled();
+  const idOf = (source: TrackSource) => media.state().local[source]!.producer;
+  /** The server lists a producer of this device, as it does right after it was made. */
+  const listed = (source: TrackSource) => server.say({ type: "producer.added", producer: producer(idOf(source), source, "ada-desk") });
+  /** The server ends a producer: by default as its owner asked. */
+  const ended = (id: string, reason = "closed") => server.say({ type: "producer.removed", producer: id, reason });
+  const codecs = (...video: string[]) => server.say({ type: "codecs.changed", codecs: { audio: ["audio/opus"], video } });
+  for (const source of sources) { await media.publish(source, track(source)); listed(source); }
+  const mark = () => { const asked = server.asked.length, done = did.length; return () => ({ asked: server.asked.slice(asked), did: did.slice(done) }); };
+  return { server, media, did, fail, idOf, listed, ended, codecs, mark };
+}
+
+test("a running video is published again when the call's codecs no longer have its own, and stays on throughout (RTC-031)", async () => {
+  const { server, media, did, idOf, listed, ended, codecs, mark } = await filming(["microphone", "camera", "screen"]);
+  assert.deepEqual(did.filter((line) => line.startsWith("send")), ["send microphone microphone", "send camera camera H264", "send screen screen H264"]);
+  const before = { camera: idOf("camera"), screen: idOf("screen") };
+  const on: unknown[] = [];
+  media.subscribe(() => { on.push([!!media.state().local.camera, !!media.state().local.screen, media.state().stopped]); });
+
+  const since = mark();
+  codecs("video/VP8");
+  await settled();
+  // The server keeps one producer of a source, so the old one is closed first, and its end is waited for.
+  assert.deepEqual(since(), { asked: ["producer.close " + before.camera], did: ["stop camera"] });
+  ended(before.camera);
+  await settled();
+  ended(before.screen);
+  await settled();
+  assert.deepEqual(since(), {
+    asked: ["producer.close " + before.camera, "producer.create camera", "producer.close " + before.screen, "producer.create screen"],
+    did: ["stop camera", "send camera camera VP8", "stop screen", "send screen screen VP8"],
+  });
+  assert.notEqual(idOf("camera"), before.camera);
+  assert.ok(on.length > 2 && on.every((state) => JSON.stringify(state) === "[true,true,{}]"), "to the page the camera and the screen never went off");
+  for (const source of ["camera", "screen"] as const) listed(source);
+  // The end of the old one, said once more, does not end the new one.
+  ended(before.camera);
+  assert.ok(media.state().local.camera);
+
+  // H.264 is possible again, and gone again, as people come and go: nothing that runs is touched.
+  const quiet = mark();
+  for (const video of [["video/VP8", "video/H264"], ["video/VP8"], ["video/VP8", "video/H264"]]) { codecs(...video); await settled(); }
+  assert.deepEqual(quiet(), { asked: [], did: [] });
+  // A camera turned on from now on uses it.
+  await media.unpublish("camera");
+  await media.publish("camera", track("camera-again"));
+  assert.equal(did.at(-1), "send camera camera-again H264");
+  assert.equal(server.asked.filter((line) => line === "producer.create microphone").length, 1, "the microphone has nothing to do with it");
+});
+
+test("a paused camera is published again paused, and a camera published after the change is in the call's codec at once (RTC-012, RTC-031)", async () => {
+  const { media, did, idOf, ended, codecs, mark } = await filming();
+  await media.pause("camera");
+  const old = idOf("camera"), since = mark();
+  codecs("video/VP8");
+  await settled();
+  ended(old);
+  await settled();
+  assert.deepEqual(since(), { asked: ["producer.close " + old, "producer.create camera paused"], did: ["stop camera", "send camera camera VP8", "pause camera"] });
+  assert.equal(media.state().local.camera?.paused, true);
+  await media.resume("camera");
+  assert.equal(media.state().local.camera?.paused, false);
+  await media.publish("screen", track("screen"));
+  assert.equal(did.at(-1), "send screen screen VP8");
+});
+
+test("a camera that was on its way out when the codecs changed is published again as well (RTC-031)", async () => {
+  const server = call();
+  const { device, did } = deviceOf(chrome, { sends: ["video/H264", "video/VP8"] });
+  let first = true;
+  const media = start(server, { device, signaling(options) {
+    const channel = server.signaling(options), request = channel.request;
+    // The change overtakes the answer of the camera's own producer.
+    channel.request = async (method, payload) => {
+      const answer = await request(method, payload);
+      if (method === "producer.create" && first) { first = false; server.say({ type: "codecs.changed", codecs: { audio: ["audio/opus"], video: ["video/VP8"] } }); }
+      return answer;
+    };
+    return channel;
+  } });
+  await settled();
+  await media.publish("camera", track("camera"));
+  await settled();
+  assert.deepEqual(did.filter((line) => /^(send|stop)/.test(line)), ["send camera camera H264", "stop camera", "send camera camera VP8"]);
+  assert.ok(media.state().local.camera);
+});
+
+test("a device that has nothing better to send goes on with what it has (RTC-031)", async () => {
+  const { media, codecs, mark } = await filming(["camera"], {}, ["video/H264"]);
+  const since = mark();
+  codecs("video/VP8");
+  await settled();
+  assert.deepEqual([since(), !!media.state().local.camera], [{ asked: [], did: [] }, true]);
+});
+
+test("a camera that is being changed waits for its new track, and is then sent in the call's codec (RTC-011, RTC-031)", async () => {
+  const { server, media, idOf, ended, codecs, mark } = await filming([]);
+  const front = Object.assign(track("front"), { readyState: "live" });
+  await media.publish("camera", front);
+  const old = idOf("camera");
+  server.say({ type: "producer.added", producer: producer(old, "camera", "ada-desk") });
+  // The page stops one camera before it opens the other: meanwhile there is no track to publish.
+  Object.assign(front, { readyState: "ended" });
+  const since = mark();
+  codecs("video/VP8");
+  await settled();
+  assert.deepEqual(since(), { asked: [], did: [] });
+  const replaced = media.replace("camera", track("back"));
+  await settled();
+  ended(old);
+  await replaced;
+  assert.deepEqual(since(), { asked: ["producer.close " + old, "producer.create camera"], did: ["replace camera back", "stop camera", "send camera back VP8"] });
+});
+
+test("what a host stopped while its codec was being changed stays stopped, and so does what the rules no longer allow (RTC-012, RTC-031)", async () => {
+  const stopped = await filming();
+  let since = stopped.mark();
+  stopped.codecs("video/VP8");
+  await settled();
+  // The host was faster than this device's own closing: that is the end the server tells of.
+  stopped.ended(stopped.idOf("camera"), "stopped");
+  await settled();
+  assert.deepEqual(since().asked.map((line) => line.split(" ")[0]), ["producer.close"], "it is not published again");
+  assert.deepEqual([stopped.media.state().local.camera, stopped.media.state().stopped], [undefined, { camera: "stopped" }]);
+
+  const refused = await filming();
+  refused.server.refuse.set("producer.create camera", { code: "forbidden", reason: "stopped", message: "The call's rules do not let you do this." });
+  const old = refused.idOf("camera");
+  refused.codecs("video/VP8");
+  await settled();
+  refused.ended(old);
+  await settled();
+  assert.deepEqual([refused.media.state().local.camera, refused.media.state().stopped], [undefined, { camera: "policy" }]);
+});
+
+test("publishing again that fails for a moment is tried again, and one the connection cut off goes on when it is back (RTC-031, RTC-034)", async () => {
+  const wake: (() => void)[] = [];
+  const delay = () => new Promise<void>((resolve) => { wake.push(resolve); });
+  const { server, media, idOf, ended, codecs, mark } = await filming(["camera"], { delay });
+  const old = idOf("camera"), since = mark();
+  server.refuse.set("producer.create camera", { code: "unavailable", message: "The media service did not answer.", retryable: true });
+  codecs("video/VP8");
+  await settled();
+  ended(old);
+  await settled();
+  assert.deepEqual([media.state().local.camera?.producer, media.state().stopped], [old, {}], "the camera is still on for the page");
+  // Muting while there is nothing to mute at the server asks it nothing, and is kept for what comes.
+  await media.pause("camera");
+  // The connection is lost before the next try.
+  server.drop();
+  server.refuse.clear();
+  server.state.video = ["video/VP8"];
+  for (const resolve of wake.splice(0)) resolve();
+  await settled();
+  assert.equal(media.state().phase, "live");
+  assert.deepEqual(since().asked, ["producer.close " + old, "producer.create camera", "session.open", "producer.close " + old, "producer.create camera paused"]);
+  assert.deepEqual([media.state().local.camera?.paused, media.state().local.camera?.producer === old], [true, false]);
+
+  // One that never succeeds is given up after a few tries, and the page is told that the camera stopped.
+  const hopeless = await filming(["camera"]);
+  hopeless.server.refuse.set("producer.create camera", { code: "unavailable", message: "The media service did not answer.", retryable: true });
+  const gone = hopeless.idOf("camera");
+  hopeless.codecs("video/VP8");
+  await settled();
+  hopeless.ended(gone);
+  await settled(); await settled();
+  assert.deepEqual([hopeless.media.state().local.camera, hopeless.media.state().stopped, hopeless.server.asked.filter((line) => line === "producer.create camera").length], [undefined, { camera: "failed" }, 5]);
+});
+
+test("a change that came while the connection was away is caught up with, and a new epoch keeps a track's codec while everyone has it (RTC-031, RTC-034)", async () => {
+  const { server, media, did, idOf, ended, codecs, mark } = await filming();
+  const old = idOf("camera"), since = mark();
+  server.drop();
+  server.state.video = ["video/VP8"];
+  server.state.producers = [producer(old, "camera", "ada-desk")];
+  await settled();
+  ended(old);
+  await settled();
+  assert.deepEqual(since(), { asked: ["session.open", "producer.close " + old, "producer.create camera"], did: ["stop camera", "send camera camera VP8"] });
+
+  // The media is placed anew. Nobody receives yet, so every codec is possible: the track stays with the one it has.
+  server.state.epoch = 2;
+  server.state.producers = [];
+  server.state.own.transports = [];
+  server.state.video = [...CALL_CODECS.video];
+  server.say({ type: "media.epoch", mediaEpoch: 2, reason: "placed_again" });
+  await settled();
+  assert.equal(did.at(-1), "send camera camera VP8");
+  codecs("video/VP8");
+  await settled();
+  assert.equal(did.filter((line) => line.startsWith("send camera")).length, 3, "and is not published once more when the others are back");
+  assert.equal(media.state().phase, "live");
+});
+
+test("a track this device had no codec for is shown once its owner publishes it in one it has, and a change it does not know is passed over (RTC-031)", async () => {
+  const server = call([producer("cam", "camera")]);
+  server.refuse.set("consumer.create cam", { code: "unsupported", reason: "unsupported_codec", message: "This device has none of the codecs that track is sent in, and nothing converts it." });
+  const media = start(server, { device: deviceOf().device });
+  await settled();
+  const seen = () => media.state().remote.map((entry) => [entry.producer.id, !!entry.track, entry.problem]);
+  assert.deepEqual(seen(), [["cam", false, "unsupported_codec"]]);
+  server.say({ type: "codecs.changed", codecs: { audio: ["audio/opus"], video: ["video/VP8"] } });
+  server.state.producers = [producer("cam-again", "camera")];
+  server.say({ type: "something.newer" } as unknown as SignalingChange, { type: "producer.removed", producer: "cam", reason: "closed" }, { type: "producer.added", producer: producer("cam-again", "camera") });
+  await settled();
+  assert.deepEqual(seen(), [["cam-again", true, undefined]]);
 });

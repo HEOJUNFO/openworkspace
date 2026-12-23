@@ -1,6 +1,6 @@
 import type { CallLiveMessage } from "@open-workspace/core/call-agent";
 import { CALL_DEFAULTS, kindOfSource, type CallAction, type IceServer, type ProducerView, type TrackSource } from "@open-workspace/core/call";
-import { supportedCodecs, type ConsumerDescription, type SignalingEvent, type SignalingSnapshot, type TransportDescription } from "@open-workspace/core/call-signaling";
+import { CALL_CODECS, supportedCodecs, type ConsumerDescription, type SignalingEvent, type SignalingSnapshot, type TransportDescription } from "@open-workspace/core/call-signaling";
 import type { MediaDtlsParameters, MediaIceParameters, MediaRtpCapabilities, MediaRtpParameters } from "@open-workspace/core/media-service";
 import { openSignaling, SignalingRefused, type Signaling, type SignalingOptions } from "./signaling.ts";
 
@@ -13,6 +13,10 @@ import { openSignaling, SignalingRefused, type Signaling, type SignalingOptions 
  *   transport, a consumer for each track, the transport's connection when the device first needs it, and only then
  *   the consumer's resume, once its track is there, so that no first frame is lost and no tile stays black.
  * - A track this device cannot use is not shown as if it worked: its tile says the codec is the reason.
+ * - Video is sent in a codec every receiving device of the call has, as the server says it (RTC-031). When someone
+ *   joins who lacks the one in use, the track is published again in one they have: the old producer is closed first,
+ *   because the server keeps one of a source per device. The camera stays on meanwhile, muted if it was. A codec that
+ *   came back is used for tracks published from then on; nothing running is switched for its sake.
  * - A track a host stopped is gone, and is said to be: the page stops capturing, and publishing again is the
  *   person's own act (RTC-012).
  * - When the server places the media again, everything is set up again under the new epoch, and what was being
@@ -29,6 +33,8 @@ import { openSignaling, SignalingRefused, type Signaling, type SignalingOptions 
  */
 
 export interface DeviceProducer {
+  /** What a video track is sent in, by its name in `CALL_CODECS`. */
+  codec?: string;
   pause(): void;
   resume(): void;
   /** Sends another track in place of the one it has, as when a phone turns to its other camera: the producer stays (RTC-011). */
@@ -39,7 +45,12 @@ export interface DeviceProducer {
 export interface DeviceConsumer { track: MediaStreamTrack; held?(): boolean; close(): void }
 /** Takes the server's new ICE parameters, and the servers to use from now on, without making a new transport. */
 type RestartIce = (iceParameters: MediaIceParameters, iceServers?: IceServer[]) => Promise<void>;
-export interface DeviceSendTransport { produce(track: MediaStreamTrack, source: TrackSource): Promise<DeviceProducer>; restartIce?: RestartIce; close(): void }
+export interface DeviceSendTransport {
+  /** `codecs`: what video may be sent in now, by the names in `CALL_CODECS`; any of them without it. */
+  produce(track: MediaStreamTrack, source: TrackSource, codecs?: readonly string[]): Promise<DeviceProducer>;
+  restartIce?: RestartIce;
+  close(): void;
+}
 export interface DeviceRecvTransport { consume(consumer: ConsumerDescription): Promise<DeviceConsumer>; restartIce?: RestartIce; close(): void }
 /**
  * What a transport asks of the session: its connection at the server, and to be told how its own connection is:
@@ -50,8 +61,8 @@ export interface TransportHandlers { connect(dtlsParameters: MediaDtlsParameters
 export interface MediaDevice {
   /** Takes what the call's router speaks, and answers what this device can receive. */
   load(routerRtpCapabilities: MediaRtpCapabilities): Promise<MediaRtpCapabilities>;
-  /** Whether this device has a format of the call to send audio or video in. Asked once it is loaded. */
-  canProduce(kind: "audio" | "video"): boolean;
+  /** Whether this device has a format of the call to send audio or video in, or, where `among` names video codecs, one of those. Asked once it is loaded. */
+  canProduce(kind: "audio" | "video", among?: readonly string[]): boolean;
   /** Updates the ICE transport policy for subsequent transports (returns true if changed, false if unsupported/unchanged). */
   setIceTransportPolicy?(policy: RTCIceTransportPolicy): boolean | void;
   sendTransport(description: TransportDescription, handlers: TransportHandlers & { produce(source: TrackSource, rtpParameters: MediaRtpParameters): Promise<string> }): DeviceSendTransport;
@@ -125,6 +136,8 @@ export interface CallMedia {
 }
 
 const RETRIES = [1000, 2000, 4000];
+/** How long a producer's end is waited for before its track is published again. The server says it at once; this only keeps a lost word from holding the rest up. */
+const END_WAIT = 2000;
 /** Within this long, a device whose connection to the media keeps failing is set up again as often as `RETRIES` is long. */
 const RENEW_WINDOW = 60_000;
 /**
@@ -133,6 +146,12 @@ const RENEW_WINDOW = 60_000;
  * not a published default, and are to be measured with R9.
  */
 const ICE_WAITS = { restart: 10_000, disconnected: 2_000 };
+
+/**
+ * What this device publishes of a source. `closed`: it is being published again in another codec and has no producer
+ * at the moment; to the page it is still on. `tries`: how often that failed so far.
+ */
+interface Published { producer: string; device: DeviceProducer; track: MediaStreamTrack; paused: boolean; closed?: true; tries?: number }
 
 export function startCallMedia(options: CallMediaOptions): CallMedia {
   const { device, endpointId } = options;
@@ -163,7 +182,11 @@ export function startCallMedia(options: CallMediaOptions): CallMedia {
   // Only the subscribed videos count toward the grid. Waiting participants can greatly outnumber them.
   const playingVideos = new Map<string, TrackSource>();
   /** By source: what this device publishes. The track is kept to publish it again after the media was placed again. */
-  const published = new Map<TrackSource, { producer: string; device: DeviceProducer; track: MediaStreamTrack; paused: boolean }>();
+  const published = new Map<TrackSource, Published>();
+  /** The video codecs every receiving device of the call has, as the server last said (RTC-031). */
+  let shared: readonly string[] = CALL_CODECS.video;
+  /** By producer: called once the server said it is gone, for one this device closed to publish its track again. */
+  const ending = new Map<string, () => void>();
   const stopped: Partial<Record<TrackSource, string>> = {};
   let snapshotState: CallMediaState | undefined;
 
@@ -198,6 +221,7 @@ export function startCallMedia(options: CallMediaOptions): CallMedia {
     producers = snapshot.producers;
     actions = snapshot.you.actions;
     version = snapshot.mediaVersion;
+    shared = snapshot.codecs.video;
     if (signaling) signaling.mediaEpoch = snapshot.mediaEpoch;
   }
 
@@ -271,13 +295,60 @@ export function startCallMedia(options: CallMediaOptions): CallMedia {
     }) };
     return send;
   }
-  /** Publishes a track: the device connects the sending transport when it first needs it, then asks for the producer. */
-  async function produce(source: TrackSource, track: MediaStreamTrack, paused = false) {
+  /**
+   * Publishes a track: the device connects the sending transport when it first needs it, then asks for the producer.
+   * `before`: what the track was sent in until now. It stays with it where everyone still has it, so that a call whose
+   * people come and go does not change it back and forth.
+   */
+  async function produce(source: TrackSource, track: MediaStreamTrack, paused = false, before?: string) {
     if (paused) startPaused.add(source); else startPaused.delete(source);
-    const made = await (await sending()).transport.produce(track, source);
+    const made = await (await sending()).transport.produce(track, source, before && shared.includes(before) ? [before] : shared);
     if (paused) made.pause();
     published.set(source, { producer: producerOf.get(source) ?? "", device: made, track, paused });
     delete stopped[source];
+  }
+
+  /** Whether a source is to be published again: it is sent in what someone in the call cannot receive and this device can do better, or that was begun and not finished. */
+  const outdated = (source: TrackSource, local: Published) => local.closed ||
+    (kindOfSource(source) === "video" && !!local.device.codec && !shared.includes(local.device.codec) && !!device?.canProduce("video", shared));
+  /** Publishes again what is sent in a codec that not everyone in the call can receive any more (RTC-031). */
+  async function recode() {
+    for (const [source, local] of [...published]) if (published.get(source) === local && outdated(source, local)) await publishAgain(source, local);
+  }
+  async function publishAgain(source: TrackSource, local: Published) {
+    const channel = signaling, onto = send;
+    // Until the connection is back there is nobody to ask, and a track that ended is about to be replaced: both look here again.
+    const ready = () => !left && phase === "live" && !!channel && signaling === channel && !!onto && send === onto;
+    if (!ready() || local.track.readyState === "ended") return;
+    try {
+      // Nothing more is sent in the old codec. The server may also hold a producer of this source whose answer was lost.
+      local.closed = true;
+      try { local.device.close(); } catch { /* Closed already. */ }
+      const known = producers.filter((producer) => producer.endpoint === endpointId && producer.source === source).map((producer) => producer.id);
+      for (const id of new Set([local.producer, ...known])) if (id) {
+        // Its end is waited for, not only the answer: a host may have stopped it just before, and that is not undone here (RTC-012).
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const gone = known.includes(id) ? new Promise<void>((resolve) => { ending.set(id, resolve); timer = setTimeout(resolve, END_WAIT); }) : undefined;
+        try { await channel!.request("producer.close", { producer: id }); await gone; } finally { clearTimeout(timer); ending.delete(id); }
+      }
+      if (published.get(source) !== local || !ready()) return;
+      await produce(source, local.track, local.paused, local.device.codec);
+    } catch (error) {
+      // Stopped, turned off or left meanwhile: there is nothing to publish. Cut off: the resumed session goes on with it.
+      if (published.get(source) !== local || !ready()) return;
+      if ((local.track.readyState as MediaStreamTrackState) === "ended") return;
+      const refused = error instanceof SignalingRefused ? error : undefined;
+      const tries = local.tries ?? 0;
+      // What passes by itself, or is followed by a change that sets everything up again: the media was placed anew, a transport went.
+      const passing = refused?.retryable || refused?.code === "unavailable" || refused?.code === "not_found" || refused?.reason === "stale_epoch";
+      if (passing && tries < RETRIES.length) {
+        local.tries = tries + 1;
+        void delay(RETRIES[tries]).then(() => step(recode));
+        return;
+      }
+      published.delete(source);
+      stopped[source] = refused?.reason === "stopped" ? "policy" : "failed";
+    } finally { changed(); }
   }
 
   /** Sets the media up from a snapshot: the device, the receiving transport, every track, and what was published. */
@@ -298,7 +369,7 @@ export function startCallMedia(options: CallMediaOptions): CallMedia {
     // What this device was publishing is published again, paused if it was: the tracks are still the page's.
     for (const [source, local] of [...published]) {
       published.delete(source);
-      await produce(source, local.track, local.paused).catch(() => { stopped[source] = "failed"; });
+      await produce(source, local.track, local.paused, local.device.codec).catch(() => { stopped[source] = "failed"; });
     }
     changed();
   }
@@ -340,12 +411,15 @@ export function startCallMedia(options: CallMediaOptions): CallMedia {
           });
         }
         const local = gone?.endpoint === endpointId ? published.get(gone.source) : undefined;
-        if (gone && local && (local.producer === gone.id || !local.producer)) {
+        // Closed by this device to publish its track again: the source is still on.
+        const again = change.reason === "closed" && local?.closed;
+        if (gone && local && !again && (local.producer === gone.id || !local.producer)) {
           // Not by this device's asking: a host stopped it, the rules changed, the seat moved. The page stops capturing.
           try { local.device.close(); } catch { /* Closed at the server already. */ }
           published.delete(gone.source);
           if (change.reason !== "closed") stopped[gone.source] = change.reason;
         }
+        ending.get(change.producer)?.();
       } else if (change.type === "consumer.closed") {
         if (received.get(change.producer)?.consumer === change.consumer) forget(change.producer);
       } else if (change.type === "transport.closed") {
@@ -363,6 +437,10 @@ export function startCallMedia(options: CallMediaOptions): CallMedia {
           published.clear();
           send = undefined;
         }
+      } else if (change.type === "codecs.changed") {
+        shared = change.codecs.video;
+        // Also when nothing is published yet: a camera may be on its way out in what was right a moment ago.
+        void step(recode);
       } else if (change.type === "call.changed") options.onCallChanged?.();
     }
     version = Math.max(version, event.mediaVersion);
@@ -397,6 +475,7 @@ export function startCallMedia(options: CallMediaOptions): CallMedia {
       for (const producer of snapshot.producers) await receive(producer);
       // What failed while signaling was away is restarted now that the server can be asked.
       for (const [id, state] of [...ice]) if (state !== "connected") renew(id);
+      await recode();
       return;
     }
     tearDown();
@@ -425,7 +504,7 @@ export function startCallMedia(options: CallMediaOptions): CallMedia {
         if (restarted === undefined) return;
         clearTimeout(restarted);
         restarting.delete(id);
-        if (!restarting.size && phase === "reconnecting" && signaling) { phase = "live"; changed(); }
+        if (!restarting.size && phase === "reconnecting" && signaling) { phase = "live"; changed(); void step(recode); }
       },
     };
   }
@@ -549,12 +628,19 @@ export function startCallMedia(options: CallMediaOptions): CallMedia {
       local.device.pause();
       local.paused = true;
       changed();
-      if (local.producer && signaling) await signaling.request("producer.pause", { producer: local.producer });
+      if (local.producer && signaling && !local.closed) await signaling.request("producer.pause", { producer: local.producer });
     }),
     resume: (source) => step(async () => {
       const local = published.get(source);
       if (!local || !local.paused) return;
       if (phase !== "live" || !signaling) throw unavailable();
+      if (local.closed) {
+        // It has no producer to resume. The server is asked when the track is published again, no longer paused.
+        local.track.enabled = true;
+        local.paused = false;
+        await publishAgain(source, local);
+        return;
+      }
       if (local.producer) await signaling.request("producer.resume", { producer: local.producer });
       // It may have been stopped while the server was asked: then there is nothing to send again.
       if (published.get(source) !== local) return;
@@ -565,8 +651,10 @@ export function startCallMedia(options: CallMediaOptions): CallMedia {
     replace: (source, track) => step(async () => {
       const local = published.get(source);
       if (!local) throw unavailable();
-      await local.device.replace(track);
+      // While a camera is changed its old track is over already, so a change of codec that came meanwhile waits for the new one.
+      if (!local.closed) await local.device.replace(track);
       local.track = track;
+      if (outdated(source, local)) await publishAgain(source, local);
     }),
     async leave() {
       left = true;

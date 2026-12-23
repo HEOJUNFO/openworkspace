@@ -6,7 +6,7 @@ export function priorityProfile() {
   return { encodings: [{ priority: "high" as const, networkPriority: "high" as const }] };
 }
 
-/** Keep the exact profile negotiated with the router. A missing H.264 match leaves VP8 available.
+/** Keep the exact profile negotiated with the router. `codecs` are those the call can carry now (RTC-031): without H.264 among them, VP8 is taken.
  * Start with enough estimated bandwidth to open the HD layer. Congestion control can still lower it.
  */
 export function cameraProfile(source: TrackSource, handler: string, codecs: types.RtpCodecCapability[] | undefined,

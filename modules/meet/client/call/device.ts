@@ -1,5 +1,6 @@
 import type { types } from "mediasoup-client";
-import type { IceServer, TrackSource } from "@open-workspace/core/call";
+import { kindOfSource, type IceServer, type TrackSource } from "@open-workspace/core/call";
+import { CALL_CODECS } from "@open-workspace/core/call-signaling";
 import type { MediaDtlsParameters, MediaRtpCapabilities, MediaRtpParameters } from "@open-workspace/core/media-service";
 import { cameraProfile, priorityProfile } from "./camera-layers.ts";
 import { bufferScreen, watchGallery } from "./gallery.ts";
@@ -21,6 +22,8 @@ import type { MediaDevice, TransportHandlers } from "./session.ts";
  *   a source is the microphone, the camera or a screen travels with the track as the producer's own data.
  * - Tracks handed in stay the page's. Closing a producer or a transport stops none of them: the page stops what it
  *   captured (call/local.ts), so a track can be published again after the media was set up anew.
+ * - Video names its codec, always: one the session says everyone in the call can receive (RTC-031). Left to itself
+ *   the engine takes the router's first, whether or not the others have it.
  * - Nothing here captures, and nothing is sent that the session did not ask for.
  *
  * Large meetings may use two camera encodings. STUN and TURN servers arrive with the
@@ -42,6 +45,9 @@ export interface MediaDeviceOptions {
   /** The engine's own options for its device. A test names the handler here. */
   device?: types.DeviceOptions;
 }
+
+/** The name a call has for a video codec it carries. The engine's capabilities may write it in another case. */
+const callName = (mimeType?: string) => CALL_CODECS.video.find((name) => name.toLowerCase() === mimeType?.toLowerCase());
 
 async function mediasoupClient(): Promise<MediaEngine> {
   if (typeof RTCPeerConnection === "undefined") throw new Error("This browser has no WebRTC.");
@@ -92,12 +98,18 @@ export async function loadMediaDevice(options: MediaDeviceOptions = {}): Promise
     ...(policy ? { iceTransportPolicy: policy } : {}),
   });
 
+  /** What this device can send video in, in the router's order, by the call's names for them. */
+  const videoFormats = () => (device.sendRtpCapabilities.codecs ?? []).flatMap((codec) => {
+    const name = callName(codec.mimeType);
+    return name ? [{ name, codec }] : [];
+  });
+
   return {
     async load(routerRtpCapabilities) {
       if (!device.loaded) await device.load({ routerRtpCapabilities: routerRtpCapabilities as unknown as types.RtpCapabilities });
       return device.recvRtpCapabilities as unknown as MediaRtpCapabilities;
     },
-    canProduce: (kind) => device.loaded && device.canProduce(kind),
+    canProduce: (kind, among) => device.loaded && device.canProduce(kind) && (!among || kind === "audio" || videoFormats().some((format) => among.includes(format.name))),
     setIceTransportPolicy(next) {
       if (next === "relay" && !hasRelay) return false;
       if (policy === next) return false;
@@ -111,15 +123,21 @@ export async function loadMediaDevice(options: MediaDeviceOptions = {}): Promise
         handlers.produce(appData.source as TrackSource, rtpParameters as unknown as MediaRtpParameters).then((id) => done({ id }), failed);
       });
       return {
-        async produce(track, source) {
+        async produce(track, source, among = CALL_CODECS.video) {
+          const formats = kindOfSource(source) === "video" ? videoFormats() : [];
+          const shared = formats.filter((format) => among.includes(format.name));
+          // A device that can send none of what everyone receives sends what it has: some see it, and the others are told.
+          const codecs = (shared.length ? shared : formats).map((format) => format.codec);
           const profile = options.meeting && source === "camera"
-            ? cameraProfile(source, device.handlerName, device.sendRtpCapabilities.codecs, track.getSettings(), navigator.hardwareConcurrency)
+            ? cameraProfile(source, device.handlerName, codecs, track.getSettings(), navigator.hardwareConcurrency)
             : undefined;
           const priority = options.meeting && (source === "microphone" || source === "screen-audio" || source === "screen") && device.handlerName === "Chrome111"
             ? priorityProfile() : undefined;
-          const producer = await transport.produce({ track, stopTracks: false, appData: { source }, ...profile, ...priority });
+          const producer = await transport.produce({ track, stopTracks: false, appData: { source }, ...(codecs.length ? { codec: codecs[0] } : {}), ...profile, ...priority });
           if (profile) watchCameraUplink(producer);
+          const sent = codecs.length ? callName(producer.rtpParameters.codecs[0]?.mimeType) : undefined;
           return {
+            ...(sent ? { codec: sent } : {}),
             pause: () => producer.pause(),
             resume: () => producer.resume(),
             replace: (next) => producer.replaceTrack({ track: next }),
