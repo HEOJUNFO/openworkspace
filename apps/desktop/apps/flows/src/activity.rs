@@ -254,6 +254,7 @@ impl Activity {
         row()
             .flex_wrap()
             .gap(px(8.))
+            .when(self.only.is_some(), |filters| filters.px(px(12.)))
             .when(self.only.is_none(), |filters| {
                 filters.child(
                     Button::new("activity-flow")
@@ -270,6 +271,7 @@ impl Activity {
                             let of = of.clone();
                             choose(
                                 cx.text("flows.activity.flow"),
+                                cx.text("flows.choose.search"),
                                 offers,
                                 move |id, _, cx| {
                                     of.update(cx, |this, cx| {

@@ -1,12 +1,12 @@
 //! A flow as the workspace has it. Its definition is kept as it was written: a field this client does not know, from a
 //! program or a newer page, goes back with the rest.
 
-use gpui::{Context, Window};
+use gpui::{Context, Subscription, Window};
 use ows_api::{
     Capability,
     automation::{self, flow_get::Flow as View},
 };
-use ows_ui::{CallError, Calls, Route, open};
+use ows_ui::{CallError, Calls, News, Route, Workspace, open};
 use serde_json::{Value, json};
 use std::{marker::PhantomData, ops::Deref};
 
@@ -103,6 +103,29 @@ pub fn empty(title: &str) -> Value {
 /// Whether a run has ended.
 pub fn ended(state: &str) -> bool {
     matches!(state, "done" | "failed" | "cancelled" | "suppressed")
+}
+
+/// Reads again when a flow is made, saved, renamed or thrown away, whoever does it. A flow is a file, so it is Drive
+/// that tells. `only` is the one flow that is shown.
+pub fn follow<V: 'static>(
+    only: Option<String>,
+    again: impl Fn(&mut V, &mut Context<V>) + 'static,
+    cx: &mut Context<V>,
+) -> Subscription {
+    let hub = Workspace::hub(cx);
+    cx.subscribe(&hub, move |this, _, news, cx| {
+        let News::Event(event) = news else {
+            return;
+        };
+        let file = event.kind.strip_prefix("files.file.");
+        let concerns = file.is_some_and(|what| match &only {
+            Some(id) => event.subject.as_ref() == Some(id),
+            None => what == "deleted" || event.data["kind"] == "flow",
+        });
+        if concerns {
+            again(this, cx);
+        }
+    })
 }
 
 /// Saves a new flow, which is off, and opens it.

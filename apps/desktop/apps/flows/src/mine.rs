@@ -3,9 +3,9 @@
 use crate::{
     catalog::{Catalog, Made, Sort},
     choose::{Offer, choose},
-    draw::{marks, page, searched, state, typed},
-    flow::{Flow, Plain},
-    home, words,
+    draw::{marks, page, searched, state},
+    flow::{self, Flow, Plain},
+    home, import, start, words,
 };
 use gpui::{
     App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString,
@@ -17,16 +17,13 @@ use gpui_component::{
     input::{InputEvent, InputState},
     switch::Switch,
 };
-use ows_api::automation::{FlowList, FlowRun, FlowTurnoff, FlowTurnon};
+use ows_api::automation::{FlowList, FlowTurnoff, FlowTurnon};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{
-        Ask, column, empty, failed, field, icon_button, quiet, row, symbol, toast_problem,
-        waiting_rows,
-    },
+    parts::{column, empty, failed, icon_button, quiet, row, symbol, toast_problem, waiting_rows},
     pick::choice_button,
 };
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use std::collections::HashMap;
 
 pub struct Mine {
@@ -75,7 +72,8 @@ impl Mine {
                 }
             }),
             cx.observe(&catalog, |this, _, cx| this.describe(cx)),
-            cx.follow(&["automation.", "files.file.saved"], Self::read),
+            cx.follow(&["automation."], Self::read),
+            flow::follow(None, Self::read, cx),
         ];
         let favorites = Workspace::of(cx)
             .store
@@ -288,7 +286,7 @@ impl Mine {
             icon_button(SharedString::from(format!("run {id}")), "play_arrow", label)
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
-                    run(&flow, window, cx);
+                    start::run(&flow, window, cx);
                 })
                 .named(format!("run {}", flow_name))
         });
@@ -311,7 +309,7 @@ impl Mine {
                         .flex_1()
                         .min_w_0()
                         .gap(px(12.))
-                        .child(marks(&flow.definition, cx))
+                        .child(marks(&flow.definition, 3, cx))
                         .child(
                             column()
                                 .min_w_0()
@@ -464,6 +462,7 @@ impl Mine {
                         let this = this.clone();
                         choose(
                             title,
+                            cx.text("flows.choose.search"),
                             offers,
                             move |app, _, cx| {
                                 this.update(cx, |this, cx| {
@@ -509,175 +508,6 @@ impl Mine {
     }
 }
 
-/// Asks for the values a flow wants and runs it, or runs it at once where it wants none.
-pub fn run(flow: &Flow, window: &mut Window, cx: &mut App) {
-    let schema = flow
-        .definition
-        .pointer("/input/schema/document")
-        .cloned()
-        .unwrap_or_default();
-    let fields = Fields::new(&schema, window, cx);
-    let id = flow.id.clone();
-    let form = cx.new(|_| Starting {
-        id,
-        fields,
-        busy: false,
-        problem: None,
-    });
-    let title = cx.text_with("flows.mine.run", &[("name", (&flow.name).into())]);
-    let shown = form.clone();
-    Ask::new(title, cx.text("flows.mine.runNow")).open(
-        move |_, _| shown.clone().into_any_element(),
-        move |window, cx| {
-            form.update(cx, |form, cx| form.submit(window, cx));
-            false
-        },
-        window,
-        cx,
-    );
-}
-
-/// The values a flow that a person starts asks for.
-pub struct Fields(Vec<Asked>);
-struct Asked {
-    name: String,
-    kind: String,
-    hint: Option<String>,
-    required: bool,
-    input: Entity<InputState>,
-}
-impl Asked {
-    fn control(&self, cx: &App) -> Div {
-        let name = format!("value {}", self.name);
-        if self.kind != "boolean" {
-            return typed(&name, &self.input);
-        }
-        let options = vec![
-            (SharedString::default(), "\u{2014}".into()),
-            ("true".into(), cx.text("flows.panel.yes")),
-            ("false".into(), cx.text("flows.panel.no")),
-        ];
-        let input = self.input.clone();
-        let chosen = move |value: SharedString, window: &mut Window, cx: &mut App| {
-            input.update(cx, |input, cx| input.set_value(value, window, cx));
-            window.refresh();
-        };
-        let current = self.input.read(cx).value();
-        div().child(choice_button(
-            SharedString::from(name),
-            &current,
-            options,
-            chosen,
-        ))
-    }
-}
-impl Fields {
-    pub fn new(schema: &Value, window: &mut Window, cx: &mut App) -> Self {
-        let required = schema["required"].as_array().cloned().unwrap_or_default();
-        let fields = schema["properties"].as_object().into_iter().flatten();
-        Self(
-            fields
-                .map(|(name, field)| Asked {
-                    name: name.clone(),
-                    kind: field["type"].as_str().unwrap_or("string").to_owned(),
-                    hint: field["description"].as_str().map(str::to_owned),
-                    required: required.iter().any(|one| one == name),
-                    input: cx.new(|cx| InputState::new(window, cx)),
-                })
-                .collect(),
-        )
-    }
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-    /// Draws the view again as the values change.
-    pub fn follow<V: 'static>(&self, cx: &mut Context<V>) -> Vec<Subscription> {
-        let inputs = self.0.iter();
-        inputs
-            .map(|asked| cx.observe(&asked.input, |_, _, cx| cx.notify()))
-            .collect()
-    }
-    pub fn values(&self, cx: &App) -> Value {
-        let mut values = Map::new();
-        for field in &self.0 {
-            let text = field.input.read(cx).value().trim().to_owned();
-            if text.is_empty() {
-                continue;
-            }
-            let value = match field.kind.as_str() {
-                "number" | "integer" => serde_json::from_str::<serde_json::Number>(&text)
-                    .map_or(Value::String(text), Value::Number),
-                "boolean" => Value::Bool(text == "true"),
-                _ => Value::String(text),
-            };
-            values.insert(field.name.clone(), value);
-        }
-        Value::Object(values)
-    }
-    pub fn draw(&self, cx: &App) -> Div {
-        column().gap(px(12.)).children(self.0.iter().map(|asked| {
-            let mark = if asked.required { " *" } else { "" };
-            field(
-                format!("{}{mark}", asked.name),
-                column()
-                    .gap(px(4.))
-                    .children(
-                        asked
-                            .hint
-                            .clone()
-                            .map(|hint| quiet(hint, cx).text_size(px(12.))),
-                    )
-                    .child(asked.control(cx)),
-                cx,
-            )
-        }))
-    }
-}
-
-struct Starting {
-    id: String,
-    fields: Fields,
-    busy: bool,
-    problem: Option<SharedString>,
-}
-impl Starting {
-    fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.busy {
-            return;
-        }
-        self.busy = true;
-        let input = json!({ "id": self.id, "mode": "live", "input": self.fields.values(cx) });
-        cx.call_in::<Plain<FlowRun>>(window, input, |this, answer, window, cx| {
-            this.busy = false;
-            match answer {
-                Ok(started) => {
-                    gpui_component::WindowExt::close_dialog(window, cx);
-                    let run = started["run"].as_str().unwrap_or_default();
-                    open(Route::of(["flows", "r", run]), window, cx);
-                }
-                Err(error) => this.problem = Some(cx.problem(&error)),
-            }
-            cx.notify();
-        });
-    }
-}
-impl Render for Starting {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
-        column()
-            .gap(px(12.))
-            .child(self.fields.draw(cx))
-            .when(self.fields.is_empty(), |form| {
-                form.child(cx.text("flows.starter.manualLine"))
-            })
-            .children(
-                self.problem
-                    .clone()
-                    .map(|problem| div().text_color(paint.error).child(problem)),
-            )
-    }
-}
-
 impl Render for Mine {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
@@ -689,7 +519,7 @@ impl Render for Mine {
                         .outline()
                         .icon(symbol("upload"))
                         .label(cx.text("flows.import.button"))
-                        .on_click(cx.listener(|_, _, window, cx| home::import(window, cx)))
+                        .on_click(cx.listener(|_, _, window, cx| import::ask(window, cx)))
                         .named("import"),
                 )
                 .child(

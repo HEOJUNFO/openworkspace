@@ -103,7 +103,8 @@ impl Editor {
         let chosen = move |id: String, _: &mut Window, cx: &mut App| {
             view.update(cx, |this, cx| chosen(this, id.into(), cx));
         };
-        choose(title, offers, chosen, window, cx);
+        let hint = cx.text("flows.choose.search");
+        choose(title, hint, offers, chosen, window, cx);
     }
 
     pub(super) fn drive(

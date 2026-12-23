@@ -574,7 +574,7 @@ impl Render for Webhook {
                         .justify_between()
                         .font_weight(FontWeight::MEDIUM)
                         .child(cx.text("flows.webhook.secretOnceTitle"))
-                        .child(dismiss),
+                        .child(dismiss.named("dismiss-secret")),
                 )
                 .child(
                     div()

@@ -38,7 +38,7 @@ pub struct Library {
     scopes: HashMap<String, String>,
     technical: bool,
     busy: bool,
-    _picked: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl Library {
@@ -50,6 +50,12 @@ impl Library {
             this.learn(cx);
             cx.notify();
         });
+        let again = |this: &mut Self, cx: &mut Context<Self>| {
+            if this.flows.is_some() {
+                this.read_flows(cx);
+            }
+        };
+        let changed = flow::follow(None, again, cx);
         Self {
             catalog,
             picker,
@@ -59,16 +65,11 @@ impl Library {
             scopes: HashMap::new(),
             technical: false,
             busy: false,
-            _picked: picked,
+            _subscriptions: [picked, changed],
         }
     }
 
-    /// Reads who uses what and what each asks of a program, once the person looks at one of them.
-    fn learn(&mut self, cx: &mut Context<Self>) {
-        if self.flows.is_some() {
-            return;
-        }
-        self.flows = Some(vec![]);
+    fn read_flows(&mut self, cx: &mut Context<Self>) {
         cx.call::<Plain<FlowList>>(json!({ "format": "document" }), |this, answer, cx| {
             let flows = answer.map(Flow::list).unwrap_or_default();
             let uses = flows.iter().map(|flow| {
@@ -78,6 +79,14 @@ impl Library {
             this.flows = Some(uses.collect());
             cx.notify();
         });
+    }
+    /// Reads who uses what and what each asks of a program, once the person looks at one of them.
+    fn learn(&mut self, cx: &mut Context<Self>) {
+        if self.flows.is_some() {
+            return;
+        }
+        self.flows = Some(vec![]);
+        self.read_flows(cx);
         #[derive(Deserialize)]
         struct Known {
             id: String,

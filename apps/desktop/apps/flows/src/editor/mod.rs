@@ -5,11 +5,13 @@ mod add;
 mod call;
 mod checks;
 mod condition;
+mod data;
 mod event;
 mod faces;
 mod fields;
 mod files;
 mod frame;
+mod guide;
 mod message;
 mod outside;
 mod person;
@@ -26,7 +28,7 @@ use crate::{
     activity::Activity,
     catalog::Catalog,
     chart::{Act, Chart},
-    flow::{Flow, Plain},
+    flow::{self, Flow, Plain},
     model::{
         put,
         tree::{self, Node, STARTER, Slot},
@@ -148,6 +150,7 @@ impl Editor {
             }),
             cx.observe(&catalog, |this, _, cx| this.draw(cx)),
             cx.follow(&["automation.flow."], Self::read),
+            flow::follow(Some(id.to_owned()), Self::read, cx),
             cx.on_release(Self::keep_rest),
         ];
         let mut this = Self {

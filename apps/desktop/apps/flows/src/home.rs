@@ -2,24 +2,23 @@
 //! are for. A described flow is a proposal a model wrote; it is saved off, and runs only once a person turned it on.
 
 use crate::{
-    draw::{marks, page, pill, searched, typed},
+    draw::{marks, page, pill, searched},
     flow::{self, Plain},
+    import,
 };
 use gpui::{
     App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, WindowExt,
+    Disableable,
     button::{Button, ButtonVariants},
     input::{Enter, InputEvent, InputState, Textarea, TextareaState},
 };
-use ows_api::automation::{FlowDraft, FlowImport, TemplateList};
+use ows_api::automation::{FlowDraft, TemplateList};
 use ows_ui::{
     CallError, Calls, Loaded, Named, Paints, Route, Words, Workspace, open,
-    parts::{
-        Ask, card, column, field, icon_button, quiet, row, symbol, toast_problem, waiting_rows,
-    },
+    parts::{card, column, icon_button, quiet, row, symbol, toast_problem, waiting_rows},
 };
 use serde_json::{Value, json};
 
@@ -201,7 +200,6 @@ impl Discover {
                         this.refused(&error, cx);
                     },
                 );
-                this.making = None;
             }
             Err(error) => this.refused(&error, cx),
         });
@@ -353,7 +351,31 @@ impl Discover {
         let template = *all.get(self.featured % all.len().max(1))?;
         let id = template.id.clone();
         let many = all.len();
-        let label = cx.text("flows.studio.featured");
+        // The one that is offered because something waits for the person says why, and what it would look at.
+        let is_for_you = template.id == "business-review";
+        let label = if is_for_you {
+            cx.text("flows.studio.personalReview")
+        } else {
+            topic_name(template.topics()[0], cx)
+        };
+        let lead = if is_for_you {
+            cx.text("flows.studio.reviewReason")
+        } else {
+            template.lead.clone()
+        };
+        let steps = is_for_you.then(|| {
+            let line = |icon, text: SharedString| {
+                let icon = symbol(icon).size(px(16.));
+                row().gap(px(6.)).child(icon).child(text)
+            };
+            let when = template.steps.first().cloned().unwrap_or_default();
+            column()
+                .gap(px(4.))
+                .child(line("schedule", when))
+                .child(line("search", cx.text("flows.studio.reviewCheck")))
+                .child(line("check", cx.text("flows.studio.reviewTask")))
+                .child(line("pause_circle", cx.text("flows.studio.inactive")))
+        });
         let arrows = [
             (
                 "previous",
@@ -389,7 +411,10 @@ impl Discover {
                             row()
                                 .gap(px(6.))
                                 .text_size(px(12.))
-                                .child(symbol("star").size(px(16.)))
+                                .child(
+                                    symbol(if is_for_you { "wand_stars" } else { "star" })
+                                        .size(px(16.)),
+                                )
                                 .child(label),
                         )
                         .child(
@@ -398,7 +423,8 @@ impl Discover {
                                 .font_weight(FontWeight::BOLD)
                                 .child(template.name.clone()),
                         )
-                        .child(template.lead.clone())
+                        .child(lead)
+                        .children(steps)
                         .children(
                             template
                                 .definition
@@ -423,7 +449,7 @@ impl Discover {
                     template
                         .definition
                         .as_ref()
-                        .map(|definition| marks(definition, cx)),
+                        .map(|definition| marks(definition, 5, cx)),
                 )
                 .when(many > 1, |star| star.child(arrows)),
         )
@@ -491,7 +517,7 @@ impl Discover {
                     template
                         .definition
                         .as_ref()
-                        .map(|definition| marks(definition, cx)),
+                        .map(|definition| marks(definition, 5, cx)),
                 )
                 .child(fold)
                 .when(open, |card| {
@@ -663,7 +689,7 @@ impl Render for Discover {
                                 .outline()
                                 .icon(symbol("upload"))
                                 .label(cx.text("flows.import.button"))
-                                .on_click(cx.listener(|_, _, window, cx| import(window, cx)))
+                                .on_click(cx.listener(|_, _, window, cx| import::ask(window, cx)))
                                 .named("import"),
                         ),
                 )
@@ -685,136 +711,5 @@ pub fn from_nothing<V: 'static>(window: &mut Window, cx: &mut Context<V>) {
         |_: &mut V, error, window, cx| {
             toast_problem(&error, window, cx);
         },
-    );
-}
-
-/// What an import asks for: a file or its content, and a name.
-struct Import {
-    content: Entity<TextareaState>,
-    name: Entity<InputState>,
-    file: Option<SharedString>,
-    problem: Option<SharedString>,
-    busy: bool,
-}
-impl Render for Import {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
-        column()
-            .gap(px(12.))
-            .child(quiet(cx.text("flows.import.lead"), cx))
-            .child(
-                row()
-                    .gap(px(10.))
-                    .child(
-                        Button::new("import-file")
-                            .outline()
-                            .icon(symbol("attach_file"))
-                            .label(cx.text("flows.import.file"))
-                            .on_click(cx.listener(|_, _, window, cx| {
-                                ows_ui::files::choose(false, window, cx, Self::read);
-                            }))
-                            .named("import-file"),
-                    )
-                    .children(self.file.clone().map(|file| div().truncate().child(file))),
-            )
-            .child(field(
-                cx.text("flows.import.content"),
-                div()
-                    .relative()
-                    .child(Textarea::new(&self.content))
-                    .named("import-content"),
-                cx,
-            ))
-            .child(field(
-                cx.text("flows.import.name"),
-                typed("import-name", &self.name),
-                cx,
-            ))
-            .children(
-                self.problem
-                    .clone()
-                    .map(|problem| div().text_color(paint.error).child(problem)),
-            )
-    }
-}
-impl Import {
-    fn read(
-        &mut self,
-        paths: Vec<std::path::PathBuf>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(path) = paths.into_iter().next() else {
-            return;
-        };
-        match std::fs::read_to_string(&path) {
-            Ok(text) => {
-                let name = path.file_name().unwrap_or_default();
-                self.file = Some(name.to_string_lossy().into_owned().into());
-                self.problem = None;
-                self.content
-                    .update(cx, |content, cx| content.set_value(text, window, cx));
-            }
-            Err(error) => self.problem = Some(error.to_string().into()),
-        }
-        cx.notify();
-    }
-    fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let content = self.content.read(cx).value().to_string();
-        if content.trim().is_empty() || self.busy {
-            return;
-        }
-        self.busy = true;
-        let mut input = json!({ "content": content, "format": "auto" });
-        let name = self.name.read(cx).value().trim().to_owned();
-        if !name.is_empty() {
-            input["name"] = name.into();
-        }
-        cx.call_in::<Plain<FlowImport>>(window, input, |this, answer, window, cx| {
-            this.busy = false;
-            match answer {
-                Ok(answer) => {
-                    window.close_dialog(cx);
-                    let id = answer["flow"]["id"].as_str().unwrap_or_default();
-                    open(Route::of(["flows", "f", id]), window, cx);
-                }
-                Err(error) => this.problem = Some(cx.problem(&error)),
-            }
-            cx.notify();
-        });
-    }
-}
-pub fn import(window: &mut Window, cx: &mut App) {
-    let form = cx.new(|cx| {
-        let (content, name) = (
-            cx.text("flows.import.contentPlaceholder"),
-            cx.text("flows.import.namePlaceholder"),
-        );
-        Import {
-            content: cx.new(|cx| {
-                TextareaState::new(window, cx)
-                    .placeholder(content)
-                    .auto_grow(6, 12)
-            }),
-            name: cx.new(|cx| InputState::new(window, cx).placeholder(name)),
-            file: None,
-            problem: None,
-            busy: false,
-        }
-    });
-    let shown = form.clone();
-    Ask::new(
-        cx.text("flows.import.title"),
-        cx.text("flows.import.submit"),
-    )
-    .width(600.)
-    .open(
-        move |_, _| shown.clone().into_any_element(),
-        move |window, cx| {
-            form.update(cx, |form, cx| form.submit(window, cx));
-            false
-        },
-        window,
-        cx,
     );
 }

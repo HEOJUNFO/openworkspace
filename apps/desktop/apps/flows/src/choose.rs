@@ -54,18 +54,18 @@ struct Chooser {
     _typed: Subscription,
 }
 
-/// Opens the dialog. `chosen` gets the value and the dialog closes.
+/// Opens the dialog, its field saying `hint` while it is empty. `chosen` gets the value and the dialog closes.
 pub fn choose(
     title: impl Into<SharedString>,
+    hint: impl Into<SharedString>,
     options: Vec<Offer>,
     chosen: impl Fn(String, &mut Window, &mut App) + 'static,
     window: &mut Window,
     cx: &mut App,
 ) {
-    let title = title.into();
+    let (title, hint) = (title.into(), hint.into());
     let chooser = cx.new(|cx| {
-        let placeholder = cx.text("flows.add.search");
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let typed = cx.subscribe_in(
             &search,
             window,

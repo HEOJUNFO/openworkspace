@@ -5,7 +5,10 @@ use super::{
     Editor,
     fields::{hint, wrong},
 };
-use crate::draw::{code, pill};
+use crate::{
+    draw::{code, pill},
+    flow,
+};
 use gpui::{
     App, AppContext, ClipboardItem, Context, Div, Entity, FontWeight, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
@@ -28,11 +31,14 @@ use serde_json::{Value, json};
 pub struct Versions {
     flow: String,
     known: Loaded<Vec<Revision>>,
-    _changed: Subscription,
+    _changed: [Subscription; 2],
 }
 impl Versions {
     pub fn new(flow: &str, cx: &mut Context<Self>) -> Self {
-        let changed = cx.follow(&["automation.flow."], Self::read);
+        let changed = [
+            cx.follow(&["automation.flow."], Self::read),
+            flow::follow(Some(flow.to_owned()), Self::read, cx),
+        ];
         let mut this = Self {
             flow: flow.to_owned(),
             known: Loaded::Waiting,

@@ -317,6 +317,7 @@ impl Picker {
                         let of = of.clone();
                         choose(
                             title.clone(),
+                            cx.text("flows.choose.search"),
                             offers,
                             move |app, _, cx| {
                                 of.update(cx, |this, cx| {

@@ -11,11 +11,13 @@ mod draw;
 mod editor;
 mod flow;
 mod home;
+mod import;
 mod library;
 mod mine;
 mod model;
 mod picker;
 mod run;
+mod start;
 mod traces;
 mod words;
 
@@ -158,7 +160,7 @@ impl Page for Flows {
             ("f", id) if !id.is_empty() => cx
                 .new(|cx| editor::Editor::new(id, catalog, window, cx))
                 .into(),
-            ("r", id) if !id.is_empty() => cx.new(|cx| run::RunPage::new(id, cx)).into(),
+            ("r", id) if !id.is_empty() => cx.new(|cx| run::page::RunPage::new(id, cx)).into(),
             ("mine", _) => cx.new(|cx| mine::Mine::new(catalog, window, cx)).into(),
             ("activity", _) => cx.new(|cx| activity::Activity::new(None, cx)).into(),
             ("traces", id) => {

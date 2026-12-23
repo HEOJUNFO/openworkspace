@@ -10,6 +10,7 @@ keyboard_arrow_up
 explore
 fit_screen
 hub
+pause_circle
 redo
 route
 school

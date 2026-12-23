@@ -319,7 +319,7 @@ impl Editor {
             let written = id(one);
             let name = known.unwrap_or_else(|| match pieces(&written.into()).as_deref() {
                 Some([Piece::Variable(reference)]) => words::chip(reference, cx),
-                _ if one["kind"] == "me" => cx.text("workspace.recipients.me"),
+                _ if one["kind"] == "me" => cx.text("flows.recipients.me"),
                 _ => written.to_owned().into(),
             });
             (one.clone(), name)
@@ -329,7 +329,7 @@ impl Editor {
         let mut chips = row().flex_wrap().gap(px(6.));
         for (at, (one, name)) in named.into_iter().enumerate() {
             let words = [("name", name.clone().into())];
-            let label = cx.text_with("workspace.recipients.remove", &words);
+            let label = cx.text_with("flows.recipients.remove", &words);
             let drop = icon_button(SharedString::from(format!("without {at}")), "close", label);
             let drop = drop.on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(draft) = &mut this.message {
@@ -354,7 +354,7 @@ impl Editor {
         }
         let query = self.manual.get(QUERY).cloned().unwrap_or_default();
         let line = Line::new(QUERY, Kind::Plain, query.clone().into())
-            .hint(cx.text("workspace.recipients.inside"));
+            .hint(cx.text("flows.recipients.inside"));
         form = form.child(self.plain(line, window, cx, |this, text, cx| {
             this.manual.insert(QUERY.to_owned(), text);
             cx.notify();
@@ -366,7 +366,7 @@ impl Editor {
             "query": query.trim(),
             "purpose": "flow",
             "limit": 8,
-            "meName": cx.text("workspace.recipients.me").to_string(),
+            "meName": cx.text("flows.recipients.me").to_string(),
         });
         if shared {
             ask["shared"] = true.into();
@@ -377,7 +377,7 @@ impl Editor {
         let found = match self.fact(SEARCH, ask, cx) {
             Fact::Waiting => return form.child(hint(cx.text("flows.loading"), cx)),
             Fact::Failed => {
-                return form.child(wrong(cx.text("workspace.recipients.failed"), cx));
+                return form.child(wrong(cx.text("flows.recipients.failed"), cx));
             }
             Fact::Ready(found) => found,
         };
@@ -397,7 +397,7 @@ impl Editor {
             .filter(|(next, _, _)| !chosen.contains(next))
             .collect();
         if results.is_empty() {
-            return form.child(hint(cx.text("workspace.recipients.none"), cx));
+            return form.child(hint(cx.text("flows.recipients.none"), cx));
         }
         let mut list = column()
             .w_full()

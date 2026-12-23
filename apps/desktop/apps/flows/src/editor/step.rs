@@ -140,7 +140,8 @@ impl Editor {
                 view.update(cx, |this, cx| this.shift(&pointer, &slot, window, cx));
             };
             let title = cx.text("flows.panel.moveTo");
-            choose(title, offers.clone(), chosen, window, cx);
+            let hint = cx.text("flows.add.search");
+            choose(title, hint, offers.clone(), chosen, window, cx);
         });
         let (copied, removed) = (node.pointer.clone(), node.pointer.clone());
         head.child(
@@ -148,14 +149,24 @@ impl Editor {
                 .gap(px(2.))
                 .child(place.named("move-to"))
                 .child(div().flex_1())
-                .child(up.on_click(cx.listener(step(1, true))))
-                .child(down.on_click(cx.listener(step(2, false))))
-                .child(copy.on_click(cx.listener(move |this, _, window, cx| {
-                    this.duplicate(&copied, window, cx);
-                })))
-                .child(remove.on_click(cx.listener(move |this, _, window, cx| {
-                    this.remove(&removed, window, cx);
-                }))),
+                .child(up.on_click(cx.listener(step(1, true))).named("move-up"))
+                .child(
+                    down.on_click(cx.listener(step(2, false)))
+                        .named("move-down"),
+                )
+                .child(
+                    copy.on_click(cx.listener(move |this, _, window, cx| {
+                        this.duplicate(&copied, window, cx);
+                    }))
+                    .named("copy-step"),
+                )
+                .child(
+                    remove
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.remove(&removed, window, cx);
+                        }))
+                        .named("remove-step"),
+                ),
         )
     }
 

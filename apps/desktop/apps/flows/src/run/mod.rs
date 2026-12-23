@@ -1,33 +1,33 @@
 //! A run on its flowchart: each card with how its step went, and beside it what went in and out, what failed and why,
 //! and what the person can do about it. What went in and out is shown only to the one the run ran as.
 
+pub mod page;
+
 use crate::{
-    chart::{Act, Chart, Face, State},
+    chart::{Face, State},
     draw::{code, state},
-    flow::{Flow, Plain, ended},
-    model::tree::{Kind, Node, STARTER, read, walk},
+    flow::{Flow, ended},
+    model::tree::{Kind, Node, STARTER, walk},
     words,
 };
 use gpui::{
-    AnyElement, App, AppContext, Context, Div, Entity, EventEmitter, FontWeight, IntoElement,
-    Render, SharedString, Subscription, Task, Window, div, prelude::*, px,
+    AnyElement, App, Context, Div, EventEmitter, FontWeight, IntoElement, SharedString,
+    Subscription, Task, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable,
     button::{Button, ButtonVariants},
 };
 use ows_api::automation::{
-    DecisionAnswer, DecisionAnswerInput, FlowGet, RunCancel, RunCancelInput, RunGet, RunGetInput,
-    RunResume, RunResumeInput,
+    DecisionAnswer, DecisionAnswerInput, RunCancel, RunCancelInput, RunGet, RunGetInput, RunResume,
+    RunResumeInput,
     run_get::{Awaiting, Error, Run, Step},
 };
 use ows_ui::{
-    Answer, Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{
-        column, failed, heading, icon_button, main_head, quiet, row, symbol, toast_problem, waiting,
-    },
+    Answer, Calls, Loaded, Named, Paints, When, Words, Workspace,
+    parts::{chip, column, heading, quiet, row, symbol, toast_problem},
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::{collections::HashMap, time::Duration};
 
 /// How each step of a run went, by its place in the definition the run used.
@@ -55,6 +55,7 @@ pub fn faces(run: &Run, nodes: &[Node], cx: &App) -> HashMap<String, Face> {
                     Some(step) => Some(state(kind_of(step))),
                     None => over.then(|| state("skipped")),
                 },
+                taken: steps.iter().filter_map(|step| step.path.clone()).collect(),
                 problem: None,
             };
             (node.pointer.clone(), face)
@@ -87,10 +88,12 @@ fn started(run: &Run, cx: &App) -> SharedString {
     )
 }
 fn took(step: &Step, node: &Node, cx: &App) -> String {
-    let mut said = vec![
-        cx.text_with("flows.run.attempt", &[("count", step.attempt.into())])
-            .to_string(),
-    ];
+    let mut said = vec![];
+    // A step that waits to be allowed was not tried yet.
+    if step.attempt > 0 {
+        let tries = cx.text_with("flows.run.attempt", &[("count", step.attempt.into())]);
+        said.push(tries.to_string());
+    }
     if let Some(ms) = step.duration_ms {
         let ms = ows_ui::texts::grouped(ms.round() as i64);
         said.push(cx.text_with("flows.run.took", &[("ms", ms.into())]).into());
@@ -121,6 +124,8 @@ pub struct Watched {
     pub run: Loaded<Run>,
     pub nodes: Vec<Node>,
     pub selected: Option<String>,
+    /// The person answered the step that is looked at: the next one that waits takes its place.
+    answered: bool,
     busy: bool,
     again: Option<Task<()>>,
     _changed: Subscription,
@@ -137,6 +142,7 @@ impl Watched {
             run: Loaded::Waiting,
             nodes: vec![],
             selected: None,
+            answered: false,
             busy: false,
             again: None,
             _changed: changed,
@@ -150,6 +156,14 @@ impl Watched {
         };
         let name = self.id.clone();
         cx.read::<RunGet>(&name, input, |this, answer, cx| {
+            // A run that was stopped leaves the step it waited at as it was: nothing waits there any more.
+            let answer = answer.map(|mut run| {
+                if run.state == "cancelled" {
+                    let waiting = run.steps.iter_mut().filter(|step| step.state == "waiting");
+                    waiting.for_each(|step| step.state.clone_from(&run.state));
+                }
+                run
+            });
             this.run.take(answer);
             let pause = this
                 .run
@@ -169,7 +183,7 @@ impl Watched {
         });
     }
     /// The step to look at first: the one that failed or waits for the person.
-    pub fn wanted(&self) -> Option<String> {
+    fn wanted(&self) -> Option<String> {
         let run = self.run.ready()?;
         let waits = |step: &&Step| {
             step.state == "failed"
@@ -183,6 +197,15 @@ impl Watched {
         let node = nodes.iter().find(|node| node.recorded() == step.pointer);
         node.map(|node| node.pointer.clone())
     }
+    /// The step to look at instead of the one shown, once the person has seen to that one or has chosen none.
+    pub fn next(&mut self) -> Option<String> {
+        let wanted = self
+            .wanted()
+            .filter(|_| self.selected.is_none() || self.answered)?;
+        let moved = self.selected.as_ref() != Some(&wanted);
+        self.answered &= !moved;
+        moved.then_some(wanted)
+    }
     pub fn is_mine(&self, cx: &App) -> bool {
         let actor = self.run.ready().and_then(|run| run.actor.as_ref());
         actor.is_some_and(|actor| actor.id == Workspace::of(cx).me.user.id)
@@ -190,8 +213,9 @@ impl Watched {
 
     fn did<T>(&mut self, answer: Answer<T>, window: &mut Window, cx: &mut Context<Self>) {
         self.busy = false;
-        if let Err(error) = answer {
-            toast_problem(&error, window, cx);
+        match answer {
+            Ok(_) => self.answered = true,
+            Err(error) => toast_problem(&error, window, cx),
         }
         self.read(cx);
         cx.notify();
@@ -271,7 +295,7 @@ impl Watched {
                         .relative()
                         .named(format!("state {}", run.state)),
                 )
-                .child(quiet(said.join(" \u{b7} "), cx))
+                .child(quiet(said.join(" \u{b7} "), cx).min_w_0().max_w_full())
                 .children(error.map(|error| div().min_w_0().child(error)))
                 .when(may && !ended(&run.state), |line| {
                     line.child(
@@ -601,10 +625,19 @@ fn rows(output: &Value, cx: &App) -> Option<Div> {
         cells.collect::<Vec<_>>()
     };
     let head = columns.iter().map(|column| (*column).to_owned()).collect();
+    let label = output["appliedLabelName"].as_str().map(|name| {
+        let said = cx.text_with("flows.datasync.labelApplied", &[("name", name.into())]);
+        chip(said, paint.surface_container_high, paint.on_surface_variant)
+    });
     Some(
         column()
             .gap(px(6.))
-            .child(cx.text_with("flows.datasync.runCounts", &counts))
+            .child(
+                row()
+                    .gap(px(8.))
+                    .child(cx.text_with("flows.datasync.runCounts", &counts))
+                    .children(label),
+            )
             .child(
                 div()
                     .id("rows")
@@ -618,168 +651,4 @@ fn rows(output: &Value, cx: &App) -> Option<Div> {
                     ),
             ),
     )
-}
-
-/// `#/flows/r/<run>`: a run on a page of its own.
-pub struct RunPage {
-    watched: Entity<Watched>,
-    chart: Entity<Chart>,
-    flow: Option<Flow>,
-    /// The definition the run used, once it is read.
-    definition: Option<Value>,
-    _subscriptions: Vec<Subscription>,
-}
-impl RunPage {
-    pub fn new(id: &str, cx: &mut Context<Self>) -> Self {
-        let watched = cx.new(|cx| Watched::new(id, cx));
-        let chart = cx.new(Chart::new);
-        let subscriptions = vec![
-            cx.subscribe(&watched, |this, _, _: &Moved, cx| this.moved(cx)),
-            cx.subscribe(&chart, |this, _, act, cx| {
-                if let Act::Select(pointer) = act {
-                    this.look(Some(pointer.clone()), cx);
-                }
-            }),
-        ];
-        Self {
-            watched,
-            chart,
-            flow: None,
-            definition: None,
-            _subscriptions: subscriptions,
-        }
-    }
-    fn look(&mut self, pointer: Option<String>, cx: &mut Context<Self>) {
-        self.chart
-            .update(cx, |chart, cx| chart.select(pointer.clone(), cx));
-        self.watched.update(cx, |watched, cx| {
-            watched.selected = pointer;
-            cx.notify();
-        });
-        cx.notify();
-    }
-    fn moved(&mut self, cx: &mut Context<Self>) {
-        let Some(run) = self.watched.read(cx).run.ready().cloned() else {
-            return cx.notify();
-        };
-        if self.definition.is_none() {
-            self.definition = Some(Value::Null);
-            let input = json!({ "id": run.flow, "revision": run.revision });
-            cx.call::<Plain<FlowGet>>(input, |this, answer, cx| {
-                if let Some(flow) = answer.ok().and_then(Flow::read) {
-                    let nodes = read(&flow.definition);
-                    this.watched.update(cx, |watched, _| watched.nodes = nodes);
-                    this.definition = Some(flow.definition);
-                    this.moved(cx);
-                }
-            });
-            cx.call::<Plain<FlowGet>>(json!({ "id": run.flow }), |this, answer, cx| {
-                this.flow = answer.ok().and_then(Flow::read);
-                cx.notify();
-            });
-        }
-        if let Some(definition) = self.definition.clone().filter(Value::is_object) {
-            let faces = faces(&run, &self.watched.read(cx).nodes, cx);
-            self.chart
-                .update(cx, |chart, cx| chart.show(&definition, faces, cx));
-        }
-        let watched = self.watched.read(cx);
-        if watched.selected.is_none()
-            && let Some(wanted) = watched.wanted()
-        {
-            self.look(Some(wanted), cx);
-        }
-        cx.notify();
-    }
-}
-
-impl Render for RunPage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
-        let back = icon_button("back", "arrow_back", cx.text("flows.nav.activity"))
-            .on_click(|_, window, cx| open(Route::of(["flows", "activity"]), window, cx));
-        match &self.watched.read(cx).run {
-            Loaded::Waiting => return div().size_full().child(waiting(cx)),
-            Loaded::Failed(error) => {
-                let error = error.clone();
-                let again = cx.listener(|this, _, _, cx| {
-                    this.watched.update(cx, |watched, cx| watched.read(cx));
-                });
-                return column()
-                    .size_full()
-                    .child(main_head(cx).child(back))
-                    .child(failed(&error, again, cx));
-            }
-            Loaded::Ready(_) => {}
-        }
-        let watched = self
-            .watched
-            .read(cx)
-            .run
-            .ready()
-            .cloned()
-            .unwrap_or_default();
-        let name = self
-            .flow
-            .as_ref()
-            .map(|flow| flow.name.clone())
-            .or(watched.name);
-        let name = name.map_or_else(|| cx.text("flows.run.title"), SharedString::from);
-        let flow = self.flow.clone();
-        let (summary, detail) = self.watched.update(cx, |watched, cx| {
-            (watched.summary(flow.as_ref(), cx), watched.detail(cx))
-        });
-        let route = flow.map(|flow| Route::of(["flows", "f", &flow.id]));
-        let trace = Route::of(["flows", "traces"]).with("run", watched.id);
-        column()
-            .size_full()
-            .child(
-                main_head(cx)
-                    .child(back.named("back"))
-                    .child(heading(name))
-                    .child(div().flex_1())
-                    .child(
-                        Button::new("open-trace")
-                            .ghost()
-                            .icon(symbol("route"))
-                            .label(cx.text("flows.nav.traces"))
-                            .on_click(move |_, window, cx| open(trace.clone(), window, cx))
-                            .named("open-trace"),
-                    )
-                    .children(route.map(|route| {
-                        Button::new("open-flow")
-                            .outline()
-                            .label(cx.text("flows.run.openFlow"))
-                            .on_click(move |_, window, cx| open(route.clone(), window, cx))
-                            .named("open-flow")
-                    })),
-            )
-            .child(
-                div()
-                    .px(px(16.))
-                    .py(px(10.))
-                    .border_b_1()
-                    .border_color(paint.outline_variant)
-                    .children(summary),
-            )
-            .child(
-                row()
-                    .items_stretch()
-                    .flex_1()
-                    .min_h_0()
-                    .child(div().flex_1().min_w_0().h_full().child(self.chart.clone()))
-                    .child(
-                        div()
-                            .id("details")
-                            .w(px(400.))
-                            .flex_none()
-                            .h_full()
-                            .overflow_y_scroll()
-                            .p(px(16.))
-                            .border_l_1()
-                            .border_color(paint.outline_variant)
-                            .child(detail),
-                    ),
-            )
-    }
 }

@@ -7,9 +7,11 @@ use crate::{
     flow::{Flow, needs_review},
     model::{schedule::Start, tree::STARTER},
 };
-use gpui::{AnyElement, Context, Div, Entity, Render, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Context, Div, Entity, Render, SharedString, Window, div, prelude::*, px,
+};
 use gpui_component::{
-    Disableable, Selectable, Sizable,
+    Disableable, Sizable,
     button::{Button, ButtonVariants},
     menu::{DropdownMenu, PopupMenuItem},
 };
@@ -21,14 +23,20 @@ use serde_json::json;
 
 const PANEL: f32 = 400.;
 
+/// The button of the panel that is shown.
+fn shown(button: Button, on: bool, cx: &App) -> Button {
+    let paint = cx.paint();
+    match on {
+        true => button
+            .bg(paint.primary_container)
+            .text_color(paint.on_primary_container),
+        false => button,
+    }
+}
+
 impl Editor {
     /// A strip about the whole flow, with what can be done about it.
-    fn strip(
-        icon: &str,
-        text: impl Into<SharedString>,
-        act: Option<Button>,
-        cx: &gpui::App,
-    ) -> Div {
+    fn strip(icon: &str, text: impl Into<SharedString>, act: Option<Button>, cx: &App) -> Div {
         banner(icon, text, cx).children(act.map(|act| div().flex_none().child(act)))
     }
 
@@ -168,7 +176,6 @@ impl Editor {
         let status = Button::new("checks")
             .ghost()
             .icon(symbol(icon))
-            .selected(!adding && self.side == Side::Checks)
             .disabled(self.status != Status::Saved)
             .label(said)
             .on_click(cx.listener(|this, _, window, cx| this.turn_to(Side::Checks, window, cx)));
@@ -181,7 +188,6 @@ impl Editor {
         let runs = Button::new("runs")
             .ghost()
             .icon(symbol("history"))
-            .selected(!adding && self.side == Side::Activity)
             .label(cx.text("flows.editor.side.activity"))
             .on_click(cx.listener(|this, _, window, cx| this.turn_to(Side::Activity, window, cx)));
         row()
@@ -198,12 +204,13 @@ impl Editor {
                     .min_w(px(160.))
                     .max_w(px(420.)),
             )
-            .children(paused)
-            .child(div().flex_1())
+            // Beside the name they stay where they are while the words about saving and checking change.
             .child(undo)
             .child(redo)
-            .child(status.named("checks"))
-            .child(runs.named("runs"))
+            .children(paused)
+            .child(div().flex_1())
+            .child(shown(status, self.side == Side::Checks && !adding, cx).named("checks"))
+            .child(shown(runs, self.side == Side::Activity && !adding, cx).named("runs"))
             .child(self.more(cx))
     }
 
@@ -295,7 +302,6 @@ impl Editor {
         let test = Button::new("test")
             .outline()
             .icon(symbol("science"))
-            .selected(testing)
             .disabled(!editable)
             .label(cx.text("flows.editor.test"))
             .on_click(cx.listener(|this, _, window, cx| this.turn_to(Side::Test, window, cx)));
@@ -335,7 +341,7 @@ impl Editor {
             .child(into.disabled(zoom >= 150).named("zoom-in"))
             .child(fit.named("fit"))
             .child(div().flex_1())
-            .child(test.named("test"))
+            .child(shown(test, testing, cx).named("test"))
             .child(div().w(px(4.)))
             .child(turn.named("turn"))
     }
@@ -376,6 +382,8 @@ impl Editor {
         // Its own place for each step: another one begins at its top.
         div()
             .id(SharedString::from(name))
+            // A name that is still typed is written before a menu opens, which would else keep the name before it.
+            .capture_any_mouse_down(|_, window, cx| window.blur(cx))
             .size_full()
             .overflow_y_scroll()
             .child(shown)
@@ -417,7 +425,14 @@ impl Render for Editor {
                             .flex_1()
                             .min_w_0()
                             .child(head)
-                            .child(div().flex_1().min_h_0().child(self.chart.clone()))
+                            .child(
+                                div()
+                                    .relative()
+                                    .flex_1()
+                                    .min_h_0()
+                                    .child(self.chart.clone())
+                                    .named("canvas"),
+                            )
                             .child(tools),
                     )
                     .child(

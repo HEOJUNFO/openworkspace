@@ -198,7 +198,7 @@ impl Editor {
         };
         let paint = cx.paint();
         let written = Textarea::new(&state)
-            .disabled(!self.is_editable())
+            .readonly(!self.is_editable())
             .when(matches!(kind, Kind::Json), |field| {
                 field.font_family("Menlo").text_size(px(12.))
             })
@@ -317,7 +317,8 @@ impl Editor {
                     view.update(cx, |this, cx| chosen(this, reference, window, cx));
                 }
             };
-            choose(title, offers, chosen, window, cx);
+            let hint = cx.text("flows.panel.searchVariables");
+            choose(title, hint, offers, chosen, window, cx);
         };
         let button = if optional {
             div().child(icon_button(name.clone(), "data_object", label).on_click(open))

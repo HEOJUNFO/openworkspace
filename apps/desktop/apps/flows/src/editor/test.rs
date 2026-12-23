@@ -4,12 +4,12 @@
 use super::{Editor, Side};
 use crate::{
     chart::Face,
-    mine::Fields,
     model::{
         condition, schedule,
         tree::{Kind, Node},
     },
     run::{Moved, Watched},
+    start::Fields,
 };
 use gpui::{
     AppContext, Context, Entity, FontWeight, Render, SharedString, Subscription, WeakEntity,
@@ -112,9 +112,16 @@ impl Test {
             this
         });
         // The chart draws the run, and the run moves by itself.
-        let chart = cx.observe(&test, |this, _, cx| {
-            if this.side == Side::Test {
-                this.faces(cx);
+        let chart = cx.observe(&test, |this, test, cx| {
+            if this.side != Side::Test {
+                return;
+            }
+            this.faces(cx);
+            let watched = test.read(cx).watched.as_ref();
+            if let Some(pointer) = watched.and_then(|watched| watched.read(cx).selected.clone()) {
+                this.selected = pointer.clone();
+                this.chart
+                    .update(cx, |chart, cx| chart.select(Some(pointer), cx));
             }
         });
         test.update(cx, |test, _| test._heard.push(chart));
@@ -202,10 +209,11 @@ impl Test {
         self._heard
             .push(cx.subscribe(&watched, |this, watched, _: &Moved, cx| {
                 // The step that waits or failed is looked at first.
-                let wanted = watched.read(cx).wanted();
-                if watched.read(cx).selected.is_none() && wanted.is_some() {
-                    watched.update(cx, |watched, _| watched.selected = wanted);
-                }
+                watched.update(cx, |watched, _| {
+                    if let Some(next) = watched.next() {
+                        watched.selected = Some(next);
+                    }
+                });
                 this.busy = false;
                 cx.notify();
             }));

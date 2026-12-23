@@ -216,17 +216,19 @@ impl Editor {
         )
     }
 
-    /// The values a person gives when they start it.
-    fn asked(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    /// The values the flow asks for, and which of them it needs.
+    fn questions(&self) -> (Map<String, Value>, Vec<String>) {
         let document = self.at(ASKED);
-        let fields = document["properties"]
-            .as_object()
-            .cloned()
-            .unwrap_or_default();
+        let fields = document["properties"].as_object().cloned();
         let required = document["required"].as_array().into_iter().flatten();
-        let required: Vec<String> = required
-            .filter_map(|name| name.as_str().map(str::to_owned))
-            .collect();
+        let required = required.filter_map(|name| name.as_str().map(str::to_owned));
+        (fields.unwrap_or_default(), required.collect())
+    }
+
+    /// The form of those values. What it changes is found by its place: a name that is still typed is written when
+    /// the field is left, which opening a menu does.
+    fn asked(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let (fields, required) = self.questions();
         let editable = self.is_editable();
         let mut form = column()
             .w_full()
@@ -265,42 +267,47 @@ impl Editor {
             });
             let kind = crate::model::variables::types(schema);
             let kind = kind.first().copied().unwrap_or("string").to_owned();
-            let (all, needed, of) = (fields.clone(), required.clone(), name.clone());
             let kind = self.select(
                 format!("kind {at}"),
                 kinds.to_vec(),
                 &kind,
                 cx,
                 move |this, kind, _, cx| {
-                    let mut all = all.clone();
-                    if !all[&of].is_object() {
-                        all[&of] = json!({});
+                    let (mut all, needed) = this.questions();
+                    let Some(field) = all.values_mut().nth(at) else {
+                        return;
+                    };
+                    if !field.is_object() {
+                        *field = json!({});
                     }
-                    all[&of]["type"] = kind.into();
+                    field["type"] = kind.into();
                     this.ask(all, &needed, cx);
                 },
             );
-            let (all, needed, of) = (fields.clone(), required.clone(), name.clone());
             let must = self.tick(
                 format!("required {at}"),
                 cx.text("flows.panel.required"),
                 required.contains(name),
                 cx,
                 move |this, on, cx| {
-                    let mut needed: Vec<_> =
-                        needed.iter().filter(|name| **name != of).cloned().collect();
-                    needed.extend(on.then(|| of.clone()));
-                    this.ask(all.clone(), &needed, cx);
+                    let (all, mut needed) = this.questions();
+                    let Some(of) = all.keys().nth(at).cloned() else {
+                        return;
+                    };
+                    needed.retain(|name| *name != of);
+                    needed.extend(on.then_some(of));
+                    this.ask(all, &needed, cx);
                 },
             );
-            let (all, needed, of) = (fields.clone(), required.clone(), name.clone());
             let words = [("name", name.clone().into())];
             let label = cx.text_with("flows.panel.removeField", &words);
             let drop = icon_button(SharedString::from(format!("drop {at}")), "close", label);
             let drop = drop.on_click(cx.listener(move |this, _, _, cx| {
-                let mut all = all.clone();
-                all.shift_remove(&of);
-                this.ask(all, &needed, cx);
+                let (mut all, needed) = this.questions();
+                if let Some(of) = all.keys().nth(at).cloned() {
+                    all.shift_remove(&of);
+                    this.ask(all, &needed, cx);
+                }
             }));
             form = form.child(
                 column()
@@ -324,8 +331,8 @@ impl Editor {
             return form;
         }
         let add = link("add-value", "add", cx.text("flows.panel.addValue"));
-        let add = add.on_click(cx.listener(move |this, _, _, cx| {
-            let mut all = fields.clone();
+        let add = add.on_click(cx.listener(|this, _, _, cx| {
+            let (mut all, required) = this.questions();
             let mut number = all.len() + 1;
             while all.contains_key(&format!("value{number}")) {
                 number += 1;

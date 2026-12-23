@@ -40,11 +40,11 @@ pub fn state(kind: &str, cx: &App) -> Div {
 }
 
 /// The icons of what starts a flow and of its first steps.
-pub fn marks(definition: &Value, cx: &App) -> Div {
+pub fn marks(definition: &Value, most: usize, cx: &App) -> Div {
     let paint = cx.paint();
     let marks = words::marks(definition);
-    let more = marks.len().saturating_sub(5);
-    let shown = marks.into_iter().take(5).enumerate().map(|(at, icon)| {
+    let more = marks.len().saturating_sub(most);
+    let shown = marks.into_iter().take(most).enumerate().map(|(at, icon)| {
         row()
             .gap(px(4.))
             .when(at == 1, |mark| {
