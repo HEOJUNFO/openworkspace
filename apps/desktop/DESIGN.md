@@ -17,7 +17,7 @@ A person types a domain or an IP address, with or without a scheme and a port. T
 
 - Without a scheme it asks over HTTPS. It asks over HTTP by itself only for this computer (`localhost`, `127.0.0.1`, `[::1]`). For any other address it says that the connection would not be encrypted, and asks over HTTP when the person chooses so.
 - It follows no redirect to another host, and it takes an answer only when `product` is `open-workspace`.
-- A certificate the system does not trust is refused. The message names the address and points to the workspace's own way of enrolling a computer (`ows https enroll`). There is no "continue anyway".
+- A certificate the system does not trust is refused. The message names the address and sends the person to whoever runs the workspace, who enrolls computers with `ows https enroll`. There is no "continue anyway".
 - `desktop` is the version of what the client relies on. A client that does not speak it says which side is older.
 
 ## Handing the session over
@@ -54,7 +54,9 @@ The token is kept in the system's keychain under the workspace's address and sen
 
 ## Colors and texts
 
-`build.rs` reads the token files of the installed packs and writes one table of colors per palette and mode. The client knows the packs' roles, not their values. Texts are `texts/en.json` and `texts/zh-CN.json`, with the same ids; a test refuses an id that one of them lacks.
+`build.rs` reads the token files of the installed packs and writes one table of colors per palette and mode. The client knows the packs' roles, not their values. The components of `gpui-component` get these colors by role in `look.rs`; nothing else names a color. Texts are `texts/en.json` and `texts/zh-CN.json`, with the same ids; a test refuses an id that one of them lacks, or whose arguments differ. The first of the system's languages that has texts is used, and English where none has.
+
+Light or dark follows the system. DT3 brings the choice of a palette, with the settings that keep it.
 
 ## Acceptance
 
@@ -70,5 +72,7 @@ The scenarios of DT2 to DT9 are written here when their package starts.
 
 ## Open
 
+- The system learns of `open-workspace:` from an installed package, so the click in the page reaches the client only from DT9 on. The client takes the link already: as an event on macOS, as an argument on Windows and Linux. There a second start must hand its link to the client that runs, which DT9 adds with the packages.
+- TLS uses `ring`, which has no post-quantum key exchange; `aws-lc-rs` has one, and needs CMake and NASM to build on Windows. DT9 decides with the packages.
 - A notice to the person when a computer was connected, and a list of their own computers on the account page. Until then an administrator lists and ends sessions in Admin › Security › Session control.
 - What Windows and Linux need to draw video without converting each picture on the processor. DT2 measures it.

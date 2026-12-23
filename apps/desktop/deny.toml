@@ -1,0 +1,50 @@
+# Licenses, advisories and sources of the desktop client's crates (decisions 0005, 0019, 0138). The workflow runs
+# `cargo deny check licenses advisories bans sources`. GPL, AGPL, LGPL and source-available licenses are refused by
+# not being here.
+
+[graph]
+targets = [
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "x86_64-pc-windows-msvc",
+  "aarch64-pc-windows-msvc",
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+]
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+confidence-threshold = 0.8
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "Unicode-3.0",
+  "0BSD",
+  "BSL-1.0",
+  "CC0-1.0",
+]
+# File copyleft, used unmodified as published (decision 0019, item 2). Each is named, so that another one is looked at.
+exceptions = [
+  { crate = "cbindgen", allow = ["MPL-2.0"] },
+  { crate = "dwrote", allow = ["MPL-2.0"] },
+  { crate = "option-ext", allow = ["MPL-2.0"] },
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

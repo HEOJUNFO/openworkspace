@@ -1,0 +1,28 @@
+[package]
+name = "ows-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui.workspace = true
+gpui-component.workspace = true
+gpui_platform.workspace = true
+futures-channel.workspace = true
+futures-util.workspace = true
+ows-client = { path = "../client" }
+serde_json.workspace = true
+sys-locale.workspace = true
+
+[build-dependencies]
+serde_json.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+gpui_platform = { workspace = true, features = ["test-support"] }
+ows-client = { path = "../client", features = ["testing"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+gpui_platform_apple = "=0.3.0"

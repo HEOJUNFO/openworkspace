@@ -1,0 +1,29 @@
+[workspace]
+members = ["client", "app"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+publish = false
+
+# GPUI and its platform layer are released together and change quickly: both stay pinned, and go up in one change.
+[workspace.dependencies]
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11", "runtime_shaders"] }
+gpui-component = "=1.1.0"
+sys-locale = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+# TLS with ring, and the system's own trust store: a certificate the system refuses is refused here.
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "platform-verifier", "json"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+sha2 = "0.11"
+base64 = "0.23"
+getrandom = "0.4"
+keyring = "4.2"
+futures-channel = "0.3"
+futures-util = "0.3"

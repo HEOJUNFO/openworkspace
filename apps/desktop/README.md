@@ -9,7 +9,24 @@ Technical design: [DESIGN.md](DESIGN.md). Implementation plan: [PLAN.md](PLAN.md
 | Work packages | DT1 to DT9, in the [roadmap](../../docs/roadmap.md#the-desktop-client) |
 | Read first | [Decision 0138](../../docs/decisions/0138-native-desktop-client.md), [Clients](../../docs/design/clients.md) |
 | Depends on | The server's published protocols at run time; the token files of `interfaces/` when it is built. No package of the page or the server |
-| Today | DT1 is in progress |
+| Today | DT1 is in progress. The client finds a workspace, signs the person in through their browser, keeps the session in the system's keychain and shows who is connected where. It has no application of the workspace yet, and no package to install |
+
+## Run it
+
+Rust 1.100.1 is needed, which GPUI 0.3 requires; `rust-toolchain.toml` names it, so rustup installs it by itself.
+
+```bash
+cd apps/desktop && cargo run -p ows-desktop
+```
+
+`--language zh-CN` and `--look slack.plum:dark` try a language and a palette without changing the system's. The palettes are `google`, `slack`, `slack.slate`, `slack.emerald` and `slack.plum`, each `light` or `dark`. On Linux the packages that [the workflow](../../.github/workflows/desktop.yml) installs are needed to build.
+
+| Check | Command, in `apps/desktop` |
+| --- | --- |
+| Formatting and lints | `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` |
+| Tests, the window's included, without a screen | `cargo test --workspace --locked` |
+| Each step of the window as a picture (macOS and Linux) | `OWS_PICTURES=<directory> cargo test -p ows-desktop -- --ignored pictures` |
+| Licenses, advisories and sources | `cargo deny check licenses advisories bans sources` |
 
 ## Owns
 

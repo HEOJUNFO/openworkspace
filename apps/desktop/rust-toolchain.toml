@@ -1,0 +1,5 @@
+# GPUI 0.3 needs 1.100. The workflow installs this version, and rustup takes it from here.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

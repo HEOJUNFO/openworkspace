@@ -125,6 +125,18 @@ Accessibility end-to-end verification (BP47) uses `@axe-core/playwright` 4.14.1 
 
 The [Live transport experiment](../engines/network/examples/live_gateway.rs) uses `tokio-tungstenite` 0.28.0 (MIT) and its WebSocket implementation `tungstenite` 0.28.0 (MIT or Apache-2.0) as Cargo development dependencies. They handle framing, masking, fragmentation and close handshakes on an upgraded Hyper stream. The example stays outside the installation. Mail and the example share existing Tokio, Axum, Hyper and hyper-util components under MIT. The [engine inventory](../engines/crates.json) records the transitive licenses.
 
+The [desktop client](../apps/desktop/README.md) (DT1, [decision 0138](decisions/0138-native-desktop-client.md)) is a Cargo workspace of its own. Its crates enter no other part. [Its policy](../apps/desktop/deny.toml) refuses GPL, AGPL, LGPL and source-available licenses, and [its workflow](../.github/workflows/desktop.yml) runs cargo-deny.
+
+| Crate | Used for | License |
+| --- | --- | --- |
+| `gpui`, `gpui_platform` 0.3.0 | Windows, drawing, text and input on the three systems | Apache-2.0 |
+| `gpui-component` 1.1.0 | Text fields with input methods, buttons and the later lists and dialogs. GPUI has none of its own | Apache-2.0 |
+| `ureq` 3.6, `rustls` 0.23 | HTTPS with the system's own certificates | MIT or Apache-2.0; Apache-2.0, ISC or MIT |
+| `keyring` 4.2 | The system's keychain | MIT or Apache-2.0 |
+| `sha2`, `base64`, `getrandom`, `url`, `serde`, `serde_json`, `sys-locale`, `futures-channel`, `futures-util` | The hand-over's secret, addresses, JSON, the system's language | MIT or Apache-2.0 |
+
+Three crates they bring are MPL-2.0 and are used unmodified as published: `cbindgen` (build tool on macOS), `dwrote` (fonts on Windows) and `option-ext` (directories).
+
 ## Planned
 
 What the designs name, with the license it comes under. "Ours" is code or binaries the project ships; "theirs" is a server a company runs, reached over its protocol.

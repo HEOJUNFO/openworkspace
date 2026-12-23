@@ -1,0 +1,42 @@
+//! What the desktop client is without a window: the workspace's address, the hand-over of a session from the page,
+//! the session itself and calls to the workspace. The protocol is in `platform/core/src/desktop.ts` and its rules are
+//! in `apps/desktop/DESIGN.md`. Calls block; the application makes them off its main thread.
+
+pub mod address;
+pub mod handover;
+pub mod http;
+pub mod link;
+pub mod session;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
+pub mod vault;
+
+pub use address::{Address, AddressError};
+pub use handover::Handover;
+pub use http::{Client, Failure, Found, Refusal};
+pub use link::Link;
+pub use session::Session;
+pub use vault::{Keychain, Unavailable, Vault};
+
+/// How the client names itself. The server reads the part before the slash.
+pub const AGENT: &str = concat!("OpenWorkspaceDesktop/", env!("CARGO_PKG_VERSION"));
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The version of what an address must speak: `DESKTOP_PROTOCOL` in the contract.
+pub const PROTOCOL: u32 = 1;
+
+/// The system's name in the contract.
+pub const SYSTEM: &str = if cfg!(target_os = "macos") {
+    "macos"
+} else if cfg!(target_os = "windows") {
+    "windows"
+} else {
+    "linux"
+};
+
+/// Random bytes as base64url without padding.
+pub(crate) fn random<const N: usize>() -> String {
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+    let mut bytes = [0u8; N];
+    getrandom::fill(&mut bytes).expect("the system gives random bytes");
+    URL_SAFE_NO_PAD.encode(bytes)
+}
