@@ -77,6 +77,17 @@ impl Someone {
             ..Self::default()
         }
     }
+    /// Whether a contact is a member who is there already. Whoever was written to is kept as a contact too, and would
+    /// stand in the list twice.
+    fn is_again(&self, contact: &Self) -> bool {
+        let same = |address: &String| {
+            let own = self.email.as_ref();
+            own.is_some_and(|own| own.eq_ignore_ascii_case(address))
+        };
+        self.source == "directory"
+            && contact.source != "directory"
+            && contact.email.as_ref().is_some_and(same)
+    }
     pub fn face(&self, size: f32, cx: &App) -> AnyElement {
         match self.kind.as_str() {
             "person" => person(&self.id, self.name.clone(), self.picture.clone(), size, cx)
@@ -404,11 +415,13 @@ impl People {
                             .iter()
                             .filter_map(|one| Some((one.id.clone(), one.member_emails.clone()?)));
                         this.behind = behind.collect();
-                        this.found = results
-                            .into_iter()
-                            .map(Someone::from)
-                            .filter(|one| !known(one))
-                            .collect();
+                        let mut found: Vec<Someone> = vec![];
+                        for one in results.into_iter().map(Someone::from) {
+                            if !known(&one) && !found.iter().any(|other| other.is_again(&one)) {
+                                found.push(one);
+                            }
+                        }
+                        this.found = found;
                         this.at = 0;
                         cx.notify();
                     }
@@ -675,4 +688,23 @@ pub fn choice_button<T: Clone + PartialEq + 'static>(
                 })
             }),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_member_who_is_a_contact_too_is_found_once() {
+        let from = |source: &str, address: &str| Someone {
+            source: source.into(),
+            email: Some(address.into()),
+            ..Someone::person(source, "Grace")
+        };
+        let member = from("directory", "grace@example.com");
+        assert!(member.is_again(&from("contact", "Grace@example.com")));
+        assert!(!member.is_again(&from("contact", "other@example.com")));
+        assert!(!member.is_again(&from("directory", "grace@example.com")));
+        assert!(!from("contact", "grace@example.com").is_again(&member));
+    }
 }
