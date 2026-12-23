@@ -32,6 +32,11 @@ pub struct Destination {
     pub media_type: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
+    /// The kind of document an Office file becomes, and the name it had. The bytes alone stay an uploaded file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub import_name: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
