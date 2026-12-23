@@ -73,6 +73,12 @@ impl Description {
             .find(|section| section.one("mid") == Some(mid))
     }
 
+    pub(crate) fn section_mut(&mut self, mid: &str) -> Option<&mut Section> {
+        self.sections
+            .iter_mut()
+            .find(|section| section.one("mid") == Some(mid))
+    }
+
     /// Extensions of one and of two bytes may stand beside each other.
     pub fn mixes_extensions(&self) -> bool {
         self.session.has("extmap-allow-mixed")
