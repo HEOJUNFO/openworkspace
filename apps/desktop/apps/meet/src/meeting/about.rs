@@ -6,11 +6,12 @@ use super::{
     guests::{External, GuestLink},
 };
 use crate::{
+    call::At,
     home::{
         Home,
         list::{event_of, own_time},
     },
-    join::{Room, join},
+    join::join,
     page::{
         meetings::{address_of, end_of, hosts, start_of},
         parts::{copy, fact, link, note},
@@ -72,7 +73,7 @@ impl Detail {
     }
 
     fn draw_join(&self, meeting: &Meeting, cx: &mut Context<Self>) -> Div {
-        let room = Room::Meeting(meeting.code.clone());
+        let at = At::Meeting(meeting.code.clone());
         let on = Home::calls_on(cx);
         let here = match &meeting.lobby {
             Some(lobby) if !lobby.people.is_empty() => Some(draw_lobby(lobby, cx)),
@@ -89,7 +90,7 @@ impl Detail {
                     .icon(symbol("videocam").size(px(18.)))
                     .label(cx.text("meet.home.joinNow"))
                     .disabled(!on)
-                    .on_click(move |_, window, cx| join(&room, window, cx))
+                    .on_click(move |_, window, cx| join(&at, window, cx))
                     .named("join-meeting"),
             )
             .children(here)

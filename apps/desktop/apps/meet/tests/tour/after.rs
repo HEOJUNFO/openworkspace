@@ -4,7 +4,7 @@ use super::{
     Style, ask, begin, handed, moment, open, prepared, press, press_settled, reach, said,
     until_told, walks,
 };
-use ows_ui::{Language, tour::Tour};
+use ows_ui::{Language, Workspace, tour::Tour};
 use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
 
@@ -405,8 +405,16 @@ fn shared(style: Style) {
         "recording.recording.get",
         json!({ "recording": ready }),
     );
+    // Its transcript is shared by itself, with the minutes it stands for.
+    let read = prepared("transcript").is_some_and(|transcript| {
+        let api = tour.update(|_, cx| Workspace::of(cx).api.clone());
+        let input = json!({ "transcript": transcript });
+        api.call_value("transcription.transcript.get", &input)
+            .is_ok()
+    });
     open(&mut tour, &format!("recording/{ready}"));
-    tour.wait("passage 1");
+    tour.wait("recording-facts");
+    tour.wait(if read { "passage 1" } else { "no-transcript" });
     moment(&mut tour);
     for (name, right) in [
         ("download", "export"),

@@ -6588,13 +6588,20 @@ dependencies = [
 name = "ows-meet"
 version = "0.1.0"
 dependencies = [
+ "futures-channel",
+ "futures-util",
  "gpui",
  "gpui-component",
+ "image",
  "jiff 1.1.1",
  "ows-api",
+ "ows-calls",
  "ows-client",
+ "ows-engine",
  "ows-shell",
+ "ows-todos",
  "ows-ui",
+ "serde",
  "serde_json",
 ]
 

@@ -8,7 +8,8 @@ pub mod notes;
 mod week;
 
 use crate::{
-    join::{Room, join},
+    call::At,
+    join::join,
     meeting::Detail,
     page::{
         Go,
@@ -219,7 +220,7 @@ impl Home {
                 Ok(_) => {
                     this.code
                         .update(cx, |input, cx| input.set_value("", window, cx));
-                    join(&Room::Meeting(code), window, cx);
+                    join(&At::Meeting(code), window, cx);
                 }
                 Err(error) => {
                     this.trouble = Some(no_such(&error, cx));
@@ -229,8 +230,8 @@ impl Home {
         );
     }
 
-    /// Follows a link that names a meeting by its code: its details are shown, and Join is in them. What the link
-    /// means is found out first, for a code may be of no meeting, or an address may be of no code.
+    /// Follows a link that names a meeting by its code where there are no calls to go into: its details are shown. An
+    /// address that is no code at all is told here too.
     pub fn follow_code(&mut self, named: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(code) = code_of(named) else {
             self.open = None;
@@ -254,6 +255,11 @@ impl Home {
                 cx.notify();
             }
         });
+    }
+
+    pub fn tell_no_such_code(&mut self, cx: &mut Context<Self>) {
+        self.trouble = Some(cx.text("meet.home.noSuchCode"));
+        cx.notify();
     }
 
     fn draw_new(&self, cx: &mut Context<Self>) -> Div {

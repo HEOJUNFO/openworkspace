@@ -2,6 +2,7 @@
 //! what was decided and what was looked up.
 
 use super::{
+    Recording,
     attendance::Attendance,
     being_made, clock_of, later, leave,
     reader::{state_colours, state_text},
@@ -9,7 +10,8 @@ use super::{
     sources::Sources,
 };
 use crate::{
-    join::{Room, join},
+    call::{At, Ending},
+    join::join,
     meeting::AgendaPane,
     page::{
         Go, Session,
@@ -30,12 +32,10 @@ use gpui_component::{
 };
 use ows_api::{
     meet::{
-        AgendaGetInput, FileList, FileListInput, MinutesPost, MinutesPostInput, MinutesStatus,
-        MinutesStatusInput,
-        meeting_get::Meeting,
-        minutes_post::{Post, Preview},
+        AgendaGetInput, FileList, FileListInput, Meeting, MinutesPost, MinutesPostInput,
+        MinutesStatus, MinutesStatusInput, Post, Preview,
     },
-    recording::{RecordingList, RecordingListInput, recording_get::Recording},
+    recording::{RecordingList, RecordingListInput},
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
@@ -97,7 +97,7 @@ impl Held {
             recordings: Loaded::Waiting,
             posts: vec![],
             files: cx.new(|_| FileCards::new("meet.callFiles")),
-            sources: cx.new(|cx| Sources::new(call.clone(), cx)),
+            sources: cx.new(|cx| Sources::new(call.clone(), false, cx)),
             attendance,
             agenda,
             posting: false,
@@ -268,6 +268,7 @@ impl Held {
             let route = Route::of(["file", &file]);
             Button::new("post-doc")
                 .small()
+                .outline()
                 .label(cx.text("meet.minutes.openDoc"))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named("post-doc")
@@ -280,6 +281,7 @@ impl Held {
             }
             Button::new("post-chat")
                 .small()
+                .outline()
                 .label(cx.text("meet.afterMeeting.openConversation"))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named("post-chat")
@@ -312,6 +314,31 @@ impl Held {
             )
             .named("minutes-post")
     }
+}
+
+/// That the person has just come out of it, and the two ways on.
+fn draw_ending(ending: Ending, at: At, cx: &mut Context<Held>) -> Div {
+    let again = Button::new("rejoin")
+        .label(cx.text("meet.ended.rejoin"))
+        .on_click(move |_, window, cx| join(&at, window, cx))
+        .named("rejoin");
+    let home = Button::new("home")
+        .primary()
+        .label(cx.text("meet.ended.home"))
+        .on_click(cx.listener(|_, _, _, cx| cx.emit(Go::Back)))
+        .named("home");
+    row()
+        .relative()
+        .flex_wrap()
+        .gap(px(8.))
+        .p(px(12.))
+        .rounded(px(8.))
+        .bg(cx.paint().surface_container)
+        .child(symbol("call_end-fill").size(px(20.)).flex_none())
+        .child(heading(cx.text(ending.text())).flex_1())
+        .child(again)
+        .child(home)
+        .named(format!("over {}", ending.text()))
 }
 
 /// What will be posted, before it is.
@@ -359,18 +386,17 @@ impl Render for Held {
         if let Some(ended) = ended {
             when = format!("{when} · {}", length((ended - started) / 1000));
         }
-        let room = match &meeting {
-            Some(meeting) => Room::Meeting(meeting.code.clone()),
-            None => Room::Call {
-                id: self.session.call.clone(),
-                answer: false,
-            },
+        let at = match &meeting {
+            Some(meeting) => At::Meeting(meeting.code.clone()),
+            None => At::Call(self.session.call.clone()),
         };
-        let joins = ended.is_none().then(|| {
+        let left = self.session.left;
+        let left = left.map(|ending| draw_ending(ending, at.clone(), cx));
+        let joins = (ended.is_none() && left.is_none()).then(|| {
             Button::new("join-held")
                 .primary()
                 .label(cx.text("meet.home.join"))
-                .on_click(move |_, window, cx| join(&room, window, cx))
+                .on_click(move |_, window, cx| join(&at, window, cx))
                 .named("join-held")
         });
         let posts: Vec<_> = self
@@ -412,6 +438,7 @@ impl Render for Held {
                                 .overflow_y_scrollbar()
                                 .gap(px(20.))
                                 .p(px(16.))
+                                .children(left)
                                 .child(self.draw_recordings(cx))
                                 .children(posts)
                                 .children(self.agenda.clone()),

@@ -2,15 +2,12 @@
 //! revision of the transcript, or its words may have been corrected since: the page's
 //! `modules/meet/client/knowledge-navigation.ts` says how the two are told apart.
 
+use super::Recording;
 use ows_api::{
     knowledge::{PassageGet, PassageGetInput},
-    recording::{
-        RecordingGet, RecordingGetInput, RecordingList, RecordingListInput,
-        recording_get::Recording,
-    },
+    recording::{RecordingGet, RecordingGetInput, RecordingList, RecordingListInput},
     transcription::{
-        TranscriptFind, TranscriptFindInput, TranscriptGet, TranscriptGetInput,
-        transcript_get::{Segment, Transcript},
+        Segment, Transcript, TranscriptFind, TranscriptFindInput, TranscriptGet, TranscriptGetInput,
     },
 };
 use ows_client::api::Api;

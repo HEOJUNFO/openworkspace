@@ -2,7 +2,8 @@
 
 use super::Home;
 use crate::{
-    join::{Room, join},
+    call::At,
+    join::join,
     meeting::guests::GuestLink,
     page::{
         meetings::address_of,
@@ -36,7 +37,7 @@ impl Home {
         cx.call_in::<SessionCreate>(window, input, |this, answer, window, cx| match answer {
             Ok(answer) => {
                 this.meetings.update(cx, |meetings, cx| meetings.read(cx));
-                join(&Room::Meeting(answer.meeting.code), window, cx);
+                join(&At::Meeting(answer.meeting.code), window, cx);
             }
             Err(error) => toast_problem(&error, window, cx),
         });
@@ -48,7 +49,7 @@ fn show_link(meeting: &Meeting, window: &mut Window, cx: &mut Context<Home>) {
     let address = address_of(meeting, cx);
     let guests = cx.new(|cx| GuestLink::new(meeting, cx));
     let begins = Home::calls_on(cx);
-    let (room, copied) = (Room::Meeting(meeting.code.clone()), address.clone());
+    let (at, copied) = (At::Meeting(meeting.code.clone()), address.clone());
     let action = if begins {
         "meet.home.joinNow"
     } else {
@@ -87,7 +88,7 @@ fn show_link(meeting: &Meeting, window: &mut Window, cx: &mut Context<Home>) {
             },
             move |window, cx| {
                 if begins {
-                    join(&room, window, cx);
+                    join(&at, window, cx);
                 } else {
                     copy(copied.clone(), window, cx);
                 }

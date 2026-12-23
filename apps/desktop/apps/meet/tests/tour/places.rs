@@ -1,6 +1,6 @@
 //! The places on the left, and starting and joining meetings.
 
-use super::{Style, ask, begin, handed, meeting, moment, prepared, until_told, walks};
+use super::{Style, ask, begin, meeting, moment, prepared, until_told, walks};
 use ows_ui::tour::Tour;
 use serde_json::json;
 
@@ -66,9 +66,12 @@ fn starting(style: Style) {
     tour.click("new-meeting");
     tour.wait("instant");
     tour.keys("down down enter");
-    let address = handed(&mut tour);
-    assert!(address.contains("#/meet/"), "{address}");
-    tour.shot("in-browser");
+    tour.wait("lobby");
+    moment(&mut tour);
+    tour.shot("lobby");
+    assert_eq!(count(&mut tour), before + 2);
+    tour.click("back");
+    tour.wait("new-meeting");
 }
 
 /// The list is gone through by keys, and what someone else changes shows by itself.
@@ -116,8 +119,8 @@ fn finding(style: Style) {
     tour.keys("secondary-a");
     tour.write(&code);
     tour.click("join-code");
-    let address = handed(&mut tour);
-    assert!(address.ends_with(&format!("#/meet/{code}")), "{address}");
+    tour.wait("lobby");
+    tour.click("back");
     tour.click("place all");
     tour.click("search");
     tour.write("budget");

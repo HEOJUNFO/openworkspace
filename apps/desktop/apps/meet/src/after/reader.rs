@@ -1,7 +1,7 @@
 //! A recording, opened: what it is and what can be done with it, over its transcript and its minutes.
 
 use super::{
-    being_made, clock_of,
+    Recording, being_made, clock_of,
     files::{label_of, play, playable, save},
     later, leave,
     minutes::Minutes,
@@ -23,10 +23,10 @@ use gpui_component::{
 };
 use ows_api::{
     meet::{MeetingGet, MeetingGetInput},
-    minutes::{SummaryGet, SummaryGetInput, summary_get::Summary},
+    minutes::{Summary, SummaryGet, SummaryGetInput},
     recording::{
         RecordingDelete, RecordingDeleteInput, RecordingGet, RecordingGetInput, RecordingShare,
-        RecordingShareInput, recording_get::Recording,
+        RecordingShareInput,
     },
 };
 use ows_client::api::Api;
@@ -380,6 +380,7 @@ impl Reader {
                 .collect();
             div().relative().named("download").child(
                 Button::new("download")
+                    .outline()
                     .icon(symbol("download").size(px(18.)))
                     .label(cx.text("meet.recordingFile.download"))
                     .dropdown_caret(true)

@@ -1,7 +1,8 @@
 //! Calls without a meeting: people to call, one or several, and the calls there were.
 
 use crate::{
-    join::{Room, join},
+    call::At,
+    join::join,
     page::{Go, Session, names::Names},
 };
 use gpui::{
@@ -93,7 +94,7 @@ impl Calls {
                         this.people
                             .update(cx, |people, cx| people.clear(window, cx));
                         let id = answer.call.id;
-                        join(&Room::Call { id, answer: false }, window, cx);
+                        join(&At::Call(id), window, cx);
                         this.read(cx);
                     }
                     Err(error) => toast_problem(&error, window, cx),
@@ -132,11 +133,9 @@ impl Calls {
             meeting: None,
             started,
             ended: call.ended_at,
+            left: None,
         };
-        let room = Room::Call {
-            id: call.id.clone(),
-            answer: false,
-        };
+        let at = At::Call(call.id.clone());
         let joins = live.then(|| {
             Button::new("join-call")
                 .small()
@@ -144,7 +143,7 @@ impl Calls {
                 .label(cx.text("meet.home.join"))
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
-                    join(&room, window, cx);
+                    join(&at, window, cx);
                 })
                 .named(format!("join call {}", call.id))
         });

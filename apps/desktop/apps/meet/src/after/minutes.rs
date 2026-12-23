@@ -1,7 +1,7 @@
 //! The minutes of a meeting: drafted from its transcript, each point with the passages it rests on, and turned into a
 //! document and to-dos.
 
-use super::{files::save_text, has_notes, later, points::Draft, transcript::Speech};
+use super::{Recording, files::save_text, has_notes, later, points::Draft, transcript::Speech};
 use crate::page::{
     names::Names,
     parts::{link, note, section, trouble},
@@ -19,14 +19,12 @@ use gpui_component::{
 use ows_api::{
     copilot::{FeedbackDelete, FeedbackDeleteInput, FeedbackSubmit, FeedbackSubmitInput},
     minutes::{
-        SummaryExport, SummaryExportInput, SummaryFind, SummaryFindInput, SummaryGenerate,
-        SummaryGenerateInput, SummaryGet, SummaryGetInput, SummaryPropose, SummaryProposeInput,
-        SummaryShare, SummaryShareInput,
-        summary_get::{EvidenceItem, StructuredResultItem, Summary},
+        EvidenceItem, StructuredResultItem, Summary, SummaryExport, SummaryExportInput,
+        SummaryFind, SummaryFindInput, SummaryGenerate, SummaryGenerateInput, SummaryGet,
+        SummaryGetInput, SummaryPropose, SummaryProposeInput, SummaryShare, SummaryShareInput,
     },
     office::{MinutesCreate, MinutesCreateInput},
-    recording::recording_get::Recording,
-    transcription::transcript_get::{Segment, Transcript},
+    transcription::{Segment, Transcript},
 };
 use ows_ui::{
     Calls, Loaded, Named, Route, Words, Workspace, open,
@@ -451,6 +449,7 @@ impl Minutes {
                 let route = Route::of(["file", &file.id]);
                 Button::new("open-doc")
                     .small()
+                    .outline()
                     .icon(symbol("description").size(px(16.)))
                     .label(cx.text("meet.minutes.openDoc"))
                     .on_click(move |_, window, cx| open(route.clone(), window, cx))
@@ -459,6 +458,7 @@ impl Minutes {
         let creates = (writes && you.create_document == Some(true)).then(|| {
             Button::new("create-doc")
                 .small()
+                .outline()
                 .icon(symbol("note_add").size(px(16.)))
                 .label(cx.text("meet.minutes.createDoc"))
                 .loading(self.busy)
@@ -468,6 +468,7 @@ impl Minutes {
         let proposes = (you.propose_todos == Some(true)).then(|| {
             Button::new("propose")
                 .small()
+                .outline()
                 .icon(symbol("task_alt").size(px(16.)))
                 .label(cx.text("meet.minutes.proposeTasks"))
                 .loading(self.busy)

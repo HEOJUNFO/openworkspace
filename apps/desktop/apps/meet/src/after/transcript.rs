@@ -2,19 +2,18 @@
 
 mod screen;
 
-use super::{being_made, files::save_text, has_notes, later, source::How};
+use super::{Recording, being_made, files::save_text, has_notes, later, source::How};
 use crate::page::names::Names;
 use gpui::{AppContext, Context, Entity, ListAlignment, ListState, Subscription, Window, px};
 use gpui_component::input::{InputEvent, InputState};
 use ows_api::{
-    recording::recording_get::Recording,
     transcription::{
-        TranscriptCreate, TranscriptCreateInput, TranscriptExport, TranscriptExportInput,
-        TranscriptFile, TranscriptFileInput, TranscriptFind, TranscriptFindInput, TranscriptGet,
-        TranscriptGetInput, TranscriptSearch, TranscriptSearchInput,
-        transcript_get::{Segment, Transcript},
+        Segment, Transcript, TranscriptCreate, TranscriptCreateInput, TranscriptExport,
+        TranscriptExportInput, TranscriptFile, TranscriptFileInput, TranscriptFind,
+        TranscriptFindInput, TranscriptGet, TranscriptGetInput, TranscriptSearch,
+        TranscriptSearchInput,
     },
-    workspace::{TaskGet, TaskGetInput, task_get::Task},
+    workspace::{Task, TaskGet, TaskGetInput},
 };
 use ows_ui::{
     Calls, Loaded, Words, Workspace,

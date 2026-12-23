@@ -345,7 +345,6 @@
   "meet.info.link": "会议链接",
   "meet.info.most": "{minutes, plural, other {# 分钟}}",
   "meet.info.title": "会议详情",
-  "meet.join.inBrowser": "通话将在浏览器中打开。",
   "meet.layout.grid": "以相同大小显示所有人",
   "meet.layout.speaker": "放大显示发言人",
   "meet.lobby.ask": "请求加入",

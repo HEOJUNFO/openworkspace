@@ -51,6 +51,7 @@ impl History {
             meeting: Some(self.meeting.clone()),
             started,
             ended: call.ended_at,
+            left: None,
         };
         let live = !matches!(call.state.as_str(), "ended" | "failed");
         let lasted = call.ended_at.map(|ended| length((ended - started) / 1000));

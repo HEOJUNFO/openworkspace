@@ -1,5 +1,6 @@
 //! The page of the app: where it can go on the left, and where it is on the right.
 
+mod at_call;
 pub mod files;
 pub mod meetings;
 pub mod names;
@@ -9,16 +10,19 @@ mod side;
 
 use crate::{
     after::{held::Held, reader::Reader, source::Source},
-    home::{Home, calls::Calls as CallsPlace, notes::Notes},
-    join::{Room, join},
+    call::{self, At, CallView, Desk, Ending},
+    home::{Home, calls::Calls as CallsPlace, code::code_of, notes::Notes},
 };
 use gpui::{
-    AnyView, App, AppContext, Context, Entity, EventEmitter, IntoElement, Render, Subscription,
-    Window, div, prelude::*,
+    AnyView, App, AppContext, Context, Entity, EntityId, EventEmitter, IntoElement, Render,
+    Subscription, Window, div, prelude::*,
 };
 use meetings::Meetings;
 use names::Names;
-use ows_ui::{Entry, Page, Route, page, parts::row};
+use ows_ui::{
+    Entry, Page, Route, page,
+    parts::{column, row},
+};
 use settings::Settings;
 
 pub fn entry() -> Entry {
@@ -26,6 +30,7 @@ pub fn entry() -> Entry {
         include_str!("../../texts/en.json"),
         include_str!("../../texts/zh-CN.json"),
     );
+    ows_ui::workspace::over(call::ringing);
     Entry {
         id: "meet",
         name: "meet.home.product",
@@ -58,6 +63,8 @@ pub struct Session {
     pub meeting: Option<String>,
     pub started: i64,
     pub ended: Option<i64>,
+    /// How the person has just come out of it.
+    pub left: Option<Ending>,
 }
 
 /// The places on the left.
@@ -74,7 +81,7 @@ enum Place {
 #[derive(Clone)]
 enum Over {
     Held(Entity<Held>),
-    Source(Source, Entity<Reader>),
+    Source(Box<Source>, Entity<Reader>),
 }
 
 pub struct Meet {
@@ -86,6 +93,15 @@ pub struct Meet {
     notes: Entity<Notes>,
     settings: Option<Entity<Settings>>,
     over: Vec<(Over, Subscription)>,
+    desk: Entity<Desk>,
+    /// The call there is, unless a window of its own shows it.
+    call: Option<(EntityId, Entity<CallView>)>,
+    /// Whether the app is at the call, and not at another of its places while that goes on.
+    at_call: bool,
+    /// Whether the person is in this app.
+    here: bool,
+    /// Whether the end of the call was told.
+    told: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -96,12 +112,14 @@ impl Meet {
         let home = cx.new(|cx| Home::new(meetings.clone(), names.clone(), window, cx));
         let calls = cx.new(|cx| CallsPlace::new(names.clone(), window, cx));
         let notes = cx.new(Notes::new);
+        let desk = Desk::of(cx);
         let subscriptions = vec![
+            cx.observe_in(&desk, window, Self::follow),
             cx.observe(&meetings, |_, _, cx| cx.notify()),
             Self::hear(&home, window, cx),
             Self::hear(&calls, window, cx),
         ];
-        Self {
+        let mut this = Self {
             names,
             meetings,
             place: Place::Meetings,
@@ -110,8 +128,15 @@ impl Meet {
             notes,
             settings: None,
             over: vec![],
+            desk: desk.clone(),
+            call: None,
+            at_call: false,
+            here: false,
+            told: false,
             _subscriptions: subscriptions,
-        }
+        };
+        this.follow(desk, window, cx);
+        this
     }
 
     /// Goes where a part of the app leads.
@@ -139,14 +164,15 @@ impl Meet {
                 self.over.push((Over::Held(held), heard));
             }
             Go::Source(source) => {
-                let same = |(over, _): &(Over, Subscription)| matches!(over, Over::Source(known, _) if *known == source);
+                let same = |(over, _): &(Over, Subscription)| matches!(over, Over::Source(known, _) if **known == source);
                 if self.over.last().is_some_and(same) {
                     return;
                 }
                 let (names, asked) = (self.names.clone(), source.clone());
                 let reader = cx.new(|cx| Reader::new(asked, names, window, cx));
                 let heard = Self::hear(&reader, window, cx);
-                self.over.push((Over::Source(source, reader), heard));
+                self.over
+                    .push((Over::Source(Box::new(source), reader), heard));
             }
             Go::Back => {
                 self.over.pop();
@@ -206,15 +232,27 @@ impl Page for Meet {
     /// `#/meet/recording/<id>` for a recording opened from its file.
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
         let first = route.part(1).unwrap_or_default();
+        let at = match (first, route.part(2)) {
+            // Without calls in the organization a meeting has only its details.
+            _ if !Home::calls_on(cx) => None,
+            ("call", Some(id)) => Some(At::Call(id.to_owned())),
+            // What an agent took home from a meeting names it so.
+            ("m", Some(code)) => code_of(code).map(At::Meeting),
+            (_, None) => code_of(first).map(At::Meeting),
+            _ => None,
+        };
+        if let Some(at) = at {
+            self.look_at_call(true, cx);
+            call::go(at, route.get("answer").is_some(), window, cx);
+            return cx.notify();
+        }
+        if first.is_empty() {
+            // A call that goes on is still shown.
+            return call::put_away(cx);
+        }
+        self.look_at_call(false, cx);
         match (first, route.part(2)) {
-            ("", _) => {}
             ("calls", _) => self.turn(Place::Calls, window, cx),
-            ("call", Some(id)) => {
-                let answer = route.get("answer").is_some();
-                let id = id.to_owned();
-                self.turn(Place::Calls, window, cx);
-                join(&Room::Call { id, answer }, window, cx);
-            }
             ("join", Some(id)) => self.lead(Go::Meeting(id.to_owned()), window, cx),
             _ => match Source::of(route) {
                 Some(source) => {
@@ -233,6 +271,11 @@ impl Page for Meet {
         cx.notify();
     }
 
+    fn shown(&mut self, shown: bool, _: &mut Window, cx: &mut Context<Self>) {
+        self.here = shown;
+        self.tell_desk(cx);
+    }
+
     /// The meetings that run now and that the person is asked to.
     fn waiting(&self, cx: &App) -> usize {
         let meetings = self.meetings.read(cx).list().iter();
@@ -244,11 +287,22 @@ impl Page for Meet {
 
 impl Render for Meet {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(call) = self.draw_call(cx) {
+            return call;
+        }
+        let part = div().flex_1().min_h_0().children(self.part_view());
         row()
             .items_stretch()
             .size_full()
             .child(self.draw_side(cx))
-            .child(div().flex_1().min_w_0().h_full().children(self.part_view()))
+            .child(
+                column()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .children(self.draw_apart(cx))
+                    .child(part),
+            )
     }
 }
 
@@ -262,6 +316,7 @@ mod tests {
             include_str!("../../texts/zh-CN.json"),
             &[
                 include_str!("mod.rs"),
+                include_str!("at_call.rs"),
                 include_str!("files.rs"),
                 include_str!("names.rs"),
                 include_str!("meetings.rs"),
@@ -269,6 +324,19 @@ mod tests {
                 include_str!("settings.rs"),
                 include_str!("side.rs"),
                 include_str!("../join.rs"),
+                include_str!("../call/mod.rs"),
+                include_str!("../call/bar.rs"),
+                include_str!("../call/chat.rs"),
+                include_str!("../call/host.rs"),
+                include_str!("../call/lobby.rs"),
+                include_str!("../call/look.rs"),
+                include_str!("../call/over.rs"),
+                include_str!("../call/people.rs"),
+                include_str!("../call/room.rs"),
+                include_str!("../call/share.rs"),
+                include_str!("../call/stage.rs"),
+                include_str!("../call/view.rs"),
+                include_str!("../call/window.rs"),
                 include_str!("../home/mod.rs"),
                 include_str!("../home/week.rs"),
                 include_str!("../home/list.rs"),

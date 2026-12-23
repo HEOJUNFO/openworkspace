@@ -1,6 +1,6 @@
 //! What a meeting leaves behind: its recordings, what was said, the minutes, who was there, and what was looked up.
 
-mod attendance;
+pub mod attendance;
 mod files;
 pub mod held;
 mod minutes;
@@ -8,13 +8,16 @@ mod passages;
 mod points;
 pub mod reader;
 pub mod source;
-mod sources;
+pub mod sources;
 mod transcript;
 
 use crate::page::Go;
 use gpui::{Context, EventEmitter, KeyDownEvent, SharedString, Task, Window};
-use ows_api::recording::recording_get::Recording;
 use std::time::Duration;
+
+/// A recording with its tracks. Its generated name depends on which capabilities the client uses, so only this line
+/// knows it.
+pub use ows_api::recording::Recording;
 
 /// Does something in a while. Dropping what it answers calls it off, so that there is one look ahead at a time.
 fn later<V: 'static>(

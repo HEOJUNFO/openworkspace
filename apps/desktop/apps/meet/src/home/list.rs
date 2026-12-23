@@ -2,7 +2,8 @@
 
 use super::Home;
 use crate::{
-    join::{Room, join},
+    call::At,
+    join::join,
     page::{
         meetings::{MOST, address_of, end_of, hosts, is_on, start_of, title_of},
         parts::copy,
@@ -96,14 +97,14 @@ impl Home {
             _ => None,
         };
         let host = meeting.host.name.clone().unwrap_or_default();
-        let room = Room::Meeting(meeting.code.clone());
+        let at = At::Meeting(meeting.code.clone());
         let joins = Button::new("join")
             .small()
             .label(cx.text("meet.home.join"))
             .disabled(!Self::calls_on(cx))
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
-                join(&room, window, cx);
+                join(&at, window, cx);
             });
         let joins = if runs { joins.primary() } else { joins };
         row()

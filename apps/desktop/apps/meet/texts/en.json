@@ -345,7 +345,6 @@
   "meet.info.link": "Meeting link",
   "meet.info.most": "{minutes, plural, one {# minute} other {# minutes}}",
   "meet.info.title": "Meeting details",
-  "meet.join.inBrowser": "The call opens in your browser.",
   "meet.layout.grid": "Show everyone at the same size",
   "meet.layout.speaker": "Show whoever speaks large",
   "meet.lobby.ask": "Ask to join",

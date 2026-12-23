@@ -1,6 +1,6 @@
 //! Every address of the page's app leads somewhere here.
 
-use super::{Style, begin, handed, moment, open, prepared, walks};
+use super::{Style, begin, moment, open, prepared, walks};
 
 walks! {
     routes: routes_in_chinese, routes_in_english;
@@ -24,17 +24,21 @@ fn routes(style: Style) {
     open(&mut tour, "calls");
     tour.wait("people");
     open(&mut tour, &code);
-    tour.wait("detail");
+    tour.wait("lobby");
+    moment(&mut tour);
+    tour.shot("lobby-link");
+    tour.click("back");
+    tour.wait("new-meeting");
+    open(&mut tour, &format!("m/{code}"));
+    tour.wait("lobby");
     open(&mut tour, &format!("join/{running}"));
     moment(&mut tour);
     tour.wait("detail");
     tour.shot("running");
+    // That call is over.
     open(&mut tour, &format!("call/{call}?answer=1"));
-    let address = handed(&mut tour);
-    assert!(
-        address.contains(&format!("#/meet/call/{call}")),
-        "{address}"
-    );
+    tour.wait("over meet.ended.failed");
+    tour.shot("call-over");
     open(&mut tour, &format!("minutes/{summary}/2"));
     tour.wait("point 2");
     tour.shot("minutes-link");
@@ -57,6 +61,9 @@ fn routes(style: Style) {
     open(&mut tour, "join/00000000-0000-0000-0000-000000000000");
     tour.wait("gone");
     tour.shot("no-such-meeting");
+    open(&mut tour, "abc-defg-hij");
+    tour.wait("trouble");
+    tour.shot("no-such-code");
     open(&mut tour, "not-a-code");
     tour.wait("trouble");
     tour.shot("no-such-place");
