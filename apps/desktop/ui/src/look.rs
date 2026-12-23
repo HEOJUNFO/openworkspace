@@ -112,8 +112,10 @@ impl Look {
             // A field shows its focus once: by its border (docs/ui/frontend-standards.md).
             theme.focus_ring = false;
             theme.font_size = px(14.);
-            // What was done is said at the foot: over the content's head it would cover its buttons.
-            theme.notification.placement = Anchor::BottomRight;
+            // What was done is said at the foot of the side, as on the page: over the content's head it would cover its
+            // buttons, and at the right of its foot the one that sends what is being written. It leaves the rail free.
+            theme.notification.placement = Anchor::BottomLeft;
+            theme.notification.margins.left = px(72. + 16.);
             theme.selection = hsla(colors.primary).opacity(0.22);
         });
         cx.set_global(self);
