@@ -46,6 +46,8 @@ sha2 = "0.11"
 tempfile = "3"
 # Draws the codes a phone reads: a second step, a device to trust. No dependencies of its own (MIT).
 qrcodegen = "1.8"
+# Reads a license that comes in an archive.
+flate2 = "1.1"
 base64 = "0.23"
 getrandom = "0.4"
 keyring = "4.2"
