@@ -3,8 +3,9 @@
 
 use crate::{look::Paints, picture::picture, workspace::Words};
 use gpui::{
-    AnyElement, App, ClickEvent, Div, ElementId, FontWeight, Hsla, InteractiveElement, IntoElement,
-    ParentElement, RenderOnce, Role, SharedString, Stateful, Styled, Window, div, prelude::*, px,
+    AnyElement, App, BoxShadow, ClickEvent, Div, ElementId, FontWeight, Hsla, InteractiveElement,
+    IntoElement, ParentElement, RenderOnce, Role, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Icon, Sizable, WindowExt,
@@ -615,6 +616,20 @@ pub fn part(
         )
         .child(body)
 }
+
+/// For what acts on a click and is no button, such as a line of a list: Tab reaches it, Enter and Space do what a click
+/// does, and whoever comes by the keyboard sees a ring where they are.
+pub trait Pressed: StatefulInteractiveElement + Styled {
+    fn pressed(self, ring: Hsla) -> Self {
+        let ring = BoxShadow::new(px(0.), px(0.), ring)
+            .spread_radius(px(2.))
+            .inset();
+        self.cursor_pointer()
+            .tab_index(0)
+            .focus_visible(|line| line.shadow(vec![ring]))
+    }
+}
+impl<E: StatefulInteractiveElement + Styled> Pressed for E {}
 
 /// A small control that begins a line, such as a tick: named where it stands, and not over the whole line.
 pub fn pointed(control: impl IntoElement, name: impl Into<String>) -> Div {
