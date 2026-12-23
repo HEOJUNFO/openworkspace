@@ -290,7 +290,9 @@ impl Making<'_, '_> {
         if choices.len() > MANY {
             choices.sort_by_key(|choice| choice.value != value);
         }
-        let chosen = Some(value.to_owned()).filter(|value| !value.is_empty());
+        // An empty value is a choice too where the list has it, such as the whole organization among its departments.
+        let known = choices.iter().any(|choice| choice.value == value);
+        let chosen = (known || !value.is_empty()).then(|| value.to_owned());
         self.ticks(name, label, chosen, choices);
         if let Kind::Ticks(ticks) = &mut self.last().kind {
             ticks.one = true;
