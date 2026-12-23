@@ -138,6 +138,9 @@ test("an administrator evaluates and triages security alerts in Alert center and
   const save = dialog.getByRole("button", { name: "Save", exact: true });
   await expect(save).toBeInViewport({ ratio: 1 });
   await dialog.getByLabel("Triage status", { exact: true }).selectOption("acknowledged");
+  await dialog.getByRole("combobox", { name: "Assignee" }).fill("unknown");
+  await expect(save).toBeDisabled();
+  await dialog.getByRole("button", { name: "Enter an ID" }).click();
   await dialog.getByLabel("Assignee", { exact: true }).fill("local-user");
   await dialog.getByLabel("Resolution note", { exact: true }).fill("Verified scheduled quarterly backup export.");
   await save.click();
@@ -170,4 +173,29 @@ test("an administrator evaluates and triages security alerts in Alert center and
   await expect(page.getByRole("heading", { name: "Alert center", exact: true })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(2);
+});
+
+test("audit results load in batches and a new filter starts with the newest matches", async ({ page, request }) => {
+  await startEmpty({ request });
+  for (let index = 0; index < 22; index++) {
+    const response = await request.post(`${SERVER}/workspace-api/capabilities/drive.folder.create`, {
+      data: { name: `Audit folder ${index}` },
+    });
+    expect(response.ok()).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/admin/p/console.audit");
+  await page.getByRole("button", { name: "More filters", exact: true }).click();
+  const action = page.getByLabel("Action", { exact: true });
+  await action.fill("drive.folder.create");
+  const table = page.getByRole("table", { name: "Audit and investigation" });
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(20);
+  const more = page.getByRole("button", { name: "Show more", exact: true });
+  await more.click();
+  await expect(rows).toHaveCount(22);
+  await expect(more).toHaveCount(0);
+  await action.clear();
+  await expect(rows).toHaveCount(20);
+  await expect(more).toBeVisible();
 });

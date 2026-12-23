@@ -201,12 +201,33 @@ test("a member given the Super administrator role works in the whole console, in
       if (id === "authorization.decisionRights.manage") expect(name).toBe("项目创建策略");
       if (id === "admin.projects.manage") expect(name).toBe("项目配置");
     }
+    const section = dialog.getByRole("group", { name: "管理控制台", exact: true });
+    const all = section.getByRole("checkbox", { name: "全选“管理控制台”的权限" });
+    const toggle = section.getByRole("button");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await all.check();
+    await toggle.click();
+    await expect(section.locator("label input:not(:checked)")).toHaveCount(0);
+    await section.locator("label input").first().uncheck();
+    await expect(all).toHaveJSProperty("indeterminate", true);
+    await toggle.click();
+    await all.check();
+    await all.uncheck();
     const search = dialog.getByRole("searchbox", { name: "筛选权限" });
     for (const query of ["访问权限说明", "admin.access.read", "Access explanations"]) {
       await search.fill(query);
       await expect(entries).toHaveCount(1);
       await expect(entries).toContainText("admin.access.read");
     }
+    await section.getByRole("checkbox", { name: /全选/ }).check();
+    await search.clear();
+    await toggle.click();
+    await expect(section.locator("label input:checked")).toHaveCount(1);
+    await dialog.getByRole("button", { name: "只看已选" }).click();
+    await expect(entries).toHaveCount(1);
+    await expect(entries).toContainText("admin.access.read");
+    await dialog.getByRole("button", { name: "查看全部权限" }).click();
+    await expect(entries).toHaveCount(privileges.length);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await visit(page, "#/admin/p/organization.organizations");

@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { openAdminPage } from "./support/admin";
+import { chooseAdminMember, openAdminPage } from "./support/admin";
 import { api, call, closeAccounts, PAGE, prepareAccounts, signInAs, visit, workIn } from "./support/accounts";
 
 /*
@@ -139,8 +139,8 @@ test("an administrator signs a member out of one device and then of the organiza
   const [hedy] = pages;
   const laptop = await secondDevice(browser, "Katherine Johnson");
   const katherine = laptop.page;
-  const members = await call<{ userId: string; name: string }[]>(hedy, "organization.member.list");
-  const id = members.find((member) => member.name === "Katherine Johnson")!.userId;
+  const members = await call<{ userId: string; name: string; email: string }[]>(hedy, "organization.member.list");
+  const { userId: id, email } = members.find((member) => member.name === "Katherine Johnson")!;
   // Other tests on this server left sessions of hers behind: she starts with a laptop and a phone alone.
   await call(hedy, "identity.session.end", { user: id, all: true });
   await signInAs(katherine, "Katherine Johnson");
@@ -153,7 +153,7 @@ test("an administrator signs a member out of one device and then of the organiza
     // The sign-out above is a time: a session made older than it would count as signed out, so none is aged here.
 
     await openSessionControl(hedy);
-    await hedy.getByLabel("Member", { exact: true }).selectOption(id);
+    await chooseAdminMember(hedy.getByLabel("Member", { exact: true }), email, "Katherine Johnson");
     const sessions = hedy.getByRole("table", { name: "Sessions of Katherine Johnson" });
     await expect(sessions.getByRole("row")).toHaveCount(3);
     await expect(hedy.getByText(/^\d+ connected apps? in this organization\.$/)).toBeVisible();

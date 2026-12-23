@@ -165,6 +165,9 @@ test("a member's scoped and direct responsibilities stay independent through rev
     const grant = admin.getByRole("dialog", { name: "Assign department admin" });
     await expect(grant.getByText("Grace Hopper", { exact: true })).toBeVisible();
     await grant.getByLabel("Department scope").selectOption(finance.id);
+    await grant.getByRole("button", { name: "Next" }).click();
+    await expect(grant.locator(".og-grant-summary")).toContainText("Grace Hopper");
+    await expect(grant.locator(".og-grant-summary")).toContainText("Finance");
     await grant.getByLabel("Manage department approval templates").check();
     await grant.getByLabel("Manage shared agents (no credentials)").check();
     await capture(admin, "02-assign");
@@ -273,6 +276,7 @@ test("inherited and direct grants are explained separately in the directory", as
     await capture(admin, "22-inherited");
     await admin.getByRole("button", { name: "分配部门管理员" }).click();
     await admin.getByRole("dialog").getByLabel("管理部门范围").selectOption(unit.id);
+    await admin.getByRole("dialog").getByRole("button", { name: "下一步" }).click();
     await expect(admin.getByRole("checkbox", { name: "允许在本次授权范围内继续委派" })).not.toBeChecked();
     await capture(admin, "23-delegation");
     const operations = await create("organization.group.save", { name: "智能体运营" });
@@ -293,7 +297,6 @@ test("inherited and direct grants are explained separately in the directory", as
     await expect(dialog.getByLabel("Department scope")).toHaveValue(unit.id);
     await expect(dialog.getByLabel("Department scope").getByRole("option", { name: /产品部/ })).toHaveCount(0);
     await expect(dialog.getByLabel("Include sub-departments")).toBeDisabled();
-    await expect(dialog.getByLabel("Manage shared agents (no credentials)")).toHaveCount(0);
     await expect(member.getByText(/You do not hold/)).toHaveCount(0);
     const kind = dialog.getByRole("combobox", { name: "Type", exact: true });
     await expect(kind).toBeVisible();
@@ -301,6 +304,9 @@ test("inherited and direct grants are explained separately in the directory", as
     const recipient = dialog.getByRole("combobox", { name: "Administrator", exact: true });
     await expect(recipient.getByRole("option", { name: /智能体运营/ })).toHaveCount(1);
     await recipient.selectOption(operations.id);
+    await dialog.getByRole("button", { name: "Next" }).click();
+    await expect(dialog.getByLabel("Manage shared agents (no credentials)")).toHaveCount(0);
+    await expect(dialog.locator(".og-grant-summary")).toContainText("智能体运营");
     const permit = dialog.getByLabel("Manage department approval templates");
     await expect(permit).toBeEnabled();
     await permit.check();

@@ -179,10 +179,21 @@ test("the server's own settings are shown as its environment set them, and are n
   await expect(page.getByRole("heading", { name: "Server", exact: true })).toBeVisible();
   // The suite runs once on SQLite and, in CI, once more on PostgreSQL: the row shows whichever the server was given.
   const postgres = process.env.WORKSPACE_DATABASE === "postgres";
+  const general = page.getByRole("tab", { name: "General", exact: true });
+  await expect(general).toHaveAttribute("aria-selected", "true");
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(general).toBeInViewport({ ratio: 1 });
+  if (viewport) await page.setViewportSize(viewport);
+  await page.getByRole("tab", { name: "Data & storage" }).click();
   const database = setting(page, "Database");
   await expect(database.locator(".ad-value")).toHaveText(postgres ? "postgres" : "sqlite");
   await expect(database.locator(".ad-source")).toContainText("WORKSPACE_DATABASE");
   await expect(database.getByRole("button", { name: "Change" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Sign-in & trust" }).click();
+  await expect(database).toBeHidden();
+  await page.getByRole("tab", { name: "Data & storage" }).click();
+  await expect(database).toBeVisible();
   // A secret is said to be set or not, never shown.
   const address = setting(page, "PostgreSQL address").locator(".ad-value");
   await expect(address).toHaveText(postgres && process.env.WORKSPACE_DATABASE_URL ? "Set" : "Not set");

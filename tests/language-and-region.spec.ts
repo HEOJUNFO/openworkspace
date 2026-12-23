@@ -235,6 +235,18 @@ test("shows deployment defaults read-only and rejects a stale organization save 
   try {
     await page.goto("/#/admin/localization");
     await expect(page.getByRole("heading", { name: "Language and region" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "My language and region" })).toHaveAttribute("href", "#/settings");
+    for (const key of ["uiLocale", "formatLocale", "timeZone", "followDevice"]) {
+      await expect(page.locator(`[data-setting-key="localization.${key}"]`)).toContainText("Members can personalize");
+    }
+    await expect(page.locator('[data-setting-key="localization.currencyDisplay"]')).toContainText("Managed by administrators");
+    const languages = page.locator('[data-setting-key="localization.allowedUiLocales"]');
+    await languages.getByRole("button", { name: "Change" }).click();
+    for (const box of await languages.getByRole("checkbox").all()) await box.uncheck();
+    await expect(languages.getByRole("button", { name: "Save" })).toBeDisabled();
+    await languages.getByRole("checkbox", { name: /English/ }).check();
+    await expect(languages.getByRole("button", { name: "Save" })).toBeEnabled();
+    await languages.getByRole("button", { name: "Cancel" }).click();
     await page.getByRole("link", { name: "Deployment language and region", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Deployment language and region" })).toBeVisible();
     await expect(page.getByText(/WORKSPACE_TIME_DEFAULT_ZONE/)).toBeVisible();
@@ -244,7 +256,11 @@ test("shows deployment defaults read-only and rejects a stale organization save 
     const setting = (tab: typeof page) => tab.getByRole("region", { name: "Time zone", exact: true });
     for (const tab of [page, second]) await setting(tab).getByRole("button", { name: "Change", exact: true }).click();
     await setting(page).getByLabel("Time zone", { exact: true }).fill("Asia/Tokyo");
-    await setting(page).getByRole("textbox", { name: "Lock for members with a reason" }).fill("Shared hours");
+    const reason = setting(page).getByRole("textbox", { name: "Lock reason" });
+    await expect(reason).toBeHidden();
+    await setting(page).getByRole("checkbox", { name: "Lock this setting" }).check();
+    await expect(setting(page).getByRole("button", { name: "Save" })).toBeDisabled();
+    await reason.fill("Shared hours");
     await setting(page).getByRole("button", { name: "Save", exact: true }).click();
     await expect(setting(page)).toContainText("Shared hours");
     await setting(second).getByLabel("Time zone", { exact: true }).fill("Europe/Berlin");
@@ -253,6 +269,11 @@ test("shows deployment defaults read-only and rejects a stale organization save 
     await page.goto("/#/settings");
     await expect(page.getByLabel("Time zone", { exact: true })).toBeDisabled();
     await expect(page.getByLabel("Time zone", { exact: true })).toHaveValue("Asia/Tokyo");
+    await page.goto("/#/admin/localization");
+    await setting(page).getByRole("button", { name: "Unlock and use the inherited value" }).click();
+    await expect(setting(page)).toContainText("Members can personalize");
+    await page.getByRole("link", { name: "My language and region" }).click();
+    await expect(page.getByLabel("Time zone", { exact: true })).toBeEnabled();
   } finally {
     await second.close();
   }

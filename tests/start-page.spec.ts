@@ -80,10 +80,16 @@ test("HP1 Admin Start page, Settings personal choice, root landing, and deep-lin
     await grace.goto("about:blank");
     await grace.goto(`${PAGE}/#/`);
     await expect(grace).toHaveURL(/#\/workbench$/);
-    const sales = grace.getByRole("region", { name: "My groups" }).getByRole("link", { name: groupName });
-    await expect(sales).toHaveAttribute("href", "#/groups/" + groupId);
     await expect(grace.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
     await expect(grace.getByRole("region", { name: "Work history" })).not.toContainText(taskTitle);
+    const preview = grace.getByRole("region", { name: "My groups" });
+    const sales = grace.getByRole("link", { name: groupName });
+    // Workbench previews only five memberships. The rest are one click away in My groups.
+    if (await preview.locator('a[href^="#/groups/"]').count() === 5 && !await sales.isVisible()) {
+      await preview.getByRole("link", { name: "My groups", exact: true }).click();
+      await grace.getByRole("searchbox", { name: "Search groups" }).fill(groupName);
+    }
+    await expect(sales).toHaveAttribute("href", "#/groups/" + groupId);
     const otherGroups = ada.getByRole("region", { name: "My groups" });
     await expect(otherGroups).toBeVisible();
     await expect(otherGroups.getByRole("progressbar", { includeHidden: true })).toHaveCount(0);
@@ -94,7 +100,13 @@ test("HP1 Admin Start page, Settings personal choice, root landing, and deep-lin
     await expect(hedy.getByText("Start page settings saved.")).toBeVisible();
 
     // Add per-group override for Sales -> Mail.
-    await hedy.getByLabel("Select a group").selectOption(groupId);
+    const selectGroup = hedy.getByLabel("Select a group");
+    await expect(hedy.getByRole("button", { name: "Add group override" })).toBeDisabled();
+    if (await selectGroup.evaluate(node => node instanceof HTMLSelectElement)) await selectGroup.selectOption(groupId);
+    else {
+      await selectGroup.fill(groupName);
+      await hedy.getByRole("option").filter({ hasText: groupName }).click();
+    }
     await hedy.getByLabel("Select a start page").selectOption("mail");
     await hedy.getByRole("button", { name: "Add group override" }).click();
     await expect(hedy.locator("table.ad-table")).toContainText(groupName);
@@ -149,6 +161,7 @@ test("HP1 Admin Start page, Settings personal choice, root landing, and deep-lin
     await call(hedy, "workspace.startpage.set", { scope: "organization", target: null, personalAllowed: true }).catch(() => {});
     if (groupId) {
       await call(hedy, "workspace.startpage.set", { scope: "group", groupId, target: null }).catch(() => {});
+      await call(hedy, "organization.group.delete", { id: groupId }).catch(() => {});
     }
     await call(ada, "workspace.startpage.set", { scope: "personal", target: null }).catch(() => {});
     await call(grace, "workspace.startpage.set", { scope: "personal", target: null }).catch(() => {});

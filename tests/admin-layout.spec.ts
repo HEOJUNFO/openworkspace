@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { call, closeAccounts, prepareAccounts, visit, workIn } from "./support/accounts";
+import { expectContrast } from "./support/contrast";
 import { resetPreferences, setLanguage } from "./support/localization";
 import { startEmpty } from "./support/workspace";
 
@@ -43,9 +44,10 @@ test("service switches and record actions fit a compact Admin pane", async ({ pa
   await startEmpty({ request });
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/#/admin/p/console.apps");
-  const filter = page.getByRole("searchbox", { name: "Filter services by name" });
+  const filter = page.getByRole("searchbox", { name: "Search by service name or ID" });
   await filter.fill("Calendar");
   const service = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "Calendar", exact: true }) });
+  await expect(service.locator("code")).toHaveText("calendar");
   await expect(service.getByRole("switch")).toBeEnabled();
   await expect(service.getByText("On for everyone")).toBeVisible();
   await expectToFit(service);
@@ -71,6 +73,25 @@ test("service switches and record actions fit a compact Admin pane", async ({ pa
       }
     });
   }
+});
+
+test("organization service choices show names, keep essential services on and cancel a draft", async ({ page, request }) => {
+  await startEmpty({ request });
+  await page.goto("/#/admin/workspace");
+  const row = page.locator('[data-setting-key="workspace.servicesOff"]');
+  await expect(row).toContainText("turn off for everyone");
+  await row.getByRole("button", { name: "Change" }).click();
+  const calendar = row.getByRole("checkbox", { name: /Calendar/ });
+  await expect(calendar).toBeVisible();
+  await expect(row.getByRole("checkbox", { name: /Identity/ })).toHaveCount(0);
+  await calendar.check();
+  await row.getByRole("searchbox").fill("chat");
+  await expect(calendar).toBeHidden();
+  await row.getByRole("searchbox").clear();
+  await expect(calendar).toBeChecked();
+  await row.getByRole("button", { name: "Cancel" }).click();
+  await row.getByRole("button", { name: "Change" }).click();
+  await expect(calendar).not.toBeChecked();
 });
 
 test("Admin forms and tables fit beside the open navigation", async ({ page, request }) => {
@@ -119,7 +140,11 @@ test("the feature suite notice and custom role privileges fit a small phone", as
   await page.goto("/#/admin/p/console.roles");
   await page.getByRole("button", { name: "Create custom role" }).click();
   const dialog = page.getByRole("dialog", { name: "Create custom role" });
-  await expect(dialog.getByRole("checkbox").first()).toBeVisible();
+  const category = dialog.locator(".og-privilege-heading button").first();
+  await category.hover();
+  await expectContrast(category);
+  await category.press("Enter");
+  await expect(dialog.locator(".og-privilege-group label").first()).toBeVisible();
   await expectToFit(dialog);
   await expectToFit(dialog.locator(".og-dept-checklist"));
 });

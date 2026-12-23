@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openAdminPage } from "./support/admin";
+import { chooseAdminMember, openAdminPage } from "./support/admin";
 import type { FileView } from "@open-workspace/core/files";
 import type { TeamDrive } from "@open-workspace/core/team-drives";
 import { api, call, closeAccounts, make, prepareAccounts, remove, visit } from "./support/accounts";
@@ -158,7 +158,7 @@ test("a shared drive retains files when its last manager leaves and an administr
   await expect(results.getByRole("row", { name: new RegExp(projectName) })).toContainText("No managers");
   await results.getByRole("button", { name: projectName, exact: true }).click();
   await expect(hedy.getByText("No members.", { exact: true })).toBeVisible();
-  await hedy.getByRole("combobox", { name: "Choose a person or service account to add" }).selectOption({ label: "Grace Hopper (grace@example.com)" });
+  await chooseAdminMember(hedy.getByRole("combobox", { name: "Choose a person or service account to add" }), "grace@example.com", "Grace Hopper");
   await hedy.getByRole("combobox", { name: "Role for the new member" }).selectOption("manager");
   await hedy.getByRole("button", { name: "Add member" }).click();
   await expect(hedy.getByRole("combobox", { name: "Role for Grace Hopper" })).toHaveValue("manager");
@@ -229,7 +229,7 @@ test("a shared drive retains files when its last manager leaves and an administr
   await expect(creators).not.toBeChecked();
   await expect(settings.getByRole("status")).toHaveText("Settings saved.");
   await settings.getByRole("button", { name: "Back to members" }).click();
-  await manage.getByRole("combobox", { name: "Choose a person or service account to add" }).selectOption({ label: "Ada Lovelace (ada@example.com)" });
+  await chooseAdminMember(manage.getByRole("combobox", { name: "Choose a person or service account to add" }), "ada@example.com", "Ada Lovelace");
   await manage.getByRole("combobox", { name: "Role for the new member" }).selectOption("viewer");
   await manage.getByRole("button", { name: "Add member" }).click();
   await expect(manage.getByRole("status")).toHaveText("Member added.");

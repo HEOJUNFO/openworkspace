@@ -104,6 +104,11 @@ test("a deployment's administrator makes an organization, and its owner runs it 
 
     // Keep the console in the selected organization even when its members have active projects.
     const switcher = hedyPage.locator(".ad-org");
+    const search = hedyPage.getByRole("searchbox", { name: "Search by organization name" });
+    if (await search.isVisible()) {
+      await expect(search).toHaveValue(name);
+      await search.fill("My organization");
+    }
     await expect(hedyPage.getByText("Current organization", { exact: true })).toBeVisible();
     await expect(switcher).toContainText("Deployment administrator");
     await switcher.locator("summary").click();

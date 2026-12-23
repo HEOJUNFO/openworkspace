@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openAdminPage } from "./support/admin";
+import { chooseAdminMember, openAdminPage } from "./support/admin";
 import { api, call, closeAccounts, make, prepareAccounts, remove, visit } from "./support/accounts";
 import { menuItem } from "./support/workspace";
 
@@ -66,7 +66,7 @@ test("Hedy locks a setting of Ada's file from Admin, removes Grace's access and 
   // Hedy removes Grace's access, then hands the file to her; Ada keeps editing it.
   await access.getByRole("button", { name: "Remove the access of Grace Hopper" }).click();
   await expect(access.getByRole("row", { name: /Grace Hopper/ })).toHaveCount(0);
-  await hedy.getByRole("combobox", { name: "New owner" }).selectOption({ label: "Grace Hopper (grace@example.com)" });
+  await chooseAdminMember(hedy.getByRole("combobox", { name: "New owner" }), "grace@example.com", "Grace Hopper");
   await hedy.getByRole("button", { name: "Transfer", exact: true }).click();
   await expect(hedy.getByRole("table", { name: "About the file" })).toContainText("Grace Hopper");
   await expect(access.getByRole("row", { name: /Ada Lovelace/ })).toContainText("Editor");

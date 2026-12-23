@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
-import { openAdminPage } from "./support/admin";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { chooseAdminMember, openAdminPage } from "./support/admin";
 import { organizationDetails, api, call, closeAccounts, make, PAGE, prepareAccounts, remove, visit, workIn } from "./support/accounts";
 
 /*
@@ -143,7 +143,7 @@ test("Hedy creates the service account Invoices import in Admin, sees its secret
     await expect(creating.getByRole("button", { name: "Create service account" })).toBeDisabled();
     await creating.getByLabel("Name").fill(name);
     await creating.getByLabel("What it is for").fill("Brings the invoices of the accounting system in every night");
-    await creating.getByLabel("Answers for it").selectOption({ label: "Hedy Lamarr" });
+    await chooseAdminMember(creating.getByLabel("Answers for it"), "hedy@example.com", "Hedy Lamarr");
     await expect(creating.getByRole("checkbox", { name: /^Read/ })).toBeChecked();
     await expect(creating.getByRole("checkbox", { name: /^Write/ })).toBeChecked();
     await expect(creating.getByRole("checkbox", { name: /^Administer/ })).not.toBeChecked();
@@ -222,6 +222,15 @@ test("Hedy creates the service account Invoices import in Admin, sees its secret
   }
 });
 
+async function serviceAccountPicker(scope: Locator | Page, id: string) {
+  const target = scope.getByRole("combobox", { name: "Choose a person or service account to add" });
+  // The people and service account requests can finish in either order.
+  await expect(target.locator(`option[value="service"], option[value="${id}"]`)).toHaveCount(1);
+  if (!await target.locator('option[value="service"]').count()) return target;
+  await target.selectOption("service");
+  return scope.getByRole("combobox", { name: "Service accounts", exact: true });
+}
+
 test("a shared drive manager picks a service account, manages its role, and sees its edits in version history as an app (AGT-25)", async ({ browser }) => {
   test.setTimeout(180_000);
   const stamp = Date.now();
@@ -246,7 +255,7 @@ test("a shared drive manager picks a service account, manages its role, and sees
     await visit(grace, `#/project/${drive.id}`);
     await grace.getByRole("button", { name: "Manage members" }).click();
     const manage = grace.getByRole("dialog", { name: `Manage “${driveName}”` });
-    const picker = manage.getByRole("combobox", { name: "Choose a person or service account to add" });
+    const picker = await serviceAccountPicker(manage, id);
     await expect(picker.locator("option", { hasText: `${name} (Service account)` })).toHaveCount(1);
     await expect(picker.locator("option", { hasText: retiredName })).toHaveCount(0);
     await picker.selectOption({ label: `${name} (Service account)` });
@@ -292,7 +301,8 @@ test("a shared drive manager picks a service account, manages its role, and sees
     await manage.getByRole("combobox", { name: `Role for ${name}` }).selectOption("remove");
     await expect(manage.getByRole("status")).toHaveText("Member removed.");
     await expect(manage.getByRole("list", { name: "Members" }).getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
-    await expect(picker.locator("option", { hasText: `${name} (Service account)` })).toHaveCount(1);
+    const restored = await serviceAccountPicker(manage, id);
+    await expect(restored.locator("option", { hasText: `${name} (Service account)` })).toHaveCount(1);
     await manage.getByRole("button", { name: "Done" }).click();
 
     // Admin › Apps › Manage shared drives also lets an administrator pick and add a service account.
@@ -300,7 +310,7 @@ test("a shared drive manager picks a service account, manages its role, and sees
     await openAdminPage(hedy, "Apps", "Files & documents", "Manage shared drives");
     await hedy.getByRole("searchbox", { name: "Name" }).fill(driveName);
     await hedy.getByRole("table", { name: "Manage shared drives" }).getByRole("button", { name: driveName, exact: true }).click();
-    const adminPicker = hedy.getByRole("combobox", { name: "Choose a person or service account to add" });
+    const adminPicker = await serviceAccountPicker(hedy, id);
     await expect(adminPicker.locator("option", { hasText: `${name} (Service account)` })).toHaveCount(1);
     await expect(adminPicker.locator("option", { hasText: retiredName })).toHaveCount(0);
     await adminPicker.selectOption({ label: `${name} (Service account)` });

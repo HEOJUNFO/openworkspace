@@ -681,6 +681,7 @@ test("Workbench follows the organization's activity window independently of subs
   const refresh = page.getByRole("button", { name: "Refresh", exact: true });
   try {
     await page.goto("/#/admin/workspace");
+    await page.getByRole("tab", { name: "Operations", exact: true }).click();
     const setting = (name: string) => page.locator(".ad-setting").filter({ has: page.getByRole("heading", { name, exact: true }) });
     const row = setting("Work activity retention");
     await expect(row.locator(".ad-value")).toHaveText("90 days");
@@ -705,7 +706,8 @@ test("Workbench follows the organization's activity window independently of subs
     await apply.click();
     await expect(refresh).toBeEnabled();
     expect((await change("365")).ok()).toBe(true);
-    const task = await tool(request, "todos_item_create", { title: "Verify annual results" });
+    const title = "Verify annual results " + Date.now();
+    const task = await tool(request, "todos_item_create", { title });
     await tool(request, "todos_item_complete", { item: task.id });
     await refresh.click();
     await expect(ranges.getByRole("option", { name: "Last 365 days" })).toHaveCount(1);
@@ -716,7 +718,7 @@ test("Workbench follows the organization's activity window independently of subs
     await expect(months.last()).toBeVisible();
     expect(await months.count()).toBeLessThanOrEqual(13);
     await months.last().click();
-    await expect(page.getByRole("region", { name: "Work history" }).getByText("Verify annual results")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Work history" }).getByText(title)).toBeVisible();
     expect((await read()).retentionDays).toBe(365);
     expect((await change("90")).ok()).toBe(true);
     await refresh.click();

@@ -79,13 +79,22 @@ test("DAT-05, DAT-06, DAT-07: department policy inheritance/lock, IT group excep
     await expect(policies).toBeVisible();
     await assertNoHorizontalOverflow(hedy, 1440, 900);
 
+    await hedy.getByRole("link", { name: "Policies", exact: true }).click();
+    await expect(policies.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(policies).toContainText("/Sales");
+    await expect(hedy.getByRole("tree", { name: "Department tree" })).toBeHidden();
+    await policies.getByRole("link", { name: "Back to department" }).click();
+    await expect(hedy.getByRole("heading", { name: "Sales", level: 2 })).toBeVisible();
+
     // Filter to Department directory visibility and lock it on Sales
     await policies.getByRole("searchbox", { name: "Filter policies" }).fill("Department directory visibility");
     const visRow = policies.getByRole("region", { name: "Department directory visibility", exact: true });
     await expect(visRow).toBeVisible();
     await visRow.getByRole("button", { name: "Change" }).click();
     await visRow.getByRole("combobox", { name: "Department directory visibility" }).selectOption("own_and_descendants");
-    await visRow.getByLabel("Lock for members with a reason").fill("Sales confidentiality");
+    await visRow.getByRole("checkbox", { name: "Lock this setting" }).check();
+    await expect(visRow.getByRole("button", { name: "Save" })).toBeDisabled();
+    await visRow.getByLabel("Lock reason").fill("Sales confidentiality");
     await visRow.getByRole("button", { name: "Save" }).click();
     await expect(visRow).toContainText("Locked by /Sales: Sales confidentiality");
 
@@ -94,7 +103,9 @@ test("DAT-05, DAT-06, DAT-07: department policy inheritance/lock, IT group excep
     await tree.getByRole("button", { name: /^EMEA\b/ }).click();
     await expect(hedy.getByRole("heading", { name: "EMEA", level: 2 })).toBeVisible();
     const emeaPolicies = hedy.getByRole("region", { name: "Department policies" });
-    await emeaPolicies.getByRole("searchbox", { name: "Filter policies" }).fill("Department directory visibility");
+    const emeaFilter = emeaPolicies.getByRole("searchbox", { name: "Filter policies" });
+    await expect(emeaFilter).toHaveValue("");
+    await emeaFilter.fill("Department directory visibility");
     const emeaVisRow = emeaPolicies.getByRole("region", { name: "Department directory visibility", exact: true });
     await expect(emeaVisRow).toContainText("Department: /Sales");
     await expect(emeaVisRow).toContainText("Locked by /Sales: Sales confidentiality");
@@ -105,12 +116,28 @@ test("DAT-05, DAT-06, DAT-07: department policy inheritance/lock, IT group excep
     const groupPolicies = hedy.getByRole("region", { name: "IT policy exceptions" });
     await expect(groupPolicies).toBeVisible();
     const budgetRow = groupPolicies.getByRole("region", { name: "Department directory visibility", exact: true });
+    await expect(groupPolicies).toContainText("No exceptions for this group");
+    await expect(budgetRow).toBeHidden();
+    const policySearch = groupPolicies.getByRole("searchbox", { name: "Filter policies" });
+    await policySearch.fill("organization.directoryVisibleDepartments");
+    const visible = groupPolicies.getByRole("region", { name: "Visible departments in directory" });
+    await visible.getByRole("button", { name: "Change" }).click();
+    await visible.getByRole("searchbox").fill("EMEA");
+    await visible.getByRole("checkbox", { name: "/Sales/EMEA" }).check();
+    await visible.getByRole("button", { name: "Preview" }).click();
+    await expect(visible.getByRole("status").last()).toContainText("/Sales/EMEA");
+    await visible.getByRole("button", { name: "Cancel" }).click();
+    await policySearch.fill("Department directory visibility");
     await expect(budgetRow).toBeVisible();
     await budgetRow.getByRole("button", { name: "Change" }).click();
     await budgetRow.getByRole("combobox", { name: "Department directory visibility" }).selectOption("selected_departments");
     await budgetRow.getByRole("button", { name: "Save" }).click();
     // The server's new setting version replaces the row, including its priority editor.
     await expect(budgetRow.getByRole("button", { name: "Use the inherited value" })).toBeVisible();
+
+    await policySearch.clear();
+    await expect(groupPolicies.locator(".ad-setting:visible")).toHaveCount(1);
+    await expect(budgetRow).toBeVisible();
 
     // Open Exception priority editor and save [VIP, Pilot]
     await budgetRow.getByRole("button", { name: "Exception priority" }).click();
@@ -129,23 +156,42 @@ test("DAT-05, DAT-06, DAT-07: department policy inheritance/lock, IT group excep
     await expect(hedy.locator(".og-lock-banner")).toContainText("organization.directoryVisibility");
 
     // 3. Delegated Department Administrator Assignment & Scoped Console (DAT-06)
-    await visit(hedy, "#/admin/p/console.roles");
+    await visit(hedy, `#/admin/p/organization.units/${encodeURIComponent(sales.id)}`);
+    await hedy.getByRole("link", { name: "Assign department admin" }).click();
     const scopesSection = hedy.getByRole("region", { name: "Delegated department administrators" });
-    await expect(scopesSection).toBeVisible();
-    await scopesSection.getByRole("button", { name: "Assign department admin" }).click();
     const dialog = hedy.getByRole("dialog", { name: "Assign department admin" });
+    const next = dialog.getByRole("button", { name: "Next" });
+    await expect(next).toBeDisabled();
     await dialog.getByLabel("Administrator").selectOption(grace.id);
-    await dialog.getByLabel("Department scope").selectOption(sales.id);
-    await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+    await expect(dialog.getByLabel("Department scope")).toHaveValue(sales.id);
     await expect(dialog.getByLabel("Include sub-departments")).not.toBeChecked();
     await dialog.getByLabel("Include sub-departments").check();
+    await next.click();
+    const summary = dialog.locator(".og-grant-summary");
+    await expect(summary).toContainText("Grace DeptAdmin");
+    await expect(summary).toContainText("Includes sub-departments");
+    await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
     await dialog.getByLabel("Manage sub-departments").check();
+    await dialog.getByRole("button", { name: "Back" }).click();
+    await expect(dialog.getByLabel("Include sub-departments")).toBeChecked();
+    await next.click();
+    await expect(dialog.getByLabel("Manage sub-departments")).toBeChecked();
     await dialog.getByLabel("Department policies").check();
     await expect(dialog.getByLabel("Manage department approval templates")).not.toBeChecked();
     await expect(dialog.getByLabel("Prepare department policy drafts")).not.toBeChecked();
     await dialog.getByLabel("Department groups & spaces").check();
+    await dialog.locator(".og-grant-label summary").click();
+    await dialog.locator(".og-grant-label input").fill("Sales operations");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
+    const grant = hedy.locator(".og-dept-grants");
+    await expect(grant).toContainText("Grace DeptAdmin");
+    await expect(grant).toContainText("Sales operations");
+    await expect(grant).toContainText("Includes sub-departments");
+    await grant.locator("summary").click();
+    await expect(grant.locator("details li")).toHaveCount(3);
+    await expect(grant.locator("details ul")).toContainText("Department groups & spaces");
+    await visit(hedy, "#/admin/p/console.roles");
     await expect(scopesSection.getByRole("table", { name: "Delegated department administrators" })).toContainText("Grace DeptAdmin");
     await assertNoHorizontalOverflow(hedy, 1440, 900);
     await assertNoHorizontalOverflow(hedy, 390, 844);
@@ -174,7 +220,21 @@ test("DAT-05, DAT-06, DAT-07: department policy inheritance/lock, IT group excep
     const appoint = grace.page.getByRole("checkbox", { name: /make current department heads/ });
     await expect(appoint).toBeVisible();
     await expect(appoint).not.toBeChecked();
+    const managers = grace.page.locator(".og-space-managers");
+    await managers.locator("summary").click();
+    const panel = managers.locator(".og-heads-list");
+    // Constrain the results without having to create a large directory.
+    await panel.evaluate(node => { node.style.maxHeight = "64px"; node.scrollTop = node.scrollHeight; });
+    expect(await panel.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+    const searchBottom = await managers.getByRole("searchbox").evaluate(node => node.getBoundingClientRect().bottom);
+    expect(await panel.evaluate(node => node.getBoundingClientRect().top)).toBeGreaterThanOrEqual(searchBottom);
+    await managers.getByRole("checkbox", { name: /Grace DeptAdmin/ }).check();
+    await managers.getByRole("searchbox").fill("Nobody");
+    await expect(managers.getByRole("button", { name: /Deselect Grace/ })).toBeVisible();
+    await managers.getByRole("searchbox").clear();
     await grace.page.getByRole("combobox", { name: "Owner", exact: true }).selectOption(grace.id);
+    await expect(managers.getByRole("checkbox", { name: /Grace DeptAdmin/ })).toHaveCount(0);
+    await expect(managers.locator("summary")).toContainText("0 selected");
     await grace.page.getByRole("button", { name: "Enable Chat space" }).click();
     await expect(grace.page.getByRole("button", { name: "Sync members" })).toBeVisible();
     const list = await call<{ departments: { id: string; chatSpaceId?: string }[] }>(hedy, "organization.department.list", {});
@@ -245,6 +305,55 @@ test("DAT-05, DAT-06, DAT-07: department policy inheritance/lock, IT group excep
     for (const userId of invitedIds) {
       await call(hedy, "organization.member.remove", { userId }).catch(() => undefined);
     }
+    await closeAccounts(pages);
+  }
+});
+
+test("a group exception uses service names, preserves saved IDs and keeps drafts across filters", async ({ browser }) => {
+  const pages = await prepareAccounts(browser);
+  const [page] = pages;
+  try {
+    const org = await call<{ id: string }>(page, "organization.organization.create", { name: "Service choices" });
+    await workIn(page, org.id);
+    const group = await call<{ id: string }>(page, "organization.group.save", { name: "Pilot" });
+    const key = "workspace.servicesOff";
+    await call(page, "admin.setting.change", { key, groupId: group.id, value: ["retired"], expectedVersion: 0 });
+    await page.route("**/capabilities/workspace.module.list", route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+    await visit(page, "#/admin/p/organization.groups/" + group.id);
+    const policies = page.getByRole("region", { name: "IT policy exceptions" });
+    const services = policies.locator('[data-setting-key="workspace.servicesOff"]');
+    await expect(policies.getByRole("option", { name: "Drive", exact: true })).toHaveCount(1);
+    await expect(services).toContainText("start page");
+    await services.getByRole("button", { name: "Change" }).click();
+    await expect(services.getByRole("alert")).toBeVisible();
+    await expect(services.getByRole("button", { name: "Save" })).toBeDisabled();
+    await services.getByRole("alert").getByRole("button").click();
+    await expect(services.getByRole("checkbox", { name: /retired/ })).toBeChecked();
+    await expect(services.getByRole("checkbox", { name: /Identity/ })).toHaveCount(0);
+    await expect(services.getByRole("checkbox", { name: /Forms/ })).toHaveCount(0);
+    await services.getByRole("searchbox").fill("calendar");
+    await services.getByRole("checkbox", { name: /Calendar/ }).check();
+    await services.getByRole("button", { name: "Show selected only" }).click();
+    await expect(services.locator(".ad-choices label")).toHaveCount(2);
+    await expect(services.getByRole("checkbox", { name: /retired/ })).toBeChecked();
+    await services.getByRole("button", { name: "Show all" }).click();
+    const filter = policies.getByRole("searchbox", { name: "Filter policies" });
+    await filter.fill("workspace.startPage");
+    const start = policies.locator('[data-setting-key="workspace.startPage"]');
+    await start.getByRole("button", { name: "Change" }).click();
+    await start.getByRole("combobox").selectOption("drive");
+    await start.getByRole("button", { name: "Cancel" }).click();
+    await filter.clear();
+    await expect(services.getByRole("checkbox", { name: /Calendar/ })).toBeChecked();
+    await services.getByRole("button", { name: "Save" }).click();
+    await expect(services.locator(".ad-value")).toContainText("Calendar");
+    const saved = await call<{ key: string; own: { value: string[] } }[]>(page, "admin.setting.list", { scope: "group", groupId: group.id });
+    expect(saved.find(item => item.key === key)?.own.value).toEqual(["retired", "calendar"]);
+    await services.getByRole("button", { name: "Use the inherited value" }).click();
+    await expect(policies).toContainText("No exceptions for this group");
+    await policies.getByRole("button", { name: "Browse all policies" }).click();
+    await expect(services).toBeVisible();
+  } finally {
     await closeAccounts(pages);
   }
 });

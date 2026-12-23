@@ -28,6 +28,7 @@ test("an organization administrator inspects event schemas and revokes one perso
     await nav.getByRole("link", { name: "Event schemas" }).click();
     const table = hedy.getByRole("table", { name: "Event schemas" });
     const event = "identity.grant.revoked";
+    await hedy.getByRole("searchbox", { name: "Search event schemas" }).fill(event);
     await table.getByText(event, { exact: true }).click();
     const expected = (await call<CatalogEvent[]>(hedy, "workspace.eventtype.list", { module: "identity" })).find(row => row.type === event)!;
     await expect(table.getByRole("row").filter({ has: hedy.getByText(event, { exact: true }) }).getByLabel("Event data schema")).toHaveText(JSON.stringify(expected.data, null, 2));

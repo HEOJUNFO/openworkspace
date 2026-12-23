@@ -173,6 +173,7 @@ test("Group purposes, subscriptions, departmental mail and effective policy prev
     }
     await page.getByRole("link", { name: "Early access" }).click();
     const policies = page.getByRole("region", { name: "IT policy exceptions" });
+    await policies.getByRole("searchbox", { name: "Filter policies" }).fill("Department directory visibility");
     const setting = policies.getByRole("region", { name: "Department directory visibility", exact: true });
     await setting.getByRole("button", { name: "Change" }).click();
     await setting.getByRole("combobox", { name: "Department directory visibility" }).selectOption("selected_departments");
@@ -189,6 +190,9 @@ test("Group purposes, subscriptions, departmental mail and effective policy prev
     await open("admin/p/organization.units/" + encodeURIComponent(design.id));
     await expect(button("Assign member")).toBeVisible();
     await button("Assign member").click();
+    await expect(dialog.getByLabel("Member", { exact: true })).toHaveValue("");
+    await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    await dialog.getByLabel("Member", { exact: true }).selectOption(userId);
     await dialog.getByLabel("Primary department").selectOption(design.id);
     await button("Preview transfer").click();
     await expect(dialog).toContainText("policy changes");
@@ -332,7 +336,20 @@ test("Administrator group creation, priority, audience scope and approval templa
     await call(page, "organization.group.create", { name: "Project Leads", email: "leads@example.com" });
     const pilot = await call<{ id: string }>(page, "organization.group.save", { name: "Pilot users", policyOnly: true });
     await open("admin/p/organization.groups");
+    const source = page.getByRole("combobox", { name: "Filter by membership source" });
+    await expect(page.getByRole("link", { name: "Project Leads" })).toBeVisible();
+    await expect(source).toHaveCount(0);
+    await call(page, "organization.group.dynamic.create", { name: "Dynamic leads", expression: 'title == "Lead"' });
+    await page.reload();
+    await source.selectOption("dynamic");
+    await expect(page.getByRole("link", { name: "Dynamic leads" })).toBeVisible();
+    const rule = page.locator(".og-rule-preview").filter({ hasText: "Lead" }).first();
+    await expect(rule.locator("code")).toBeHidden();
+    await rule.locator("summary").click();
+    await expect(rule.locator("code")).toContainText("Lead");
+    await expect(page.getByRole("link", { name: "Project Leads" })).toHaveCount(0);
     await button("Policy groups").click();
+    await expect(source).toHaveCount(0);
     await button("Create group").click();
     await expect(dialog.getByLabel("Only for IT policies")).toBeChecked();
     await dialog.getByLabel("Name").fill("Contractors");
@@ -349,6 +366,7 @@ test("Administrator group creation, priority, audience scope and approval templa
     await expect(page.getByText("design@example.com", { exact: false }).first()).toBeVisible();
     await capture(page, "34-dept-mail");
     await open("admin/p/organization.groups/" + pilot.id);
+    await page.getByRole("combobox", { name: "View policies" }).selectOption("organization");
     const row = page.getByRole("region", { name: "Department directory visibility", exact: true });
     await row.getByRole("button", { name: "Exception priority" }).click();
     const order = row.getByRole("region", { name: "Exception priority" });
