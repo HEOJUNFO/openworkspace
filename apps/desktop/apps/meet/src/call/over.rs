@@ -16,7 +16,7 @@ use ows_api::{
         AttendeeAgentAvailability, AttendeeAgentAvailabilityInput, CallAnswerAgent,
         CallAnswerAgentInput,
     },
-    rtc::{CallAnswer, CallAnswerInput, CallRinging, call_get::Invitation},
+    rtc::{CallAnswer, CallAnswerInput, CallRinging, call_ringing::Invitation},
 };
 use ows_calls::local::{Control, Held};
 use ows_ui::{

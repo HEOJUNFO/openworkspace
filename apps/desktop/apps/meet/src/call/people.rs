@@ -190,11 +190,7 @@ impl People {
         then: impl Fn(&mut App) + 'static,
     ) -> impl IntoElement {
         let button = Button::new(SharedString::from(id.clone())).label(text);
-        let button = if first {
-            button.primary()
-        } else {
-            button
-        };
+        let button = if first { button.primary() } else { button };
         div().relative().flex_none().child(
             button
                 .h(px(28.))

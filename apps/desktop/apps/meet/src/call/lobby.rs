@@ -423,11 +423,7 @@ impl Lobby {
                     .loading(joins && first)
                     .disabled(joins)
                     .on_click(cx.listener(move |lobby, _, _, cx| lobby.join(way.clone(), cx)));
-                let button = if first {
-                    button.primary()
-                } else {
-                    button
-                };
+                let button = if first { button.primary() } else { button };
                 div().relative().child(button.named(id))
             };
         let ways = if elsewhere {

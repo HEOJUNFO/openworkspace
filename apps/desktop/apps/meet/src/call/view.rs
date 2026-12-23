@@ -641,11 +641,7 @@ impl CallView {
         let button =
             |id: &'static str, text: &str, way: Way, first: bool, cx: &mut Context<Self>| {
                 let button = Button::new(id).label(cx.text(text));
-                let button = if first {
-                    button.primary()
-                } else {
-                    button
-                };
+                let button = if first { button.primary() } else { button };
                 div().relative().child(
                     button
                         .on_click(cx.listener(move |view, _, _, cx| {
