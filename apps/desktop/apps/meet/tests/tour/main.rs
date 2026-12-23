@@ -83,6 +83,19 @@ fn moment(tour: &mut Tour) {
     tour.pass(Duration::from_millis(400));
 }
 
+/// Presses something once it stands still. What has just opened moves into its place first.
+fn press_settled(tour: &mut Tour, name: &str) {
+    let mut place = tour.wait(name);
+    loop {
+        moment(tour);
+        let now = tour.wait(name);
+        if now == place {
+            return tour.click(name);
+        }
+        place = now;
+    }
+}
+
 /// What was handed to the browser, once something was.
 fn handed(tour: &mut Tour) -> String {
     for _ in 0..40 {
@@ -100,14 +113,21 @@ fn press(tour: &mut Tour, within: &str, name: &str) {
     tour.click(name);
 }
 
-/// Scrolls down until something is well in view.
+/// Scrolls from the top until something is well in view, above where the client says what was done.
 fn reach(tour: &mut Tour, within: &str, name: &str) {
+    tour.scroll(within, -4000.);
+    tour.pass(Duration::from_millis(60));
     for _ in 0..30 {
-        if tour.sees(name) && tour.wait(name).bottom() < px(770.) {
+        let place = tour.sees(name).then(|| tour.wait(name));
+        if place.is_some_and(|place| place.bottom() < px(700.)) {
             return;
         }
         tour.scroll(within, 160.);
         tour.pass(Duration::from_millis(60));
+        // It ends there.
+        if place.is_some() && tour.sees(name) && place == Some(tour.wait(name)) {
+            return;
+        }
     }
     panic!(
         "{name} does not come into view; there are {:?}",

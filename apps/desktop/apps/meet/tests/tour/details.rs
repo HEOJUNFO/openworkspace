@@ -1,7 +1,8 @@
 //! A meeting's details: everything its host sets, its agenda, and what someone sees who is only invited.
 
 use super::{
-    Style, ask, begin, meeting, moment, open, prepared, press, reach, said, until_told, walks,
+    Style, ask, begin, meeting, moment, open, prepared, press, press_settled, reach, said,
+    until_told, walks,
 };
 use ows_ui::tour::Tour;
 use serde_json::{Value, json};
@@ -120,9 +121,7 @@ fn inviting(style: Style) {
     let grace = "Grace Hopper";
     let choose = |tour: &mut Tour, what: &str| {
         tour.click(&format!("person {grace}"));
-        tour.wait(what);
-        moment(tour);
-        tour.click(what);
+        press_settled(tour, what);
     };
     tour.click("invite-people");
     tour.write("grace");
@@ -159,9 +158,7 @@ fn inviting(style: Style) {
     // What says that it was copied lies over the place for a while.
     tour.pass(Duration::from_secs(6));
     press(&mut tour, "detail", "revoke-link");
-    tour.wait("confirm");
-    moment(&mut tour);
-    tour.click("confirm");
+    press_settled(&mut tour, "confirm");
     tour.wait_gone("made-link");
     tour.wait_gone("confirm");
     moment(&mut tour);
@@ -173,11 +170,10 @@ fn inviting(style: Style) {
     tour.shot("external");
     tour.click("revoke guest@partner.example");
     if tour.sees("confirm") {
-        tour.click("confirm");
+        press_settled(&mut tour, "confirm");
     }
     tour.wait_gone("revoke guest@partner.example");
-    tour.scroll("detail", -4000.);
-    tour.wait(&format!("person {grace}"));
+    reach(&mut tour, "detail", &format!("person {grace}"));
     choose(&mut tour, "uninvite");
     until_so(&mut tour, &id, |meeting| {
         meeting["invitees"].as_array().unwrap().is_empty()
@@ -254,7 +250,7 @@ fn planning(style: Style) {
     tour.click("outcome-text");
     tour.write("Take the second offer");
     tour.shot("deciding");
-    tour.click("confirm");
+    press_settled(&mut tour, "confirm");
     until_told(&mut tour, "meet.agenda.get", agenda.clone(), |answer| {
         answer.to_string().contains("Take the second offer")
     });

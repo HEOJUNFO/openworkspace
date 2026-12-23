@@ -1,7 +1,8 @@
 //! After a meeting: a time it was held, its recordings, what was said, and the minutes of it.
 
 use super::{
-    Style, ask, begin, handed, moment, open, prepared, press, reach, said, until_told, walks,
+    Style, ask, begin, handed, moment, open, prepared, press, press_settled, reach, said,
+    until_told, walks,
 };
 use ows_ui::{Language, tour::Tour};
 use serde_json::{Value, json};
@@ -145,7 +146,8 @@ fn reading(style: Style) {
     tour.wait(&plays);
     tour.shot("share");
     tour.click(&plays);
-    tour.click("confirm");
+    tour.wait_gone(&plays);
+    press_settled(&mut tour, "confirm");
     tour.wait_gone("confirm");
     tour.shot("shared");
 }
@@ -225,7 +227,7 @@ fn minutes(style: Style) {
         if shared {
             tour.shot("evidence");
         }
-        tour.click(if shared { "confirm" } else { "unshare" });
+        press_settled(&mut tour, if shared { "confirm" } else { "unshare" });
         tour.wait_gone("evidence-person");
     }
     tour.shot("evidence-removed");
@@ -356,7 +358,7 @@ fn removing(style: Style) {
     tour.click("delete");
     tour.wait("confirm");
     tour.shot("deleting");
-    tour.click("confirm");
+    press_settled(&mut tour, "confirm");
     tour.wait("new-meeting");
     tour.shot("deleted");
     open(&mut tour, &format!("recording/{id}"));
