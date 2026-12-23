@@ -408,6 +408,15 @@ pub fn menu_item(
 pub fn toast(text: impl Into<SharedString>, window: &mut Window, cx: &mut App) {
     window.push_notification(Notification::success(text.into()), cx);
 }
+/// Says what is done at the left, while something stands at the right whose buttons it would cover, such as a mail that
+/// is being written; or at the right again.
+pub fn toast_at_left(left: bool, cx: &mut App) {
+    gpui_component::Theme::global_mut(cx).notification.placement = if left {
+        gpui::Anchor::BottomLeft
+    } else {
+        gpui::Anchor::BottomRight
+    };
+}
 /// Says that something was done, with a button that takes it back or leads on. It goes by itself after a while, and
 /// when the next one comes: only what was done last is taken back.
 pub fn toast_with(
