@@ -571,7 +571,7 @@ test("CHAT-122: switching back and reloading reuse an authorized timeline until 
     await expect(message(timeline(grace), "Revised offline")).toBeVisible();
     await expect(message(timeline(grace), "Keep this preview")).toBeVisible();
     await expect(message(timeline(grace), original.text)).toHaveCount(0);
-    expect(requests).toContain("chat.message.list");
+    expect(requests.filter(name => name === "chat.message.list")).toHaveLength(1);
   } finally {
     grace.off("request", watch);
   }
