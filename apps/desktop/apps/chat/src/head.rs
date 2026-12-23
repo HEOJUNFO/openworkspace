@@ -26,7 +26,8 @@ pub fn call_route(call: &str) -> Route {
 }
 
 impl Chat {
-    pub fn head(&self, room: &Room, cx: &mut Context<Self>) -> AnyElement {
+    /// `narrow` puts the tools behind one button, so that the name of the conversation stays to be read.
+    pub fn head(&self, room: &Room, narrow: bool, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
         let members = room.member_count.unwrap_or(0);
         let lead = match room.kind() {
@@ -126,7 +127,7 @@ impl Chat {
                     .gap(px(4.))
                     .children(self.ephemeral_tools(room, cx))
                     .children(self.call_button(room, cx))
-                    .children(self.tools(room, cx)),
+                    .children(self.tools(room, narrow, cx)),
             )
             .into_any_element()
     }
@@ -193,7 +194,7 @@ impl Chat {
     }
 
     /// The buttons that open something beside the conversation.
-    fn tools(&self, room: &Room, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn tools(&self, room: &Room, narrow: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if room.kind() == "ephemeral" {
             return vec![];
         }
@@ -202,10 +203,6 @@ impl Chat {
             room: Some(room.id.clone()),
             ..Terms::default()
         });
-        let search = icon_button("search-room", "search", cx.text("chat.searchConversation"))
-            .on_click(move |_, window, cx| open(search.route(), window, cx))
-            .named("search-room")
-            .into_any_element();
         let tasks = Workspace::of(cx).has("todos") && !own;
         let tools = [
             (Tool::Members, true),
@@ -214,19 +211,43 @@ impl Chat {
             (Tool::Threads, true),
             (Tool::Board, !own),
         ];
-        let tools = tools
-            .into_iter()
-            .filter(|(_, there)| *there)
-            .map(|(tool, _)| {
-                let on = self.tool == Some(tool);
-                icon_button(tool.name(), tool.icon(), cx.text(tool.label()))
-                    .selected(on)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.use_tool((this.tool != Some(tool)).then_some(tool), window, cx);
-                    }))
-                    .named(tool.name())
-                    .into_any_element()
-            });
+        let tools = tools.into_iter().filter(|(_, there)| *there);
+        let tools: Vec<_> = tools.map(|(tool, _)| tool).collect();
+        let label = cx.text("chat.searchConversation");
+        if narrow {
+            let all = icon_button("room-tools", "more_vert", cx.text("chat.menu.tools"))
+                .selected(self.tool.is_some())
+                .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                    let search = search.clone();
+                    let search = item("search-room", "search", label.clone(), move |_, w, cx| {
+                        open(search.route(), w, cx);
+                    });
+                    let tools = tools.iter().map(|tool| {
+                        let tool = *tool;
+                        let label = cx.text(tool.label());
+                        item(tool.name(), tool.icon(), label, move |this, window, cx| {
+                            this.use_tool(Some(tool), window, cx);
+                        })
+                    });
+                    let tools = tools.collect();
+                    this.pop(event.position(), vec![vec![search], tools], window, cx);
+                }));
+            return vec![all.named("room-tools").into_any_element()];
+        }
+        let search = icon_button("search-room", "search", label)
+            .on_click(move |_, window, cx| open(search.route(), window, cx))
+            .named("search-room")
+            .into_any_element();
+        let tools = tools.into_iter().map(|tool| {
+            let on = self.tool == Some(tool);
+            icon_button(tool.name(), tool.icon(), cx.text(tool.label()))
+                .selected(on)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.use_tool((this.tool != Some(tool)).then_some(tool), window, cx);
+                }))
+                .named(tool.name())
+                .into_any_element()
+        });
         [search].into_iter().chain(tools).collect()
     }
 

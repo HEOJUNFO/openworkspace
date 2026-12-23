@@ -42,6 +42,38 @@ fn manage(look: &str, language: Language, mark: &str) {
     tour.wait("member-menu Grace Hopper");
     tour.shot("members");
 
+    let long = format!("{} for everyone who loads the van on Sunday", sample.name);
+    let input = json!({ "conversation": sample.room, "name": long });
+    ask(&sample.me, "chat.conversation.update", input);
+    tour.wait(&format!("room {long}"));
+    tour.shot("long");
+
+    // In a smaller window the name gives way to the buttons, and in the smallest one the pane takes the whole place.
+    tour.resize(1040., 700.);
+    tour.wait("room-tools");
+    tour.shot("smaller");
+    tour.resize(860., 560.);
+    tour.wait("panel");
+    tour.wait_gone("room-title");
+    tour.shot("smallest");
+    tour.click("close-panel");
+    tour.wait("room-title");
+    tour.shot("smallest-room");
+    tour.click("tool-members");
+    tour.wait("panel");
+    tour.resize(1040., 700.);
+    tour.wait("room-tools");
+    tour.click("room-tools");
+    tour.wait("tool-board");
+    tour.shot("room-tools");
+    tour.click("tool-board");
+    tour.wait("pin The address is Pier 4");
+    tour.resize(1280., 800.);
+    tour.wait("room-title");
+    tour.click("tool-members");
+    tour.wait("member-menu Grace Hopper");
+    tour.wait("room-title");
+
     // Someone manages the space, and someone else comes in.
     tour.click("member-menu Grace Hopper");
     tour.wait("member manager");

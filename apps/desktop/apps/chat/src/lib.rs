@@ -45,8 +45,8 @@ mod wire;
 use book::Book;
 use found::{Found, Of};
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
-    Subscription, Window, div, px,
+    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Pixels, Render,
+    Styled, Subscription, Window, div, px,
 };
 use home::Home;
 use menus::Popped;
@@ -234,18 +234,42 @@ impl Chat {
         Some(room)
     }
 
-    /// What stands to the right of the conversation: a thread, or one of its tools.
-    fn beside(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// How the width of the window is shared now.
+    fn shares(&self, window: &Window) -> Shares {
+        let free = window.viewport_size().width - APPS - LISTS;
+        let beside =
+            matches!(self.place, Place::Room(_)) && (self.thread.is_some() || self.panel.is_some());
+        let pane = (free * 0.43).clamp(px(320.), px(400.));
+        let left = if beside { free - pane } else { free };
+        let home = left >= HOME + LEAST;
+        let room = if self.split && home {
+            left - HOME
+        } else {
+            left
+        };
+        Shares {
+            pane,
+            covers: beside && left < LEAST,
+            home,
+            narrow: room < px(480.),
+        }
+    }
+
+    /// What stands to the right of the conversation, or in its place: a thread, or one of its tools.
+    fn beside(&self, shares: &Shares, cx: &mut Context<Self>) -> Option<AnyElement> {
         let Place::Room(place) = &self.place else {
             return None;
         };
-        let pane = column()
-            .relative()
-            .w(px(400.))
-            .flex_none()
-            .h_full()
-            .border_l_1()
-            .border_color(cx.paint().outline_variant);
+        let pane = column().relative().h_full();
+        let pane = if shares.covers {
+            pane.flex_1().min_w_0()
+        } else {
+            let line = cx.paint().outline_variant;
+            pane.w(shares.pane)
+                .flex_none()
+                .border_l_1()
+                .border_color(line)
+        };
         let body = |view: AnyElement| div().flex_1().min_h_0().child(view);
         if let Some((_, timeline)) = &self.thread {
             let back = RoomPlace {
@@ -295,9 +319,9 @@ impl Chat {
         empty("chat", cx.text(title), Some(cx.text(lead)), cx).into_any_element()
     }
 
-    fn main(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn main(&self, shares: &Shares, cx: &mut Context<Self>) -> AnyElement {
         let place = match &self.place {
-            Place::Home | Place::Threads if self.split => {
+            Place::Home | Place::Threads if self.split && shares.home => {
                 return self.beside_home(Self::nothing_open(cx), cx);
             }
             Place::Home | Place::Threads | Place::App(_) => {
@@ -316,7 +340,8 @@ impl Chat {
                 failed(error, again, cx).into_any_element()
             }
             Loaded::Ready(timeline) => {
-                let head = self.shown_room(cx).map(|room| self.head(&room, cx));
+                let head = self.shown_room(cx);
+                let head = head.map(|room| self.head(&room, shares.narrow, cx));
                 column()
                     .size_full()
                     .min_w_0()
@@ -325,7 +350,7 @@ impl Chat {
                     .into_any_element()
             }
         };
-        if place.beside_home && self.split {
+        if place.beside_home && self.split && shares.home {
             self.beside_home(conversation, cx)
         } else {
             conversation
@@ -334,7 +359,7 @@ impl Chat {
     /// The list of Home with something beside it.
     fn beside_home(&self, view: AnyElement, cx: &App) -> AnyElement {
         let list = div()
-            .w(px(360.))
+            .w(HOME)
             .flex_none()
             .h_full()
             .border_r_1()
@@ -347,6 +372,25 @@ impl Chat {
             .child(div().flex_1().min_w_0().h_full().child(view))
             .into_any_element()
     }
+}
+
+/// What the bar of apps, the list of conversations and the list of Home take of the window's width, and the least a
+/// conversation can be read in.
+const APPS: Pixels = px(72.);
+const LISTS: Pixels = px(272.);
+const HOME: Pixels = px(360.);
+const LEAST: Pixels = px(360.);
+
+/// How the width of the window is shared.
+struct Shares {
+    /// What stands on the right takes this much,
+    pane: Pixels,
+    /// or the conversation's place, where there is no room for both.
+    covers: bool,
+    /// The list of Home has room beside a conversation.
+    home: bool,
+    /// The conversation has too little room for all of its buttons.
+    narrow: bool,
 }
 
 impl Page for Chat {
@@ -413,13 +457,18 @@ impl Page for Chat {
 }
 
 impl Render for Chat {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let shares = self.shares(window);
+        let main = (!shares.covers).then(|| {
+            let main = self.main(&shares, cx);
+            div().flex_1().min_w_0().h_full().child(main)
+        });
         row()
             .items_start()
             .size_full()
             .child(self.side(cx))
-            .child(div().flex_1().min_w_0().h_full().child(self.main(cx)))
-            .children(self.beside(cx))
+            .children(main)
+            .children(self.beside(&shares, cx))
             .children(self.menu.as_ref().map(Popped::draw))
     }
 }
