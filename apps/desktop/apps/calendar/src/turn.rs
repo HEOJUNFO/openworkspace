@@ -4,6 +4,7 @@ use crate::{
     Calendar,
     form::Kind,
     layout::{View, step},
+    search::Asked,
 };
 use gpui::{Context, Div, FontWeight, KeyDownEvent, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
@@ -114,7 +115,9 @@ impl Calendar {
             .children(self.draw_only(cx))
             .child(
                 icon_button("search", "search", cx.text("calendar.search.open"))
-                    .on_click(cx.listener(|this, _, window, cx| this.open_search(window, cx)))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.search(Asked::default(), window, cx);
+                    }))
                     .named("search"),
             )
             .child(self.draw_settings_menu(cx))
@@ -305,7 +308,7 @@ impl Calendar {
             return self.turn(view, self.date, window, cx);
         }
         match key.key.as_str() {
-            "/" => self.open_search(window, cx),
+            "/" => self.search(Asked::default(), window, cx),
             "t" => self.today(window, cx),
             "j" | "n" => self.step(1, window, cx),
             "k" | "p" => self.step(-1, window, cx),

@@ -3,7 +3,7 @@
 use crate::{
     choice::{choice, tab},
     form::{Form, Kind, Meet, Said, USUAL_MEETING},
-    model::color,
+    model::{COLORS, color},
     times::line,
     words::offer,
 };
@@ -21,11 +21,6 @@ use ows_ui::{
     parts::{column, icon_button, quiet, row, symbol},
 };
 
-/// The colors that are offered first for an event.
-const COLORS: [&str; 11] = [
-    "#d50000", "#e67c73", "#f4511e", "#f6bf26", "#33b679", "#0b8043", "#039be5", "#3f51b5",
-    "#7986cb", "#8e24aa", "#616161",
-];
 /// The reminders that are offered, in minutes before.
 const LEADS: [i64; 8] = [0, 5, 10, 15, 30, 60, 1440, 10_080];
 

@@ -2,18 +2,24 @@
 //! a search or the booking pages in place of the days.
 
 use crate::{
-    Calendar, Thing,
+    Calendar,
     details::{Details, Left},
+    dialogs::{CalendarsChanged, Discover, NewCalendar},
     drag::Ghost,
     form::{Form, Kind, Meet, Said, Start},
+    insights::Insights,
     layout,
-    model::may_write,
+    mail::FromMail,
+    model::{Shown, may_write},
+    place::{PlaceChanged, WorkPlace},
+    sharing::{Sharing, SharingSaid},
     slot::{Slot, next_start},
 };
 use gpui::{
-    AnyElement, AnyView, AppContext, Context, Entity, MouseButton, Pixels, Point, SharedString,
-    Subscription, Window, anchored, deferred, div, point, prelude::*, px,
+    AnyElement, AnyView, App, AppContext, Context, Entity, MouseButton, Pixels, Point,
+    SharedString, Subscription, Window, anchored, deferred, div, point, prelude::*, px,
 };
+use gpui_component::WindowExt;
 use jiff::civil::Date;
 use ows_api::calendar::event_get::Event;
 use ows_ui::{
@@ -21,6 +27,7 @@ use ows_ui::{
     parts::{confirm, toast},
     pick::Someone,
 };
+use std::rc::Rc;
 
 /// A card over the days, beside what it is about.
 pub(crate) struct Float {
@@ -35,10 +42,16 @@ enum Card {
     Details(Entity<Details>),
 }
 
+type Back = Rc<dyn Fn(&mut Window, &mut App) -> bool>;
+
 /// What takes the place of the days.
 pub(crate) struct Full {
     pub(crate) view: AnyView,
     form: Option<Entity<Form>>,
+    /// A step back inside of the view, before it closes as a whole.
+    back: Option<Back>,
+    /// Whether it stays when a card that was opened from it closes.
+    stays: bool,
     _heard: Subscription,
 }
 impl Full {
@@ -46,8 +59,18 @@ impl Full {
         Self {
             view: view.into(),
             form: None,
+            back: None,
+            stays: false,
             _heard: heard,
         }
+    }
+    pub(crate) fn staying(mut self) -> Self {
+        self.stays = true;
+        self
+    }
+    pub(crate) fn back(mut self, back: impl Fn(&mut Window, &mut App) -> bool + 'static) -> Self {
+        self.back = Some(Rc::new(back));
+        self
     }
 }
 
@@ -129,8 +152,12 @@ impl Calendar {
 
     /// Closes what is open, without a question.
     pub(crate) fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.float.take().is_some() | self.full.take().is_some() {
+        let card = self.float.take().is_some();
+        if card || self.full.is_some() {
             window.focus(&self.focus, cx);
+        }
+        if !(card && self.full.as_ref().is_some_and(|full| full.stays)) {
+            self.full = None;
         }
         self.ghost = None;
         self.ghost_title = None;
@@ -166,8 +193,15 @@ impl Calendar {
     }
     /// Escape closes one thing after the other.
     pub(crate) fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.float.is_none() && self.full.is_none() {
-            return false;
+        if self.float.is_none() {
+            let Some(full) = &self.full else {
+                return false;
+            };
+            if let Some(back) = full.back.clone()
+                && back(window, cx)
+            {
+                return true;
+            }
         }
         self.leave(window, cx);
         true
@@ -226,9 +260,8 @@ impl Calendar {
         self.float = None;
         self.ghost = None;
         self.full = Some(Full {
-            view: form.clone().into(),
-            form: Some(form),
-            _heard: heard,
+            form: Some(form.clone()),
+            ..Full::of(form, heard)
         });
         cx.notify();
     }
@@ -364,12 +397,20 @@ impl Calendar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(shown) = self.all().iter().find(|one| one.it.id == id).cloned() else {
-            return;
-        };
-        let marked = self.marked.as_deref() == Some(id);
+        if let Some(shown) = self.all().iter().find(|one| one.it.id == id).cloned() {
+            self.full = None;
+            self.show_event(shown, position, window, cx);
+        }
+    }
+    pub(crate) fn show_event(
+        &mut self,
+        shown: Shown,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let marked = self.marked.as_ref() == Some(&shown.it.id);
         self.float = None;
-        self.full = None;
         let calendar = self.calendar(&shown.it.calendar).cloned();
         let details = cx.new(|cx| Details::new(shown, calendar.as_ref(), marked, window, cx));
         let heard = cx.subscribe_in(
@@ -416,26 +457,21 @@ impl Calendar {
         self.show_form(form, window, cx);
     }
 
-    /// Where an event stands in the window, for a card that no press opened.
-    pub(crate) fn place_of(&self, id: &str, window: &Window, cx: &gpui::App) -> Point<Pixels> {
+    /// Where a day stands in the window, for a card that no press opened.
+    pub(crate) fn place_of(&self, day: Date, window: &Window) -> Point<Pixels> {
         let size = window.viewport_size();
         let middle = point(size.width / 2., size.height / 4.);
-        let at = self
-            .drawn
-            .things
-            .iter()
-            .position(|thing| matches!(thing, Thing::Event(at) if self.all()[*at].it.id == id));
-        let bounds = self.places.hours.get();
-        let Some(at) = at.filter(|_| self.view.has_hours()) else {
+        let Some(at) = self.drawn.days.iter().position(|one| *one == day) else {
             return middle;
         };
-        let zone = Self::zone(cx);
-        let first = self.drawn.placed[at].dates(&zone).0;
-        let start = self.drawn.days.iter().position(|day| *day == first);
-        let width = bounds.size.width / self.drawn.days.len().max(1) as f32;
-        start.map_or(middle, |day| {
-            point(bounds.left() + width * (day as f32 + 0.5), size.height / 3.)
-        })
+        let (bounds, across) = match self.view {
+            layout::View::Month => (self.places.month.get(), self.month_columns()),
+            _ if self.view.has_hours() => (self.places.hours.get(), self.drawn.days.len()),
+            _ => return middle,
+        };
+        let width = bounds.size.width / across.max(1) as f32;
+        let left = bounds.left() + width * ((at % across.max(1)) as f32 + 0.5);
+        point(left, middle.y)
     }
 
     pub(crate) fn may_schedule(&self, cx: &gpui::App) -> bool {
@@ -451,14 +487,43 @@ impl Calendar {
                 .any(|one| one.owner.id == *me && one.access == "manage")
     }
 
-    pub(crate) fn open_schedules(&mut self, _new: bool, _: &mut Window, _: &mut Context<Self>) {}
-    pub(crate) fn open_search(&mut self, _: &mut Window, _: &mut Context<Self>) {}
-    pub(crate) fn ask_insights(&mut self, _: &mut Window, _: &mut Context<Self>) {}
-    pub(crate) fn ask_discover(&mut self, _: &mut Window, _: &mut Context<Self>) {}
-    pub(crate) fn ask_calendar(&mut self, _: &mut Window, _: &mut Context<Self>) {}
-    pub(crate) fn ask_settings(&mut self, _: &str, _: &mut Window, _: &mut Context<Self>) {}
-    pub(crate) fn ask_mail(&mut self, _: &mut Window, _: &mut Context<Self>) {}
-    pub(crate) fn ask_outside(&mut self, _: Option<String>, _: &mut Window, _: &mut Context<Self>) {
+    pub(crate) fn ask_insights(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        Insights::show(self.range(cx), Self::zone_name(cx), window, cx);
     }
-    pub(crate) fn ask_place(&mut self, _: Date, _: &mut Window, _: &mut Context<Self>) {}
+    pub(crate) fn ask_discover(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let view = Discover::show(window, cx);
+        cx.subscribe(&view, |this, _, _: &CalendarsChanged, cx| this.read(cx))
+            .detach();
+    }
+    pub(crate) fn ask_calendar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let view = NewCalendar::ask(window, cx);
+        cx.subscribe(&view, |this, _, _: &CalendarsChanged, cx| this.read(cx))
+            .detach();
+    }
+    pub(crate) fn ask_settings(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(calendar) = self.calendar(id).cloned() else {
+            return;
+        };
+        let view = Sharing::show(calendar, window, cx);
+        cx.subscribe_in(&view, window, |this, _, said, window, cx| {
+            if matches!(said, SharingSaid::Deleted) {
+                window.close_dialog(cx);
+            }
+            this.read(cx);
+            this.read_days(cx);
+        })
+        .detach();
+    }
+    pub(crate) fn ask_mail(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let view = FromMail::show(window, cx);
+        cx.subscribe(&view, |this, _, _: &CalendarsChanged, cx| {
+            this.read_days(cx)
+        })
+        .detach();
+    }
+    pub(crate) fn ask_place(&mut self, date: Date, window: &mut Window, cx: &mut Context<Self>) {
+        let view = WorkPlace::ask(date, self.locations.get(&date), window, cx);
+        cx.subscribe(&view, |this, _, _: &PlaceChanged, cx| this.read_places(cx))
+            .detach();
+    }
 }

@@ -38,7 +38,7 @@ enum Ending {
 /// Said when anything of it changes.
 pub struct TimesChanged;
 
-type Zones = SelectState<SearchableVec<SharedString>>;
+pub type Zones = SelectState<SearchableVec<SharedString>>;
 
 pub struct Times {
     slot: Slot,
@@ -515,21 +515,24 @@ impl Times {
 
 /// A day of the week that is on or off.
 pub fn day_chip(
-    name: &'static str,
+    name: impl Into<SharedString>,
     text: String,
     label: String,
     on: bool,
     cx: &gpui::App,
 ) -> gpui::Stateful<Div> {
     let paint = cx.paint();
+    let name = name.into();
     row()
-        .id(name)
+        .id(name.clone())
         .role(Role::CheckBox)
         .aria_label(SharedString::from(label))
         .tab_index(0)
         .relative()
         .justify_center()
-        .size(px(28.))
+        .h(px(28.))
+        .min_w(px(28.))
+        .px(px(4.))
         .rounded_full()
         .cursor_pointer()
         .text_size(px(12.))
@@ -570,7 +573,7 @@ impl Render for Times {
         let date = |name: &'static str, id: &str, state: &Entity<DatePickerState>| {
             div()
                 .relative()
-                .w(px(126.))
+                .w(px(138.))
                 .child(
                     DatePicker::new(state)
                         .small()

@@ -2,9 +2,11 @@
 //! `modules/calendar/client/Calendar.tsx`; to-dos stand among the events with their planned hours and due dates.
 
 mod blocks;
+mod booking;
 mod calls;
 mod choice;
 mod details;
+mod dialogs;
 mod drag;
 mod editor;
 mod facts;
@@ -13,13 +15,26 @@ mod files;
 mod form;
 mod helper;
 mod hours;
+mod insights;
 mod lanes;
 mod layout;
+mod links;
+mod mail;
 mod marks;
 mod model;
 mod month;
+mod outside;
 mod overview;
+mod periods;
+mod place;
+mod preview;
+mod questions;
 mod save;
+mod schedule;
+mod schedule_form;
+mod schedules;
+mod search;
+mod sharing;
 mod side;
 mod slot;
 mod stage;
@@ -46,7 +61,7 @@ use ows_api::{
     todos::{ItemList, ItemListInput, item_list::Item},
 };
 use ows_ui::{
-    Calls, Entry, Loaded, Named, Page, Paints, Route, When, Words, Workspace, page,
+    Calls, Entry, Loaded, Named, Paints, Route, When, Words, Workspace, page,
     parts::{column, failed, row, waiting},
     pick::{Chosen, People},
 };
@@ -166,6 +181,8 @@ pub struct Calendar {
     ghost_title: Option<SharedString>,
     float: Option<stage::Float>,
     full: Option<stage::Full>,
+    /// A link that waits for the calendars.
+    link: Option<Route>,
     /// Something a link asked for that is not there.
     trouble: Option<SharedString>,
     /// The parts of the list that are folded.
@@ -219,6 +236,7 @@ impl Calendar {
             ghost_title: None,
             float: None,
             full: None,
+            link: None,
             trouble: None,
             closed: BTreeSet::new(),
             _heard: heard,
@@ -604,19 +622,9 @@ impl Calendar {
     }
 }
 
-impl Page for Calendar {
-    fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
-        let view = route.part(1).and_then(View::of);
-        if let Some(view) = view {
-            let date = route.part(2).and_then(|date| date.parse().ok());
-            let date = date.unwrap_or_else(|| cx.clock().now().date());
-            self.turn(view, date, window, cx);
-        }
-    }
-}
-
 impl Render for Calendar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.go_on(window, cx);
         let paint = cx.paint();
         let main = match &self.full {
             Some(full) => div().size_full().child(full.view.clone()),

@@ -64,6 +64,12 @@ pub fn due_of(item: &Item, zone: &TimeZone) -> Option<(Date, Option<i32>)> {
     }
 }
 
+/// The colors that are offered first for a calendar and for an event.
+pub const COLORS: [&str; 11] = [
+    "#d50000", "#e67c73", "#f4511e", "#f6bf26", "#33b679", "#0b8043", "#039be5", "#3f51b5",
+    "#7986cb", "#8e24aa", "#616161",
+];
+
 /// A color as the server names it, `#039be5`.
 pub fn color(hex: &str) -> Hsla {
     Rgba::try_from(hex).unwrap_or(gpui::rgb(0x039be5)).into()
