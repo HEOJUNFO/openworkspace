@@ -183,8 +183,27 @@ impl Api {
     }
 
     pub fn post<T: DeserializeOwned>(&self, path: &str, input: &impl Serialize) -> Answer<T> {
+        self.plain("POST", path, input)
+    }
+    /// Changes what a plain route holds, and leaves what `input` does not name.
+    pub fn patch<T: DeserializeOwned>(&self, path: &str, input: &impl Serialize) -> Answer<T> {
+        self.plain("PATCH", path, input)
+    }
+    pub fn delete<T: DeserializeOwned>(&self, path: &str) -> Answer<T> {
+        json(
+            path,
+            self.send(self.request("DELETE", path), SendBody::none())?,
+        )
+    }
+
+    fn plain<T: DeserializeOwned>(
+        &self,
+        method: &str,
+        path: &str,
+        input: &impl Serialize,
+    ) -> Answer<T> {
         let request = self
-            .request("POST", path)
+            .request(method, path)
             .header("Content-Type", "application/json");
         let body =
             serde_json::to_vec(input).map_err(|error| CallError::Unreadable(error.to_string()))?;
@@ -346,6 +365,32 @@ mod tests {
         assert_eq!(ask(), CallError::SignedOut);
         assert!(ask().passes());
         assert_eq!(ask(), CallError::Offline);
+    }
+
+    #[test]
+    fn a_plain_route_is_changed_and_deleted() {
+        let (api, asked) = api(vec![
+            answer("200 OK", "", r#"{"ok":true}"#),
+            answer("204 No Content", "", ""),
+        ]);
+        let changed: Value = api
+            .patch(
+                "/workspace-api/files/a",
+                &serde_json::json!({"starred": true}),
+            )
+            .unwrap();
+        assert_eq!(changed["ok"], true);
+        api.delete::<Value>("/workspace-api/files/a").unwrap();
+        let (changed, deleted) = (asked.recv().unwrap(), asked.recv().unwrap());
+        assert!(
+            changed.starts_with("PATCH /workspace-api/files/a ")
+                && changed.contains(r#"{"starred":true}"#),
+            "{changed}"
+        );
+        assert!(
+            deleted.starts_with("DELETE /workspace-api/files/a "),
+            "{deleted}"
+        );
     }
 
     #[test]
