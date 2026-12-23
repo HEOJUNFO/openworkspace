@@ -1,0 +1,4 @@
+# The icons only Groups draws.
+group_add
+person_remove
+domain
