@@ -221,6 +221,7 @@ export default {
   "flows.event.copilot.pendingchange.confirmed": "已确认智能体提出的更改",
   "flows.event.copilot.pendingchange.created": "有更改等待确认",
   "flows.event.copilot.pendingchange.discarded": "待确认更改已丢弃",
+  "flows.event.copilot.pendingchange.referencechanged": "审阅依据已变更",
   "flows.event.copilot.pendingchange.undone": "待确认更改已撤销",
   "flows.event.copilot.pendingchange.updated": "待确认更改已更新",
   "flows.event.copilot.place.memory.added": "空间记忆已添加",

@@ -457,9 +457,19 @@ export type RunSourceSelection =
   | { kind: "connection"; connector: string; connection: string; authorization?: string }
   | { kind: "workspace"; type: string };
 
+/** Display text is taken from the same readable snapshot as the answer, never from model output. */
+export interface ProjectCitationItem {
+  label: string;
+  href: string;
+  tag?: string;
+  communication?: boolean;
+  quotes?: { text: string; author?: string; href?: string; before?: boolean; after?: boolean }[];
+}
+
 /** A source the server read and can still verify for the person viewing this turn. */
 export type RunSourceCitation =
-  | { kind: "project"; projectId: string; title: string; items: { label: string; href: string }[] }
+  | { kind: "project"; projectId: string; title: string; items: ProjectCitationItem[];
+      reviewReferences?: { document: string; source: string }[] }
   | ({ kind: "connection"; connector: string; connection: string; operation: string } & ExternalRecordReference)
   | { kind: "workspace"; passage: KnowledgePassage };
 

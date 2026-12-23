@@ -7,7 +7,7 @@ import {
   evaluateDetailReviewGate,
   type PendingChangeProvenance,
 } from "@open-workspace/core/pending-changes";
-import { REQUEST_RESOURCE, requestPage } from "@open-workspace/core/request";
+import { appliesOnApproval, REQUEST_RESOURCE, requestPage } from "@open-workspace/core/request";
 import { inPlaceReview, type RequestNews } from "@open-workspace/server-core/requests";
 
 /*
@@ -26,6 +26,19 @@ export function requestNotification({ what, request, recipients }: RequestNews):
   // An app's name is the app's own; a person is named from the directory when the notification is read.
   const who = request.app?.name ?? (request.asker.kind === "person" ? { person: request.asker.id } : request.asker.name);
   const name = request.resource?.name ?? "";
+  // A publication has its own comparison and a fixed reviewer role. Keep the reason on the protected detail page.
+  if (appliesOnApproval(request)) return {
+    recipients, app: REQUEST_APP, category: "request", includeActor: true,
+    key: `request:${request.id}:${asking ? `stage:${request.stage}` : what}`,
+    title: asking ? { id: "notifications.request.review", params: { who, name } }
+      : { id: "notifications.request.ended", params: { state: request.state, kind: request.kind, name, named: name ? "yes" : "no" } },
+    ...(!asking && request.description ? { body: { id: "notifications.request.about", params: { text: request.description } } } : {}),
+    link: requestPage(request.id), resource: { type: REQUEST_RESOURCE, id: request.id },
+    actor: asking ? request.asker.id : request.decidedBy?.id,
+    ...(asking ? { expiresAt: request.expiresAt } : {}),
+    attention: { kind: "notifications.request.pending", inboxOnly: true, decision: asking, actions: [], canUndo: false,
+      requiresDetailReview: asking, ...(asking ? { deadlineAt: request.expiresAt } : {}) },
+  };
   const about = request.message ?? (request.kind === "access" ? undefined : request.description);
 
   const payloadObj = request.payload && typeof request.payload === "object" ? (request.payload as Record<string, unknown>) : undefined;

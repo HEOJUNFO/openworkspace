@@ -1,8 +1,9 @@
-import type { PendingChangesRepository } from "@open-workspace/server-core/pending-changes";
+import type { PendingChangesRepository, ReviewReference } from "@open-workspace/server-core/pending-changes";
 import {
   directSecretaryEditColumns, directSecretaryEditFromRow, directSecretaryEditValues,
   pendingChangeColumns, pendingChangeFromRow, pendingChangeValues,
   promptInjectionFlagColumns, promptInjectionFlagFromRow, promptInjectionFlagValues,
+  reviewReferenceColumns,
   type DirectSecretaryEditRow, type PendingChangeRow, type PromptInjectionFlagRow,
 } from "../schema/pending-changes.ts";
 import { repositoryOf, type SqliteDatabase } from "./database.ts";
@@ -70,6 +71,17 @@ export function sqlitePendingChanges(database: SqliteDatabase): PendingChangesRe
   const markDirectUndone = sql("UPDATE office_direct_secretary_edits SET undone_at = ? WHERE workspace_id = ? AND id = ? AND undone_at IS NULL");
 
   return repositoryOf<PendingChangesRepository>(database, {
+    reviewReferences: (workspace, owner, projectId) =>
+      sql(`SELECT ${reviewReferenceColumns} FROM copilot_review_references
+        WHERE workspace_id = ? AND owner_user_id = ?${projectId ? " AND project_id = ?" : ""} ORDER BY id`)
+        .all(workspace, owner, ...(projectId ? [projectId] : [])) as unknown as ReviewReference[],
+    addReviewReference: (workspace, owner, ref) =>
+      sql(`INSERT INTO copilot_review_references (workspace_id, owner_user_id, id, project_id, document_binding, source_binding)
+        VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
+        .run(workspace, owner, ref.id, ref.projectId, ref.documentBinding, ref.sourceBinding).changes > 0,
+    removeReviewReference: (workspace, owner, id) =>
+      sql("DELETE FROM copilot_review_references WHERE workspace_id = ? AND owner_user_id = ? AND id = ?")
+        .run(workspace, owner, id).changes > 0,
     getPendingChange: (workspaceId, id) => {
       const row = getPending.get(workspaceId, id) as PendingChangeRow | undefined;
       return row && pendingChangeFromRow(row);

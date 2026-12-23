@@ -13,6 +13,7 @@ import { SERVICE_ACCOUNT_RESOURCE } from "@open-workspace/core/service-account";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { ArrowLeft, Check, ChevronDown, ChevronRight, CircleCheck, Clock3, Layers, MessageSquareText, ShieldCheck, X } from "@open-workspace/client-core/ui/icons";
 import { meetingHighlightsPreview, personalReplyPreview } from "./RequestReply.tsx";
+import { DefinitionPreview, definitionRequest } from "./DefinitionPreview";
 import { calendarAction, FactList, RequestPreview } from "./RequestPreview";
 import "./requests.css";
 
@@ -36,6 +37,7 @@ function deciderText(decider: RequestDecider, t: Translate) {
 }
 
 function titleOf(request: WorkspaceRequest, t: Translate) {
+  if (definitionRequest(request) && request.resource?.name) return t("identity.request.definition.title", { name: request.resource.name });
   const who = request.app?.name ?? request.asker.name;
   const action = calendarAction(request);
   if (request.capability === "drive.approval.decide") return t("identity.request.file.title", { who });
@@ -47,6 +49,7 @@ function titleOf(request: WorkspaceRequest, t: Translate) {
 
 /** What the approving button does, in its own text (AGP-030): the access given and to whom, or the one act allowed. */
 function approveText(request: WorkspaceRequest, t: Translate) {
+  if (definitionRequest(request)) return t("identity.request.definition.approve");
   if (request.kind === "access") return t("identity.request.approve.access", { who: request.asker.name, access: accessOf(request.action) });
   if (request.capability === "drive.approval.decide") return t("identity.request.file.approve");
   if (request.kind === "plan") return t("identity.request.approve.plan", { count: request.plan?.acts.length ?? 0 });
@@ -74,6 +77,10 @@ function RequestDetails({ request }: { request: WorkspaceRequest }) {
   }
   if (request.decidedBy) rows.push([t("identity.request.fact.decidedBy"), <PersonChip id={request.decidedBy.id} name={request.decidedBy.name}/>]);
   if (request.systemMessage === "organizationReview") rows.push([t("identity.request.fact.review"), t("identity.request.organizationReview")]);
+  if (definitionRequest(request) && request.resource && request.input) {
+    rows.push([t("identity.request.fact.resource"), <UserText>{request.resource.id}</UserText>]);
+    rows.push([t("identity.request.definition.version"), t("identity.request.definition.base", { version: Number(request.input.version) })]);
+  }
   if (request.rule) rows.push([t("identity.request.fact.rule"), <UserText>{t("identity.request.fact.ruleLevel", { rule: request.rule.key, level: request.rule.level })}</UserText>]);
   return rows.length > 0 && <details className="rq-details"><summary><ShieldCheck size={18}/>{t("identity.request.details")}<ChevronDown size={18}/></summary><FactList rows={rows}/></details>;
 }
@@ -124,7 +131,8 @@ function RequestState({ request, live }: { request: WorkspaceRequest; live?: boo
   const Icon = request.state === "approved" ? CircleCheck : request.state === "waiting" || request.state === "lapsed" ? Clock3 : X;
   const required = request.requiredApprovals ?? 1;
   return <div className="rq-state" role={live ? "status" : undefined}><span className="rq-badge" data-state={request.state}>
-    <Icon size={16}/>{t(`identity.request.state.${request.state}`)}</span>
+    <Icon size={16}/>{t(definitionRequest(request) && (request.state === "approved" || request.state === "waiting")
+      ? `identity.request.definition.${request.state}` : `identity.request.state.${request.state}`)}</span>
     {required > 1 && <span className="rq-badge rq-quorum-badge">{t("identity.request.quorumProgress", { approved: request.approvals?.length ?? 0, required })}</span>}
     {live && request.state === "declined" && request.reason && <span className="rq-decline-note"> <UserText>{request.reason}</UserText></span>}</div>;
 }
@@ -206,7 +214,8 @@ function Decision({ id, request, identity, error, setRequest, setError }: {
   const reviewingMail = request?.mayDecide && request.kind === "confirmation" && request.capability === "mail.message.send";
   const mail = reviewingMail ? request.input : undefined;
   const calendar = request && calendarAction(request);
-  const missingReply = !!request && (personalReplyPreview(request) === null || meetingHighlightsPreview(request) === null);
+  const definition = definitionRequest(request);
+  const missingReply = !!request && (personalReplyPreview(request) === null || meetingHighlightsPreview(request) === null || (definition && !request.input));
   const fileReview = request?.capability === "drive.approval.decide";
   const review = fileReview || request?.capability === "approvals.request.decide";
   function choose(action: "approve" | "decline") {
@@ -214,17 +223,19 @@ function Decision({ id, request, identity, error, setRequest, setError }: {
     else void act(action);
   }
   return <main className="rq-page"><div className={fileReview ? "rq-column rq-review" : "rq-column"}>
-    <a className="rq-back" href="#/requests"><ArrowLeft size={18}/>{t("identity.request.all")}</a>
+    {definition && appById("approvals")
+      ? <a className="rq-back" href="#/approvals"><ArrowLeft size={18}/>{t("identity.request.definition.back")}</a>
+      : <a className="rq-back" href="#/requests"><ArrowLeft size={18}/>{t("identity.request.all")}</a>}
     <h1>{request ? <UserText>{titleOf(request, t)}</UserText> : t("identity.request.heading")}</h1>
     {request && <>
       <div className="rq-byline"><div className="rq-source"><span className="rq-caption">{t("identity.request.from")}</span>
         <header className="rq-actor"><RequestActor request={request} identity={identity}/></header></div><RequestState request={request} live/></div>
       <div className="rq-paper">
-        <RequestPreview request={request} mail={mail} reviewingMail={!!reviewingMail}/>
+        {definition ? <DefinitionPreview request={request}/> : <RequestPreview request={request} mail={mail} reviewingMail={!!reviewingMail}/>}
         <RequestQuorum request={request}/>
         <RequestDetails request={request}/>
       </div>
-      {review && decided && NextApproval && <Suspense fallback={null}><NextApproval excludeId={id}/></Suspense>}
+      {(review || definition) && decided && NextApproval && <Suspense fallback={null}><NextApproval excludeId={id}/></Suspense>}
       {confirm && request.mayDecide && <ConfirmAction
         title={t(confirm === "approve" ? "identity.request.file.approveTitle" : "identity.request.file.declineTitle")}
         action={t(confirm === "approve" ? "identity.request.file.confirmApprove" : "identity.request.file.confirmDecline")}
@@ -235,7 +246,7 @@ function Decision({ id, request, identity, error, setRequest, setError }: {
       </ConfirmAction>}
       {request.mayDecide && <section className="rq-decision" aria-label={t("identity.request.decision")}>
         <h2>{t("identity.request.decision")}</h2>
-        <p>{fileReview ? t("identity.request.file.effect")
+        <p>{definition ? t("identity.request.definition.effect") : fileReview ? t("identity.request.file.effect")
           : calendar ? t("identity.request.calendar.effect", { action: calendar })
           : t(mail ? "identity.request.effect.mail" : `identity.request.effect.${request.kind}`)}</p>
         <div className="rq-controls">{!missingReply && <details className="rq-reason">

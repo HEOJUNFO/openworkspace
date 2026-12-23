@@ -4,10 +4,12 @@ import type { ExecutionContext } from "@open-workspace/core/context";
 import { productLocalization } from "@open-workspace/server-core/localization";
 import { requestCost } from "@open-workspace/server-core/models";
 import type { GenerateInput, GenerateResult, ModelService } from "@open-workspace/server-core/models";
-import type { AgentHooks, AgentTool, GateAnswer, ProviderEvent } from "../agent.ts";
+import type { AgentHooks, AgentRun, AgentTool, GateAnswer, ProviderEvent } from "../agent.ts";
 import { matchingTools } from "../tool-discovery.ts";
 import { skillsBlock } from "../prompt.ts";
 import { lookupIntent, lookupSession } from "../lookup.ts";
+import { projectJudgment } from "../project-judgment.ts";
+import { copilotMessages } from "../run-messages.ts";
 import { piProvider } from "./pi.ts";
 
 /*
@@ -53,6 +55,255 @@ function recorder(gate: (tool: AgentTool, input: unknown) => GateAnswer = () => 
   };
   return { hooks, events, after };
 }
+
+test("project verification rejects invented evidence before streaming and reauthorizes its one retry", async () => {
+  const question = "Compare the required capacity against the forecast.";
+  const sources = { S1: { excerpt: "Required 4.3 kg" }, S2: { messages: [{ text: "Expected 4.1 kg" }] } };
+  const check = projectJudgment(sources, [], question, await copilotMessages(context));
+  const requirement = { source: "S1", quote: "Required 4.3 kg", role: "requirement", subject: "", period: "", unit: "kg" };
+  const forecast = { ...requirement, source: "S2", quote: "Expected 4.1kg", role: "forecast" };
+  const draft = { answer: "Unverified verdict [S1]", purpose: "comparison", period: "", inputs: [requirement, forecast] };
+  const bad = { ...draft, inputs: [{ ...forecast, source: "S1" }] };
+  const { models, asked } = scriptedModels([{ text: "Private plan", output: bad }, { text: "Internal draft", output: draft }]);
+  let reads = 0;
+  const { events, hooks } = recorder();
+  const result = await piProvider(models).start({
+    system: "S", history: [], prompt: question, use: "copilot.chat", maxTurns: 2, context, projectJudgment: check,
+    authorizeSources: async () => { reads++; },
+  }, [], hooks).done;
+  assert.equal(reads, 2);
+  assert.equal(asked.length, 2);
+  assert.ok(asked.every(request => request.output && !request.tools?.length));
+  assert.match(result.answer, /0\.2 kg/);
+  assert.match(result.answer, /\[S1\]\[S2\]/);
+  assert.doesNotMatch(JSON.stringify(events) + result.answer, /Private plan|Internal draft|Unverified verdict/);
+  assert.equal(check?.resolve({ ...draft, inputs: [{ ...forecast, source: "S99" }] }), undefined);
+});
+
+test("a decision needs independent evidence for every required check or one permitted alternative", async () => {
+  const question = "Can I access the archive?";
+  const requirement = { source: "S1", quote: "A badge and a permit are required.", role: "requirement", subject: "", period: "", unit: "" };
+  const alternative = { ...requirement, quote: "Either a badge or a permit is sufficient." };
+  const actual = { ...requirement, source: "S2", quote: "The permit was issued.", role: "actual" };
+  const messages = await copilotMessages(context);
+  const review = projectJudgment({ S1: { excerpt: requirement.quote + " " + alternative.quote }, S2: { excerpt: actual.quote } }, [], question, messages);
+  assert.ok(review);
+  const checks = [{ condition: "badge", satisfiedBy: "" }, { condition: "permit", satisfiedBy: actual.source }];
+  const decision = { mode: "all", verdict: "ready", checks, next: "" };
+  const draft = { purpose: "answer", answer: "Access allowed. [S1]", period: "", inputs: [requirement, actual], decision };
+  const { models, asked } = scriptedModels([{ output: draft }]);
+  const result = await piProvider(models).start({
+    system: "S", history: [], prompt: question, use: "copilot.chat", maxTurns: 1, context, projectJudgment: review,
+  }, [], recorder().hooks).done;
+  assert.match(result.answer, /badge.*Verify.*\[S1\]\[S2\]/u);
+  assert.doesNotMatch(result.answer, /allowed/);
+  assert.equal(asked.length, 1);
+  assert.ok(asked[0].output && !asked[0].tools?.length);
+  assert.equal(review.resolve({ ...draft, inputs: [alternative, actual], decision: { ...decision, mode: "any" } }), "Access allowed. [S1][S2]");
+  const admitted = { ...draft, inputs: [alternative, actual], decision: { ...decision, mode: "any" } };
+  assert.equal(review.resolve({ ...admitted, answer: "S2 satisfies S1." }), "[S2] satisfies [S1].");
+  assert.equal(review.resolve({ ...admitted, answer: "S2 satisfies S1 [S9]." }), undefined);
+  assert.doesNotMatch(review.resolve({ ...admitted, answer: "S2 includes 99 permits." }) ?? "", /99/);
+  for (const proof of ["S1", "S2", "S3", ""]) {
+    const self = { ...decision, checks: [{ condition: "badge", satisfiedBy: proof }] };
+    assert.match(review.resolve({ ...draft, decision: self }) ?? "", /Verify/);
+  }
+  assert.match(review.resolve({ ...draft, inputs: [alternative, { ...actual, role: "forecast" }],
+    decision: { ...decision, mode: "any" } }) ?? "", /alternative/);
+});
+
+test("only a checked alternative can replace a blocked decision on the authorized retry", async () => {
+  const question = "Can I access the archive?";
+  const rule = { source: "S1", quote: "A permit or a badge is required.", role: "requirement", subject: "", period: "", unit: "" };
+  const proof = { ...rule, source: "S2", quote: "A badge was issued.", role: "actual" };
+  const projectJudgmentCheck = projectJudgment({ S1: { excerpt: rule.quote }, S2: { excerpt: proof.quote } }, [], question, await copilotMessages(context));
+  const proposal = (tag: string) => ({ purpose: "answer", answer: "Access allowed.", inputs: [rule, proof], period: "",
+    decision: { mode: "any", verdict: "ready", next: "", checks: [{ condition: "permit", satisfiedBy: "" }, { condition: "badge", satisfiedBy: tag }] } });
+  const unsupported = { ...proposal("S2"), inputs: [], decision: { mode: "all", verdict: "ready", checks: [], next: "" } };
+  for (const output of [proposal("S2"), proposal("S9"), unsupported]) {
+    const { models, asked } = scriptedModels([{ output: proposal("S1") }, { output }]);
+    const { events, hooks } = recorder();
+    let reads = 0;
+    const result = await piProvider(models).start({
+      system: "S", history: [], prompt: question, use: "copilot.chat", maxTurns: 4, context, projectJudgment: projectJudgmentCheck,
+      authorizeSources: async () => { reads++; },
+    }, [], hooks).done;
+    assert.equal(reads, 2);
+    assert.equal(asked.length, 2);
+    assert.match(asked[1].messages[0].content as string, /matching evidence/);
+    if (output.decision.checks[1]?.satisfiedBy === "S2") assert.equal(result.answer, "Access allowed. [S1][S2]");
+    else {
+      assert.match(result.answer, /alternative/);
+      assert.doesNotMatch(JSON.stringify(events) + result.answer, /Access allowed/);
+    }
+  }
+});
+
+test("open records override chat within the same project and duplicate titles are ambiguous", async () => {
+  const messages = await copilotMessages(context);
+  const requirement = { source: "S1", quote: "Complete Counter check before admission.", role: "requirement", subject: "", period: "", unit: "" };
+  const report = { ...requirement, source: "S2", quote: "Counter check was done.", role: "evidence" };
+  const decision = { mode: "all", verdict: "ready", checks: [{ condition: "Counter check", satisfiedBy: report.source }], next: "" };
+  const draft = { purpose: "answer", inputs: [requirement, report], period: "", answer: "Ready.", decision };
+  const task = { title: "Counter check", status: "open", recordedComplete: false };
+  const done = { ...task, status: "done", recordedComplete: true };
+  const check = (extra: Record<string, object>, scopes?: string[][]) => projectJudgment({
+    S1: { excerpt: requirement.quote }, S2: { messages: [{ text: report.quote }] }, ...extra,
+  }, [], "Can we proceed?", messages, undefined, scopes)?.resolve(draft);
+  assert.match(check({ S3: task }) ?? "", /task.*Counter check.*open.*\[S3\]/);
+  assert.match(check({ S3: { title: task.title, status: "pending", recordedApproved: false } }) ?? "", /no recorded approval/);
+  assert.match(check({ S3: done, S4: task }) ?? "", /Several records/);
+  assert.match(check({ S3: done, S4: task }, [["S1", "S2", "S3"], ["S4"]]) ?? "", /Counter check.*marked complete.*\[S1\]\[S2\]\[S3\]$/);
+  assert.match(check({ S3: { title: task.title, status: "approved", recordedApproved: true } }) ?? "", /approval requirement is met/);
+  assert.doesNotMatch(check({ S3: done }, [["S1"], ["S2", "S3"]]) ?? "", /Ready/);
+});
+
+test("a missing input can lead to a supported next step without inventing a quantity or link", async () => {
+  const question = "What is the package limit?";
+  const input = { source: "S1", quote: "Packages must have a receipt.", role: "evidence", subject: "", period: "", unit: "" };
+  const review = projectJudgment({ S1: { excerpt: input.quote } }, [], question, await copilotMessages(context));
+  const draft = { purpose: "missing_input", inputs: [input], period: "", answer: "The package limit is missing. [S1]" };
+  const resolve = (next: string) => review?.resolve({ ...draft, decision: { mode: "missing", verdict: "unknown", checks: [], next } });
+  assert.equal(resolve("Check the package limit."), "The package limit is missing.\nCheck the package limit. [S1]");
+  for (const next of ["Ask for 40 packages.", "Check the link https://example.org/package", "Contact the supervisor."]) {
+    assert.equal(resolve(next), draft.answer);
+  }
+});
+
+test("a policy by itself does not justify asking for more personal information or quoting a rule twice", async () => {
+  const rule = { source: "S1", quote: "Travel requires a permit.", role: "requirement", subject: "", period: "", unit: "" };
+  const messages = await copilotMessages(context);
+  const check = projectJudgment({ S1: { excerpt: rule.quote } }, [], "Is a permit needed?", messages);
+  const draft = { purpose: "answer", answer: "A permit is required.", inputs: [rule, rule], period: "" };
+  const decision = { mode: "all", verdict: "unknown", next: "Give me the permit number.", checks: [] };
+  assert.equal(check?.resolve({ ...draft, decision }), "A permit is required. [S1]");
+  const ready = { ...draft, decision: { ...decision, verdict: "ready" } };
+  assert.equal(check?.resolve(ready), "“Travel requires a permit.” [S1]");
+  const review = (excerpt: string) => projectJudgment({ S1: { excerpt } }, [], "Explain the permit.", messages);
+  assert.equal(review(rule.quote + " Minors are exempt.")?.resolve(ready), "“Travel requires a permit. Minors are exempt.” [S1]");
+  assert.equal(review(rule.quote + "\nOther obligations.")?.resolve(ready), "“Travel requires a permit.” [S1]");
+});
+
+test("different named subjects keep the conditions and citations of their own records", async () => {
+  const messages = await copilotMessages(context);
+  const first = { source: "S1", quote: "Pilot pass for North only.", role: "requirement", subject: "North", period: "", unit: "" };
+  const second = { ...first, source: "S2", quote: "South requires a permit.", subject: "South" };
+  const review = projectJudgment({ S1: { title: "North file", excerpt: first.quote }, S2: { title: "South file", excerpt: second.quote } },
+    [], "Can the same pass be used?", messages);
+  const draft = { purpose: "comparison", inputs: [first, second], period: "", answer: "Either may use the pass.",
+    decision: { mode: "all", verdict: "ready", checks: [], next: "" } };
+  const answer = review?.resolve(draft);
+  assert.ok(answer && answer.includes(messages("copilot.source.separate")));
+  assert.match(answer, /North only.*\[S1\]\n.*South.*\[S2\]/);
+  assert.doesNotMatch(answer, /Either/);
+  assert.doesNotMatch(review?.resolve({ ...draft, inputs: [first, { ...second, subject: "Unverified" }] }) ?? "", /different subjects/);
+});
+
+test("a comparison requires evidence of the requested period and a common unit", async () => {
+  const left = { source: "S1", role: "actual", subject: "North", period: "May", unit: "lb", quote: "North May 30 lb" };
+  const right = { ...left, source: "S2", subject: "South", unit: "oz", quote: "South May 40 oz" };
+  const other = { ...left, period: "March", quote: "North March 35 lb" };
+  const bridge = { ...left, source: "S3", role: "conversion", quote: "1 lb = 16 oz", subject: "", period: "" };
+  const gap = { ...bridge, role: "gap", quote: "Basis still under review." };
+  const check = projectJudgment({ S1: { excerpt: left.quote + "\n" + other.quote }, S2: { excerpt: right.quote },
+    S3: { excerpt: bridge.quote + " " + gap.quote } }, [], "Compare May weights", await copilotMessages(context));
+  assert.ok(check);
+  const draft = { purpose: "comparison", answer: "North leads [S1][S2][S3]", inputs: [left, right], period: "May" };
+  assert.match(check.resolve(draft) ?? "", /units differ/);
+  assert.match(check.resolve({ ...draft, inputs: [other, right] }) ?? "", /North.*May/);
+  assert.match(check.resolve({ ...draft, purpose: "answer", period: "today", inputs: [other, right] }) ?? "", /North.*May/);
+  const required = [other, right].map(input => ({ ...input, role: "requirement" }));
+  assert.match(check.resolve({ ...draft, inputs: required }) ?? "", /North.*May/);
+  assert.match(check.resolve({ ...draft, inputs: [left, right, gap] }) ?? "", /Basis still under review/);
+  assert.equal(check.resolve({ ...draft, inputs: [left, right, bridge] }), draft.answer);
+  assert.equal(check.resolve({ ...draft, inputs: [left, right, { ...bridge, quote: "1 lb = 18 oz" }] }), undefined);
+  assert.equal(check.resolve({ ...draft, inputs: [left, right, bridge], answer: "Claim [S100]" }), undefined);
+});
+
+test("an explicit conversion can share a passage with the quantities, and intermediate results must reconcile", async () => {
+  const messages = await copilotMessages(context);
+  const quote = "One set has 9 trays, another has 60 pieces. 1 tray = 8 pieces.";
+  const first = { source: "S1", role: "evidence", quote, subject: "", period: "", unit: "tray" };
+  const proposal = { purpose: "comparison", period: "", inputs: [first, { ...first, unit: "pieces" }],
+    answer: "9 × 8 = 72 pieces. 72 − 60 = 12 pieces [S1]" };
+  const review = projectJudgment({ S1: { excerpt: quote } }, [], "Compare", messages);
+  assert.equal(review?.resolve(proposal), proposal.answer);
+  assert.equal(review?.resolve({ ...proposal, answer: "9 × 8 = 73 pieces [S1]" }), undefined);
+  assert.equal(review?.resolve({ ...proposal, answer: "9 × 7 = 63 pieces [S1]" }), undefined);
+  assert.equal(review?.resolve({ ...proposal, answer: "9 × 8 = 72 pieces. 72 − 60 = 22 pieces [S1]" }), undefined);
+});
+
+test("unit labels inside a calculation do not hide its intermediate values", async () => {
+  const quote = "There are 12 boxes. Each box has 4 items. We need 60 items.";
+  const input = { source: "S1", role: "actual", quote, subject: "", period: "", unit: "" };
+  const review = projectJudgment({ S1: { excerpt: quote } }, [], "Compare the totals.", await copilotMessages(context));
+  const answer = "12 boxes × 4 items/box = 48 items. 60 − 48 = 12 items. [S1]";
+  const check = (text: string) => review?.resolve({ purpose: "comparison", answer: text, inputs: [input], period: "" });
+  assert.equal(check(answer), answer);
+  assert.equal(check(answer.replace("48 items", "47 items")), undefined);
+  assert.equal(check(answer.replace("4 items/box", "5 items/box")), undefined);
+});
+
+test("a percentage comparison can use only the declared fractions from matching source rows", async () => {
+  const quote = "North | 7 | 10\nEast | 15 | 20";
+  const input = { source: "S1", role: "evidence", quote, subject: "", period: "", unit: "" };
+  const review = projectJudgment({ S1: { excerpt: quote } }, [], "Compare rates.", await copilotMessages(context));
+  const answer = "East at 75% is 5 percentage points above North at 70%. [S1]";
+  const check = (text: string, ratio = "15 / 20") => review?.resolve({
+    purpose: "comparison", answer: text, inputs: [input], period: "",
+    decision: { mode: "all", verdict: "ready", next: "",
+      checks: [{ condition: "7 ÷ 10", satisfiedBy: "S1" }, { condition: ratio, satisfiedBy: "S1" }] },
+  });
+  assert.equal(check(answer), answer);
+  assert.equal(check(answer.replace("75%", "76%")), undefined);
+  assert.equal(check(answer.replace(" 5 ", " 6 ")), undefined);
+  assert.equal(check(answer, "15 / 10"), undefined);
+});
+
+test("a plan and an observation can have different dates, and unrelated processing times can coexist", async () => {
+  const messages = await copilotMessages(context);
+  const plan = { role: "requirement", subject: "", period: "June 1", quote: "Due June 1", unit: "", source: "S1" };
+  const observed = { ...plan, role: "actual", period: "June 3", quote: "Arrived June 3" };
+  const result = { purpose: "comparison", period: "", inputs: [plan, observed], answer: "Late [S1]" };
+  const review = projectJudgment({ S1: { excerpt: plan.quote + ". " + observed.quote } }, [], "On time?", messages);
+  assert.equal(review?.resolve(result), result.answer);
+  const terms = [{ ...plan, period: "before travel", quote: "Apply before travel", unit: "travel" },
+    { ...plan, period: "after receipt", quote: "Check after receipt", unit: "receipt" }];
+  const direct = projectJudgment({ S1: { excerpt: terms.map(item => item.quote).join(". ") } }, [], "Give both steps", messages);
+  const answer = "Apply before travel. Check after receipt [S1]";
+  assert.equal(direct?.resolve({ ...result, purpose: "answer", inputs: terms, answer }), answer);
+  const lookup = projectJudgment({ S1: { excerpt: terms.map(item => item.quote).join(". ") } }, [], "What happens before travel?", messages);
+  const extract = lookup?.resolve({ ...result, purpose: "extract", inputs: terms, answer });
+  assert.ok(extract?.includes(terms[0].quote) && extract.includes(terms[1].quote));
+  const reported = terms.map(input => ({ ...input, role: "actual" }));
+  assert.equal(lookup?.resolve({ ...result, purpose: "extract", inputs: reported, answer }), extract);
+});
+
+test("a forecast in the same record does not mask an observed count", async () => {
+  const quote = "We have 7 signups. Another 4 are anticipated.";
+  const question = "How many people have signed up?";
+  const check = projectJudgment({ S1: { excerpt: quote } }, [], question, await copilotMessages(context));
+  const actual = { source: "S1", quote, role: "actual", subject: "", unit: "", period: "" };
+  const answer = "7 people have signed up [S1].";
+  assert.equal(check?.resolve({ purpose: "projection", answer, period: "", inputs: [actual, { ...actual, role: "forecast" }] }), answer);
+});
+
+test("verification never offers a proposed tool call or publishes the unchecked draft when the retry budget is exhausted", async () => {
+  const check = projectJudgment({ S1: { excerpt: "Ready" } }, [], "Status?", await copilotMessages(context));
+  assert.ok(check);
+  for (const toolCalls of [[], [{ id: "attempt", name: sheetRead.name, input: { id: "other" } }]]) {
+    const { models, asked } = scriptedModels([{ text: "Private draft", toolCalls }]);
+    const { hooks, events, after } = recorder();
+    const result: Awaited<AgentRun["done"]> = await piProvider(models).start({
+      system: "S", history: [], prompt: "Status?", use: "copilot.chat", maxTurns: 1, context, projectJudgment: check,
+      authorizeSources: async () => {},
+    }, [], hooks).done;
+    assert.equal(asked.length, 1);
+    assert.equal(result.answer, check.unavailable);
+    assert.deepEqual(after, []);
+    assert.doesNotMatch(JSON.stringify(events), /Private draft|attempt/);
+  }
+});
 
 test("a skill directory keeps its retrieval instructions without advertising absent tools or history", async () => {
   const { models, asked } = scriptedModels([{ text: "OK" }]);

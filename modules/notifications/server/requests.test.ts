@@ -26,3 +26,17 @@ test("a permission request from the same agent still reaches attention and the b
   assert.equal(notice?.attention?.decision, true);
   assert.deepEqual(notice?.attention?.actions?.map(action => action.id), ["approve", "decline"]);
 });
+
+test("a change that publishes on approval opens the full comparison without quick actions", () => {
+  const notice = requestNotification({ ...news, request: {
+    ...news.request, app: undefined, payload: undefined, action: "applyOnApproval", capability: "knowledge.ontology.submit",
+    description: "Update a definition", message: "Internal justification",
+  } });
+  assert.equal(notice?.link, requestPage(news.request.id));
+  assert.deepEqual(notice?.attention?.actions, []);
+  assert.equal(notice?.attention?.requiresDetailReview, true);
+  assert.equal(notice?.attention?.canUndo, false);
+  assert.equal(notice?.attention?.inboxOnly, true);
+  assert.equal(notice?.expiresAt, news.request.expiresAt);
+  assert.equal(JSON.stringify(notice).includes("Internal justification"), false);
+});

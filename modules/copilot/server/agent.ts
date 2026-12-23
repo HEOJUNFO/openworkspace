@@ -64,6 +64,8 @@ export interface AgentTask {
   prompt: string;
   /** A single source sentence shared by the entire series of records. */
   historyTopic?: string;
+  /** Private structured response. Resolve it before streaming any text. */
+  projectJudgment?: { instruction: string; schema: JsonSchema; resolve(output: unknown, retry?: (reason: string) => void): string | undefined; unavailable: string };
   /** A self-contained chat request eligible for a final, tool-free factual edit. */
   answerReview?: { question: string; policy?: string; dates?: { text: string; meaning: string }[] };
   /** Saved Drive files by ID. A null name marks an existing reference, never a new deliverable. */

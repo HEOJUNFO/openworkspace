@@ -11,6 +11,7 @@ import {
   type AgentFace, type AgentNote, type AgentPersona, type AgentRule,
 } from "@open-workspace/copilot-contracts";
 import { changeAgent, useAgent } from "./agent-store";
+import { ReviewReferences } from "./ReviewReferences";
 import { KnowledgeContributions } from "./KnowledgeContributions";
 import { PlaceMemoryPanel } from "./PlaceMemoryPanel";
 import { FaceControls } from "./FaceControls";
@@ -154,6 +155,7 @@ export function AgentPolicy({ section }: { section: "permissions" | "background"
     {section === "memory" && rules && <>
       {memory && renderRule(memory)}
       <MemoryNotes memoryOff={memory?.value === false}/>
+      <ReviewReferences key={String(memory?.value)}/>
       <KnowledgeContributions/>
       <PlaceMemoryPanel/>
     </>}

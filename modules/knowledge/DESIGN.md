@@ -102,6 +102,12 @@ For shared Chat extraction, the organization chooses its model and opts in, and 
 
 Expertise is computed on demand from the permitted graph of a source. It reports actual authorship, ownership, assignment and documented project membership. Chat sources require an active, cited topic. The optional organization setting and source checks apply to people and programs. Employees exclude or restore their own relations. Migration 318 stores an opaque relation ID by organization and employee; exclusions survive a reindex. The private change event carries the choice without source text. The underlying author, source and graph remain available to their legitimate readers.
 
+## Type owners and organization review
+
+`knowledge.ontology.owned` projects only editable fields of published types assigned to the signed-in member. `knowledge.ontology.submit` checks the workspace, base version, owner and vocabulary, then records an immutable comparison in the existing request detail store. The browser cannot supply the old values, source binding, owner, route or target audience. There is no delegated administrative privilege. The organization remains the only publication scope.
+
+The request service calls the registered application with the stored comparison on approval. Knowledge compares the entire original type with the latest published type, preserves unrelated changes, rejects any outstanding draft and runs the normal mapping validation. The version write, current membership checks, conditional request decision and events share one transaction. A lost vote or withdrawn request rolls back publication. Disabled Knowledge cannot apply a request. A repeated submission of identical content while waiting reuses the request. Only a published version changes the vocabulary available to existing permission-checked readers.
+
 ## Bitemporal knowledge and conflicts (BP68, U.1–U.8)
 
 Migrations 685–687 add bitemporal intervals on both SQLite and PostgreSQL without losing existing rows:

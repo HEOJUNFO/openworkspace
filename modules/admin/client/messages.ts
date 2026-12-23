@@ -242,7 +242,7 @@ export default {
   "admin.mappings.outside": "Map records from a Studio connection",
   "admin.mappings.details": "View source data",
   "admin.mappings.ownerHint": "Optional",
-  "admin.mappings.typeHint": "Use org. followed by a capitalized name, such as org.Contract.",
+  "admin.mappings.typeHint": "Use org. followed by a capitalized name, such as org.Contract. Owners can submit definition changes in the Approval Center.",
   "admin.mappings.relationHint": "Use org. followed by a lowercase initial, such as org.belongsTo.",
   "admin.mappings.unavailable": "No matching connection is available to you. Check the ID and your access.",
   "admin.mappings.openConnections": "Open Studio connections",

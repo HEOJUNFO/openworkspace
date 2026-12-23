@@ -75,6 +75,36 @@ For Office drafts, **decide** starts with a comparison link scoped to the file a
 
 ### Project questions
 
+Private answers show excerpts from readable project files, pinned communication and recent group messages.
+The server rebuilds the excerpts from the same evidence on opening an answer. A document link opens the
+bound revision. Hidden sheet cells and unavailable messages stay out of both the model input and the previews.
+For long text the server looks for terms from the question in the first 64 Ki UTF-16 units and selects one
+contiguous window of up to 1,500 units. Older questions keep their original leading window. Only an offset
+is added to the receipt. The window is partial evidence and cannot establish absence across a whole file.
+
+For selected projects with readable excerpts or messages, Pi requests structured premises and a draft in
+one model call. The [local check](server/project-judgment.ts) binds each proposed quotation to its source
+tag, keeps only literal field values and checks reporting periods, units, conversion evidence, projections
+and declared gaps. A quote mismatch, conflicting decision or failed calculation can use one authorized retry within the existing turn budget.
+The server can compute a projected difference for two same-unit scalar values or compare an explicit
+dated window with an estimated date. Source previews remain independent of the generated answer.
+
+For [action decisions](server/project-actions.ts), the model identifies applicable prerequisites,
+whether all or any are required, and the source of each observed result. The server checks the
+condition against the rule. A text result must have a separate matching passage. A forecast or the
+rule alone cannot demonstrate completion. The host reads task and approval states from the same
+project as the rule. A matching open task or unapproved request overrides a report in discussion.
+An ambiguous record or missing evidence calls for verification. A recommendation is read-only.
+A suggested next step is checked for evidence terms and unsupported numbers before display.
+
+An authorized `knowledge.ontology.describe` read supplies the types of the admitted resources.
+Only matching organization vocabulary and states present in the excerpt can inform a check. A quoted
+watch state calls for confirmation. The model receives no graph search tool or neighbouring records.
+Vocabulary used in an answer participates in its source fingerprint. A changed projection or loss of
+access invalidates it. Earlier answers keep their existing receipts. If the catalog is unavailable at
+admission, literal checks still work. Classification, completeness of premises and ordinary prose remain
+model judgments. A matching passage alone cannot guarantee that the model interpreted it correctly.
+
 The private project brief is assembled automatically from the viewer's readable sources. **Ask about this project** opens an editable follow-up with the project chip already in place. A fresh conversation on a project displays a removable scope. The project plan contributes dependencies, milestones, baseline dates and explicit task-to-discussion links only for sources admitted to that question. Leaving the scope returns to workspace questions. Discussing alternatives never creates a decision proposal.
 
 **+ → Schedule meeting** opens the Calendar editor without submitting the prompt (L1, prepare). With exactly one project in context, **Schedule project meeting** checks edit access again and uses the active project's calendar, title and optional stakeholder list. With several projects it opens personal scheduling. The draft, files and conversation are private to the composer.
@@ -122,6 +152,16 @@ Copilot contributes the name and face editor used in onboarding and by Chat (CA1
 - Built (BP29 + Requirement V): unified X6/X8 `OUTSIDE_CONNECTIONS_PORT` (provided by `modules/automation`; legacy `copilot_connectors` losslessly migrated in migration 680) for web search presets, any CRM (`category: "crm"`), and code (`category: "code"`, GitHub API or 100% local uploaded code folders via `automation.connector.code.upload`); reusable specialist assistants / Gems (`copilot.gem.{list,get,create,update,delete,run}`) with live Drive permission checks; multi-step grounded research reports with outside source citations and Drive Doc export (`copilot.research.{create,get,list}`); daily spoken summaries with `copilot.speech` audio and graceful text degradation (`copilot.briefing.{daily,list}`); standard image generation & editing (`copilot.image.{generate,edit}` under use `copilot.image` / feature `copilot.images`); Copilot deck creation (`copilot.deck.create`); connected workspace apps and private AI overview (`copilot.apps.status`); migration 500 (`copilot_gems`, `copilot_research_reports`, `copilot_daily_briefings`) and declared events (`copilot.gem.{created,updated,deleted}`, `copilot.research.created`, `copilot.briefing.created`, `copilot.image.generated`)
 - Built (BP36): `copilot.schedule.list` and `copilot.schedule.create` (event `copilot.schedule.changed`) for personal scheduled assistant actions backed by zoned Flows (`copilot.agent.step`), honoring organization agent policies (decision 0042 / AP2), `copilot.agent.step` availability checks when no model is configured, the per-person active scheduled actions limit (`automation.activeScheduledActionsPerPerson`, default 10), and the Scheduled actions section on the Agent page (`client/ScheduledActions.tsx`).
 - Built (BP60): Unified pending changes revising AP5 (Part N, migrations 645–647: `pending_changes`, `prompt_injection_flags`, `office_direct_secretary_edits`), `PENDING_CHANGES_PORT` & `PENDING_CHANGE_WORKTREE_PORT`, narrowing initiation settings (`copilot.pendingChanges.ownRequests` direct default with `"by your secretary"` history & 1-step undo vs. `copilot.pendingChanges.autonomous` pending default), deletion detail-review thresholds (`copilot.pendingChanges.detailDeleteCells`, `copilot.pendingChanges.detailDeleteParagraphs`), deterministic server-computed facts & mandatory detail gate (`copilot.pendingchange.{list,get,markopened,confirm,requestchanges,discard,undo}`), ingestion-time prompt-injection detector & admin review/clear (`copilot.injection.{list,clear}`), decision labels (`preference_pair`, `multi_turn`, `detail_confirm`, `card_confirm`, `negative`, `expired`) fed into `LEARNING_CAPTURE`, `PendingChangesPanel` on the Agent page, and Admin › Apps › Workspace Agent › Pending changes & safety tab.
+
+### Private review references (BP60, PND-BP-006, AGP-052)
+
+For a pending Office draft, `copilot.pendingchange.references` lists matching projects and visible sources.
+`copilot.pendingchange.reference` links a document to an excerpt or approval request, or removes a link.
+Only the reviewer can manage these links. The capabilities support HTTP, MCP and CLI for a signed-in person.
+Changes publish `copilot.pendingchange.referencechanged` without source details.
+Agent memory controls saving and use. A single-project question can cite the pair when both sources
+remain in scope. Discard keeps the audit label and skips learning. A reviewer can also pass
+`excludeFromLearning` on confirmation. See [decision 0136](../../docs/decisions/0136-private-review-references.md).
 
 ## Plan
 

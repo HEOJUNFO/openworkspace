@@ -792,6 +792,27 @@ test("Security regressions (Findings 1–4, 6–8, 10): action HMAC verification
   void service;
 });
 
+test("inbox-only decisions cannot be promoted to P0 or escalated by a kind override", async () => {
+  const { clock, engine, service, configuration, delegateByUser } = await setup();
+  await configuration.change("notifications.attention.kindOverrides", "organization", { organization: "default" }, {
+    actor: "admin", expectedVersion: 0, value: ["notifications.request.pending:P0"],
+  });
+  delegateByUser.set("ada", "bob");
+  await service.notify(as("bob"), {
+    app: "requests", category: "request", recipients: ["ada"], key: "definition",
+    title: { id: "notifications.attention.custom", params: { text: "Definition review" } },
+    attention: { kind: "notifications.request.pending", decision: true, inboxOnly: true, actions: [] },
+  });
+  const [item] = (await engine.list(as("ada"), { status: "todo" })).items;
+  assert.equal(item.baseLevel, "P0");
+  assert.equal(item.level, "P1");
+  clock.now += 60 * 60_000;
+  const sweep = await engine.sweepEscalations("default");
+  assert.equal(sweep.repushed, 0);
+  assert.equal(sweep.escalatedToDelegate, 0);
+  assert.deepEqual((await engine.list(as("bob"), { status: "todo" })).items, []);
+});
+
 test("F1 regressions: (allowP0OutsideHours default false + opt-in true), P3 push suppression, scheduled digest sweep, delegated attention admin, whoCan incident escalation, and per-kind overrides", async () => {
   const {
     clock, engine, service, repository, tasks, taskRepo, configuration,

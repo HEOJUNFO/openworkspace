@@ -425,3 +425,24 @@
 @media (max-width: 760px) {
   .ap-starters[data-simple] { grid-template-columns: minmax(0, 1fr); }
 }
+
+.ap-modal .ap-definition-choice { align-self: flex-start; margin: 14px 24px 0; color: var(--ow-color-primary); }
+.ap-card-actions .ap-definition-review { padding: 8px 16px; color: var(--ow-color-primary); border-radius: var(--ow-radius-full); text-decoration: none; }
+.ap-card-actions .ap-definition-review:hover { background: var(--ow-color-state-hover); }
+.ap-modal .ap-definition { gap: 16px; }
+.ap-definition-scope {
+  display: flex; gap: 10px; padding: 12px 14px; align-items: flex-start;
+  color: var(--ow-color-on-surface-variant); background: var(--ow-color-surface-tonal);
+  font-size: var(--ow-font-size-13); line-height: 1.55; border-radius: var(--ow-radius-12);
+}
+.ap-definition-scope svg { flex: none; color: var(--ow-color-primary); }
+.ap-definition-words { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px; }
+.ap-watch { min-width: 0; padding: 0; margin: 0; border: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.ap-watch legend { padding: 0 0 6px; color: var(--ow-color-on-surface-variant); font-size: var(--ow-font-size-13); }
+.ap-watch label {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; max-width: 100%; cursor: pointer;
+  border-radius: var(--ow-radius-8); border: 1px solid var(--ow-color-outline-variant); font-size: var(--ow-font-size-14);
+}
+.ap-watch label:hover { background: var(--ow-color-state-hover); }
+.ap-watch label:has(:checked) { color: var(--ow-color-on-primary-container); background: var(--ow-color-primary-container); border-color: transparent; }
+.ap-watch input { accent-color: var(--ow-color-primary); margin: 0; }

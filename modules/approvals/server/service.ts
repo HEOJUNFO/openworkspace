@@ -1,3 +1,4 @@
+import { definitionSubmission } from "@open-workspace/core/knowledge";
 import { isDeepStrictEqual } from "node:util";
 import { createTimeService, epochMilliseconds } from "@open-workspace/intl/time";
 import { peopleCapabilities, type PeopleSearchResult } from "@open-workspace/core/people";
@@ -53,7 +54,7 @@ import {
 import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/context";
 import { defaultExplicitLabel, hasExplicitAiDisclosureText } from "@open-workspace/core/ai-disclosure";
 import { WorkspaceError } from "@open-workspace/core/errors";
-import { requestPage } from "@open-workspace/core/request";
+import { appliesOnApproval, requestPage } from "@open-workspace/core/request";
 import {
   grantedAdminPrivilege,
   isUnrestrictedOrgAdmin,
@@ -3490,7 +3491,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
     }
 
     // 4. Access Requests & Agent Confirmations (via AP3 REQUESTS, deduplicating template & file backing AP3 requests!)
-    if (!classified && requests && (!filter.kind || filter.kind === "access" || filter.kind === "agent") && !filter.templateId && view !== "copied_to_me") {
+    if (!classified && requests && (!filter.kind || filter.kind === "access" || filter.kind === "agent" || filter.kind === "definition") && !filter.templateId && view !== "copied_to_me") {
       const rolesToQuery: ("asker" | "decider" | "decided")[] =
         view === "awaiting_me"
           ? ["decider"]
@@ -3507,7 +3508,8 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       for (const r of seenReq.values()) {
         // Deduplicate backing AP3 requests already represented natively as "template" or "file" items!
         if (r.capability === "approvals.request.decide" || r.capability === "drive.approval.decide") continue;
-        const itemKind: ApprovalSubjectKind = r.kind === "access" ? "access" : "agent";
+        const itemKind: ApprovalSubjectKind = r.capability === definitionSubmission && appliesOnApproval(r)
+          ? "definition" : r.kind === "access" ? "access" : "agent";
         if (filter.kind && filter.kind !== itemKind) continue;
         const mappedStatus: ApprovalRequestStatus =
           r.state === "waiting"
@@ -3525,10 +3527,11 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
           id: `${itemKind}:${r.id}`,
           kind: itemKind,
           subjectRefId: r.id,
-          title: r.description ?? r.resource?.name ?? t(itemKind === "access" ? "approvals.hub.access" : "approvals.hub.agent"),
+          title: itemKind === "definition" && r.resource?.name ? t("approvals.hub.definition", { name: r.resource.name })
+            : r.description ?? r.resource?.name ?? t(itemKind === "access" ? "approvals.hub.access" : "approvals.hub.agent"),
           status: mappedStatus,
           requester: { id: r.asker.id, name: r.asker.name },
-          summary: r.message ?? r.description,
+          summary: itemKind === "definition" ? r.message : r.message ?? r.description,
           canDecide: Boolean(r.mayDecide) && !agentCall(context),
           canReturn: false,
           canWithdraw: r.state === "waiting" && r.asker.id === actorId,

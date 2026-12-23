@@ -704,6 +704,7 @@ export function createAttentionEngine(options: AttentionEngineOptions): Attentio
       const kind = inferKind(request);
       const delegates = new Map<string, { delegateUserId?: string; delegatedTo?: { userId: string; onBehalfOf: string } }>();
       const paused = new Set<string>();
+      if (meta?.inboxOnly) return { p0DailyCap, delegates, kindOverrides, paused };
       for (const user of recipients) {
         // Some producers publish inside their own transaction. In that case Calendar is checked by
         // the push worker after commit, just as it is for a pause started after enqueue.
@@ -762,11 +763,14 @@ export function createAttentionEngine(options: AttentionEngineOptions): Attentio
         });
       }
 
+      // Inbox-only decisions must stay out of the later P0 repush and delegation sweep too.
+      if (meta?.inboxOnly && level === "P0") level = "P1";
+
       // Check P0 daily cap (K.3) — excess P0s stay in Bell with level P0, suppress intrusive popups, and alert admins!
       const p0DailyCap = prepared?.p0DailyCap
         ?? await configuration.value<number>(P0_DAILY_CAP_SETTING, placesOf(notification.workspace)).catch(() => undefined)
         ?? DEFAULT_P0_DAILY_CAP;
-      let popupSuppressed = false;
+      let popupSuppressed = meta?.inboxOnly === true;
       if (level === "P0") {
         const { day, start, end } = dayBoundsUtc(at);
         const existing = await store.countP0ForDay(notification.workspace, notification.user, start, end);
@@ -801,7 +805,7 @@ export function createAttentionEngine(options: AttentionEngineOptions): Attentio
         const resolved = prepared.delegates.get(notification.user);
         delegateUserId = resolved?.delegateUserId;
         delegatedTo = resolved?.delegatedTo;
-      } else {
+      } else if (!meta?.inboxOnly) {
         delegateUserId = await isEligibleDelegate(notification.workspace, meta?.delegateUserId, notification.user, notification.actor?.id).catch(() => false)
           ? meta?.delegateUserId
           : undefined;

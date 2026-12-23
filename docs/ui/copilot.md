@@ -322,6 +322,40 @@ At a 1440 × 747 desktop viewport, the Docs panel measured 412 × 687 px with a 
 
 On SQLite and PostgreSQL, the private Qwen2.5-0.5B-Instruct Q4_K_M model corrected one subject–verb disagreement, corrected a misspelling in a different sentence and returned no change for an already correct sentence. All three runs left the original text intact until the author chose to apply a correction. [Private model qualification](../../tests/verification/office/private-slide-title.mts)
 
+## Review references in Pending changes
+
+Discard remains a single action. View details exposes an optional learning exclusion for confirmation
+and personal references when the document belongs to an active project. With multiple projects the
+reviewer selects one before seeing excerpts or approvals. Linking leaves the draft open.
+The quote has a separate link to its source. A private label explains who can use the link.
+An answer about one project identifies linked source tags beside the citations. Agent memory
+allows removal even if a source is no longer readable. The underlying project material remains
+subject to its own permissions after removal.
+
+For a direct edit of a selected passage, wait for the save receipt before displaying a success
+message. A draft card links to Pending changes if it has a pending change ID. A failed cover
+request leaves the filename, review state and actions visible without a blank preview.
+
+The rows reuse the panel controls, an 8 px gap and 12 px vertical padding. The source column
+wraps at a 180 px flex basis. [The browser scenario](../../tests/agent-review.spec.ts) covers the
+desktop review and Chinese phone layout in dark mode, including the pending action and removal.
+
+### Project excerpts
+
+The existing Sources section shows up to two source previews per project before an optional
+disclosure. The source tag and title link to the bound revision or communication. An excerpt
+preserves line breaks and marks an omitted prefix or suffix. A group discussion keeps separate
+links to the original messages. Each quotation uses the panel's 13 px source text, 20 px line
+height and a 2 px rule with 10 px of inset. The text comes from the checked sources even when
+the generated answer disagrees. When a comparison lacks compatible evidence, the answer can show
+the missing period, conversion basis or requirement alongside the source tags. A projected
+difference remains an estimate.
+
+For a decision, the reply can give the outstanding step below the conclusion. A task or approval
+is named when its recorded status blocks progress. When a cited passage contains a watch state,
+the message identifies the matching organization term and the state to check. These checks run
+without an extra confirmation dialog or any change to the underlying records. [Project answer scenario](../../tests/copilot.spec.ts)
+
 ## Sources in Docs
 
 Google Docs offers Sources → Add from Drive and allows several files in a question. In Workspace the Sources disclosure sits above the existing composer. Searching and selecting documents uses the panel’s existing 14 px text, 20 px line height and 16 px side margins. Its labels remain keyboard accessible. The picker lists readable Docs and Smart Docs files. The open document is always included. A selection that exceeds the combined reading allowance is refused before a model call. [Google Docs source selection](https://support.google.com/docs/answer/14206696)

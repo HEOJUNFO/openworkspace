@@ -8,11 +8,18 @@ import { OPERATIONS, type UsableOperation } from "./connections.ts";
 import type { StoredRun } from "./repository.ts";
 import { captureSourceRead, verifySourceRead, type SelectedReadProof } from "./source-evidence.ts";
 import { projectEvidence } from "./project-evidence.ts";
+import type { ReviewReferenceReader } from "./review-references.ts";
 
 export type SelectedConnection = Extract<RunSourceSelection, { kind: "connection" }>;
 export interface SelectedRunSources {
   sourceSelection: RunSourceSelection[];
   projectDigest?: string;
+  /** Only turns admitted with a relevant ontology projection must reopen it. */
+  projectVocabulary?: boolean;
+  /** Reopen only the personal links admitted for this answer. Older turns have none. */
+  projectReferenceIds?: string[];
+  /** Offsets only. Old turns use the leading excerpt. Reopen the same window even when the ranking changes. */
+  projectExcerptStarts?: Record<string, number>;
   /** One credential generation per selected account, captured before admitting the turn. Old unbound rows fail closed. */
   accounts?: { connector: string; connection: string; authorization: string }[];
   connections: SelectedReadProof[];
@@ -169,10 +176,11 @@ function rememberEvidence(saved: SelectedRunSources["passages"], passages: Knowl
 }
 
 /** A saved answer is as private as every record the model used, including earlier tool calls in this turn. */
-export async function currentCitations(state: SelectedRunSources, registry: CapabilityRegistry, context: ExecutionContext): Promise<RunSourceCitation[]> {
+export async function currentCitations(state: SelectedRunSources, registry: CapabilityRegistry, context: ExecutionContext, references?: ReviewReferenceReader, question?: string): Promise<RunSourceCitation[]> {
   await requireSelected(state, registry, context);
   if (!state.sourceSelection.length && (await registry.agentDecision(context, { id: sourceSearch, effect: "none" })).decision === "forbidden") throw unavailable();
-  const evidence = await projectEvidence(state, registry, context);
+  const evidence = await projectEvidence(state, registry, context, false, references,
+    question === undefined ? undefined : maskedQuestion(question, state.sourceSelection));
   const citations: RunSourceCitation[] = evidence?.citations ?? [];
   for (const proof of state.connections) {
     if (!await verifySourceRead(proof, registry, context)) throw unavailable();

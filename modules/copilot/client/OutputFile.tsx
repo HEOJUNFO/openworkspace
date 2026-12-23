@@ -10,6 +10,7 @@ import { can, contentRevision, type WorkspaceFile } from "@open-workspace/client
 import { download, useOfferedApp } from "@open-workspace/client-core/shell";
 import { fileAsNow, readContent } from "@open-workspace/client-core/storage";
 import { UserText } from "@open-workspace/client-core/text";
+import { Button } from "@open-workspace/client-core/ui/Button";
 import { CopyLinkButton } from "@open-workspace/client-core/ui/CopyLinkButton";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { IconButton } from "@open-workspace/client-core/ui/IconButton";
@@ -62,10 +63,10 @@ async function resolveOutput(id: string, scope: string) {
 // thumbnail cache or fall back to the document's published preview or download.
 function DraftPreview({ file, worktree }: { file: WorkspaceFile; worktree: string }) {
   const [failed, fail] = useState(false);
+  if (failed) return null;
   return <span className="cp-output-preview" aria-hidden>
-    {failed ? <AttachmentIcon file={file} size={48}/> :
-      <img alt="" loading="lazy" draggable={false} onError={() => fail(true)}
-        src={routes.fileCover(encodeURIComponent(file.id)) + "?worktree=" + encodeURIComponent(worktree)}/>}
+    <img alt="" loading="lazy" draggable={false} onError={() => fail(true)}
+      src={routes.fileCover(encodeURIComponent(file.id)) + "?worktree=" + encodeURIComponent(worktree)}/>
   </span>;
 }
 
@@ -125,6 +126,9 @@ export function OutputFile({ id, worktree }: { id: string; worktree?: string }) 
         </span>
         {resolved.downloadable && <DraftPreview file={file} worktree={branch.id}/>}
       </a>
+      {!submitted && branch.pendingChangeId && <div className="cp-output-actions">
+        <Button variant="tonal" href="#/copilot/approvals">{t("copilot.reference.review")}</Button>
+      </div>}
     </div>;
   }
   async function save() {

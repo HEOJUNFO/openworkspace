@@ -610,3 +610,33 @@ test("multi-approver 3-of-3 quorum supports decision handlers and fails closed o
   assert.deepEqual(handlerCalls, [`${pubOk.id}:ivan:approve`, `${pubDecline.id}:hedy:decline`]);
   assert.equal((await refusal(requests.decide(person("ivan"), pubDecline.id, "approve"))).code, "not_found");
 });
+
+test("a publication requires its current application, an independent reviewer and the stored comparison", async () => {
+  const { requests } = setup();
+  const admin = person("root", "owner");
+  const reviewer = person("reviewer", "admin");
+  const before = { previous: "a", next: "b" };
+  const request = await requests.ask(admin, {
+    kind: "confirmation", key: "editor:publish", action: "applyOnApproval", capability: "example.submit",
+    route: [[{ kind: "administrators" }]], requiresReviewInput: true, reviewInput: before,
+  });
+  assert.equal((await requests.get(admin, request.id)).mayDecide, false);
+  assert.equal((await refusal(requests.decide(admin, request.id, "approve"))).code, "forbidden");
+  assert.equal((await refusal(requests.decide(reviewer, request.id, "approve"))).code, "not_enabled");
+  const [row] = await requests.list(reviewer, { role: "decider", limit: 10 });
+  assert.equal(row.input, undefined);
+  assert.equal(row.mayDecide, false);
+  assert.deepEqual((await requests.get(reviewer, request.id)).input, before);
+  let applied = 0;
+  requests.registerApplication?.("example.submit", async (record, actor, input, finish) => {
+    assert.equal(record.id, request.id);
+    assert.equal(actor.actor.id, reviewer.actor.id);
+    assert.deepEqual(input, before);
+    await finish();
+    applied++;
+  });
+  assert.equal((await requests.decide(reviewer, request.id, "approve")).state, "approved");
+  assert.equal((await requests.decide(reviewer, request.id, "approve")).state, "approved");
+  assert.equal(applied, 1);
+  assert.deepEqual((await requests.get(admin, request.id)).input, before);
+});

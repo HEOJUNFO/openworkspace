@@ -21,6 +21,7 @@ import { EVENTS } from "@open-workspace/server-core/events";
 import { FEATURE_SUITES } from "@open-workspace/server-core/feature-suites";
 import { MODELS, MODEL_ROLES_PORT, translateFeatures } from "@open-workspace/server-core/models";
 import { DOCUMENTS, EDITOR_SNAPSHOTS } from "@open-workspace/server-core/documents";
+import { REQUESTS } from "@open-workspace/server-core/requests";
 import { MEMBERSHIPS } from "@open-workspace/server-core/memberships";
 import { NOTIFICATIONS } from "@open-workspace/server-core/notifications";
 import { AUDIENCES } from "@open-workspace/server-core/audiences";
@@ -29,6 +30,7 @@ import { LEARNING_GOVERNANCE, ONTOLOGY_INFO, type CitedQaCandidate } from "@open
 import { PLATFORM_API, SERVICE_LABELS, type ServerModule } from "@open-workspace/server-core/module";
 import { SERVER_SKILLS } from "@open-workspace/server-core/server-skills";
 import { RetryLater, TASKS } from "@open-workspace/server-core/tasks";
+import { definitionReview } from "./definition-review.ts";
 import { createBitemporalKnowledge, resolveBitemporalWindow } from "./bitemporal.ts";
 import { knowledgeExtraction, type ExtractionJob } from "./extraction.ts";
 import { expertiseCapabilities, knowledgeProfile } from "./expertise.ts";
@@ -61,7 +63,7 @@ const extractionSources = [
 export const knowledge: ServerModule = {
   manifest: {
     id: "knowledge", version: "0.1.0", platform: PLATFORM_API,
-    requires: [KNOWLEDGE_REPOSITORY, TASKS, EVENTS, CONFIGURATION], optional: [SEARCH_REPLICAS, MODELS, { ...MODEL_ROLES_PORT, lookup: "on-use" }, { ...DOCUMENTS, lookup: "on-use" }, { ...EDITOR_SNAPSHOTS, lookup: "on-use" }, MEMBERSHIPS, ADMIN_PRIVILEGES, SERVER_SKILLS, CAPABILITIES, FEATURE_SUITES, AUTHORIZATION, AUDIENCES, IDENTITY, REGION_POLICY, OFFICE_UPLOAD_PASSAGES, PDF_PASSAGES, SERVICE_LABELS, LEARNING_GOVERNANCE, AUDIT_LOG, NOTIFICATIONS], provides: [UPLOAD_PASSAGES, PASSAGE_SOURCES, INDEXING_CONTROLS, SHARED_FILE_ANSWERS, AUDIENCE_ANSWERS, ONTOLOGY_INFO, BITEMPORAL_KNOWLEDGE_PORT, KNOWLEDGE_ERASURE_PORT],
+    requires: [KNOWLEDGE_REPOSITORY, TASKS, EVENTS, CONFIGURATION], optional: [REQUESTS, SEARCH_REPLICAS, MODELS, { ...MODEL_ROLES_PORT, lookup: "on-use" }, { ...DOCUMENTS, lookup: "on-use" }, { ...EDITOR_SNAPSHOTS, lookup: "on-use" }, MEMBERSHIPS, ADMIN_PRIVILEGES, SERVER_SKILLS, CAPABILITIES, FEATURE_SUITES, AUTHORIZATION, AUDIENCES, IDENTITY, REGION_POLICY, OFFICE_UPLOAD_PASSAGES, PDF_PASSAGES, SERVICE_LABELS, LEARNING_GOVERNANCE, AUDIT_LOG, NOTIFICATIONS], provides: [UPLOAD_PASSAGES, PASSAGE_SOURCES, INDEXING_CONTROLS, SHARED_FILE_ANSWERS, AUDIENCE_ANSWERS, ONTOLOGY_INFO, BITEMPORAL_KNOWLEDGE_PORT, KNOWLEDGE_ERASURE_PORT],
     privileges: [
       {
         id: "knowledge.ontology.manage",
@@ -329,6 +331,10 @@ export const knowledge: ServerModule = {
     const expertise = expertiseCapabilities(graph, index, store, memberships, services.get(EVENTS), expertiseEnabled, ownProfile);
     const organization = organizationOntology(store, graph, services.find(MEMBERSHIPS), services.get(EVENTS), services.find(CAPABILITIES), async workspace =>
       await extractionEnabled(workspace, "chat.message") && await services.get(CONFIGURATION).value<boolean>(ontologySuggestionSetting, { organization: workspace }) === true, adminPrivileges);
+    const reviews = definitionReview({
+      store, memberships, requests: services.find(REQUESTS), events: services.get(EVENTS),
+      enabled: workspace => host.isOn(workspace, { fresh: true }), validate: organization.validateDefinitions,
+    });
     // BP54: expose active published ontology version, entity types, and org-wide cited Q&A candidates to `modules/models` without cross-module imports.
     services.provide(ONTOLOGY_INFO, {
       async activeVersion(workspace) {
@@ -910,6 +916,6 @@ export const knowledge: ServerModule = {
       const { state, docs, lag, diskBytes } = local.summary();
       return { ...timings, ...index.measures(), search_active: Number(state === "active"), search_catching_up: Number(state === "catching_up"),
         search_fallback_database: Number(state === "fallback_database"), search_documents: docs, search_lag: lag, search_disk_bytes: diskBytes };
-    }, capabilities: [sourceList, search, get, ...searchAdministration, explore, describe, entity, entities, related, answer, ...expertise, ...organization.capabilities, ...notebooks, ...bitemporal.capabilities] as Capability[] };
+    }, capabilities: [sourceList, search, get, ...searchAdministration, explore, describe, entity, entities, related, answer, ...expertise, ...organization.capabilities, ...reviews, ...notebooks, ...bitemporal.capabilities] as Capability[] };
   },
 };

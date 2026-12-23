@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { api, call, closeAccounts, PAGE, prepareAccounts, remove, visit } from "./support/accounts";
+import { api, call, closeAccounts, PAGE, prepareAccounts, remove, setAccountLanguage, visit } from "./support/accounts";
 import { turnOff, turnOnWithDefaults } from "./support/features";
 import { STUB_KEY, startModelStub } from "./support/model-stub.mjs";
 import { SERVER } from "./support/workspace";
@@ -539,5 +539,83 @@ test("BP60 Part N: pending changes panel one-click confirm, high-impact detail g
   } finally {
     await hedy.setViewportSize(DESKTOP);
     await remove(hedy, quote);
+  }
+});
+
+test("Review references: link a project excerpt without approving the draft, then remove it from agent memory", async () => {
+  test.setTimeout(120_000);
+  const [hedy] = accounts;
+  const stamp = Date.now();
+  const name = `Renewal ${stamp}`;
+  const file = await call<{ id: string }>(hedy, "office.document.create", { kind: "doc", name });
+  const original = "Payment is due within 60 days.";
+  await call(hedy, "office.doc.write", { id: file.id, text: original });
+  const { id: projectId } = await call<{ id: string }>(hedy, "projects.project.create", { title: name });
+  const resource = (type: string, id: string) => ({ workspace: "default", type, id });
+  const document = resource("drive.file", file.id);
+  const space = await call<{ id: string }>(hedy, "chat.conversation.create", { kind: "space", name, people: [] });
+  const text = "The customer requested 60 days for this renewal.";
+  const message = await call<{ id: string; sentAt: number }>(hedy, "chat.message.send", { conversation: space.id, text });
+  await call(hedy, "projects.project.bind", { projectId, resource: document, bindingRole: "primary_artifact" });
+  await call(hedy, "projects.project.bind", {
+    projectId, resource: resource("chat.message", message.id), bindingRole: "supporting",
+    pinnedRevision: String(message.sentAt), communication: { kind: "message", conversation: space.id, quote: { exact: text } },
+  });
+  try {
+    const agent = await serviceAgent(hedy, file.id, name);
+    await offering(asHedy(hedy), async () => {
+      expect((await agent.as("office.doc.write", { id: file.id, text: "Payment is due within 30 days." })).ok()).toBe(true);
+      await hedy.setViewportSize(DESKTOP);
+      await visit(hedy, "#/copilot/approvals");
+      const card = hedy.locator(".cp-pending-card").filter({ hasText: name }).first();
+      await expect(card.getByRole("button", { name: "Discard", exact: true })).toBeVisible();
+      await expect(card.getByText(text)).toHaveCount(0);
+      await card.getByRole("button", { name: "View details", exact: true }).click();
+      const link = card.getByRole("button", { name: "Link for this document" });
+      await expect(card.getByText(text)).toBeVisible();
+      await expect(card.getByRole("link", { name: "View original" })).toHaveAttribute("href", /^#\//);
+      await expect(card.getByText("Only you", { exact: true })).toBeVisible();
+      await link.hover();
+      await clickOnceWhilePending(link, "copilot.pendingchange.reference");
+      await expect(card.getByRole("button", { name: "Remove link" })).toBeVisible();
+      await card.getByRole("button", { name: "Discard", exact: true }).click();
+      await expect(card).toHaveCount(0);
+      expect(JSON.stringify(await call(hedy, "office.doc.read", { id: file.id }))).toContain(original);
+
+      const revised = "Payment is due within 60 days of receipt.";
+      expect((await agent.as("office.doc.write", { id: file.id, text: revised })).ok()).toBe(true);
+      await visit(hedy, "#/copilot/approvals");
+      await card.getByRole("button", { name: "View details", exact: true }).click();
+      await expect(card.getByRole("button", { name: "Remove link" })).toBeVisible();
+      const exclude = card.getByRole("checkbox", { name: "Exclude this confirmation and my edits from learning" });
+      await exclude.check();
+      await expect(exclude).toBeChecked();
+      await card.getByRole("button", { name: "Confirm", exact: true }).click();
+      await expect.poll(async () => JSON.stringify(await call(hedy, "office.doc.read", { id: file.id }))).toContain(revised);
+      const confirmed = await call<{ items: { decisionLabel: { learningExcluded?: boolean } }[] }>(
+        hedy, "copilot.pendingchange.list", { targetId: file.id, statuses: ["confirmed"] });
+      expect(confirmed.items[0].decisionLabel.learningExcluded).toBe(true);
+      await hedy.setViewportSize(PHONE);
+      await hedy.emulateMedia({ colorScheme: "dark" });
+      await setAccountLanguage(hedy, "zh-CN");
+      await visit(hedy, "#/agent/memory");
+      const references = hedy.getByRole("region", { name: "审阅依据" });
+      const excerpt = references.getByText(text);
+      await expect(excerpt).toBeVisible();
+      expect(await references.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await references.getByRole("button", { name: "取消关联" }).click();
+      await expect(excerpt).toHaveCount(0);
+      const refreshed = hedy.waitForResponse(response => response.url().endsWith("/capabilities/copilot.pendingchange.references"));
+      await hedy.reload();
+      expect((await refreshed).ok()).toBe(true);
+      await expect(references).toHaveCount(0);
+      expect((await call<{ choices: unknown[] }>(hedy, "copilot.pendingchange.references")).choices).toEqual([]);
+    });
+  } finally {
+    await setAccountLanguage(hedy, "en-US");
+    await hedy.emulateMedia({ colorScheme: null });
+    await hedy.setViewportSize(DESKTOP);
+    await call(hedy, "projects.project.unbind", { projectId, resource: document });
+    await remove(hedy, file.id);
   }
 });

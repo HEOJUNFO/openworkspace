@@ -115,6 +115,8 @@ export interface PendingChangeComputedFacts {
 export interface PendingChangeDecisionLabel {
   kind: PendingChangeDecisionLabelKind;
   weight: PendingChangeDecisionWeight;
+  /** The audit label is retained even when the review is excluded from learning. */
+  learningExcluded?: boolean;
   sampledForReview?: boolean;
   comparisonOpened?: boolean;
   detailOpened?: boolean;
@@ -278,6 +280,7 @@ export const pendingChangeDecisionLabelSchema: JsonSchema = {
   properties: {
     kind: { type: "string", enum: [...pendingChangeDecisionLabelKinds], description: "Training signal category produced by the human decision." },
     weight: { type: "string", enum: [...pendingChangeDecisionWeights], description: "Signal weight for learning data: highest, high, medium, or low." },
+    learningExcluded: { type: "boolean" },
     sampledForReview: { type: "boolean", description: "True when a card-only confirmation was selected for sampled human verification." },
     comparisonOpened: { type: "boolean", description: "True when the person opened the side-by-side comparison before deciding." },
     detailOpened: { type: "boolean", description: "True when the person opened the details view before deciding." },
@@ -438,6 +441,12 @@ export const worktreeStorageSummarySchema: JsonSchema = {
 };
 
 export const pendingChangeEvents: EventDefinition[] = [
+  {
+    type: "copilot.pendingchange.referencechanged", version: 1,
+    description: "A reviewer added or removed a private reference. Source IDs and text stay private.",
+    data: { type: "object", additionalProperties: false, required: ["change"],
+      properties: { change: { type: "string", enum: ["added", "removed"] } } },
+  },
   {
     type: "copilot.pendingchange.created",
     version: 1,

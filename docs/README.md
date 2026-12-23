@@ -194,6 +194,7 @@ A record number identifies a decision. Its context describes the system at that 
 | [0133](decisions/0133-recommended-meeting-features.md) | Enable recommended AI features and review meeting minutes before posting |
 | [0134](decisions/0134-workspace-address.md) | One workspace address for links, callbacks and background jobs |
 | [0135](decisions/0135-meeting-visitors.md) | Shared links, personal invitations and call-only access for external visitors |
+| [0136](decisions/0136-private-review-references.md) | Private references for document review and exclusions from learning |
 
 ## Rules
 

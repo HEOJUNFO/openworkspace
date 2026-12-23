@@ -33,6 +33,8 @@ import {
   type PromptInjectionFlagView,
 } from "@open-workspace/core/pending-changes";
 import { agentCall } from "@open-workspace/server-core/agents";
+import { reviewReferenceIds } from "@open-workspace/copilot-contracts";
+import { reviewReferences, type ReferenceInput, type ReviewReferenceReader } from "./review-references.ts";
 import type { AuditRepository } from "@open-workspace/server-core/audit";
 import type { Capability, CapabilityRegistry } from "@open-workspace/server-core/capabilities";
 import { placesOf, type ConfigurationService } from "@open-workspace/server-core/config/service";
@@ -66,7 +68,7 @@ import type { TrustedDomains } from "@open-workspace/server-core/trusted-domains
  *     a human explicitly clears the flag (audited).
  *   - Full decision-label capture (`detail_confirm`, `card_confirm` + sampled review, `preference_pair` highest,
  *     `multi_turn` high, `negative` high, `expired` low) recording exact `shownSnapshot` & `fingerprint` in audit
- *     and forwarding signals into BP54 `LEARNING_CAPTURE`.
+ *     and forwarding eligible signals into BP54 `LEARNING_CAPTURE`.
  */
 
 const scopes = ["organization", "department", "group", "user"] as ServerConfigDefinition["scopes"];
@@ -134,6 +136,7 @@ export const pendingChangeSettings: ServerConfigDefinition[] = [
 ];
 
 export interface PendingChangesServiceOptions {
+  memory(context: ExecutionContext): Promise<boolean>;
   repository: PendingChangesRepository | undefined;
   configuration: ConfigurationService;
   registry: CapabilityRegistry;
@@ -189,6 +192,7 @@ function isSampledForReview(fingerprint: string, explicit?: boolean): boolean {
 export function createPendingChangesService(options: PendingChangesServiceOptions): {
   port: PendingChangesPort;
   capabilities: Capability[];
+  reviewReferences: ReviewReferenceReader;
 } {
   const { repository, configuration, registry, requests, audit, events, notifications, learningCapture } = options;
   const now = options.now ?? Date.now;
@@ -335,7 +339,11 @@ export function createPendingChangesService(options: PendingChangesServiceOption
         pendingChange: {
           id: record.id,
           fingerprint: record.fingerprint,
-          ...(decisionLabel ? { decisionLabel: { kind: decisionLabel.kind, weight: decisionLabel.weight, ...(decisionLabel.sampledForReview !== undefined ? { sampledForReview: decisionLabel.sampledForReview } : {}) } } : {}),
+          ...(decisionLabel && { decisionLabel: {
+            kind: decisionLabel.kind, weight: decisionLabel.weight,
+            ...(decisionLabel.sampledForReview !== undefined && { sampledForReview: decisionLabel.sampledForReview }),
+            ...(decisionLabel.learningExcluded && { learningExcluded: true }),
+          } }),
           shownSummary: shown.summary,
           shownFacts: shown.computedFacts.summaryLines,
           requiresDetailReview: record.requiresDetailReview,
@@ -536,7 +544,7 @@ export function createPendingChangesService(options: PendingChangesServiceOption
     draftContent?: unknown,
     editedContent?: unknown,
   ): Promise<void> {
-    if (!learningCapture) return;
+    if (!learningCapture || decisionLabel.learningExcluded) return;
     const facts = JSON.parse(record.computedFactsJson) as PendingChangeComputedFacts;
     const provenance = JSON.parse(record.provenanceJson) as PendingChangeProvenance;
     const outcome = decisionLabel.kind === "preference_pair"
@@ -770,6 +778,7 @@ export function createPendingChangesService(options: PendingChangesServiceOption
       const decisionLabel: PendingChangeDecisionLabel = {
         kind: "negative",
         weight: "high",
+        learningExcluded: true,
         detailOpened: existing.detailOpenedAt !== undefined,
         comparisonOpened: existing.comparisonOpenedAt !== undefined,
         changesRequestedCount: existing.changesRequestedCount,
@@ -1269,8 +1278,59 @@ export function createPendingChangesService(options: PendingChangesServiceOption
   });
 
   const idProp: JsonSchema = { type: "string", minLength: 1, maxLength: 128, description: "Pending change identifier." };
+  const referenceId: JsonSchema = { type: "string", minLength: 1, maxLength: 128 };
+  const references = reviewReferences(registry, requireStore, ownedPendingChange, options.memory);
 
   const capabilities: Capability[] = [
+    define<{ id?: string; projectId?: string }>({
+      ...base, id: reviewReferenceIds.list, kind: "query", effect: "none", idempotent: true,
+      channels: ["http", "mcp", "cli"], leftOut: humanOnlyLeftOut, requires: { scopes: ["read"] },
+      acts: [{ act: "read", resource: PENDING_RESOURCE }],
+      description: "List your private review references. Supply a document change ID for available sources, and a project ID to select a project when several match.",
+      input: { type: "object", additionalProperties: false, properties: { id: idProp, projectId: referenceId } },
+      output: {
+        type: "object", additionalProperties: false, required: ["projects", "choices", "enabled", "unavailable"],
+        properties: {
+          projects: { type: "array", items: { type: "object", required: ["id", "title"], properties: { id: referenceId, title: { type: "string" } } } },
+          projectId: referenceId, enabled: { type: "boolean" }, unavailable: { type: "array", items: referenceId },
+          choices: { type: "array", items: {
+            type: "object", additionalProperties: false, required: ["documentBinding", "sourceBinding", "document", "kind", "title", "href"],
+            properties: {
+              documentBinding: referenceId, sourceBinding: referenceId, savedId: referenceId,
+              document: { type: "string" }, version: { type: "string" }, kind: { enum: ["communication", "approval"] },
+              title: { type: "string" }, href: { type: "string" },
+            },
+          } },
+        },
+      },
+    }, async (input, context) => {
+      assertHumanPerson(context, "read personal review references");
+      return references.list(context, input);
+    }, memberOnlyAvailability),
+
+    define<ReferenceInput | { remove: string }>({
+      ...base, id: reviewReferenceIds.set, kind: "command", effect: "write", idempotent: true, audited: true,
+      channels: ["http", "mcp", "cli"], leftOut: humanOnlyLeftOut, requires: { scopes: ["write"] },
+      acts: [{ act: "edit", resource: PENDING_RESOURCE }],
+      description: "Save a private reference for one document in one project, or remove a saved reference by ID. This does not approve or apply a change.",
+      input: {
+        type: "object", additionalProperties: false,
+        properties: { id: idProp, projectId: referenceId, documentBinding: referenceId, sourceBinding: referenceId, remove: referenceId },
+        if: { required: ["remove"] },
+        then: { maxProperties: 1 },
+        else: { required: ["id", "projectId", "documentBinding", "sourceBinding"] },
+      },
+      output: { type: "object", required: ["changed"], properties: { changed: { type: "boolean" } } },
+    }, async (input, context) => {
+      assertHumanPerson(context, "change personal review references");
+      const removing = "remove" in input;
+      const changed = removing
+        ? await requireStore().removeReviewReference(context.workspace, context.actor.id, input.remove)
+        : await references.add(context, input);
+      if (changed) await events?.publish(context, "copilot.pendingchange.referencechanged", { change: removing ? "removed" : "added" });
+      return { changed };
+    }, memberOnlyAvailability),
+
     define<{ statuses?: PendingChangeStatus[]; targetKind?: string; targetId?: string; includeDirectEdits?: boolean; limit?: number }>({
       ...base,
       id: ids.list,
@@ -1430,7 +1490,7 @@ export function createPendingChangesService(options: PendingChangesServiceOption
       return enrichView(updated);
     }, memberOnlyAvailability),
 
-    define<{ id: string; fromCard?: boolean; expectedRevision?: number; editedSnapshot?: Record<string, unknown>; sampleForReview?: boolean }>({
+    define<{ id: string; fromCard?: boolean; expectedRevision?: number; editedSnapshot?: Record<string, unknown>; sampleForReview?: boolean; excludeFromLearning?: boolean }>({
       ...base,
       id: ids.confirm,
       kind: "command",
@@ -1441,7 +1501,7 @@ export function createPendingChangesService(options: PendingChangesServiceOption
       leftOut: humanOnlyLeftOut,
       requires: { scopes: ["write"] },
       acts: [{ act: "approve", resource: PENDING_RESOURCE, target: "id" }],
-      description: "Confirms a pending change owned by the signed-in person: merges its Office worktree cleanly (or surfaces merge conflicts for comparison) or approves its underlying confirmation request, enforces the mandatory high-impact detail-review gate, records the exact shown snapshot, fingerprint and training decision label in audit, and emits learning signals. Refused for every agent, app, or service account (AGP-052).",
+      description: "Confirm your pending change by merging its Office draft or approving its request. High-impact changes require detail review. Conflicts return for comparison. Audit retains the shown snapshot, fingerprint and decision label even when you exclude the confirmation from learning. Refused for every agent, app, or service account (AGP-052).",
       input: {
         type: "object",
         additionalProperties: false,
@@ -1449,6 +1509,7 @@ export function createPendingChangesService(options: PendingChangesServiceOption
         properties: {
           id: idProp,
           fromCard: { type: "boolean", description: "True when confirmed directly from the compact pending-change card without opening details." },
+          excludeFromLearning: { type: "boolean", description: "Keep the decision in audit but omit this confirmation and edits from learning." },
           expectedRevision: { type: "integer", minimum: 0, description: "Optional main document revision expected for a worktree merge." },
           editedSnapshot: { type: "object", description: "Optional human-edited document snapshot applied to the draft before confirming, recording a highest-weight preference pair." },
           sampleForReview: { type: "boolean", description: "Optional override for sampled human review tagging on card-only confirmations." },
@@ -1559,6 +1620,10 @@ export function createPendingChangesService(options: PendingChangesServiceOption
         fromCard: input.fromCard,
         sampleForReview: input.sampleForReview,
       });
+      if (input.excludeFromLearning) {
+        decisionLabel.learningExcluded = true;
+        decisionLabel.sampledForReview = false;
+      }
 
       const confirmed: PendingChangeRecord = {
         ...record,
@@ -1661,7 +1726,7 @@ export function createPendingChangesService(options: PendingChangesServiceOption
       leftOut: humanOnlyLeftOut,
       requires: { scopes: ["write"] },
       acts: [{ act: "decline", resource: PENDING_RESOURCE, target: "id" }],
-      description: "Discards a pending change without applying it: discards the linked Office worktree or declines the underlying confirmation request, records a high-weight negative decision label in audit, and emits a rejection learning signal.",
+      description: "Discards a pending change without applying it. A discarded Office draft stays in the audit history and is excluded from learning.",
       input: {
         type: "object",
         additionalProperties: false,
@@ -1696,6 +1761,7 @@ export function createPendingChangesService(options: PendingChangesServiceOption
       const decisionLabel: PendingChangeDecisionLabel = {
         kind: "negative",
         weight: "high",
+        ...(record.worktreeId && { learningExcluded: true }),
         detailOpened: record.detailOpenedAt !== undefined,
         comparisonOpened: record.comparisonOpenedAt !== undefined,
         changesRequestedCount: record.changesRequestedCount,
@@ -1896,5 +1962,5 @@ export function createPendingChangesService(options: PendingChangesServiceOption
     }),
   ];
 
-  return { port, capabilities };
+  return { port, capabilities, reviewReferences: references.read };
 }

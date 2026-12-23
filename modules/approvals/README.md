@@ -25,6 +25,8 @@ File attachments use the Drive port to record a version at submission. Readers n
 
 Choose cover in a leave request, or open **Delegations** in the Approval Center. Leave cover starts only after final approval and within the chosen dates. One active or scheduled rule is supported per person. Choosing specific templates excludes Drive. Including pending work transfers eligible undecided assignments. Clear the rule to reclaim them.
 
+A published Knowledge type owner can also start a business definition change here. It uses an organization administrator review with a fixed route. The Approval Center links to the request comparison and keeps these changes out of quick and batch decisions. No template setup is needed.
+
 ### Designing an approval workflow
 
 For BP55 B.2–B.4 (**prepare**, **decide**, **review**), start from a quick template or an empty request. In Advanced setup, use a plus between two steps to insert a reviewer or a condition at that position. A branch runs the first matching path, then rejoins the main sequence. Use separate branch steps when both checks must run. Select a step to edit it. The phone view offers a return to the route. You can reorder within a path without dragging, duplicate a subtree, or undo an edit. The route toolbar keeps undo, redo, branch insertion and simulation together while inspecting steps. With focus on the route, use Ctrl/Cmd+Z to undo or Ctrl/Cmd+Shift+Z to redo. Text inputs keep native undo. Simulation shows resolved reviewers, skips, substitutions and copies without sending tasks.

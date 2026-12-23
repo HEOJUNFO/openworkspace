@@ -221,6 +221,7 @@ export default {
   "flows.event.copilot.pendingchange.confirmed": "Proposed change confirmed",
   "flows.event.copilot.pendingchange.created": "Change awaiting confirmation",
   "flows.event.copilot.pendingchange.discarded": "Proposed change discarded",
+  "flows.event.copilot.pendingchange.referencechanged": "Review reference changed",
   "flows.event.copilot.pendingchange.undone": "Proposed change undone",
   "flows.event.copilot.pendingchange.updated": "Proposed change updated",
   "flows.event.copilot.place.memory.added": "Space memory added",

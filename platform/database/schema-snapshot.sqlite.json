@@ -1,7 +1,7 @@
 {
   "engine": "sqlite",
-  "lastMigrationId": 880,
-  "migrationCount": 378,
+  "lastMigrationId": 881,
+  "migrationCount": 379,
   "migrations": {
     "1": {
       "name": "files",
@@ -1514,9 +1514,13 @@
     "880": {
       "name": "independent meeting visitor links",
       "sha256": "f4fefe347064584f59bb0239820ecc8ac239a68618e0c4f072c045e915fcdce9"
+    },
+    "881": {
+      "name": "copilot: personal review references between project bindings",
+      "sha256": "821da538bc3830f263e104dfa8ce73a88af3eb8e404391297d47099b8b1eef09"
     }
   },
-  "migrationsHash": "fa606a4af0ab23c0ca4332587b9a66e7011c14604c39e31a3d159c80c2c9eba3",
+  "migrationsHash": "0c02d4c643bff7c69632d1a2b82fde81e9cb18ad0ef12d57fd934528346ea87a",
   "schemaVersion": 1,
   "tables": {
     "account_links": {
@@ -17340,6 +17344,80 @@
         "id"
       ],
       "uniqueConstraints": []
+    },
+    "copilot_review_references": {
+      "columns": {
+        "document_binding": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 0,
+          "type": "TEXT"
+        },
+        "id": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 3,
+          "type": "TEXT"
+        },
+        "owner_user_id": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 2,
+          "type": "TEXT"
+        },
+        "project_id": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 0,
+          "type": "TEXT"
+        },
+        "source_binding": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 0,
+          "type": "TEXT"
+        },
+        "workspace_id": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 1,
+          "type": "TEXT"
+        }
+      },
+      "foreignKeys": [
+        {
+          "from": [
+            "workspace_id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "table": "workspaces",
+          "to": [
+            "id"
+          ]
+        }
+      ],
+      "indexes": {},
+      "primaryKey": [
+        "workspace_id",
+        "owner_user_id",
+        "id"
+      ],
+      "uniqueConstraints": [
+        [
+          "workspace_id",
+          "owner_user_id",
+          "project_id",
+          "document_binding",
+          "source_binding"
+        ]
+      ]
     },
     "copilot_runs": {
       "columns": {

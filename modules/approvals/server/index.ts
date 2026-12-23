@@ -451,13 +451,13 @@ export const approvals: ServerModule = {
           requires: { scopes: ["read"] },
           channels: [...allChannels],
           acts: [{ act: "read", resource: APPROVAL_REQUEST_RESOURCE }],
-          description: "Lists every approval the caller participates in across template approvals, Drive file approvals, Flow decision steps, access requests, and agent confirmations, enforcing strict record-level read visibility and supporting view and attribute filters.",
+          description: "Lists the caller's approvals across templates, Drive files, Flow decisions, access requests, agent confirmations and business definitions. Applies record-level visibility and optional view and attribute filters.",
           input: {
             type: "object",
             additionalProperties: false,
             properties: {
               view: { type: "string", enum: [...approvalHubViews], description: "Hub perspective: awaiting_me, sent, decided_by_me, copied_to_me, or all." },
-              kind: { type: "string", enum: [...approvalSubjectKinds], description: "Optional subject kind filter: template, file, flow, access, or agent." },
+              kind: { type: "string", enum: [...approvalSubjectKinds], description: "Optional subject kind filter: template, file, flow, access, agent, or definition." },
               state: { type: "string", enum: [...approvalRequestStatuses], description: "Optional status filter." },
               templateId: { ...idProp, description: "Optional approval template id filter." },
               dateFrom: { type: "integer", minimum: 0, description: "Optional start timestamp filter in milliseconds." },

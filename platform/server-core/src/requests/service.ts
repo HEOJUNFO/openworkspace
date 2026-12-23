@@ -4,7 +4,7 @@ import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/contex
 import { WorkspaceError, type Resolution } from "@open-workspace/core/errors";
 import { administers } from "@open-workspace/core/organization";
 import {
-  actCanonical, confirmedCanonical, DAY_MS, deciderKey, deciderOf, personalReplyPreview, PLAN_ACTS_MAX, REQUEST_INPUT_MAX, REQUEST_LIFE_DAYS, requestPage,
+  actCanonical, appliesOnApproval, confirmedCanonical, DAY_MS, deciderKey, deciderOf, personalReplyPreview, PLAN_ACTS_MAX, REQUEST_INPUT_MAX, REQUEST_LIFE_DAYS, requestPage,
   shownOf, type Act, type ConfirmedAct, type PlannedAct, type RequestApprovalVote, type RequestDecider, type RequestKind, type RequestRef, type RequestRoute, type RequestState, type WorkspaceRequest,
 } from "@open-workspace/core/request";
 import type { ResourceUse } from "@open-workspace/core/resource";
@@ -118,7 +118,11 @@ export function inPlaceReview(request: Pick<RequestRecord, "kind" | "payload">):
   return typeof link === "string" && link.startsWith("/#/") ? link : undefined;
 }
 
+/** The resource owns the transaction. Finish the single approval inside it, so withdrawal or a competing decision rolls back the write. */
+export type RequestApplication = (request: RequestRecord, context: ExecutionContext, input: Record<string, unknown>, finish: () => Promise<void>) => Promise<void>;
+
 export interface Requests {
+  registerApplication?(capability: string, apply: RequestApplication): void;
   registerManagers(provider: ManagersProvider): void;
   /** Notify current reviewers of still-pending requests after a manager assignment changes. */
   refreshManagers(workspace: string, type: string, id: string): Promise<void>;
@@ -261,6 +265,7 @@ export function createRequests(options: RequestsOptions): Requests {
   const managers = new Map<string, ManagersProvider>();
   let actsOf: ((id: string) => Pick<CapabilityDefinition, "administrative"> | undefined) | undefined;
   const accesses = new Map<string, AccessProvider>();
+  const applications = new Map<string, RequestApplication>();
   const decisionHandlers = new Map<string, RequestDecisionHandler>();
   const beforeDecideGuards: ((request: RequestRecord, context: ExecutionContext, decision: "approve" | "decline") => Promise<void>)[] = [];
   const readListeners: ((request: RequestRecord, context: ExecutionContext) => Promise<void> | void)[] = [];
@@ -336,6 +341,7 @@ export function createRequests(options: RequestsOptions): Requests {
   const aloneIn = async (workspace: string) => await options.alone?.(workspace).catch(() => false) ?? false;
   const mayDecideNow = (request: RequestRecord, keys: string[], context: ExecutionContext, alone: boolean) => request.state === "waiting"
     && inPerson(context) && decidersNow(request).some((key) => keys.includes(key))
+    && !(appliesOnApproval(request) && request.asker.id === context.actor.id)
     && !alreadyApprovedBy(request, context.actor.id)
     && (alone || !ownAsking(request, context));
 
@@ -491,6 +497,10 @@ export function createRequests(options: RequestsOptions): Requests {
     registerAccess(provider) {
       if (accesses.has(provider.type)) throw new Error(`Two modules answer requests for access to ${provider.type}.`);
       accesses.set(provider.type, provider);
+    },
+    registerApplication(capability, apply) {
+      if (applications.has(capability)) throw new Error(`Two modules apply approvals for ${capability}.`);
+      applications.set(capability, apply);
     },
     registerDecisionHandler(handler) {
       if (decisionHandlers.has(handler.capability)) throw new Error(`Two modules register a decision handler for ${handler.capability}.`);
@@ -712,8 +722,8 @@ export function createRequests(options: RequestsOptions): Requests {
     async get(context, id) {
       const { request, keys } = await visible(context, id);
       const view = await viewOf(request, keys, context, ownAsking(request, context) && await aloneIn(context.workspace));
+      if (view.mayDecide || (appliesOnApproval(request) && inPerson(context))) view.input = await inputForDecision(request);
       if (view.mayDecide) {
-        view.input = await inputForDecision(request);
         if (inPerson(context)) {
           for (const listener of readListeners) {
             await listener(request, context);
@@ -750,7 +760,12 @@ export function createRequests(options: RequestsOptions): Requests {
         if (kept.length >= limit || found.length < count || count >= MOST_READ) break;
       }
       const appearances = new Map<string, Appearance>();
-      return Promise.all(kept.slice(0, limit).map((request) => viewOf(request, keys, context, alone, appearances)));
+      return Promise.all(kept.slice(0, limit).map(async request => {
+        const view = await viewOf(request, keys, context, alone, appearances);
+        // List consumers can link to the comparison but must not offer a blind quick decision.
+        if (appliesOnApproval(request)) view.mayDecide = false;
+        return view;
+      }));
     },
 
     async decide(context, id, decision, reason) {
@@ -765,7 +780,7 @@ export function createRequests(options: RequestsOptions): Requests {
       if (request.state !== "waiting") throw new WorkspaceError("conflict", `This request is ${request.state} already.`, { retryable: false });
       // Nobody decides their own request: another of its deciders does, unless there is nobody else (AGP-010).
       const alone = ownAsking(request, context) && await aloneIn(request.workspace);
-      if (ownAsking(request, context) && !alone) {
+      if ((ownAsking(request, context) && !alone) || (appliesOnApproval(request) && request.asker.id === context.actor.id)) {
         throw new WorkspaceError("forbidden", "Nobody decides their own request: another of its deciders does.", {
           detail: { resolution: request.kind === "exception" ? "ask_admin" : "ask_resource_owner", request: { ...refOf(request) } }, retryable: false,
         });
@@ -775,7 +790,8 @@ export function createRequests(options: RequestsOptions): Requests {
       if (wanted === "approved" && personalReplyPreview(request) === null) {
         throw new WorkspaceError("precondition_failed", "The reply cannot be displayed in full. Open private Chat to shorten it and request approval again.");
       }
-      if (wanted === "approved" && requiresReviewInput(request) && !await inputForDecision(request)) {
+      const input = wanted === "approved" && requiresReviewInput(request) ? await inputForDecision(request) : undefined;
+      if (wanted === "approved" && requiresReviewInput(request) && !input) {
         throw new WorkspaceError("precondition_failed", "The full proposed action is unavailable. Open the request again, or ask the sender to submit a new request.");
       }
       for (const guard of beforeDecideGuards) {
@@ -786,6 +802,11 @@ export function createRequests(options: RequestsOptions): Requests {
         throw new WorkspaceError("conflict", "You have already approved this request.", { retryable: false });
       }
       const handler = request.capability ? decisionHandlers.get(request.capability) : undefined;
+      const apply = appliesOnApproval(request) && wanted === "approved";
+      const application = apply && request.capability ? applications.get(request.capability) : undefined;
+      if (apply && (!application || !input || needed !== 1 || handler)) {
+        throw new WorkspaceError("not_enabled", "The application cannot publish this request.");
+      }
       const trimmedReason = reason?.trim() || undefined;
 
       // Multi-approver quorum path (`requiredApprovals > 1`) for approvals; declines always terminate immediately.
@@ -887,7 +908,15 @@ export function createRequests(options: RequestsOptions): Requests {
         }
         return after;
       });
-      const ended = access?.withDecision ? await access.withDecision(request, context, decision, commit) : await commit();
+      let ended: RequestRecord | undefined;
+      if (application && input) {
+        await application(request, context, input, async () => {
+          ended = await commit();
+          if (!ended) throw new WorkspaceError("conflict", "This request is no longer waiting.");
+        });
+      } else {
+        ended = access?.withDecision ? await access.withDecision(request, context, decision, commit) : await commit();
+      }
       if (!ended) {
         // Only the same person repeating the same decision receives their earlier success.
         const now = (await repository.get(id))!;
@@ -896,7 +925,7 @@ export function createRequests(options: RequestsOptions): Requests {
       }
       await wake(ended);
       await tell(wanted, ended);
-      return viewOf(ended, keys, context, alone);
+      return appliesOnApproval(ended) ? service.get(context, id) : viewOf(ended, keys, context, alone);
     },
 
     async cancel(context, id) {
@@ -913,7 +942,7 @@ export function createRequests(options: RequestsOptions): Requests {
         return after;
       });
       if (ended) await wake(ended);
-      return viewOf(ended ?? (await repository.get(id))!, keys, context);
+      return appliesOnApproval(request) ? service.get(context, id) : viewOf(ended ?? (await repository.get(id))!, keys, context);
     },
 
     async withdrawByKey(workspace, key, reason) {

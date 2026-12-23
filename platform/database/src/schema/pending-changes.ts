@@ -97,18 +97,36 @@ const migration648 = () => `
   ALTER TABLE prompt_injection_flags ADD COLUMN content_hash TEXT NOT NULL DEFAULT '';
 `;
 
+// Binding IDs pin both ends. Unbinding and reattaching a file must not revive a prior review.
+const reviewReferences = `
+  CREATE TABLE copilot_review_references (
+    workspace_id TEXT NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
+    owner_user_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    document_binding TEXT NOT NULL,
+    source_binding TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, owner_user_id, id),
+    UNIQUE (workspace_id, owner_user_id, project_id, document_binding, source_binding)
+  );
+`;
+
 export const pendingChangesMigrations: Migration[] = [
   { id: 645, name: "copilot: unified pending changes metadata (BP60 Part N)", sqlite: migration645("INTEGER"), postgres: migration645("BIGINT") },
   { id: 646, name: "copilot: prompt-injection flags for untrusted content sources (BP60 Part N)", sqlite: migration646("INTEGER"), postgres: migration646("BIGINT") },
   { id: 647, name: "office: direct secretary edits with one-step undo snapshots (BP60 Part N)", sqlite: migration647("INTEGER"), postgres: migration647("BIGINT") },
   { id: 648, name: "copilot: content hash digest on prompt-injection flags (BP60 Part N)", sqlite: migration648(), postgres: migration648() },
+  { id: 881, name: "copilot: personal review references between project bindings", sqlite: reviewReferences, postgres: reviewReferences },
 ];
 
 export const pendingChangesTables = [
   "pending_changes",
   "prompt_injection_flags",
   "office_direct_secretary_edits",
+  "copilot_review_references",
 ] as const;
+
+export const reviewReferenceColumns = `id, project_id AS "projectId", document_binding AS "documentBinding", source_binding AS "sourceBinding"`;
 
 export interface PendingChangeRow {
   workspace_id: string;

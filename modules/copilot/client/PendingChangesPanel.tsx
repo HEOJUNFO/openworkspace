@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { kindById, type FileRevisions } from "@open-workspace/client-core/apps";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { usePendingAction } from "@open-workspace/client-core/ui/usePendingAction";
+import { Checkbox } from "@open-workspace/client-core/ui/Checkbox";
 import { Button } from "@open-workspace/client-core/ui/Button";
 import { callCapability, capabilityLabel, capabilityText } from "@open-workspace/client-core/capabilities";
 import { useT } from "@open-workspace/client-core/i18n";
@@ -18,6 +19,7 @@ import {
   type PendingChangeView,
 } from "@open-workspace/core/pending-changes";
 import { formatStorageBytes } from "@open-workspace/core/storage-quota";
+import { ReviewReferences } from "./ReviewReferences";
 import "./copilot.css";
 
 /*
@@ -71,6 +73,7 @@ export function PendingChangesPanel({ changes, listedRequests = [], compact, sho
 }) {
   const t = useT();
   const { items, directEdits, loaded, refresh } = changes;
+  const [excluded, setExcluded] = useState<string[]>([]);
   const [expandedId, setExpandedId] = useState<string>();
   const [noteForId, setNoteForId] = useState<string>();
   const [revisionNote, setRevisionNote] = useState("");
@@ -121,13 +124,14 @@ export function PendingChangesPanel({ changes, listedRequests = [], compact, sho
     const res = await callCapability<{ status: "confirmed" | "conflict"; conflictMessage?: string }>(pcIds.confirm, {
       id: item.id,
       fromCard,
+      ...(excluded.includes(item.id) && { excludeFromLearning: true }),
     });
     if (res.status === "conflict") {
       setExpandedId(item.id);
       throw new Error(res.conflictMessage || t("copilot.pending.conflict"));
     }
     settled?.("confirmed");
-  }, t("copilot.pending.confirmedNotice"));
+  }, t(excluded.includes(item.id) ? "copilot.reference.confirmed" : "copilot.pending.confirmedNotice"));
 
   const requestChanges = (item: PendingChangeView) => runAction("revise:" + item.id, async () => {
     const trimmed = revisionNote.trim();
@@ -140,7 +144,7 @@ export function PendingChangesPanel({ changes, listedRequests = [], compact, sho
   const discardItem = (item: PendingChangeView) => runAction("discard:" + item.id, async () => {
     await callCapability(pcIds.discard, { id: item.id });
     settled?.("discarded");
-  }, t("copilot.pending.discardedNotice"));
+  }, t(item.worktreeId ? "copilot.reference.discarded" : "copilot.pending.discardedNotice"));
 
   const snoozeItem = (item: PendingChangeView) => runAction("snooze:" + item.id, async () => {
     const attList = await callCapability<{ items?: Array<{ id: string; resource?: { type: string; id: string } }> }>("notifications.attention.list", {
@@ -226,6 +230,17 @@ export function PendingChangesPanel({ changes, listedRequests = [], compact, sho
         {item.targetKind === DRIVE_FILE_TARGET_KIND && <a className="ag-link" href={`#/file/${encodeURIComponent(item.targetId)}`}>
           <ExternalLink size={16}/>{t("copilot.pending.openDocument")}
         </a>}
+        {item.worktreeId && <>
+          <label className="cp-review-learning">
+            <Checkbox disabled={!!actions.pending} checked={excluded.includes(item.id)} onChange={event => {
+              const checked = event.target.checked;
+              setExcluded(current => checked ? [...current, item.id] : current.filter(value => value !== item.id));
+            }}/>
+            {t("copilot.reference.exclude")}
+          </label>
+          <span className="ag-detail">{t("copilot.reference.discard")}</span>
+          <ReviewReferences key={item.id} id={item.id}/>
+        </>}
       </div>}
 
       {noteForId === item.id && <div className="cp-pending-note">

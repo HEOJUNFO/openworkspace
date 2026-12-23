@@ -490,6 +490,7 @@ export const copilot: ServerModule = {
     const appsStatus = createAppsStatus({ registry, models, configuration, connectors: outsideConnections });
     let runsRef: ReturnType<typeof createRuns> | undefined;
     const pendingChanges = createPendingChangesService({
+      memory: context => policy.memory(context),
       repository: services.find(PENDING_CHANGES_REPOSITORY),
       configuration,
       registry,
@@ -520,7 +521,7 @@ export const copilot: ServerModule = {
     const runs = createRuns({
       voiceFiles: recordings,
       repository, registry, provider: piProvider(models), memberChat: models.memberChat, learningCapture: services.find(LEARNING_CAPTURE), learningGovernance: () => services.find(LEARNING_GOVERNANCE), contexts, profiles, events, memberships, delegation: services.find(IDENTITY)?.delegation, isOn, agents,
-      tasks, audit: services.find(AUDIT_LOG), ...(requests ? { requests } : {}), pendingChanges: pendingChanges.port, aiFeedback: aiFeedback.port, taskModel: (context) => models.available(CHAT_USE, context),
+      tasks, audit: services.find(AUDIT_LOG), ...(requests ? { requests } : {}), pendingChanges: pendingChanges.port, reviewReferences: pendingChanges.reviewReferences, aiFeedback: aiFeedback.port, taskModel: (context) => models.available(CHAT_USE, context),
       work, backgroundProvider: piProvider(work.budgeted), skills, serverSkills: services.find(SERVER_SKILLS), adminPrivileges: services.find(ADMIN_PRIVILEGES), time,
       // A run that answers where others hear or read it reads through the audience of its place (AX2) and that place's memory (AX3).
       audiences: () => services.find(AUDIENCES), audienceAnswers: () => services.find(AUDIENCE_ANSWERS), documents: services.find(DOCUMENTS), blobs: storage?.area("blobs"), supportsImages: (context) => models.supports ? models.supports(CHAT_USE, "images-in", context) : Promise.resolve(false), fileLabels, placeMemory: placeMemory.port, dataNodes: () => services.find(DATA_NODES_PORT),

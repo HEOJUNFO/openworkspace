@@ -1,4 +1,5 @@
 import { readDraft, rememberChoices, savedChoices, useApprovalScope, writeDraft } from "./drafts";
+import { DefinitionChoice, DefinitionRequest, useDefinitions } from "./DefinitionRequest";
 import { formKey, TemplateChooser } from "./TemplateChooser";
 import { LeaveCover } from "./CoverFields";
 import type { ApprovalCover } from "@open-workspace/core/approvals";
@@ -73,13 +74,19 @@ export function RequestModal(props: RequestModalProps | ApprovalFormProps) {
   const [selection, select] = useState(direct ? undefined : props.initialTemplateId);
   const [reset, setReset] = useState(0);
   const published = props.templates.filter(item => item.status === "published");
+  const definitions = useDefinitions(!direct && !props.initialTemplateId, scope);
+  const [editing, edit] = useState(false);
+  const owned = definitions.data?.types.length ? definitions.data : undefined;
+  if (owned && (editing || !published.length)) return <DefinitionRequest key={scope} data={owned} close={props.onClose}/>;
   const current = published.find(item => item.id === selection) ?? (direct || published.length === 1 ? published[0] : undefined);
   const draftKey = !direct && current ? formKey(scope, current) : "";
   return <RequestForm key={[scope, current?.id, current?.activeVersion, reset].join(":")} props={props} template={current}
+    definitions={definitions} openDefinition={owned ? () => edit(true) : undefined}
     scope={scope} draftKey={draftKey} select={select} reset={() => setReset(reset + 1)}/>;
 }
 
-function RequestForm({ props, template, scope, draftKey, select, reset }: {
+function RequestForm({ props, template, scope, draftKey, select, reset, definitions, openDefinition }: {
+  definitions: ReturnType<typeof useDefinitions>; openDefinition?: () => void;
   props: RequestModalProps | ApprovalFormProps; template?: ApprovalTemplateView;
   scope: string; draftKey: string; select: (id: string) => void; reset: () => void;
 }) {
@@ -215,7 +222,9 @@ function RequestForm({ props, template, scope, draftKey, select, reset }: {
         <IconButton icon={X} label={t("approvals.action.close")} disabled={busy} onClick={close} />
       </div>
 
-      {published.length === 0 ? (
+      {!host && !busy && (openDefinition || definitions.failed) &&
+        <DefinitionChoice open={openDefinition} failed={definitions.failed} retry={definitions.retry}/>}
+      {!published.length && definitions.loading ? <LoadingBar label={t("approvals.loading")}/> : published.length === 0 ? (
         <p className="ap-modal-body ap-muted">{t(onOpenTemplates ? "approvals.new.noTemplates" : "approvals.new.askAdmin")}</p>
       ) : (
         <div className={choosing ? "ap-modal-body" : "ap-modal-body ap-modal-grid"}>
@@ -430,7 +439,7 @@ function RequestForm({ props, template, scope, draftKey, select, reset }: {
           >
             {t("approvals.action.submit")}
           </button>
-        ) : onOpenTemplates && (
+        ) : !definitions.loading && onOpenTemplates && (
           <button type="button" className="ap-primary" onClick={onOpenTemplates}>
             {t("approvals.new.openTemplates")}
           </button>

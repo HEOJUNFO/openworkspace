@@ -55,7 +55,7 @@ export const APPROVAL_TIMEOUT_DEFAULT_SOURCE =
 export const approvalTemplateStatuses = ["draft", "published", "archived"] as const;
 export type ApprovalTemplateStatus = (typeof approvalTemplateStatuses)[number];
 
-export const approvalSubjectKinds = ["template", "file", "flow", "access", "agent"] as const;
+export const approvalSubjectKinds = ["template", "file", "flow", "access", "agent", "definition"] as const;
 export type ApprovalSubjectKind = (typeof approvalSubjectKinds)[number];
 
 export const approvalRequestStatuses = ["pending", "returned", "approved", "declined", "withdrawn", "expired"] as const;

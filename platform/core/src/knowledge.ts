@@ -781,6 +781,33 @@ export interface OntologyMapping extends BusinessVocabulary {
   /** Optional user ID of the entity type's owner/manager who reviews conflicting facts (KG3 / BP68 U.5). */
   ownerId?: string;
 }
+/** The only published properties a type owner can propose for organization review. */
+export interface BusinessDefinition {
+  description: string;
+  aliases: string[];
+  states: string[];
+  watchStates: string[];
+}
+export interface OwnedDefinitions {
+  workspace: string;
+  version: number;
+  types: (BusinessDefinition & { id: string })[];
+}
+export interface DefinitionSubmission {
+  expectedWorkspace: string;
+  version: number;
+  id: string;
+  definition: BusinessDefinition;
+  reason?: string;
+}
+export interface DefinitionReview {
+  id: string;
+  version: number;
+  before: BusinessDefinition;
+  after: BusinessDefinition;
+}
+export const definitionFields = ["description", "aliases", "states", "watchStates"] as const;
+export const definitionSubmission = "knowledge.ontology.submit";
 export const ontologySuggestionSetting = "knowledge.suggestOntologyTypes";
 export interface TopicSuggestion { label: string; count: number; evidence: KnowledgeSource[] }
 export interface TopicSuggestions { enabled: boolean; suggestions: TopicSuggestion[]; nextAfter?: string }
@@ -922,7 +949,7 @@ const mappingSchema = object({
   ...vocabulary,
   id: { ...nonempty, pattern: "^org\\.[A-Za-z][A-Za-z0-9]{0,47}$" }, kind: { enum: ["type", "relation"] }, source: { ...nonempty, maxLength: 120 },
   description: { ...nonempty, maxLength: 400 }, topic: { ...nonempty, maxLength: 120 }, fields: { type: "array", maxItems: 16, items: mappingField },
-  ownerId: { ...nonempty, maxLength: 128, description: "Optional user ID of the entity type's owner who reviews knowledge conflicts." },
+  ownerId: { ...nonempty, maxLength: 128, description: "Optional user ID of the type owner who reviews knowledge conflicts and can submit definition changes." },
 }, ["id", "kind", "source", "description"]);
 const mappings = { type: "array", maxItems: 100, items: mappingSchema };
 const mappingState = object({ revision: offset, published: offset, mappings, versions: { type: "array", items: offset } });
@@ -932,8 +959,21 @@ const mappedSample = object({ entity: knowledgeEntitySchema, fields: { type: "ob
 const readOntology = [{ act: "read", resource: "knowledge.ontology" }] as const;
 const mappingAdmin = { ...query, administrative: true, channels: ["http", "cli"], leftOut: administrationLeftOut } as const;
 
+const definitionProperties = {
+  description: { ...nonempty, maxLength: 400 }, aliases: vocabulary.aliases, states: vocabulary.states, watchStates: vocabulary.watchStates,
+};
+const inPerson = "Business definitions are submitted in person for organization review.";
+const ownerRequest = { ...query, openWorld: false, channels: ["http"], leftOut: { mcp: inPerson, automation: inPerson, cli: inPerson } } as const;
 const topicLabel = { ...nonempty, maxLength: 120 };
 export const knowledgeMappingCapabilities = {
+  owned: { ...ownerRequest, id: "knowledge.ontology.owned", acts: [...readOntology],
+    description: "Lists the editable business definitions of published types assigned to the signed-in member.",
+    input: object({}), output: object({ workspace: nonempty, version: offset, types: { type: "array", items: object({ id: nonempty, ...definitionProperties }) } }) },
+  submit: { ...ownerRequest, id: definitionSubmission, kind: "command", effect: "write", idempotent: false,
+    requires: { scopes: ["read", "write"] }, acts: [...readOntology, { act: "create", resource: "workspace.request" }],
+    description: "Submit a change to one assigned type for approval by another organization administrator. Only approval publishes it.",
+    input: object({ expectedWorkspace: nonempty, version: publishedVersion, id: nonempty, definition: object(definitionProperties), reason: { ...nonempty, maxLength: 1000 } },
+      ["expectedWorkspace", "version", "id", "definition"]), output: object({ id: nonempty }) },
   suggestions: { ...query, id: "knowledge.ontology.suggestions", openWorld: false, acts: [...readOntology, { act: "read", resource: "knowledge.entity" }],
     description: "Lists recurring unclassified topics for an organization administrator. Counts distinct current sources the caller may read and includes up to three citations per topic.",
     input: object({ after: topicLabel }, []), output: object({ enabled: { type: "boolean" }, suggestions: { type: "array", items: object({ label: topicLabel, count: offset, evidence: { type: "array", items: sourceSchema } }) }, nextAfter: topicLabel }, ["enabled", "suggestions"]) },

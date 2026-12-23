@@ -140,6 +140,7 @@ export default {
   "approvals.error.sodAdd": "Cannot add approver due to separation of duties conflict ({reason}).",
   "approvals.error.roleConflict": "conflicting roles",
   "approvals.record.autoComment": "Auto-passed: {name} already approved an earlier step in this request.",
+  "approvals.hub.definition": "Update business definition · {name}",
   "approvals.hub.file": "File approval: {name}",
   "approvals.hub.fileId": "File approval ({id})",
   "approvals.hub.version": "Version {version}",

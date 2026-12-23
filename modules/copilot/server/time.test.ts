@@ -5,6 +5,8 @@ import type { LocalizationContext } from "@open-workspace/core/localization";
 import type { TimeMention } from "@open-workspace/copilot-contracts";
 import type { BusinessCalendarRules } from "@open-workspace/intl/business";
 import { createTimeService, fixedClock } from "@open-workspace/intl/time";
+import { projectJudgment } from "./project-judgment.ts";
+import { copilotMessages } from "./run-messages.ts";
 import { clarify, frameOf, readTimes, timeBlock, waitingFor } from "./time.ts";
 
 /*
@@ -34,6 +36,44 @@ const office: BusinessCalendarRules = {
   timeZone: "Asia/Shanghai", workingDays: [1, 2, 3, 4, 5], hours: [{ start: "09:00", end: "18:00" }],
   holidays: [{ date: "2026-11-30", name: "Company day" }], exceptions: [{ date: "2026-12-05", working: true, reason: "Make-up day" }],
 };
+
+test("project judgments use explicit source years, including a window with a shared year", async () => {
+  const time = at("2031-04-15T12:00:00Z");
+  const context = caller("Asia/Shanghai", 1, "zh-CN");
+  const timing = { frame: frameOf({ context, time }), time };
+  const messages = await copilotMessages(context);
+  const first = { source: "S1", role: "requirement", subject: "", unit: "", period: "" };
+  const check = (required: string, forecast: string, answer = "Draft") => {
+    const review = projectJudgment({ S1: { excerpt: required }, S2: { excerpt: forecast } }, [], "Check", messages, timing);
+    return review?.resolve({ purpose: "answer", answer, period: "", inputs: [{ ...first, quote: required },
+      { ...first, role: "forecast", source: "S2", quote: forecast }] }) ?? "";
+  };
+  assert.match(check("2024 年 2 月 26 日至 2 月 29 日", "2024 年 3 月 2 日"), /2024-02-29.*2 .*S1.*S2/);
+  assert.match(check("2024-12-01 to 2024-12-31", "2025-01-03"), /2024-12-31.*3 /);
+  assert.doesNotMatch(check("2 月 26 日至 2 月 28 日", "2024 年 3 月 2 日"), /2024-|2031|Draft/);
+  assert.ok(check("2024-12-01 to 2024-12-31", "2024-12-31").startsWith(messages("copilot.source.pending")));
+  const quote = "Check on May 10.";
+  const review = projectJudgment({ S1: { excerpt: quote } }, [], "Check", messages, timing);
+  const response = review?.resolve({ purpose: "answer", period: "", inputs: [{ ...first, quote }], answer: "May 10, 2031 is too late." });
+  assert.ok(response && !response.includes("2031"));
+  const partial = review?.resolve({ purpose: "extract", period: "", inputs: [{ ...first, quote, period: "May 10" }], answer: "Too late." });
+  assert.ok(partial?.includes(messages("copilot.source.year")) && partial.includes(quote));
+});
+
+test("an upcoming step cannot establish a result or promise its completion date", async () => {
+  const time = at("2031-04-15T12:00:00Z");
+  const context = caller("Asia/Shanghai", 1, "zh-CN");
+  const timing = { frame: frameOf({ context, time }), time };
+  const messages = await copilotMessages(context);
+  const rule = { source: "S1", role: "requirement", subject: "", unit: "", period: "", quote: "A permit is required to enter." };
+  const observed = { ...rule, source: "S2", role: "actual", quote: "A permit review is scheduled tomorrow." };
+  const review = projectJudgment({ S1: { excerpt: rule.quote }, S2: { messages: [{ text: observed.quote }] } }, [], "Enter?", messages, timing);
+  for (const verdict of ["ready", "hold"]) {
+    const decision = { mode: "all", verdict, next: "Collect the permit tomorrow.", checks: [{ condition: "permit", satisfiedBy: "S2" }] };
+    const reply = review?.resolve({ decision, purpose: "answer", answer: "Permit guaranteed.", period: "", inputs: [rule, observed] });
+    assert.equal(reply, messages("copilot.source.scheduled", { plan: observed.quote, rule: rule.quote }) + " [S1][S2]");
+  }
+});
 
 test("the frame names the clock, the zone, the week rule and the calendar, and says which the task named (GLB-051, GLB-052)", () => {
   // Wednesday 25 November 2026, 10:00 in Shanghai.

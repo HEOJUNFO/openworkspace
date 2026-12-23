@@ -469,7 +469,7 @@ function TurnView({ turn, target, store, sourceLabels, showFeedbackRequest }: { 
     {run.flowDraft && <a className="cp-chip cp-flow-preview" href={`#/flows/f/${encodeURIComponent(run.flowDraft)}`}>{t("copilot.flow.previewDraft")}</a>}
     {turn.proofreading && run.state === "done" && !run.answer && <p role="status">{t("copilot.doc.noCorrections")}</p>}
     <UsedSkills run={run}/>
-    <SourceCitations citations={run.sourceCitations} sources={sourceLabels}/>
+    <SourceCitations citations={run.sourceCitations} sources={sourceLabels} answer={run.answer}/>
     {!working && !dismissed && run.answer.trim() && <>
       <div className="cp-turn-actions">
         <ReadAloud run={run} owner={store.voiceOwner}/>

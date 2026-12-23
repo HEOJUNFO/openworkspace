@@ -19,6 +19,7 @@ export default {
   "notifications.test.body": "发送于{time}。此设备收到即表示已设置完成。",
   "notifications.mail.open": "打开：{link}",
   "notifications.mail.footer": "你收到此邮件是因为工作区会通知你此事。可在工作区的“通知”中更改通知内容。",
+  "notifications.request.review": "{who} 提交了“{name}”的变更申请",
   "notifications.request.asked": "{kind, select, confirmation {{who} 请你确认一项操作} access {{named, select, yes {{who} 申请访问“{name}”} other {{who} 申请访问一个文件}}} grant {{who} 向你申请一项权限} exception {{who} 申请规则例外} other {{who} 等待你的决定}}",
   "notifications.request.ended": "{state, select, approved {{kind, select, access {{named, select, yes {你现在可以访问“{name}”} other {你的访问申请已获批准}}} other {你的申请已获批准}}} declined {你的申请已被拒绝} lapsed {你的申请无人按时处理，已失效} cancelled {你的申请已撤回} other {你的申请已结束}}",
   "notifications.request.about": "{text}",

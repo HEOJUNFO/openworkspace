@@ -210,7 +210,7 @@ export function modelMessages(transcript: PiMessage[], linkedFlow?: AgentTask["l
  * The stream function pi calls for every model request: one `ModelService.generate` with the run's use, its text
  * streamed to pi as it arrives and its tool calls handed over at the end. A failure is told in the stream, as pi asks.
  */
-export function streamOver(models: Pick<ModelService, "generate">, task: Pick<AgentTask, "use" | "context" | "siteDraft" | "sourceRead" | "authorizeSources" | "authorizeHistory" | "lookup" | "maxTurns" | "onModelSource" | "officeFiles" | "contextSources" | "searchReadback" | "linkedFlow" | "offerSearch" | "prepareSearch" | "selectedSheet" | "initialRead" | "answerReview">, visible?: ReadonlySet<string>, pending?: ReadonlyMap<string, number>, required?: ReadonlySet<string>, inspectDocuments = false): StreamFn {
+export function streamOver(models: Pick<ModelService, "generate">, task: Pick<AgentTask, "use" | "context" | "siteDraft" | "sourceRead" | "authorizeSources" | "authorizeHistory" | "lookup" | "maxTurns" | "onModelSource" | "officeFiles" | "contextSources" | "searchReadback" | "linkedFlow" | "offerSearch" | "prepareSearch" | "selectedSheet" | "initialRead" | "answerReview" | "projectJudgment">, visible?: ReadonlySet<string>, pending?: ReadonlyMap<string, number>, required?: ReadonlySet<string>, inspectDocuments = false): StreamFn {
   let refresh: (AgentTask["initialRead"] & { draft?: boolean }) | undefined = task.initialRead;
   let requestedSource = false;
   let requestedAttachments = false;
@@ -406,7 +406,9 @@ export function streamOver(models: Pick<ModelService, "generate">, task: Pick<Ag
           messages = [{ role: "system", content: system }];
           messages.push({ role: "user", content: original });
         }
-        const schema = lookup?.responseSchema(messages);
+        const judgment = task.projectJudgment;
+        if (judgment) messages.unshift({ role: "system", content: judgment.instruction });
+        const schema = judgment?.schema ?? lookup?.responseSchema(messages);
         const clockMessage = lookup?.needsClockMessage() ? await copilotMessages(task.context) : undefined;
         const request = { use: task.use, messages, ...(schema && { output: schema }), ...((source || task.authorizeSources || task.authorizeHistory) && { authorize: async () => {
           await task.authorizeHistory?.();
@@ -462,12 +464,24 @@ export function streamOver(models: Pick<ModelService, "generate">, task: Pick<Ag
             ...(task.siteDraft && !summarizeDraft && offered.some(tool => tool.name === "sites_project_create" || tool.name === "sites_draft_update") &&
               { maxOutputTokens: Math.min(model.maxTokens, Math.max(4096, 16_384 - requestCost({ messages, tools: offered }))) }),
             ...(proposal && { output: proposal === "slideTitle" ? slideTitle : proposal === "slideText" ? slideText : replyBody }),
-            ...(!summarizeDraft && !lookup && !review && !office && !needsSource && !compose && !proposal && !conversationSummary && !documents && { onText: forward }),
+            ...(!judgment && !summarizeDraft && !lookup && !review && !office && !needsSource && !compose && !proposal && !conversationSummary && !documents && { onText: forward }),
           }, task.context);
           // Some compatible providers emit another call even on a tool-free
           // final turn. Never execute it or report its requested changes as saved.
           if (summarizeDraft && answer.toolCalls.length) {
             answer = { ...answer, finish: "stop", text: (await copilotMessages(task.context))("copilot.output.unverified"), toolCalls: [] };
+          }
+          if (judgment) {
+            let correction: string | undefined;
+            let result = !answer.toolCalls.length && answer.finish === "stop"
+              ? judgment.resolve(answer.output, reason => { correction = reason; }) : undefined;
+            if ((!result || correction) && !answer.toolCalls.length && answer.finish === "stop" && modelCalls < task.maxTurns) {
+              modelCalls++;
+              answer = await models.generate({ ...request, messages: [{ role: "system",
+                content: correction ?? "The premises did not match. Select short contiguous quotes from the original records. Never combine passages or add labels to a quote." }, ...messages] }, task.context);
+              if (!answer.toolCalls.length && answer.finish === "stop") result = judgment.resolve(answer.output) ?? result;
+            }
+            answer = { ...answer, finish: "stop", text: result ?? judgment.unavailable, toolCalls: [] };
           }
           if (lookup && !answer.toolCalls.length) answer.text = lookup.resolve(answer.text, answer.output, clockMessage);
           if (lookup && !answer.toolCalls.length && budget > 1 && lookup.complete() && !lookup.verify(answer.text)) {

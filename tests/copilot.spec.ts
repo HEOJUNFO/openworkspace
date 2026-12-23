@@ -627,6 +627,36 @@ test("same-name connections keep their own selection without displaying internal
   ]);
 });
 
+test("project answers display the frozen source text and its destination independently of the model", async ({ page, request }) => {
+  const call = ok(request);
+  const project = await call("projects.project.create", { title: "Workshop handover " + Date.now() });
+  const text = "The regional team must sign off before any equipment is moved.";
+  const file = await call("office.document.create", { kind: "doc", name: "Handover notes", text });
+  try {
+    await call("projects.project.bind", {
+      projectId: project.id, resource: { workspace: project.workspaceId, type: "drive.file", id: file.id }, bindingRole: "primary_artifact",
+    });
+    await call("office.doc.write", { id: file.id, mode: "replace", text: "New instructions after binding." });
+    await page.goto("/#/files");
+    const side = await openPanel(page);
+    await composer(page).fill("@Workshop");
+    await side.getByRole("option").filter({ hasText: project.title }).click();
+    await page.keyboard.insertText("Who signs off?");
+    await script([{ text: JSON.stringify({ purpose: "answer", period: "",
+      decision: { mode: "none", verdict: "none", checks: [], next: "" }, answer: "A local manager signs off. [ S1 ]",
+      inputs: [{ source: "S1", quote: text, role: "evidence", subject: "", period: "", unit: "" }] }) }]);
+    await side.locator(".cp-send").click();
+    const source = side.locator(".cp-source-excerpt");
+    await expect(source.locator("blockquote")).toHaveText(text);
+    await expect(source.getByRole("link")).toHaveAttribute("href", "#/file/" + file.id + "?viewSnapshot=1&nativeRevision=1");
+    await expect(source).not.toContainText("local manager");
+    await expect(source).not.toContainText("New instructions");
+    expect(await source.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  } finally {
+    await capability(request, "projects.project.archive", { projectId: project.id });
+  }
+});
+
 test("@ can narrow a named project to its linked tasks without sending the current page (AGF-033)", async ({ page, request }) => {
   const call = ok(request);
   const project = await call("projects.project.create", { title: "秋季新品发布会 " + Date.now() });
@@ -819,8 +849,9 @@ test("Office cards follow the actual destination when worktrees are off, enabled
     const draft = await edit(4, "Chair");
     const [branch] = await call("office.worktree.list", { id });
     await expect(draft).toHaveAttribute("data-review", "written");
-    await expect(draft.locator("a")).toHaveAttribute("href", "#/file/" + id + "/worktree/" + branch.id);
-    await expect(draft.locator(".cp-output-actions")).toHaveCount(0);
+    await expect(draft.locator(".cp-output-open")).toHaveAttribute("href", "#/file/" + id + "/worktree/" + branch.id);
+    await expect(draft.getByRole("link", { name: "Go to pending changes" })).toHaveAttribute("href", "#/copilot/approvals");
+    await expect(draft.locator(".cp-output-actions button")).toHaveCount(0);
     await expect(draft.locator(".ow-copy-action")).toHaveCount(0);
     if ((await (await request.get("/workspace-api/server")).json()).modules.covers?.ready) {
       await draft.locator(".cp-output-preview img").scrollIntoViewIfNeeded();

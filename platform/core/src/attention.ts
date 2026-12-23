@@ -186,6 +186,8 @@ export interface AttentionHistoryEntry {
 
 /** Optional structured attention metadata a module passes into `NotificationRequest.attention`. */
 export interface NotificationAttentionInput {
+  /** Keep a personal review in its recipient’s inbox, without pop-ups, device pushes or absence forwarding. */
+  inboxOnly?: boolean;
   kind: string;
   level?: AttentionLevel;
   levelReason?: string;

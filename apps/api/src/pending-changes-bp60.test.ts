@@ -164,10 +164,14 @@ async function waitRun(ok: ReturnType<typeof helpers>["ok"], ada: Headers, promp
     resources: [{ workspace: "default", type: "drive.file", id: fileId }],
   };
   const started = await ok<{ id: string }>("copilot.run.start", { prompt, context: sheetCtx }, ada);
+  return completedRun(ok, ada, started.id);
+}
+
+async function completedRun(ok: ReturnType<typeof helpers>["ok"], ada: Headers, id: string) {
   for (let i = 0; i < 400; i++) {
-    const { run } = await ok<{ run: { state: string; steps: { capability: string; outcome: string; reason?: string }[] } }>(
+    const { run } = await ok<{ run: { state: string; answer: string; error?: string; steps: { capability: string; outcome: string; reason?: string }[] } }>(
       "copilot.run.read",
-      { id: started.id },
+      { id },
       ada,
     );
     if (["done", "failed", "cancelled"].includes(run.state)) return run;
@@ -594,12 +598,27 @@ dualDb("PND-BP-AT-05: preference_pair (highest), multi_turn (high), negative (hi
   assert.match(JSON.stringify((await ok<{ values: unknown }>("office.sheet.read", { id: sheet }, ada)).values), /325/);
 
   // 3. Discard records negative (high) label!
+  const captureCount = async () => (await server.database.learning.listCaptures("default", { userId: "ada" })).length;
+  const beforeDiscard = await captureCount();
   await mcpTool("office.sheet.write", { id: sheet, cell: "A5", rows: [["Q4", 400]] }, assistant.headers);
   const [p3] = (await ok<{ items: PendingChangeView[] }>(pcIds.list, { targetId: sheet }, ada)).items;
   const discarded = await ok<PendingChangeView>(pcIds.discard, { id: p3.id, reason: "Outdated projection" }, ada);
   assert.equal(discarded.status, "discarded");
   assert.equal(discarded.decisionLabel?.kind, "negative");
   assert.equal(discarded.decisionLabel?.weight, "high");
+  assert.equal(discarded.decisionLabel?.learningExcluded, true);
+  assert.equal(await captureCount(), beforeDiscard);
+
+  // The reviewer can also confirm a one-off correction without sampling it or creating a capture.
+  await mcpTool("office.sheet.write", { id: sheet, cell: "A5", rows: [["Q4", 450]] }, assistant.headers);
+  const [p4] = (await ok<{ items: PendingChangeView[] }>(pcIds.list, { targetId: sheet }, ada)).items;
+  const privateConfirm = await ok<PendingChangeView>(pcIds.confirm, {
+    id: p4.id, fromCard: true, sampleForReview: true, excludeFromLearning: true,
+  }, ada);
+  assert.equal(privateConfirm.status, "confirmed");
+  assert.equal(privateConfirm.decisionLabel?.learningExcluded, true);
+  assert.equal(privateConfirm.decisionLabel?.sampledForReview, false);
+  assert.equal(await captureCount(), beforeDiscard);
 });
 
 dualDb("PND-BP-AT-06: staleness sweep (7d remind / 30d discard), sibling conflict, BP26 quota, narrowing config, guest & service refusal", async (context, _engine, vars) => {
@@ -1203,8 +1222,11 @@ dualDb("F1 regressions: outside-agent pending lock, Attention wiring & detail un
   assert.equal(afterDiscard.status, "discarded");
   assert.equal(afterDiscard.decisionLabel?.kind, "negative");
   assert.equal(afterDiscard.decisionLabel?.weight, "high");
+  assert.equal(afterDiscard.decisionLabel?.learningExcluded, true);
   const discardAudits = await ok<AuditRecord[]>("admin.audit.list", { resource: a1Pending[0].id }, ada);
-  assert.ok(discardAudits.some((a) => a.capability === "office.worktree.discard" && a.operation?.pendingChange?.decisionLabel?.kind === "negative"), JSON.stringify(discardAudits));
+  const audited = discardAudits.find(a => a.capability === "office.worktree.discard" && a.operation?.pendingChange)?.operation?.pendingChange;
+  assert.equal(audited?.decisionLabel?.kind, "negative");
+  assert.equal(audited?.decisionLabel?.learningExcluded, true);
 
   // 5. BP54 org-wide audience + modelId/provider propagation + sampledForReview attention routing!
   // Seed a configured stub model connection so BP54 learning capabilities are ready (BP70 / Part P.3).
@@ -1289,4 +1311,181 @@ dualDb("F1 regressions: outside-agent pending lock, Attention wiring & detail un
   assert.equal(matchedCapture.audience, "org_wide");
   assert.equal(matchedCapture.outcome, "accepted");
   assert.ok(matchedCapture.objectTypes?.includes("sampled_for_review"), JSON.stringify(matchedCapture));
+});
+
+dualDb("A selected contract edit needs a save receipt before Copilot reports a draft", async (context, _engine, vars) => {
+  const server = await accountsServer(context, vars);
+  const { ok } = helpers(server);
+  const ada = await server.person("ada", "admin");
+  await configureCopilot(server, ok, ada);
+  await ok("admin.setting.change", { key: "features.worktree.enabled", value: true, expectedVersion: 0 }, ada);
+  const selected = "Payment within 60 days.";
+  const { id } = await ok("office.document.create", { kind: "doc", name: "Renewal", text: selected }, ada);
+  await ok("office.review.update", { id, expectedVersion: 0, enabled: true }, ada);
+  const unit = await server.call("POST", "/workspace-api/files/" + id + "/unit", {}, ada);
+  const range = { start: 0, end: selected.length, revision: unit.body.revision };
+  const resource = { workspace: "default", type: "drive.file", id };
+  const ask = async (responses: object[]) => {
+    await script(responses);
+    const run = await ok("copilot.run.start", {
+      prompt: "请直接修改选中的条款，把 60 日改为 30 日，完成后简短说明。",
+      context: {
+        schemaVersion: 1, contextId: "edit-" + id, workspaceId: "default", moduleId: "office",
+        surfaceId: "doc:" + id, providerId: "office.doc", capturedAt: Date.now(), resources: [resource], selection: range,
+        contentRefs: [{ resource, capability: "office.doc.read", input: { id, range }, description: "Selected payment terms" }],
+      },
+    }, ada);
+    return completedRun(ok, ada, run.id);
+  };
+  const read = { toolCalls: [{ name: "office_doc_read", arguments: { id, range } }] };
+  const claim = { text: "The original contract was updated." };
+  const withoutSave = await ask([read, claim]);
+  assert.equal(withoutSave.state, "failed");
+  assert.equal(withoutSave.answer, "");
+  assert.match(withoutSave.error ?? "", /saved edit/);
+  const draft = await ask([read, {
+    toolCalls: [{ name: "office_doc_write", arguments: { id, mode: "selection", text: "Payment within 30 days.", range } }],
+  }, claim]);
+  assert.equal(draft.state, "done", JSON.stringify(draft));
+  assert.match(draft.answer, /draft.*original is unchanged/);
+  assert.doesNotMatch(draft.answer, /was updated/);
+  assert.equal(JSON.parse(await ok("office.doc.read", { id }, ada)), selected);
+});
+
+dualDb("Document review references stay personal, scoped to both bindings and outside learning", async (context, _engine, vars) => {
+  const server = await accountsServer(context, vars);
+  const { ok, mcpTool } = helpers(server);
+  const ada = await server.person("ada", "admin");
+  const bob = await server.person("bob", "member");
+  await configureCopilot(server, ok, ada);
+  const list = "copilot.pendingchange.references";
+  const save = "copilot.pendingchange.reference";
+  const call = (id: string, input: object) => ok(id, input, ada);
+  await call("admin.setting.change", { key: "features.worktree.enabled", value: true, expectedVersion: 0 });
+  const file = await call("office.document.create", { kind: "sheet", name: "Payment terms", rows: [["Days"], [60]] });
+  await call("office.review.update", { id: file.id, expectedVersion: 0, enabled: true });
+  const space = await call("chat.conversation.create", { kind: "space", name: "Renewal", people: [] });
+  const text = "The customer requested 60 days for this renewal.";
+  const message = await call("chat.message.send", { conversation: space.id, text });
+  const createProject = async (title: string) => {
+    const { id: projectId } = await call("projects.project.create", { title });
+    const resource = (type: string, id: string) => ({ workspace: "default", type, id });
+    const doc = await call("projects.project.bind", { projectId, resource: resource("drive.file", file.id), bindingRole: "primary_artifact" });
+    const source = await call("projects.project.bind", {
+      projectId, resource: resource("chat.message", message.id), bindingRole: "supporting", pinnedRevision: String(message.edited ?? message.sentAt),
+      communication: { kind: "message", conversation: space.id, quote: { exact: text } },
+    });
+    return { projectId, documentBinding: doc.id, sourceBinding: source.id };
+  };
+  const renewal = await createProject("Renewal");
+  const other = await createProject("Another contract");
+  await script([
+    { toolCalls: [{ name: "office_sheet_write", arguments: { id: file.id, cell: "A2", rows: [[30]] } }] },
+    { text: "Prepared a standard payment term for review." },
+  ], "Use 30 days");
+  const run = await waitRun(ok, ada, "Use 30 days", file.id);
+  assert.equal(run.state, "done", JSON.stringify(run));
+  const [change] = (await call(pcIds.list, { targetId: file.id })).items;
+  assert.ok(change?.worktreeId);
+  const id = change.id;
+  const choose = { id, projectId: renewal.projectId };
+  const input = { id, ...renewal };
+  const candidates = await call(list, { id });
+  assert.equal(candidates.projects.length, 2);
+  assert.deepEqual(candidates.choices, []);
+  assert.equal((await call(list, choose)).choices[0].title, text);
+  assert.equal((await server.capability(save, { ...input, sourceBinding: other.sourceBinding }, ada)).status, 404);
+  assert.equal((await server.capability(save, input, bob)).status, 404);
+  assert.equal((await mcpTool(save, input, ada)).output.changed, true);
+  assert.equal((await call(save, input)).changed, false);
+  const events = await call("admin.event.list", { type: "copilot.pendingchange.referencechanged" });
+  assert.deepEqual(events.map((event: { data: object }) => event.data), [{ change: "added" }]);
+  const saved = (await mcpTool(list, {}, ada)).output.choices[0];
+  assert.ok(saved.savedId);
+  assert.equal((await server.capability(save, { id }, ada)).status, 400);
+  assert.equal((await server.capability(save, { id, remove: saved.savedId }, ada)).status, 400);
+  assert.deepEqual((await ok(list, {}, bob)).choices, []);
+  assert.equal((await ok(save, { remove: saved.savedId }, bob)).changed, false);
+  assert.equal((await call(pcIds.discard, { id })).decisionLabel.learningExcluded, true);
+  assert.equal((await call(list, choose)).choices[0].savedId, saved.savedId);
+  const ask = async (...projects: string[]) => {
+    await script([{ text: JSON.stringify({ purpose: "answer", period: "",
+      decision: { mode: "none", verdict: "none", checks: [], next: "" }, answer: "Review the payment terms [S1].",
+      inputs: [{ source: "S1", role: "evidence", quote: "60", period: "", unit: "", subject: "" }] }) }]);
+    const sourceSelection = projects.map(projectId => ({ kind: "project", projectId }));
+    const started = await call("copilot.run.start", { prompt: "Review payment terms", sourceSelection });
+    const run = await completedRun(ok, ada, started.id);
+    assert.equal(run.state, "done", JSON.stringify(run));
+    const requests = await (await fetch(`http://127.0.0.1:${stub.port}/stub/requests`)).json() as { messages?: { content: string }[] }[];
+    const message = requests.at(-1)?.messages?.at(-1);
+    assert.ok(message);
+    return { id: started.id, evidence: JSON.parse(message.content).evidence };
+  };
+  const review = await ask(renewal.projectId);
+  const [pair] = review.evidence.projects[0].reviewReferences;
+  const { run: linkedRun } = await call("copilot.run.read", { id: review.id });
+  assert.deepEqual(linkedRun.sourceCitations[0].reviewReferences, [pair]);
+  const items = linkedRun.sourceCitations[0].items;
+  assert.equal(items.find((item: { tag: string }) => item.tag === pair.source).quotes[0].text, text);
+  assert.equal(items.find((item: { tag: string }) => item.tag === pair.document).quotes[0].text, "Days\n60");
+  assert.equal(review.evidence.sources[pair.document].title, "Payment terms");
+  assert.equal(review.evidence.sources[pair.source].excerpt, text);
+  const captured = () => server.database.learning.listCaptures("default", { userId: "ada" });
+  assert.equal((await captured()).length, 0);
+  assert.equal((await ask(other.projectId)).evidence.projects[0].reviewReferences, undefined);
+  const comparison = await ask(renewal.projectId, other.projectId);
+  for (const project of comparison.evidence.projects) assert.equal(project.reviewReferences, undefined);
+  const template = await call("approvals.template.create", {
+    slug: "terms-review", name: "Review terms", description: "Review a proposed change to payment terms",
+    formSchema: { fields: [{ id: "note", label: "Purpose", type: "short_text", required: true }] },
+    chainSpec: { nodes: [{
+      id: "review", kind: "step", label: "Review", mode: "any_one", target: { kind: "users", userIds: ["bob"] },
+    }] },
+  });
+  await call("approvals.template.publish", { id: template.id });
+  const { binding } = await call("projects.project.approval.start", {
+    projectId: other.projectId, title: "Terms exception", templateId: template.id, formValues: { note: "Review only" },
+  });
+  const approval = { id, ...other, sourceBinding: binding.id };
+  const choices = (await call(list, { id, projectId: other.projectId })).choices;
+  assert.ok(choices.some((c: { kind: string; title: string }) => c.kind === "approval" && c.title === "Terms exception"));
+  const beforeLink = await ask(other.projectId);
+  assert.equal((await call(save, approval)).changed, true);
+  const original = (await call("copilot.run.read", { id: beforeLink.id })).run;
+  assert.ok(original.answer);
+  assert.equal(original.sourceCitations[0].reviewReferences, undefined);
+  const managed = await call(list, { projectId: other.projectId });
+  assert.equal(managed.projects.length, 2);
+  assert.equal(managed.choices.length, 1);
+  const { evidence, id: withLink } = await ask(other.projectId);
+  const [linked] = evidence.projects[0].reviewReferences;
+  assert.equal(evidence.sources[linked.source].title, "Terms exception");
+  assert.equal(evidence.sources[linked.source].status, "pending");
+  assert.equal(evidence.sources[linked.source].recordedApproved, false);
+  await call(save, { remove: managed.choices[0].savedId });
+  assert.equal((await call("copilot.run.read", { id: withLink })).run.answer, "");
+  assert.equal((await call("copilot.run.read", { id: beforeLink.id })).run.answer, original.answer);
+  assert.equal((await ask(other.projectId)).evidence.projects[0].reviewReferences, undefined);
+  const captures = await captured();
+  assert.ok(captures.some(c => c.kind === "trajectory"), "Ordinary project questions still use the configured learning policy");
+  assert.ok(!captures.some(c => c.sourceResourceId === file.id || c.capabilityIds.includes("office.sheet.write")), JSON.stringify(captures));
+  await call("admin.setting.change", { key: "copilot.agentMemory", value: false, expectedVersion: 0 });
+  assert.equal((await server.capability(save, input, ada)).status, 403);
+  const restricted = (await call("copilot.run.read", { id: review.id })).run;
+  assert.equal(restricted.answer, "");
+  assert.deepEqual(restricted.sourceCitations, []);
+  assert.deepEqual((await call("copilot.run.read", { id: review.id })).run.sourceCitations, []);
+  assert.equal((await ask(renewal.projectId)).evidence.projects[0].reviewReferences, undefined);
+  await call("admin.setting.change", { key: "copilot.agentMemory", expectedVersion: 1 });
+  const selected = await call("projects.project.get", { projectId: renewal.projectId });
+  const source = selected.bindings.find((binding: { id: string }) => binding.id === renewal.sourceBinding);
+  assert.equal((await call("projects.project.unbind", {
+    projectId: renewal.projectId, resource: source.resource, bindingId: source.id,
+  })).removed, true);
+  const hidden = await call(list, {});
+  assert.deepEqual(hidden.choices, []);
+  assert.deepEqual(hidden.unavailable, [saved.savedId]);
+  assert.doesNotMatch(JSON.stringify(hidden), /customer requested/);
+  assert.equal((await call(save, { remove: saved.savedId })).changed, true);
+  assert.deepEqual((await call(list, {})).unavailable, []);
 });

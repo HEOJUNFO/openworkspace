@@ -316,7 +316,12 @@ test("project references, traceable relationships, scoped follow-ups and revocat
     await expect(field).toHaveValue("\u8bf7\u7528 @\u9879\u76ee\u5c0f\u7ed3 \u6bd4\u8f83@\u4f01\u4e1a\u7248\u53d1\u5e03 \u548c @\u5ba2\u6237 A \u4ea4\u4ed8 \u7684\u8fc1\u79fb\u51c6\u5907\u60c5\u51b5\u3002");
     await capture("04-prompt");
     const answer = "\u4e24\u4e2a\u9879\u76ee\u90fd\u5173\u8054\u4e86\u300a\u4f01\u4e1a\u7248\u8fc1\u79fb\u6e05\u5355\u300b[S1]\u3002\u4f01\u4e1a\u7248\u53d1\u5e03\u524d\u8fd8\u9700\u8981\u8865\u9f50\u8fc1\u79fb\u6307\u5357\u548c\u56de\u6eda\u65b9\u6848\u3002";
-    await reader.request.post("http://127.0.0.1:" + model.port + "/stub/script", { data: { model: "gpt-4.1", responses: [{ text: answer }, { text: "\u8bf7\u6838\u5bf9\u8fc1\u79fb\u6e05\u5355\u3002[S1]" }] } });
+    const reply = (answer: string) => ({ text: JSON.stringify({ purpose: "answer", period: "",
+      decision: { mode: "none", verdict: "none", checks: [], next: "" }, answer,
+      inputs: [{ source: "S1", quote: "Migration", role: "evidence", subject: "", period: "", unit: "" }] }) });
+    await reader.request.post("http://127.0.0.1:" + model.port + "/stub/script", {
+      data: { model: "gpt-4.1", responses: [reply(answer), reply("\u8bf7\u6838\u5bf9\u8fc1\u79fb\u6e05\u5355\u3002[S1]")] },
+    });
     const ids: string[] = [];
     const submit = async () => {
       const started = reader.waitForResponse(r => r.url().endsWith("/capabilities/copilot.run.start"));

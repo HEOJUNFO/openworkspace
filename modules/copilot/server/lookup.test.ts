@@ -34,6 +34,15 @@ function read(capability: string): AgentTool {
   };
 }
 
+test("a Chinese request to edit a contract and explain the edit can write, while questions and refusals remain read-only", () => {
+  const edit = lookupIntent("请直接修改这份合同，将第四条中的 60 日改为 30 日，完成后简短说明。");
+  assert.equal(edit.readOnly, false);
+  assert.equal(edit.specific, false);
+  for (const prompt of ["请直接说明这份合同应该如何修改。", "请不要直接修改这份合同，只说明差异。", "请直接修改这份合同吗？先不要修改。"]) {
+    assert.equal(lookupIntent(prompt).readOnly, true, prompt);
+  }
+});
+
 test("discovery separates information requests from explicit changes in both languages", () => {
   for (const text of ["Who approved the change in this document?", "检查各组的排班，有什么冲突？", "Tell me what to send. Do not send it."]) {
     assert.equal(lookupIntent(text).readOnly, true);

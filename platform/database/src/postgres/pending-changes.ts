@@ -1,14 +1,31 @@
-import type { PendingChangesRepository } from "@open-workspace/server-core/pending-changes";
+import type { PendingChangesRepository, ReviewReference } from "@open-workspace/server-core/pending-changes";
 import {
   directSecretaryEditColumns, directSecretaryEditFromRow, directSecretaryEditValues,
   pendingChangeColumns, pendingChangeFromRow, pendingChangeValues,
   promptInjectionFlagColumns, promptInjectionFlagFromRow, promptInjectionFlagValues,
+  reviewReferenceColumns,
   type DirectSecretaryEditRow, type PendingChangeRow, type PromptInjectionFlagRow,
 } from "../schema/pending-changes.ts";
 import { repositoryOf, type PostgresDatabase } from "./database.ts";
 
 export function postgresPendingChanges(database: PostgresDatabase): PendingChangesRepository {
   return repositoryOf<PendingChangesRepository>(database, {
+    async reviewReferences(on, workspace, owner, projectId) {
+      return (await on.query<ReviewReference>(`SELECT ${reviewReferenceColumns} FROM copilot_review_references
+        WHERE workspace_id = $1 AND owner_user_id = $2${projectId ? " AND project_id = $3" : ""} ORDER BY id COLLATE "C"`,
+        projectId ? [workspace, owner, projectId] : [workspace, owner])).rows;
+    },
+    async addReviewReference(on, workspace, owner, ref) {
+      const result = await on.query(`INSERT INTO copilot_review_references (workspace_id, owner_user_id, id, project_id, document_binding, source_binding)
+        VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+        [workspace, owner, ref.id, ref.projectId, ref.documentBinding, ref.sourceBinding]);
+      return (result.rowCount ?? 0) > 0;
+    },
+    async removeReviewReference(on, workspace, owner, id) {
+      const result = await on.query("DELETE FROM copilot_review_references WHERE workspace_id = $1 AND owner_user_id = $2 AND id = $3",
+        [workspace, owner, id]);
+      return (result.rowCount ?? 0) > 0;
+    },
     async getPendingChange(on, workspaceId, id) {
       const row = (await on.query<PendingChangeRow>("SELECT * FROM pending_changes WHERE workspace_id = $1 AND id = $2", [workspaceId, id])).rows[0];
       return row && pendingChangeFromRow(row);

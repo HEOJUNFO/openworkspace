@@ -27,6 +27,10 @@ Migration 868 adds `office_template_types` and an optional foreign key on `offic
 - The contract test harness that runs one set of tests against both
 - The command that moves an installation from SQLite to PostgreSQL
 
+Migration 881 adds `copilot_review_references` to the pending changes tables on both engines.
+Each private link stores the workspace, reviewer, link, project and two binding IDs.
+Projects resolve the current sources. See [decision 0136](../../docs/decisions/0136-private-review-references.md).
+
 ## Offers to others
 
 - A database handle and a transaction scope; each module's repository interface is answered here

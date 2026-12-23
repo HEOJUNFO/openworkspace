@@ -100,7 +100,18 @@ export interface PendingChangeListFilter {
   limit?: number;
 }
 
+/** Personal cross-references between two existing project bindings. Never store source text here. */
+export interface ReviewReference {
+  id: string;
+  projectId: string;
+  documentBinding: string;
+  sourceBinding: string;
+}
+
 export interface PendingChangesRepository {
+  reviewReferences(workspace: string, owner: string, projectId?: string): Promise<ReviewReference[]>;
+  addReviewReference(workspace: string, owner: string, reference: ReviewReference): Promise<boolean>;
+  removeReviewReference(workspace: string, owner: string, id: string): Promise<boolean>;
   getPendingChange(workspaceId: string, id: string): Promise<PendingChangeRecord | undefined>;
   getPendingChangeByWorktree(workspaceId: string, worktreeId: string): Promise<PendingChangeRecord | undefined>;
   getPendingChangeByRequest(workspaceId: string, requestId: string): Promise<PendingChangeRecord | undefined>;

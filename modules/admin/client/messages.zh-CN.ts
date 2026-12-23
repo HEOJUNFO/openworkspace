@@ -242,7 +242,7 @@ export default {
   "admin.mappings.outside": "映射来自 Studio 连接的记录",
   "admin.mappings.details": "查看原始数据",
   "admin.mappings.ownerHint": "选填",
-  "admin.mappings.typeHint": "以 org. 开头，后接大写字母开头的名称，例如 org.Contract。",
+  "admin.mappings.typeHint": "以 org. 开头，后接大写字母开头的名称，例如 org.Contract。负责人可在审批中心提交业务定义变更。",
   "admin.mappings.relationHint": "以 org. 开头，后接小写字母开头的名称，例如 org.belongsTo。",
   "admin.mappings.unavailable": "当前没有可用的匹配连接，请检查标识和访问权限。",
   "admin.mappings.openConnections": "查看 Studio 连接",

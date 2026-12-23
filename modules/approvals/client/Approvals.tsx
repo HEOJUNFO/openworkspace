@@ -698,6 +698,8 @@ export function ApprovalInbox({ app, base, route }: EmbeddedPageProps & { app?: 
                         </div>
 
                         <div className="ap-card-actions">
+                          {item.kind === "definition" && item.status === "pending" &&
+                            <a className="ap-definition-review" href={item.link}>{t("approvals.definition.review")}</a>}
                           {!selected && item.canDecide && (
                             <>
                               <button
@@ -740,7 +742,8 @@ export function ApprovalInbox({ app, base, route }: EmbeddedPageProps & { app?: 
                       </div>
 
                       <div className="ap-card-meta">
-                        <span>{t("approvals.detail.requester", { name: item.requester.name })}</span>
+                        {item.kind === "definition" ? <PersonChip id={item.requester.id} name={item.requester.name} size={22}/>
+                          : <span>{t("approvals.detail.requester", { name: item.requester.name })}</span>}
                         {item.fileVersionNumber !== undefined && <strong>{t("approvals.fileVersion", { version: item.fileVersionNumber })}</strong>}
                         {item.dueAt && item.status === "pending" && <span>{t("approvals.due", { date: formatTime(item.dueAt, locale) })}</span>}
                         {(item.kind === "file" || item.kind === "template") && <span>{item.classification?.name ?? t("approvals.unclassified")}</span>}
@@ -751,7 +754,7 @@ export function ApprovalInbox({ app, base, route }: EmbeddedPageProps & { app?: 
                             {item.currency ? displayMoney(item.amount, item.currency) : item.amount}
                           </strong>
                         )}
-                        <span>{formatTime(item.updatedAt, locale)}</span>
+                        {(item.kind !== "definition" || item.status !== "pending") && <span>{formatTime(item.updatedAt, locale)}</span>}
                       </div>
 
                       {item.summary && item.summary !== item.title && (item.kind === "file"

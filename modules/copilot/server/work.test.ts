@@ -32,6 +32,8 @@ import { notificationTexts } from "./notification-texts.ts";
 import { createPolicy, policySettings } from "./policy.ts";
 import type { Profiles } from "./profile.ts";
 import { memoryAiFeedback } from "./feedback-repository.ts";
+import { projectJudgment } from "./project-judgment.ts";
+import { copilotMessages } from "./run-messages.ts";
 import { projectEvidence } from "./project-evidence.ts";
 import type { SelectedRunSources } from "./selected-sources.ts";
 import { createRuns } from "./runs.ts";
@@ -740,6 +742,133 @@ test("a month of personal project work follows changed priorities, habits, inter
   const neutral = reset.flatMap(row => row.agenda ?? []);
   assert.deepEqual(neutral.map(row => [row.projectId, row.block?.start.slice(11, 16)]), [["a", "09:30"], ["b", "10:00"]]);
   assert.deepEqual(w.calls, []);
+});
+
+test("project vocabulary only uses admitted types and reopens published terms on replay", async () => {
+  const w = await world();
+  const actor = await w.work.routineActor(ada);
+  const project = { id: "venue", workspaceId: "acme", title: "Venue", state: "active", participants: [],
+    bindings: [{ id: "record", projectId: "venue", retained: true, pinnedNativeRevision: 1,
+      resource: { id: "hall", type: "drive.file", workspace: "acme" } }] };
+  const quote = "Reservation on hold";
+  const file = { fileId: "hall", name: "Status", kind: "doc", nativeRevision: 1, snapshot: { body: { dataStream: quote } } };
+  const resource = { id: "Document", module: "drive", resources: ["drive.file"] };
+  const term = { ...resource, id: "Booking", module: "organization", kindOf: resource.id, aliases: ["Reservation", "Private alias"],
+    states: ["on hold", "confirmed"], watchStates: ["on hold"] };
+  const types = [resource, term, { ...term, id: "Private", aliases: ["Unrelated"] },
+    { ...term, kindOf: "Other", resources: ["mail.message"], states: ["Reservation"] }];
+  let available = false;
+  w.registry.register([
+    { definition: definitionOf("projects.project.get", "none"), run: async () => project },
+    { definition: definitionOf("projects.material.read", "none"), run: async () => file },
+    { definition: definitionOf("knowledge.ontology.describe", "none"), run: async () => {
+      if (!available) throw new WorkspaceError("forbidden", "No ontology access.");
+      return { types, relations: [] };
+    } },
+  ]);
+  const selection = (): SelectedRunSources => ({
+    sourceSelection: [{ kind: "project", projectId: project.id }], connections: [], passages: [],
+  });
+  const legacy = selection();
+  assert.equal((await projectEvidence(legacy, w.registry, actor, true))?.facts.vocabulary, undefined);
+  available = true;
+  assert.equal((await projectEvidence(legacy, w.registry, actor))?.facts.vocabulary, undefined);
+  const state = selection();
+  const evidence = await projectEvidence(state, w.registry, actor, true);
+  assert.ok(evidence?.facts.vocabulary);
+  assert.deepEqual(evidence.facts.vocabulary, [{ tag: "S1", kinds: ["Document"],
+    terms: [{ kind: "Document", alias: "Reservation", states: ["on hold"], watch: ["on hold"] }] }]);
+  assert.equal(JSON.stringify(state).includes("Reservation"), false);
+  const check = projectJudgment(evidence.facts.sources, evidence.facts.vocabulary, "Is it ready?", await copilotMessages(actor));
+  const input = { purpose: "answer", period: "", inputs: [{ source: "S1", quote, role: "evidence", period: "", subject: "", unit: "" }],
+    answer: "Definitely ready. [S1]" };
+  assert.match(check?.resolve(input) ?? "", /Reservation.*on hold.*flagged.*\[S1\]/);
+  term.watchStates = [];
+  await assert.rejects(projectEvidence(state, w.registry, actor), { code: "forbidden" });
+  const updated = await projectEvidence(selection(), w.registry, actor, true);
+  assert.ok(updated?.facts.vocabulary);
+  assert.equal(projectJudgment(updated.facts.sources, updated.facts.vocabulary, "Is it ready?", await copilotMessages(actor))?.resolve(input), input.answer);
+  available = false;
+  await assert.rejects(projectEvidence(state, w.registry, actor), { code: "forbidden" });
+});
+
+test("a project quote reopens the admitted document window and withholds changed or inaccessible evidence", async () => {
+  const w = await world();
+  const actor = await w.work.routineActor(ada);
+  const project = { id: "service", workspaceId: "acme", title: "Service", state: "active", participants: [],
+    bindings: [{ id: "policy", projectId: "service", retained: true, pinnedNativeRevision: 2,
+      resource: { id: "handbook", type: "drive.file", workspace: "acme" } }] };
+  const line = "Leave requests need the manager's signature before travel.";
+  const body = { dataStream: "Daily inventory and shipment report.\r".repeat(60) + line };
+  const file = { fileId: "handbook", name: "Policy", kind: "doc", nativeRevision: 2, snapshot: { body } };
+  w.registry.register([
+    { definition: definitionOf("projects.project.get", "none"), run: async () => project },
+    { definition: definitionOf("projects.material.read", "none"), run: async () => file },
+  ]);
+  const selection = (): SelectedRunSources => ({
+    sourceSelection: [{ kind: "project", projectId: project.id }], connections: [], passages: [],
+  });
+  const legacy = selection();
+  await projectEvidence(legacy, w.registry, actor, true);
+  const prompt = "Who signs leave requests before travel?";
+  const old = await projectEvidence(legacy, w.registry, actor, false, undefined, prompt);
+  assert.ok(!JSON.stringify(old?.citations).includes(line));
+  const state = selection();
+  const admitted = await projectEvidence(state, w.registry, actor, true, undefined, prompt);
+  const excerpt = admitted?.facts.sources.S1.excerpt;
+  assert.ok(typeof excerpt === "string" && excerpt.includes(line) && excerpt.length <= 1500);
+  assert.equal(JSON.stringify(state).includes(line), false);
+  assert.deepEqual((await projectEvidence(state, w.registry, actor))?.facts, admitted?.facts);
+  const display = await projectEvidence(state, w.registry, actor, false, undefined, prompt);
+  const item = display?.citations[0].items[0];
+  assert.match(item?.href ?? "", /nativeRevision=2/);
+  assert.ok(item?.quotes?.[0].before && item.quotes[0].text.endsWith(line));
+  assert.ok(excerpt.includes(item.quotes[0].text));
+  body.dataStream = body.dataStream.replace("manager", "director");
+  await assert.rejects(projectEvidence(state, w.registry, actor), { code: "forbidden" });
+  project.bindings = [];
+  await assert.rejects(projectEvidence(state, w.registry, actor), { code: "forbidden" });
+});
+
+test("project quotes preserve visible sheet values and message destinations under source filters", async () => {
+  const w = await world();
+  const actor = await w.work.routineActor(ada);
+  const project = { id: "stock", workspaceId: "acme", title: "Stock", state: "active", participants: [], bindings: [
+    { id: "count", projectId: "stock", retained: true, pinnedNativeRevision: 1, resource: { id: "counts", type: "drive.file", workspace: "acme" } },
+    { id: "chat", projectId: "stock", resource: { id: "dispatch", type: "chat.conversation", workspace: "acme" } },
+  ] };
+  const sheets = {
+    visible: { columnData: { 2: { hd: 1 } }, rowData: { 1: { hd: 1 } }, cellData: {
+      0: { 0: { v: "Units" }, 1: { v: 17, f: "=hidden" }, 2: { v: "hidden column" } },
+      1: { 0: { v: "hidden row" } },
+    } },
+    hidden: { hidden: 1, cellData: { 0: { 0: { v: "hidden sheet" } } } },
+  };
+  const messages = [
+    { id: "m1", text: "Recount needed.", sender: { name: "Ops" } },
+    { id: "m2", text: "hidden message", removed: true },
+    { id: "m3", text: "hidden temporary message", ephemeral: true },
+  ];
+  w.registry.register([
+    { definition: definitionOf("projects.project.get", "none"), run: async () => project },
+    { definition: definitionOf("projects.material.read", "none"), run: async () => ({
+      fileId: "counts", name: "Inventory", kind: "sheet", nativeRevision: 1, snapshot: { sheets },
+    }) },
+    { definition: definitionOf("chat.conversation.get", "none"), run: async () => ({ kind: "space", name: "Dispatch" }) },
+    { definition: definitionOf("chat.message.list", "none"), run: async () => ({ messages }) },
+  ]);
+  const state: SelectedRunSources = { sourceSelection: [{ kind: "project", projectId: project.id }], connections: [], passages: [] };
+  await projectEvidence(state, w.registry, actor, true);
+  const display = await projectEvidence(state, w.registry, actor, false, undefined, "Check stock");
+  assert.equal(JSON.stringify(display?.facts).includes("hidden"), false);
+  assert.deepEqual(display?.citations[0].items.map(item => item.quotes), [
+    [{ text: "Units | 17" }], [{ author: "Ops", text: "Recount needed.", href: "#/chat/c/dispatch/m/m1" }],
+  ]);
+  state.sourceSelection.push({ kind: "workspace", type: "chat.message" });
+  await projectEvidence(state, w.registry, actor, true);
+  const scoped = await projectEvidence(state, w.registry, actor, false, undefined, "Check stock");
+  assert.equal(scoped?.citations[0].items.length, 1);
+  assert.equal(scoped?.citations[0].items[0].quotes?.[0].text, "Recount needed.");
 });
 
 test("a project question uses the current task verdict without mistaking source coverage for completion", async () => {

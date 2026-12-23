@@ -140,6 +140,7 @@ export default {
   "approvals.error.sodAdd": "存在职责冲突，无法添加审批人（{reason}）。",
   "approvals.error.roleConflict": "角色冲突",
   "approvals.record.autoComment": "{name} 已批准此申请中的较早步骤，自动通过。",
+  "approvals.hub.definition": "更新业务定义 · {name}",
   "approvals.hub.file": "文件审批 · {name}",
   "approvals.hub.fileId": "文件审批（{id}）",
   "approvals.hub.version": "版本 {version}",

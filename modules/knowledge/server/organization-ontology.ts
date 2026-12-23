@@ -194,7 +194,10 @@ export function organizationOntology(store: KnowledgeRepository, graph: Graph, m
     const terms = (await active(context)).filter(term => term.outside && (decisions.length || term.watchStates?.length));
     return outside.connected(context, terms, decisions, includeWatched);
   }
-  return { describe, get, search, related, connected, capabilities: [
+  async function validateDefinitions(context: ExecutionContext, mappings: OntologyMapping[]) {
+    validate(mappings, await graph.describe(context));
+  }
+  return { describe, get, search, related, connected, validateDefinitions, capabilities: [
     entry(knowledgeMappingCapabilities.settings, async (_, context) => { administrator(context); return store.mappingState(context.workspace); }),
     entry<{ after?: string }>(knowledgeMappingCapabilities.suggestions, async ({ after }, context) => {
       administrator(context);

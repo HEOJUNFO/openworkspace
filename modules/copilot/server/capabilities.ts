@@ -62,8 +62,17 @@ const sourceCitations: JsonSchema = {
     } },
     { type: "object", additionalProperties: false, required: ["kind", "projectId", "title", "items"], properties: {
       kind: { const: "project" }, projectId: sourceId, title: { type: "string" },
+      reviewReferences: { type: "array", items: { type: "object", additionalProperties: false, required: ["document", "source"],
+        properties: { document: { type: "string", pattern: "^S[0-9]+$" }, source: { type: "string", pattern: "^S[0-9]+$" } } } },
       items: { type: "array", items: { type: "object", additionalProperties: false, required: ["label", "href"],
-        properties: { label: { type: "string" }, href: { type: "string", pattern: "^#/" } } } },
+        properties: {
+          label: { type: "string" }, href: { type: "string", pattern: "^#/" }, tag: { type: "string", pattern: "^S[0-9]+$" },
+          communication: { type: "boolean" },
+          quotes: { type: "array", maxItems: 4, items: { type: "object", additionalProperties: false, required: ["text"], properties: {
+            text: { type: "string" }, author: { type: "string" }, href: { type: "string", pattern: "^#/" },
+            before: { type: "boolean" }, after: { type: "boolean" },
+          } } },
+        } } },
     } },
     { type: "object", additionalProperties: false, required: ["kind", "passage"], properties: { kind: { const: "workspace" }, passage: knowledgePassageSchema } },
   ] },

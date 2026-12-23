@@ -143,7 +143,7 @@ export interface AuditRecord {
     pendingChange?: {
       id: string;
       fingerprint: string;
-      decisionLabel?: { kind: string; weight: string; sampledForReview?: boolean };
+      decisionLabel?: { kind: string; weight: string; sampledForReview?: boolean; learningExcluded?: boolean };
       shownSummary?: string;
       shownFacts?: string[];
       requiresDetailReview?: boolean;

@@ -496,6 +496,9 @@ async function seeded() {
   await auto.claimIncomingWebhookReplay("default", "wh-move-1", "msg_move_1", now, now + 900_000);
   // BP60 Part N pending changes tables (migrations 645-647): pending_changes, prompt_injection_flags, office_direct_secretary_edits.
   const pending = sqlitePendingChanges(database);
+  await pending.addReviewReference("default", "u-ada", {
+    id: "ref-move-1", projectId: "project-move-1", documentBinding: "doc-binding", sourceBinding: "message-binding",
+  });
   await pending.savePendingChange({
     id: "pc-move-1", workspaceId: "default", ownerUserId: "u-ada", worktreeId: "wt-move-1",
     targetKind: "drive.file", targetId: "sheet", targetLabel: "Budget", summary: "Updated Q4 totals",
@@ -1899,6 +1902,7 @@ function expectedTables() {
     { table: "pending_changes", rows: 1 },
     { table: "prompt_injection_flags", rows: 1 },
     { table: "office_direct_secretary_edits", rows: 1 },
+    { table: "copilot_review_references", rows: 1 },
     { table: "forms_definitions", rows: 1 },
     { table: "forms_dedup_keys", rows: 1 },
     { table: "forms_responses", rows: 1 },
@@ -2418,6 +2422,7 @@ test("a moved installation reads the same in PostgreSQL, and every table has its
   assert.deepEqual(await autoMoved.incomingWebhooks("default"), await autoBefore.incomingWebhooks("default"));
   assert.equal(await autoMoved.claimIncomingWebhookReplay("default", "wh-move-1", "msg_move_1", now + 1, now + 900_001), false, "moved replay row still rejects replayed webhook-id");
   const [pcBefore, pcMoved] = [sqlitePendingChanges(source), postgresPendingChanges(target)];
+  assert.deepEqual(await pcMoved.reviewReferences("default", "u-ada"), await pcBefore.reviewReferences("default", "u-ada"));
   assert.deepEqual(await pcMoved.getPendingChange("default", "pc-move-1"), await pcBefore.getPendingChange("default", "pc-move-1"));
   assert.deepEqual(await pcMoved.getInjectionFlag("default", "inj-move-1"), await pcBefore.getInjectionFlag("default", "inj-move-1"));
   assert.deepEqual(await pcMoved.getDirectSecretaryEdit("default", "dse-move-1"), await pcBefore.getDirectSecretaryEdit("default", "dse-move-1"));

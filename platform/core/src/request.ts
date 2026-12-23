@@ -21,6 +21,11 @@ import type { EventDefinition } from "./event.ts";
 
 /** The resource type of a request, in events, grants and the audit. */
 export const REQUEST_RESOURCE = "workspace.request";
+/** Single human sign-off. The registered module applies the stored comparison and finishes the request in one transaction. */
+export const APPLY_ON_APPROVAL = "applyOnApproval";
+export function appliesOnApproval(request: Pick<WorkspaceRequest, "kind" | "action">) {
+  return request.kind === "confirmation" && request.action === APPLY_ON_APPROVAL;
+}
 
 export const requestKinds = ["grant", "confirmation", "access", "exception", "plan"] as const;
 export type RequestKind = (typeof requestKinds)[number];
