@@ -323,7 +323,6 @@ impl OfProject {
             );
             let off = self.busy || target.is_empty();
             let insert = Button::new("insert-request")
-                .outline()
                 .small()
                 .label(cx.text("approvals.project.insert"))
                 .disabled(off)

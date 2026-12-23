@@ -170,9 +170,8 @@ impl Chat {
         };
         let mine = ends.initiator == Workspace::of(cx).me.user.id;
         let (timed, ended) = (room.clone(), room.clone());
-        let button = |name: &'static str, label: &str| {
-            Button::new(name).small().outline().label(cx.text(label))
-        };
+        let button =
+            |name: &'static str, label: &str| Button::new(name).small().label(cx.text(label));
         let timers = mine.then(|| {
             button("timers", "chat.ephemeral.timersAction")
                 .on_click(

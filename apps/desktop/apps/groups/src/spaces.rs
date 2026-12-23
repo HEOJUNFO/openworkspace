@@ -276,14 +276,12 @@ impl Render for Spaces {
                         .named(format!("open {}", space.name))
                         .into_any_element(),
                     button("configure", "groups.spaces.configure")
-                        .outline()
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.ask(Some(&one), false, window, cx)
                         }))
                         .named(format!("configure {}", space.name))
                         .into_any_element(),
                     button("unlink", "groups.spaces.unlink")
-                        .outline()
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.unlink(&other, window, cx)),
                         )

@@ -429,7 +429,6 @@ impl Overview {
     fn draw_reports(&self, goal: &Project, cx: &mut Context<Self>) -> Div {
         let add = goal.editable().then(|| {
             Button::new("new-report")
-                .outline()
                 .small()
                 .icon(symbol("add").size(px(16.)))
                 .label(cx.text("projects.workspace.generateReportShort"))
@@ -644,7 +643,6 @@ impl Render for Overview {
         let edit = edit.then(|| {
             let entity = self.goal.clone();
             Button::new("write-objective")
-                .outline()
                 .small()
                 .label(cx.text("projects.edit"))
                 .on_click(move |_, window, cx| change(&entity, window, cx))

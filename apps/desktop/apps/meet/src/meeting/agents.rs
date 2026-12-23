@@ -149,7 +149,6 @@ impl Agents {
             };
             let stops = (waits && mine).then(|| {
                 Button::new("stop-agent")
-                    .outline()
                     .label(cx.text("meet.hosting.cancel"))
                     .on_click(cx.listener(|this, _, window, cx| this.stop(window, cx)))
                     .named("stop-agent")
@@ -192,7 +191,6 @@ impl Agents {
                 .child(
                     div().flex().child(
                         Button::new("appoint")
-                            .outline()
                             .label(cx.text("meet.hosting.lobbyAppoint"))
                             .loading(self.busy)
                             .disabled(refused.is_some())
@@ -239,7 +237,6 @@ impl Agents {
         };
         let cancels = goes.then(|| {
             Button::new("cancel-agent")
-                .outline()
                 .label(cx.text("meet.attend.cancel"))
                 .on_click(cx.listener(|this, _, window, cx| this.attend(false, window, cx)))
                 .named("cancel-agent")
@@ -263,7 +260,6 @@ impl Agents {
                         .gap(px(8.))
                         .child(
                             Button::new("send-agent")
-                                .outline()
                                 .label(cx.text(label))
                                 .loading(self.busy)
                                 .disabled(long)

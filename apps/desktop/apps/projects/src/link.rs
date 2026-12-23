@@ -258,7 +258,6 @@ impl Render for Offers {
             );
             let turn = |id: &'static str, label: &str, by: i64, cx: &mut Context<Self>| {
                 Button::new(id)
-                    .outline()
                     .small()
                     .label(cx.text(label))
                     .on_click(cx.listener(move |this, _, _, cx| this.turn_to(by, cx)))

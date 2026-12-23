@@ -287,7 +287,6 @@ impl Drive {
                 .h(px(56.))
                 .child(
                     gpui_component::button::Button::new("more")
-                        .outline()
                         .label(cx.text("drive.viewMore"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.home += 50;

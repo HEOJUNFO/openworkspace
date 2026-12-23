@@ -289,7 +289,6 @@ impl Render for Chooser {
                 let go = manages.then(|| {
                     row().justify_center().child(
                         Button::new("go-templates")
-                            .outline()
                             .label(cx.text("approvals.new.openTemplates"))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Templates)))
                             .named("go-templates"),

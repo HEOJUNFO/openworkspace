@@ -320,7 +320,6 @@ impl Connections {
                 let of = id.clone();
                 actions = actions.child(
                     Button::new(SharedString::from(format!("check {id}")))
-                        .outline()
                         .loading(busy)
                         .label(cx.text("flows.connectors.checkConnection"))
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -337,11 +336,7 @@ impl Connections {
                     "flows.connectors.connect"
                 };
                 let button = Button::new(SharedString::from(format!("connect {id}")));
-                let button = if again {
-                    button.outline()
-                } else {
-                    button.primary()
-                };
+                let button = if again { button } else { button.primary() };
                 let of = connector.clone();
                 actions = actions.child(
                     button
@@ -360,7 +355,6 @@ impl Connections {
                 let given = [("name", (&link.name).into())];
                 actions = actions.child(
                     Button::new(SharedString::from(format!("check {}", link.id)))
-                        .outline()
                         .loading(busy)
                         .label(cx.text_with("flows.connectors.checkNamed", &given))
                         .on_click(cx.listener(move |this, _, window, cx| {

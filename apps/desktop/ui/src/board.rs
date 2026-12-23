@@ -531,7 +531,6 @@ where
 /// A button of a page: its id, which the tour clicks, and the id of its name.
 pub fn press(id: &'static str, name: &str, cx: &App) -> gpui_component::button::Button {
     gpui_component::button::Button::new(id)
-        .outline()
         .label(cx.text(name))
         .named(id)
 }

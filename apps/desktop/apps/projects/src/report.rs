@@ -168,7 +168,6 @@ impl Draft {
         };
         let link = report.href.clone();
         let see = Button::new("open-report")
-            .outline()
             .icon(symbol(format_icon(&report.format)).size(px(16.)))
             .label(cx.text("projects.head.open"))
             .on_click(move |_, window, cx| {
@@ -253,7 +252,7 @@ impl Render for Draft {
         let prompt = (self.models && self.assists).then(|| {
             field(
                 cx.text("projects.workspace.reportPromptLabel"),
-                written(&self.prompt, "report-prompt", self.busy),
+                written(&self.prompt, "report-prompt", self.busy, cx),
                 cx,
             )
         });
@@ -280,7 +279,7 @@ impl Render for Draft {
             .child(row().items_stretch().gap(px(10.)).children(formats))
             .child(field(
                 cx.text("projects.workspace.reportAudienceLabel"),
-                written(&self.audience, "report-audience", self.busy),
+                written(&self.audience, "report-audience", self.busy, cx),
                 cx,
             ))
             .child(assist)

@@ -153,7 +153,6 @@ impl Duties {
             .collect();
         div().relative().named("duty-filter").child(
             Button::new("duty-filter")
-                .outline()
                 .small()
                 .label(label)
                 .accessibility_label(cx.text("workbench.manage.filter"))
@@ -270,7 +269,6 @@ impl Duties {
                     none.child(quiet(cx.text("workbench.manage.noMatch"), cx))
                         .child(
                             Button::new("clear-filters")
-                                .outline()
                                 .small()
                                 .label(cx.text("workbench.manage.reset"))
                                 .on_click(cx.listener(|this, _, window, cx| {

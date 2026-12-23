@@ -126,7 +126,6 @@ impl SyncFolder {
                             )
                             .child(
                                 Button::new("place")
-                                    .outline()
                                     .label(cx.text("sync.begin.change"))
                                     .named("place")
                                     .on_click(

@@ -75,7 +75,6 @@ fn show_link(meeting: &Meeting, window: &mut Window, cx: &mut Context<Home>) {
                             )
                             .child(
                                 Button::new("copy-new")
-                                    .outline()
                                     .label(cx.text("meet.home.copy"))
                                     .on_click(move |_, window, cx| {
                                         copy(copied.clone(), window, cx);

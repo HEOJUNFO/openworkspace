@@ -332,7 +332,6 @@ impl Help {
                             let this_one = slot.clone();
                             Button::new(("book", at))
                                 .small()
-                                .outline()
                                 .loading(self.booking.as_ref() == Some(&slot.start))
                                 .disabled(self.booking.is_some())
                                 .label(cx.text("mail.ai.times.book"))
@@ -356,7 +355,6 @@ impl Help {
                 let insert = (!snippet.is_empty()).then(|| {
                     Button::new("insert-times")
                         .small()
-                        .outline()
                         .label(cx.text("mail.ai.times.insertReply"))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.write(snippet.clone(), window, cx);
@@ -390,7 +388,6 @@ impl Help {
                     let (opened, saved) = (one.text.clone(), one.text.clone());
                     let write = Button::new(("open-reply", at))
                         .small()
-                        .outline()
                         .label(cx.text("mail.ai.reply.openDraft"))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.write(opened.clone(), window, cx);
@@ -473,7 +470,6 @@ impl Render for Help {
         let asks = asks.map(|(name, going, text, works, act)| {
             Button::new(name)
                 .small()
-                .outline()
                 .loading(going)
                 .icon(symbol("diamond_shine").size(px(16.)))
                 .label(cx.text(if going { works } else { text }))

@@ -321,7 +321,6 @@ impl Overview {
                     .child(div().flex_1().child(cx.text("workbench.clear")))
                     .children(tasks.then(|| {
                         Button::new("new-task")
-                            .outline()
                             .small()
                             .icon(symbol("add"))
                             .label(cx.text("workbench.newTask"))
@@ -356,7 +355,6 @@ impl Overview {
         };
         div().relative().named("only").child(
             Button::new("only")
-                .outline()
                 .small()
                 .label(label(only, cx))
                 .accessibility_label(cx.text("workbench.filter"))

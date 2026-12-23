@@ -49,7 +49,6 @@ impl Render for Fields {
                 category_symbol(icon),
                 cx.text(&format!("approvals.icon.{icon}")),
             )
-            .outline()
             .selected(self.icon == icon)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.icon = icon;

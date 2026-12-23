@@ -441,7 +441,6 @@ impl Lanes {
             .map(|(at, range)| {
                 let slot = Slot::of(self.slot.first, range);
                 Button::new(("opening", at))
-                    .outline()
                     .xsmall()
                     .label(clock.times(slot.start, slot.end))
                     .on_click(cx.listener(move |this, _, _, cx| this.choose(slot, cx)))

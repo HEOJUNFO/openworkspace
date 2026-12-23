@@ -454,7 +454,6 @@ fn draw_person(found: &ReviewByPersonOutput, parts: &mut Parts, cx: &mut Context
             ],
         );
         Button::new("more")
-            .outline()
             .label(words)
             .on_click(cx.listener(|board, _, _, cx| {
                 board.sheet.limit += 100;

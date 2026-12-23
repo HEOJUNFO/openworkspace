@@ -233,7 +233,6 @@ impl Render for Add {
                 "flows.suggest.ask"
             };
             Button::new("suggest")
-                .outline()
                 .label(cx.text(label))
                 .on_click(cx.listener(|this, _, window, cx| this.turn(window, cx)))
                 .named("suggest")
@@ -243,7 +242,6 @@ impl Render for Add {
         let empty = self.goal.read(cx).value().trim().is_empty();
         let goal = self.asks.then(|| {
             let send = Button::new("send-goal")
-                .outline()
                 .loading(self.busy)
                 .disabled(empty || self.busy)
                 .label(cx.text(if self.busy {

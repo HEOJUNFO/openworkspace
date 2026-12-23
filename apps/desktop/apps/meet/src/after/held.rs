@@ -268,7 +268,6 @@ impl Held {
             let route = Route::of(["file", &file]);
             Button::new("post-doc")
                 .small()
-                .outline()
                 .label(cx.text("meet.minutes.openDoc"))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named("post-doc")
@@ -281,7 +280,6 @@ impl Held {
             }
             Button::new("post-chat")
                 .small()
-                .outline()
                 .label(cx.text("meet.afterMeeting.openConversation"))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named("post-chat")

@@ -174,7 +174,6 @@ impl Contacts {
 
     fn draw_add(&self, id: String, name: &str, cx: &mut Context<Self>) -> Button {
         Button::new("add")
-            .outline()
             .small()
             .label(cx.text("contacts.add"))
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -378,7 +377,6 @@ impl Contacts {
         read_or(&self.external, cx, |(people, _), cx| {
             let manage = Workspace::of(cx).me.administers().then(|| {
                 Button::new("manage")
-                    .outline()
                     .small()
                     .label(cx.text("contacts.manage"))
                     .on_click(|_, window, cx| {
@@ -431,7 +429,6 @@ impl Contacts {
     fn draw_more(&self, cx: &mut Context<Self>) -> Div {
         row().flex_none().justify_center().p(px(8.)).child(
             Button::new("more")
-                .outline()
                 .small()
                 .label(cx.text("contacts.loadMore"))
                 .on_click(cx.listener(|this, _, _, cx| this.read_more(cx)))
@@ -516,7 +513,6 @@ impl Contacts {
                     .child(div().flex_1().child(quiet(reasons(&pair.reasons, cx), cx)))
                     .child(
                         Button::new(SharedString::from(format!("dismiss {}", pair.duplicate.id)))
-                            .outline()
                             .small()
                             .label(cx.text("contacts.dismiss"))
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -622,7 +618,6 @@ impl Contacts {
                         )
                         .child(
                             Button::new("empty-trash")
-                                .outline()
                                 .small()
                                 .label(cx.text("contacts.emptyTrash"))
                                 .on_click(cx.listener(|this, _, window, cx| {
@@ -635,7 +630,6 @@ impl Contacts {
                     } else {
                         head.child(
                             Button::new("recover")
-                                .outline()
                                 .small()
                                 .label(cx.text("contacts.recover"))
                                 .on_click(cx.listener(|this, _, window, cx| {
@@ -676,7 +670,6 @@ impl Contacts {
                     line(&contact.id, &name, face, cells, chosen, cx)
                         .child(
                             Button::new("recover-one")
-                                .outline()
                                 .small()
                                 .label(cx.text("contacts.recover"))
                                 .on_click(cx.listener(move |this, _, window, cx| {

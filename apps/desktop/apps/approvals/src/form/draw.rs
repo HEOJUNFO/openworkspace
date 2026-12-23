@@ -9,7 +9,7 @@ use gpui_component::{
 };
 use ows_api::Value;
 use ows_ui::{
-    Named, Paints, Words,
+    Named, Off, Paints, Words,
     money::number,
     parts::{column, icon_button, pointed, quiet, row, symbol},
     pick::choice_button,
@@ -78,7 +78,7 @@ impl Form {
                         .child(text)
                         .into_any_element();
                 }
-                let input = Input::new(state).disabled(off);
+                let input = Input::new(state).off(off, cx);
                 let short = matches!(
                     field.r#type.as_str(),
                     "number" | "currency" | "time" | "phone"
@@ -119,7 +119,7 @@ impl Form {
 
 impl Form {
     /// The field for words of one's own, beside the choice that opens it.
-    fn draw_other(&self, field: &Field, off: bool) -> Option<Div> {
+    fn draw_other(&self, field: &Field, off: bool, cx: &gpui::App) -> Option<Div> {
         let Some(Control::Line(state)) = self.controls.get(&field.id) else {
             return None;
         };
@@ -127,7 +127,7 @@ impl Form {
             div()
                 .relative()
                 .w(px(260.))
-                .child(Input::new(state).small().disabled(off))
+                .child(Input::new(state).small().off(off, cx))
                 .named(format!("other {}", field.label)),
         )
     }
@@ -164,7 +164,7 @@ impl Form {
             row()
                 .gap(px(10.))
                 .child(radio)
-                .children(self.draw_other(field, off))
+                .children(self.draw_other(field, off, cx))
         });
         column()
             .gap(px(8.))
@@ -215,7 +215,7 @@ impl Form {
             row()
                 .gap(px(10.))
                 .child(tick)
-                .children(self.draw_other(field, off))
+                .children(self.draw_other(field, off, cx))
         });
         column()
             .gap(px(8.))
@@ -271,7 +271,7 @@ impl Form {
             .items_start()
             .gap(px(8.))
             .child(button)
-            .children(own.then(|| self.draw_other(field, off)).flatten())
+            .children(own.then(|| self.draw_other(field, off, cx)).flatten())
             .into_any_element()
     }
     fn draw_departments(
@@ -329,7 +329,6 @@ impl Form {
         let steps = (least..=most.max(least)).map(|step| {
             let id = field.id.clone();
             Button::new(("scale", (step - least) as usize))
-                .outline()
                 .small()
                 .w(px(34.))
                 .label(step.to_string())
@@ -381,7 +380,6 @@ impl Form {
         let lines: Vec<_> = lines.collect();
         let of = field.clone();
         let add = Button::new(SharedString::from(format!("attach {}", field.id)))
-            .outline()
             .small()
             .icon(symbol("attach_file"))
             .label(cx.text("approvals.materials.attach"))

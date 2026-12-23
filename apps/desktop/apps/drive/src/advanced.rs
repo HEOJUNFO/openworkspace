@@ -343,7 +343,6 @@ impl Render for Advanced {
                     .gap(px(8.))
                     .child(
                         Button::new("reset")
-                            .outline()
                             .label(cx.text("drive.search.reset"))
                             .on_click(cx.listener(|this, _, window, cx| this.reset(window, cx)))
                             .named("reset"),
@@ -381,7 +380,6 @@ impl Render for Range {
                 .gap(px(8.))
                 .child(
                     Button::new("clear-days")
-                        .outline()
                         .label(cx.text("drive.search.clearAll"))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.days = Days::new(None, None, window, cx);

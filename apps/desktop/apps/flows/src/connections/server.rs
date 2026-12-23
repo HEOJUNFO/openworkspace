@@ -156,7 +156,6 @@ impl Connections {
             .child(
                 row().child(
                     Button::new("add-server")
-                        .outline()
                         .icon(symbol("add"))
                         .label(cx.text("flows.connectors.addServer"))
                         .on_click(cx.listener(|_, _, window, cx| add(None, window, cx)))
@@ -471,7 +470,6 @@ impl Render for Form {
                         form.child(
                             row().child(
                                 Button::new("other-way")
-                                    .outline()
                                     .label(cx.text(words))
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.turn(other, window, cx)

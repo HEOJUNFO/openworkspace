@@ -105,11 +105,7 @@ impl Home {
                 cx.stop_propagation();
                 join(&room, window, cx);
             });
-        let joins = if runs {
-            joins.primary()
-        } else {
-            joins.outline()
-        };
+        let joins = if runs { joins.primary() } else { joins };
         row()
             .id(SharedString::from(id.clone()))
             .role(Role::Button)

@@ -354,7 +354,6 @@ impl CallView {
                 row().child(
                     div().relative().child(
                         Button::new("copy-link")
-                            .outline()
                             .icon(symbol("content_copy").size(px(18.)))
                             .label(cx.text("meet.info.copy"))
                             .on_click(move |_, window, cx| {
@@ -493,7 +492,6 @@ impl CallView {
             .child(
                 div().relative().child(
                     Button::new("give-up")
-                        .outline()
                         .label(cx.text("meet.waiting.cancel"))
                         .on_click(cx.listener(|view, _, _, cx| {
                             view.room.update(cx, |room, cx| room.leave(false, cx));
@@ -532,7 +530,6 @@ impl CallView {
                     .children(again.then(|| {
                         div().relative().child(
                             Button::new("rejoin")
-                                .outline()
                                 .label(cx.text("meet.ended.rejoin"))
                                 .on_click(cx.listener(|view, _, _, cx| {
                                     view.room.update(cx, Room::rejoin);
@@ -647,7 +644,7 @@ impl CallView {
                 let button = if first {
                     button.primary()
                 } else {
-                    button.outline()
+                    button
                 };
                 div().relative().child(
                     button

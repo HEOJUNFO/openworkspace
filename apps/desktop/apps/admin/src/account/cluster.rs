@@ -250,7 +250,6 @@ fn draw_tokens(
             let id = token.id.clone();
             back.push(
                 Button::new(SharedString::from(format!("revoke {}", token.id)))
-                    .outline()
                     .small()
                     .disabled(board.busy)
                     .label(cx.text("admin.cluster.revoke"))

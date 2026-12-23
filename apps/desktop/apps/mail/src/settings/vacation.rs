@@ -16,7 +16,7 @@ use ows_api::mail::{
     VacationGet, VacationGetInput, VacationGetOutput, VacationUpdate, VacationUpdateInput,
 };
 use ows_ui::{
-    Calls, Loaded, Named, When, Words,
+    Calls, Loaded, Named, Off, When, Words,
     parts::{banner, column, failed, field, quiet, row, waiting},
 };
 
@@ -225,10 +225,10 @@ impl Render for Vacation {
             .child(day("vacation-last", "mail.vacation.last", &self.last));
         let subject = div()
             .relative()
-            .child(Input::new(&self.subject).disabled(fixed));
+            .child(Input::new(&self.subject).off(fixed, cx));
         let text = div()
             .relative()
-            .child(Textarea::new(&self.text).h(px(100.)).disabled(fixed));
+            .child(Textarea::new(&self.text).h(px(100.)).off(fixed, cx));
         let mailbox = [("mailbox", (&self.mailbox).into())];
         column()
             .gap(px(12.))

@@ -167,7 +167,6 @@ impl CallView {
                         .child(
                             div().relative().child(
                                 Button::new("end-for-all")
-                                    .outline()
                                     .label(cx.text("meet.hangup.end"))
                                     .on_click(move |_, window, cx| {
                                         window.close_dialog(cx);

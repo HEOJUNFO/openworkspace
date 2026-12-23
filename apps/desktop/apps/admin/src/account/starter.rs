@@ -313,7 +313,6 @@ fn draw_applied(
     let one = pack.clone();
     let name = SharedString::from(format!("remove {}", pack.id));
     let remove = Button::new(name.clone())
-        .outline()
         .small()
         .disabled(board.busy)
         .label(cx.text("admin.organization.starterPack.removeAction"))
@@ -352,7 +351,6 @@ fn draw_pack(
         let name = SharedString::from(format!("apply {}", pack.id));
         back.push(
             Button::new(name.clone())
-                .outline()
                 .small()
                 .disabled(board.busy)
                 .label(cx.text("admin.starter.add"))

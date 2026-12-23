@@ -378,7 +378,6 @@ impl Mine {
                         .child(div().flex_1().min_w_0().child(said))
                         .child(
                             Button::new(SharedString::from(format!("attend {}", flow.id)))
-                                .outline()
                                 .label(cx.text("flows.mine.open"))
                                 .on_click(move |_, window, cx| open(route.clone(), window, cx)),
                         ),
@@ -449,7 +448,6 @@ impl Mine {
             ))
             .child(
                 Button::new("filter-app")
-                    .outline()
                     .dropdown_caret(true)
                     .label(shown)
                     .on_click(move |_, window, cx| {
@@ -516,7 +514,6 @@ impl Render for Mine {
                 .gap(px(8.))
                 .child(
                     Button::new("import")
-                        .outline()
                         .icon(symbol("upload"))
                         .label(cx.text("flows.import.button"))
                         .on_click(cx.listener(|_, _, window, cx| import::ask(window, cx)))
@@ -524,7 +521,6 @@ impl Render for Mine {
                 )
                 .child(
                     Button::new("scratch")
-                        .outline()
                         .icon(symbol("add"))
                         .label(cx.text("flows.discover.scratch"))
                         .on_click(cx.listener(|_, _, window, cx| home::from_nothing(window, cx)))

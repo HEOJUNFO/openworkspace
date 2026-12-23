@@ -14,7 +14,7 @@ use gpui_component::{
 use jiff::{ToSpan, civil::Date, tz::TimeZone};
 use ows_api::mail::MessageSearchInput;
 use ows_ui::{
-    Named, Paints, When, Words,
+    Named, Off, Paints, When, Words,
     parts::{column, field, icon_button, row},
     pick::choice_button,
 };
@@ -315,7 +315,7 @@ impl Mail {
         let form = options.read(cx);
         let input = |name: &'static str, text: &str, condition: &str, of: &Entity<InputState>| {
             let reason = form.reason(condition);
-            let input = Input::new(of).disabled(reason.is_some());
+            let input = Input::new(of).off(reason.is_some(), cx);
             let input = div()
                 .relative()
                 .child(input)
@@ -400,7 +400,6 @@ impl Mail {
                     .gap(px(8.))
                     .child(
                         Button::new("options-cancel")
-                            .outline()
                             .label(cx.text("mail.web.cancel"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.options = None;

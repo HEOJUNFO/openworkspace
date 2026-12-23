@@ -300,7 +300,6 @@ impl Watched {
                 .when(may && !ended(&run.state), |line| {
                     line.child(
                         Button::new("cancel-run")
-                            .outline()
                             .icon(symbol("close"))
                             .disabled(self.busy)
                             .label(cx.text("flows.run.cancel"))
@@ -576,11 +575,7 @@ impl Watched {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.answer(id.clone(), yes, window, cx);
                         }));
-                    let button = if yes {
-                        button.primary()
-                    } else {
-                        button.outline()
-                    };
+                    let button = if yes { button.primary() } else { button };
                     button.named(key)
                 };
                 row()

@@ -132,7 +132,6 @@ impl Render for FromMail {
                     .child(
                         row().child(
                             Button::new("look-mail")
-                                .outline()
                                 .loading(self.looking)
                                 .disabled(!chosen.enabled)
                                 .label(label)

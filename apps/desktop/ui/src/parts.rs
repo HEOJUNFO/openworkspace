@@ -590,7 +590,6 @@ impl Ask {
             let cancel = (!self.closes).then(|| {
                 Button::new("cancel")
                     .tab_index(if waits { 0 } else { 1 })
-                    .outline()
                     .label(cancel.clone())
                     .on_click(move |_, window, cx| {
                         if Self::leave(left.as_ref(), window, cx) {

@@ -26,7 +26,7 @@ use ows_api::{
     },
 };
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Route, Words,
+    Calls, Loaded, Named, Off, Paints, Route, Words,
     parts::{Ask, card, column, confirm, field, quiet, row, symbol},
     people::person,
     pick::{Chosen, People, Someone, choice_button},
@@ -198,7 +198,6 @@ impl Render for Team {
         let manages = goal.manages() && goal.active();
         let button = |id: &'static str, icon: &str, label: &str, cx: &App| {
             Button::new(id)
-                .outline()
                 .small()
                 .icon(symbol(icon).size(px(16.)))
                 .label(cx.text(label))
@@ -411,7 +410,7 @@ impl Render for Member {
         });
         let duty = div()
             .relative()
-            .child(Textarea::new(&self.duty).disabled(self.busy))
+            .child(Textarea::new(&self.duty).off(self.busy, cx))
             .named("person-duty");
         column()
             .gap(px(14.))

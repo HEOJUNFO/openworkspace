@@ -60,7 +60,6 @@ impl Drive {
                 .child(
                     Button::new("sent-preview")
                         .small()
-                        .outline()
                         .label(cx.text("drive.uploadToast.preview"))
                         .on_click(cx.listener(move |note, _, window, cx| {
                             note.dismiss(window, cx);
@@ -209,7 +208,6 @@ impl Render for Copying {
                     .gap(px(8.))
                     .child(
                         Button::new("cancel")
-                            .outline()
                             .label(cx.text("drive.approvals.cancel"))
                             .on_click(|_, window, cx| window.close_dialog(cx))
                             .named("cancel"),

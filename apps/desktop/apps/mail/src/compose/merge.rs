@@ -211,7 +211,6 @@ impl Composer {
         let rows: Vec<_> = rows.collect();
         let add = Button::new("add-row")
             .small()
-            .outline()
             .label(cx.text("mail.merge.addRecipient"))
             .on_click(cx.listener(|this, _, window, cx| {
                 let row = this.row(&Default::default(), window, cx);
@@ -235,7 +234,6 @@ impl Composer {
         let pasted = merge.pastes.then(|| {
             let load = Button::new("load-rows")
                 .small()
-                .outline()
                 .label(cx.text("mail.merge.applyCsv"))
                 .on_click(cx.listener(|this, _, window, cx| this.load_rows(window, cx)))
                 .named("load-rows");

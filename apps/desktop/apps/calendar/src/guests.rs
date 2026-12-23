@@ -266,13 +266,7 @@ impl Details {
         let answers = ["accepted", "declined", "tentative", "agent"].map(|choice| {
             let on = self.answer.as_deref() == Some(choice);
             Button::new(choice)
-                .map(|button| {
-                    if on {
-                        button.primary()
-                    } else {
-                        button.outline()
-                    }
-                })
+                .map(|button| if on { button.primary() } else { button })
                 .small()
                 .selected(on)
                 .disabled(self.sending || (choice == "agent" && denied.is_some()))

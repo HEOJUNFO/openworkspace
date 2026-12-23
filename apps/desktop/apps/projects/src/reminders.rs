@@ -121,7 +121,6 @@ impl Render for Reminders {
             .is_some_and(|goal| goal.editable());
         let add = edits.then(|| {
             Button::new("new-reminder")
-                .outline()
                 .small()
                 .icon(symbol("add").size(px(16.)))
                 .label(cx.text("projects.workspace.addWatchToggle"))
@@ -265,7 +264,7 @@ impl Render for Reminder {
         });
         column()
             .gap(px(14.))
-            .child(written(&self.words, "remind-words", false))
+            .child(written(&self.words, "remind-words", false, cx))
             .children(when)
             .children(time)
     }

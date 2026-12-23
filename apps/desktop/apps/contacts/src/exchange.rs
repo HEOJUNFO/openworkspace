@@ -79,7 +79,6 @@ impl Render for Import {
                     }))
                     .child(
                         Button::new("choose-file")
-                            .outline()
                             .icon(symbol("upload_file").size(px(18.)))
                             .label(cx.text("contacts.chooseFile"))
                             .on_click(cx.listener(|this, _, window, cx| this.choose(window, cx)))

@@ -271,7 +271,6 @@ impl Templates {
         let id = template.id.clone();
         let start = (template.status == "published").then(|| {
             button("start", "approvals.action.startRequest")
-                .outline()
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(Said::Begin(id.clone()))))
                 .named(format!("start {name}"))
         });
@@ -301,7 +300,6 @@ impl Templates {
         });
         let publish = (template.can_edit && template.status == "draft").then(|| {
             button("publish", "approvals.action.publish")
-                .outline()
                 .on_click(cx.listener(move |this, _, window, cx| this.publish(&three, window, cx)))
                 .named(format!("publish {name}"))
         });
@@ -364,7 +362,6 @@ impl Templates {
                 .gap(px(8.))
                 .child(
                     Button::new(SharedString::from(format!("use {}", starter.slug)))
-                        .outline()
                         .small()
                         .label(cx.text("approvals.templates.usePublish"))
                         .disabled(self.busy)

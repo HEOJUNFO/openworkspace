@@ -245,7 +245,7 @@ impl Render for Begin {
                 .pl(px(24.))
                 .child(field(
                     cx.text("projects.team.address"),
-                    written(&self.address, "group-address", self.busy),
+                    written(&self.address, "group-address", self.busy, cx),
                     cx,
                 ))
                 .child(field(
@@ -267,7 +267,7 @@ impl Render for Begin {
             .gap(px(14.))
             .child(field(
                 cx.text("projects.team.name"),
-                written(&self.name, "group-name", self.busy),
+                written(&self.name, "group-name", self.busy, cx),
                 cx,
             ))
             .child(quiet(initial, cx))

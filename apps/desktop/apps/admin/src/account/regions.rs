@@ -411,7 +411,6 @@ fn draw_departments(
             let id = department.department_id.clone();
             let name = SharedString::from(format!("inherit {}", department.name));
             let clear = Button::new(name.clone())
-                .outline()
                 .small()
                 .disabled(board.busy)
                 .label(cx.text("admin.regions.departments.clear"))

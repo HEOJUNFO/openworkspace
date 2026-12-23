@@ -258,7 +258,6 @@ impl Review {
                         let text = cx.text("drive.approvals.lockFile");
                         row.child(
                             Button::new("lock")
-                                .outline()
                                 .small()
                                 .label(text)
                                 .disabled(self.busy)
@@ -323,7 +322,6 @@ impl Review {
             .child(
                 row().child(
                     Button::new("unlock")
-                        .outline()
                         .small()
                         .label(cx.text("drive.approvals.unlockFile"))
                         .disabled(self.busy)

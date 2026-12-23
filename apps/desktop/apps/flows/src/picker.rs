@@ -302,7 +302,6 @@ impl Picker {
             .gap(px(8.))
             .child(
                 Button::new("picker-app")
-                    .outline()
                     .dropdown_caret(true)
                     .label(shown)
                     .on_click(move |_, window, cx| {

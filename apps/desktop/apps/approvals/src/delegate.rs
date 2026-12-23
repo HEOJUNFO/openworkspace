@@ -24,7 +24,7 @@ use gpui_component::{
 use jiff::{ToSpan, civil::Date};
 use ows_api::approvals as api;
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Route, When, Words,
+    Calls, Loaded, Named, Off, Paints, Route, When, Words,
     money::money,
     open,
     parts::{
@@ -370,7 +370,6 @@ impl Delegations {
         };
         let clear = away.map(|_| {
             Button::new("clear-delegate")
-                .outline()
                 .label(cx.text("approvals.delegation.clear"))
                 .disabled(self.busy)
                 .on_click(cx.listener(|this, _, window, cx| this.clear(window, cx)))
@@ -382,7 +381,7 @@ impl Delegations {
             .named("delegate");
         let reason = div()
             .relative()
-            .child(Input::new(&self.reason).disabled(self.busy))
+            .child(Input::new(&self.reason).off(self.busy, cx))
             .named("delegate-reason");
         column()
             .gap(px(16.))
@@ -508,7 +507,6 @@ impl Delegations {
                 .child(
                     row().child(
                         Button::new("grant")
-                            .outline()
                             .label(cx.text("approvals.delegation.grant"))
                             .disabled(self.busy || !fits || !(self.approve || self.decline))
                             .on_click(cx.listener(|this, _, window, cx| this.grant(window, cx)))
@@ -566,7 +564,6 @@ impl Delegations {
             )
             .child(
                 Button::new(SharedString::from(format!("revoke {id}")))
-                    .outline()
                     .small()
                     .label(cx.text("approvals.delegation.revoke"))
                     .disabled(self.busy)

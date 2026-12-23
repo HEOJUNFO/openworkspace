@@ -27,7 +27,7 @@ impl Composer {
     pub fn closed(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let why = self.why_closed(cx)?;
         let unblock = (self.room.blocked_by_me == Some(true)).then(|| {
-            let button = Button::new("unblock-here").outline().small();
+            let button = Button::new("unblock-here").small();
             let button = button.label(cx.text("chat.dm.unblock"));
             let allow = cx.listener(|this, _, window, cx| {
                 let change = chat::PreferenceUpdateInput {

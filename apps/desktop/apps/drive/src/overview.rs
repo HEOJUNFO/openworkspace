@@ -162,7 +162,6 @@ impl Render for Overview {
             .gap(px(4.))
             .child(
                 Button::new("overview")
-                    .outline()
                     .small()
                     .icon(symbol("wand_stars"))
                     .label(text)

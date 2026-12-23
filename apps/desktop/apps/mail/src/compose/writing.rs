@@ -248,7 +248,6 @@ impl Composer {
         let correct = written.then(|| {
             Button::new("proofread")
                 .small()
-                .outline()
                 .disabled(busy || long)
                 .label(cx.text("mail.writing.proofread"))
                 .on_click(cx.listener(|this, _, _, cx| this.ask_writing(Way::Correct, cx)))
@@ -347,11 +346,7 @@ impl Composer {
         };
         let take = |name: &'static str, text: &str, over: bool, main: bool| {
             let button = Button::new(name).small().label(cx.text(text));
-            let button = if main {
-                button.primary()
-            } else {
-                button.outline()
-            };
+            let button = if main { button.primary() } else { button };
             button
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.take_writing(over, window, cx)),

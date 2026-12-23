@@ -143,7 +143,6 @@ impl Contacts {
                     )
                     .child(
                         Button::new("first-import")
-                            .outline()
                             .label(cx.text("contacts.import"))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.ask_import(window, cx)),

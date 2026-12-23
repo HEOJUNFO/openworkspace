@@ -325,7 +325,6 @@ impl Progressing {
         ];
         let views = views.map(|(view, id, label)| {
             Button::new(id)
-                .outline()
                 .small()
                 .selected(self.view == view)
                 .label(cx.text(label))
@@ -492,7 +491,6 @@ impl Progressing {
             let edit = (record.manages() && record.active()).then(|| {
                 let goal = self.goal.clone();
                 Button::new("edit-plan")
-                    .outline()
                     .small()
                     .label(cx.text("projects.plan.change"))
                     .on_click(move |_, window, cx| change(&goal, window, cx))

@@ -496,7 +496,6 @@ impl Reading {
         ));
         let buttons = answers.into_iter().map(|(name, icon, text, start)| {
             Button::new(SharedString::from(name.clone()))
-                .outline()
                 .icon(symbol(icon).size(px(18.)))
                 .label(text)
                 .on_click(cx.listener(move |this, _, window, cx| {

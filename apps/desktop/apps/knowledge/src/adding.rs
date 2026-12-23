@@ -161,7 +161,6 @@ impl Adding {
                         let (added, chosen) = (self.added.contains(&passage.id), passage.clone());
                         let name: String = one_line(&passage.text).chars().take(40).collect();
                         let add = Button::new(SharedString::from(format!("add {}", passage.id)))
-                            .outline()
                             .small()
                             .label(cx.text(if added {
                                 "knowledge.added"
@@ -257,7 +256,7 @@ impl Render for Adding {
             let on = self.pastes == pastes;
             Button::new(name)
                 .small()
-                .map(|tab| if on { tab.primary() } else { tab.outline() })
+                .map(|tab| if on { tab.primary() } else { tab })
                 .label(cx.text(text))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     (this.pastes, this.problem) = (pastes, None);

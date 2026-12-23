@@ -483,7 +483,6 @@ fn draw_people(read: &Whole, cx: &mut Context<Board<One>>) -> AnyElement {
     for one in agent.maintainers.iter().flatten() {
         let (person, input) = (one.clone(), read.update());
         let leave = Button::new(SharedString::from(format!("remove {}", one.id)))
-            .outline()
             .small()
             .label(cx.text("admin.identity.shared.removeAction"))
             .on_click(cx.listener(move |board, _, window, cx| {

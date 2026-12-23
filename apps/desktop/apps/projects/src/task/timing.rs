@@ -282,7 +282,6 @@ impl Timing {
     fn draw_acts(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let act = |name: &'static str, icon: &str, label: &str, cx: &App| {
             Button::new(name)
-                .outline()
                 .small()
                 .icon(symbol(icon).size(px(16.)))
                 .label(cx.text(label))

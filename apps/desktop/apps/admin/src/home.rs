@@ -229,7 +229,6 @@ fn draw_setup(setup: &SetupGetOutput, cx: &mut Context<Board<Home>>) -> Option<A
             let route = Route::of(["setup"]).with("step", &step.id);
             back.push(
                 Button::new(SharedString::from(format!("continue {}", step.id)))
-                    .outline()
                     .small()
                     .icon(symbol("open_in_new"))
                     .label(cx.text("admin.setup.continue"))

@@ -304,7 +304,6 @@ impl Extras {
             let on = self.value.marks.contains(&mark.id);
             let id = mark.id.clone();
             Button::new(SharedString::from(format!("mark {}", mark.id)))
-                .outline()
                 .small()
                 .selected(on)
                 .icon(symbol(if on { "check" } else { "flag" }).size(px(14.)))
@@ -347,7 +346,7 @@ impl Extras {
                         .flex_1()
                         .gap(px(4.))
                         .child(quiet(cx.text("projects.plan.name"), cx))
-                        .child(written(&self.title, "mark-title", false)),
+                        .child(written(&self.title, "mark-title", false, cx)),
                 )
                 .child(
                     column()
@@ -426,7 +425,6 @@ impl Render for Extras {
         ];
         let toggles = parts.iter().enumerate().map(|(at, (name, label))| {
             Button::new(*name)
-                .outline()
                 .small()
                 .selected(self.shown[at])
                 .icon(symbol(if filled[at] { "check" } else { "add" }).size(px(14.)))

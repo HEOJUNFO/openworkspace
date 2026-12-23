@@ -422,7 +422,6 @@ impl Overview {
             .child(copy(cx.text(title), hint, cx))
             .children(last_week.then(|| {
                 Button::new("review-last")
-                    .outline()
                     .small()
                     .label(cx.text("workbench.reviewLast"))
                     .on_click(
@@ -432,7 +431,6 @@ impl Overview {
             }))
             .children((which == Which::Board && !whole && !of_day).then(|| {
                 Button::new("show-all")
-                    .outline()
                     .small()
                     .label(cx.text("workbench.showAll"))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -574,7 +572,6 @@ impl Overview {
                 .child(
                     div().relative().named("reports").child(
                         Button::new("reports")
-                            .outline()
                             .small()
                             .label(cx.text(&format!("workbench.report.{main}")))
                             .accessibility_label(cx.text("workbench.reportMore"))

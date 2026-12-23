@@ -25,7 +25,6 @@ impl Graph {
         ];
         let views = views.map(|(list, id, label)| {
             Button::new(id)
-                .outline()
                 .small()
                 .selected(self.list == list)
                 .label(cx.text(label))
@@ -47,7 +46,6 @@ impl Graph {
         ];
         let modes = modes.map(|(mode, id, label)| {
             Button::new(id)
-                .outline()
                 .small()
                 .selected(self.mode == mode)
                 .label(cx.text(label))
@@ -61,7 +59,6 @@ impl Graph {
             (!self.list && !shown.kinds.is_empty()).then(|| row().gap(px(4.)).children(modes));
         let compare = match &self.other {
             None => Button::new("compare-projects")
-                .outline()
                 .small()
                 .selected(self.offers.is_some())
                 .icon(symbol("compare_arrows").size(px(16.)))
@@ -69,7 +66,6 @@ impl Graph {
                 .on_click(cx.listener(|this, _, _, cx| this.offer(cx)))
                 .named("compare-projects"),
             Some(_) => Button::new("stop-comparing")
-                .outline()
                 .small()
                 .icon(symbol("close").size(px(16.)))
                 .label(cx.text("projects.graph.remove"))
@@ -135,7 +131,6 @@ impl Graph {
         });
         let common = self.other.is_some().then(|| {
             Button::new("graph-common")
-                .outline()
                 .small()
                 .selected(self.common)
                 .label(cx.text("projects.graph.common"))
@@ -222,7 +217,6 @@ impl Graph {
             );
             let id = SharedString::from(format!("{from} {kind} {to}"));
             Button::new(id.clone())
-                .outline()
                 .xsmall()
                 .label(label)
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -282,7 +276,6 @@ impl Graph {
                 .child(small(reasons, false, cx).flex_1())
                 .child(
                     Button::new(SharedString::from(format!("compare {id}")))
-                        .outline()
                         .small()
                         .label(cx.text("projects.graph.add"))
                         .on_click(cx.listener(move |this, _, _, cx| {

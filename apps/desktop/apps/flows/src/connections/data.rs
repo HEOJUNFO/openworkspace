@@ -251,7 +251,6 @@ impl Data {
             .when(allowed && one.enabled, |line| {
                 line.child(
                     Button::new(id("test"))
-                        .outline()
                         .loading(busy)
                         .label(cx.text("flows.datasync.test"))
                         .on_click(
@@ -263,7 +262,6 @@ impl Data {
                 )
                 .child(
                     Button::new(id("edit"))
-                        .outline()
                         .label(cx.text("flows.connections.edit"))
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.edit(&edited, window, cx)),
@@ -329,7 +327,6 @@ impl Render for Data {
                 card.child(
                     row().child(
                         Button::new("add-data")
-                            .outline()
                             .icon(symbol("add"))
                             .label(cx.text("flows.datasync.personal.add"))
                             .on_click(cx.listener(|_, _, window, cx| {

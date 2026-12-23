@@ -412,7 +412,6 @@ impl RequestView {
             let button = decides.then(|| {
                 let words = words.clone();
                 Button::new("use-comment")
-                    .outline()
                     .small()
                     .disabled(taken)
                     .label(cx.text(if taken {
@@ -586,7 +585,6 @@ impl RequestView {
                    act: fn(&mut Self, &mut Window, &mut Context<Self>),
                    cx: &mut Context<Self>| {
             Button::new(id)
-                .outline()
                 .icon(symbol(icon))
                 .label(cx.text(label))
                 .disabled(self.busy)

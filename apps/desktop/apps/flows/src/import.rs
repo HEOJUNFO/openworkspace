@@ -33,7 +33,6 @@ impl Render for Import {
                     .gap(px(10.))
                     .child(
                         Button::new("import-file")
-                            .outline()
                             .icon(symbol("attach_file"))
                             .label(cx.text("flows.import.file"))
                             .on_click(cx.listener(|_, _, window, cx| {

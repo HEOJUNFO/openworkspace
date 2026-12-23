@@ -346,7 +346,6 @@ impl Activity {
         let (icon, color) = file.icon();
         let name = file.name.clone();
         let button = Button::new(SharedString::from(format!("file of {}", notice.id)))
-            .outline()
             .small()
             .icon(symbol(icon).text_color(color))
             .label(name.clone())
@@ -416,7 +415,6 @@ impl Activity {
                     .gap(px(8.))
                     .child(
                         small("reply", "drive.feed.reply", cx)
-                            .outline()
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 let text = cx.new(|cx| TextareaState::new(window, cx));
                                 cx.observe(&text, |_, _, cx| cx.notify()).detach();
@@ -429,7 +427,6 @@ impl Activity {
                     )
                     .child(
                         small("resolve", "drive.feed.resolve", cx)
-                            .outline()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.resolve(resolved.clone(), cx);
                             }))
@@ -468,18 +465,14 @@ impl Activity {
         };
         let button = Button::new(name).small().label(cx.text(text));
         let on = self.only_unread == unread;
-        (if on {
-            button.primary()
-        } else {
-            button.outline()
-        })
-        .on_click(cx.listener(move |this, _, _, cx| {
-            (this.only_unread, this.notices) = (unread, Loaded::Waiting);
-            this.read(cx);
-            cx.notify();
-        }))
-        .named(name)
-        .into_any_element()
+        (if on { button.primary() } else { button })
+            .on_click(cx.listener(move |this, _, _, cx| {
+                (this.only_unread, this.notices) = (unread, Loaded::Waiting);
+                this.read(cx);
+                cx.notify();
+            }))
+            .named(name)
+            .into_any_element()
     }
 }
 

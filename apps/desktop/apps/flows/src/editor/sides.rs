@@ -261,7 +261,6 @@ impl Render for Export {
         };
         let ready = content.is_some();
         let copy = Button::new("copy-document")
-            .outline()
             .icon(symbol("content_copy"))
             .disabled(!ready)
             .label(cx.text("flows.export.copy"))

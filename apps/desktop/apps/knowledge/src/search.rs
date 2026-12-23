@@ -378,7 +378,7 @@ impl Search {
             let name = if kind.is_empty() { "all" } else { kind };
             Button::new(SharedString::from(format!("source {name}")))
                 .small()
-                .map(|chip| if on { chip.primary() } else { chip.outline() })
+                .map(|chip| if on { chip.primary() } else { chip })
                 .icon(symbol(icon))
                 .label(text)
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -473,7 +473,6 @@ impl Search {
                     .child(div().w(px(360.)).child(self.days.draw(cx)))
                     .child(
                         Button::new("apply-days")
-                            .outline()
                             .small()
                             .label(cx.text("knowledge.search.run"))
                             .on_click(cx.listener(|this, _, _, cx| this.search(cx)))
@@ -538,7 +537,6 @@ impl Render for Search {
                             )
                             .child(
                                 Button::new("more-filters")
-                                    .outline()
                                     .icon(symbol("tune"))
                                     .label(cx.text("knowledge.search.filters"))
                                     .on_click(cx.listener(|this, _, _, cx| {

@@ -468,7 +468,6 @@ impl Render for Approving {
         let view = cx.entity();
         if let Some(lacking) = &self.lacking {
             let back = Button::new("cancel")
-                .outline()
                 .label(cx.text("drive.approvals.cancel"))
                 .disabled(self.busy)
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -547,7 +546,6 @@ impl Render for Approving {
         });
         let locked = view;
         let back = Button::new("cancel")
-            .outline()
             .label(cx.text("drive.approvals.cancel"))
             .disabled(self.busy)
             .on_click(cx.listener(|this, _, window, cx| this.leave(window, cx)))

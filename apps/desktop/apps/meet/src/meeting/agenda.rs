@@ -389,7 +389,6 @@ impl AgendaPane {
         }
         let step = |action: &'static str, label: &str, cx: &mut Context<Self>| {
             Button::new(action)
-                .outline()
                 .label(cx.text(label))
                 .on_click(cx.listener(move |this, _, window, cx| this.advance(action, window, cx)))
                 .named(format!("agenda {action}"))
@@ -403,7 +402,6 @@ impl AgendaPane {
             (_, Some(current)) => vec![
                 step("next", "meet.agenda.nextItem", cx).into_any_element(),
                 Button::new("extend")
-                    .outline()
                     .label(cx.text("meet.agenda.extendFive"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         let extend = Extend {
@@ -505,7 +503,6 @@ impl AgendaPane {
                 )
                 .child(
                     Button::new("park-item")
-                        .outline()
                         .label(cx.text("meet.agenda.park"))
                         .disabled(empty)
                         .on_click(cx.listener(|this, _, window, cx| this.park(window, cx)))

@@ -598,7 +598,6 @@ impl Designer {
                       act: fn(&mut Self, &mut Context<Self>),
                       cx: &mut Context<Self>| {
             Button::new(name)
-                .outline()
                 .small()
                 .icon(symbol("add"))
                 .label(cx.text(word))

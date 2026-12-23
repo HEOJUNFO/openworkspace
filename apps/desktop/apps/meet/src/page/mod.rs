@@ -183,7 +183,7 @@ impl Meet {
         }
     }
 
-    fn shown(&self) -> Option<AnyView> {
+    fn part_view(&self) -> Option<AnyView> {
         if let Some((over, _)) = self.over.last() {
             return Some(match over {
                 Over::Held(held) => held.clone().into(),
@@ -248,7 +248,7 @@ impl Render for Meet {
             .items_stretch()
             .size_full()
             .child(self.draw_side(cx))
-            .child(div().flex_1().min_w_0().h_full().children(self.shown()))
+            .child(div().flex_1().min_w_0().h_full().children(self.part_view()))
     }
 }
 

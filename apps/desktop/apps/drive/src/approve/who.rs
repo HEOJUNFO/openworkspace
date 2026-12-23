@@ -117,7 +117,6 @@ impl Approving {
         };
         let add = (self.kind != "user").then(|| {
             Button::new("add-approver")
-                .outline()
                 .small()
                 .icon(symbol("add"))
                 .label(cx.text("drive.approvals.add"))

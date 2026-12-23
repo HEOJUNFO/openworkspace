@@ -526,7 +526,7 @@ impl Managing {
                 if self.part == part {
                     button.primary()
                 } else {
-                    button.outline()
+                    button
                 }
             })
             .label(cx.text(text))
@@ -568,7 +568,6 @@ impl Render for Managing {
                         part.child(
                             row().child(
                                 Button::new("reload")
-                                    .outline()
                                     .small()
                                     .label(cx.text("drive.teamDrives.reload"))
                                     .on_click(cx.listener(|this, _, _, cx| {

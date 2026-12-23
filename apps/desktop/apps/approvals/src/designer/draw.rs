@@ -233,7 +233,6 @@ impl Designer {
             ))
             .child(
                 Button::new("assistant")
-                    .outline()
                     .icon(symbol("wand_stars"))
                     .label(cx.text("approvals.author.assistant"))
                     .on_click(cx.listener(|this, _, window, cx| tools::assist(this, window, cx)))
@@ -241,7 +240,6 @@ impl Designer {
             )
             .child(
                 Button::new("setup")
-                    .outline()
                     .label(cx.text(mode))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.advanced = !this.advanced;
@@ -294,7 +292,6 @@ impl Designer {
             )
             .child(
                 Button::new("save-draft")
-                    .outline()
                     .label(cx.text("approvals.action.saveDraft"))
                     .disabled(!ready)
                     .on_click(cx.listener(|this, _, window, cx| this.save(false, window, cx)))
@@ -302,7 +299,6 @@ impl Designer {
             )
             .child(
                 Button::new("simulate")
-                    .outline()
                     .icon(symbol("play_arrow"))
                     .label(cx.text("approvals.author.simulation"))
                     .on_click(cx.listener(|this, _, window, cx| tools::simulate(this, window, cx)))

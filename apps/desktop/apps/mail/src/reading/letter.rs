@@ -203,7 +203,6 @@ impl Letter {
         };
         let show = Button::new("show-images")
             .small()
-            .outline()
             .label(cx.text(text))
             .disabled(asked)
             .on_click(cx.listener(|this, _, window, cx| this.get_remote(window, cx)))
@@ -223,7 +222,6 @@ impl Letter {
             .with("mailbox", self.source.mailbox.clone());
         let open = Button::new("open-original")
             .small()
-            .outline()
             .icon(symbol("open_in_new").size(px(16.)))
             .label(cx.text("mail.body.openOriginal"))
             .on_click(move |_, _, cx| open_in_browser(&address, cx))

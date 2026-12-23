@@ -426,7 +426,7 @@ impl Lobby {
                 let button = if first {
                     button.primary()
                 } else {
-                    button.outline()
+                    button
                 };
                 div().relative().child(button.named(id))
             };

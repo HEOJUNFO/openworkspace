@@ -156,7 +156,6 @@ impl People {
             .map(|entry| {
                 let (relation, hidden) = (entry.relation.clone(), entry.hidden);
                 let act = Button::new(SharedString::from(format!("hide {relation}")))
-                    .outline()
                     .small()
                     .label(cx.text(if hidden {
                         "knowledge.people.include"

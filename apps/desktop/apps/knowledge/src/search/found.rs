@@ -164,7 +164,6 @@ impl Search {
         let asking = matches!(self.answer, Some(Loaded::Waiting));
         let ask = (self.can_answer == Ready::Yes && !page.passages.is_empty()).then(|| {
             Button::new("ask")
-                .outline()
                 .small()
                 .icon(symbol("wand_stars"))
                 .label(cx.text("knowledge.answer"))

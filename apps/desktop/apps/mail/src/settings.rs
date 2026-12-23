@@ -58,7 +58,6 @@ fn look<V: Render>(title: &str, view: Entity<V>, window: &mut Window, cx: &mut A
     let (title, close) = (cx.text(title), cx.text("mail.read.close"));
     window.open_dialog(cx, move |dialog, _, _| {
         let close = Button::new("close-settings")
-            .outline()
             .label(close.clone())
             .on_click(|_, window, cx| window.close_dialog(cx))
             .named("close-settings");

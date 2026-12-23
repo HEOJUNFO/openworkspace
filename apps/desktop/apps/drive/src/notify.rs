@@ -153,7 +153,6 @@ impl Render for Notify {
                     .child(div().flex_1())
                     .child(
                         Button::new("cancel")
-                            .outline()
                             .label(cx.text("drive.approvals.cancel"))
                             .on_click(|_, window, cx| window.close_dialog(cx))
                             .named("cancel"),

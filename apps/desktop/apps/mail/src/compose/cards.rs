@@ -424,7 +424,6 @@ impl Composer {
         let copy = card.copies.then(|| {
             Button::new(SharedString::from(format!("copy {file}")))
                 .small()
-                .outline()
                 .disabled(card.copying)
                 .label(cx.text("mail.compose.attachCopy"))
                 .on_click(cx.listener(move |this, _, _, cx| this.attach_copy(file.clone(), cx)))
@@ -449,7 +448,6 @@ impl Composer {
         let share = (!card.grants().is_empty()).then(|| {
             Button::new(SharedString::from(format!("share {}", card.file)))
                 .small()
-                .outline()
                 .label(cx.text("mail.compose.shareInDrive"))
                 .on_click(cx.listener(|this, _, window, cx| this.ask_access(false, window, cx)))
                 .named(format!("share {name}"))

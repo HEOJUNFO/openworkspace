@@ -57,7 +57,6 @@ pub fn draw_decision(message: Waiting, board: WeakEntity<Board<Detail>>, cx: &Ap
         .gap(px(8.))
         .child(
             button("reject", "groups.app.reject", false)
-                .outline()
                 .named(format!("reject {}", message.author)),
         )
         .child(

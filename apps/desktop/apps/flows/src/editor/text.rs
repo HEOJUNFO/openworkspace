@@ -300,7 +300,6 @@ impl Editor {
         let name = SharedString::from(format!("variable {key}"));
         if offered.is_empty() {
             let none = Button::new(name.clone())
-                .outline()
                 .disabled(true)
                 .label(cx.text("flows.panel.noVariables"));
             return Some(div().child(none));
@@ -323,9 +322,7 @@ impl Editor {
         let button = if optional {
             div().child(icon_button(name.clone(), "data_object", label).on_click(open))
         } else {
-            let button = Button::new(name.clone())
-                .outline()
-                .icon(symbol("data_object"));
+            let button = Button::new(name.clone()).icon(symbol("data_object"));
             div().child(button.label(label).on_click(open))
         };
         Some(button.relative().flex_none().named(name))

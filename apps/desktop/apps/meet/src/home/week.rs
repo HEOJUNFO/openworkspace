@@ -117,7 +117,6 @@ impl Home {
             )
             .child(
                 Button::new("today")
-                    .outline()
                     .label(cx.text("ui.today"))
                     .on_click(cx.listener(move |this, _, _, cx| this.look_at_day(today, cx)))
                     .named("today"),

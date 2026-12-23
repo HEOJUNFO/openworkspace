@@ -337,7 +337,6 @@ pub fn draw(name: &'static str, lines: &[Line], cx: &gpui::App) -> Div {
 /// A small button with an icon and words, for what a form offers.
 pub fn offer(name: &'static str, icon: &str, label: impl Into<SharedString>) -> Button {
     Button::new(name)
-        .outline()
         .small()
         .icon(symbol(icon).size(px(16.)))
         .label(label)

@@ -11,7 +11,7 @@ use gpui_component::{
 };
 use ows_api::chat::{self, message_list::Message};
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
+    Calls, Loaded, Named, Off, Paints, Route, When, Words, Workspace, open,
     parts::{
         Pressed, card, column, failed, icon_button, quiet, row, symbol, toast_problem, waiting_rows,
     },
@@ -271,7 +271,7 @@ impl Render for Talk {
                     div()
                         .relative()
                         .flex_1()
-                        .child(Input::new(&self.draft).small().disabled(self.busy))
+                        .child(Input::new(&self.draft).small().off(self.busy, cx))
                         .named("chat-words"),
                 )
                 .child(

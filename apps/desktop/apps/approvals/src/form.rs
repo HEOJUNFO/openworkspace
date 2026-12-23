@@ -581,7 +581,6 @@ impl Render for Form {
                 .any(|error| !fields.iter().any(|field| field.id == error.field_id));
         let back = (self.way.len() > 1).then(|| {
             Button::new("section-before")
-                .outline()
                 .icon(symbol("chevron_left"))
                 .label(cx.text("approvals.form.previousSection"))
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -593,7 +592,6 @@ impl Render for Form {
         let more = way::after(at, &self.sections, &self.fields, &self.answers).is_some();
         let next = more.then(|| {
             Button::new("section-after")
-                .outline()
                 .label(cx.text("approvals.form.nextSection"))
                 .on_click(cx.listener(|this, _, _, cx| this.go_on(cx)))
                 .named("section-after")

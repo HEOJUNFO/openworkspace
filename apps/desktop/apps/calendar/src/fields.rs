@@ -249,7 +249,6 @@ impl Form {
             .flatten();
         let find = (!self.full).then(|| {
             Button::new("find-time")
-                .outline()
                 .small()
                 .selected(self.finding)
                 .label(cx.text("calendar.findTime"))

@@ -19,7 +19,7 @@ use ows_api::mail::{
     ImportPersonalJobStartInput,
 };
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Route, Words, files,
+    Calls, Loaded, Named, Off, Paints, Route, Words, files,
     parts::{banner, chip, column, failed, field, quiet, row, symbol, waiting},
     pick::choice_button,
     workspace::open_in_browser,
@@ -224,7 +224,6 @@ impl Render for Imports {
             },
         );
         let choose = Button::new("import-file")
-            .outline()
             .disabled(off)
             .icon(symbol("upload_file").size(px(18.)))
             .label(cx.text("mail.import.personal.uploadFile"))
@@ -251,10 +250,10 @@ impl Render for Imports {
             .named("import-server");
         let folder = div()
             .relative()
-            .child(Input::new(&self.folder).disabled(off))
+            .child(Input::new(&self.folder).off(off, cx))
             .named("import-folder");
         let pasted = self.file.is_none().then(|| {
-            let area = Textarea::new(&self.pasted).h(px(90.)).disabled(off);
+            let area = Textarea::new(&self.pasted).h(px(90.)).off(off, cx);
             let area = div().relative().child(area).named("import-content");
             field(cx.text("mail.import.personal.archiveContent"), area, cx)
         });

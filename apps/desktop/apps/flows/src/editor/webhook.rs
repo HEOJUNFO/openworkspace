@@ -20,7 +20,7 @@ use ows_api::automation::{
     WebhookCreate, WebhookDelete, WebhookList, WebhookRotatesecret, WebhookUpdate,
 };
 use ows_ui::{
-    CallError, Calls, Loaded, Named, Paints, When, Words, Workspace,
+    CallError, Calls, Loaded, Named, Off, Paints, When, Words, Workspace,
     parts::{banner, column, confirm, failed, icon_button, row, waiting_rows},
     pick::choice_button,
 };
@@ -429,7 +429,6 @@ impl Webhook {
             }
         }
         let rotate = Button::new("rotate-secret")
-            .outline()
             .label(cx.text("flows.webhook.rotateSecret"))
             .disabled(!self.editable || self.busy)
             .on_click(cx.listener(|this, _, window, cx| this.rotate(window, cx)));
@@ -608,7 +607,7 @@ impl Render for Webhook {
             .relative()
             .font_family("Menlo")
             .text_size(px(12.))
-            .child(Textarea::new(&self.schema).disabled(!self.editable))
+            .child(Textarea::new(&self.schema).off(!self.editable, cx))
             .named("payload-schema");
         let mut run_as = vec![("owner".to_owned(), cx.text("flows.webhook.runAs.owner"))];
         if Workspace::of(cx).me.administers() || self.run_as == SERVICE {
@@ -660,7 +659,6 @@ impl Render for Webhook {
             .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)));
         let remove = webhook.as_ref().map(|_| {
             Button::new("remove-webhook")
-                .outline()
                 .disabled(!self.editable || self.busy)
                 .label(cx.text("flows.webhook.delete"))
                 .on_click(cx.listener(|_, _, window, cx| {

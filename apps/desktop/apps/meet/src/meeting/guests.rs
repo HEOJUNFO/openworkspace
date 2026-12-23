@@ -120,7 +120,6 @@ impl GuestLink {
     fn draw_revoke(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity();
         Button::new("revoke-link")
-            .outline()
             .label(cx.text("meet.visitor.revoke"))
             .on_click(move |_, window, cx| {
                 let this = this.clone();
@@ -211,7 +210,6 @@ impl Render for GuestLink {
                     .gap(px(8.))
                     .children(self.available.then(|| {
                         Button::new("copy-guest")
-                            .outline()
                             .label(cx.text(label))
                             .loading(self.busy)
                             .on_click(cx.listener(|this, _, window, cx| this.make(window, cx)))
@@ -344,7 +342,6 @@ impl Render for External {
                 )
                 .child(
                     Button::new("invite-external")
-                        .outline()
                         .label(cx.text("meet.people.inviteSend"))
                         .loading(self.busy)
                         .disabled(!valid)

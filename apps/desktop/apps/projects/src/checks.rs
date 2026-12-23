@@ -219,7 +219,6 @@ impl Checks {
                 at + 1
             );
             let button = Button::new(SharedString::from(format!("source {} {at}", of.id)))
-                .outline()
                 .xsmall()
                 .icon(symbol("link").size(px(12.)))
                 .label(label)
@@ -280,7 +279,6 @@ impl Render for Checks {
         });
         let run = edits.then(|| {
             Button::new("check-now")
-                .outline()
                 .small()
                 .icon(symbol("refresh").size(px(16.)))
                 .label(cx.text("projects.workspace.runAdvisorShort"))

@@ -37,7 +37,6 @@ impl Render for Settings {
         let folder = downloads(cx).to_string_lossy().into_owned();
         let converts = Workspace::of(cx).store.choice(CONVERTS).unwrap_or(false);
         let choose = Button::new("choose-downloads")
-            .outline()
             .small()
             .label(cx.text("drive.settings.choose"))
             .on_click(cx.listener(|this, _, window, cx| {

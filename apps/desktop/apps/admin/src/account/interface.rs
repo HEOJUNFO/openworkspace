@@ -180,7 +180,6 @@ fn draw_pack(
     } else {
         let (view, one) = (view.clone(), pack.clone());
         Button::new(SharedString::from(format!("wear {}", pack.id)))
-            .outline()
             .small()
             .disabled(board.busy)
             .label(cx.text("admin.interface.confirmApply"))

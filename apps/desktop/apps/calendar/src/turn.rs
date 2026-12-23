@@ -77,7 +77,6 @@ impl Calendar {
         main_head(cx)
             .child(
                 Button::new("today")
-                    .outline()
                     .small()
                     .label(cx.text("calendar.today"))
                     .on_click(cx.listener(|this, _, window, cx| this.today(window, cx)))
@@ -203,7 +202,6 @@ impl Calendar {
         let label = cx.text(&format!("calendar.view.{}", view.name()));
         div().relative().named("views").child(
             Button::new("views")
-                .outline()
                 .small()
                 .label(label)
                 .dropdown_caret(true)

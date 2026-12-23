@@ -18,16 +18,31 @@ futures-util.workspace = true
 gpui-component.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
+ows-admin = { path = "../apps/admin" }
+ows-approvals = { path = "../apps/approvals" }
+ows-calendar = { path = "../apps/calendar" }
+ows-chat = { path = "../apps/chat" }
 ows-client = { path = "../client" }
 ows-computer = { path = "../computer" }
+ows-contacts = { path = "../apps/contacts" }
+ows-copilot = { path = "../apps/copilot" }
+ows-drive = { path = "../apps/drive" }
 ows-engine = { path = "../engine" }
 ows-files = { path = "../apps/files" }
+ows-flows = { path = "../apps/flows" }
 ows-forms = { path = "../apps/forms" }
+ows-groups = { path = "../apps/groups" }
+ows-knowledge = { path = "../apps/knowledge" }
+ows-mail = { path = "../apps/mail" }
+ows-meet = { path = "../apps/meet" }
+ows-projects = { path = "../apps/projects" }
 ows-shell = { path = "../shell" }
 ows-sites = { path = "../apps/sites" }
+ows-sync-folder = { path = "../apps/sync" }
 ows-todos = { path = "../apps/todos" }
 ows-ui = { path = "../ui" }
 ows-web = { path = "../web" }
+ows-workbench = { path = "../apps/workbench" }
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

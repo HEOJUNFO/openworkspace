@@ -234,7 +234,6 @@ impl Settings {
             let (scope, shared, then) = (scope.clone(), shared.clone(), then.clone());
             back.push(
                 Button::new(SharedString::from(format!("change {}", setting.key)))
-                    .outline()
                     .small()
                     .label(cx.text("admin.change"))
                     .on_click(move |_, window, cx| {

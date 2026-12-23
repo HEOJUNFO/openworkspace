@@ -53,7 +53,6 @@ impl Share {
                     .gap(px(8.))
                     .child(
                         Button::new("cancel")
-                            .outline()
                             .label(cx.text("ui.cancel"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.people

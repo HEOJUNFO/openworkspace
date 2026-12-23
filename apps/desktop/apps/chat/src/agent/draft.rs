@@ -16,7 +16,7 @@ use gpui_component::{
 };
 use ows_api::chat;
 use ows_ui::{
-    Named, Paints, Words,
+    Named, Off, Paints, Words,
     parts::{column, field, icon_button, quiet, row, symbol},
     pick::choice_button,
 };
@@ -334,9 +334,9 @@ impl Draft {
             let choice = div().flex().child(choice);
             field(cx.text("chat.spaceAgent.skillChoose"), choice, cx)
         });
-        let more = Textarea::new(&self.more).disabled(!may);
+        let more = Textarea::new(&self.more).off(!may, cx);
         let more = div().relative().child(more).named("agent-instructions");
-        let tone = Input::new(&self.tone).disabled(!may);
+        let tone = Input::new(&self.tone).off(!may, cx);
         let tone = div().relative().child(tone).named("agent-tone");
         column()
             .gap(px(12.))
@@ -361,7 +361,7 @@ impl Draft {
                     },
                 ))
             });
-            let line = Input::new(rule).disabled(!may);
+            let line = Input::new(rule).off(!may, cx);
             let line = div().relative().flex_1().child(line);
             row()
                 .gap(px(8.))
@@ -382,9 +382,9 @@ impl Draft {
                 }));
             div().flex().child(add.named("add-rule"))
         });
-        let welcome = Input::new(&self.welcome).disabled(!may);
+        let welcome = Input::new(&self.welcome).off(!may, cx);
         let welcome = div().relative().child(welcome).named("agent-welcome");
-        let start = Textarea::new(&self.start).disabled(!may);
+        let start = Textarea::new(&self.start).off(!may, cx);
         let start = div().relative().child(start).named("agent-start");
         column()
             .gap(px(12.))
@@ -503,7 +503,7 @@ impl Draft {
                         },
                     ))
                 });
-                let topic = Input::new(topic).disabled(!may);
+                let topic = Input::new(topic).off(!may, cx);
                 let topic = div().relative().flex_1().child(topic);
                 row()
                     .gap(px(8.))

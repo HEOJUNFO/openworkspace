@@ -25,7 +25,7 @@ use ows_api::{
     knowledge::{NotebookAsk, NotebookBrief, NotebookSourceRemove},
 };
 use ows_ui::{
-    Answer, Calls, Loaded, Named, Paints, Route, Words,
+    Answer, Calls, Loaded, Named, Off, Paints, Route, Words,
     fields::{panel, problem},
     open,
     parts::{
@@ -380,7 +380,6 @@ impl Notebook {
                     )
                     .child(
                         Button::new("add-source")
-                            .outline()
                             .small()
                             .icon(symbol("add"))
                             .label(cx.text("knowledge.notebooks.addSource"))
@@ -512,7 +511,7 @@ impl Notebook {
                         div()
                             .flex_1()
                             .relative()
-                            .child(Input::new(&self.question).disabled(self.ready != Ready::Yes))
+                            .child(Input::new(&self.question).off(self.ready != Ready::Yes, cx))
                             .named("question"),
                     )
                     .child(
@@ -565,7 +564,6 @@ impl Notebook {
             .iter()
             .map(|(kind, text)| {
                 Button::new(*kind)
-                    .outline()
                     .small()
                     .label(cx.text(text))
                     .loading(self.writing == Some(kind))

@@ -400,7 +400,6 @@ impl Minutes {
                     .child(
                         Button::new("leave-point")
                             .small()
-                            .outline()
                             .label(cx.text("ui.cancel"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.draft = None;

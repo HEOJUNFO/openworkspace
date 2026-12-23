@@ -238,7 +238,6 @@ impl Render for Look {
         let button = |name, icon, text, act: fn(&Wanted, &Window, &App)| {
             Button::new(name)
                 .small()
-                .outline()
                 .icon(symbol(icon).size(px(16.)))
                 .label(cx.text(text))
                 .on_click(cx.listener(move |this, _, window, cx| act(&this.file, window, cx)))

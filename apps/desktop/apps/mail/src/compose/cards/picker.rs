@@ -106,6 +106,7 @@ impl Picker {
                     folder: Some(folder.clone()),
                     media_type: media_type(&name).map(str::to_owned),
                     file: None,
+                    ..Destination::default()
                 };
                 if let Some(id) = transfer::upload(&api, path, &to, |_, _| true)? {
                     let kind = "upload".to_owned();
@@ -180,7 +181,6 @@ impl Render for Picker {
         };
         let sending = self.sending;
         let upload = Button::new("upload-to-drive")
-            .outline()
             .loading(sending)
             .label(cx.text(if sending {
                 "mail.files.sending"

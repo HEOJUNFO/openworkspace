@@ -318,7 +318,6 @@ impl Home {
             )
             .child(
                 Button::new("join-code")
-                    .outline()
                     .label(cx.text("meet.home.join"))
                     .disabled(empty || !Self::calls_on(cx))
                     .on_click(cx.listener(|this, _, window, cx| this.enter(window, cx)))

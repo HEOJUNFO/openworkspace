@@ -372,7 +372,6 @@ impl Render for Forward {
         let done = self.sent.is_some();
         let edit = (self.review.is_some() && !done).then(|| {
             Button::new("forward-edit")
-                .outline()
                 .label(cx.text("chat.forward.edit"))
                 .on_click(cx.listener(|this, _, _, cx| {
                     (this.review, this.problem) = (None, None);
@@ -381,7 +380,6 @@ impl Render for Forward {
                 .named("forward-edit")
         });
         let close = Button::new("forward-close")
-            .outline()
             .label(cx.text(if done { "chat.done" } else { "chat.cancel" }))
             .on_click(|_, window, cx| window.close_dialog(cx))
             .named("forward-close");

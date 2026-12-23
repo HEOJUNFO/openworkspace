@@ -50,7 +50,6 @@ impl Editor {
             .child(avatar(name, picture, 72.))
             .child(
                 Button::new("choose-photo")
-                    .outline()
                     .label(cx.text("contacts.choosePhoto"))
                     .on_click(cx.listener(|this, _, window, cx| this.choose_photo(window, cx)))
                     .named("choose-photo"),

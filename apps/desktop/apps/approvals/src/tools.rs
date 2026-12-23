@@ -347,7 +347,6 @@ impl Trial {
                 let on = self.form.read(cx).answers().get(id) == Some(value);
                 let (id, value) = (id.clone(), value.clone());
                 Button::new(("sample", at))
-                    .outline()
                     .small()
                     .selected(on)
                     .label(format!("{label} \u{b7} {words}"))
@@ -479,7 +478,6 @@ impl Render for Assistant {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let empty = self.goal.read(cx).value().trim().is_empty();
         let generate = Button::new("generate")
-            .outline()
             .icon(symbol("wand_stars"))
             .label(cx.text("approvals.author.generate"))
             .disabled(empty || self.busy)

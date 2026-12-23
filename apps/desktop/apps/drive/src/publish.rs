@@ -155,7 +155,6 @@ impl Publishing {
                     .justify_end()
                     .child(
                         Button::new("see-request")
-                            .outline()
                             .label(cx.text("drive.publish.viewRequest"))
                             .on_click(move |_, window, cx| {
                                 window.close_dialog(cx);
@@ -186,7 +185,6 @@ impl Render for Publishing {
         };
         let foot = row().gap(px(8.)).justify_end().child(
             Button::new("cancel")
-                .outline()
                 .label(cx.text("drive.approvals.cancel"))
                 .on_click(|_, window, cx| window.close_dialog(cx))
                 .named("cancel"),

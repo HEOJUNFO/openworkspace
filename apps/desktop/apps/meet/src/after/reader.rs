@@ -381,7 +381,6 @@ impl Reader {
                 .collect();
             div().relative().named("download").child(
                 Button::new("download")
-                    .outline()
                     .icon(symbol("download").size(px(18.)))
                     .label(cx.text("meet.recordingFile.download"))
                     .dropdown_caret(true)

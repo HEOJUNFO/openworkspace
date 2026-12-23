@@ -19,7 +19,7 @@ use gpui_component::{
 use jiff::civil::Date;
 use ows_api::calendar::{
     AppointmentList, AppointmentListInput, AppointmentPublish, AppointmentPublishInput,
-    AppointmentWithdraw, AppointmentWithdrawInput, appointment_get::Appointment,
+    AppointmentWithdraw, AppointmentWithdrawInput, appointment_list::Appointment,
     calendar_list::Calendar as Shared,
 };
 use ows_client::{Api, CallError};
@@ -201,7 +201,6 @@ impl Schedules {
         let edited = one.clone();
         let button = |name: &str, id: &str| {
             Button::new(SharedString::from(format!("{name} {}", one.id)))
-                .outline()
                 .small()
                 .disabled(self.busy)
                 .label(cx.text(id))

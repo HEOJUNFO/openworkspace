@@ -204,7 +204,6 @@ impl Render for Lines {
             ))
         });
         let add = Button::new("add-row")
-            .outline()
             .small()
             .icon(symbol("add"))
             .label(cx.text("approvals.form.addLineItem"))

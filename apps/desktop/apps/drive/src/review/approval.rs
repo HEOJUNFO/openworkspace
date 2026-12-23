@@ -195,13 +195,7 @@ impl Review {
                 .small()
                 .label(cx.text(text))
                 .disabled(self.busy)
-                .map(|button| {
-                    if approved {
-                        button.primary()
-                    } else {
-                        button.outline()
-                    }
-                })
+                .map(|button| if approved { button.primary() } else { button })
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.ask_to_decide(&approval, approved, window, cx);
                 }))

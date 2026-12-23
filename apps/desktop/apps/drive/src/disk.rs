@@ -294,7 +294,6 @@ impl Drive {
                 let button = |id: &'static str, text: &str, how: Taken| {
                     let act = also.clone();
                     Button::new(id)
-                        .outline()
                         .label(cx.text(text))
                         .on_click(move |_, window, cx| {
                             window.close_dialog(cx);

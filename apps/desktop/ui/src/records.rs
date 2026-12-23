@@ -590,7 +590,6 @@ impl<R: Send + Clone + 'static> Records<R> {
                 gpui_component::Disableable::disabled(
                     Button::new(act.id)
                         .small()
-                        .outline()
                         .icon(symbol(act.icon))
                         .label(cx.text(act.label)),
                     none,

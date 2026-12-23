@@ -260,7 +260,7 @@ impl Render for Now {
             .gap(px(14.))
             .child(field(
                 cx.text("projects.plan.subject"),
-                written(&self.title, "room-title", busy),
+                written(&self.title, "room-title", busy, cx),
                 cx,
             ))
             .children(people)
@@ -458,7 +458,7 @@ impl Render for Event {
             .gap(px(14.))
             .child(field(
                 cx.text("projects.event.title"),
-                written(&self.title, "event-title", self.busy),
+                written(&self.title, "event-title", self.busy, cx),
                 cx,
             ))
             .child(self.span.clone())

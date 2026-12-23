@@ -374,7 +374,6 @@ impl Render for Month {
                     .gap(px(6.))
                     .child(
                         Button::new("month-today")
-                            .outline()
                             .small()
                             .label(cx.text("projects.month.today"))
                             .on_click(cx.listener(|this, _, _, cx| {

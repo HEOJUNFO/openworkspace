@@ -89,11 +89,7 @@ impl Reading {
             let button = Button::new(answer.name())
                 .label(cx.text(&format!("mail.invite.{}", answer.name())))
                 .disabled(given.is_some_and(|given| !given.sent));
-            let button = if chosen {
-                button.primary()
-            } else {
-                button.outline()
-            };
+            let button = if chosen { button.primary() } else { button };
             let (id, invite) = (message.id.clone(), invite.clone());
             button
                 .on_click(cx.listener(move |this, _, window, cx| {

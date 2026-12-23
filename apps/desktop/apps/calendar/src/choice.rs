@@ -42,7 +42,6 @@ pub fn choice<T: Clone + PartialEq + 'static>(
         .named(id.clone())
         .child(
             Button::new(id.clone())
-                .outline()
                 .small()
                 .label(shown)
                 .accessibility_label(label)

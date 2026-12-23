@@ -216,7 +216,6 @@ impl Details {
                     .child(div().flex_1().child(text))
                     .child(
                         Button::new(name)
-                            .outline()
                             .small()
                             .label(cx.text(id))
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -339,7 +338,6 @@ impl Details {
         } else {
             row().child(
                 Button::new("prepare")
-                    .outline()
                     .small()
                     .label(cx.text("calendar.prep.enable"))
                     .on_click(cx.listener(|this, _, window, cx| this.prepare(window, cx)))
@@ -377,7 +375,6 @@ impl Details {
         });
         let conference = it.conference_url.clone().map(|address| {
             let link = Button::new("conference")
-                .outline()
                 .small()
                 .label(cx.text("calendar.coex.joinGoogle"))
                 .on_click(move |_, window, cx| open_link(&address, window, cx))

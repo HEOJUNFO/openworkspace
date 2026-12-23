@@ -255,7 +255,6 @@ impl Inbox {
                 let item = item.clone();
                 let name = format!("{id} {}", item.title);
                 Button::new(id)
-                    .outline()
                     .small()
                     .disabled(self.busy)
                     .label(cx.text(word))
@@ -388,7 +387,6 @@ impl Inbox {
                 .border_color(cx.paint().outline_variant)
                 .child(
                     Button::new("approve-chosen")
-                        .outline()
                         .label(approve)
                         .loading(self.busy)
                         .disabled(count == 0 || self.busy)

@@ -480,7 +480,6 @@ impl Render for Analytics {
             .child(quiet(cx.text("approvals.report.lead"), cx))
             .child(body);
         let export = Button::new("export")
-            .outline()
             .icon(symbol("download"))
             .label(cx.text("approvals.report.export"))
             .disabled(!there)

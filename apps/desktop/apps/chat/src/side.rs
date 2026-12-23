@@ -156,11 +156,7 @@ impl Chat {
                 let button =
                     gpui_component::button::Button::new(SharedString::from(format!("{word} {id}")));
                 let button = button.small().label(cx.text(label));
-                let button = if accept {
-                    button.primary()
-                } else {
-                    button.outline()
-                };
+                let button = if accept { button.primary() } else { button };
                 button
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.answer_invitation(&id, &room, accept, window, cx);

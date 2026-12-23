@@ -183,7 +183,6 @@ impl Members {
                         .gap(px(8.))
                         .child(
                             button(format!("reject-{}", request.id), "groups.app.reject")
-                                .outline()
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.decide(&no, false, window, cx)
                                 }))

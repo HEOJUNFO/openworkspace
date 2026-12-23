@@ -218,7 +218,6 @@ impl Render for List {
         let helped = begin.is_some() && Workspace::of(cx).has("copilot");
         let helped = helped.then(|| {
             Button::new("secretary")
-                .outline()
                 .small()
                 .icon(symbol("wand_stars").size(px(16.)))
                 .label(cx.text("projects.secretary.start"))

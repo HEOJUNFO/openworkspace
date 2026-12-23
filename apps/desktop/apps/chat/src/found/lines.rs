@@ -220,7 +220,6 @@ impl Found {
         let action = if space.joined {
             let to = route.clone();
             button("open-space", "chat.open")
-                .outline()
                 .on_click(move |_, window, cx| open(to.clone(), window, cx))
                 .named(format!("open-space {name}"))
                 .into_any_element()

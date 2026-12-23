@@ -338,7 +338,6 @@ impl Speech {
                     .child(
                         Button::new("leave-words")
                             .small()
-                            .outline()
                             .label(cx.text("ui.cancel"))
                             .on_click(cx.listener(|this, _, _, cx| this.leave_correction(cx)))
                             .named("leave-words"),

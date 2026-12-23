@@ -217,7 +217,6 @@ impl Render for Preview {
             .p(px(12.))
             .child(
                 Button::new("preview-today")
-                    .outline()
                     .small()
                     .label(cx.text("calendar.today"))
                     .on_click(cx.listener(move |this, _, _, cx| this.turn(today, cx)))

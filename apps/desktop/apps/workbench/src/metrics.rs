@@ -518,7 +518,6 @@ impl Overview {
     ) -> Div {
         let retry = |cx: &mut Context<Self>| {
             Button::new("retry")
-                .outline()
                 .label(cx.text("workbench.refresh"))
                 .disabled(self.is_reading())
                 .on_click(cx.listener(|this, _, _, cx| this.read_all(cx)))
@@ -579,7 +578,6 @@ impl Overview {
                         .when(act && kind == Kind::Tasks, |none| {
                             none.child(
                                 Button::new("add-task")
-                                    .outline()
                                     .icon(symbol("add"))
                                     .label(cx.text("workbench.newTask"))
                                     .on_click(cx.listener(|this, _, window, cx| {

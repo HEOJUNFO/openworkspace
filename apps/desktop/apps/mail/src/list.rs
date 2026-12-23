@@ -307,7 +307,6 @@ impl Mail {
                     .child(
                         Button::new("reconnect")
                             .small()
-                            .outline()
                             .icon(symbol("open_in_new").size(px(16.)))
                             .label(cx.text("mail.web.reconnect"))
                             .on_click(|_, _, cx| {

@@ -335,11 +335,7 @@ impl Render for Discover {
                         } else {
                             "calendar.team.subscribe"
                         }));
-                    let button = if on {
-                        button.outline()
-                    } else {
-                        button.primary()
-                    };
+                    let button = if on { button } else { button.primary() };
                     row()
                         .gap(px(12.))
                         .py(px(8.))

@@ -173,7 +173,6 @@ impl Helper {
             .child(
                 row().child(
                     Button::new("suggest-time")
-                        .outline()
                         .small()
                         .loading(self.waiting)
                         .label(cx.text("calendar.suggestTime"))

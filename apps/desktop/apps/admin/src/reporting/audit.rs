@@ -173,7 +173,6 @@ impl Sheet for Audit {
                 }));
             let chips = chips.into_iter().enumerate().map(|(at, (words, off))| {
                 Button::new(("filter", at))
-                    .outline()
                     .small()
                     .label(words)
                     .child(symbol("close"))

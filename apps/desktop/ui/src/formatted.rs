@@ -2,6 +2,7 @@
 //! in. It is plain text with marks a person can read as they are: `**bold**`, `_italic_`, `++underlined++`, `## ` for a
 //! heading, `- ` and `1. ` for lists, and a backslash before a mark that is meant as itself. Each line stands alone.
 
+use crate::Off;
 use crate::{
     look::Paints,
     parts::{Named, column, icon_button, row},
@@ -240,7 +241,7 @@ impl Render for Writing {
                     .relative()
                     .child(
                         Textarea::new(&self.text)
-                            .disabled(self.disabled)
+                            .off(self.disabled, cx)
                             .when(self.disabled, |field| {
                                 field.bg(cx.paint().surface_container)
                             }),

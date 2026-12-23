@@ -551,7 +551,6 @@ impl Overview {
             )
             .children(blank.then(|| {
                 Button::new("plan")
-                    .outline()
                     .label(cx.text("workbench.plan"))
                     .on_click(cx.listener(|this, _, window, cx| this.ask_secretary(window, cx)))
                     .named("plan")

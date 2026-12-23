@@ -180,11 +180,7 @@ impl Activity {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.answer(of.clone(), yes, window, cx);
                         }));
-                    let button = if yes {
-                        button.primary()
-                    } else {
-                        button.outline()
-                    };
+                    let button = if yes { button.primary() } else { button };
                     button.named(format!("{key} {}", decision.message))
                 };
                 card(cx).p(px(14.)).child(
@@ -258,7 +254,6 @@ impl Activity {
             .when(self.only.is_none(), |filters| {
                 filters.child(
                     Button::new("activity-flow")
-                        .outline()
                         .dropdown_caret(true)
                         .label(chosen)
                         .on_click(move |_, window, cx| {
@@ -403,7 +398,6 @@ impl Activity {
                         list.child(
                             row().justify_center().p(px(12.)).child(
                                 Button::new("more-runs")
-                                    .outline()
                                     .label(cx.text("flows.catalog.more"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.shown += 60;

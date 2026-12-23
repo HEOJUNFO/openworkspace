@@ -20,7 +20,7 @@ use ows_api::{
 };
 use ows_client::CallError;
 use ows_ui::{
-    Calls, Named, Paints, Route, When, Words, Workspace, open,
+    Calls, Named, Off, Paints, Route, When, Words, Workspace, open,
     parts::{Ask, Pressed, column, field, pointed, quiet, row, toast, toast_problem},
     people::person,
     pick::{People, time_button},
@@ -415,18 +415,28 @@ pub fn say(missed: &groups::Failure, name: &str, window: &mut Window, cx: &mut A
 }
 
 /// A line to write in, with the name the tour finds it by.
-pub fn written(line: &Entity<InputState>, name: &'static str, busy: bool) -> impl IntoElement {
+pub fn written(
+    line: &Entity<InputState>,
+    name: &'static str,
+    busy: bool,
+    cx: &App,
+) -> impl IntoElement {
     div()
         .relative()
-        .child(Input::new(line).disabled(busy))
+        .child(Input::new(line).off(busy, cx))
         .named(name)
 }
 
 /// Fields of several lines, named for the tour.
-pub fn long(lines: &Entity<TextareaState>, name: &'static str, busy: bool) -> impl IntoElement {
+pub fn long(
+    lines: &Entity<TextareaState>,
+    name: &'static str,
+    busy: bool,
+    cx: &App,
+) -> impl IntoElement {
     div()
         .relative()
-        .child(Textarea::new(lines).disabled(busy))
+        .child(Textarea::new(lines).off(busy, cx))
         .named(name)
 }
 
@@ -482,10 +492,10 @@ impl Render for Form {
                 .child(quiet(cx.text("projects.form.calendar"), cx))
                 .child(self.draw_group(cx))
         });
-        let name = written(&self.title, "project-name", self.busy);
-        let summary = long(&self.summary, "project-summary", self.busy);
-        let objective = written(&self.objective, "project-objective", self.busy);
-        let criteria = long(&self.criteria, "project-criteria", self.busy);
+        let name = written(&self.title, "project-name", self.busy, cx);
+        let summary = long(&self.summary, "project-summary", self.busy, cx);
+        let objective = written(&self.objective, "project-objective", self.busy, cx);
+        let criteria = long(&self.criteria, "project-criteria", self.busy, cx);
         let lines = [
             field(cx.text("projects.name"), name, cx),
             field(cx.text("projects.summary"), summary, cx),

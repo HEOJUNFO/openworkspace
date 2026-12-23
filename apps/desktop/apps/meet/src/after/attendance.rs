@@ -150,7 +150,6 @@ impl Attendance {
                 div().pt(px(6.)).flex().child(
                     Button::new("attendance-csv")
                         .small()
-                        .outline()
                         .icon(symbol("download").size(px(16.)))
                         .label(cx.text("meet.attendance.export"))
                         .on_click(cx.listener(|this, _, window, cx| this.export(window, cx)))

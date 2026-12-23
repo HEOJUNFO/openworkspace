@@ -63,20 +63,16 @@ impl Render for Report {
         let reasons = REASONS.map(|(reason, text)| {
             let chosen = self.reasons.contains(&reason);
             let button = Button::new(reason).small().label(cx.text(text));
-            (if chosen {
-                button.primary()
-            } else {
-                button.outline()
-            })
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if chosen {
-                    this.reasons.retain(|one| *one != reason);
-                } else {
-                    this.reasons.push(reason);
-                }
-                cx.notify();
-            }))
-            .named(format!("wrong {reason}"))
+            (if chosen { button.primary() } else { button })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if chosen {
+                        this.reasons.retain(|one| *one != reason);
+                    } else {
+                        this.reasons.push(reason);
+                    }
+                    cx.notify();
+                }))
+                .named(format!("wrong {reason}"))
         });
         column()
             .gap(px(12.))

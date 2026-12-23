@@ -527,7 +527,6 @@ impl Form {
                     .child(
                         row().child(
                             Button::new(name)
-                                .outline()
                                 .label(label)
                                 .loading(self.busy)
                                 .on_click(cx.listener(move |form, _, _, cx| {
@@ -617,7 +616,6 @@ impl Form {
                     .gap(px(10.))
                     .child(
                         Button::new(name)
-                            .outline()
                             .icon(symbol("upload"))
                             .label(cx.text("ui.chooseFile"))
                             .on_click(cx.listener(move |_, _, window, cx| {

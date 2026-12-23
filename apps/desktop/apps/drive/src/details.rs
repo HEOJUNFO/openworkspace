@@ -272,7 +272,6 @@ impl Details {
                         "drive.space.free"
                     });
                     let button = Button::new("free")
-                        .outline()
                         .small()
                         .label(text)
                         .disabled(self.freeing)

@@ -325,10 +325,6 @@ impl Tour {
         let to = self.wait(onto).center();
         self.drag_between(from, to, on_the_way);
     }
-    /// Clicks a place within something, such as a time in a day.
-    pub fn click_at(&mut self, at: Point<Pixels>) {
-        self.press(at, MouseButton::Left);
-    }
     /// Drags from one place to another, where a place is not all of an element: from a time to a time.
     pub fn drag_between(
         &mut self,

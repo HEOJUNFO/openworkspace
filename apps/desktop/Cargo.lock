@@ -6405,16 +6405,31 @@ dependencies = [
  "gpui-component",
  "gpui_platform",
  "gpui_platform_apple",
+ "ows-admin",
+ "ows-approvals",
+ "ows-calendar",
+ "ows-chat",
  "ows-client",
  "ows-computer",
+ "ows-contacts",
+ "ows-copilot",
+ "ows-drive",
  "ows-engine",
  "ows-files",
+ "ows-flows",
  "ows-forms",
+ "ows-groups",
+ "ows-knowledge",
+ "ows-mail",
+ "ows-meet",
+ "ows-projects",
  "ows-shell",
  "ows-sites",
+ "ows-sync-folder",
  "ows-todos",
  "ows-ui",
  "ows-web",
+ "ows-workbench",
  "serde_json",
  "winresource",
 ]
@@ -6556,20 +6571,13 @@ dependencies = [
 name = "ows-meet"
 version = "0.1.0"
 dependencies = [
- "futures-channel",
- "futures-util",
  "gpui",
  "gpui-component",
- "image",
  "jiff 1.1.1",
  "ows-api",
- "ows-calls",
  "ows-client",
- "ows-engine",
  "ows-shell",
- "ows-todos",
  "ows-ui",
- "serde",
  "serde_json",
 ]
 
@@ -6586,20 +6594,6 @@ dependencies = [
  "ows-shell",
  "ows-ui",
  "serde",
- "serde_json",
-]
-
-[[package]]
-name = "ows-meet"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "gpui-component",
- "jiff 1.1.1",
- "ows-api",
- "ows-client",
- "ows-shell",
- "ows-ui",
  "serde_json",
 ]
 

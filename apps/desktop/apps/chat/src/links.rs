@@ -192,7 +192,6 @@ impl Timeline {
                 "chat.card.requestAccess"
             });
             Button::new(SharedString::from(format!("ask {id}")))
-                .outline()
                 .small()
                 .label(label)
                 .disabled(asked)
@@ -245,7 +244,6 @@ impl Timeline {
         };
         let (card, message) = (card.clone(), post.id.clone());
         let button = Button::new(SharedString::from(format!("access {}", card.r#ref.id)))
-            .outline()
             .xsmall()
             .label(label)
             .icon(symbol("arrow_drop_down"))

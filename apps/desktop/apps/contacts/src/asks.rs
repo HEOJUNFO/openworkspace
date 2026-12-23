@@ -534,16 +534,12 @@ impl Render for Assign {
             let on = self.remove == remove;
             let name = if remove { "take" } else { "give" };
             let button = Button::new(name).label(cx.text(text));
-            if on {
-                button.primary()
-            } else {
-                button.outline()
-            }
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.remove = remove;
-                cx.notify();
-            }))
-            .named(name)
+            if on { button.primary() } else { button }
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.remove = remove;
+                    cx.notify();
+                }))
+                .named(name)
         });
         column()
             .gap(px(12.))

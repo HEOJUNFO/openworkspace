@@ -330,7 +330,6 @@ impl Contacts {
         let way = |name: &'static str, icon: &str, text: &str, on: bool, cx: &App| {
             let label = cx.text(text);
             Button::new(name)
-                .outline()
                 .disabled(!on)
                 .tooltip(if on {
                     label.clone()
@@ -500,7 +499,6 @@ impl Contacts {
                     .child(
                         row().child(
                             Button::new(SharedString::from(duplicate.id.clone()))
-                                .outline()
                                 .small()
                                 .label(cx.text("contacts.review"))
                                 .on_click(cx.listener(move |_, _, window, cx| {
@@ -642,7 +640,6 @@ impl Contacts {
                 ("person_add", "contacts.add")
             };
             Button::new("add-card")
-                .outline()
                 .icon(symbol(icon).size(px(18.)))
                 .label(cx.text(text))
                 .disabled(known)

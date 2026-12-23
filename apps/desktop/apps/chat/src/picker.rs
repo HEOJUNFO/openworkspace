@@ -393,7 +393,6 @@ impl Render for Picker {
         let upload = self.own.ready().is_some_and(|own| own.can_upload);
         let upload = (upload && self.pack == Pack::Own && !searching).then(|| {
             let button = Button::new("upload-emoji")
-                .outline()
                 .small()
                 .icon(symbol("upload"))
                 .label(cx.text("chat.emoji.upload"))

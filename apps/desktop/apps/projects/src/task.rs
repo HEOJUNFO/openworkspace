@@ -204,7 +204,6 @@ impl Compose {
         let preset =
             |name: &'static str, label: &str, day: Option<Date>, cx: &mut Context<Self>| {
                 Button::new(name)
-                    .outline()
                     .small()
                     .selected(day.map_or(none, |day| chosen == Some(day)))
                     .label(cx.text(label))
@@ -285,7 +284,7 @@ impl Render for Compose {
             .gap(px(14.))
             .child(field(
                 cx.text("projects.panel.taskTitle"),
-                written(&self.title, "task-title", busy),
+                written(&self.title, "task-title", busy, cx),
                 cx,
             ))
             .child(presets)

@@ -218,7 +218,6 @@ impl Render for Materials {
         let held = goal.keeps() == Some(true);
         let add = goal.editable().then(|| {
             Button::new("add-file")
-                .outline()
                 .small()
                 .icon(symbol("add").size(px(16.)))
                 .label(cx.text("projects.add"))
@@ -445,7 +444,6 @@ impl Render for Kept {
                     .child(
                         row().justify_center().child(
                             Button::new("kept-in-browser")
-                                .outline()
                                 .icon(symbol("open_in_new").size(px(16.)))
                                 .label(cx.text("projects.openInBrowser"))
                                 .on_click(move |_, _, cx| open_in_browser(&at, cx))

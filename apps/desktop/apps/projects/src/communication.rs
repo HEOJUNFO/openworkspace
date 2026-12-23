@@ -247,7 +247,6 @@ impl Render for Communication {
         let add = edits.then(|| {
             let act = |id: &'static str, icon: &str, label: &str, cx: &App| {
                 Button::new(id)
-                    .outline()
                     .small()
                     .icon(symbol(icon).size(px(16.)))
                     .label(cx.text(label))

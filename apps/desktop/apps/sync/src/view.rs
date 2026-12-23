@@ -283,7 +283,6 @@ impl SyncFolder {
                     .gap(px(8.))
                     .child(
                         Button::new("open-folder")
-                            .outline()
                             .icon(symbol("folder"))
                             .label(cx.text("sync.openFolder"))
                             .named("open-folder")
@@ -297,7 +296,6 @@ impl SyncFolder {
                             .on_click(cx.listener(|this, _, _, cx| this.try_again(cx)))
                     } else {
                         Button::new("pause")
-                            .outline()
                             .icon(symbol(if paused { "play_arrow" } else { "pause" }))
                             .label(cx.text(if paused { "sync.resume" } else { "sync.pause" }))
                             .named("pause")
@@ -373,7 +371,7 @@ impl SyncFolder {
                 let button = if at == 0 && !gone {
                     button.primary()
                 } else {
-                    button.outline()
+                    button
                 };
                 button
                     .named(id)
@@ -429,7 +427,6 @@ impl SyncFolder {
                     .when(gone, |row| {
                         row.child(
                             Button::new("again")
-                                .outline()
                                 .label(cx.text("sync.tryAgain"))
                                 .named("again")
                                 .on_click(cx.listener(|this, _, _, cx| this.try_again(cx))),
@@ -670,9 +667,7 @@ impl Render for SyncFolder {
         let (title, body) = match (&self.begin, shown, failed) {
             (_, Some(shown), _) => ("sync.name", self.on(&shown, cx)),
             (_, _, Some(why)) => {
-                let again = Button::new("retry")
-                    .outline()
-                    .label(cx.text("sync.tryAgain"));
+                let again = Button::new("retry").label(cx.text("sync.tryAgain"));
                 let again = again.named("retry").on_click(cx.listener(|this, _, _, cx| {
                     this.folder.update(cx, |folder, cx| folder.open(cx));
                 }));

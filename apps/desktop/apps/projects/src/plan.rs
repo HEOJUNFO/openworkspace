@@ -387,7 +387,7 @@ impl Render for Mark {
             .gap(px(14.))
             .child(field(
                 cx.text("projects.plan.name"),
-                written(&self.title, "milestone-name", false),
+                written(&self.title, "milestone-name", false, cx),
                 cx,
             ))
             .child(field(

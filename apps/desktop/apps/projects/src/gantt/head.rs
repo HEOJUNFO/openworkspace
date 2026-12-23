@@ -280,7 +280,6 @@ impl Gantt {
             .gap(px(6.))
             .child(
                 Button::new("timeline-today")
-                    .outline()
                     .small()
                     .label(cx.text("projects.month.today"))
                     .on_click(cx.listener(|this, _, _, cx| {

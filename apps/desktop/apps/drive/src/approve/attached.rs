@@ -1,6 +1,7 @@
 //! What the approvers are given: files beside the one that is asked about, and links.
 
 use super::*;
+use ows_ui::Off;
 
 impl Approving {
     /// Files that go with the request: looked for by their names among the person's own.
@@ -48,7 +49,7 @@ impl Approving {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&self.looked_for).small().disabled(self.busy))
+                    .child(Input::new(&self.looked_for).small().off(self.busy, cx))
                     .named("attach"),
             )
             .children(found.into_iter().map(|file| {

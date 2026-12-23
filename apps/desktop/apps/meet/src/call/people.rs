@@ -193,7 +193,7 @@ impl People {
         let button = if first {
             button.primary()
         } else {
-            button.outline()
+            button
         };
         div().relative().flex_none().child(
             button

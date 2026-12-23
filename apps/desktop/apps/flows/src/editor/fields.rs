@@ -153,7 +153,6 @@ impl Editor {
             .max_w_full()
             .child(
                 Button::new(name.clone())
-                    .outline()
                     .max_w_full()
                     .label(label)
                     .dropdown_caret(true)

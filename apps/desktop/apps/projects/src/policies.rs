@@ -255,7 +255,6 @@ impl Policies {
                 .map(|version| format!(" (v{version})"))
                 .unwrap_or_default();
             Button::new("open-policy-file")
-                .outline()
                 .small()
                 .icon(symbol("description").size(px(16.)))
                 .label(format!(

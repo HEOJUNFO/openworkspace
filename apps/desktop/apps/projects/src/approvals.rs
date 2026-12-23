@@ -139,7 +139,6 @@ impl Render for Requests {
             let count = all.iter().filter(|one| of(filter, one)).count();
             let label = cx.text(&format!("projects.approval.filter.{filter}"));
             Button::new(filter)
-                .outline()
                 .small()
                 .selected(self.filter == filter)
                 .label(format!("{label} {count}"))
@@ -155,7 +154,6 @@ impl Render for Requests {
                 .gap(px(6.))
                 .child(
                     Button::new("link-request")
-                        .outline()
                         .small()
                         .icon(symbol("link").size(px(16.)))
                         .label(cx.text("projects.approval.link"))
@@ -370,7 +368,6 @@ pub fn preview(goal: &Entity<Goal>, one: &Asked, window: &mut Window, cx: &mut A
                     let (goal, binding, title) =
                         (goal.clone(), binding.clone(), request.title.clone());
                     Button::new("unlink-request")
-                        .outline()
                         .small()
                         .label(cx.text("projects.panel.unlink"))
                         .on_click(move |_, window, cx| {

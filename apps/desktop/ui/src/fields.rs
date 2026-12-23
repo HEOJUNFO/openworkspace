@@ -94,7 +94,6 @@ pub fn select(
         .max_w_full()
         .child(
             Button::new(name.clone())
-                .outline()
                 .small()
                 .label(shown)
                 .dropdown_caret(true)

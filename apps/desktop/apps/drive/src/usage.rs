@@ -108,7 +108,6 @@ impl Drive {
                 .child(quiet(held, cx).flex_1())
                 .children(may_manage.then(|| {
                     Button::new("manage-members")
-                        .outline()
                         .small()
                         .label(cx.text("drive.teamDrives.manageMembers"))
                         .on_click(cx.listener(move |this, _, window, cx| {

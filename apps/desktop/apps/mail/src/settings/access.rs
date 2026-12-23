@@ -189,7 +189,6 @@ impl Access {
         let part = if open {
             let empty = self.name.read(cx).value().trim().is_empty();
             let create = Button::new("create-password")
-                .outline()
                 .disabled(self.busy || empty)
                 .label(cx.text("mail.access.appPasswords.createButton"))
                 .on_click(cx.listener(|this, _, window, cx| this.create(window, cx)))
@@ -217,7 +216,6 @@ impl Access {
             let shown = secret.clone();
             let copy = Button::new("copy-password")
                 .small()
-                .outline()
                 .label(cx.text(words))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(secret.clone()));

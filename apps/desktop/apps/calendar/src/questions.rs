@@ -102,7 +102,6 @@ impl Schedule {
                     .gap(px(4.))
                     .child(
                         Button::new(("question", at))
-                            .outline()
                             .small()
                             .label(text)
                             .on_click(cx.listener(move |this, _, window, cx| {

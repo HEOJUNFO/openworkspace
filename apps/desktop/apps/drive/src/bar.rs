@@ -256,7 +256,7 @@ impl Drive {
     /// A chip that opens a menu: filled where its filter holds.
     fn chip(&self, id: &'static str, text: SharedString, on: bool) -> Button {
         let chip = Button::new(id).small().label(text).dropdown_caret(true);
-        if on { chip.primary() } else { chip.outline() }
+        if on { chip.primary() } else { chip }
     }
 
     fn draw_filters(&self, cx: &mut Context<Self>) -> Div {
@@ -365,7 +365,7 @@ impl Drive {
         let on = query.words.is_empty() && !query.title.is_empty();
         Button::new("title-only")
             .small()
-            .map(|chip| if on { chip.primary() } else { chip.outline() })
+            .map(|chip| if on { chip.primary() } else { chip })
             .label(cx.text("drive.search.titleOnly"))
             .on_click(cx.listener(|this, _, window, cx| {
                 this.refine(

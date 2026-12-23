@@ -74,7 +74,6 @@ impl Analytics {
             .gap(px(12.))
             .child(
                 Button::new("report-filters")
-                    .outline()
                     .icon(symbol("filter_list"))
                     .label(word)
                     .selected(self.open)

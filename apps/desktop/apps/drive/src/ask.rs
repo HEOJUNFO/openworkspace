@@ -108,7 +108,6 @@ impl Render for Asking {
                 .child(
                     row().child(
                         Button::new("see-request")
-                            .outline()
                             .label(cx.text("drive.askAccess.follow"))
                             .on_click(move |_, window, cx| {
                                 open(Route::of(["requests", &id]), window, cx);

@@ -65,7 +65,6 @@ impl AgendaPane {
             div().flex().child(
                 Button::new("record")
                     .small()
-                    .outline()
                     .label(cx.text("meet.agenda.outcomePlaceholder"))
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.record(&known, window, cx)),

@@ -164,11 +164,7 @@ impl Talk {
                 });
                 let button = Button::new(id).label(cx.text(words)).disabled(going);
                 let danger = allow == Some(true) && ask_destroys;
-                let button = if danger {
-                    button.danger()
-                } else {
-                    button.outline()
-                };
+                let button = if danger { button.danger() } else { button };
                 button.on_click(press).named(id)
             };
         let link = ask.link.clone();

@@ -318,7 +318,6 @@ impl Panel {
         let room = self.room.clone();
         let add = (self.room.is_group() && self.room.allows("addMembers")).then(|| {
             let button = Button::new("add-people")
-                .outline()
                 .icon(symbol("person_add"))
                 .label(cx.text("chat.addPeople"));
             button

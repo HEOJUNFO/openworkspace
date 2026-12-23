@@ -288,7 +288,6 @@ impl Render for Panel {
             let scope = |name: &'static str, text: &str, whole: bool, cx: &mut Context<Self>| {
                 Button::new(name)
                     .small()
-                    .outline()
                     .selected(self.whole == whole)
                     .label(cx.text(text))
                     .on_click(cx.listener(move |this, _, _, cx| {

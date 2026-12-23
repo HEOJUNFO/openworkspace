@@ -308,7 +308,6 @@ fn draw_plan(plan: &[Step], stopped: bool, cx: &mut Context<Board<Detail>>) -> A
         let (one, name) = (step.clone(), format!("take {}", step.step_id));
         let take = Button::new(SharedString::from(name.clone()))
             .small()
-            .outline()
             .disabled(stopped)
             .label(cx.text("admin.aiops.remediate.confirmStep"))
             .on_click(cx.listener(move |board, _, window, cx| {
