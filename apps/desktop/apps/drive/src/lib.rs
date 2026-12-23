@@ -3,24 +3,31 @@
 //! once and works out each place from it, so that a folder opens without waiting.
 
 mod acts;
+mod approve;
 mod bar;
 mod catalog;
 mod choosing;
+mod details;
 mod disk;
 mod file;
 mod files;
 mod form;
+mod labels;
+mod lacking;
 mod listing;
 mod menus;
 mod moving;
+mod notify;
 mod panel;
 mod place;
 mod query;
+mod review;
 mod share;
 mod side;
 mod transfers;
 
 use catalog::Catalog;
+use details::{Details, Part, Told};
 use file::File;
 use gpui::{
     App, AppContext, Context, Entity, FocusHandle, Focusable, IntoElement, Pixels, Render,
@@ -33,7 +40,7 @@ use ows_api::drive::{
     StorageSummaryInput, StorageSummaryOutput,
 };
 use ows_ui::{
-    Answer, Calls, Entry, Loaded, Page, Paints, Route, Workspace, open, page,
+    Answer, Calls, Entry, Loaded, Page, Paints, Route, Words, Workspace, open, page,
     parts::{column, row},
 };
 use place::{Also, Place};
@@ -83,6 +90,8 @@ pub struct Drive {
     transfers: Entity<Transfers>,
     creation: Loaded<PolicyCreationGetOutput>,
     storage: Loaded<StorageSummaryOutput>,
+    /// The details of a file beside the list, which follow the one that is chosen.
+    details: Option<Entity<Details>>,
     /// The shared drives in the list on the left are shown.
     drives_shown: bool,
     /// Raised by each change made here. A list that was asked for before it is out of date, and another follows.
@@ -119,6 +128,7 @@ impl Drive {
             transfers,
             creation: Loaded::Waiting,
             storage: Loaded::Waiting,
+            details: None,
             drives_shown: true,
             turn: 0,
             wanted: None,
@@ -245,6 +255,59 @@ impl Drive {
         cx.notify();
     }
 
+    /// Shows the details of a file, or another part of those that are shown.
+    fn inform(&mut self, file: &File, part: Part, window: &mut Window, cx: &mut Context<Self>) {
+        let told = self.told(file, cx);
+        let (file, drive) = (file.clone(), cx.entity().downgrade());
+        self.details = Some(cx.new(|cx| Details::new(file, told, part, drive, window, cx)));
+        cx.notify();
+    }
+    fn told(&self, file: &File, cx: &App) -> Told {
+        let over = self.files().map(|files| files.path(file));
+        let mut path: Vec<String> = over
+            .into_iter()
+            .flatten()
+            .map(|folder| folder.name.clone())
+            .collect();
+        path.reverse();
+        if file.drive_id.is_none() && !file.is_shared() {
+            path.insert(0, cx.text("drive.page.files").to_string());
+        }
+        Told {
+            location: if path.is_empty() {
+                self.location_of(file, cx)
+            } else {
+                path.join(" / ").into()
+            },
+            owner: self.owner_of(file, cx),
+        }
+    }
+    /// The details that are open go with the one file that is chosen, and take what the list has of it now.
+    fn keep_details(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(details) = self.details.clone() else {
+            return;
+        };
+        let (shown, part) = {
+            let details = details.read(cx);
+            (details.file.id.clone(), details.part)
+        };
+        let chosen = self.chosen();
+        match chosen.as_slice() {
+            [one] if one.id != shown => self.inform(&one.clone(), part, window, cx),
+            _ => {
+                let Some(file) = self.get(&shown).cloned() else {
+                    // It was deleted, or is no longer shared.
+                    if self.files().is_some() {
+                        self.details = None;
+                    }
+                    return;
+                };
+                let told = self.told(&file, cx);
+                details.update(cx, |details, cx| details.tell(file, told, cx));
+            }
+        }
+    }
+
     fn files(&self) -> Option<&Catalog> {
         self.catalog.ready().map(Arc::as_ref)
     }
@@ -299,7 +362,7 @@ fn go(place: &Place, window: &mut Window, cx: &mut App) {
 
 impl Render for Drive {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let _ = window;
+        self.keep_details(window, cx);
         row()
             .size_full()
             .items_stretch()
@@ -314,6 +377,7 @@ impl Render for Drive {
                     .child(div().flex_1().min_h_0().child(self.draw_files(cx)))
                     .child(self.transfers.clone()),
             )
+            .children(self.details.clone())
     }
 }
 
@@ -327,14 +391,20 @@ mod tests {
             include_str!("../texts/zh-CN.json"),
             &[
                 include_str!("acts.rs"),
+                include_str!("approve.rs"),
                 include_str!("bar.rs"),
+                include_str!("details.rs"),
                 include_str!("disk.rs"),
                 include_str!("files.rs"),
+                include_str!("labels.rs"),
+                include_str!("lacking.rs"),
                 include_str!("lib.rs"),
                 include_str!("menus.rs"),
                 include_str!("moving.rs"),
+                include_str!("notify.rs"),
                 include_str!("panel.rs"),
                 include_str!("place.rs"),
+                include_str!("review.rs"),
                 include_str!("share.rs"),
                 include_str!("side.rs"),
             ],

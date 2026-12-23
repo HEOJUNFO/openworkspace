@@ -27,7 +27,7 @@ pub const TYPES: [&str; 14] = [
     "video", "audio", "archive",
 ];
 /// The apps a file can have been sent in. Texts: `drive.source.<app>`.
-const SOURCES: [&str; 6] = ["chat", "mail", "copilot", "meet", "calendar", "projects"];
+pub const SOURCES: [&str; 6] = ["chat", "mail", "copilot", "meet", "calendar", "projects"];
 
 impl Drive {
     /// The filters that hold: a search's own, or the chips over a place.

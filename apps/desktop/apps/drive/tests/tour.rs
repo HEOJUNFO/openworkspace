@@ -197,6 +197,16 @@ fn files_in_english() {
     files("slack:light", Language::English);
 }
 
+/// Sends one text file of this name into the folder that is open.
+fn send(tour: &mut Tour, name: &str, text: &str) {
+    let here = local(name, &[(name, text)]);
+    tour.drop_files(vec![here.join(name)], "files", |_| {});
+    tour.wait(&format!("file {name}"));
+    tour.wait("close-transfers");
+    tour.click("close-transfers");
+    std::fs::remove_dir_all(here).unwrap();
+}
+
 /// Shares a file with the second person, who then has it, and takes it back.
 fn sharing(look: &str, language: Language) {
     let Some(mut tour) = begin("drive-sharing", look, language) else {
@@ -270,4 +280,92 @@ fn sharing_in_english() {
 #[ignore = "walks through a running workspace"]
 fn sharing_in_chinese() {
     sharing("google:dark", Language::Chinese);
+}
+
+/// The details of a file: its facts, what is told about it, its lock, and an approval the second person gives.
+fn details(look: &str, language: Language) {
+    let Some(mut tour) = begin("drive-details", look, language) else {
+        return;
+    };
+    let (other, mark) = (Other::new(), mark());
+    let name = other.name();
+    folder(&mut tour, &mark);
+    let file = format!("{mark}.txt");
+    send(&mut tour, &file, "to be approved");
+    tour.click(&format!("file {file}"));
+    tour.click("do info");
+    tour.wait("details");
+    tour.pass(Duration::from_millis(800));
+    tour.shot("facts");
+    tour.right_click(&format!("file {file}"));
+    tour.wait("notify");
+    tour.shot("menu");
+    tour.click("notify");
+    tour.wait("save");
+    tour.pass(Duration::from_millis(500));
+    tour.click("edits all");
+    tour.shot("notify");
+    tour.click("save");
+    tour.wait_gone("save");
+    tour.click("tab-review");
+    tour.wait("lock");
+    tour.shot("versions");
+    tour.click("lock");
+    tour.wait("unlock");
+    tour.shot("locked");
+    tour.click("unlock-reason");
+    tour.write("Checked");
+    tour.click("unlock");
+    tour.wait("lock");
+    tour.click("request-approval");
+    tour.wait("approver");
+    // The dialog is still coming down.
+    tour.pass(Duration::from_millis(500));
+    tour.click("approver");
+    tour.write(&name[..4]);
+    tour.click(&format!("found {name}"));
+    tour.wait(&format!("approver {name}"));
+    tour.click("message");
+    tour.write("Please look at the numbers.");
+    tour.click("lock-on-request");
+    tour.shot("request");
+    tour.click("send");
+    // The second person cannot open the file yet.
+    tour.wait("give");
+    tour.shot("lacking");
+    tour.click("send");
+    tour.wait("cancel-request");
+    tour.pass(Duration::from_millis(800));
+    tour.shot("pending");
+    let id = other.file(&file).expect("the second person has the file")["id"].clone();
+    let known = other.call("drive.file.versions", json!({ "id": id }));
+    let approval = &known["approvals"][0];
+    other.call(
+        "drive.approval.decide",
+        json!({
+            "id": approval["id"], "decision": "approved", "comment": "Fine with me",
+            "stepId": approval["actionableStepIds"][0], "expectedVersion": approval["versionNumber"],
+        }),
+    );
+    tour.wait_gone("cancel-request");
+    tour.pass(Duration::from_millis(500));
+    tour.shot("approved");
+    if tour.sees("unlock") {
+        tour.click("unlock");
+        tour.wait("lock");
+    }
+    tour.click("close-details");
+    tour.wait_gone("details");
+    clean(&mut tour, &mark);
+}
+
+#[test]
+#[ignore = "walks through a running workspace"]
+fn details_in_english() {
+    details("slack:light", Language::English);
+}
+#[test]
+#[ignore = "walks through a running workspace"]
+fn details_in_chinese() {
+    details("google:dark", Language::Chinese);
 }

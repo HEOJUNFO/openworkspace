@@ -31,6 +31,8 @@ const LINE: f32 = 44.;
 const TITLE: f32 = 40.;
 const CARD: f32 = 196.;
 const CARD_WIDTH: f32 = 208.;
+/// What a name needs, with the icon before it and the button after it.
+const NAME: f32 = 300.;
 const GAP: f32 = 12.;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -431,9 +433,10 @@ impl Drive {
         out
     }
 
-    /// What the columns beside the name are, for the place that is open: their texts, and how wide each is.
+    /// What the columns beside the name are, for the place that is open: their texts, and how wide each is. Beside the
+    /// details of a file there are fewer of them, so that names can still be read.
     pub fn columns(&self) -> &'static [(&'static str, f32)] {
-        match &self.place {
+        let columns: &'static [(&'static str, f32)] = match &self.place {
             Place::Home => &[("reason", 200.), ("owner", 140.), ("location", 140.)],
             Place::Drives => &[("role", 160.), ("modified", 140.)],
             Place::Trash => &[("owner", 140.), ("trashed", 140.), ("size", 90.)],
@@ -444,7 +447,16 @@ impl Drive {
                 &[("owner", 140.), ("opened", 140.), ("size", 90.)]
             }
             _ => &[("owner", 140.), ("modified", 140.), ("size", 90.)],
-        }
+        };
+        let mut room = f32::from(self.width) - NAME;
+        let fit = columns
+            .iter()
+            .take_while(|(_, width)| {
+                room -= width;
+                room >= 0.
+            })
+            .count();
+        &columns[..fit]
     }
 
     fn cell(&self, column: &str, file: &File, cx: &App) -> SharedString {

@@ -3,6 +3,7 @@
 
 use crate::{
     Drive,
+    details::Part,
     file::{File, MADE, look},
     place::Place,
 };
@@ -136,6 +137,41 @@ fn actions(drive: &Drive, files: &[File], cx: &App) -> Vec<Action> {
                 .allowed(file.capabilities.can_duplicate),
             );
         }
+        let informed = file.clone();
+        out.push(
+            action(
+                "info",
+                "info",
+                cx.text("drive.fileInformation"),
+                move |this, window, cx| this.inform(&informed, Part::Facts, window, cx),
+            )
+            .handy(),
+        );
+        if !file.is_folder() {
+            let reviewed = file.clone();
+            out.push(action(
+                "versions",
+                "history",
+                cx.text("drive.approvals.versionsMenu"),
+                move |this, window, cx| this.inform(&reviewed, Part::Review, window, cx),
+            ));
+            let asked = file.clone();
+            if file.capabilities.can_edit && file.source.is_none() {
+                out.push(action(
+                    "approval",
+                    "approval",
+                    cx.text("drive.approvals.requestAction"),
+                    move |this, window, cx| this.ask_for_approval(&asked, window, cx),
+                ));
+            }
+            let told = file.clone();
+            out.push(action(
+                "notify",
+                "notifications",
+                cx.text("drive.notificationSettings"),
+                move |this, window, cx| this.ask_what_to_tell(&told, window, cx),
+            ));
+        }
         let shared = file.clone();
         out.push(
             action(
@@ -145,7 +181,8 @@ fn actions(drive: &Drive, files: &[File], cx: &App) -> Vec<Action> {
                 move |this, window, cx| this.share(&shared, window, cx),
             )
             .allowed(file.capabilities.can_see_access)
-            .handy(),
+            .handy()
+            .apart(),
         );
         out.push(action(
             "link",
