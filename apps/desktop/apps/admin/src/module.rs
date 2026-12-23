@@ -27,7 +27,7 @@ impl ModuleSettings {
 impl Sheet for ModuleSettings {
     type Read = ();
 
-    fn read(&self, _: &Route) -> Reading<()> {
+    fn read(&self, _: &Route, _: &App) -> Reading<()> {
         nothing()
     }
     fn title(&self, _: Option<&()>, cx: &App) -> SharedString {

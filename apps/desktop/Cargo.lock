@@ -5905,6 +5905,7 @@ dependencies = [
 name = "ows-admin"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "gpui",
  "gpui-component",
  "jiff 1.1.1",
@@ -6136,6 +6137,19 @@ dependencies = [
  "ows-shell",
  "ows-ui",
  "ows-web",
+ "serde_json",
+]
+
+[[package]]
+name = "ows-groups"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "gpui-component",
+ "ows-api",
+ "ows-client",
+ "ows-shell",
+ "ows-ui",
  "serde_json",
 ]
 

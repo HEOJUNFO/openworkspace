@@ -9,13 +9,16 @@ use ows_api::{
     },
     organization::{
         AdminscopeList, AdminscopeListInput, DepartmentList, DepartmentListInput, GroupList,
-        GroupListInput,
+        GroupListInput, MemberList, MemberListInput, member_list::Member,
     },
 };
 use ows_client::Api;
 use ows_ui::{Calls, Loaded, Workspace, form::Choice, workspace::Organization};
 use serde::Deserialize;
-use std::{collections::BTreeSet, rc::Rc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    rc::Rc,
+};
 
 /// What `GET /workspace-api/session` says beyond who is signed in.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -46,6 +49,10 @@ pub struct Known {
     pub settings: Loaded<Rc<Vec<Setting>>>,
     pub departments: Vec<Choice>,
     pub groups: Vec<Choice>,
+    /// Those whose members are kept by hand: the only ones that can be given administration.
+    pub standard_groups: Vec<Choice>,
+    /// Everyone in the organization, by their ids.
+    pub people: Rc<BTreeMap<String, Member>>,
     _heard: Subscription,
 }
 struct Shared(Entity<Known>);
@@ -60,6 +67,8 @@ impl Known {
                 settings: Loaded::Waiting,
                 departments: vec![],
                 groups: vec![],
+                standard_groups: vec![],
+                people: Rc::default(),
                 _heard: cx.follow(
                     &[
                         "admin.",
@@ -118,21 +127,33 @@ impl Known {
             |api| {
                 let departments = api.call::<DepartmentList>(&DepartmentListInput::default());
                 let groups = api.call::<GroupList>(&GroupListInput::default());
-                (departments, groups)
+                let people = api.call::<MemberList>(&MemberListInput::default());
+                (departments, groups, people)
             },
-            |known, (departments, groups), _| {
+            |known, (departments, groups, people), _| {
+                if let Ok(people) = people {
+                    let people = people.into_iter();
+                    let people = people.map(|person| (person.user_id.clone(), person));
+                    known.people = Rc::new(people.collect());
+                }
                 if let Ok(answer) = departments {
                     known.departments = answer
                         .departments
                         .into_iter()
                         .filter(|department| department.state == "active")
                         .map(|department| {
-                            let name = department.display_path.unwrap_or(department.name);
-                            Choice::from((department.id, name))
+                            let path = department.display_path.unwrap_or(department.name);
+                            Choice::from((department.id, path_words(&path)))
                         })
                         .collect();
                 }
                 if let Ok(groups) = groups {
+                    let by_hand = groups.iter().filter(|group| {
+                        group.kind.as_deref().is_none_or(|kind| kind == "standard")
+                    });
+                    known.standard_groups = by_hand
+                        .map(|group| Choice::from((group.id.clone(), group.name.clone())))
+                        .collect();
                     known.groups = groups
                         .into_iter()
                         .map(|group| Choice::from((group.id, group.name)))
@@ -176,6 +197,29 @@ impl Known {
     pub fn group(id: &str, cx: &App) -> SharedString {
         name_of(id, &Self::of(cx).groups)
     }
+    /// Someone's name, or their id where they are no one the console knows.
+    pub fn person(id: &str, cx: &App) -> SharedString {
+        let person = Self::of(cx).people.get(id);
+        person
+            .map_or(id, |person| person.name.as_str())
+            .to_owned()
+            .into()
+    }
+    /// Everyone who is active, but for one: for a field that chooses among them.
+    pub fn colleagues(without: &str, cx: &App) -> Vec<Choice> {
+        let people = Self::of(cx).people.values();
+        let mut people: Vec<_> = people
+            .filter(|person| {
+                person.state == "active" && person.role != "guest" && person.user_id != without
+            })
+            .map(|person| {
+                Choice::from((person.user_id.clone(), person.name.clone()))
+                    .with(person.email.clone().unwrap_or_default())
+            })
+            .collect();
+        people.sort_by(|a, b| a.name.cmp(&b.name));
+        people
+    }
     pub fn setting<'a>(key: &str, cx: &'a App) -> Option<&'a Setting> {
         let settings = Self::of(cx).settings.ready()?;
         settings.iter().find(|setting| setting.key == key)
@@ -212,4 +256,10 @@ fn granted(api: &Api) -> ows_client::api::Answer<Grants> {
         }
     }
     Ok(grants)
+}
+
+/// `/Sales/Field` as `Sales / Field`.
+pub fn path_words(path: &str) -> String {
+    let parts: Vec<_> = path.split('/').filter(|part| !part.is_empty()).collect();
+    parts.join(" / ")
 }

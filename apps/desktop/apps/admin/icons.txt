@@ -2,3 +2,11 @@
 shield
 monitoring
 database
+login
+block
+password
+domain
+toggle_on
+key
+badge
+person_remove

@@ -1,7 +1,9 @@
 //! What the tours of the console share.
 
+use gpui_component::WindowExt;
 use ows_shell::testing::tour;
 use ows_ui::{Language, Route, tour::Tour};
+use std::time::Duration;
 
 /// The console, open in a window. None where no workspace is given to walk through.
 pub fn console(name: &str, look: &str, language: Language) -> Option<Tour> {
@@ -12,14 +14,80 @@ pub fn console(name: &str, look: &str, language: Language) -> Option<Tour> {
     tour.wait("page home");
     Some(tour)
 }
-/// Opens a place of the console by its address, as a link does, and waits for something on it.
+/// What the walks do again and again.
 #[allow(dead_code)]
-pub fn go(tour: &mut Tour, path: &str, there: &str) {
-    let route = Route::parse(&format!("#/admin{path}"), "").expect("an address");
-    tour.update(|window, cx| ows_ui::open(route, window, cx));
-    tour.wait(there);
+pub trait Walk {
+    /// Opens a place of the console by its address, as a link does, and waits for something on it.
+    fn go(&mut self, path: &str, there: &str);
+    /// Clicks, waits for what that brings, and takes a picture.
+    fn step(&mut self, click: &str, there: &str, picture: &str);
+    /// Agrees to a dialog, and waits until it is gone and the page has caught up.
+    fn agree(&mut self);
+    /// Writes over what a field holds.
+    fn fill(&mut self, field: &str, text: &str);
+    /// Chooses from a menu.
+    fn choose(&mut self, field: &str, choice: &str);
+    /// A picture once what is under way has come in.
+    fn later(&mut self, picture: &str);
+    /// The same, and then what said that it is done is taken away, for it lies over the page.
+    fn settle(&mut self, picture: &str);
+}
+impl Walk for Tour {
+    fn go(&mut self, path: &str, there: &str) {
+        let route = Route::parse(&format!("#/admin{path}"), "").expect("an address");
+        self.update(|window, cx| ows_ui::open(route, window, cx));
+        self.wait(there);
+    }
+    fn step(&mut self, click: &str, there: &str, picture: &str) {
+        self.click(click);
+        self.wait(there);
+        self.shot(picture);
+    }
+    fn agree(&mut self) {
+        self.click("confirm");
+        self.wait_gone("confirm");
+        self.pass(Duration::from_millis(500));
+        // What says that it is done lies over the page for a while.
+        self.update(|window, cx| window.clear_notifications(cx));
+    }
+    fn fill(&mut self, field: &str, text: &str) {
+        self.click(field);
+        self.keys("secondary-a");
+        self.write(text);
+    }
+    fn choose(&mut self, field: &str, choice: &str) {
+        self.click(field);
+        self.click(&format!("choose {choice}"));
+    }
+    fn later(&mut self, picture: &str) {
+        self.pass(Duration::from_millis(600));
+        self.shot(picture);
+    }
+    fn settle(&mut self, picture: &str) {
+        self.later(picture);
+        self.update(|window, cx| window.clear_notifications(cx));
+        self.pass(Duration::from_millis(100));
+    }
 }
 #[allow(dead_code)]
 pub const LIGHT: (&str, Language) = ("slack:light", Language::Chinese);
 #[allow(dead_code)]
 pub const DARK: (&str, Language) = ("slack.emerald:dark", Language::English);
+/// Writes the two tests of a walk: light in Chinese, and dark in English.
+#[macro_export]
+macro_rules! walks {
+    ($name:ident, $walk:ident) => {
+        mod $name {
+            #[test]
+            #[ignore = "needs a workspace that runs"]
+            fn light_in_chinese() {
+                super::$walk($crate::support::LIGHT);
+            }
+            #[test]
+            #[ignore = "needs a workspace that runs"]
+            fn dark_in_english() {
+                super::$walk($crate::support::DARK);
+            }
+        }
+    };
+}

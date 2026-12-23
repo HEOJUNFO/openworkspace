@@ -91,23 +91,26 @@ fn option(setting: &Setting, option: &str, cx: &App) -> SharedString {
     .into()
 }
 
+/// The apps the workspace can open with, and the organization's own page where it has one.
+pub fn start_pages(company: bool, cx: &App) -> Vec<Choice> {
+    let company = company.then(|| {
+        let name = cx.text("admin.startPage.companyHome");
+        Choice::from(("company", name))
+    });
+    let apps = START_PAGES.map(|app| {
+        let name = cx.text(&format!("admin.settings.app.{app}"));
+        Choice::from((app, name))
+    });
+    company.into_iter().chain(apps).collect()
+}
+
 /// The choices of a setting whose values name something: a language, an app, a department.
 pub fn known_choices(setting: &Setting, cx: &App) -> Option<Vec<Choice>> {
     match setting.key.as_str() {
         "localization.uiLocale" | "localization.allowedUiLocales" => {
             Some(LANGUAGES.map(Choice::from).into())
         }
-        "workspace.startPage" => {
-            let mut pages = vec![Choice::from((
-                "company",
-                cx.text("admin.startPage.companyHome"),
-            ))];
-            pages.extend(START_PAGES.map(|app| {
-                let name = cx.text(&format!("admin.settings.app.{app}"));
-                Choice::from((app, name))
-            }));
-            Some(pages)
-        }
+        "workspace.startPage" => Some(start_pages(true, cx)),
         "localization.timeZone" => {
             let zones = jiff::tz::db().available();
             let mut zones: Vec<_> = zones.map(|zone| zone.as_str().to_owned()).collect();

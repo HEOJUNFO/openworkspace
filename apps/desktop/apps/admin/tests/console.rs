@@ -4,7 +4,7 @@
 mod support;
 
 use ows_ui::Language;
-use support::{DARK, LIGHT, console, go};
+use support::{Walk, console};
 
 fn walk((look, language): (&str, Language)) {
     let Some(mut tour) = console("admin-console", look, language) else {
@@ -21,13 +21,13 @@ fn walk((look, language): (&str, Language)) {
     tour.pass(std::time::Duration::from_millis(300));
     tour.shot("search");
     tour.keys("escape");
-    go(&mut tour, "/p/console.apps", "turn chat");
+    tour.go("/p/console.apps", "turn chat");
     tour.shot("services");
     tour.click("turn chat");
     tour.wait("confirm");
     tour.shot("service-off");
     tour.click("cancel");
-    go(&mut tour, "/files", "settings");
+    tour.go("/files", "settings");
     tour.wait("setting files.maxUploadMegabytes");
     tour.shot("settings");
     tour.click("change files.maxUploadMegabytes");
@@ -41,17 +41,8 @@ fn walk((look, language): (&str, Language)) {
     tour.wait("done");
     tour.shot("setting-explain");
     tour.click("done");
-    go(&mut tour, "/workspace", "settings");
+    tour.go("/workspace", "settings");
     tour.shot("settings-server");
 }
 
-#[test]
-#[ignore = "needs a workspace that runs"]
-fn light_in_chinese() {
-    walk(LIGHT);
-}
-#[test]
-#[ignore = "needs a workspace that runs"]
-fn dark_in_english() {
-    walk(DARK);
-}
+walks!(all, walk);

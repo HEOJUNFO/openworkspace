@@ -87,7 +87,7 @@ pub struct Place {
 /// Every place the person has, in the order of the navigation: the pages, and the settings of the modules that have no
 /// page of their own.
 pub fn places(cx: &App) -> Vec<Place> {
-    let mut places: Vec<Place> = catalog::SPECS
+    let mut places: Vec<Place> = crate::pages::SPECS
         .iter()
         .filter(|spec| spec.is_open(cx))
         .map(|spec| place_of(spec, cx))
@@ -136,6 +136,8 @@ pub struct Console {
     search: Entity<InputState>,
     /// The page that is open, by its id. None is the home of the console.
     current: Option<(String, Box<dyn Opened>)>,
+    /// Where in the page.
+    inside: Route,
     home: Entity<Board<Home>>,
     /// What is unfolded in the navigation.
     unfolded: BTreeSet<String>,
@@ -162,6 +164,7 @@ impl Console {
         Self {
             search,
             current: None,
+            inside: Route::default(),
             home: cx.new(|cx| Board::new(window, cx, Home::new)),
             unfolded: BTreeSet::new(),
             lost: false,
@@ -288,19 +291,15 @@ impl Console {
                     .border_t_1()
                     .border_color(paint.outline_variant)
                     .child(div().truncate().child(Known::organization_name(cx)))
-                    .child(
-                        quiet(
-                            cx.text(if Known::is_deployment(cx) {
-                                "admin.scope.deployment"
-                            } else if Known::is_whole(cx) {
-                                "admin.scope.organization"
-                            } else {
-                                "admin.scope.delegated"
-                            }),
-                            cx,
-                        )
-                        .text_size(px(12.)),
-                    ),
+                    .child(div().text_size(px(12.)).opacity(0.8).child(cx.text(
+                        if Known::is_deployment(cx) {
+                            "admin.scope.deployment"
+                        } else if Known::is_whole(cx) {
+                            "admin.scope.organization"
+                        } else {
+                            "admin.scope.delegated"
+                        },
+                    ))),
             )
             .into_any_element()
     }
@@ -424,13 +423,13 @@ impl Page for Console {
             };
             self.lost = page.is_none();
             self.current = page.map(|page| (id, page));
+            self.inside = Route::default();
         }
         if let Some((_, page)) = &self.current
-            && !(same && inside == Route::default())
+            && inside != self.inside
         {
-            let view = page.view();
-            let _ = view;
             page.go(&inside, window, cx);
+            self.inside = inside;
         }
         cx.notify();
     }

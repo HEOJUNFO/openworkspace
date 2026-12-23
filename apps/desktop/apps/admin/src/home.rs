@@ -57,7 +57,7 @@ impl Sheet for Home {
     type Read = Front;
     const FOLLOWS: &'static [&'static str] = &["admin."];
 
-    fn read(&self, _: &Route) -> Reading<Front> {
+    fn read(&self, _: &Route, _: &App) -> Reading<Front> {
         reading(|api| {
             Ok(Front {
                 setup: api.call::<SetupGet>(&SetupGetInput::default()).ok(),
@@ -326,7 +326,7 @@ impl Sheet for Services {
     type Read = Vec<ows_api::workspace::module_list::Module>;
     const FOLLOWS: &'static [&'static str] = &["workspace.module"];
 
-    fn read(&self, _: &Route) -> Reading<Self::Read> {
+    fn read(&self, _: &Route, _: &App) -> Reading<Self::Read> {
         reading(|api| api.call::<ModuleList>(&ModuleListInput::default()))
     }
     fn title(&self, _: Option<&Self::Read>, cx: &App) -> SharedString {

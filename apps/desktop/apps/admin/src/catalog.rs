@@ -1,7 +1,7 @@
 //! The pages of the console: where each stands, who may open it, and what makes it. The ids are the page's, so that a
 //! link into the console leads to the same place in both.
 
-use crate::known::Known;
+use crate::{known::Known, pages::SPECS};
 use gpui::{App, AppContext, Context, SharedString, Window};
 use ows_ui::{
     Words,
@@ -118,7 +118,7 @@ impl Spec {
 }
 
 /// A page, without what it needs beyond an administrator.
-const fn page(
+pub const fn page(
     id: &'static str,
     section: Section,
     group: &'static str,
@@ -137,7 +137,7 @@ const fn page(
         make,
     }
 }
-const fn needing(mut spec: Spec, model: bool, suite: &'static str) -> Spec {
+pub const fn needing(mut spec: Spec, model: bool, suite: &'static str) -> Spec {
     spec.model = model;
     spec.suite = Some(suite);
     spec
@@ -146,26 +146,3 @@ const fn needing(mut spec: Spec, model: bool, suite: &'static str) -> Spec {
 pub fn find(id: &str) -> Option<&'static Spec> {
     SPECS.iter().find(|spec| spec.id == id)
 }
-
-use For::{Any, Deployment, Holders, Whole};
-use Section::{Account, Apps, Billing, Connections, Directory, Reporting, Security};
-
-pub static SPECS: &[Spec] = &[page(
-    "console.apps",
-    Apps,
-    "",
-    0,
-    Holders(&["workspace.services.manage"]),
-    sheet::<crate::home::Services>,
-)];
-const _: (Spec, For, Section, Section) = (
-    needing(
-        page("", Billing, "", 0, Whole, sheet::<crate::home::Services>),
-        false,
-        "",
-    ),
-    Any,
-    Connections,
-    Directory,
-);
-const _: (For, Section, Section, Section) = (Deployment, Reporting, Security, Account);

@@ -3,10 +3,12 @@
 //! have the settings that belong to them.
 
 mod edit;
+mod member;
 mod order;
 mod value;
 
 pub use edit::ask_api;
+pub use member::member_policies;
 pub use value::{LANGUAGES, label, module_name};
 
 use crate::known::Known;
@@ -540,6 +542,8 @@ impl Render for Settings {
         };
         let keep = self.keep.clone();
         let mine: Vec<&Setting> = settings.iter().filter(|setting| keep(setting)).collect();
+        // A handful is shown whole; of many, a department or a group begins with what is set there.
+        let few = mine.len() <= 4;
         let words = self.filter.read(cx).value().trim().to_lowercase();
         let policy = matches!(self.scope, Scope::Department(_) | Scope::Group(_));
         let there: Vec<_> = CATEGORIES
@@ -562,13 +566,13 @@ impl Render for Settings {
                     );
                     return text.to_lowercase().contains(&words);
                 }
-                (self.all || is_set_here(setting))
+                (self.all || few || is_set_here(setting))
                     && (self.category.is_empty() || category(setting) == self.category)
             })
             .collect();
 
         let mut tools: Parts = vec![];
-        if mine.len() > 4 {
+        if !few {
             tools.push(
                 div()
                     .relative()
@@ -582,7 +586,7 @@ impl Render for Settings {
                     .into_any_element(),
             );
         }
-        if policy {
+        if policy && !few {
             let this = cx.entity();
             let here = if matches!(self.scope, Scope::Group(_)) {
                 "admin.groupOverrides"
