@@ -219,8 +219,14 @@ for (const engine of ["sqlite", "postgres"] as const) {
     assert.equal(await who(headers), undefined);
     assert.equal((await capability("drive.file.list", {}, headers)).status, 401);
     assert.equal(await who(old), "ada");
+    // Refused means that nothing was started, and that the administrator can read of it.
+    const sessions = async () => (await database.accounts.sessionsOf("ada", Date.now())).map((entry) => entry.id).sort();
+    const before = await sessions();
     assert.equal((await make(old, "ada")).body.reason, "off");
     assert.equal((await exchange({ code: waiting })).body.reason, "off");
+    const refused = (await capability("admin.audit.list", { capability: "identity.desktop.connect", outcome: "forbidden" }, hedy)).body;
+    const started = (await sessions()).filter((id) => !before.includes(id));
+    assert.deepEqual([started, JSON.stringify(refused).match(/"decision":"policy"/g)?.length], [[], 2]);
     // One that works in another organization cannot come over, and works on there.
     const other = codeOf(await make(there, "ada", {}, "elsewhere"));
     const connected = await exchange({ code: other });

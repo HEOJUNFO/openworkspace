@@ -80,13 +80,18 @@ export function desktopSessions(options: DesktopOptions) {
     reply.code(status).send({ code: status === 400 ? "invalid_input" : status === 429 ? "rate_limited" : status === 503 ? "unavailable" : "forbidden", reason, message });
   /** One answer for whatever is wrong with a code, so that it tells nobody which part was right. */
   const badCode = (reply: FastifyReply) => refuse(reply, 400, "code", "This code cannot be used. Connect the computer again from the workspace.");
-  /** The organization's own rules on a connection, the same when the code is made and when it is exchanged. */
-  async function barred(reply: FastifyReply, workspace: WorkspaceSummary, request: IncomingMessage) {
-    if (!await allowed(workspace.id)) return refuse(reply, 403, "off", `${workspace.name} does not allow the desktop client.`);
+  /**
+   * The organization's own rules on a connection, the same when the code is made and when it is exchanged. It says why
+   * and leaves the answer to the route: a reply handed on by an async function is awaited until it was sent and is
+   * then undefined, so the route would go on.
+   */
+  async function barred(workspace: WorkspaceSummary, request: IncomingMessage): Promise<[status: number, reason: DesktopRefusal, message: string] | undefined> {
+    if (!await allowed(workspace.id)) return [403, "off", `${workspace.name} does not allow the desktop client.`];
     try { await options.requireEncrypted(workspace.id, request); } catch (error) {
       if (!isWorkspaceError(error)) throw error;
-      return refuse(reply, error.code === "unavailable" ? 503 : 403, "encryption", error.message);
+      return [error.code === "unavailable" ? 503 : 403, "encryption", error.message];
     }
+    return undefined;
   }
   const record = (person: ExecutionContext["actor"], workspace: string, requestId: string, outcome: "done" | "forbidden", detail: Record<string, unknown>) =>
     audit?.add({
@@ -146,10 +151,10 @@ export function desktopSessions(options: DesktopOptions) {
           await record(actor, workspace.id, request.id, "forbidden", { decision: "denied" });
           return reply.send({ address: asked ? back({ error: "declined" }) : `${origin}/` });
         }
-        const refusal = await barred(reply, workspace, request.raw);
+        const refusal = await barred(workspace, request.raw);
         if (refusal) {
           await record(actor, workspace.id, request.id, "forbidden", { decision: "policy" });
-          return refusal;
+          return refuse(reply, ...refusal);
         }
         const code = randomBytes(32).toString("base64url");
         const memo: Memo = { session: options.sessionId(holder.token), user: holder.user.id, workspace: workspace.id, ...(asked ? { challenge: asked.challenge } : {}) };
@@ -194,8 +199,12 @@ export function desktopSessions(options: DesktopOptions) {
         const workspace = holder && (await memberships.of(memo.user)).find((entry) => entry.id === memo.workspace);
         if (!holder || holder.user.id !== memo.user || !parent || !workspace) return badCode(reply);
         if (await options.outlived(holder, now, workspace.id) || await options.owes(holder, workspace.id)) return badCode(reply);
-        const refusal = await barred(reply, workspace, request.raw);
-        if (refusal) return refusal;
+        const actor: ExecutionContext["actor"] = { id: holder.user.id, name: holder.user.name, kind: "person" };
+        const refusal = await barred(workspace, request.raw);
+        if (refusal) {
+          await record(actor, workspace.id, request.id, "forbidden", { decision: "policy", system: client.system, version: client.version });
+          return refuse(reply, ...refusal);
+        }
 
         const token = randomBytes(32).toString("base64url");
         const id = options.sessionId(token);
@@ -204,7 +213,6 @@ export function desktopSessions(options: DesktopOptions) {
           await store.putSession(id, memo.user, parent.createdAt, parent.expiresAt, agent, holder.method);
           await store.setSessionWorkspace(id, workspace.id);
         });
-        const actor: ExecutionContext["actor"] = { id: holder.user.id, name: holder.user.name, kind: "person" };
         await record(actor, workspace.id, request.id, "done", { system: client.system, version: client.version });
         await events?.publish({ workspace: workspace.id, role: workspace.role, actor, scopes: ["read", "write"], channel: "page", requestId: request.id },
           desktopEvents.connected.type, { user: memo.user, system: client.system, version: client.version }, { subject: memo.user });
