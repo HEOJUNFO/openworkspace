@@ -40,7 +40,18 @@ pub fn workspace(answers: Vec<String>) -> (Address, Receiver<String>) {
                         .strip_prefix("content-length:")
                         .map(|length| length.trim().parse::<usize>().unwrap())
                 });
-                if read == 0 || body.len() >= length.unwrap_or(0) {
+                // A body whose length is not told beforehand comes in chunks and ends with an empty one.
+                let whole = match length {
+                    Some(length) => body.len() >= length,
+                    None if head
+                        .to_ascii_lowercase()
+                        .contains("transfer-encoding: chunked") =>
+                    {
+                        body.ends_with("0\r\n\r\n")
+                    }
+                    None => true,
+                };
+                if read == 0 || whole {
                     break;
                 }
             }
