@@ -1,8 +1,9 @@
 //! What a conversation looks like: the other person, the cover of a space or a group, or the people in it side by side
 //! as `modules/chat/client/GroupAvatar.tsx` lays them out.
 
-use crate::wire::Room;
+use crate::wire::{Person, Room};
 use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, px};
+use ows_api::chat;
 use ows_ui::{
     Paints, Workspace,
     parts::{avatar, column, row},
@@ -33,14 +34,38 @@ pub fn room_face(room: &Room, size: f32, cx: &App) -> AnyElement {
             None => avatar(name, None::<String>, size).into_any_element(),
         };
     }
-    if let Some(cover) = room.avatar_url.clone().filter(|cover| !cover.is_empty()) {
-        return avatar(name, Some(cover), size).square().into_any_element();
+    let shown = room.avatar_people.as_deref();
+    let shown = shown.filter(|people| !people.is_empty());
+    let people = shown.unwrap_or(room.people());
+    cover(&name, room.avatar_url.as_deref(), people, size, cx)
+}
+
+/// The face of a conversation that was found by its name.
+pub fn found_face(found: &chat::recipient_search::Result, size: f32, cx: &App) -> AnyElement {
+    let people = found.avatar_people.iter().flatten().map(|one| Person {
+        id: one.id.clone(),
+        name: one.name.clone(),
+        picture: one.picture.clone(),
+        ..Default::default()
+    });
+    let people: Vec<_> = people.collect();
+    cover(&found.name, found.picture.as_deref(), &people, size, cx)
+}
+
+/// The cover of a space or a group, or the people in it.
+pub fn cover(
+    name: &str,
+    picture: Option<&str>,
+    people: &[Person],
+    size: f32,
+    cx: &App,
+) -> AnyElement {
+    let name = name.to_owned();
+    if let Some(cover) = picture.filter(|cover| !cover.is_empty()) {
+        let cover = Some(cover.to_owned());
+        return avatar(name, cover, size).square().into_any_element();
     }
-    let shown = room
-        .avatar_people
-        .as_deref()
-        .filter(|people| !people.is_empty());
-    let mut people = shown.unwrap_or(room.people()).iter();
+    let mut people = people.iter();
     // Small ones hold four at most, or nobody could be told apart.
     let most = if size < 32. { 4 } else { 9 };
     let people: Vec<_> = people

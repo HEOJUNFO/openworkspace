@@ -3,7 +3,7 @@
 use crate::{composer::Composer, rich::shade, text::Color};
 use gpui::{
     AnyElement, App, AppContext, Context, IntoElement, ParentElement, SharedString, Styled, Window,
-    actions, div, prelude::*, px,
+    actions, div, px,
 };
 use gpui_component::{
     Selectable,

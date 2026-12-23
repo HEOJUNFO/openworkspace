@@ -7,9 +7,9 @@ use crate::{
     wire::{Post, React, Room, Unreact},
 };
 use gpui::{
-    AnyElement, AnyView, AppContext, ClipboardItem, Context, DismissEvent, Focusable, IntoElement,
-    ParentElement, Pixels, Point, SharedString, Styled, Subscription, Window, anchored, deferred,
-    div, prelude::*, px,
+    AnyElement, AnyView, AppContext, ClipboardItem, Context, DismissEvent, Entity, Focusable,
+    IntoElement, ParentElement, Pixels, Point, SharedString, Styled, Subscription, Window,
+    anchored, deferred, div, prelude::*, px,
 };
 use gpui_component::menu::PopupMenu;
 use ows_api::chat;
@@ -37,6 +37,10 @@ enum Act {
     Inbox,
     Task,
     Link,
+    Copy,
+    Translate,
+    Forward,
+    Readers,
     Remove,
 }
 
@@ -152,6 +156,14 @@ impl Timeline {
                 "chat.quote.action",
             ));
         }
+        if self.room.kind() != "ephemeral" && self.room.encrypted != Some(true) {
+            answer.push(offer(
+                Act::Forward,
+                "act forward",
+                "forward",
+                "chat.forward.action",
+            ));
+        }
         if post.is_mine(&Workspace::of(cx).me.user.id) && post.voice.is_none() {
             let mut edit = offer(Act::Edit, "act edit", "edit", "chat.edit");
             edit.why = self.why_no_edit(post, cx);
@@ -183,6 +195,32 @@ impl Timeline {
             keep.push(offer(Act::Task, "act task", "task_alt", "chat.addToTasks"));
         }
         keep.push(offer(Act::Link, "act link", "link", "chat.copyLink"));
+        let said = !post.text.trim().is_empty() && post.voice.is_none();
+        if said {
+            keep.push(offer(
+                Act::Copy,
+                "act copy",
+                "content_copy",
+                "chat.copyText",
+            ));
+        }
+        if said && self.translates(cx) && !self.read_in.contains_key(&post.id) {
+            keep.push(offer(
+                Act::Translate,
+                "act translate",
+                "language",
+                "chat.translateMessage",
+            ));
+        }
+        let grouped = matches!(self.room.kind(), "group" | "space");
+        if grouped && !post.is_mine(&Workspace::of(cx).me.user.id) {
+            keep.push(offer(
+                Act::Readers,
+                "act readers",
+                "visibility",
+                "chat.receipts.show",
+            ));
+        }
         let removal = self.removal(post, cx).into_iter().collect();
         vec![answer, keep, removal]
     }
@@ -303,6 +341,17 @@ impl Timeline {
                     })
                 })
         });
+        self.hold_menu(id, at, menu, window, cx);
+    }
+    /// Shows a menu over a message until one of its entries was taken.
+    pub fn hold_menu(
+        &mut self,
+        id: &str,
+        at: Point<Pixels>,
+        menu: Entity<PopupMenu>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         menu.focus_handle(cx).focus(window, cx);
         let gone = cx.subscribe(&menu, |this, _, _: &DismissEvent, cx| this.let_go(cx));
         self.hold(id, at, menu.into(), vec![gone], cx);
@@ -329,7 +378,7 @@ impl Timeline {
         self.hold(id, at, picker.into(), vec![picked, gone], cx);
     }
 
-    fn hold(
+    pub fn hold(
         &mut self,
         id: &str,
         at: Point<Pixels>,
@@ -345,7 +394,7 @@ impl Timeline {
         });
         cx.notify();
     }
-    fn let_go(&mut self, cx: &mut Context<Self>) {
+    pub fn let_go(&mut self, cx: &mut Context<Self>) {
         self.held = None;
         cx.notify();
     }
@@ -370,6 +419,21 @@ impl Timeline {
                 cx,
             ),
             Act::Quote => self.quote(id, window, cx),
+            Act::Forward => self.forward(id, window, cx),
+            Act::Translate => self.translate(id, window, cx),
+            Act::Readers => {
+                // The menu that was clicked goes first.
+                let at = window.mouse_position();
+                cx.defer_in(window, move |this, window, cx| {
+                    this.open_readers(&message, at, window, cx);
+                });
+            }
+            Act::Copy => {
+                if let Some(text) = self.post(id).map(|post| post.text.clone()) {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                    toast(cx.text("chat.textCopied"), window, cx);
+                }
+            }
             Act::Edit => self.edit(id, window, cx),
             Act::Unread => {
                 let input = chat::UnreadMarkInput {
@@ -502,7 +566,7 @@ impl Timeline {
     }
 }
 
-fn now(cx: &Context<Timeline>) -> i64 {
+pub fn now(cx: &gpui::App) -> i64 {
     cx.clock().now().timestamp().as_millisecond()
 }
 

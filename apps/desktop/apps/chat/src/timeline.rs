@@ -4,31 +4,34 @@
 use crate::{
     actions::Held,
     book::Book,
-    composer::{Composer, Written},
+    composer::{Composer, Extra},
     draft::{Draft, Quoted},
-    message,
-    wire::{EditPost, GetPost, GetRoom, ListPosts, Post, Posts, Room, SendPost},
+    message, poll,
+    receipts::Receipts,
+    sending::Unsent,
+    survey,
+    tasks::{Wanted, ask_task},
+    translate::Read,
+    wire::{GetPost, GetRoom, ListPosts, Post, Posts, Room},
 };
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FollowMode, IntoElement, ListAlignment,
     ListOffset, ListState, ParentElement, Render, SharedString, Styled, Subscription, Window, div,
-    list, prelude::*, px,
+    list, px,
 };
-use gpui_component::button::ButtonVariants;
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, News, Paints, When, Words, Workspace,
-    parts::{column, empty, failed, icon_button, row, toast_problem, waiting_rows},
+    parts::{column, empty, failed, icon_button, row, toast, toast_problem, waiting_rows},
 };
-use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Messages of one person closer together than this stand under one head.
 const TOGETHER: i64 = 5 * 60 * 1000;
 const PAGE: i64 = 50;
 
 #[derive(Clone, Debug, PartialEq)]
-enum Row {
+pub enum Row {
     Day(SharedString),
     /// Everything below is new to the person.
     New,
@@ -40,31 +43,23 @@ enum Row {
     Unsent(String),
 }
 
-/// A message on its way, or one that did not get through.
-#[derive(Serialize, Deserialize)]
-pub struct Unsent {
-    pub id: String,
-    pub draft: Draft,
-    pub problem: Option<String>,
-}
-
 pub struct Timeline {
     pub book: Entity<Book>,
     pub room: Room,
     pub thread: Option<String>,
-    root: Option<Post>,
+    pub root: Option<Post>,
     state: Loaded<()>,
     posts: Vec<Post>,
     older: bool,
     newer: bool,
     reading: bool,
-    rows: Vec<Row>,
+    pub rows: Vec<Row>,
     places: HashMap<String, usize>,
-    list: ListState,
+    pub list: ListState,
     /// Where the person had read to when they came, for the line above what is new.
     came_at: Option<i64>,
     read_to: i64,
-    unsent: Vec<Unsent>,
+    pub unsent: Vec<Unsent>,
     pub composer: Entity<Composer>,
     /// What the person recalled just now, to be written again.
     pub recalled: HashMap<String, String>,
@@ -74,6 +69,17 @@ pub struct Timeline {
     pub kept_unread: bool,
     /// The message a link led to.
     pub target: Option<String>,
+    /// What is picked of the polls that are answered with a button, by the poll.
+    pub picked: HashMap<String, Vec<i64>>,
+    /// The messages whose cards are doing something.
+    pub busy: HashSet<String>,
+    /// The recordings whose words are shown.
+    pub unfolded: HashSet<String>,
+    /// The messages of people one has blocked that are shown nevertheless.
+    pub revealed: HashSet<String>,
+    /// The messages in the reader's own language.
+    pub read_in: HashMap<String, Read>,
+    pub receipts: Receipts,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -91,6 +97,9 @@ impl Timeline {
             cx.new(|cx| Composer::new(book, room, thread, window, cx))
         };
         let written = cx.subscribe_in(&composer, window, Self::written);
+        let extra = cx.subscribe_in(&composer, window, |this, _, extra: &Extra, window, cx| {
+            this.add(extra, window, cx);
+        });
         let live = cx.subscribe(&Workspace::hub(cx), |this, _, news, cx| this.hear(news, cx));
         let back = cx.observe_window_activation(window, Self::mark_read_in);
         let list = ListState::new(0, ListAlignment::Bottom, px(600.));
@@ -133,7 +142,13 @@ impl Timeline {
             held: None,
             kept_unread: false,
             target: message.clone(),
-            _subscriptions: vec![written, live, back],
+            picked: HashMap::new(),
+            busy: HashSet::new(),
+            unfolded: HashSet::new(),
+            revealed: HashSet::new(),
+            read_in: HashMap::new(),
+            receipts: Receipts::default(),
+            _subscriptions: vec![written, extra, live, back],
         };
         // One that was under way when the client ended may have arrived: sending it again under its id is safe.
         let unsent: Option<Vec<Unsent>> = Workspace::of(cx).store.choice(&this.unsent_place());
@@ -147,6 +162,8 @@ impl Timeline {
             this.deliver(&id, window, cx);
         }
         this.read(message, window, cx);
+        this.watch_receipts(window, cx);
+        this.watch_end(window, cx);
         this
     }
 
@@ -222,8 +239,9 @@ impl Timeline {
             self.put(post);
         }
         self.lay(cx);
+        self.translate_all(cx);
     }
-    fn put(&mut self, post: Post) {
+    pub fn put(&mut self, post: Post) {
         self.unsent.retain(|unsent| unsent.id != post.id);
         let at = self
             .posts
@@ -317,13 +335,51 @@ impl Timeline {
         cx.notify();
     }
     /// Goes back to what was said last.
-    fn latest(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub fn latest(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.target = None;
         if self.newer {
             self.read(None, window, cx);
         }
         self.list.scroll_to_end();
         cx.notify();
+    }
+
+    /// Asks for what is posted as a card of its own.
+    fn add(&mut self, extra: &Extra, window: &mut Window, cx: &mut Context<Self>) {
+        let thread = self.thread.clone();
+        match extra {
+            Extra::Poll => poll::ask_poll(&self.room, thread, window, cx),
+            Extra::Survey => survey::ask_survey(&self.room, thread, window, cx),
+            Extra::Task => {
+                let room = self.room.clone();
+                let me = Workspace::of(cx).me.user.id.clone();
+                let mut people = vec![(me.clone(), cx.text("chat.you"))];
+                let others = room.people().iter().filter(|one| one.id != me);
+                people.extend(others.map(|one| (one.id.clone(), one.name.clone().into())));
+                // A space has a list of its own, which its board names. Elsewhere the task is one's own.
+                if !room.is_space() {
+                    let wanted = Wanted {
+                        people: people.into_iter().take(1).collect(),
+                        ..Wanted::default()
+                    };
+                    return ask_task(wanted, told_task, window, cx);
+                }
+                let input = chat::TodosBoardInput {
+                    conversation: room.id.clone(),
+                };
+                cx.call_in::<chat::TodosBoard>(window, input, |_, board, window, cx| match board {
+                    Ok(board) => {
+                        let wanted = Wanted {
+                            list: Some(board.list),
+                            people,
+                            ..Wanted::default()
+                        };
+                        ask_task(wanted, told_task, window, cx);
+                    }
+                    Err(error) => toast_problem(&error, window, cx),
+                });
+            }
+        }
     }
 
     pub fn quote(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -352,6 +408,22 @@ impl Timeline {
             .update(cx, |composer, cx| composer.show(draft, window, cx));
     }
 
+    /// The messages that are there, in their order, without the one a thread began with.
+    pub fn posts(&self) -> impl DoubleEndedIterator<Item = &Post> {
+        self.posts.iter()
+    }
+    /// Lets go of the messages that are not to be kept.
+    pub fn keep_posts(&mut self, keep: impl FnMut(&Post) -> bool) {
+        self.posts.retain(keep);
+    }
+    /// Lays a message out again, after its height may have changed.
+    pub fn measure(&mut self, id: &str, cx: &mut Context<Self>) {
+        if let Some(at) = self.row_of(id) {
+            self.list.remeasure_items(at..at + 1);
+        }
+        cx.notify();
+    }
+
     pub fn post_mut(&mut self, id: &str) -> Option<&mut Post> {
         if self.root.as_ref().is_some_and(|root| root.id == id) {
             return self.root.as_mut();
@@ -364,13 +436,13 @@ impl Timeline {
         }
         self.posts.get(*self.places.get(id)?)
     }
-    fn row_of(&self, id: &str) -> Option<usize> {
+    pub fn row_of(&self, id: &str) -> Option<usize> {
         let is_it = |row: &Row| matches!(row, Row::Post { id: here, .. } if here == id);
         self.rows.iter().position(is_it)
     }
 
     /// Lays the messages out as rows, and tells the list only what differs, so that it keeps its place.
-    fn lay(&mut self, cx: &mut Context<Self>) {
+    pub fn lay(&mut self, cx: &mut Context<Self>) {
         let me = Workspace::of(cx).me.user.id.clone();
         let mut rows: Vec<Row> = vec![];
         let mut before: Option<&Post> = None;
@@ -464,89 +536,6 @@ impl Timeline {
         cx.call::<chat::ReadMark>(input, |_, _, _| {});
     }
 
-    /// Sends what was written, or saves the message that was written anew.
-    fn written(
-        &mut self,
-        _: &Entity<Composer>,
-        written: &Written,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let draft = written.draft.clone();
-        if let Some(message) = &written.edits {
-            let input = draft.change(&home(cx), &self.room.id, message);
-            // Where that fails, the text stays in the field.
-            return cx.call_in::<EditPost>(
-                window,
-                input,
-                |this, answer, window, cx| match answer {
-                    Ok(post) => {
-                        this.changed(post, cx);
-                        this.composer
-                            .update(cx, |composer, cx| composer.stop_editing(window, cx));
-                    }
-                    Err(error) => toast_problem(&error, window, cx),
-                },
-            );
-        }
-        self.kept_unread = false;
-        let id = new_id();
-        self.unsent.push(Unsent {
-            id: id.clone(),
-            draft,
-            problem: None,
-        });
-        self.keep_unsent(cx);
-        self.lay(cx);
-        self.latest(window, cx);
-        self.deliver(&id, window, cx);
-    }
-
-    fn unsent_place(&self) -> String {
-        let thread = self.thread.as_deref().unwrap_or_default();
-        format!("chat.unsent/{}/{thread}", self.room.id)
-    }
-    /// What did not arrive yet outlives the client.
-    fn keep_unsent(&self, cx: &App) {
-        if self.room.kind() != "ephemeral" {
-            let store = &Workspace::of(cx).store;
-            store.choose(&self.unsent_place(), &self.unsent);
-        }
-    }
-    pub fn drop_unsent(&mut self, id: &str, cx: &mut Context<Self>) {
-        self.unsent.retain(|unsent| unsent.id != id);
-        self.keep_unsent(cx);
-        self.lay(cx);
-    }
-
-    /// Sends what waits. The id stays the same, so that a second try never makes a second message.
-    pub fn deliver(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) {
-        let Some(unsent) = self.unsent.iter_mut().find(|unsent| unsent.id == id) else {
-            return;
-        };
-        unsent.problem = None;
-        let input = chat::MessageSendInput {
-            thread: self.thread.clone(),
-            id: Some(id.to_owned()),
-            ..unsent.draft.message(&home(cx), &self.room.id)
-        };
-        let id = id.to_owned();
-        cx.call_in::<SendPost>(window, input, move |this, answer, _, cx| {
-            match answer {
-                Ok(post) => this.put(post),
-                Err(error) => {
-                    let mut unsent = this.unsent.iter_mut();
-                    if let Some(unsent) = unsent.find(|unsent| unsent.id == id) {
-                        unsent.problem = Some(cx.problem(&error).to_string());
-                    }
-                }
-            }
-            this.keep_unsent(cx);
-            this.lay(cx);
-        });
-        cx.notify();
-    }
-
     fn row(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
         let line = |color| div().flex_1().h(px(1.)).bg(color);
@@ -638,37 +627,6 @@ impl Render for Timeline {
     }
 }
 
-/// The id of the workspace, as mentions carry it.
-fn home(cx: &App) -> String {
-    let workspace = Workspace::of(cx).me.workspace.as_ref();
-    workspace
-        .map(|workspace| workspace.id.clone())
-        .unwrap_or_default()
-}
-
-/// `m-` and a random UUID, as the page names its messages.
-fn new_id() -> String {
-    let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).expect("the system gives random bytes");
-    bytes[6] = bytes[6] & 0x0f | 0x40;
-    bytes[8] = bytes[8] & 0x3f | 0x80;
-    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
-    let parts = [
-        &hex[..8],
-        &hex[8..12],
-        &hex[12..16],
-        &hex[16..20],
-        &hex[20..],
-    ];
-    format!("m-{}", parts.join("-"))
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn an_id_is_a_uuid_of_its_own() {
-        let (one, other) = (super::new_id(), super::new_id());
-        assert_eq!((one.len(), one != other), (38, true));
-        assert_eq!(one.as_bytes()[16], b'4');
-    }
+fn told_task(_: String, window: &mut Window, cx: &mut App) {
+    toast(cx.text("chat.addedToTasks"), window, cx);
 }

@@ -2,9 +2,11 @@
 
 use crate::{
     actions::who,
+    card, kinds,
     place::RoomPlace,
     rich,
-    timeline::{Timeline, Unsent},
+    sending::Unsent,
+    timeline::Timeline,
     wire::{Notice, Post, Room},
 };
 use gpui::{
@@ -52,10 +54,16 @@ pub fn draw(
     timeline: &Timeline,
     post: &Post,
     headed: bool,
-    _: &mut Window,
+    window: &mut Window,
     cx: &mut Context<Timeline>,
 ) -> AnyElement {
     let paint = cx.paint();
+    if let Some(notice) = post.notice.as_ref().filter(|notice| notice.kind == "call") {
+        return kinds::call(post, notice, cx);
+    }
+    if timeline.room.blocks(&post.sender.id) && !timeline.revealed.contains(&post.id) {
+        return hidden(post, cx);
+    }
     if let Some(notice) = &post.notice {
         return row()
             .w_full()
@@ -92,11 +100,21 @@ pub fn draw(
             })
             .child(quiet(cx.clock().time(post.sent_at), cx))
     });
-    let words = if post.is_whole() {
-        rich::blocks(&post.id, &post.blocks(), cx)
+    let voice = timeline.voice(post, cx);
+    let words = if !post.is_whole() {
+        Some(gone(timeline, post, cx))
+    } else if voice.is_some() || post.text.is_empty() {
+        None
     } else {
-        gone(timeline, post, cx)
+        let blocks = timeline.shown_blocks(post);
+        let large = is_one_emoji(&post.text) && post.quote.is_none() && post.forwarded.is_none();
+        let words = rich::blocks(&post.id, &blocks, cx);
+        Some(words.when(large, |words| words.text_size(px(34.)).line_height(px(44.))))
     };
+    let state = row()
+        .gap(px(6.))
+        .children(timeline.receipt(post, cx))
+        .children(timeline.fades(post, cx));
     let id = post.id.clone();
     let lit = timeline.target.as_deref() == Some(&post.id);
     let name = format!("message {}", post.line(cx));
@@ -130,40 +148,69 @@ pub fn draw(
                 .min_w_0()
                 .gap(px(2.))
                 .children(head)
+                .children(kinds::origin(post, cx))
                 .children(quote(post, cx))
-                .child(words)
+                .children(voice)
+                .children(words)
                 .when(post.edited.is_some() && post.is_whole(), |body| {
                     body.child(quiet(cx.text("chat.edited"), cx))
                 })
-                .children(files(post, cx))
+                .children(timeline.translation_line(post, cx))
+                .children(files(timeline, post, window, cx))
+                .children(timeline.cards(post, window, cx))
                 .children(reactions(timeline, post, cx))
                 .children(replies(timeline, post, cx)),
         )
+        .child(div().absolute().right(px(20.)).bottom(px(4.)).child(state))
         .children(timeline.toolbar(post, cx))
         .named(name)
         .into_any_element()
 }
 
-fn files(post: &Post, cx: &App) -> Option<Div> {
-    let paint = cx.paint();
+fn files(
+    timeline: &Timeline,
+    post: &Post,
+    window: &mut Window,
+    cx: &mut Context<Timeline>,
+) -> Option<Div> {
     (post.is_whole() && !post.files.is_empty()).then(|| {
+        let files = post.files.iter().map(|file| {
+            let access = file
+                .card
+                .as_ref()
+                .and_then(|card| timeline.access(card, post, cx));
+            card::draw(file, access, window, cx)
+        });
+        let files: Vec<_> = files.collect();
         row()
             .flex_wrap()
+            .items_start()
             .gap(px(8.))
             .pt(px(4.))
-            .children(post.files.iter().map(|file| {
-                let name = file.name.clone().map(SharedString::from);
-                row()
-                    .gap(px(8.))
-                    .h(px(36.))
-                    .px(px(10.))
-                    .border_1()
-                    .border_color(paint.outline_variant)
-                    .rounded(px(8.))
-                    .child(symbol("draft").size(px(18.)))
-                    .child(name.unwrap_or_else(|| cx.text("chat.attachment")))
-            }))
+            .children(files)
     })
+}
+
+/// A message of someone one has blocked: it stays hidden until it is asked for.
+fn hidden(post: &Post, cx: &mut Context<Timeline>) -> AnyElement {
+    let id = post.id.clone();
+    let show = Button::new(SharedString::from(format!("show {id}")))
+        .link()
+        .compact()
+        .label(cx.text("chat.dm.showPost"))
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.revealed.insert(id.clone());
+            this.measure(&id, cx);
+        }))
+        .named("show-blocked");
+    frame(div())
+        .child(
+            row()
+                .gap(px(6.))
+                .child(quiet(cx.text("chat.dm.hiddenPost"), cx))
+                .child(show),
+        )
+        .into_any_element()
 }
 
 /// What is left of a message that was taken back. The one who recalled it just now may write it again.
@@ -429,4 +476,43 @@ fn said(notice: &Notice, room: &Room, cx: &App) -> SharedString {
         return cx.text("chat.messageUnavailable");
     }
     cx.text_with(&id, &given)
+}
+
+/// Whether a message is one emoji and nothing else, which is drawn large.
+fn is_one_emoji(text: &str) -> bool {
+    let text = text.trim();
+    let mut letters = text.chars();
+    let begins = letters.next().map(u32::from).is_some_and(|letter| {
+        matches!(letter, 0x2190..=0x21ff | 0x2300..=0x27bf | 0x2b00..=0x2bff | 0x1f000..=0x1ffff)
+    });
+    // A flag, a skin tone or a family is several characters that are drawn as one.
+    let joined = |letter: char| matches!(u32::from(letter), 0x200d | 0xfe0f | 0x1f3fb..=0x1f3ff);
+    let base = text.chars().filter(|letter| !joined(*letter)).count();
+    let links = text.chars().filter(|letter| *letter == '\u{200d}').count();
+    let flag = base == 2
+        && text
+            .chars()
+            .all(|letter| matches!(u32::from(letter), 0x1f1e6..=0x1f1ff));
+    begins && (base == links + 1 || flag)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_one_emoji;
+
+    #[test]
+    fn one_emoji_alone_is_drawn_large() {
+        for one in [
+            "\u{1f44d}",
+            " \u{2764}\u{fe0f} ",
+            "\u{1f44d}\u{1f3fd}",
+            "\u{1f1e9}\u{1f1ea}",
+        ] {
+            assert!(is_one_emoji(one), "{one}");
+        }
+        assert!(is_one_emoji("\u{1f468}\u{200d}\u{1f4bb}"));
+        for more in ["\u{1f44d}\u{1f44d}", "ok \u{1f44d}", "", "\u{3002}", "a"] {
+            assert!(!is_one_emoji(more), "{more}");
+        }
+    }
 }

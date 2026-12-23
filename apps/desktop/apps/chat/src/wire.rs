@@ -4,7 +4,7 @@
 use crate::text::{self, Block, Named};
 use gpui::{App, SharedString};
 use ows_api::{Capability, chat};
-use ows_ui::{Words, Workspace};
+use ows_ui::{When, Words, Workspace};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{marker::PhantomData, ops::Deref};
 
@@ -65,6 +65,17 @@ impl Room {
     pub fn other(&self, me: &str) -> Option<&Person> {
         self.people().iter().find(|person| person.id != me)
     }
+    /// How someone here is called, `You` for oneself.
+    pub fn name_of(&self, id: &str, cx: &App) -> SharedString {
+        if id == Workspace::of(cx).me.user.id {
+            return cx.text("chat.you");
+        }
+        let known = self.people().iter().find(|person| person.id == id);
+        known.map_or_else(
+            || cx.text("chat.someone"),
+            |person| person.name.clone().into(),
+        )
+    }
     pub fn muted(&self) -> bool {
         self.0.muted == Some(true)
     }
@@ -76,6 +87,39 @@ impl Room {
     }
     pub fn last_at(&self) -> i64 {
         self.last_activity_at.or(self.created_at).unwrap_or(0)
+    }
+    /// Until when its notifications are paused, where they are.
+    pub fn paused_until(&self, cx: &App) -> Option<i64> {
+        let now = cx.clock().now().timestamp().as_millisecond();
+        self.conversation_paused_until.filter(|until| *until > now)
+    }
+    /// What may be told of it: each level with its name, and whether it is the one now.
+    pub fn notify_levels(&self, cx: &App) -> Vec<(&'static str, SharedString, bool)> {
+        let direct = self.is_direct();
+        let levels: &[&str] = if direct {
+            &["all", "none"]
+        } else {
+            &["all", "default", "none"]
+        };
+        let now = self.0.notify.as_deref().unwrap_or("default");
+        let now = if direct && now == "default" {
+            "all"
+        } else {
+            now
+        };
+        let level = |level: &&'static str| {
+            let label = if direct && *level == "all" {
+                "on"
+            } else {
+                *level
+            };
+            (
+                *level,
+                cx.text(&format!("chat.notify.{label}")),
+                *level == now,
+            )
+        };
+        levels.iter().map(level).collect()
     }
     pub fn blocks(&self, person: &str) -> bool {
         let blocked = self.blocked_senders.as_deref().unwrap_or_default();
@@ -165,10 +209,6 @@ impl Post {
             &named(&self.text, &self.mentions),
             self.everyone,
         )
-    }
-    pub fn replies(&self) -> i64 {
-        let replies = self.message.replies.as_ref();
-        replies.and_then(|state| state.replies).unwrap_or(0)
     }
     /// What the message says in one line, or what it is where it says nothing.
     pub fn line(&self, cx: &App) -> SharedString {
