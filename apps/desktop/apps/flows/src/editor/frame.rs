@@ -17,7 +17,9 @@ use gpui_component::{
 };
 use ows_ui::{
     Loaded, Named, Paints, Route, Words, Workspace, open,
-    parts::{banner, column, failed, icon_button, menu_item, quiet, row, symbol, waiting},
+    parts::{
+        banner, column, failed, icon_button, main_head, menu_item, quiet, row, symbol, waiting,
+    },
 };
 use serde_json::json;
 
@@ -132,14 +134,13 @@ impl Editor {
     fn head(&mut self, flow: &Flow, cx: &mut Context<Self>) -> Div {
         let paint = cx.paint();
         let editable = self.is_editable();
-        let back = icon_button("back", "arrow_back", cx.text("flows.editor.back"))
-            .on_click(|_, window, cx| open(Route::of(["flows", "mine"]), window, cx));
         let paused = flow.paused.as_ref().map(|paused| {
             let words = [("reason", (&paused.reason).into())];
             quiet(cx.text_with("flows.editor.paused", &words), cx)
                 .min_w_0()
                 .truncate()
                 .text_color(paint.error)
+                .named("paused")
         });
         let restore = |id: &'static str, icon: &str, label: &str, back: bool, any: bool| {
             icon_button(id, icon, cx.text(label))
@@ -197,7 +198,7 @@ impl Editor {
             .gap(px(6.))
             .border_b_1()
             .border_color(paint.outline_variant)
-            .child(back.named("back"))
+            .child(back(cx))
             .child(
                 typed("flow-name", &self.name)
                     .flex_1()
@@ -379,16 +380,25 @@ impl Editor {
             side => format!("panel {side:?}"),
         };
         // Its own place for each step: another one begins at its top.
-        div()
+        let shown = div()
             .id(SharedString::from(name))
             // A name that is still typed is written before a menu opens, which would else keep the name before it.
             .capture_any_mouse_down(|_, window, cx| window.blur(cx))
             .size_full()
             .overflow_y_scroll()
+            .child(shown);
+        div()
+            .size_full()
             .child(shown)
             .named("panel")
             .into_any_element()
     }
+}
+
+fn back(cx: &App) -> impl IntoElement {
+    icon_button("back", "arrow_back", cx.text("flows.editor.back"))
+        .on_click(|_, window, cx| open(Route::of(["flows", "mine"]), window, cx))
+        .named("back")
 }
 
 impl Render for Editor {
@@ -401,7 +411,10 @@ impl Render for Editor {
                     this.flow = Loaded::Waiting;
                     this.read(cx);
                 });
-                return column().size_full().child(failed(error, again, cx));
+                return column()
+                    .size_full()
+                    .child(main_head(cx).child(back(cx)))
+                    .child(failed(error, again, cx));
             }
             Loaded::Ready(flow) => flow.clone(),
         };
