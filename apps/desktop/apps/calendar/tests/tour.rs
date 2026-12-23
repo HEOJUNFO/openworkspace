@@ -1,5 +1,7 @@
 //! The calendar, walked through as a person: `OWS_TOUR=… OWS_TOUR_COOKIE=… cargo test -p ows-calendar --test tour --
 //! --ignored`.
+//!
+//! The walks keep to the morning: what the app says stands over the afternoon, and would take the clicks.
 
 use gpui::{Pixels, Point, point, px};
 use jiff::Timestamp;

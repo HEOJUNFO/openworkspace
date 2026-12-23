@@ -68,12 +68,12 @@ fn meeting(how: (&str, Language), hour: f32) {
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn meeting_light_in_chinese() {
-    meeting(LIGHT, 5.);
+    meeting(LIGHT, 3.);
 }
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn meeting_dark_in_english() {
-    meeting(DARK, 9.);
+    meeting(DARK, 3.);
 }
 
 /// Someone else invites the person, who answers.
@@ -126,12 +126,12 @@ fn invited(how: (&str, Language), hour: i8) {
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn invited_light_in_chinese() {
-    invited(LIGHT, 11);
+    invited(LIGHT, 9);
 }
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn invited_dark_in_english() {
-    invited(DARK, 12);
+    invited(DARK, 10);
 }
 
 /// Time out of the office, time to think, and a to-do, out of the menu.

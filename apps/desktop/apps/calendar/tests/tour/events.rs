@@ -100,5 +100,5 @@ fn event_light_in_chinese() {
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn event_dark_in_english() {
-    event(DARK, 6.);
+    event(DARK, 2.);
 }

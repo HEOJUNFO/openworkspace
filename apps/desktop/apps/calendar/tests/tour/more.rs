@@ -93,12 +93,12 @@ fn offers(how: (&str, Language), hour: i8) {
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn offers_light_in_chinese() {
-    offers(LIGHT, 11);
+    offers(LIGHT, 9);
 }
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn offers_dark_in_english() {
-    offers(DARK, 12);
+    offers(DARK, 10);
 }
 
 /// The place of every Saturday and Sunday, which nobody else in the workspace has set.

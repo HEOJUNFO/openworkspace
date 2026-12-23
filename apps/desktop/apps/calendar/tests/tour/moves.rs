@@ -85,7 +85,7 @@ fn moves_light_in_chinese() {
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn moves_dark_in_english() {
-    moves(DARK, 13);
+    moves(DARK, 9);
 }
 
 /// A row of radios, by its place.
@@ -163,7 +163,7 @@ fn repeats_light_in_chinese() {
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn repeats_dark_in_english() {
-    repeats(DARK, 8.);
+    repeats(DARK, 3.);
 }
 
 /// To-dos on the calendar: planned hours that are dragged, a due date, and being done.
@@ -206,5 +206,5 @@ fn todos_light_in_chinese() {
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn todos_dark_in_english() {
-    todos(DARK, 14);
+    todos(DARK, 9);
 }

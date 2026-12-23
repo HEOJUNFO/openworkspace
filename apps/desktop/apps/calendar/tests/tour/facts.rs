@@ -129,12 +129,12 @@ fn facts(how: (&str, Language), hour: i8) {
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn facts_light_in_chinese() {
-    facts(LIGHT, 13);
+    facts(LIGHT, 9);
 }
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn facts_dark_in_english() {
-    facts(DARK, 15);
+    facts(DARK, 10);
 }
 
 /// A series that gets another title from its second day on, and then all of it.
@@ -191,12 +191,12 @@ fn series(how: (&str, Language), hour: i8) {
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn series_light_in_chinese() {
-    series(LIGHT, 16);
+    series(LIGHT, 9);
 }
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn series_dark_in_english() {
-    series(DARK, 18);
+    series(DARK, 10);
 }
 
 /// The time zone of an event, the whole day, and what the views leave out.
