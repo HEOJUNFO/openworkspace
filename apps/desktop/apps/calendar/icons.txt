@@ -1,0 +1,15 @@
+# Material Symbols this app draws beyond ui/icons/names.txt.
+apartment
+bar_chart
+do_not_disturb_on
+event_available
+headphones
+location_on
+travel_explore
+format_bold
+format_italic
+format_underlined
+format_list_bulleted
+format_list_numbered
+keep
+public

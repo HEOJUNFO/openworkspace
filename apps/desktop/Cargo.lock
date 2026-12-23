@@ -5698,6 +5698,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ows-calendar"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "gpui-component",
+ "jiff 1.1.1",
+ "ows-api",
+ "ows-client",
+ "ows-shell",
+ "ows-ui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ows-chat"
 version = "0.1.0"
 dependencies = [
@@ -5837,7 +5852,7 @@ dependencies = [
  "base64 0.23.1",
  "gpui",
  "gpui-component",
- "html5ever",
+ "html5ever 0.27.0",
  "image",
  "jiff 1.1.1",
  "markup5ever_rcdom",
