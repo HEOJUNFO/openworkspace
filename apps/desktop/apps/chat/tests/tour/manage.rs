@@ -94,6 +94,8 @@ fn manage(look: &str, language: Language, mark: &str) {
     });
     tour.click("panel-add-people");
     tour.wait("people");
+    // A dialog slides into its place.
+    tour.pass(std::time::Duration::from_millis(400));
     tour.click("people");
     tour.write("Priya");
     tour.wait("found Priya Nair \u{b7} Demo");

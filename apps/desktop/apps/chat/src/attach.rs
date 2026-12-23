@@ -4,31 +4,24 @@
 use crate::{
     composer::Composer,
     draft::{Draft, File},
+    drive,
 };
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, Image, IntoElement, ParentElement, SharedString,
-    Styled, Window, div, prelude::*, px,
+    AnyElement, App, AppContext, Context, Entity, Image, IntoElement, ParentElement, Styled,
+    Window, div, prelude::*, px,
 };
-use gpui_component::{
-    WindowExt,
-    input::{Input, InputEvent, InputState},
-    radio::{Radio, RadioGroup},
-    scroll::ScrollableElement,
-};
+use gpui_component::radio::{Radio, RadioGroup};
 use ows_api::chat;
 use ows_client::{
     CallError,
     transfer::{self, Destination, media_type},
 };
 use ows_ui::{
-    Answer, Calls, Loaded, Named, Paints, When, Words, Workspace, files,
-    parts::{
-        Ask, column, empty, failed, icon_button, quiet, row, symbol, toast, toast_problem, waiting,
-    },
+    Answer, Calls, Named, Paints, When, Words, Workspace, files,
+    parts::{Ask, column, icon_button, quiet, row, symbol, toast, toast_problem},
     pick::choice_button,
     when, work,
 };
-use serde::Deserialize;
 use serde_json::json;
 use std::{
     path::PathBuf,
@@ -418,30 +411,28 @@ impl Composer {
     /// Asks for files of Drive, found by name.
     pub fn ask_drive(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let view = cx.entity().downgrade();
-        let search = cx.new(|cx| Search::new(window, cx));
-        let subscription = window.subscribe(&search, cx, move |_, file: &File, window, cx| {
-            let file = file.clone();
-            view.update(cx, |this, cx| {
-                let there = this
-                    .files
-                    .iter()
-                    .any(|one| one.ready().is_some_and(|one| one.id == file.id));
-                if !there && this.files.len() < MOST {
-                    this.files.push(Attached::there(file));
-                    this.changed(window, cx);
-                }
-            })
-            .ok();
-            window.close_dialog(cx);
-        });
-        let kept = std::rc::Rc::new(subscription);
-        window.open_dialog(cx, move |dialog, _, cx| {
-            let _ = &kept;
-            dialog
-                .w(px(520.))
-                .title(cx.text("chat.addFromDrive"))
-                .child(search.clone())
-        });
+        drive::ask(
+            false,
+            move |file, window, cx| {
+                let file = File {
+                    id: file.id.clone(),
+                    name: file.name.clone(),
+                };
+                view.update(cx, |this, cx| {
+                    let there = this
+                        .files
+                        .iter()
+                        .any(|one| one.ready().is_some_and(|one| one.id == file.id));
+                    if !there && this.files.len() < MOST {
+                        this.files.push(Attached::there(file));
+                        this.changed(window, cx);
+                    }
+                })
+                .ok();
+            },
+            window,
+            cx,
+        );
     }
 }
 
@@ -577,124 +568,5 @@ impl Render for Access {
                 form.child(quiet(cx.text("chat.cannotShare"), cx))
             })
             .named("access")
-    }
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct Hit {
-    id: String,
-    name: String,
-    kind: String,
-}
-/// Files of Drive by their name, the last changed first.
-struct Search {
-    input: Entity<InputState>,
-    hits: Loaded<Vec<Hit>>,
-    turn: usize,
-    _typed: gpui::Subscription,
-}
-impl gpui::EventEmitter<File> for Search {}
-impl Search {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let placeholder = cx.text("chat.searchDrive");
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
-        input.update(cx, |input, cx| input.focus(window, cx));
-        let typed = cx.subscribe(&input, |this, _, event, cx| match event {
-            InputEvent::Change => this.read(cx),
-            InputEvent::PressEnter { .. } => {
-                if let Loaded::Ready(hits) = &this.hits
-                    && let Some(hit) = hits.first()
-                {
-                    cx.emit(File {
-                        id: hit.id.clone(),
-                        name: hit.name.clone(),
-                    });
-                }
-            }
-            _ => {}
-        });
-        let mut this = Self {
-            input,
-            hits: Loaded::Waiting,
-            turn: 0,
-            _typed: typed,
-        };
-        this.read(cx);
-        this
-    }
-    fn read(&mut self, cx: &mut Context<Self>) {
-        self.turn += 1;
-        let (turn, query) = (self.turn, self.input.read(cx).value().trim().to_owned());
-        let input = json!({ "query": query, "limit": 40, "sort": "modifiedAt", "order": "desc" });
-        cx.work(
-            move |api| api.call_value("drive.file.search", &input),
-            move |this, answer, _| {
-                if turn == this.turn {
-                    this.hits = match answer {
-                        Ok(found) => {
-                            let hits = Vec::<Hit>::deserialize(&found["files"]).unwrap_or_default();
-                            Loaded::Ready(
-                                hits.into_iter()
-                                    .filter(|hit| hit.kind != "folder")
-                                    .collect(),
-                            )
-                        }
-                        Err(error) => Loaded::Failed(error),
-                    };
-                }
-            },
-        );
-    }
-}
-impl Render for Search {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
-        let body = match &self.hits {
-            Loaded::Waiting => waiting(cx).into_any_element(),
-            Loaded::Failed(error) => {
-                failed(error, cx.listener(|this, _, _, cx| this.read(cx)), cx).into_any_element()
-            }
-            Loaded::Ready(hits) if hits.is_empty() => {
-                empty("search", cx.text("chat.noResults"), None, cx).into_any_element()
-            }
-            Loaded::Ready(hits) => {
-                let rows = hits.iter().map(|hit| {
-                    let file = File {
-                        id: hit.id.clone(),
-                        name: hit.name.clone(),
-                    };
-                    let icon = if hit.kind == "upload" {
-                        icon_of(&hit.name)
-                    } else {
-                        "description"
-                    };
-                    row()
-                        .id(SharedString::from(hit.id.clone()))
-                        .relative()
-                        .gap(px(10.))
-                        .px(px(8.))
-                        .h(px(36.))
-                        .rounded(px(6.))
-                        .cursor_pointer()
-                        .hover(|line| line.bg(paint.surface_hover))
-                        .child(symbol(icon).size(px(20.)))
-                        .child(div().min_w_0().truncate().child(hit.name.clone()))
-                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(file.clone())))
-                        .named(format!("drive {}", hit.name))
-                });
-                let rows: Vec<_> = rows.collect();
-                column().children(rows).into_any_element()
-            }
-        };
-        column()
-            .gap(px(8.))
-            .child(
-                div()
-                    .relative()
-                    .child(Input::new(&self.input))
-                    .named("drive-search"),
-            )
-            .child(div().h(px(320.)).overflow_y_scrollbar().child(body))
     }
 }

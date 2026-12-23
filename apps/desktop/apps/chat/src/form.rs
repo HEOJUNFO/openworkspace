@@ -34,7 +34,15 @@ enum Kind {
     },
     People(Entity<People>),
     Choice(String, Vec<(String, SharedString)>),
+    /// Several of a few: each with its id, its name, whether it stays, and whether it is chosen.
+    Checks(Vec<Check>),
     Note,
+}
+struct Check {
+    id: String,
+    name: SharedString,
+    fixed: bool,
+    on: bool,
 }
 type Shown = Box<dyn Fn(&Form, &App) -> bool>;
 struct Piece {
@@ -132,6 +140,34 @@ impl Form {
     ) -> Self {
         self.with(name, label, Kind::Choice(value.to_owned(), choices))
     }
+    /// Everyone is chosen to begin with, and the ones that are fixed stay so.
+    pub fn checks(
+        self,
+        name: &'static str,
+        label: SharedString,
+        all: Vec<(String, SharedString, bool)>,
+    ) -> Self {
+        let all = all.into_iter().map(|(id, name, fixed)| Check {
+            id,
+            name,
+            fixed,
+            on: true,
+        });
+        self.with(name, label, Kind::Checks(all.collect()))
+    }
+    /// What stands in the last field until something is written.
+    pub fn hint(self, words: SharedString, window: &mut Window, cx: &mut App) -> Self {
+        match self.pieces.last().map(|piece| &piece.kind) {
+            Some(Kind::Line(state)) => {
+                state.update(cx, |state, cx| state.set_placeholder(words, window, cx));
+            }
+            Some(Kind::Lines(state)) => {
+                state.update(cx, |state, cx| state.set_placeholder(words, window, cx));
+            }
+            _ => {}
+        }
+        self
+    }
     pub fn note(self, words: SharedString) -> Self {
         self.with("note", words, Kind::Note)
     }
@@ -174,6 +210,15 @@ impl Form {
     pub fn chosen(&self, name: &str, cx: &App) -> Vec<Someone> {
         match self.piece(name) {
             Kind::People(people) => people.read(cx).chosen().to_vec(),
+            _ => vec![],
+        }
+    }
+    pub fn checked(&self, name: &str) -> Vec<String> {
+        match self.piece(name) {
+            Kind::Checks(all) => {
+                let on = all.iter().filter(|one| one.on);
+                on.map(|one| one.id.clone()).collect()
+            }
             _ => vec![],
         }
     }
@@ -288,7 +333,8 @@ impl Form {
                 field(label, line, cx).into_any_element()
             }
             Kind::Lines(state) => {
-                let lines = div().relative().child(Textarea::new(state)).named(name);
+                let lines = Textarea::new(state).min_h(px(56.));
+                let lines = div().relative().child(lines).named(name);
                 field(label, lines, cx).into_any_element()
             }
             Kind::Day(state) => {
@@ -332,6 +378,26 @@ impl Form {
                     .child(div().relative().child(check).named(name))
                     .children(lead.map(|lead| quiet(lead, cx).pl(px(24.))))
                     .into_any_element()
+            }
+            Kind::Checks(all) => {
+                let all = all.iter().enumerate().map(|(at, one)| {
+                    let check = Checkbox::new((name, at))
+                        .label(one.name.clone())
+                        .checked(one.on)
+                        .disabled(one.fixed)
+                        .on_click(cx.listener(move |this, now: &bool, _, cx| {
+                            let mut pieces = this.pieces.iter_mut();
+                            let piece = pieces.find(|piece| piece.name == name);
+                            if let Some(Kind::Checks(all)) = piece.map(|piece| &mut piece.kind) {
+                                all[at].on = *now;
+                            }
+                            cx.notify();
+                        }));
+                    let place = div().relative().child(check);
+                    place.named(format!("check {}", one.name))
+                });
+                let all: Vec<_> = all.collect();
+                field(label, column().gap(px(6.)).children(all), cx).into_any_element()
             }
             Kind::Note => quiet(label, cx).into_any_element(),
         }

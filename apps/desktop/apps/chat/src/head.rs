@@ -2,6 +2,7 @@
 
 use crate::{
     Chat,
+    agent::{agent_entry, open_agent},
     faces::room_face,
     menus::item,
     panel::Tool,
@@ -74,13 +75,7 @@ impl Chat {
                 paint.on_warning_container,
             )
         });
-        let agent = room.agent.as_ref().map(|agent| {
-            chip(
-                agent.name.clone(),
-                paint.primary_container,
-                paint.on_primary_container,
-            )
-        });
+        let agent = agent_entry(room, cx);
         let id = room.id.clone();
         let title = row()
             .id("room-title")
@@ -313,6 +308,16 @@ impl Chat {
                 label,
                 to(Self::space_settings),
             ));
+            // Where there is none, a manager who may not appoint one is told why.
+            if room.agent.is_some() || room.manages() {
+                let label = cx.text(if room.agent.is_some() {
+                    "chat.spaceAgent.about"
+                } else {
+                    "chat.spaceAgent.title"
+                });
+                let agent = to(|_, room, window, cx| open_agent(room, window, cx));
+                manage.push(item("room-agent", "wand_stars", label, agent));
+            }
         } else if room.allows("toggleHistory")
             && room.kind() != "ephemeral"
             && room.kind() != "self"

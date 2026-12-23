@@ -3,7 +3,9 @@
 
 use crate::{
     actions::Held,
+    arrange,
     book::Book,
+    catchup::CatchUp,
     composer::{Composer, Extra},
     draft::{Draft, Quoted},
     message, poll,
@@ -80,6 +82,8 @@ pub struct Timeline {
     /// The messages in the reader's own language.
     pub read_in: HashMap<String, Read>,
     pub receipts: Receipts,
+    /// What the agent can sum up of what was unread when the conversation was opened.
+    pub catchup: Option<(Entity<CatchUp>, Subscription)>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -148,6 +152,7 @@ impl Timeline {
             revealed: HashSet::new(),
             read_in: HashMap::new(),
             receipts: Receipts::default(),
+            catchup: None,
             _subscriptions: vec![written, extra, live, back],
         };
         // One that was under way when the client ended may have arrived: sending it again under its id is safe.
@@ -265,18 +270,37 @@ impl Timeline {
         let Some(kind) = event.kind.strip_prefix("chat.") else {
             return;
         };
-        let about = ["conversation.", "membership.", "preference.", "policy."];
+        let about = [
+            "conversation.",
+            "member.",
+            "membership.",
+            "preference.",
+            "policy.",
+            "agent.",
+            "ephemeral.",
+        ];
         if about.iter().any(|about| kind.starts_with(about)) {
             self.read_room(cx);
         }
+        let of_message = [
+            "message.",
+            "reaction.changed",
+            "read.changed",
+            "thread.",
+            "call.",
+            "agent.disputed",
+            "ephemeral.displayed",
+        ];
         let thread = given("thread");
         if kind == "message.created" && thread == self.thread.as_deref() {
             if !self.newer {
                 self.read_newer(cx);
             }
-        } else if kind.starts_with("message.")
-            || matches!(kind, "reaction.changed" | "read.changed")
-        {
+            // Whoever answers follows the thread from then on, and its replies are counted at its root.
+            if let Some(root) = thread {
+                self.read_one(root, cx);
+            }
+        } else if of_message.iter().any(|about| kind.starts_with(about)) {
             // A reply changes what stands under the message its thread began with.
             for id in [given("message"), thread].into_iter().flatten() {
                 self.read_one(id, cx);
@@ -350,6 +374,7 @@ impl Timeline {
         match extra {
             Extra::Poll => poll::ask_poll(&self.room, thread, window, cx),
             Extra::Survey => survey::ask_survey(&self.room, thread, window, cx),
+            Extra::Meeting => arrange::ask_meeting(&self.room, thread, window, cx),
             Extra::Task => {
                 let room = self.room.clone();
                 let me = Workspace::of(cx).me.user.id.clone();
@@ -419,6 +444,13 @@ impl Timeline {
     /// Lays a message out again, after its height may have changed.
     pub fn measure(&mut self, id: &str, cx: &mut Context<Self>) {
         if let Some(at) = self.row_of(id) {
+            self.list.remeasure_items(at..at + 1);
+        }
+        cx.notify();
+    }
+
+    pub fn measure_new(&mut self, cx: &mut Context<Self>) {
+        if let Some(at) = self.rows.iter().position(|row| *row == Row::New) {
             self.list.remeasure_items(at..at + 1);
         }
         cx.notify();
@@ -498,6 +530,9 @@ impl Timeline {
         self.list
             .splice(head..self.rows.len() - tail, rows.len() - tail - head);
         self.rows = rows;
+        if self.rows.contains(&Row::New) {
+            self.offer_summary(cx);
+        }
         if let (false, Some((held, whole))) = (follows, held)
             && let Some(at) = self.rows.iter().position(|row| *row == held)
         {
@@ -521,6 +556,7 @@ impl Timeline {
         if !at_end
             || self.newer
             || self.kept_unread
+            || self.sums_up(cx)
             || last.position <= self.read_to
             || !window.is_window_active()
         {
@@ -551,18 +587,25 @@ impl Timeline {
                 .child(day.clone())
                 .child(line(paint.outline_variant))
                 .into_any_element(),
-            Some(Row::New) => row()
-                .w_full()
-                .relative()
-                .gap(px(12.))
-                .px(px(20.))
-                .py(px(4.))
-                .text_size(px(12.))
-                .text_color(paint.error)
-                .child(line(paint.error))
-                .child(cx.text("chat.unread"))
-                .named("new-line")
-                .into_any_element(),
+            Some(Row::New) => {
+                let line = row()
+                    .w_full()
+                    .relative()
+                    .gap(px(12.))
+                    .px(px(20.))
+                    .py(px(4.))
+                    .text_size(px(12.))
+                    .text_color(paint.error)
+                    .child(line(paint.error))
+                    .child(cx.text("chat.unread"))
+                    .named("new-line");
+                let catchup = self.catchup.as_ref().map(|(catchup, _)| catchup.clone());
+                column()
+                    .w_full()
+                    .child(line)
+                    .children(catchup)
+                    .into_any_element()
+            }
             Some(Row::Post { id, headed }) => match self.post(id) {
                 Some(post) => message::draw(self, post, *headed, window, cx),
                 None => div().into_any_element(),

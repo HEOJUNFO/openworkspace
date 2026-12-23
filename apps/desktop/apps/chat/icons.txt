@@ -21,6 +21,8 @@ headphones
 hide_image
 keep
 keep_off
+keyboard_arrow_up
+location_on
 lock_open
 mark_chat_read
 mark_chat_unread
@@ -28,6 +30,8 @@ move_to_inbox
 notifications_active
 notifications_paused
 person_search
+public
+rule
 sort_by_alpha
 sticky_note_2
 strikethrough_s
@@ -36,4 +40,5 @@ timer
 travel_explore
 visibility_off
 volume_up
+wand_stars
 workspaces

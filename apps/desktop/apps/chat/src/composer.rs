@@ -2,6 +2,7 @@
 //! one types, what is attached, and the buttons.
 
 use crate::{
+    arrange::arranges,
     attach::Attached,
     book::Book,
     draft::{Draft, Pick, Quoted},
@@ -12,9 +13,9 @@ use crate::{
     wire::{Post, Room},
 };
 use gpui::{
-    AnyElement, AppContext, ClipboardEntry, ClipboardItem, Context, DismissEvent, Entity,
-    EventEmitter, ExternalPaths, IntoElement, ParentElement, Pixels, Point, Render, Styled,
-    Subscription, Task, Window, anchored, deferred, div, prelude::*, px,
+    AnyElement, App, AppContext, ClipboardEntry, ClipboardItem, Context, DismissEvent, Entity,
+    EventEmitter, ExternalPaths, IntoElement, ParentElement, Pixels, Point, Render, SharedString,
+    Styled, Subscription, Task, Window, anchored, deferred, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable, Selectable,
@@ -43,6 +44,16 @@ pub enum Extra {
     Task,
     Poll,
     Survey,
+    Meeting,
+}
+
+/// What stands in the field until something is written.
+fn hint(room: &Room, in_thread: bool, cx: &App) -> SharedString {
+    if in_thread {
+        return cx.text("chat.replyPlaceholder");
+    }
+    let name = room.name(cx);
+    cx.text_with("chat.messagePlaceholder", &[("name", (&*name).into())])
 }
 
 pub struct Composer {
@@ -50,6 +61,7 @@ pub struct Composer {
     pub room: Room,
     pub thread: Option<String>,
     pub field: Entity<TextareaState>,
+    hint: SharedString,
     quote: Option<Quoted>,
     /// The message that is written anew, and what was being written before.
     editing: Option<(String, Draft)>,
@@ -79,13 +91,8 @@ impl Composer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let placeholder = match thread {
-            Some(_) => cx.text("chat.replyPlaceholder"),
-            None => cx.text_with(
-                "chat.messagePlaceholder",
-                &[("name", (&room.name(cx).to_string()).into())],
-            ),
-        };
+        let hint = hint(&room, thread.is_some(), cx);
+        let placeholder = hint.clone();
         let field = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 10)
@@ -106,6 +113,7 @@ impl Composer {
             room,
             thread,
             field,
+            hint,
             quote: None,
             editing: None,
             files: vec![],
@@ -440,6 +448,7 @@ impl Composer {
         let view = cx.entity();
         let shares = self.room.may("shareFiles", cx).err();
         let makes = self.thread.is_none() && self.editing.is_none() && self.room.is_group();
+        let arranges = self.editing.is_none() && arranges(&self.room);
         let label = cx.text("chat.add");
         let meets = Workspace::of(cx).has("meet") && self.editing.is_none();
         let tasks = self.room.is_space() && Workspace::of(cx).has("todos");
@@ -486,6 +495,13 @@ impl Composer {
                         "description",
                         "chat.survey.create",
                         Extra::Survey,
+                    ),
+                    (
+                        arranges,
+                        "add-times",
+                        "event",
+                        "chat.meeting.arrange",
+                        Extra::Meeting,
                     ),
                 ];
                 let extras = extras.into_iter().filter(|extra| extra.0);
@@ -551,6 +567,13 @@ fn again<T: serde::Serialize, U: serde::de::DeserializeOwned + Default>(thing: &
 
 impl Render for Composer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The conversation may have another name by now.
+        let words = hint(&self.room, self.thread.is_some(), cx);
+        if words != self.hint {
+            self.hint = words.clone();
+            self.field
+                .update(cx, |field, cx| field.set_placeholder(words, window, cx));
+        }
         let paint = cx.paint();
         let frame = column().flex_none().px(px(20.)).pb(px(16.)).pt(px(4.));
         if let Err(why) = self.room.may("post", cx) {

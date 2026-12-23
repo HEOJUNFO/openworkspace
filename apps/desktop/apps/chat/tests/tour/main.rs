@@ -3,6 +3,7 @@
 //! tour makes a space of its own, and takes it away again.
 
 mod act;
+mod agents;
 mod cards;
 mod list;
 mod lists;

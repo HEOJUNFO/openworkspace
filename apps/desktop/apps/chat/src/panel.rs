@@ -328,6 +328,7 @@ impl Panel {
         column()
             .gap(px(4.))
             .children(add.map(|add| div().px(px(12.)).py(px(6.)).child(add)))
+            .children(crate::agent::agent_member(&self.room, cx))
             .children(lines)
             .into_any_element()
     }
