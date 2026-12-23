@@ -241,13 +241,10 @@ fn from_an_event(style: Style) {
     tour.wait("join");
     tour.click("join");
     tour.wait("leave");
-    let call = tour.until("the call", |cx| {
-        let room = Desk::of(cx).read(cx).room.clone()?;
-        room.read(cx).id().map(str::to_owned)
-    });
+    let seat = Seat::take(meeting["meeting"]["code"].as_str().unwrap());
     to_the_tasks(&mut tour);
     tour.wait("strip");
-    ask(&grace(), "rtc.call.end", json!({ "call": call }));
+    ask(&grace(), "rtc.call.end", json!({ "call": seat.id }));
     tour.wait_gone("strip");
     moment(&mut tour);
     tour.shot("ended-elsewhere");
