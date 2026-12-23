@@ -35,20 +35,22 @@ pub fn block(
         .border_color(paint.outline_variant)
         .rounded(px(8.))
         .child(
+            // What can be done goes under the title where a narrow card has no room beside it.
             row()
+                .flex_wrap()
                 .items_start()
                 .justify_between()
                 .gap(px(12.))
                 .child(
                     column()
-                        .min_w_0()
+                        .min_w(px(if actions.is_empty() { 0. } else { 160. }))
                         .flex_1()
                         .gap(px(3.))
                         .child(heading(title))
                         .children(lead.map(|lead| quiet(lead, cx))),
                 )
                 .when(!actions.is_empty(), |head| {
-                    head.child(row().flex_none().gap(px(8.)).children(actions))
+                    head.child(row().flex_wrap().max_w_full().gap(px(8.)).children(actions))
                 }),
         )
 }
@@ -56,7 +58,8 @@ pub fn block(
 /// Lines under each other with a rule between them.
 ///
 /// A button is told from the others by the ids around it: one that stands in every line works in each only because the
-/// lines have ids of their own, and the lists of a page too.
+/// lines have ids of their own, and the lists of a page too. Where one list stands once for each of several things, what
+/// is around it has an id for the thing.
 #[track_caller]
 pub fn lines(lines: Parts, cx: &App) -> Div {
     let rule = cx.paint().outline_variant;
