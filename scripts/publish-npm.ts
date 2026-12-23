@@ -11,6 +11,8 @@ const applications = ["@openworkspace.io/cli", "openworkspace.io"];
 type Metadata = {
   versions: Record<string, { dist: { integrity: string } }>;
   "dist-tags": { latest?: string };
+} | {
+  time: { unpublished: { time: string; versions: string[] } };
 };
 
 async function lookup(name: string): Promise<Metadata | undefined> {
@@ -33,6 +35,7 @@ export async function publishNpm(
   ref: string,
   metadata: typeof lookup,
   publish: (args: string[]) => void,
+  now: () => number = Date.now,
 ) {
   const { version } = readManifest(root, ".");
   if (ref !== "refs/tags/v" + version) throw new Error("Release tag does not match the workspace version.");
@@ -52,6 +55,19 @@ export async function publishNpm(
       throw new Error("Unexpected npm archive for " + name + "@" + pin);
     }
     const current = await metadata(name);
+    // Rejecting the only staged upload can unpublish the placeholder. npm still returns HTTP 200.
+    if (current && !("versions" in current)) {
+      const removed = current.time?.unpublished;
+      if (!removed || !Array.isArray(removed.versions) || !Number.isFinite(Date.parse(removed.time))) {
+        throw new Error("Invalid npm metadata for " + name);
+      }
+      if (removed.versions.includes(pin)) throw new Error("Cannot reuse unpublished version " + name + "@" + pin);
+      // https://docs.npmjs.com/policies/unpublish/
+      const retryAt = Date.parse(removed.time) + 24 * 60 * 60 * 1000;
+      if (now() < retryAt) throw new Error("Cannot publish " + name + " until " + new Date(retryAt).toISOString());
+      pending.push(file);
+      continue;
+    }
     const existing = current?.versions[pin];
     // Native packages have independent versions and usually outlive several application releases.
     if (applications.includes(name)) {

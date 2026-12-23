@@ -1,5 +1,6 @@
 node_modules/
 dist/
+/apps/server/dist-full/
 dist-render/
 .data/
 .env

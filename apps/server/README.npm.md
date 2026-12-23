@@ -25,6 +25,12 @@ ows start --data ./workspace-data --port 3010
 
 Run `ows start --help` for startup options. See the [installation guide](https://github.com/dream-num/openworkspace/blob/main/docs/guides/installation.md) for network access, databases and optional services.
 
+## Upgrade
+
+For a global npm installation, stop the server and run `npm install -g openworkspace.io@latest`. Restart with the same data directory and options.
+
+For a Linux or macOS service installed with `ows service install`, run `sudo ows upgrade`. The service uses the same npm package it was installed from and keeps its data directory. If the new version fails its readiness check, the service switches back to the previous release.
+
 ## Connect from another computer
 
 Use [@openworkspace.io/cli](https://www.npmjs.com/package/@openworkspace.io/cli) on computers that only need terminal access. Both packages provide `ows`, so install just one globally per environment.

@@ -96,6 +96,9 @@ jobs:
           pnpm build
           pnpm --filter openworkspace.io run build
           npm pack ./apps/server/dist --pack-destination "$RUNNER_TEMP/server-package"
+          pnpm --filter openworkspace.io run build:full
+          mkdir "$RUNNER_TEMP/full-package"
+          npm pack ./apps/server/dist-full --pack-destination "$RUNNER_TEMP/full-package"
           for app in server cli; do
             archive=("$RUNNER_TEMP/$app-package/"*.tgz)
             test "${#archive[@]}" -eq 1
@@ -104,6 +107,7 @@ jobs:
             tar -xOzf "$archive" package/NOTICE | cmp - NOTICE
           done
           cp apps/server/verify-{install,service}.mjs "$RUNNER_TEMP/server-package"
+          cp apps/server/verify-{install,service}.mjs "$RUNNER_TEMP/full-package"
           # Offline installers have no registry. Stage only their own platform's bindings and native binaries.
           for platform in linux-x64-gnu darwin-arm64 win32-x64-msvc; do
             destination="$RUNNER_TEMP/server-$platform"
@@ -148,6 +152,13 @@ jobs:
         with:
           name: server-install
           path: ${{ runner.temp }}/server-package
+          if-no-files-found: error
+          retention-days: 2
+      # Only *-install artifacts enter release.yml. The alternate name stays in the test registry.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full-fixture
+          path: ${{ runner.temp }}/full-package
           if-no-files-found: error
           retention-days: 2
 
@@ -356,6 +367,16 @@ jobs:
 
   install:
     needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - artifact: server-install
+            package: openworkspace.io
+          - artifact: full-fixture
+            package: "@openworkspace.io/full"
+    env:
+      WORKSPACE_FIXTURE_SERVER_PACKAGE: ${{ matrix.package }}
     runs-on: ubuntu-latest
     container: node:24-bookworm-slim
     timeout-minutes: 15
@@ -369,7 +390,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: server-install
+          name: ${{ matrix.artifact }}
       - uses: actions/download-artifact@v4
         with:
           name: cli-install
@@ -438,21 +459,22 @@ jobs:
           npm publish --ignore-scripts --registry http://127.0.0.1:4873 --tag latest ./*.tgz
           npm publish --ignore-scripts --registry http://127.0.0.1:4873 --tag latest "$RUNNER_TEMP"/cli-package/*.tgz
           # Each package exposes only ows, so npx can infer its executable from the package name.
-          version=$(npm view openworkspace.io@latest version)
+          server="$WORKSPACE_FIXTURE_SERVER_PACKAGE"
+          version=$(npm view "$server@latest" version)
           test "$(npx --yes @openworkspace.io/cli --version)" = "ows $version"
-          test "$(npx --yes openworkspace.io --version)" = "ows $version"
+          test "$(npx --yes "$server" --version)" = "ows $version"
           # Global installs handle bundled dependency trees differently from npx.
-          npm install --global --prefix "$RUNNER_TEMP/global" --ignore-scripts --no-audit --no-fund openworkspace.io
+          npm install --global --prefix "$RUNNER_TEMP/global" --ignore-scripts --no-audit --no-fund "$server"
           npm ls --global --prefix "$RUNNER_TEMP/global" --all > /dev/null
           test ! -e "$RUNNER_TEMP/global/bin/openworkspace"
           "$RUNNER_TEMP/global/bin/ows" --version
           WORKSPACE_TEST_INSTALLED_CHAT=1 node verify-install.mjs "$RUNNER_TEMP/global/bin/ows"
-          installed=$(npm exec --yes --package openworkspace.io -- which ows)
+          installed=$(npm exec --yes --package "$server" -- which ows)
           prefix=$(dirname "$(dirname "$(dirname "$installed")")")
           node --input-type=module - "$prefix" <<'JS'
           import { execFileSync } from "node:child_process";
           const tree = JSON.parse(execFileSync("npm", ["ls", "--all", "--json", "--prefix", process.argv[2]], { maxBuffer: 16 * 1024 * 1024 }));
-          if (!tree.dependencies?.["openworkspace.io"]) throw new Error("The npx installation was not found.");
+          if (!tree.dependencies?.[process.env.WORKSPACE_FIXTURE_SERVER_PACKAGE]) throw new Error("The npx installation was not found.");
           const omitted = new Set(["puppeteer", "puppeteer-core", "playwright", "playwright-core", "chromium", "@univer-cli/unit-screenshot", "@univer-cli/univer-render-runtime"]);
           function check(dependencies = {}) {
             for (const [name, value] of Object.entries(dependencies)) {
@@ -478,7 +500,7 @@ jobs:
           JS
           npm publish --ignore-scripts --registry http://127.0.0.1:4873 --tag upgrade-from "$RUNNER_TEMP/upgrade-from/package"
           export WORKSPACE_FIXTURE_SERVICE_MODULE="$(dirname "$(realpath "$installed")")/service.mjs"
-          export WORKSPACE_FIXTURE_SERVICE_PREVIOUS=openworkspace.io@upgrade-from
+          export WORKSPACE_FIXTURE_SERVICE_PREVIOUS="$server@upgrade-from"
           WORKSPACE_FIXTURE_SERVICE_LAN_IP="$(hostname -i | cut -d' ' -f1)" node verify-service.mjs
           # The installation and service checks each claim the first administrator in a fresh database.
           WORKSPACE_DATABASE=postgres WORKSPACE_DATABASE_URL=postgres://workspace:workspace@postgres/postgres node verify-service.mjs

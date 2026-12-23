@@ -5,6 +5,7 @@ import { networkInterfaces, userInfo } from "node:os";
 import { dirname, extname, join, win32 } from "node:path";
 import { promisify } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
+import { primaryPackage, serverPackage } from "./distribution.mjs";
 
 const execFile = promisify(exec);
 const name = "org.open-workspace.server";
@@ -161,17 +162,21 @@ export async function manageService(action, options, host = hostService()) {
     catch (error) { if (error.code !== "ENOENT") throw error; }
     if (!old && priorDefinition) throw new Error("An existing service definition already owns " + host.definition);
     if (action === "upgrade" && (!old || !priorDefinition || !saved?.data)) throw new Error("Install the service before upgrading it.");
+    // Upgrades follow the installed service, even if a different global ows launched the command.
+    // Earlier service records predate the scoped distribution.
+    const packageName = serverPackage((action === "install" ? options.packageName : saved.packageName) ?? primaryPackage);
     // Compare the same physical path that the service announces, including on macOS under /var.
     release = await mkdtemp(join(await realpath(directory), "release-"));
     if (options.bundle) {
       // A native package already contains the target's Node executable and production dependencies.
       await cp(options.bundle, release, { recursive: true, verbatimSymlinks: true });
     } else {
-      await host.run("npm", ["install", "--prefix", release, "--install-links", "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund", "--", options.package]);
+      const spec = options.package ?? packageName + "@latest";
+      await host.run("npm", ["install", "--prefix", release, "--install-links", "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund", "--", spec]);
     }
     // The operating-system account must be able to traverse the root-owned release directory.
     await chmod(release, 0o755);
-    const bin = "node_modules/openworkspace.io/bin/open-workspace.mjs";
+    const bin = join("node_modules", packageName, "bin", "open-workspace.mjs");
     if (host.inspect) await host.inspect(join(release, bin));
     if (action === "install") {
       const user = options.user ?? host.user;
@@ -200,7 +205,8 @@ export async function manageService(action, options, host = hostService()) {
       candidateLoaded = true;
     }
     await (host.check ?? checkService)(host, data, release);
-    if (action === "install") await writeDefinition({ definition: stateFile }, JSON.stringify({ data }));
+    if (action === "install") await writeDefinition({ definition: stateFile }, JSON.stringify({ data, packageName }));
+    return join(release, "node_modules", packageName);
   } catch (error) {
     if (switched && !old && host.platform === "linux") await host.run("systemctl", ["disable", "--now", "open-workspace.service"]);
     if (candidateLoaded) await host.run("launchctl", ["bootout", "system/" + name]);

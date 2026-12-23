@@ -8,11 +8,13 @@ import { readFile } from "node:fs/promises";
 import { loadLicense, saveLicense } from "./license.mjs";
 import { addMailTest, startMailTest } from "./mail.mjs";
 import { announceReady, hostService, installWindowsMsi, manageService } from "./service.mjs";
+import { serviceRelease } from "./distribution.mjs";
 import { dirname, extname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const { name: packageName, version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const dataPath = value => resolve(value ?? process.env.WORKSPACE_DATA ?? join(homedir(), ".open-workspace"));
 const wantsHelp = list => list.includes("--help") || list.includes("-h");
 
@@ -249,7 +251,6 @@ async function dispatch(args) {
     return;
   }
   if (command === "--version" || command === "-v" || (command === "version" && args.slice(1).every(arg => arg === "--json"))) {
-    const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     if (args.includes("--json")) console.log(JSON.stringify({ name: "ows", version }));
     else console.log(`ows ${version}`);
     return;
@@ -333,7 +334,6 @@ async function dispatch(args) {
         if (!enrolled) continue;
         const { localServiceMembership } = await import("../runtime/apps/api/src/cluster-cli.js");
         const { HEARTBEAT_MS } = await import("../runtime/platform/core/src/cluster.js");
-        const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
         const membership = await localServiceMembership(readConfig(), role);
         if (membership) {
           const running = await startLocalService({ data: prepared.data, role, version, membership, heartbeatMs: HEARTBEAT_MS, env: process.env });
@@ -387,8 +387,7 @@ async function dispatch(args) {
     }
     if (values.service) {
       const { realpath } = await import("node:fs/promises");
-      // The service owns <release>/node_modules/openworkspace.io, reached through the current symlink.
-      const release = resolve(await realpath(root), "../..");
+      const release = serviceRelease(await realpath(root), packageName);
       await announceReady(process.env.WORKSPACE_DATA, release, process.env.HOST ?? "127.0.0.1", Number(process.env.PORT ?? 3010), exchangeOnly ? "exchange" : undefined);
     }
   } else if (command === "admin" && sub === "first") {
@@ -498,7 +497,7 @@ async function dispatch(args) {
     } });
     const data = values.data ?? process.env.WORKSPACE_DATA;
     await manageService("install", {
-      package: root, data: data ? resolve(data) : undefined, user: values.user, port: values.port,
+      package: root, packageName, data: data ? resolve(data) : undefined, user: values.user, port: values.port,
       envFile: values["env-file"] && resolve(values["env-file"]),
     });
     console.log("Open Workspace service installed.");
@@ -520,7 +519,6 @@ async function dispatch(args) {
     const port = Number(values.port ?? localServices[role].port);
     if ((values.port && !/^\d+$/.test(values.port)) || !Number.isInteger(port) || port < 1 || port > 65535) throw new CliUsageError("The " + role + " port must be between 1 and 65535.");
     const data = dataPath(values.data);
-    const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     const { readConfig } = await import("../runtime/platform/server-core/src/config.js");
     const { enrollLocalService } = await import("../runtime/apps/api/src/cluster-cli.js");
     await loadLicense(data, process.env);
@@ -625,8 +623,8 @@ async function dispatch(args) {
         // restarts with the new release and is waited for until it is back in the roster (N7). A machine alone is upgraded.
         try {
           const upgraded = await upgradeMember(async () => {
-            await manageService("upgrade", { package: "openworkspace.io@latest" }, host);
-            return JSON.parse(await readFile(join(host.directory, "current/node_modules/openworkspace.io/package.json"), "utf8")).version;
+            const installed = await manageService("upgrade", {}, host);
+            return JSON.parse(await readFile(join(installed, "package.json"), "utf8")).version;
           }, { force: values.force });
           console.log("Open Workspace service upgraded to " + upgraded.release + ".");
         } catch (error) {

@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 const { checkService, manageService } = await import(process.env.WORKSPACE_FIXTURE_SERVICE_MODULE ?? "./bin/service.mjs");
+const packageName = process.env.WORKSPACE_FIXTURE_SERVER_PACKAGE ?? "openworkspace.io";
 
 // Exercise the installed package under a temporary service manager. No host unit is touched.
 const execute = promisify(execFile);
@@ -85,7 +86,8 @@ async function invoke(name, body) {
   return response.json();
 }
 async function runningVersion(release) {
-  const manifest = JSON.parse(await readFile(join(release, "node_modules/openworkspace.io/package.json"), "utf8"));
+  const manifest = JSON.parse(await readFile(join(release, "node_modules", packageName, "package.json"), "utf8"));
+  assert.equal(manifest.name, packageName);
   const skills = await invoke("workspace.skills.list", {});
   assert.equal(skills.find(skill => skill.name === "core")?.version, manifest.version);
   return manifest.version;
@@ -102,10 +104,10 @@ async function lanSession() {
 }
 
 try {
-  const spec = process.argv[2] ? resolve(process.argv[2]) : "openworkspace.io@latest";
+  const spec = process.argv[2] ? resolve(process.argv[2]) : undefined;
   const previous = process.env.WORKSPACE_FIXTURE_SERVICE_PREVIOUS;
   await writeFile(settings, "WORKSPACE_SERVICE_LAN_HTTPS=false\n", { mode: 0o600 });
-  await manageService("install", { package: previous ?? spec, port, data, envFile: settings }, host);
+  await manageService("install", { package: previous ?? spec, packageName, port, data, envFile: settings }, host);
   assert.deepEqual(actions, ["daemon-reload", "enable", "restart"]);
   const notice = /Set up the workspace: (http:\/\/[^\s]+)/u.exec(consoleOutput);
   assert.ok(notice, "The new service must print its set-up link.");
@@ -161,7 +163,7 @@ try {
   await checkData();
   let originalLeaf;
   if (lanIp) {
-    const cli = join(first, "node_modules/openworkspace.io/bin/open-workspace.mjs");
+    const cli = join(first, "node_modules", packageName, "bin/open-workspace.mjs");
     await execute(process.execPath, [cli, "https", "init", "--ip", lanIp, "--data", data]);
     authority = await readFile(join(data, "lan-https/root.pem"));
     await assert.rejects(lanSession(), { code: "ECONNREFUSED" });
@@ -182,8 +184,9 @@ try {
   let working = first;
   if (previous) {
     const oldVersion = await runningVersion(first);
-    await manageService("upgrade", { package: spec }, host);
+    const installed = await manageService("upgrade", { package: spec }, host);
     working = await readlink(join(host.directory, "current"));
+    assert.equal(installed, join(working, "node_modules", packageName));
     assert.notEqual(working, first);
     const newVersion = await runningVersion(working);
     assert.notEqual(newVersion, oldVersion);
@@ -199,7 +202,7 @@ try {
   }
   const broken = join(root, "bad-release");
   await mkdir(join(broken, "bin"), { recursive: true });
-  await writeFile(join(broken, "package.json"), JSON.stringify({ name: "openworkspace.io", version: "0.1.1", type: "module", bin: { ows: "bin/open-workspace.mjs" } }));
+  await writeFile(join(broken, "package.json"), JSON.stringify({ name: packageName, version: "0.1.1", type: "module", bin: { ows: "bin/open-workspace.mjs" } }));
   await writeFile(join(broken, "bin/open-workspace.mjs"), "#!/usr/bin/env node\nsetTimeout(() => process.exit(1), 50);\n", { mode: 0o755 });
   host.check = (runner, data, release) => checkService({ ...runner, startTimeout: release === working ? 60000 : 1500 }, data, release);
   await assert.rejects(manageService("upgrade", { package: broken }, host), /did not report ready/u);

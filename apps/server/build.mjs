@@ -2,19 +2,22 @@ import { builtinModules } from "node:module";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { ModuleKind, ScriptTarget } from "tsrs/proto";
 import { API } from "tsrs/sync";
 import { copyNpmDocuments, npmAppManifest, readManifest, workspacePackages } from "../../scripts/workspace.mjs";
 import { engines, platforms } from "../../scripts/engines.mjs";
 import { bundleUniver } from "./univer.mjs";
+import { fullPackage } from "./bin/distribution.mjs";
 import { recorderRelease } from "../cli/src/recorder-build.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
 const main = readManifest(root, ".");
 const application = npmAppManifest(root, "apps/server");
-const output = join(here, "dist");
+const { values: { full } } = parseArgs({ options: { full: { type: "boolean" } } });
+const output = join(here, full ? "dist-full" : "dist");
 using compiler = new API({ cwd: root });
 const temp = await mkdtemp(join(here, ".pack-"));
 const internals = new Map();
@@ -89,6 +92,13 @@ try {
   await writeFile(join(temp, "runtime/package.json"), JSON.stringify({ type: "module", version: main.version, recorderRelease }) + "\n");
   await cp(join(here, "bin"), join(temp, "bin"), { recursive: true });
   await copyNpmDocuments(root, here, temp);
+  if (full) {
+    const guide = join(temp, "README.md");
+    const source = await readFile(guide, "utf8");
+    // Only rewrite npm commands. The website and the remote CLI keep their own names.
+    await writeFile(guide, source.replaceAll(/(npm install -g |npx )openworkspace\.io\b/gu, "$1" + fullPackage));
+    application.name = fullPackage;
+  }
   await readFile(join(root, "dist/index.html"));
   await cp(join(root, "dist"), join(temp, "web"), { recursive: true, dereference: true });
   const optionalDependencies = {};

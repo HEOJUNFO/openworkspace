@@ -8,10 +8,16 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { promisify } from "node:util";
 
+const packageName = process.env.WORKSPACE_FIXTURE_SERVER_PACKAGE ?? "openworkspace.io";
 const executable = process.argv[2] && await realpath(process.argv[2]);
 if (executable) {
   const require = createRequire(executable);
   const manifest = require("../package.json");
+  assert.equal(manifest.name, packageName);
+  const guide = await readFile(require.resolve("../README.md"), "utf8");
+  for (const command of ["npm install -g " + packageName + "\n", "npm install -g " + packageName + "@latest", "npx " + packageName + " start"]) {
+    assert.ok(guide.includes(command), command);
+  }
   assert.deepEqual(Object.keys(manifest.bin), ["ows"]);
   if (manifest.dependencies["@univerjs/core"]) {
     const insiders = manifest.dependencies["@univerjs/core"].includes("-insiders.");
@@ -71,7 +77,7 @@ async function signIn() {
 async function start(fresh = false) {
   const command = executable ? process.execPath : "npx";
   // A script answers the installer's choices with a flag: every built feature, nothing asked.
-  const args = executable ? [executable, "start", "--yes"] : ["--yes", "openworkspace.io", "start", "--yes"];
+  const args = executable ? [executable, "start", "--yes"] : ["--yes", packageName, "start", "--yes"];
   const child = spawn(command, args, {
     cwd: data, env: { ...process.env, WORKSPACE_DATA: data, PORT: String(port) },
     detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"],
@@ -130,7 +136,7 @@ let chatAddress, chatRoom, chatMessage;
 async function addChat(chatPort) {
   const args = ["add", "chat", "--data", data, "--port", String(chatPort)];
   if (process.env.WORKSPACE_TEST_TUWUNEL_ARCHIVE) args.push("--archive", process.env.WORKSPACE_TEST_TUWUNEL_ARCHIVE);
-  await promisify(execFile)(executable ? process.execPath : "npx", executable ? [executable, ...args] : ["--yes", "openworkspace.io", ...args], { cwd: data, env: process.env });
+  await promisify(execFile)(executable ? process.execPath : "npx", executable ? [executable, ...args] : ["--yes", packageName, ...args], { cwd: data, env: process.env });
 }
 const modelPackage = process.env.WORKSPACE_TEST_INSTALLED_LLM;
 let modelAddress, modelKey, modelNode;
@@ -170,7 +176,7 @@ try {
   // A fresh OIDC installation can name one administrator using just the installed package.
   const bootstrap = join(data, "oidc-bootstrap");
   const admin = (email) => promisify(execFile)(executable ? process.execPath : "npx",
-    [...(executable ? [executable] : ["--yes", "openworkspace.io"]), "admin", "first", email, "--data", bootstrap], {
+    [...(executable ? [executable] : ["--yes", packageName]), "admin", "first", email, "--data", bootstrap], {
       cwd: data, env: { ...process.env, WORKSPACE_AUTH: "oidc", WORKSPACE_DATABASE: "sqlite", WORKSPACE_DATABASE_URL: "" },
     });
   assert.match((await admin("first@example.com")).stdout, /verified by the provider/);
