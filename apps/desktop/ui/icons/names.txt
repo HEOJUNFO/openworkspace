@@ -138,3 +138,9 @@ ballot
 movie
 music_note
 picture_as_pdf
+format_bold
+format_italic
+format_underlined
+format_list_bulleted
+format_list_numbered
+title
