@@ -1,0 +1,7 @@
+minutes.summary.edit
+minutes.summary.export
+minutes.summary.find
+minutes.summary.generate
+minutes.summary.get
+minutes.summary.propose
+minutes.summary.share

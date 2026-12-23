@@ -1,0 +1,5 @@
+recording.recording.delete
+recording.recording.export
+recording.recording.get
+recording.recording.list
+recording.recording.share

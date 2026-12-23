@@ -3,6 +3,7 @@ rtc.call.end
 rtc.call.get
 rtc.call.join
 rtc.call.leave
+rtc.call.list
 rtc.call.ringing
 rtc.call.update
 rtc.deployment.check

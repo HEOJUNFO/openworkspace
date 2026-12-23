@@ -1,0 +1,7 @@
+transcription.transcript.create
+transcription.transcript.edit
+transcription.transcript.export
+transcription.transcript.file
+transcription.transcript.find
+transcription.transcript.get
+transcription.transcript.search
