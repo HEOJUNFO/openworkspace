@@ -11,6 +11,7 @@ use gpui_component::{
     button::{Button, ButtonCustomVariant, ButtonVariants},
     menu::PopupMenuItem,
     notification::Notification,
+    scroll::ScrollableElement,
     skeleton::Skeleton,
     spinner::Spinner,
 };
@@ -557,6 +558,54 @@ impl Ask {
 /// A line of a form or of details: what it is, and what it holds.
 pub fn field(label: impl Into<SharedString>, value: impl IntoElement, cx: &App) -> Div {
     column().gap(px(4.)).child(quiet(label, cx)).child(value)
+}
+
+/// A part of a page: what it is, what it means, and what it holds.
+pub fn part(
+    title: impl Into<SharedString>,
+    lead: Option<SharedString>,
+    body: impl IntoElement,
+    cx: &App,
+) -> Div {
+    let paint = cx.paint();
+    column()
+        .gap(px(14.))
+        .p(px(18.))
+        .border_1()
+        .border_color(paint.outline_variant)
+        .rounded(px(10.))
+        .child(
+            column()
+                .gap(px(4.))
+                .child(div().font_weight(FontWeight::BOLD).child(title.into()))
+                .children(lead.map(|lead| quiet(lead, cx))),
+        )
+        .child(body)
+}
+
+/// A small control that begins a line, such as a tick: named where it stands, and not over the whole line.
+pub fn pointed(control: impl IntoElement, name: impl Into<String>) -> Div {
+    row().child(div().relative().child(control).named(name))
+}
+
+/// The part of a pane that scrolls, with its content in the middle and no wider than `width`. Under the last line
+/// stays room, so that a message in the corner never lies over its buttons.
+pub fn pane(name: impl Into<String>, width: f32, content: Div) -> Div {
+    div()
+        .relative()
+        .flex_1()
+        .min_h_0()
+        .child(
+            div().size_full().overflow_y_scrollbar().child(
+                content
+                    .w_full()
+                    .max_w(px(width))
+                    .mx_auto()
+                    .p(px(20.))
+                    .pb(px(88.)),
+            ),
+        )
+        .named(name)
 }
 
 /// A strip above the content that says something about all of it.
