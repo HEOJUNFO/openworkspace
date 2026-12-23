@@ -19,6 +19,7 @@ import { mailCapabilities } from "./capabilities.ts";
 import { memoryMail } from "./memory.ts";
 import { gmailProvider } from "./providers/gmail.ts";
 import { imapProvider } from "./providers/imap.ts";
+import { imapSession } from "./providers/imap-client.ts";
 import { microsoftProvider } from "./providers/microsoft.ts";
 import { nativeProvider } from "./providers/native.ts";
 import { createMail } from "./service.ts";
@@ -297,6 +298,49 @@ test("IMAP keeps drafts and their files in the provider and counts its folders",
   assert.equal((await mail.search(grace, { mailbox: GRACE, folder: "inbox" })).messages[0]?.subject, "Keep inbox");
   await mail.draftDiscard(grace, { mailbox: GRACE, draft: next.draft.id });
   assert.equal((await mail.search(grace, { mailbox: GRACE, folder: "drafts" })).total, 0);
+});
+
+test("IMAP drafts without the Draft flag can be reopened, replaced and sent (MAT-08)", async t => {
+  const stand = await launch(t);
+  const { mail, accounts } = setUp(stand);
+  const grace = as("grace");
+  const servers = imapServer(stand);
+  await accounts.addImap(grace, { address: GRACE, password: PASSWORD, ...servers });
+  const session = await imapSession(servers.imap, GRACE, PASSWORD);
+  t.after(() => session.destroy());
+  await session.select("Drafts");
+  // Simulate a server that keeps the appended message but omits its per-message \Draft flag.
+  const dropFlag = async () => {
+    const uids = await session.search([]);
+    assert.equal(uids.length, 1);
+    await session.store(uids, false, "\\Draft");
+    const [row] = await session.fetch(uids, "UID FLAGS");
+    assert.deepEqual(row.get("FLAGS"), ["\\Seen"]);
+  };
+
+  const message = { mailbox: GRACE, to: [GRACE], subject: "Review", text: "First" };
+  const first = await mail.draftSave(grace, message);
+  await dropFlag();
+  const [listed] = (await mail.search(grace, { mailbox: GRACE, folder: "drafts" })).messages;
+  assert.equal(listed.id, first.draft.id);
+  assert.equal((await mail.draftGet(grace, { mailbox: GRACE, draft: listed.id })).draft.text, "First");
+  const edited = await mail.draftSave(grace, { ...message, draft: listed.id, text: "Edited" });
+  await dropFlag();
+  await assert.rejects(mail.draftDiscard(grace, { mailbox: GRACE, draft: listed.id }), { code: "not_found" });
+
+  const sent = await mail.send(grace, { ...message, draft: edited.draft.id, text: "Edited", keep: [] });
+  assert.equal(sent.state, "submitted");
+  assert.deepEqual(await session.search([]), []);
+  const received = (await mail.search(grace, { mailbox: GRACE, folder: "inbox" })).messages;
+  assert.deepEqual(received.map(item => item.subject), [message.subject]);
+  await assert.rejects(mail.draftGet(grace, { mailbox: GRACE, draft: received[0].id }), { code: "not_found" });
+  await assert.rejects(mail.draftDiscard(grace, { mailbox: GRACE, draft: received[0].id }), { code: "not_found" });
+
+  const deleted = await mail.draftSave(grace, message);
+  await dropFlag();
+  await session.store(await session.search([]), true, "\\Deleted");
+  await assert.rejects(mail.draftGet(grace, { mailbox: GRACE, draft: deleted.draft.id }), { code: "not_found" });
+  await assert.rejects(mail.draftDiscard(grace, { mailbox: GRACE, draft: deleted.draft.id }), { code: "not_found" });
 });
 
 test("an existing IMAP binding polls until its server features have been discovered", async t => {

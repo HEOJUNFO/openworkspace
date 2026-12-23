@@ -175,7 +175,8 @@ export function imapProvider(credentials: MailCredentials) {
   async function read(session: ImapSession, place: Place, roles: ReturnType<typeof rolesOf>, display = false): Promise<{ message: MailMessage; raw: Buffer } | undefined> {
     const validity = await session.select(place.folder);
     if (validity !== place.validity) return undefined;
-    const [map] = await session.fetch([place.uid], display ? "UID FLAGS INTERNALDATE BODYSTRUCTURE BODY.PEEK[HEADER]" : "UID FLAGS INTERNALDATE BODY.PEEK[]");
+    const rows = await session.fetch([place.uid], display ? "UID FLAGS INTERNALDATE BODYSTRUCTURE BODY.PEEK[HEADER]" : "UID FLAGS INTERNALDATE BODY.PEEK[]");
+    const map = rows.find(row => Number(row.get("UID")) === place.uid);
     if (!map) return undefined;
     let raw = bodyOf(map);
     const structure = map.get("BODYSTRUCTURE");
@@ -216,7 +217,9 @@ export function imapProvider(credentials: MailCredentials) {
         preview: previewOf(parsed.text), unread: !flags.includes("\\seen"), starred: flags.includes("\\flagged"), text: parsed.text,
         attachments: files.length ? files : parsed.attachments.map((file) => ({ blobId: `${id}/${file.part}`, name: file.name, type: file.type, size: file.size, ...(file.cid ? { cid: file.cid } : {}), ...(file.inline ? { inline: true } : {}) })),
         ...(parsed.html ? { html: parsed.html } : {}), hasAttachment: files.length > 0 || parsed.attachments.length > 0,
-        inReplyTo: messageIdsOf(parsed.header("in-reply-to")), references: messageIdsOf(parsed.header("references")), draft: flags.includes("\\draft"),
+        inReplyTo: messageIdsOf(parsed.header("in-reply-to")), references: messageIdsOf(parsed.header("references")),
+        // Some servers accept \Draft on APPEND but omit it on subsequent FETCH responses.
+        draft: role === "drafts" || flags.includes("\\draft"),
         folders: [...role ? [role] : [], ...role === "trash" ? [] : ["all" as const]],
       },
     };
@@ -225,9 +228,9 @@ export function imapProvider(credentials: MailCredentials) {
   async function draftPlace(session: ImapSession, folder: string, id: string): Promise<Place> {
     const place = placeOf(id);
     if (place.folder === folder && await session.select(folder) === place.validity) {
-      const [message] = await session.fetch([place.uid], "UID FLAGS");
-      const flags = message && flagsOf(message);
-      if (flags?.includes("\\draft") && !flags.includes("\\deleted")) return place;
+      const rows = await session.fetch([place.uid], "UID FLAGS");
+      const message = rows.find(row => Number(row.get("UID")) === place.uid);
+      if (message && Array.isArray(message.get("FLAGS")) && !flagsOf(message).includes("\\deleted")) return place;
     }
     throw new WorkspaceError("not_found", "The mailbox has no such draft.");
   }
