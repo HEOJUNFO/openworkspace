@@ -1,2 +1,5 @@
-drive.file.search
 drive.file.list
+drive.file.search
+drive.file.trash
+drive.file.update
+drive.file.versions

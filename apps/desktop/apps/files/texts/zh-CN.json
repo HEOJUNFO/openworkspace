@@ -1,0 +1,21 @@
+{
+  "files.browser": "在浏览器中打开",
+  "files.close": "关闭",
+  "files.closeNamed": "关闭“{name}”",
+  "files.closeOthers": "关闭其他文件",
+  "files.copyLink": "复制链接",
+  "files.drive": "前往云端硬盘",
+  "files.find": "在页面中查找",
+  "files.lead": "从云端硬盘、聊天或邮件中打开的文件会并排显示在这里。",
+  "files.linkCopied": "链接已复制",
+  "files.more": "此文件的更多操作",
+  "files.name": "打开的文件",
+  "files.none": "没有打开的文件",
+  "files.print": "打印",
+  "files.reload": "重新加载",
+  "files.tabs": "打开的文件",
+  "files.untitled": "正在打开文件",
+  "files.zoomIn": "放大",
+  "files.zoomNormal": "实际大小",
+  "files.zoomOut": "缩小"
+}

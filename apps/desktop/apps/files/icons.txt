@@ -1,0 +1,24 @@
+# The kinds of files, and the files that are open.
+article
+close
+content_copy
+dataset
+description
+draft
+draft-fill
+draw
+folder
+list_alt
+more_vert
+open_in_new
+picture_as_pdf
+print
+refresh
+search
+slideshow
+tab_close_right
+table_chart
+web
+zoom_in
+zoom_out
+zoom_out_map

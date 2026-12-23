@@ -5765,6 +5765,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ows-files"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "gpui-component",
+ "ows-api",
+ "ows-client",
+ "ows-shell",
+ "ows-ui",
+ "ows-web",
+ "serde_json",
+]
+
+[[package]]
 name = "ows-shell"
 version = "0.1.0"
 dependencies = [

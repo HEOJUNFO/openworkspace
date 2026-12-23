@@ -1,0 +1,21 @@
+{
+  "files.browser": "Open in browser",
+  "files.close": "Close",
+  "files.closeNamed": "Close {name}",
+  "files.closeOthers": "Close the others",
+  "files.copyLink": "Copy link",
+  "files.drive": "Go to Drive",
+  "files.find": "Find on the page",
+  "files.lead": "Files you open from Drive, a chat or a mail stand here side by side.",
+  "files.linkCopied": "Link copied",
+  "files.more": "More for this file",
+  "files.name": "Open files",
+  "files.none": "No file is open",
+  "files.print": "Print",
+  "files.reload": "Reload",
+  "files.tabs": "Open files",
+  "files.untitled": "Opening file",
+  "files.zoomIn": "Zoom in",
+  "files.zoomNormal": "Actual size",
+  "files.zoomOut": "Zoom out"
+}
