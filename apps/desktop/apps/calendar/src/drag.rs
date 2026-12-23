@@ -108,7 +108,6 @@ impl Calendar {
         self.press(What::Held { held, longer }, at, cx);
     }
     fn press(&mut self, what: What, at: Point<Pixels>, cx: &mut Context<Self>) {
-        self.dragged = false;
         self.drag = Some(Drag {
             what,
             from: at,

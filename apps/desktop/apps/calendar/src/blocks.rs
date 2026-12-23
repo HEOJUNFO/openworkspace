@@ -42,6 +42,8 @@ impl Calendar {
                 bar.child(symbol("videocam").size(px(14.)).flex_none())
             })
             .child(div().min_w_0().truncate().child(title))
+            // Else the day under it would begin something new.
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }
 
     /// What every event is, however it is drawn: a button that opens it.

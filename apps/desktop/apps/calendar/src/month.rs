@@ -8,8 +8,8 @@ use crate::{
     model::{color, place_text, title_of},
 };
 use gpui::{
-    AnyElement, Context, Div, FontWeight, MouseButton, MouseDownEvent, Role, SharedString, div,
-    prelude::*, px, relative,
+    AnyElement, Context, Div, FontWeight, MouseButton, MouseDownEvent, Role, SharedString,
+    Stateful, div, prelude::*, px, relative,
 };
 use jiff::civil::Date;
 use ows_ui::{
@@ -123,11 +123,11 @@ impl Calendar {
         })
     }
 
-    fn draw_cell(&self, at: usize, room: usize, cx: &mut Context<Self>) -> Div {
+    fn draw_cell(&self, at: usize, room: usize, cx: &mut Context<Self>) -> Stateful<Div> {
         let paint = cx.paint();
         let clock = cx.clock();
         let Some(day) = self.drawn.days.get(at).copied() else {
-            return div().flex_1();
+            return div().id(("cell", at)).flex_1();
         };
         let today = day == clock.now().date();
         let outside = day.month() != self.date.month();
@@ -193,6 +193,7 @@ impl Calendar {
             }))
             .named(format!("date {day}"));
         column()
+            .id(("cell", at))
             .relative()
             .flex_1()
             .min_w_0()

@@ -3,10 +3,19 @@
 
 use gpui::{Pixels, Point, point, px};
 use jiff::Timestamp;
-use ows_api::calendar::{EventList, EventListInput, event_list::Occurrence};
+use ows_api::calendar::{
+    EventCreate, EventCreateInput, EventDelete, EventDeleteInput, EventList, EventListInput,
+    event_create::Time, event_get::Event, event_list::Occurrence,
+};
 use ows_shell::testing::tour;
 use ows_ui::{Language, Route, Workspace, tour::Tour};
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::{
+    cell::RefCell,
+    sync::{
+        Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicI64, Ordering},
+    },
+};
 
 #[path = "tour/bookings.rs"]
 mod bookings;
@@ -16,11 +25,23 @@ mod calendars;
 mod events;
 #[path = "tour/links.rs"]
 mod links;
+#[path = "tour/meetings.rs"]
+mod meetings;
+#[path = "tour/moves.rs"]
+mod moves;
 
 const LIGHT: (&str, Language) = ("slack:light", Language::Chinese);
 const DARK: (&str, Language) = ("slack.emerald:dark", Language::English);
 
+/// One walk at a time: they share the calendar of one person, and what one makes would move what another looks for.
+static ONE: Mutex<()> = Mutex::new(());
+thread_local! {
+    static HELD: RefCell<Option<MutexGuard<'static, ()>>> = const { RefCell::new(None) };
+}
+
 fn open(name: &str, (look, language): (&str, Language)) -> Option<Tour> {
+    let mine = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+    HELD.with_borrow_mut(|held| *held = Some(mine));
     let mut tour = tour(
         name,
         look,
@@ -85,4 +106,43 @@ fn at(tour: &mut Tour, day: i32, hour: f32) -> Point<Pixels> {
 fn go(tour: &mut Tour, link: &str) {
     let route = Route::parse(link, "").expect("a place of the workspace");
     tour.update(|window, cx| ows_ui::open(route, window, cx));
+}
+
+/// Makes an event through the workspace itself, on the person's own calendar.
+fn make(tour: &mut Tour, input: EventCreateInput) -> Event {
+    ask::<EventCreate>(tour, &input)
+}
+/// The hours of a day from today, in the person's time.
+fn hours(tour: &mut Tour, days: i32, from: i8, to: i8) -> Time {
+    let clock = tour.update(|_, cx| ows_ui::When::clock(cx).clone());
+    let day = clock
+        .now()
+        .date()
+        .saturating_add(jiff::Span::new().days(days));
+    let at = |hour: i8| {
+        day.at(hour, 0, 0, 0)
+            .strftime("%Y-%m-%dT%H:%M:%S")
+            .to_string()
+    };
+    Time {
+        kind: "zoned".into(),
+        start: at(from),
+        end: at(to),
+        time_zone: clock.zone.iana_name().map(str::to_owned),
+        ..Default::default()
+    }
+}
+/// Deletes all of an event.
+fn drop_event(tour: &mut Tour, event: &str) {
+    let input = EventDeleteInput {
+        event: event.to_owned(),
+        ..Default::default()
+    };
+    ask::<EventDelete>(tour, &input);
+}
+/// The day within this week that lies `days` from today, or as far before it where the week ends.
+fn within(tour: &mut Tour, days: i32) -> i32 {
+    let today = tour.update(|_, cx| ows_ui::When::clock(cx).now().date());
+    let column = i32::from(today.weekday().to_sunday_zero_offset());
+    if column + days > 6 { -days } else { days }
 }

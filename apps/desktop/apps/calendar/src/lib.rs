@@ -198,8 +198,14 @@ impl Calendar {
         let mine = Workspace::of(cx).me.user.id.clone();
         let met = cx.new(|cx| People::new(hint, window, cx).without([mine]));
         let heard = vec![
+            // A guest is not told of a change to an event on another person's calendar, but is notified of it.
             cx.follow(
-                &["calendar.", "projects.project.", "authorization.access."],
+                &[
+                    "calendar.",
+                    "projects.project.",
+                    "authorization.access.",
+                    "notifications.notification.created",
+                ],
                 Self::read,
             ),
             cx.follow(&["todos."], Self::read_todos),
@@ -639,6 +645,8 @@ impl Render for Calendar {
             .key_context("Calendar")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
+            // A press begins anew: what was dragged before no longer keeps a click from opening something.
+            .capture_any_mouse_down(cx.listener(|this, _, _, _| this.dragged = false))
             .relative()
             .items_stretch()
             .size_full()

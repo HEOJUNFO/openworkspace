@@ -22,7 +22,7 @@ use ows_api::{
 };
 use ows_client::{Api, CallError};
 use ows_ui::{
-    Calls, Words, Workspace,
+    Calls, Named, Words, Workspace,
     parts::{Ask, column},
 };
 
@@ -44,6 +44,7 @@ pub fn ask_scope(
                 Radio::new(*choice).label(cx.text(&format!("calendar.scope.{choice}")))
             });
             column()
+                .relative()
                 .py(px(4.))
                 .child(
                     RadioGroup::vertical("scope")
@@ -56,6 +57,7 @@ pub fn ask_scope(
                             });
                         }),
                 )
+                .named("scope")
                 .into_any_element()
         },
         move |window, cx| {
