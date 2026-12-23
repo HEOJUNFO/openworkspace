@@ -13,8 +13,8 @@ use crate::{
     workspace::{Calls, Loaded, Page, Words},
 };
 use gpui::{
-    AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Render, Role, SharedString,
-    Subscription, WeakEntity, Window, div, prelude::*, px,
+    AnyElement, AnyView, App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyDownEvent,
+    Render, Role, SharedString, Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use gpui_component::scroll::ScrollableElement;
 use ows_client::{Api, api::Answer};
@@ -84,6 +84,8 @@ pub struct Board<S: Sheet> {
     pub at: Route,
     pub busy: bool,
     beside: Option<(String, AnyView)>,
+    /// Takes the keys when a page opens beside, so that Escape closes it.
+    focus: FocusHandle,
     /// Set where it stands beside another page: what closes it, and who hears that something changed.
     closed: Option<Closed>,
     changed: Option<Rc<dyn Fn(&mut App)>>,
@@ -104,6 +106,7 @@ impl<S: Sheet> Board<S> {
             at: Route::default(),
             busy: false,
             beside: None,
+            focus: cx.focus_handle(),
             closed: None,
             changed: None,
             turn: 0,
@@ -312,6 +315,7 @@ impl<S: Sheet> Board<S> {
             pane
         });
         self.beside = Some((name, pane.into()));
+        window.focus(&self.focus, cx);
         cx.notify();
     }
     /// Of what details stand beside the page.
@@ -462,6 +466,14 @@ impl<S: Sheet> Render for Board<S> {
         row()
             .items_stretch()
             .size_full()
+            .track_focus(&self.focus)
+            // What stands beside is the last thing that was opened: Escape closes it first.
+            .on_key_down(cx.listener(|board, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" && board.beside.is_some() {
+                    cx.stop_propagation();
+                    board.close(window, cx);
+                }
+            }))
             .child(
                 column()
                     .flex_1()
