@@ -24,3 +24,5 @@ services/phone/target/
 services/phone/open-workspace-phone
 services/phone/open-workspace-phone.exe
 apps/desktop/target/
+# The description of the desktop client a release comes with, put there by its workflow.
+/public/desktop-client/

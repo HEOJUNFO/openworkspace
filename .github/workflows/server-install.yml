@@ -78,10 +78,18 @@ jobs:
           merge-multiple: true
       - name: Check the standalone Rust release contents without publishing
         run: node scripts/publish-native.ts engines "$RUNNER_TEMP/engines" "$RUNNER_TEMP/engine-release"
+      - name: Take the description of the desktop client this release comes with
+        if: github.event_name == 'release'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-manifest
+          path: ${{ runner.temp }}/desktop-client
       - name: Build from the committed source archive
         run: |
           mkdir "$RUNNER_TEMP/source" "$RUNNER_TEMP/server-package" "$RUNNER_TEMP/cli-package"
           git archive HEAD | tar -x -C "$RUNNER_TEMP/source"
+          if [ -e "$RUNNER_TEMP/desktop-client/desktop.json" ]; then cp -R "$RUNNER_TEMP/desktop-client" "$RUNNER_TEMP/source/public/"; fi
           cd "$RUNNER_TEMP/source"
           pnpm install --frozen-lockfile
           pnpm --filter @openworkspace.io/cli run build

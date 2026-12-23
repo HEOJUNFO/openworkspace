@@ -37,12 +37,25 @@ jobs:
     if: github.event_name != 'release'
     uses: ./.github/workflows/rust-engines.yml
 
+  # The desktop client of this version, from the day its owner has the signing keys (apps/desktop/README.md, "Releases").
+  desktop:
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') && vars.DESKTOP_RELEASES == 'true'
+    uses: ./.github/workflows/desktop-package.yml
+    secrets: inherit
+    with:
+      version: ${{ github.event.release.tag_name }}
+      signed: true
+
+  # The server carries the signed description of its client, so the client comes first.
   qualify:
-    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')
+    needs: desktop
+    if: >-
+      !cancelled() && github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v') &&
+      (needs.desktop.result == 'success' || needs.desktop.result == 'skipped')
     uses: ./.github/workflows/server-install.yml
 
   release-artifacts:
-    needs: [engines, qualify]
+    needs: [engines, qualify, desktop]
     if: >-
       !cancelled() && (needs.engines.result == 'success' || needs.qualify.result == 'success')
     name: Build, SBOM, checksums, and sign release artifacts
@@ -126,6 +139,18 @@ jobs:
           echo "source_date_epoch=${EPOCH}" >> "$GITHUB_OUTPUT"
           echo "stable_v1_plus=${STABLE_V1_PLUS}" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/download-artifact@v4
+        if: needs.desktop.result == 'success'
+        with:
+          name: desktop-manifest
+          path: public/desktop-client
+      - uses: actions/download-artifact@v4
+        if: needs.desktop.result == 'success'
+        with:
+          pattern: desktop-package-*
+          path: ${{ runner.temp }}/desktop
+          merge-multiple: true
+
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm build:client
@@ -168,6 +193,7 @@ jobs:
             cp "$RUNNER_TEMP/qualified/cli-install/openworkspace.io-cli-${RELEASE_TAG#v}.tgz" dist/release/
             (cd dist/release && for archive in openworkspace.io-*.tgz; do sha256sum "$archive" > "$archive.sha256"; done)
           fi
+          if [ -d "$RUNNER_TEMP/desktop" ]; then cp "$RUNNER_TEMP"/desktop/open-workspace-* public/desktop-client/desktop.json* dist/release/; fi
           tar \
             --sort=name \
             --mtime="@${SOURCE_DATE_EPOCH}" \
@@ -179,8 +205,10 @@ jobs:
             -cf "dist/release/open-workspace-${RELEASE_TAG}.tar.gz" \
             LICENSE NOTICE dist
           (
+            shopt -s nullglob
             cd dist/release
-            sha256sum "open-workspace-${RELEASE_TAG}.tar.gz" open-workspace.sbom.cdx.json third-party-licenses.txt openapi.json open-workspace-mail-* *.tgz *.node > SHA256SUMS
+            sha256sum "open-workspace-${RELEASE_TAG}.tar.gz" open-workspace.sbom.cdx.json third-party-licenses.txt openapi.json open-workspace-mail-* *.tgz *.node \
+              open-workspace-*-{macos,windows,linux}-* desktop.json* > SHA256SUMS
             sha256sum --check SHA256SUMS
           )
 
@@ -214,6 +242,7 @@ jobs:
             dist/release/openapi.json \
             dist/release/*.node \
             dist/release/open-workspace-mail-* \
+            dist/release/open-workspace-*-{macos,windows,linux}-* \
             dist/release/*.tgz; do
             cosign sign-blob --yes --new-bundle-format --bundle "${file}.sigstore.json" "$file"
             cosign verify-blob \
@@ -230,6 +259,9 @@ jobs:
         with:
           subject-path: |
             dist/release/open-workspace-*.tar.gz
+            dist/release/open-workspace-*.dmg
+            dist/release/open-workspace-*.exe
+            dist/release/open-workspace-*.deb
             dist/release/open-workspace.sbom.cdx.json
             dist/release/SHA256SUMS
             dist/release/openapi.json
@@ -328,6 +360,9 @@ jobs:
         with:
           name: release-artifacts
           path: dist/release
+      - name: Give the image the description of its desktop client
+        run: |
+          if [ -e dist/release/desktop.json ]; then mkdir -p public/desktop-client && cp dist/release/desktop.json* public/desktop-client/; fi
       - uses: sigstore/cosign-installer@v3
       - uses: docker/setup-buildx-action@v3
 

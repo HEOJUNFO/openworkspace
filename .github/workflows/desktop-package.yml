@@ -1,0 +1,167 @@
+name: Desktop packages
+# Makes the packages of the desktop client on the systems they are for, installs them there and lets one update itself
+# (DT9, DAT-26). A pull request signs with a key made for the run; a release with the project's, from its secrets.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "The version of the packages"
+        type: string
+        required: true
+      signed:
+        description: "Whether these are the project's own packages"
+        type: boolean
+        default: false
+  workflow_dispatch:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - ".github/workflows/desktop-package.yml"
+      - "apps/desktop/app/**"
+      - "apps/desktop/computer/**"
+      - "apps/desktop/package/**"
+      - "platform/core/src/desktop.ts"
+      - "scripts/desktop-package.ts"
+      - "scripts/test-desktop-package.ts"
+      - "!**/*.md"
+
+concurrency:
+  group: desktop-package-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  key:
+    name: Choose the systems and the key
+    runs-on: ubuntu-24.04
+    outputs:
+      builds: ${{ steps.choose.outputs.builds }}
+      version: ${{ steps.choose.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: choose
+        env:
+          VERSION: ${{ inputs.version }}
+          EVERY: ${{ github.event_name != 'pull_request' }}
+        run: |
+          # The oldest system still served builds the package, so that newer ones run it.
+          every='[
+            {"system":"macos-aarch64","os":"macos-15"}, {"system":"macos-x86_64","os":"macos-15-intel"},
+            {"system":"windows-x86_64","os":"windows-2025"}, {"system":"windows-aarch64","os":"windows-11-arm"},
+            {"system":"linux-x86_64","os":"ubuntu-22.04"}, {"system":"linux-aarch64","os":"ubuntu-22.04-arm"}]'
+          one='[.[] | select(.system | IN("macos-aarch64","windows-x86_64","linux-x86_64"))]'
+          echo "builds=$(jq -c "$([ "$EVERY" = true ] && echo . || echo "$one")" <<< "$every")" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION:-$(jq -r .version package.json)}" >> "$GITHUB_OUTPUT"
+
+  package:
+    name: Package for ${{ matrix.build.system }}
+    needs: key
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ${{ fromJSON(needs.key.outputs.builds) }}
+    runs-on: ${{ matrix.build.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: always
+      VERSION: ${{ needs.key.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install what GPUI links to, a software renderer and a screen
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            mesa-vulkan-drivers xvfb fonts-noto-core dpkg-dev xdg-utils desktop-file-utils
+          desktop-file-validate <(sed s/PROGRAM/true/ apps/desktop/package/open-workspace.desktop)
+      - name: Install the maker of installers
+        if: runner.os == 'Windows'
+        run: test -e "/c/Program Files (x86)/NSIS/makensis.exe" || choco install nsis -y --no-progress
+
+      - name: Make a key for this run
+        if: ${{ !inputs.signed }}
+        run: |
+          node scripts/desktop-package.ts keys "$RUNNER_TEMP/release.key" | tail -1 > "$RUNNER_TEMP/release.pub"
+          echo "OWS_RELEASE_KEY=$(cat "$RUNNER_TEMP/release.pub")" >> "$GITHUB_ENV"
+      - name: Take the project's identity for macOS
+        if: inputs.signed && runner.os == 'macOS' && env.CERTIFICATE != ''
+        env:
+          CERTIFICATE: ${{ secrets.DESKTOP_MACOS_CERTIFICATE }}
+          PASSWORD: ${{ secrets.DESKTOP_MACOS_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.DESKTOP_MACOS_IDENTITY }}
+          NOTARY: ${{ secrets.DESKTOP_NOTARY_KEY }}
+        run: |
+          chain="$RUNNER_TEMP/signing.keychain-db"; password="$(uuidgen)"
+          security create-keychain -p "$password" "$chain"
+          security set-keychain-settings -lut 21600 "$chain"
+          security unlock-keychain -p "$password" "$chain"
+          base64 -d <<< "$CERTIFICATE" > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$PASSWORD" -T /usr/bin/codesign -k "$chain"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$chain" > /dev/null
+          security list-keychains -d user -s "$chain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+          printf '%s' "$NOTARY" > "$RUNNER_TEMP/notary.p8"
+          { echo "OWS_CODESIGN_IDENTITY=$IDENTITY"; echo "OWS_NOTARY_KEY=$RUNNER_TEMP/notary.p8"; } >> "$GITHUB_ENV"
+
+      - name: Make the package
+        env:
+          OWS_NOTARY_KEY_ID: ${{ inputs.signed && secrets.DESKTOP_NOTARY_KEY_ID || '' }}
+          OWS_NOTARY_ISSUER: ${{ inputs.signed && secrets.DESKTOP_NOTARY_ISSUER || '' }}
+        run: node scripts/desktop-package.ts --version "$VERSION" --out "$RUNNER_TEMP/packages"
+
+      - name: Install an older one and let it update itself
+        if: ${{ !inputs.signed }}
+        run: |
+          node scripts/desktop-package.ts --version 0.0.1 --out "$RUNNER_TEMP/older"
+          export OWS_RELEASE_SIGNING_KEY="$(cat "$RUNNER_TEMP/release.key")"
+          node scripts/desktop-package.ts manifest "$RUNNER_TEMP/older" --version 0.0.1
+          node scripts/desktop-package.ts manifest "$RUNNER_TEMP/packages" --version "$VERSION"
+          node scripts/test-desktop-package.ts "$RUNNER_TEMP/older" "$RUNNER_TEMP/packages"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-package-${{ matrix.build.system }}
+          path: |
+            ${{ runner.temp }}/packages/open-workspace-*
+          if-no-files-found: error
+          retention-days: ${{ inputs.signed && 14 || 3 }}
+
+  manifest:
+    name: Describe and sign the packages
+    if: inputs.signed
+    needs: [key, package]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-package-*
+          path: packages
+          merge-multiple: true
+      - env:
+          OWS_RELEASE_SIGNING_KEY: ${{ secrets.DESKTOP_RELEASE_KEY }}
+          VERSION: ${{ needs.key.outputs.version }}
+        run: node scripts/desktop-package.ts manifest packages --version "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-manifest
+          path: packages/desktop.json*
+          if-no-files-found: error
