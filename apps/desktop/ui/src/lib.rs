@@ -10,6 +10,7 @@ pub mod parts;
 pub mod people;
 pub mod pick;
 pub mod picture;
+pub mod prose;
 pub mod route;
 pub mod texts;
 #[cfg(feature = "testing")]

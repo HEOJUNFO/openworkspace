@@ -20,6 +20,8 @@ ows-web = { path = "web" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11", "runtime_shaders"] }
 gpui-component = "=1.1.0"
+# What gpui-component itself is built on: the selection of text across elements.
+gpui-base = "=1.1.0"
 gpui-kit-assets = "=1.1.0"
 anyhow = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
