@@ -11,6 +11,7 @@ pub mod link;
 pub mod live;
 pub mod release;
 pub mod session;
+pub mod socket;
 pub mod steps;
 pub mod store;
 #[cfg(any(test, feature = "testing"))]
@@ -44,7 +45,7 @@ pub const SYSTEM: &str = if cfg!(target_os = "macos") {
 };
 
 /// Random bytes as base64url without padding.
-pub(crate) fn random<const N: usize>() -> String {
+pub fn random<const N: usize>() -> String {
     use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
     let mut bytes = [0u8; N];
     getrandom::fill(&mut bytes).expect("the system gives random bytes");

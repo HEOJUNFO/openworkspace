@@ -1,15 +1,15 @@
 //! The live channel (platform/core/src/live.ts): one WebSocket on which the changes the person may read arrive as they
 //! happen. After a break the client says the last event it received and is sent what it missed.
 
-use crate::Api;
-use rustls::{ClientConnection, StreamOwned, pki_types::ServerName};
-use rustls_platform_verifier::ConfigVerifierExt;
+use crate::{
+    Api,
+    socket::{self, Stream},
+};
 use serde::Deserialize;
 use serde_json::Value;
 use std::{
     collections::VecDeque,
-    io::{self, Read, Write},
-    net::{TcpStream, ToSocketAddrs},
+    io,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -18,7 +18,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use tungstenite::{Message, WebSocket, client::IntoClientRequest, error::Error, http::HeaderValue};
+use tungstenite::{Message, WebSocket, error::Error};
 
 const ROUTE: &str = "/workspace-api/live";
 const PROTOCOL: &str = "open-workspace.live.v1";
@@ -151,47 +151,7 @@ impl Listener {
     }
 
     fn connect(&self) -> Result<WebSocket<Stream>, Box<dyn std::error::Error>> {
-        let address = self.api.address().at(ROUTE);
-        let url = url::Url::parse(&address)?;
-        let (host, port) = (
-            url.host_str().ok_or("no host")?.trim_matches(['[', ']']),
-            url.port_or_known_default().ok_or("no port")?,
-        );
-        let mut last = None;
-        let tcp = (host, port)
-            .to_socket_addrs()?
-            .find_map(|to| {
-                TcpStream::connect_timeout(&to, Duration::from_secs(8))
-                    .map_err(|error| last = Some(error))
-                    .ok()
-            })
-            .ok_or_else(|| last.unwrap_or(io::ErrorKind::NotFound.into()))?;
-        tcp.set_nodelay(true)?;
-        tcp.set_read_timeout(Some(Duration::from_secs(10)))?;
-        tcp.set_write_timeout(Some(Duration::from_secs(10)))?;
-        let secure = url.scheme() == "https";
-        let stream = if secure {
-            let config = rustls::ClientConfig::with_platform_verifier()?;
-            let name = ServerName::try_from(host.to_owned())?;
-            Stream::Secure(Box::new(StreamOwned::new(
-                ClientConnection::new(Arc::new(config), name)?,
-                tcp,
-            )))
-        } else {
-            Stream::Plain(tcp)
-        };
-        let mut request = address
-            .replacen("http", "ws", 1)
-            .as_str()
-            .into_client_request()?;
-        let headers = request.headers_mut();
-        headers.insert("Sec-WebSocket-Protocol", HeaderValue::from_static(PROTOCOL));
-        headers.insert("User-Agent", HeaderValue::from_static(crate::AGENT));
-        if let Some(cookie) = self.api.cookie() {
-            headers.insert("Cookie", HeaderValue::from_str(cookie)?);
-        }
-        let (socket, _) =
-            tungstenite::client(request, stream).map_err(|error| error.to_string())?;
+        let (socket, _) = socket::open(&self.api, ROUTE, &[PROTOCOL])?;
         // Short, so that ending the channel and asking whether it is there do not wait for the next event.
         socket
             .get_ref()
@@ -284,41 +244,6 @@ impl Listener {
             _ => return None,
         };
         (!(self.tell)(told)).then_some(End::Over)
-    }
-}
-
-enum Stream {
-    Plain(TcpStream),
-    Secure(Box<StreamOwned<ClientConnection, TcpStream>>),
-}
-impl Stream {
-    fn tcp(&self) -> &TcpStream {
-        match self {
-            Self::Plain(tcp) => tcp,
-            Self::Secure(stream) => &stream.sock,
-        }
-    }
-}
-impl Read for Stream {
-    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
-        match self {
-            Self::Plain(tcp) => tcp.read(into),
-            Self::Secure(stream) => stream.read(into),
-        }
-    }
-}
-impl Write for Stream {
-    fn write(&mut self, from: &[u8]) -> io::Result<usize> {
-        match self {
-            Self::Plain(tcp) => tcp.write(from),
-            Self::Secure(stream) => stream.write(from),
-        }
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        match self {
-            Self::Plain(tcp) => tcp.flush(),
-            Self::Secure(stream) => stream.flush(),
-        }
     }
 }
 
