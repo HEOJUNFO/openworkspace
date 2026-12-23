@@ -506,7 +506,7 @@ pub fn time_button(
 
 /// A button that shows which of a few things is chosen, and a menu to choose another.
 pub fn choice_button<T: Clone + PartialEq + 'static>(
-    id: &'static str,
+    id: impl Into<SharedString>,
     value: &T,
     choices: Vec<(T, SharedString)>,
     chosen: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
@@ -517,7 +517,8 @@ pub fn choice_button<T: Clone + PartialEq + 'static>(
         .find(|(choice, _)| *choice == value)
         .map(|(_, label)| label.clone())
         .unwrap_or_default();
-    div().relative().named(id).child(
+    let id: SharedString = id.into();
+    div().relative().named(id.clone()).child(
         Button::new(id)
             .outline()
             .label(label)
