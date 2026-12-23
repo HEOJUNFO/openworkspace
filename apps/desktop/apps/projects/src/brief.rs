@@ -20,7 +20,7 @@ use ows_ui::{
 };
 
 use crate::{
-    bits::{plain_chip, small},
+    bits::{assistant, plain_chip, small},
     facts::{Fact, Seen, facts, words_of},
     goal::{Goal, Record},
     report::ask_models,
@@ -302,6 +302,7 @@ impl Render for Brief {
         let paint = cx.paint();
         let lines = self.lines(cx);
         let (talks, goal) = (self.talks(cx), self.goal.read(cx));
+        let id = goal.ready().map(|goal| goal.id.clone());
         let pending = goal.rows.ready().is_none() || (talks && self.digest.is_none());
         let partial = self.digest.as_ref().is_some_and(|digest| digest.partial);
         let kind_of = |line: &Line| match line {
@@ -387,6 +388,17 @@ impl Render for Brief {
             cx.text("projects.brief.private"),
             cx.text(basis)
         );
+        let ask = id.filter(|_| Workspace::of(cx).has("copilot")).map(|id| {
+            Button::new("ask-project")
+                .ghost()
+                .small()
+                .icon(symbol("wand_stars").size(px(16.)))
+                .label(cx.text("projects.context.ask"))
+                .on_click(move |_, window, cx| {
+                    open(assistant("").with("project", id.as_str()), window, cx);
+                })
+                .named("ask-project")
+        });
         card(cx)
             .relative()
             .p(px(16.))
@@ -401,7 +413,9 @@ impl Render for Brief {
                             .font_weight(FontWeight::BOLD)
                             .child(cx.text("projects.brief.title")),
                     )
-                    .child(small(basis, false, cx)),
+                    .child(small(basis, false, cx))
+                    .child(div().flex_1())
+                    .children(ask),
             )
             .child(row().items_start().flex_wrap().gap(px(20.)).children(parts))
             .children(more)

@@ -2,7 +2,7 @@
 
 use super::{Graph, SOME, Shown};
 use crate::{
-    bits::{plain_chip, request_chip, small},
+    bits::{assistant, plain_chip, request_chip, small},
     goal::role_text,
     map::{color, icon},
     relations::{Group, Path, overlap},
@@ -13,7 +13,7 @@ use gpui_component::{
     button::{Button, ButtonVariants},
 };
 use ows_ui::{
-    Named, Paints, Route, When, Words, Workspace, open,
+    Named, Paints, When, Words, Workspace, open,
     parts::{Pressed, card, column, icon_button, quiet, row, symbol},
     people::person,
     pick::choice_button,
@@ -183,11 +183,12 @@ impl Graph {
                 words = format!("{words} {since}");
             }
             Button::new("ask-connection")
+                .outline()
                 .small()
                 .icon(symbol("wand_stars").size(px(16.)))
                 .label(cx.text("projects.graph.ask"))
                 .on_click(move |_, window, cx| {
-                    open(Route::of(["copilot"]).with("prompt", &words), window, cx);
+                    open(assistant(words.as_str()), window, cx);
                 })
                 .named("ask-connection")
         });

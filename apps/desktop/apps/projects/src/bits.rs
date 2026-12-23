@@ -20,14 +20,23 @@ pub fn place(id: &str, section: &str) -> Route {
     Route::of(["projects", "p", id]).with("section", section)
 }
 
+/// The workspace's assistant with a new conversation that begins with these words, for a person to change and send.
+pub fn assistant(words: impl Into<String>) -> Route {
+    Route::of(["copilot"])
+        .with("new", "1")
+        .with("prompt", words)
+}
+
 /// The title of a part with what leads on from it.
 pub fn head(title: impl Into<SharedString>, end: impl IntoElement) -> Div {
+    // Where there is no room for both, what leads on goes below the title.
     row()
+        .flex_wrap()
         .justify_between()
         .gap(px(8.))
         .child(
             div()
-                .min_w_0()
+                .max_w_full()
                 .truncate()
                 .text_size(px(15.))
                 .font_weight(FontWeight::BOLD)

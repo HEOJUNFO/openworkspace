@@ -24,7 +24,7 @@ use ows_ui::{
 use serde_json::json;
 
 use crate::{
-    bits::{head, plain_chip, small},
+    bits::{assistant, head, plain_chip, small},
     form::written,
     goal::{Goal, Record, bound, name_of, zone},
     link,
@@ -145,7 +145,7 @@ impl Links {
                     .child(div().child(from.clone()))
                     .child(field(
                         cx.text("projects.links.copyName"),
-                        written(&shown, "copy-name", false, cx),
+                        written(&shown, "copy-name", false),
                         cx,
                     ))
                     .child(quiet(cx.text("projects.links.flowDraft"), cx))
@@ -303,6 +303,7 @@ impl Links {
         };
         let see = item.route.clone().map(|to| {
             Button::new("open-linked")
+                .outline()
                 .small()
                 .label(cx.text(label))
                 .on_click(move |_, window, cx| open(to.clone(), window, cx))
@@ -512,6 +513,7 @@ impl Render for Links {
         let add = edits.then(|| {
             let goal = self.goal.clone();
             Button::new("link-more")
+                .outline()
                 .small()
                 .icon(symbol("link").size(px(16.)))
                 .label(cx.text(&format!("projects.panel.add.{}", kind.id())))
@@ -528,7 +530,7 @@ impl Render for Links {
                     .label(cx.text("projects.secretary.workflow"))
                     .on_click(|_, window, cx| {
                         let words = cx.text("projects.secretary.flowPrompt").to_string();
-                        open(Route::of(["copilot"]).with("prompt", words), window, cx);
+                        open(assistant(words), window, cx);
                     })
                     .named("ask-secretary")
             });
