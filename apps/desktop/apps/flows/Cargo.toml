@@ -20,4 +20,7 @@ serde_json = { workspace = true, features = ["preserve_order"] }
 serde_json.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
+ows-client.workspace = true
 ows-shell = { workspace = true, features = ["testing"] }
+ring.workspace = true

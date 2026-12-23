@@ -6097,12 +6097,15 @@ dependencies = [
 name = "ows-flows"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "gpui",
  "gpui-component",
  "jiff 1.1.1",
  "ows-api",
+ "ows-client",
  "ows-shell",
  "ows-ui",
+ "ring",
  "serde",
  "serde_json",
 ]
