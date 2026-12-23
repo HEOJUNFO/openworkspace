@@ -2,10 +2,7 @@
 //! an autostart entry on Linux. Nothing of it needs an administrator.
 
 use crate::installed::{Installed, Kind};
-use std::{
-    io,
-    path::{Path, PathBuf},
-};
+use std::{io, path::Path};
 
 /// Started with this, the client shows no window until it is asked to.
 pub const BACKGROUND: &str = "--background";
@@ -16,7 +13,7 @@ const NAME: &str = "io.openworkspace.desktop";
 mod system {
     use super::*;
     use crate::home;
-    use std::fs;
+    use std::{fs, path::PathBuf};
 
     fn place() -> io::Result<PathBuf> {
         let home = home().ok_or(io::ErrorKind::NotFound)?;
@@ -65,7 +62,7 @@ mod system {
 mod system {
     use super::*;
     use crate::home;
-    use std::fs;
+    use std::{fs, path::PathBuf};
 
     fn place() -> io::Result<PathBuf> {
         let chosen = ows_client::named_folder("XDG_CONFIG_HOME");
