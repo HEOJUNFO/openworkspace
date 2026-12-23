@@ -98,7 +98,7 @@ fn acting(look: &str, language: Language) {
     tour.pass(SETTLE);
     tour.click("reverse");
     tour.pass(SETTLE);
-    tour.shot("largest-first");
+    tour.shot("smallest-first");
 
     // To another folder: chosen in a list, taken back, and dragged there.
     tour.click(&format!("file {beta}"));
@@ -198,9 +198,9 @@ fn transfers(look: &str, language: Language) {
     tour.click("pause large.bin");
     tour.pass(Duration::from_millis(1500));
     tour.shot("paused");
+    // It goes on, is held once more, and is given up. To a workspace on the same machine it would be there too soon.
     tour.click("pause large.bin");
-    tour.pass(Duration::from_millis(300));
-    tour.shot("going");
+    tour.click("pause large.bin");
     tour.click("stop large.bin");
     tour.wait("again large.bin");
     tour.shot("stopped");
@@ -297,12 +297,34 @@ fn making(look: &str, language: Language) {
     tour.wait("sent-copy");
     tour.shot("offered");
     std::fs::remove_dir_all(here).unwrap();
+    // Only a workspace of the tour's own gets a template, since everyone would be offered it.
+    let me = Person::me();
+    let template = std::env::var("OWS_TOUR_MODEL").ok().map(|_| {
+        let template = json!({
+            "title": format!("{mark} letter"), "kind": "doc", "category": "Letters",
+            "description": "How we write to those who travel with us.", "text": "Dear traveler,",
+        });
+        me.call("office.template.org.publish", template)
+    });
     tour.click("new");
     tour.wait("from-template");
     tour.click("from-template");
     tour.pass(Duration::from_millis(1200));
     tour.shot("templates");
-    tour.keys("escape");
+    if let Some(template) = template {
+        tour.click(&format!("use {mark} letter"));
+        on_the_server(&mut tour, &format!("{mark} letter"), |file| {
+            file["kind"] == "doc"
+        });
+        me.call(
+            "office.template.org.delete",
+            json!({ "id": template["id"] }),
+        );
+        tour.update(|window, cx| open(Route::of(["drive"]), window, cx));
+        tour.wait("place files");
+    } else {
+        tour.keys("escape");
+    }
     tour.pass(SETTLE);
     clean(&mut tour, &mark);
 }

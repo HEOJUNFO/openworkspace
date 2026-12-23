@@ -5,7 +5,12 @@ use ows_client::{Address, Api, Client};
 use ows_shell::testing::tour;
 use ows_ui::{Entry, Language, Named, Page, Route, open, page, tour::Tour};
 use serde_json::{Value, json};
-use std::{path::PathBuf, time::Duration};
+use std::{
+    io::{Read, Write},
+    net::TcpStream,
+    path::PathBuf,
+    time::Duration,
+};
 
 mod acting;
 mod details;
@@ -64,6 +69,33 @@ impl Person {
             .unwrap()
             .to_owned()
     }
+}
+
+/// What the stand-in for a model says to the next question.
+fn next_answer(answer: Value) -> bool {
+    let Ok(address) = std::env::var("OWS_TOUR_MODEL") else {
+        return false;
+    };
+    let post = |path: &str, body: String| {
+        let mut to = TcpStream::connect(&address).unwrap();
+        let length = body.len();
+        write!(
+            to,
+            "POST /stub/{path} HTTP/1.1\r\nHost: {address}\r\nContent-Type: application/json\r\n\
+             Content-Length: {length}\r\nConnection: close\r\n\r\n{body}"
+        )
+        .unwrap();
+        let mut said = String::new();
+        to.read_to_string(&mut said).unwrap();
+        assert!(said.starts_with("HTTP/1.1 2"), "{said}");
+    };
+    post("reset", String::new());
+    let answers = json!([{ "text": answer.to_string() }]);
+    post(
+        "script",
+        json!({ "model": "gpt-4.1", "responses": answers }).to_string(),
+    );
+    true
 }
 
 /// Something in the names of what a tour makes, so that it finds its own files, and nobody takes them for theirs.

@@ -85,6 +85,8 @@ fn search(look: &str, language: Language) {
     tour.wait(&format!("file {plan}"));
     tour.shot("days-chosen");
 
+    let answer = "The budget is **4200** for the spring [1].";
+    next_answer(json!({ "found": true, "answer": answer, "used": [1] }));
     if tour.sees("overview") {
         tour.click("overview");
         tour.wait("answer");

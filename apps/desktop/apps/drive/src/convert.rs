@@ -81,6 +81,11 @@ impl Drive {
                 }))
                 .into_any_element()
         });
+        // It says what the line of the transfer says, and would stand over it.
+        if self.transfers.read(cx).were_all_sent() {
+            self.transfers
+                .update(cx, |transfers, cx| transfers.close(cx));
+        }
         window.push_notification(note, cx);
     }
 }

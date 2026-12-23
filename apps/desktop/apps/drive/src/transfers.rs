@@ -181,6 +181,13 @@ impl Transfers {
         }
     }
     /// Closes the panel and forgets what is over.
+    /// Whether every one of them was sent, so that there is nothing left to do with their lines.
+    pub fn were_all_sent(&self) -> bool {
+        let sent = |transfer: &Transfer| {
+            transfer.job.way == Way::Up && matches!(transfer.state, State::Done)
+        };
+        self.list.iter().all(sent)
+    }
     pub fn close(&mut self, cx: &mut Context<Self>) {
         self.shown = false;
         self.list.retain(|transfer| !transfer.state.is_over());

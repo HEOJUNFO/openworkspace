@@ -73,6 +73,8 @@ impl Render for Settings {
                     )
                     .child(
                         column()
+                            .flex_1()
+                            .min_w_0()
                             .child(cx.text("drive.settings.convert"))
                             .child(quiet(cx.text("drive.settings.convertLead"), cx)),
                     ),
