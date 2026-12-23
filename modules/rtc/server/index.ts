@@ -37,7 +37,12 @@ import { createCallMedia, type CallMedia } from "./media.ts";
 import { createRtcPermissions } from "./permissions.ts";
 import { RTC_REPOSITORY } from "./repository.ts";
 import { mediaResidency } from "./residency.ts";
-import { relayCapabilities } from "./relay-settings.ts";
+import { SECRETS } from "@open-workspace/server-core/config/secrets";
+import { createPhone } from "./phone.ts";
+import { nativePhone } from "./phone-engine.ts";
+import { phoneCapabilities } from "./phone-capabilities.ts";
+import { iceServersFor } from "./turn.ts";
+import { currentRelays, relayCapabilities } from "./relay-settings.ts";
 import { rtcSettings } from "./settings.ts";
 import settingsZhCN from "./settings.zh-CN.ts";
 import { serveSignaling } from "./signaling.ts";
@@ -51,9 +56,18 @@ export const callsTurnedOff = "Your organization has turned calls off: nobody ca
 export function rtcModule(authority?: CallAuthority): ServerModule {
   return {
     manifest: { id: "rtc", version: "0.1.0", platform: PLATFORM_API, configuration: translateSettings(rtcSettings, { "zh-CN": settingsZhCN }), events: rtcEvents,
-      requires: [CONFIGURATION, JOIN_GRANT_USES, RTC_REPOSITORY, EVENTS], optional: [{ ...MEETING_CAPTURE, lookup: "on-use" }, { ...AGENT_DELEGATIONS, lookup: "on-use" }, { ...CALL_PRESENTATIONS, lookup: "on-use" }, RTC_MEDIA_NODES, KEPT_CONNECTIONS, BUS, MEMBERSHIPS, AUTHORIZATION, AUDIENCES, AGENT_ACCOUNTS, REGION_POLICY, SERVER_SKILLS, TIME],
+      requires: [CONFIGURATION, JOIN_GRANT_USES, RTC_REPOSITORY, EVENTS], optional: [{ ...MEETING_CAPTURE, lookup: "on-use" }, { ...AGENT_DELEGATIONS, lookup: "on-use" }, { ...CALL_PRESENTATIONS, lookup: "on-use" }, RTC_MEDIA_NODES, KEPT_CONNECTIONS, BUS, MEMBERSHIPS, AUTHORIZATION, AUDIENCES, AGENT_ACCOUNTS, REGION_POLICY, SERVER_SKILLS, SECRETS, TIME],
       provides: [RTC_PERMISSIONS, CALLS, CALL_EXITS, CALL_ATTENDANCE, CALL_AGENTS, CALL_VOICE_SESSIONS],
       privileges: [
+        {
+          id: "rtc.phone.manage",
+          name: "Business phone",
+          description: "Manage the organization's extensions, SIP connections and outbound phone access.",
+          acts: ["read", "edit"],
+          resourceKinds: ["workspace.module"],
+          capabilities: ["rtc.phone.settings", "rtc.phone.configure"],
+          departmentScopable: false,
+        },
         {
           id: "rtc.deployment.manage",
           name: "RTC & TURN deployment",
@@ -95,6 +109,17 @@ export function rtcModule(authority?: CallAuthority): ServerModule {
         (await configuration.value<number>("rtc.maxCallDurationMinutes", placesOf(workspace))) ?? CALL_DEFAULTS.maxDurationMinutes;
       const time = services.find(TIME);
       const clock = time ? () => Date.parse(time.now()) : Date.now;
+      const phone = createPhone({
+        repository, members, events: bus, secrets: services.find(SECRETS), installation: server.config.phone,
+        launch: nativePhone, now: clock, enabled: ws => server.isOn(ws, { fresh: true }),
+        mediaAllowed: async (ctx, call) => !await residency.refusal(ctx, call, !!call),
+        failed: () => app.log.warn("Business phone operation failed."),
+        async ice(id) {
+          const relay = await currentRelays(configuration);
+          return iceServersFor(relay.urls, relay.secret, id, clock(), relay.lifetime);
+        },
+      });
+      await phone.open();
       const calls = createCallService(repository, directory, bus, clock, async (ctx, answer) => {
         if (!media) return answer;
         if (answer.endpoint && await hasMedia()) {
@@ -108,7 +133,7 @@ export function rtcModule(authority?: CallAuthority): ServerModule {
             .catch(error => app.log.warn(error, "Automatic meeting recording did not start"));
         }
         return joined;
-      }, { membership: Boolean(members), meetingLimit, maxDurationMinutes, presenting: (workspace, call) => services.find(CALL_PRESENTATIONS)?.get(workspace, call) });
+      }, { phoneBusy: (workspace, user) => !!phone.busy(workspace, user), membership: Boolean(members), meetingLimit, maxDurationMinutes, presenting: (workspace, call) => services.find(CALL_PRESENTATIONS)?.get(workspace, call) });
       region?.declareProviders("rtc", async () => residency.placements(await hasMedia()));
       const permissions = createRtcPermissions(configuration, services.get(JOIN_GRANT_USES));
       media = createCallMedia({ repository, configuration, cluster, permissions, events: bus, unstop: calls.unstop,
@@ -301,16 +326,17 @@ export function rtcModule(authority?: CallAuthority): ServerModule {
       }
       let sweep: Promise<void> | undefined;
       const timer = setInterval(() => {
-        sweep ??= calls.sweep().catch(err => app.log.error(err, "Expiring call invitations and empty rooms failed")).finally(() => { sweep = undefined; });
+        sweep ??= calls.sweep().then(() => phone.sweep()).catch(err => app.log.error(err, "Expiring call invitations and empty rooms failed")).finally(() => { sweep = undefined; });
       }, 1000);
       timer.unref();
       return {
-        capabilities: [...rtcCapabilities({ ...calls, remove: removing }), ...relayCapabilities(configuration), ...statusCapabilities(rtcStatus({ configuration, residency, cluster, allowLoopback: server.config.testing }))],
+        capabilities: [...phoneCapabilities(phone), ...rtcCapabilities({ ...calls, remove: removing }), ...relayCapabilities(configuration), ...statusCapabilities(rtcStatus({ configuration, residency, cluster, allowLoopback: server.config.testing }))],
         async close() {
           clearInterval(timer); clearInterval(mediaTimer); clearInterval(voiceTimer);
           stopped = true; clearTimeout(leasing);
           unlisten();
           stopLiveBus?.();
+          await phone.close();
           callVoice.close();
           captions.close();
           await signaling.close();

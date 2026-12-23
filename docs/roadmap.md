@@ -175,6 +175,20 @@ From [the requirements on calls, Meet and meeting records](requirements-rtc-meet
 | R10 | [Native call protocol, conformance kit, incoming push and Admin diagnostics](protocols/rtc/README.md) | R3, K1, K3 | RAT-31, RAT-32 | parity only by [decision 0084](decisions/0084-phase-1-boundary.md). Workspace, reference receiver and mixed-version browser media verified. Production push and four phone profiles await operator verification. |
 | R11 | Where recordings are filed: an organization setting, shown only when Drive is installed, that files a finished recording in its organizer's My Drive (the default, as Google Meet does), in a shared drive the administrator chooses, or only in the recording's own store, as without Drive; "Copy to…" a connected Drive source once its connector writes back, and the same copy as a flow step, so that a flow started by `recording.recording.filed` copies every finished recording to another drive by itself. People do not choose, as in Google Meet; where the bytes are kept stays the storage connector's | R5, W11, F4 | Scenarios of its own | parity only by [decision 0084](decisions/0084-phase-1-boundary.md) if a parity row needs it; otherwise phase 2 (planned) |
 
+## OWS Phone
+
+PH is [in progress](https://github.com/dream-num/openworkspace/issues/1737).
+
+The [optional phone service](../services/phone/README.md) implements local extensions, a SIP adapter, the three setup profiles and a single-host launcher for [PHONE-001 to PHONE-018](requirements-phone.md) under [decision 0137](decisions/0137-native-phone-service.md). Live carrier and distribution qualification remain open. The [design](design/phone.md) defines the service boundary and evidence required for each provider.
+
+| Step | Deliverable | Depends on | Acceptance evidence |
+| --- | --- | --- | --- |
+| PH1 | Optional Rust executable, private protocol, local browser-to-SIP audio fixture, dependency and size report | Native packaging and RTC contracts | PHAT-01 and the local media and recovery cases of PHAT-11 |
+| PH2 | Extensions in Admin, Meet dialing, incoming calls, dock, personal history and browser occupancy | PH1 | PHAT-02 to PHAT-05 on both databases |
+| PH3 | Generic SIP and office routes, number assignment, caller identity, policy, safe charging and test workflow | PH2 | PHAT-08 to PHAT-10 against controlled peers |
+| PH4 | Twilio and Telnyx setup profiles with separate incoming and outgoing results | PH3 | PHAT-06 and PHAT-07 per supported authentication method |
+| PH5 | Operator guide, live provider qualification, installation, upgrades, rollback and usability review | PH4 | PHAT-01 to PHAT-12 including authorized live calls for each advertised combination |
+
 ## Deployment qualification
 
 N0–N7 and RT1, in this order. Acceptance covers ARC-01, DI-04, NFR-03, NFR-04, NFR-06, NFR-08, AT-14, CL-01 to CL-06 and CL-13. These checks protect the records used to prepare, discuss and review a decision.

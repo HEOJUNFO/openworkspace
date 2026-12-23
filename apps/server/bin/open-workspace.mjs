@@ -6,6 +6,7 @@ import { createHmac } from "node:crypto";
 import { homedir } from "node:os";
 import { readFile } from "node:fs/promises";
 import { loadLicense, saveLicense } from "./license.mjs";
+import { enrollPhone, loadPhone } from "./phone.mjs";
 import { addMailTest, startMailTest } from "./mail.mjs";
 import { announceReady, hostService, installWindowsMsi, manageService } from "./service.mjs";
 import { serviceRelease } from "./distribution.mjs";
@@ -80,6 +81,7 @@ Server & host commands (on this machine):
   ows upgrade [--force] | upgrade check | upgrade [--check | --rollback | status] [--data DIRECTORY] [--backup-dir DIRECTORY] [--key-file FILE] [--mail-dir DIRECTORY] [--health-url URL] [--dry-run] [--json]
   ows license set [--data DIRECTORY] [--file FILE]
   ows admin first EMAIL [--data DIRECTORY]
+  ows add phone [--binary FILE] [--sha256 HASH] [--data DIRECTORY]
   ows add mail --test [--data DIRECTORY]
   ows add chat [--organization ID] [--archive FILE.zst] [--port PORT] [--data DIRECTORY]
   ows add recorder --package FILE.tgz [--port PORT] [--data DIRECTORY]
@@ -152,7 +154,8 @@ Pipe JSON to standard input when omitting --file.`,
        Windows: ows service install --msi FILE
 
 Install Open Workspace as a boot service (systemd on Linux, launchd on macOS, or MSI on Windows).`,
-  add: `Usage: ows add mail --test [--data DIRECTORY]
+  add: `Usage: ows add phone [--binary FILE] [--sha256 HASH] [--data DIRECTORY]
+       ows add mail --test [--data DIRECTORY]
        ows add chat [--organization ID] [--archive FILE.zst] [--port PORT] [--data DIRECTORY]
        ows add media --package FILE.tgz --worker FILE [--port PORT] [--data DIRECTORY]
        ows add recorder --package FILE.tgz [--port PORT] [--data DIRECTORY]
@@ -160,6 +163,10 @@ Install Open Workspace as a boot service (systemd on Linux, launchd on macOS, or
        ows add llm --package FILE.tgz --assets DIRECTORY [--port PORT] [--data DIRECTORY]
 
 Install and enroll an optional companion service beside a single-machine Open Workspace installation.`,
+  "add phone": `Usage: ows add phone [--binary FILE] [--sha256 HASH] [--data DIRECTORY]
+       ows add phone --rollback | --disable [--data DIRECTORY]
+
+Enroll the optional native phone executable for the next start. This preserves extensions and history.`,
   "add mail": `Usage: ows add mail --test [--data DIRECTORY] [--engine native]
 
 Provision the local native Apache-2.0 Rust mail engine for the demonstration domain openworkspace.test.`,
@@ -307,6 +314,7 @@ async function dispatch(args) {
     const { secretKey } = await import("../runtime/platform/server-core/src/config/secrets.js");
     const installationKey = exchangeOnly ? undefined : secretKey(process.env.WORKSPACE_SECRET_KEY, join(process.env.WORKSPACE_DATA, "secret.key"));
     // The local mail test, where `add mail --test` set it up, runs beside the server and is given to it as settings.
+    if (!exchangeOnly) await loadPhone(process.env.WORKSPACE_DATA, process.env).catch(() => console.error("Phone is unavailable. Check the installation with ows add phone --help."));
     if (!exchangeOnly) await startMailTest(process.env.WORKSPACE_DATA, process.env);
     const { readConfig, serviceLanHttps } = await import("../runtime/platform/server-core/src/config.js");
     const { recorderEnabled, recorderDisabled, recorderHome, hasRecorderTools, recorderTools, launchRecorder } = await import("../runtime/apps/cli/src/recorder-tools.js");
@@ -551,6 +559,14 @@ async function dispatch(args) {
     await installChat({ data, archive: values.archive });
     await enrollLocalService(config, "chat", port, values.organization);
     console.log("The private Chat homeserver is enrolled. Start or restart the workspace to run it.");
+  } else if (command === "add" && sub === "phone") {
+    if (wantsHelp(args.slice(2))) { console.log(subHelp["add phone"]); return; }
+    const { values } = parseOptions({ args: args.slice(2), options: {
+      data: { type: "string" }, binary: { type: "string" }, sha256: { type: "string" }, rollback: { type: "boolean" }, disable: { type: "boolean" },
+    } });
+    if ((values.rollback || values.disable) && (values.binary || values.sha256 || (values.rollback && values.disable))) throw new CliUsageError(subHelp["add phone"]);
+    await enrollPhone(dataPath(values.data), values);
+    console.log(values.disable ? "Phone disabled on the next start." : "Phone enrolled. Restart the workspace, then open Admin → Apps → Calls.");
   } else if (command === "add" && sub === "mail") {
     if (wantsHelp(args.slice(2))) { console.log(subHelp["add mail"]); return; }
     const { values } = parseOptions({ args: args.slice(2), options: { data: { type: "string" }, test: { type: "boolean" }, engine: { type: "string" } } });

@@ -86,6 +86,7 @@ export default {
   "contacts.notes": "Notes",
   "contacts.name": "Name",
   "contacts.email": "Email",
+  "contacts.callInMeet": "Call in Meet",
   "contacts.phone": "Phone number",
   "contacts.addEmail": "Add email",
   "contacts.addPhone": "Add phone",

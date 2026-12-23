@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@open-workspace/client-core/i18n";
 import { Volume2 } from "@open-workspace/client-core/ui/icons";
-
-/** Route before playback so a failed headset selection cannot send the call to another output. */
-export async function routeSpeaker(element: HTMLAudioElement, sink = "") {
-  if ((element.sinkId ?? "") !== sink) await element.setSinkId(sink);
-}
+import { routeSpeaker } from "./call/devices";
 
 /** Play a short local tone through the same output path as incoming speech. No microphone or publisher. */
 export function SpeakerTest({ sink, compact }: { sink?: string; compact?: boolean }) {

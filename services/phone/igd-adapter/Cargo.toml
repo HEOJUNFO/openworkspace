@@ -1,0 +1,13 @@
+[package]
+name = "igd"
+version = "0.12.1+ows.1"
+description = "OWS compatibility adapter for the IPv4 interface expected by rustrtc"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[features]
+aio = []
+
+[dependencies]
+igd-next = { version = "=0.18.0", default-features = false, features = ["aio_tokio"] }

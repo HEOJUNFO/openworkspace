@@ -118,6 +118,15 @@ export default function Contacts({ app, route }: AppPageProps) {
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
   const [selected, setSelected] = useState<Contact>();
+  const [phoneEnabled, setPhoneEnabled] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setPhoneEnabled(false);
+    if (selected?.phones.length) void callCapability<{ enabled: boolean }>("rtc.phone.status").then(result => {
+      if (active) setPhoneEnabled(result.enabled);
+    }, () => undefined);
+    return () => { active = false; };
+  }, [selected, session?.principal?.workspace?.id]);
   const [matches, setMatches] = useState<ContactMatch[]>([]);
   const [modal, setModal] = useState<ModalKind>();
   const [busy, setBusy] = useState(false);
@@ -557,7 +566,12 @@ export default function Contacts({ app, route }: AppPageProps) {
               {selected.company && <div><dt>{t("contacts.company")}</dt><dd>{selected.company}</dd></div>}
               {selected.title && <div><dt>{t("contacts.jobTitle")}</dt><dd>{selected.title}</dd></div>}
               {selected.emails.map(email => <div key={email}><dt>{t("contacts.email")}</dt><dd><a href={"mailto:" + emailAddress(email)}>{email}</a></dd></div>)}
-              {selected.phones.map(phone => <div key={phone.value}><dt>{t("contacts.phone")}</dt><dd><a href={"tel:" + encodeURIComponent(phone.value)}>{phone.value}</a></dd></div>)}
+              {selected.phones.map(phone => <div key={phone.value}><dt>{t("contacts.phone")}</dt><dd>
+                <a href={"tel:" + encodeURIComponent(phone.value)}>{phone.value}</a>
+                {phoneEnabled && <button className="ct-link-btn" onClick={() => {
+                  window.dispatchEvent(new CustomEvent("ows-phone-preview", { detail: phone.value }));
+                }}>{t("contacts.callInMeet")}</button>}
+              </dd></div>)}
               {selected.addresses.map((a, i) => <div key={i}><dt>{t("contacts.address")}</dt><dd>{a.formatted ?? [...a.lines, a.dependentLocality, a.locality, a.region, a.postalCode, a.sortingCode, a.country].filter(Boolean).join("\n")}</dd></div>)}
               {selected.birthday && <div><dt>{t("contacts.birthday")}</dt><dd>{birthdayText(selected.birthday, locale)}</dd></div>}
               {selected.extraFields?.map((field, index) => <div key={index}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}

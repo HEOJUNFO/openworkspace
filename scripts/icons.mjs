@@ -31,6 +31,7 @@ const map = {
   FileSpreadsheet: "table", FileText: "description", FileType: ["picture_as_pdf", "description"], FileUp: "upload_file", FileVideo: "video_file", Folder: "folder", FolderClosed: "folder",
   FolderInput: "drive_file_move", FolderKanban: ["folder_special", "folder_shared"], FolderOpen: "folder_open", FolderPlus: "create_new_folder",
   FolderUp: "drive_folder_upload", GalleryVertical: ["view_day", "view_agenda"], Globe: "language", Grid2X2: "border_all",
+  Backspace: "backspace", Dialpad: "dialpad",
   Grid3x3: "grid_on", Grip: "apps", Group: ["ad_group", "group_work"], HardDrive: ["hard_drive", "storage"], Hash: ["123", "tag"],
   Heading: ["format_h1", "title"], Highlighter: ["format_ink_highlighter", "border_color"], History: "history", House: "home", Image: "image",
   ImagePlus: "image", Import: ["place_item", "upload_file"], IndentDecrease: "format_indent_decrease", IndentIncrease: "format_indent_increase",

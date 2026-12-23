@@ -103,6 +103,8 @@ export { FolderUp } from "./FolderUp";
 export { GalleryVertical } from "./GalleryVertical";
 export { Globe } from "./Globe";
 export { Grid2X2 } from "./Grid2X2";
+export { Backspace } from "./Backspace";
+export { Dialpad } from "./Dialpad";
 export { Grid3x3 } from "./Grid3x3";
 export { Grip } from "./Grip";
 export { Group } from "./Group";

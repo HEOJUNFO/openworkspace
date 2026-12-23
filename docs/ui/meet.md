@@ -391,3 +391,23 @@ Measured in production Chrome ([`tests/meet-live-translation.spec.ts`](../../tes
 ### Meeting mix in the recording player
 
 A new verified meeting mix is the only playback and download. Summary citations and transcript passages seek within that replay. The selector still lists available sources for older or incomplete recordings. No dimensions or tokens change. The native [recording scenario](../../tests/recording-drive.spec.ts) checks playback and access changes. A new side-by-side reference measurement is pending.
+
+### Optional business phone in Calls
+
+The [phone dialer](../design/phone.md) opens in the existing Calls search card. The keypad trigger is a 44 × 44 px button at the end of the search row. Opening it temporarily replaces search, member selection and history with a single column. Close or Escape restores the list, the typed number and focus on the trigger. Choosing a contact or an extension only fills the number. The user must confirm with the call button after the server checks the destination. External calls show the outgoing line and charge warning.
+
+The reference is the supplied iPhone keypad screenshot and interaction recording. The measurements below describe the workspace implementation. Meet retains its own app frame, avatars, type, theme colors, focus indicators and navigation.
+
+| Viewport in CSS pixels | Google pack layout |
+| --- | --- |
+| 1440 × 940 | A 436 px panel centered in the content area beside the 104 px rail. Circular keys are 80 px across with 28 px column gaps and 16 px row gaps. Digits are 36 px with a separate 11 px letter row. |
+| 390 × 844 | The panel border drops away. Keys are about 79 px across with 21 px column gaps and 16 px row gaps. The bottom navigation stays visible. |
+| 320 × 640 | Keys shrink to 56 px. Longer numbers use a smaller type size. The call button stays in view. |
+
+The readout reserves space for a person, matching numbers or line details. Additional suggestions expand over the keys. The call button stays under zero. Backspace appears to its right once there is input. Hold zero for 500 ms to enter the international prefix and hold backspace to clear the number.
+
+The second reference is the supplied iPhone call screen. The workspace uses Meet's dark call stage in either theme. A soft tint comes from the active interface palette. The stage shows the avatar, status or elapsed time, name or number and line. Incoming calls have separate decline and answer buttons. An incoming call on another page uses the session ringer.
+
+When a call fails, show a short explanation and the available SIP or provider code in the dialer and recent calls. During a connected call, Hold silences both directions. Transfer opens a workspace extension picker with a confirmation that the current user will leave immediately.
+
+The lower controls form two rows of three circular buttons with captions. Audio opens Meet's device choices for the microphone and, where supported, the speaker. Call details shows both numbers, the line and start time. Muting highlights the microphone. Minimize reveals history and keeps a small dock, which also follows the user into other apps. End stays in the lower center. Keypad opens the touch tones grid, where zero always sends a zero. Escape returns to the audio controls. The [browser scenarios](../../tests/phone.spec.ts) exercise the two interface packs, light and dark themes, English and Simplified Chinese, responsive geometry and a local SIP peer.

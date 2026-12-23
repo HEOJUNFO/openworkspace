@@ -596,6 +596,8 @@ export default {
   "flows.event.rtc.participant.left": "参会者已离开",
   "flows.event.rtc.participant.removed": "参会者已移除",
   "flows.event.rtc.participant.waiting": "参会者等待中",
+  "flows.event.rtc.phone.configured": "企业电话设置已更改",
+  "flows.event.rtc.phone.ended": "企业电话通话已结束",
   "flows.event.sites.binding.changed": "网站数据绑定已更改",
   "flows.event.sites.binding.submitted": "网站数据绑定已提交",
   "flows.event.sites.home.designated": "组织主页已指定",

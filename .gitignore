@@ -18,3 +18,7 @@ apps/web/src/apps/modules.ts
 apps/web/src/apps/admin.ts
 apps/web/src/interfaces.ts
 services/mail/target/
+
+services/phone/target/
+services/phone/open-workspace-phone
+services/phone/open-workspace-phone.exe

@@ -15,6 +15,7 @@ export async function fetchEngines({ optional, env = process.env, fetcher = fetc
   const cache = join(base, ".data/engines-cache");
   let tag, metadata;
   for (const engine of engines(base)) {
+    if (engine.onDemand) continue;
     if (existsSync(join(base, engine.dir, engineFilename(engine, platform)))) continue;
     const require = createRequire(join(base, engine.dir, "package.json"));
     try { require.resolve(engine.npmPrefix + "-" + platform + "/package.json"); continue; } catch { /* Try the release cache. */ }

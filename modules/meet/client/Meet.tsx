@@ -17,7 +17,9 @@ import { useLiveEvents } from "@open-workspace/client-core/live";
 import { useFormatLocale, deviceTimeZone, useLocalizationPreferences } from "@open-workspace/client-core/localization";
 import { errorText } from "@open-workspace/client-core/shell";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Keyboard, Link, Phone, Plus, Search, Users, Video, VideoCall, X } from "@open-workspace/client-core/ui/icons";
+import { takeContactNumber, usePhone } from "./call/phone";
+import { PhoneHistory, PhonePanel, usePhoneHistory } from "./Phone";
+import { Dialpad, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Keyboard, Link, Phone, Plus, Search, Users, Video, VideoCall, X } from "@open-workspace/client-core/ui/icons";
 import { meetingCodeOf } from "@open-workspace/core/meeting-code";
 import type { CallView } from "@open-workspace/core/call";
 import type { AttendeeNotesView } from "@open-workspace/core/call-agent";
@@ -348,8 +350,25 @@ function Calls({ off }: { off: boolean }) {
   const locale = useFormatLocale();
   const me = useSession()?.principal?.user.id;
   const [query, setQuery] = useState("");
+  const scope = sessionScope(useSession());
   const [members, setMembers] = useState<Member[]>([]);
+  const phone = usePhone();
+  const phoneHistory = usePhoneHistory();
+  const [pad, setPad] = useState(false);
+  const keypadToggle = useRef<HTMLButtonElement>(null);
+  const focusedPhone = phone.enabled && (pad || !!phone.call);
+  const closePad = () => {
+    setPad(false);
+    requestAnimationFrame(() => keypadToggle.current?.focus());
+  };
+  const [line, setLine] = useState("");
+  useEffect(() => {
+    const contact = scope && takeContactNumber(scope);
+    if (contact) { setQuery(contact.number); setLine(contact.line ?? ""); }
+  }, [scope]);
+  const search = t(phone.enabled ? "meet.phone.search" : "meet.calls.search");
   const [chosen, setChosen] = useState<string[]>([]);
+  const dialing = phone.enabled && !chosen.length && /^[+0-9 .()-]+$/.test(query.trim());
   const [history, setHistory] = useState<CallView[]>([]);
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
@@ -364,21 +383,26 @@ function Calls({ off }: { off: boolean }) {
     try { go(`call/${(await callCapability<{ call: CallView }>("meet.call.start", { users: chosen })).call.id}`); } catch (error) { setProblem(errorText(error)); }
   };
   const when = displayDateFormatter(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  const showHero = !query.trim() && shown.length === 0 && history.length === 0;
+  const mixed = [...history.map(call => ({ at: call.createdAt, call })), ...phoneHistory.map(row => ({ at: row.at, row }))].sort((a, b) => b.at - a.at);
+  const showHero = !phone.enabled && !query.trim() && shown.length === 0 && history.length === 0;
   return <section className="mh-calls" aria-label={t("meet.home.calls")}>
-    <div className="mh-calls-card">
-      <div className="mh-calls-search">
-        <label className="mh-calls-input"><Search size={24}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("meet.calls.search")} aria-label={t("meet.calls.search")}/></label>
-        <button type="button" className="mh-pill mh-pill-new" disabled={off || !chosen.length} title={off ? t("meet.home.callsOff") : undefined} onClick={ring}><Phone size={20}/><span>{chosen.length > 1 ? t("meet.calls.callGroup", { count: chosen.length }) : t("meet.calls.call")}</span></button>
-      </div>
-    </div>
+    {!phone.minimized && <div className={focusedPhone ? "mp-surface" : "mh-calls-card"}>
+      {!focusedPhone && <div className="mh-calls-search">
+        <label className="mh-calls-input"><Search size={24}/><input value={query} onChange={(event) => { setLine(""); setQuery(event.target.value); }} placeholder={search} aria-label={search}/></label>
+        {phone.enabled && !chosen.length && <button type="button" ref={keypadToggle} className="mp-toggle mp-phone-icon" aria-label={t("meet.phone.keypad")} title={t("meet.phone.keypad")} onClick={() => { if (!dialing) setQuery(""); setPad(true); }}><Dialpad size={24}/></button>}
+        {(!phone.enabled || chosen.length > 0) && <button type="button" className="mh-pill mh-pill-new" disabled={off || !chosen.length} title={off ? t("meet.home.callsOff") : undefined} onClick={ring}><Phone size={20}/><span>{chosen.length > 1 ? t("meet.calls.callGroup", { count: chosen.length }) : t("meet.calls.call")}</span></button>}
+      </div>}
+      {phone.enabled && !focusedPhone && !!chosen.length && <button type="button" className="mh-pill mh-pill-join" onClick={() => setChosen([])}>{t("meet.phone.clear")}</button>}
+      {phone.enabled && <PhonePanel failure={phoneHistory.find(row => row.id === phone.lastCall && row.result === "failed")}
+        query={query} setQuery={setQuery} members={members} selected={!!chosen.length} pad={pad} closePad={closePad} line={line} setLine={setLine}/>}
+    </div>}
     {problem && <p className="mh-problem" role="alert">{problem}</p>}
     {showHero ? <div className="mh-calls-hero">
       <CallsIllustration/>
       <h2>{t("meet.calls.heroTitle")}</h2>
       <p>{t("meet.calls.heroSubtitle")}</p>
     </div> : <>
-      {shown.length > 0 && <div className="mh-calls-section">
+      {!focusedPhone && !dialing && shown.length > 0 && <div className="mh-calls-section">
         <h2 className="mh-calls-heading"><Users size={18}/>{t("meet.calls.people")}</h2>
         <ul className="mh-people">
           {shown.map((member) => <li key={member.userId}>
@@ -387,21 +411,25 @@ function Calls({ off }: { off: boolean }) {
               <Avatar id={member.userId} name={member.name} picture={member.picture} size={40}/>
               <span><strong>{member.name}</strong>{member.email && <small>{member.email}</small>}</span>
             </label>
+            {phone.extensions?.filter(x => x.user === member.userId).map(x => <button type="button" key={x.number} disabled={!!chosen.length} className="mh-pill mh-pill-join" onClick={() => { setLine(""); setQuery(x.number); setPad(true); }}>{t("meet.phone.extension", { number: x.number })}</button>)}
           </li>)}
         </ul>
       </div>}
-      <div className="mh-calls-section">
+      {(!focusedPhone || phone.minimized) && <div className="mh-calls-section">
         <h2 className="mh-calls-heading">{t("meet.calls.history")}</h2>
-        {!history.length && <p className="mh-quiet">{t("meet.calls.noHistory")}</p>}
+        {!mixed.length && <p className="mh-quiet">{t("meet.calls.noHistory")}</p>}
         <ul className="mh-history">
-          {history.map((call) => <li key={call.id}>
+          {mixed.map(entry => {
+            if ("row" in entry) return <PhoneHistory key={entry.row.id} row={entry.row} when={when(entry.row.at)} dial={() => { setQuery(entry.row.number); setLine(entry.row.line ?? ""); }}/>;
+            const call = entry.call;
+            return <li key={call.id}>
             <span className="mh-history-icon" aria-hidden="true"><Phone size={18}/></span>
             <span><strong>{call.createdBy === me ? t("meet.calls.outgoing") : t("meet.calls.incoming", { name: name(call.createdBy) })}</strong>
               <small>{when(call.createdAt)} · {t(`meet.calls.state.${call.state === "ended" || call.state === "failed" ? "ended" : "live"}`)}</small></span>
-            {call.state !== "ended" && call.state !== "failed" && <button type="button" className="mh-pill mh-pill-join" disabled={off} title={off ? t("meet.home.callsOff") : undefined} onClick={() => go(`call/${call.id}`)}>{t("meet.home.join")}</button>}
-          </li>)}
+            {!phone.call && call.state !== "ended" && call.state !== "failed" && <button type="button" className="mh-pill mh-pill-join" disabled={off} title={off ? t("meet.home.callsOff") : undefined} onClick={() => go(`call/${call.id}`)}>{t("meet.home.join")}</button>}
+          </li>; })}
         </ul>
-      </div>
+      </div>}
     </>}
   </section>;
 }

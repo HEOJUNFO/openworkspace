@@ -177,7 +177,8 @@ export type AttachMedia = (ctx: ExecutionContext, answer: JoinAnswer) => Promise
 
 export function createCallService(repository: RtcRepository, directory: Pick<Memberships, "of" | "people" | "memberDisplay">,
   events: Pick<Events, "publish">, now = Date.now, attach: AttachMedia = async (_ctx, answer) => answer,
-  options: { membership?: boolean; meetingLimit?(): Promise<number>; maxDurationMinutes?(workspace: string): Promise<number>; presenting?(workspace: string, call: string): CallPresentation | undefined } = {}): RtcCallService {
+  options: { phoneBusy?(workspace: string, user: string): boolean; membership?: boolean; meetingLimit?(): Promise<number>; maxDurationMinutes?(workspace: string): Promise<number>; presenting?(workspace: string, call: string): CallPresentation | undefined } = {}): RtcCallService {
+  const { phoneBusy } = options;
   const rules = new Map<string, CallOriginRules>();
   const restrictListeners = new Set<(notice: CallRestrictionNotice) => void | Promise<void>>();
   const emit = (ctx: ExecutionContext, type: string, id: string, data: Record<string, unknown>) =>
@@ -291,6 +292,7 @@ export function createCallService(repository: RtcRepository, directory: Pick<Mem
     // Display names can be fetched ahead of the transaction. Membership itself is checked again under the write lock.
     const people = new Map((await directory.people(ctx.workspace, ids)).map(p => [p.id, p.name]));
     return repository.atomically(ctx.workspace, async store => {
+      if (phoneBusy?.(ctx.workspace, ctx.actor.id)) throw conflict("End the phone call first.");
       const at = now(), id = randomUUID();
       const key = input.operationId ?? ctx.idempotencyKey;
       const operationId = key && createHash("sha256").update(JSON.stringify([ctx.actor.id, ctx.delegation?.client, ctx.delegation?.grant, input.origin, key])).digest("hex");
@@ -377,6 +379,7 @@ export function createCallService(repository: RtcRepository, directory: Pick<Mem
   }
 
   async function enter(store: RtcRepository, ctx: ExecutionContext, c: CallRecord, options: JoinCall, answer: boolean): Promise<JoinAnswer> {
+    if (phoneBusy?.(ctx.workspace, ctx.actor.id)) throw conflict("End the phone call first.");
     const old = await store.participantOf(c.workspace, c.id, ctx.actor.id);
     // An agent's participant is made by its appointment alone, never by a join in its account's name.
     if (old?.kind === "agent") throw hidden();

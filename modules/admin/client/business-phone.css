@@ -1,0 +1,78 @@
+.bp-phone { display: flex; flex-direction: column; gap: 16px; }
+.bp-phone h2, .bp-phone h3, .bp-phone p { margin: 0; }
+.bp-row, .bp-phone h2, .bp-phone h3, .bp-phone label:not(.ad-field), .bp-providers, .bp-actions, .bp-steps, .bp-steps li, .bp-ok { display: flex; align-items: center; gap: 10px; }
+.bp-row, .bp-providers, .bp-actions { flex-wrap: wrap; }
+.bp-row { justify-content: space-between; }
+.bp-phone h3 { font-size: var(--ow-font-size-16); font-weight: var(--ow-font-weight-medium); }
+.bp-phone input[type=checkbox]:not([role="switch"]) { width: 18px; height: 18px; accent-color: var(--ow-color-primary); }
+.bp-phone .ad-button { display: inline-flex; align-items: center; gap: 6px; justify-content: center; }
+.bp-phone .bp-toggle { color: var(--ow-color-primary); font-weight: var(--ow-font-weight-medium); }
+.bp-list, .bp-line { border: 1px solid var(--ow-color-outline-variant); border-radius: var(--ow-radius-16); overflow: hidden; }
+.bp-list { overflow-y: auto; max-height: 300px; }
+.bp-list .bp-row, .bp-line { padding: 10px 16px; min-height: 52px; }
+.bp-list .bp-row + .bp-row { border-block-start: 1px solid var(--ow-color-outline-variant); }
+.bp-list .ad-input { max-width: 110px; text-align: center; font-variant-numeric: tabular-nums; }
+.bp-list label + label { color: var(--ow-color-on-surface-variant); }
+.bp-wizard { display: grid; gap: 16px; min-width: 0; }
+.bp-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(248px,100%),1fr)); gap: 16px; }
+.bp-phone details > summary { cursor: pointer; padding: 6px 0; color: var(--ow-color-primary); }
+.bp-phone .ad-field { min-width: 0; }
+.bp-phone .ad-input { width: 100%; }
+.bp-wizard .ad-field, .bp-wizard .ad-input, .bp-test .ad-input { max-width: none; }
+.bp-phone fieldset { display: flex; gap: 12px; flex-wrap: wrap; border: 1px solid var(--ow-color-outline-variant); border-radius: var(--ow-radius-12); padding: 16px; }
+.bp-steps { padding: 14px 18px; margin: 0; background: var(--ow-color-surface-container-low); border-radius: var(--ow-radius-16); justify-content: space-between; }
+.bp-steps li { color: var(--ow-color-on-surface-variant); }
+.bp-steps b { display: grid; place-items: center; min-width: 26px; height: 26px; border-radius: var(--ow-radius-circle); background: var(--ow-color-surface-container-high); }
+.bp-steps li[aria-current] { color: var(--ow-color-primary); font-weight: var(--ow-font-weight-medium); }
+.bp-steps li[aria-current] b { background: var(--ow-color-primary); color: var(--ow-color-on-primary); }
+.bp-actions { justify-content: flex-end; }
+.bp-directions { display: grid; align-items: start; grid-template-columns: repeat(auto-fit,minmax(min(334px,100%),1fr)); gap: 16px; }
+.bp-direction {
+  min-width: 0; display: grid; align-content: start; gap: 12px; padding: 18px; overflow-wrap: anywhere;
+  border: 1px solid var(--ow-color-outline-variant); border-radius: var(--ow-radius-16);
+}
+.bp-direction:has(.bp-direction-head :checked) { border-color: var(--ow-color-primary); }
+.bp-direction-head { cursor: pointer; font-weight: var(--ow-font-weight-medium); }
+.bp-direction .bp-grid { grid-template-columns: repeat(auto-fit,minmax(min(132px,100%),1fr)); }
+.bp-direction .ad-hint { margin: 0; }
+.bp-ok { color: var(--ow-color-success); }
+@media (max-width: 600px) {
+  .bp-steps { font-size: var(--ow-font-size-12); padding: 10px; }
+  .bp-steps li { flex-direction: column; text-align: center; }
+  .bp-phone .bp-providers { align-items: stretch; flex-direction: column; }
+}
+
+.bp-connection { border: 1px solid var(--ow-color-outline-variant); border-radius: var(--ow-radius-16); overflow: hidden; }
+.bp-head { background: var(--ow-color-surface-container-low); padding: 14px 18px; }
+.bp-identity, .bp-shared { display: flex; gap: 12px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.bp-identity > span {
+  display: grid; width: 40px; height: 40px; flex-shrink: 0; place-items: center; border-radius: var(--ow-radius-12);
+  background: var(--ow-color-primary-container); color: var(--ow-color-on-primary-container);
+}
+.bp-registration {
+  display: inline-block; padding: 2px 8px; margin-inline-start: 10px; font-size: var(--ow-font-size-12);
+  border-radius: var(--ow-radius-12); background: var(--ow-color-surface-container-high);
+}
+.bp-registration[data-state="registered"] { color: var(--ow-color-on-success-container); background: var(--ow-color-success-container); }
+.bp-registration[data-state="failedRegistration"] { color: var(--ow-color-on-error-container); background: var(--ow-color-error-container); }
+.bp-overview { display: grid; gap: 4px; min-width: 0; }
+.bp-phone .bp-line { border: none; border-radius: 0; padding: 18px; overflow-wrap: anywhere; line-height: 1.55; }
+.bp-line + .bp-line { border-top: 1px solid var(--ow-color-outline-variant); }
+.bp-diagnostics { margin-top: 8px; font-size: var(--ow-font-size-14); }
+.bp-diagnostics summary span { color: var(--ow-color-error); font-variant-numeric: tabular-nums; }
+.bp-diagnostic-body, .bp-shared {
+  padding: 16px; margin-top: 8px; background: var(--ow-color-surface-container-low);
+  border-radius: var(--ow-radius-12); font-size: var(--ow-font-size-14); line-height: 1.55;
+}
+.bp-diagnostic-body { display: grid; gap: 12px; }
+.bp-shared svg { flex-shrink: 0; color: var(--ow-color-primary); }
+.bp-shared p { color: var(--ow-color-on-surface-variant); }
+.bp-test { justify-content: flex-start; border-top: 1px solid var(--ow-color-outline-variant); padding-top: 12px; align-items: flex-end; }
+.bp-test .ad-field { flex: 1 1 190px; max-width: 340px; margin: 0; }
+.bp-test p { flex-basis: 100%; }
+.bp-failure { padding: 10px 14px; background: var(--ow-color-error-container); color: var(--ow-color-on-error-container); border-radius: var(--ow-radius-8); }
+.bp-choices { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.bp-choices label { padding: 8px 12px; border-radius: var(--ow-radius-16); background: var(--ow-color-surface-container-low); }
+.bp-choices label:has(:checked) { background: var(--ow-color-primary-container); color: var(--ow-color-on-primary-container); }
+.bp-phone fieldset, .bp-phone .bp-connection, .bp-diagnostic-body > * { min-width: 0; }
+.bp-phone code { overflow-wrap: anywhere; }

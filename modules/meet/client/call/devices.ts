@@ -29,6 +29,11 @@ export async function listDevices(): Promise<Devices> {
   };
 }
 
+/** Route before playback so a failed headset selection cannot send the call to another output. */
+export async function routeSpeaker(element: HTMLAudioElement, sink = "") {
+  if ((element.sinkId ?? "") !== sink) await element.setSinkId(sink);
+}
+
 /** The camera's constraints: the chosen device, or the front or back camera of a phone. */
 export const videoConstraints = (camera?: string, facing?: "user" | "environment"): MediaTrackConstraints => ({
   ...(camera ? { deviceId: { exact: camera } } : facing ? { facingMode: facing } : {}), width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 },

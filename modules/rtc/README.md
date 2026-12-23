@@ -21,6 +21,10 @@ An admitted participant can raise or lower their own hand. Hosts and co-hosts us
 
 Deployment administrators can configure the installation's STUN and TURN URLs, credential lifetime and write-only TURN key in **Admin › Apps › Calls › Call relays**. Save and check runs the STUN and TURN diagnostics. New calls and ICE restarts use the new profile immediately. **Use host settings** restores the original configuration.
 
+### Business phone
+
+[OWS Phone](../../services/phone/README.md) adds optional audio extensions and company lines to Meet and Admin. The RTC module owns telephone permissions, routing, call leases and history. Its private Rust child owns WebRTC, SIP and RTP. Use `rtc.phone.status` and `rtc.phone.history` to inspect one's own service and calls. Live media control is restricted to interactive sessions. See [PHONE-001 to PHONE-018](../../docs/requirements-phone.md) and [the design](../../docs/design/phone.md).
+
 ### Running Meet on OWS media machines
 
 Single-address mode remains the default. A cluster can distribute **different calls** across media machines in one region. By default each call uses the workers of one SFU. A configured [origin and edge](../../services/media/README.md#scheduled-media-relay) can also share one call. A browser connects directly to its announced ICE ports or through TURN. Only control RPC crosses the cluster's mutual TLS connection.

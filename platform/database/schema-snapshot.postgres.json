@@ -1,7 +1,7 @@
 {
   "engine": "postgres",
-  "lastMigrationId": 881,
-  "migrationCount": 379,
+  "lastMigrationId": 882,
+  "migrationCount": 380,
   "migrations": {
     "1": {
       "name": "files",
@@ -1518,9 +1518,13 @@
     "881": {
       "name": "copilot: personal review references between project bindings",
       "sha256": "821da538bc3830f263e104dfa8ce73a88af3eb8e404391297d47099b8b1eef09"
+    },
+    "882": {
+      "name": "organization phone settings and participant history",
+      "sha256": "e5b3bd835025559cef4e32623aad091215beab0be9e3c1a0f0af8a23e333cb39"
     }
   },
-  "migrationsHash": "39917157fbda055060eb23f9fc64aec2527516468d0cf67c54c637b71b00d3bc",
+  "migrationsHash": "a3378ea261c21045b22d43bd382ecffdfcb95f4c8390d16fabe70f66f2f33597",
   "schemaVersion": 1,
   "tables": {
     "account_links": {
@@ -47591,6 +47595,113 @@
           "user_id"
         ]
       ]
+    },
+    "rtc_phone_history": {
+      "columns": {
+        "call_id": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 3,
+          "type": "text"
+        },
+        "record": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 0,
+          "type": "text"
+        },
+        "started_at": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 0,
+          "type": "bigint"
+        },
+        "user_id": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 2,
+          "type": "text"
+        },
+        "workspace_id": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 1,
+          "type": "text"
+        }
+      },
+      "foreignKeys": [
+        {
+          "from": [
+            "workspace_id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "table": "workspaces",
+          "to": [
+            "id"
+          ]
+        }
+      ],
+      "indexes": {
+        "rtc_phone_recent": {
+          "definition": "CREATE INDEX rtc_phone_recent ON public.rtc_phone_history USING btree (workspace_id, user_id, started_at DESC, call_id)",
+          "unique": false
+        }
+      },
+      "primaryKey": [
+        "workspace_id",
+        "user_id",
+        "call_id"
+      ],
+      "uniqueConstraints": []
+    },
+    "rtc_phone_settings": {
+      "columns": {
+        "revision": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 0,
+          "type": "integer"
+        },
+        "settings": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 0,
+          "type": "text"
+        },
+        "workspace_id": {
+          "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 1,
+          "type": "text"
+        }
+      },
+      "foreignKeys": [
+        {
+          "from": [
+            "workspace_id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "table": "workspaces",
+          "to": [
+            "id"
+          ]
+        }
+      ],
+      "indexes": {},
+      "primaryKey": [
+        "workspace_id"
+      ],
+      "uniqueConstraints": []
     },
     "rtc_room_bindings": {
       "columns": {

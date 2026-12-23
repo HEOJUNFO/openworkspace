@@ -89,6 +89,7 @@ export default {
   "contacts.notes": "备注",
   "contacts.name": "姓名",
   "contacts.email": "电子邮件",
+  "contacts.callInMeet": "在 Meet 中拨号",
   "contacts.phone": "电话号码",
   "contacts.addEmail": "添加电子邮件",
   "contacts.addPhone": "添加电话",

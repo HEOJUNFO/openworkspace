@@ -228,6 +228,23 @@ const floorGrant = (big: string) => `
   ALTER TABLE rtc_voice_sessions ADD COLUMN floor_granted_at ${big};
 `;
 
+const phone = (big: string) => `
+  CREATE TABLE rtc_phone_settings (
+    workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL,
+    settings TEXT NOT NULL
+  );
+  CREATE TABLE rtc_phone_history (
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL,
+    call_id TEXT NOT NULL,
+    started_at ${big} NOT NULL,
+    record TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, user_id, call_id)
+  );
+  CREATE INDEX rtc_phone_recent ON rtc_phone_history(workspace_id,user_id,started_at DESC,call_id);
+`;
+
 export const rtcMigrations: Migration[] = [
   { id: 287, name: "organizer-enabled attendance in one meeting call", sqlite: attendance("INTEGER"), postgres: attendance("BIGINT") },
   { id: 120, name: "calls, invitations, participants and device publishing seats", sqlite: tables("INTEGER"), postgres: tables("BIGINT") },
@@ -237,9 +254,10 @@ export const rtcMigrations: Migration[] = [
     sqlite: agents("INTEGER") + sessions("INTEGER"), postgres: agents("BIGINT") + sessions("BIGINT") },
   { id: 415, name: "persisted speaking floor grant per call voice session",
     sqlite: floorGrant("INTEGER"), postgres: floorGrant("BIGINT") },
+  { id: 882, name: "organization phone settings and participant history", sqlite: phone("INTEGER"), postgres: phone("BIGINT") },
   ...rtcHearingMigrations,
 ];
-export const rtcTables = ["rtc_calls", "rtc_invitations", "rtc_participants", "rtc_endpoints", "rtc_room_bindings", "rtc_media_objects", "rtc_attendance", "rtc_attendance_intervals", "rtc_call_agents", "rtc_voice_sessions", ...rtcHearingTables] as const;
+export const rtcTables = ["rtc_calls", "rtc_invitations", "rtc_participants", "rtc_endpoints", "rtc_room_bindings", "rtc_media_objects", "rtc_attendance", "rtc_attendance_intervals", "rtc_call_agents", "rtc_voice_sessions", "rtc_phone_history", "rtc_phone_settings", ...rtcHearingTables] as const;
 
 const optional = <T>(value: T | null) => value === null ? undefined : value;
 const number = (value: number | string | null) => value === null ? undefined : Number(value);

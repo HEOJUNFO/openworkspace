@@ -5596,6 +5596,8 @@ export default {
   "flows.actionInput.rtc.participant.restrict.call.hint": "从通话列表、来电通知、事件或发起应用中获取通话标识。",
   "flows.actionInput.rtc.participant.restrict.participant.hint": "从通话详情获取参与者标识。",
   "flows.actionInput.rtc.participant.restrict.reason.hint": "可私下说明静音原因，如背景噪声。",
+  "flows.actionInput.rtc.phone.prepare.line.label": "外呼线路",
+  "flows.actionInput.rtc.phone.prepare.number.label": "目标号码",
 
   "flows.actionInput.sites.analytics.get.days.hint": "按 UTC 自然日回溯，默认 30 天。",
   "flows.actionInput.sites.analytics.get.site.hint": "从网站列表或创建结果获取网站标识。",

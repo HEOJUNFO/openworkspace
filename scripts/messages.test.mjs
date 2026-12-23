@@ -192,3 +192,21 @@ test("Office starters and files using older template IDs resolve in Chinese", as
   }
   assert.deepEqual(missingMessages("zh-CN").filter(({ id }) => id.startsWith("office.template.")), []);
 });
+
+test("Meet telephone outcomes and Admin line options have English and Chinese messages", async () => {
+  const admin = ["twilio", "telnyx", "sip"];
+  const dynamic = {
+    admin: [...admin, ...admin.map(key => key + "Hint"), ...admin.map(key => key + "Steps"),
+      "connect", "assign", "review", "register", "digest", "ip", "both", "verification", "country", "outboundProfile",
+      "pending", "registered", "failedRegistration", "identity", "budget", "limit", "credentials", "rejected", "destination", "incompatible", "busy", "unreachable"],
+    meet: ["ringing", "connecting", "connected", "interrupted", "ended", "missed", "declined", "cancelled", "failed",
+      "busy", "occupied", "failure", "mic", "codec", "audio", "transferred", "elsewhere", "transferFailed", "refused"],
+  };
+  for (const [module, keys] of Object.entries(dynamic)) {
+    const english = (await import(`../modules/${module}/client/messages.ts`)).default;
+    const chinese = (await import(`../modules/${module}/client/messages.zh-CN.ts`)).default;
+    const prefix = module + ".phone.";
+    for (const key of keys) assert.ok(english[prefix + key]?.trim(), prefix + key);
+    for (const key of Object.keys(english).filter(key => key.startsWith(prefix))) assert.ok(chinese[key]?.trim(), key);
+  }
+});

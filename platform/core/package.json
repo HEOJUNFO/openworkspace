@@ -27,6 +27,7 @@
     "./member-portraits": "./src/member-portraits.ts",
     "./api": "./src/api.ts",
     "./calendar-occurrence": "./src/calendar-occurrence.ts",
+    "./phone": "./src/phone.ts",
     "./call": "./src/call.ts",
     "./call-artifacts": "./src/call-artifacts.ts",
     "./call-attendance": "./src/call-attendance.ts",

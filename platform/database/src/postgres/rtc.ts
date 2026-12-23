@@ -21,6 +21,21 @@ const marks = (count: number, from = 1) => Array.from({ length: count }, (_, ind
 export function postgresRtc(database: PostgresDatabase): RtcRepository {
   const one = <Row, Out>(rows: Row[], read: (row: Row) => Out) => rows[0] === undefined ? undefined : read(rows[0]);
   return repositoryOf<RtcRepository>(database, {
+    async phoneSettings(on) { return (await on.query<{ workspace_id: string; settings: string }>("SELECT workspace_id, settings FROM rtc_phone_settings")).rows; },
+    async setPhoneSettings(on, ws, expected, settings) { return (await on.query("INSERT INTO rtc_phone_settings (workspace_id, revision, settings) VALUES ($1, $2, $3) ON CONFLICT (workspace_id) DO UPDATE SET settings=excluded.settings, revision=excluded.revision WHERE rtc_phone_settings.revision=$4", [ws, expected + 1, settings, expected])).rowCount === 1; },
+    async putPhoneRecord(on, ws, user, id, at, record) { (await on.query("INSERT INTO rtc_phone_history (workspace_id, user_id, call_id, started_at, record) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (workspace_id, user_id, call_id) DO UPDATE SET record=excluded.record", [ws, user, id, at, record])); },
+    async phoneRecords(on, ws, user, before, limit) { return (await on.query<{ record: string }>("SELECT record FROM rtc_phone_history WHERE workspace_id=$1 AND user_id=$2 AND started_at<$3 ORDER BY started_at DESC, call_id LIMIT $4", [ws, user, before, limit])).rows.map(row => row.record); },
+    async expirePhoneRecords(on, ws, before) { (await on.query("DELETE FROM rtc_phone_history WHERE workspace_id=$1 AND started_at<$2", [ws, before])); },
+    async phoneUsage(on, ws, since) {
+      const query = `SELECT record::jsonb->>'line' AS line, (coalesce(record::jsonb->>'originIncoming', record::jsonb->>'incoming'))::boolean AS incoming,
+        (record::jsonb->>'revision')::int AS revision, count(*)::int AS calls, max(coalesce(record::jsonb->>'firstAnswered', record::jsonb->>'answered')::bigint) AS latest,
+        sum(greatest(0, (record::jsonb->>'ended')::bigint - coalesce(record::jsonb->>'firstAnswered', record::jsonb->>'answered')::bigint)) AS duration
+        FROM rtc_phone_history WHERE workspace_id=$1 AND started_at>=$2 AND record::jsonb->>'line' IS NOT NULL AND coalesce((record::jsonb->>'secondary')::boolean, false) = false GROUP BY 1, 2, 3`;
+      const result = await on.query<{ line: string; incoming: boolean; revision: number; calls: number; latest: string | null; duration: string }>(query, [ws, since]);
+      return result.rows.map(row => ({ line: row.line, incoming: row.incoming, revision: row.revision, calls: row.calls,
+        seconds: Math.round(Number(row.duration) / 1000), latest: row.latest ? Number(row.latest) : undefined }));
+    },
+    async phoneOccupied(on, ws, user) { return Boolean((await on.query("SELECT 1 FROM rtc_endpoints WHERE workspace_id=$1 AND user_id=$2 AND left_at IS NULL AND state IN ('connected','joining','reconnecting') LIMIT 1", [ws, user])).rowCount); },
     async attendanceSetting(on, ws, call) {
       const row = (await on.query<{ enabled: number; version: number }>("SELECT enabled,version FROM rtc_attendance WHERE workspace_id=$1 AND call_id=$2", [ws, call])).rows[0];
       return row && { enabled: !!row.enabled, version: row.version };

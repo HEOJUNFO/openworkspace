@@ -1,5 +1,5 @@
 import { pendingButton } from "@open-workspace/client-core/ui/usePendingAction";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { inCall, watchInCall } from "@open-workspace/client-core/capture/call-presence";
 import { useT } from "@open-workspace/client-core/i18n";
@@ -9,7 +9,8 @@ import { Button } from "@open-workspace/client-core/ui/Button";
 import { Phone, SupportAgent, Video } from "@open-workspace/client-core/ui/icons";
 import type { InvitationView } from "@open-workspace/core/call";
 import type { EventEnvelope } from "@open-workspace/core/event";
-import { useSession } from "@open-workspace/client-core/account";
+import { mountPhone, usePhone } from "./call/phone";
+import { sessionScope, useSession } from "@open-workspace/client-core/account";
 import { errorText } from "@open-workspace/client-core/shell";
 import { answerInWindow } from "./CallWindow";
 import { CALL_SLOT, roomKey } from "./call/kept";
@@ -24,9 +25,18 @@ interface AttendingAvailability {
   reason?: string;
 }
 
+const PhoneOverlay = lazy(() => import("./PhoneCall").then(module => ({ default: module.PhoneOverlay })));
+
+function PhonePresence() {
+  const scope = sessionScope(useSession());
+  const { call } = usePhone();
+  useEffect(() => scope ? mountPhone(scope) : undefined, [scope]);
+  return call ? <Suspense fallback={null}><PhoneOverlay/></Suspense> : null;
+}
+
 export default function Ringer() {
   const session = useSession();
-  return session?.principal && !session.servicesOff?.includes(CALLS_SERVICE) ? <IncomingCalls/> : null;
+  return session?.principal && !session.servicesOff?.includes(CALLS_SERVICE) ? <><IncomingCalls/><PhonePresence key={sessionScope(session)}/></> : null;
 }
 
 function IncomingCalls() {

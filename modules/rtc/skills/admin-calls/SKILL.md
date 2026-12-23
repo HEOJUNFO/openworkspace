@@ -12,6 +12,14 @@ Open Workspace {{version}}. Use this when calls have no audio or video, when som
 
 Almost everything here is the **deployment's**: `WORKSPACE_` variables of the server and of the services, set on their machines and read at start. The organization's own choices are few and are settings in Admin › Apps › Calls. You read the checks and explain; the administrator of the machines acts.
 
+## Business phone
+
+Deployment controls are `setting:workspace.phoneBinary`, `setting:workspace.phoneSipBind`, `setting:workspace.phonePublicIp`, `setting:workspace.phoneHosts`, `setting:workspace.phoneSources`, `setting:workspace.phoneMedia`, `setting:workspace.phonePorts`. Keep all SIP addresses unset for extensions alone.
+
+For incoming TLS, set `setting:workspace.phoneTlsBind`, `setting:workspace.phoneTlsCert` and `setting:workspace.phoneTlsKey` on the server. Supply only local PEM file paths. Set `setting:workspace.phoneTlsCa` only when outbound TLS requires a custom trust bundle. Use TLS for SDES-SRTP. Add other numbers to the same connection and review the members who ring and those who can dial separately. A signaling probe sends OPTIONS. Review actual test calls in Meet before dialing and check provider restrictions with the displayed SIP and provider codes.
+
+Use `capability:rtc.phone.settings` in Admin → Apps → Calls to review extensions and line health. Only organization administrators can use `capability:rtc.phone.configure` there. Check the draft before publishing it. Check never places a test call. A registered SIP account may displace an existing handset when activated. Review the provider's inbound and outbound setup separately. Phone credentials belong only in the private Admin field. Direct the operator to the Phone service guide for the trusted signaling and media networks.
+
 ## Rules
 
 1. **Never ask for a secret, and never repeat one.** Do not ask the administrator to type a password, a token, a key or a client secret into this conversation, and never pass one to a capability yourself. Send them to the Admin field that takes it, named below, and go on once the state says it is set. A capability whose answer shows a secret once is the administrator's to run, in Admin or in their own terminal; if one reaches you anyway, do not repeat it.

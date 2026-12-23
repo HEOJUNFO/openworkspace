@@ -5,7 +5,7 @@ import { loadMediaDevice } from "./call/device";
 import { openSignaling } from "./call/signaling";
 import { startCallMedia, type CallMedia, type CallMediaState } from "./call/session";
 
-import { routeSpeaker } from "./AudioCheck";
+import { routeSpeaker } from "./call/devices";
 
 /**
  * The device's media in the call it joined (call/session.ts): opened with the join's grant where the call has media,

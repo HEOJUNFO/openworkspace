@@ -71,6 +71,18 @@ export function sqliteRtc(database: SqliteDatabase): RtcRepository {
     FROM rtc_attendance_intervals i JOIN rtc_participants p ON p.workspace_id=i.workspace_id AND p.call_id=i.call_id AND p.user_id=i.user_id
     WHERE i.workspace_id=? AND i.call_id=? AND i.ended_at IS NOT NULL ORDER BY i.user_id,i.started_at,i.ended_at`);
   return repositoryOf<RtcRepository>(database, {
+    phoneSettings: () => (sql("SELECT workspace_id, settings FROM rtc_phone_settings").all() as { workspace_id: string; settings: string }[]),
+    setPhoneSettings: (ws, expected, settings) => sql("INSERT INTO rtc_phone_settings (workspace_id, revision, settings) VALUES (?, ?, ?) ON CONFLICT (workspace_id) DO UPDATE SET settings=excluded.settings, revision=excluded.revision WHERE rtc_phone_settings.revision=?").run(ws, expected + 1, settings, expected).changes === 1,
+    putPhoneRecord: (ws, user, id, at, record) => void sql("INSERT INTO rtc_phone_history (workspace_id, user_id, call_id, started_at, record) VALUES (?, ?, ?, ?, ?) ON CONFLICT (workspace_id, user_id, call_id) DO UPDATE SET record=excluded.record").run(ws, user, id, at, record),
+    phoneRecords: (ws, user, before, limit) => (sql("SELECT record FROM rtc_phone_history WHERE workspace_id=? AND user_id=? AND started_at<? ORDER BY started_at DESC, call_id LIMIT ?").all(ws, user, before, limit) as { record: string }[]).map(row => row.record),
+    expirePhoneRecords: (ws, before) => void sql("DELETE FROM rtc_phone_history WHERE workspace_id=? AND started_at<?").run(ws, before),
+    phoneUsage: (ws, since) => (sql(`SELECT json_extract(record,'$.line') AS line, coalesce(json_extract(record,'$.originIncoming'), json_extract(record,'$.incoming')) AS incoming,
+      json_extract(record,'$.revision') AS revision, count(*) AS calls, max(coalesce(json_extract(record,'$.firstAnswered'), json_extract(record,'$.answered'))) AS latest,
+      sum(max(0, coalesce(json_extract(record,'$.ended') - coalesce(json_extract(record,'$.firstAnswered'), json_extract(record,'$.answered')), 0))) AS duration
+      FROM rtc_phone_history WHERE workspace_id=? AND started_at>=? AND json_extract(record,'$.line') IS NOT NULL AND coalesce(json_extract(record,'$.secondary'), 0) = 0
+      GROUP BY 1, 2, 3`).all(ws, since) as { line: string; incoming: number; revision: number; calls: number; latest: number | null; duration: number }[])
+      .map(row => ({ line: row.line, incoming: !!row.incoming, revision: row.revision, calls: row.calls, seconds: Math.round(row.duration / 1000), latest: row.latest ?? undefined })),
+    phoneOccupied: (ws, user) => Boolean(sql("SELECT 1 FROM rtc_endpoints WHERE workspace_id=? AND user_id=? AND left_at IS NULL AND state IN ('connected','joining','reconnecting') LIMIT 1").get(ws, user)),
     attendanceSetting: (ws, call) => {
       const row = attendanceSetting.get(ws, call) as { enabled: number; version: number } | undefined;
       return row && { enabled: !!row.enabled, version: row.version };

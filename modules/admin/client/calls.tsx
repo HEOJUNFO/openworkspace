@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "@open-workspace/client-core/account";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
+import BusinessPhone from "./BusinessPhone";
 import { RelaySettings } from "./call-relays";
 import { callCapability as capability } from "@open-workspace/client-core/capabilities";
 import { translateText, useLocale, useT } from "@open-workspace/client-core/i18n";
@@ -48,6 +49,7 @@ export default function Calls() {
   return <>
     <h1>{t("admin.calls.title")}</h1>
     <p className="ad-lead">{t("admin.calls.lead")}</p>
+    <BusinessPhone/>
     {failure && <p className="ad-error" role="alert">{failure}</p>}
     {!report && !failure && <LoadingBar label={t("admin.loading")}/>}
     {deployment && <RelaySettings onSaved={() => void load()}/>}

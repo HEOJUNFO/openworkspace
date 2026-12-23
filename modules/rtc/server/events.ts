@@ -14,6 +14,10 @@ const byAgent = {
 } as const;
 
 export const rtcEvents: EventDefinition[] = [
+  { type: "rtc.phone.configured", version: 1, description: "An administrator updated the organization's phone assignments or connections.",
+    resource: "rtc.phone", data: { type: "object", required: ["revision"], properties: { revision: { type: "integer" } } } },
+  { type: "rtc.phone.ended", version: 1, description: "A business phone call ended. Only its participants can read the call history.",
+    resource: "rtc.phone", data: { type: "object", required: ["id"], properties: { id: { type: "string" } } } },
   event("rtc.call.created", "A call was started from a meeting, a conversation or a direct call.", {
     origin: { type: "string", description: "The origin's type, such as meet.meeting." }, originId: { type: "string" }, mode: { type: "string", enum: ["direct", "group", "meeting"] },
   }),

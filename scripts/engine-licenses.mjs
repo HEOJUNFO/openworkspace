@@ -20,7 +20,7 @@ const allowedPrereleases = new Set([
 ]);
 
 export function cargoWorkspaces(root) {
-  const candidates = ["engines", "services/mail"];
+  const candidates = ["engines", "services/mail", "services/phone"];
   return candidates.filter(dir => existsSync(join(root, dir, "Cargo.toml")) || existsSync(inventory(root, dir)));
 }
 

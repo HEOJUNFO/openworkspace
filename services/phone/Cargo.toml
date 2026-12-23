@@ -1,0 +1,30 @@
+[package]
+name = "open-workspace-phone"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+anyhow = "1"
+ipnet = "2"
+rsipstack = { version = "=0.8.13", default-features = false, features = ["std", "rustls-ring"] }
+rustrtc = "=0.6.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "time", "sync"] }
+tokio-util = "0.7"
+
+[profile.release]
+opt-level = "s"
+strip = true
+lto = "thin"
+codegen-units = 1
+
+# Replace igd's mandatory sync client with the async-only MIT implementation.
+[patch.crates-io]
+igd = { path = "igd-adapter" }
+
+[workspace]
+members = ["igd-adapter"]
+resolver = "3"

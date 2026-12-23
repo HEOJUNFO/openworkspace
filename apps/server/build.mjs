@@ -103,6 +103,7 @@ try {
   await cp(join(root, "dist"), join(temp, "web"), { recursive: true, dereference: true });
   const optionalDependencies = {};
   for (const engine of engines()) {
+    if (engine.onDemand) continue;
     for (const platform of platforms) optionalDependencies[engine.npmPrefix + "-" + platform] = engine.version;
   }
   const manifest = {

@@ -596,6 +596,8 @@ export default {
   "flows.event.rtc.participant.left": "Participant left",
   "flows.event.rtc.participant.removed": "Participant removed",
   "flows.event.rtc.participant.waiting": "Participant waiting",
+  "flows.event.rtc.phone.configured": "Business phone settings changed",
+  "flows.event.rtc.phone.ended": "Business phone call ended",
   "flows.event.sites.binding.changed": "Site data binding changed",
   "flows.event.sites.binding.submitted": "Site data binding submitted",
   "flows.event.sites.home.designated": "Organization home page designated",

@@ -219,6 +219,13 @@ export interface AttendanceInterval {
 export interface AttendanceSetting { enabled: boolean; version: number }
 
 export interface RtcRepository extends RtcHearingRepository {
+  phoneSettings(): Promise<{ workspace_id: string; settings: string }[]>;
+  setPhoneSettings(workspace: string, expected: number, settings: string): Promise<boolean>;
+  putPhoneRecord(workspace: string, user: string, id: string, at: number, record: string): Promise<void>;
+  phoneRecords(workspace: string, user: string, before: number, limit: number): Promise<string[]>;
+  expirePhoneRecords(workspace: string, before: number): Promise<void>;
+  phoneUsage(workspace: string, since: number): Promise<{ line: string; incoming: boolean; calls: number; seconds: number; latest?: number; revision: number }[]>;
+  phoneOccupied(workspace: string, user: string): Promise<boolean>;
   attendanceSetting(workspace: string, call: string): Promise<AttendanceSetting | undefined>;
   putAttendanceSetting(workspace: string, call: string, setting: AttendanceSetting): Promise<void>;
   openAttendance(endpoint: EndpointRecord, id: string, at: number): Promise<void>;

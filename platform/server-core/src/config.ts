@@ -170,6 +170,8 @@ export interface Config {
    * data (BP44; BKP-001, BKP-002), from WORKSPACE_MAIL_BACKUP_DIR.
    */
   mailBackupDir?: string;
+  /** Optional native telephone process and the operator-approved SIP boundary. */
+  phone?: { binary: string; tlsBind?: string; tlsCert?: string; tlsKey?: string; tlsCa?: string; bind?: string; publicIp?: string; hosts: string[]; sources: string[]; media: string[]; ports?: number[] };
   /**
    * Native Rust mail service settings (`open-workspace-mail`, decision 0105), read from WORKSPACE_MAIL_*.
    */
@@ -582,6 +584,19 @@ export function readConfig(given: NodeJS.ProcessEnv = process.env): Config {
     configFile, deploymentFile,
     variables: Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[0].startsWith("WORKSPACE_") && entry[1] !== undefined)),
     testing: env.WORKSPACE_TESTING === "1",
+    phone: env.WORKSPACE_PHONE_BINARY?.trim() ? {
+      binary: resolve(env.WORKSPACE_PHONE_BINARY.trim()),
+      bind: env.WORKSPACE_PHONE_SIP_BIND?.trim() || undefined,
+      tlsBind: env.WORKSPACE_PHONE_TLS_BIND?.trim() || undefined,
+      tlsCert: env.WORKSPACE_PHONE_TLS_CERT?.trim() || undefined,
+      tlsKey: env.WORKSPACE_PHONE_TLS_KEY?.trim() || undefined,
+      tlsCa: env.WORKSPACE_PHONE_TLS_CA?.trim() || undefined,
+      publicIp: env.WORKSPACE_PHONE_PUBLIC_IP?.trim() || undefined,
+      hosts: (env.WORKSPACE_PHONE_HOSTS ?? "").toLowerCase().split(",").map(s => s.trim()).filter(Boolean),
+      sources: (env.WORKSPACE_PHONE_SOURCES ?? "").split(",").map(s => s.trim()).filter(Boolean),
+      media: (env.WORKSPACE_PHONE_MEDIA ?? "").split(",").map(s => s.trim()).filter(Boolean),
+      ports: env.WORKSPACE_PHONE_PORTS?.split("-").map(Number),
+    } : undefined,
     ...processOf(env, node),
     workerInterval: Number(env.WORKSPACE_WORKER_INTERVAL?.trim() || 1000),
     drainMs: Math.max(0, Number(env.WORKSPACE_DRAIN_SECONDS?.trim() || 30) || 0) * 1000,
