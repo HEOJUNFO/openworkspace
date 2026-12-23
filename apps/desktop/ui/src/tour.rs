@@ -158,6 +158,14 @@ impl Tour {
         answer
     }
 
+    /// Makes the window another size, as a person who drags its corner.
+    pub fn resize(&mut self, width: f32, height: f32) {
+        self.update(|window, _| window.resize(size(px(width), px(height))));
+        // A window without a screen says that it changed only together with its scale.
+        self.cx.simulate_window_scale_factor_change(self.window, 2.);
+        self.settle();
+    }
+
     /// Lets what is under way come to an end, for a moment, and draws.
     fn settle(&mut self) {
         self.cx.advance_clock(Duration::from_millis(40));
