@@ -42,6 +42,8 @@ impl Walk {
         tour.wait("body");
         tour.pass(Duration::from_millis(500));
         tour.shot("draft-written-on");
+        // What was said about the draft goes, and the buttons below it are free.
+        tour.pass(Duration::from_secs(6));
         tour.click("discard");
         tour.wait("confirm");
         tour.click("confirm");

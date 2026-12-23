@@ -31,13 +31,21 @@ struct Walk {
     mark: String,
     folder: PathBuf,
     chinese: bool,
+    /// The drafts that were there before.
+    drafts: Vec<String>,
 }
 
 impl Walk {
-    fn begin(look: &str, language: Language, mark: &str) -> Option<Self> {
+    fn begin(
+        name: &str,
+        look: &str,
+        language: Language,
+        size: (f32, f32),
+        mark: &str,
+    ) -> Option<Self> {
         std::env::var_os("OWS_TOUR_ALONE")?;
         let entries = vec![ows_mail::entry()];
-        let mut tour = tour("mail", look, language, (1360., 860.), entries)?;
+        let mut tour = tour(name, look, language, size, entries)?;
         let now = SystemTime::UNIX_EPOCH.elapsed().unwrap().as_secs();
         let mark = format!("{mark}{}", now % 1_000_000);
         let folder = std::env::temp_dir().join(format!("ows-mail-{mark}"));
@@ -45,14 +53,38 @@ impl Walk {
         tour.wait("card mail");
         tour.click("card mail");
         tour.wait("folder inbox");
-        tour.wait("message Budget, draft 3");
+        tour.wait("choose-all");
+        tour.pass(Duration::from_millis(600));
         let chinese = language == Language::Chinese;
-        Some(Self {
+        let mut walk = Self {
             tour,
             mark,
             folder,
             chinese,
-        })
+            drafts: vec![],
+        };
+        walk.drafts = walk.ids("", "drafts");
+        Some(walk)
+    }
+    /// Puts away what the walk wrote, so that the next one finds the mailbox as this one did.
+    fn tidy(&mut self) {
+        for draft in self.ids("", "drafts") {
+            if !self.drafts.contains(&draft) {
+                let input = json!({ "mailbox": MINE, "draft": draft });
+                self.call("mail.draft.discard", input);
+            }
+        }
+        let mark = self.mark.clone();
+        let mine = self.ids(&mark, "all");
+        if !mine.is_empty() {
+            let input = json!({ "mailbox": MINE, "messages": mine, "to": "trash" });
+            self.call("mail.message.move", input);
+        }
+    }
+    fn ids(&mut self, subject: &str, folder: &str) -> Vec<String> {
+        let found = self.find(subject, folder);
+        let ids = found.iter().filter_map(|message| message["id"].as_str());
+        ids.map(str::to_owned).collect()
     }
     fn call(&mut self, id: &str, input: Value) -> Value {
         self.tour
@@ -60,7 +92,10 @@ impl Walk {
     }
     /// What the server finds by a subject, everywhere in the mailbox.
     fn find(&mut self, subject: &str, folder: &str) -> Vec<Value> {
-        let input = json!({ "mailbox": MINE, "subject": subject, "folder": folder });
+        let mut input = json!({ "mailbox": MINE, "folder": folder });
+        if !subject.is_empty() {
+            input["subject"] = subject.into();
+        }
         let found = self.call("mail.message.search", input);
         found["messages"].as_array().unwrap().clone()
     }
@@ -99,9 +134,11 @@ static ALONE: Mutex<()> = Mutex::new(());
 
 fn walk(look: &str, language: Language, mark: &str) {
     let _alone = ALONE.lock();
-    let Some(mut walk) = Walk::begin(look, language, mark) else {
+    let size = (1360., 860.);
+    let Some(mut walk) = Walk::begin("mail", look, language, size, mark) else {
         return;
     };
+    walk.tour.wait("message Budget, draft 3");
     type Part = fn(&mut Walk);
     let parts: [(&str, Part); 13] = [
         ("around", Walk::around),
@@ -127,12 +164,26 @@ fn walk(look: &str, language: Language, mark: &str) {
             part(&mut walk);
         }
     }
+    walk.tidy();
 }
 
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn light_in_chinese() {
     walk("slack:light", Language::Chinese, "A");
+}
+
+/// What is on the screen keeps its names and its buttons in the smallest window there is.
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn in_the_smallest_window() {
+    let _alone = ALONE.lock();
+    let (language, size) = (Language::English, (860., 560.));
+    let Some(mut walk) = Walk::begin("mail-small", "slack:light", language, size, "C") else {
+        return;
+    };
+    walk.small();
+    walk.tidy();
 }
 
 #[test]

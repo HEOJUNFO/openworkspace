@@ -36,6 +36,27 @@ impl Walk {
         self.files();
     }
 
+    /// The list, a conversation, the assistant beside it and what is being written, in a small window.
+    pub fn small(&mut self) {
+        self.tour.shot("inbox");
+        self.look("Rollout in January", "conversation");
+        self.open("Lunch on Thursday?");
+        self.tour.shot("message");
+        self.tour.click("assistant-panel");
+        self.tour.wait("question");
+        self.tour.pass(Duration::from_millis(500));
+        self.tour.shot("panel");
+        self.tour.click("close-panel");
+        self.tour.wait("reply");
+        self.tour.click("reply");
+        self.tour.wait("body");
+        self.tour.pass(Duration::from_millis(500));
+        self.tour.shot("reply");
+        self.tour.click("save-close");
+        self.tour.wait_gone("composer");
+        self.back();
+    }
+
     fn invitation(&mut self) {
         self.open("Invitation: Rollout review");
         self.tour.shot("invitation");
@@ -48,6 +69,9 @@ impl Walk {
     fn remote(&mut self) {
         self.open("Your parcel is on its way");
         self.tour.shot("remote");
+        let starred =
+            |walk: &mut Self| walk.find("Your parcel is on its way", "all")[0]["starred"] == true;
+        let before = starred(self);
         self.tour.click("show-images");
         self.tour.wait_gone("show-images");
         self.tour.pass(Duration::from_millis(300));
@@ -89,10 +113,7 @@ impl Walk {
             self.find("Your parcel is on its way", "all")[0]["unread"],
             true
         );
-        assert_eq!(
-            self.find("Your parcel is on its way", "all")[0]["starred"],
-            true
-        );
+        assert_ne!(starred(self), before);
     }
 
     fn attached(&mut self) {
