@@ -9,12 +9,14 @@ mod choosing;
 mod disk;
 mod file;
 mod files;
+mod form;
 mod listing;
 mod menus;
 mod moving;
 mod panel;
 mod place;
 mod query;
+mod share;
 mod side;
 mod transfers;
 
@@ -333,6 +335,7 @@ mod tests {
                 include_str!("moving.rs"),
                 include_str!("panel.rs"),
                 include_str!("place.rs"),
+                include_str!("share.rs"),
                 include_str!("side.rs"),
             ],
             &["drive."],

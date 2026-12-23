@@ -136,6 +136,17 @@ fn actions(drive: &Drive, files: &[File], cx: &App) -> Vec<Action> {
                 .allowed(file.capabilities.can_duplicate),
             );
         }
+        let shared = file.clone();
+        out.push(
+            action(
+                "share",
+                "person_add",
+                cx.text("drive.share"),
+                move |this, window, cx| this.share(&shared, window, cx),
+            )
+            .allowed(file.capabilities.can_see_access)
+            .handy(),
+        );
         out.push(action(
             "link",
             "link",

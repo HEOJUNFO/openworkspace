@@ -1,9 +1,46 @@
 //! Drive, walked through as a person: `OWS_TOUR=… OWS_TOUR_COOKIE=… cargo test -p ows-drive --test tour -- --ignored`.
 
 use gpui::Modifiers;
+use ows_client::{Address, Api, Client};
 use ows_shell::testing::tour;
 use ows_ui::{Language, tour::Tour};
+use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
+
+/// The second person of the workspace, whose cookie `OWS_TOUR_OTHER` names: what is shared has to arrive somewhere.
+struct Other(Api);
+impl Other {
+    fn new() -> Self {
+        let address = std::env::var("OWS_TOUR").unwrap();
+        let cookie = std::env::var("OWS_TOUR_OTHER").expect("OWS_TOUR_OTHER names a cookie");
+        let cookie = std::fs::read_to_string(cookie).unwrap();
+        let address = Address::parse(&address).unwrap().unencrypted();
+        Self(Api::with_cookie(
+            &Client::default(),
+            address,
+            cookie.trim(),
+            "en-US",
+        ))
+    }
+    fn call(&self, id: &str, input: Value) -> Value {
+        self.0
+            .call_value(id, &input)
+            .unwrap_or_else(|error| panic!("{id}: {error:?}"))
+    }
+    /// A file as they have it, by its name.
+    fn file(&self, name: &str) -> Option<Value> {
+        let files: Vec<Value> = self.0.get("/workspace-api/files").unwrap();
+        files.into_iter().find(|file| file["name"] == name)
+    }
+    /// Their name, as others see it.
+    fn name(&self) -> String {
+        let session: Value = self.0.get("/workspace-api/session").unwrap();
+        session["principal"]["user"]["name"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+}
 
 /// Something in the names of what a tour makes, so that it finds its own files, and nobody takes them for theirs.
 fn mark() -> String {
@@ -45,6 +82,7 @@ fn clean(tour: &mut Tour, name: &str) {
     tour.click("place files");
     tour.wait(&format!("file {name}"));
     tour.click(&format!("file {name}"));
+    tour.shot("before-trash");
     tour.click("do trash");
     tour.wait_gone(&format!("file {name}"));
     tour.click("place trash");
@@ -157,4 +195,79 @@ fn files(look: &str, language: Language) {
 #[ignore = "walks through a running workspace"]
 fn files_in_english() {
     files("slack:light", Language::English);
+}
+
+/// Shares a file with the second person, who then has it, and takes it back.
+fn sharing(look: &str, language: Language) {
+    let Some(mut tour) = begin("drive-sharing", look, language) else {
+        return;
+    };
+    let (other, mark) = (Other::new(), mark());
+    let name = other.name();
+    folder(&mut tour, &mark);
+    let here = local(&mark, &[("shared.txt", "for both")]);
+    let file = format!("{mark}.txt");
+    std::fs::rename(here.join("shared.txt"), here.join(&file)).unwrap();
+    tour.drop_files(vec![here.join(&file)], "files", |_| {});
+    tour.wait(&format!("file {file}"));
+    tour.wait("close-transfers");
+    tour.click("close-transfers");
+    assert_eq!(other.file(&file), None);
+    tour.click(&format!("file {file}"));
+    tour.click("do share");
+    tour.wait("general");
+    tour.shot("alone");
+    tour.click("add-people");
+    tour.write(&name[..4]);
+    tour.wait(&format!("found {name}"));
+    tour.shot("finding");
+    tour.click(&format!("found {name}"));
+    tour.wait("new-role");
+    tour.click("new-role");
+    tour.wait("choose commenter");
+    tour.shot("role");
+    tour.click("choose commenter");
+    tour.click("send");
+    let role = format!("role {name}");
+    tour.wait(&role);
+    tour.shot("given");
+    assert_eq!(other.file(&file).unwrap()["role"], "commenter");
+    tour.click(&role);
+    tour.click("choose editor");
+    tour.until("the second person edits", |_| {
+        (other.file(&file).unwrap()["role"] == "editor").then_some(())
+    });
+    tour.click("general");
+    tour.click("choose members");
+    tour.wait("general-role");
+    tour.shot("open-to-all");
+    tour.click("share-settings");
+    tour.wait("editors-out");
+    tour.shot("settings");
+    tour.click("viewers-out");
+    tour.pass(Duration::from_millis(500));
+    tour.shot("settings-changed");
+    tour.click("back");
+    tour.click(&role);
+    tour.click("choose remove");
+    tour.wait_gone(&role);
+    tour.click("general");
+    tour.click("choose restricted");
+    tour.wait_gone("general-role");
+    assert_eq!(other.file(&file), None);
+    tour.click("done");
+    tour.pass(Duration::from_millis(500));
+    std::fs::remove_dir_all(here).unwrap();
+    clean(&mut tour, &mark);
+}
+
+#[test]
+#[ignore = "walks through a running workspace"]
+fn sharing_in_english() {
+    sharing("slack:light", Language::English);
+}
+#[test]
+#[ignore = "walks through a running workspace"]
+fn sharing_in_chinese() {
+    sharing("google:dark", Language::Chinese);
 }
