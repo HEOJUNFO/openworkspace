@@ -464,6 +464,7 @@ pub fn confirm(
         width: 440.,
         danger,
         careful: false,
+        closes: false,
         unsaved: None,
     };
     ask.open(
@@ -489,6 +490,8 @@ pub struct Ask {
     pub danger: bool,
     /// What it does reaches others, such as a decision: it waits for a click, as what destroys does.
     pub careful: bool,
+    /// Its only button closes it.
+    closes: bool,
     unsaved: Option<Unsaved>,
 }
 type Unsaved = Rc<dyn Fn(&App) -> bool>;
@@ -500,6 +503,7 @@ impl Ask {
             width: 480.,
             danger: false,
             careful: false,
+            closes: false,
             unsaved: None,
         }
     }
@@ -510,6 +514,12 @@ impl Ask {
     /// For what reaches others: Enter does not do it, and Cancel has the focus.
     pub fn careful(mut self) -> Self {
         self.careful = true;
+        self
+    }
+
+    /// For what only shows something, or where each change holds at once: there is nothing to cancel.
+    pub fn closes(mut self) -> Self {
+        self.closes = true;
         self
     }
 
@@ -555,6 +565,19 @@ impl Ask {
                 agree.primary()
             };
             let waits = self.danger || self.careful;
+            // The first in the order of Tab has the focus: the action, unless it destroys.
+            let cancel = (!self.closes).then(|| {
+                Button::new("cancel")
+                    .tab_index(if waits { 0 } else { 1 })
+                    .outline()
+                    .label(cancel.clone())
+                    .on_click(move |_, window, cx| {
+                        if Self::leave(left.as_ref(), window, cx) {
+                            window.close_dialog(cx);
+                        }
+                    })
+                    .named("cancel")
+            });
             dialog
                 .w(px(self.width))
                 .title(self.title.clone())
@@ -564,19 +587,7 @@ impl Ask {
                         .w_full()
                         .justify_end()
                         .gap(px(8.))
-                        .child(
-                            // The first in the order of Tab has the focus: the action, unless it destroys.
-                            Button::new("cancel")
-                                .tab_index(if waits { 0 } else { 1 })
-                                .outline()
-                                .label(cancel.clone())
-                                .on_click(move |_, window, cx| {
-                                    if Self::leave(left.as_ref(), window, cx) {
-                                        window.close_dialog(cx);
-                                    }
-                                })
-                                .named("cancel"),
-                        )
+                        .children(cancel)
                         .child(agree.named("confirm").on_click(move |_, window, cx| {
                             if clicked(window, cx) {
                                 window.close_dialog(cx);
