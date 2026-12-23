@@ -17,12 +17,18 @@ pub fn all() -> Vec<Entry> {
         ows_contacts::entry(),
         ows_groups::entry(),
         ows_copilot::copilot(),
+        ows_copilot::agent(),
+        ows_agents::agents(),
+        ows_agents::connect(),
+        ows_agents::learning(),
         ows_approvals::entry(),
         ows_projects::entry(),
         ows_flows::entry(),
         ows_forms::entry(),
         ows_sites::entry(),
         ows_sites::company_entry(),
+        ows_notices::entry(),
         ows_admin::entry(),
+        ows_admin::security(),
     ]
 }

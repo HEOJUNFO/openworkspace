@@ -19,6 +19,7 @@ gpui-component.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 ows-admin = { path = "../apps/admin" }
+ows-agents = { path = "../apps/agents" }
 ows-approvals = { path = "../apps/approvals" }
 ows-calendar = { path = "../apps/calendar" }
 ows-chat = { path = "../apps/chat" }
@@ -35,6 +36,7 @@ ows-groups = { path = "../apps/groups" }
 ows-knowledge = { path = "../apps/knowledge" }
 ows-mail = { path = "../apps/mail" }
 ows-meet = { path = "../apps/meet" }
+ows-notices = { path = "../apps/notices" }
 ows-projects = { path = "../apps/projects" }
 ows-shell = { path = "../shell" }
 ows-sites = { path = "../apps/sites" }
