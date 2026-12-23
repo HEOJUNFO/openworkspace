@@ -205,7 +205,7 @@ pub fn color(given: &str) -> Option<u32> {
             3 => Some(
                 [8, 4, 0]
                     .iter()
-                    .fold(0, |all, shift| all << 8 | (value >> shift & 0xf) * 17),
+                    .fold(0, |all, shift| (all << 8) | (((value >> shift) & 0xf) * 17)),
             ),
             6 => Some(value),
             8 => Some(value >> 8),

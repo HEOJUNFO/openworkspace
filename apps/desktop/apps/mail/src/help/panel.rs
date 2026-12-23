@@ -279,7 +279,8 @@ fn words(value: &Value) -> Option<String> {
 }
 
 impl Render for Panel {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let alone = list::panel_alone(window);
         let close = icon_button("close-panel", "close", cx.text("mail.read.close"))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(Closed)))
             .named("close-panel");
@@ -340,10 +341,14 @@ impl Render for Panel {
             .child(div().h(px(88.)));
         column()
             .relative()
-            .flex_none()
-            .w(px(list::PANEL))
             .h_full()
-            .border_l_1()
+            .map(|panel| {
+                if alone {
+                    panel.flex_1()
+                } else {
+                    panel.flex_none().w(px(list::PANEL)).border_l_1()
+                }
+            })
             .border_color(cx.paint().outline_variant)
             .bg(cx.paint().surface)
             .child(

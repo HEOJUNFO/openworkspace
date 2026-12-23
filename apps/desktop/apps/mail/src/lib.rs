@@ -260,6 +260,7 @@ impl Mail {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.uncover(window);
         if self.mailbox != mailbox {
             self.folders.clear();
             self.labels.clear();
@@ -448,7 +449,14 @@ impl Mail {
     }
 
     /// Opens a conversation beside the list, or a draft to write on.
+    /// What a person goes to is seen, also where the assistant's panel stood in its place.
+    fn uncover(&mut self, window: &Window) {
+        if list::panel_alone(window) {
+            self.panel = None;
+        }
+    }
     pub(crate) fn open_message(&mut self, key: Key, window: &mut Window, cx: &mut Context<Self>) {
+        self.uncover(window);
         self.cursor = self.pages.place(&key).or(self.cursor);
         if self.view == View::Drafts {
             return self.compose(Start::Draft(key.1), Some(key.0), window, cx);
@@ -599,8 +607,10 @@ impl Page for Mail {
 impl Render for Mail {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.tell_panel(cx);
-        let main = self.draw_main(window, cx);
         let panel = self.panel.as_ref().map(|panel| panel.0.clone());
+        // In a small window the panel stands in the mail's place until it is closed.
+        let covered = panel.is_some() && list::panel_alone(window);
+        let main = (!covered).then(|| self.draw_main(window, cx));
         let composer = self.composer.clone();
         row()
             .relative()
@@ -617,7 +627,9 @@ impl Render for Mail {
                         row()
                             .size_full()
                             .items_start()
-                            .child(div().flex_1().min_w_0().h_full().child(main))
+                            .children(
+                                main.map(|main| div().flex_1().min_w_0().h_full().child(main)),
+                            )
                             .children(panel),
                     )
                     .children(self.draw_sending(cx))

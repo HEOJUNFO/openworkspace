@@ -30,6 +30,9 @@ use ows_ui::{
 /// How much of an original is shown. The rest is in the file.
 const SHOWN: usize = 512 * 1024;
 
+/// The room that the names of a message have at least.
+const NAME: f32 = 200.;
+
 impl Reading {
     pub(super) fn draw_message(
         &self,
@@ -174,96 +177,102 @@ impl Reading {
                 cx.notify();
             }),
         );
+        let whole_address = address != name;
+        let people = column()
+            .flex_1()
+            .min_w(px(NAME))
+            .child(
+                row()
+                    .id("sender")
+                    .gap(px(6.))
+                    .when(foldable, |line| {
+                        line.cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.unfolded.insert(fold.clone(), false);
+                                cx.notify();
+                            }))
+                    })
+                    .child(
+                        div()
+                            .min_w_0()
+                            .when(whole_address, |name| {
+                                name.flex_none().max_w(gpui::relative(0.6))
+                            })
+                            .truncate()
+                            .font_weight(FontWeight::BOLD)
+                            .child(name.clone()),
+                    )
+                    .children(
+                        whole_address
+                            .then(|| div().min_w_0().truncate().child(quiet(address.clone(), cx))),
+                    )
+                    .children(draft.then(|| draft_mark(cx))),
+            )
+            .child(
+                row()
+                    .id("to-whom")
+                    .relative()
+                    .gap(px(2.))
+                    .cursor_pointer()
+                    .role(Role::Button)
+                    .aria_label(cx.text("mail.read.details"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !this.details.remove(&turned) {
+                            this.details.insert(turned.clone());
+                        }
+                        cx.notify();
+                    }))
+                    .child(div().min_w_0().truncate().child(quiet(to, cx)))
+                    .child(
+                        symbol(if open {
+                            "keyboard_arrow_up"
+                        } else {
+                            "keyboard_arrow_down"
+                        })
+                        .size(px(16.))
+                        .text_color(paint.on_surface_variant),
+                    )
+                    .named(format!("details {at}")),
+            );
+        let when = quiet(cx.long(message.received_at), cx).flex_none();
+        let acts = row()
+            .flex_none()
+            .child(star.named(format!("open star {at}")))
+            .children((sends == Some(true)).then(|| {
+                // A draft is written on, not answered.
+                let (name, icon, text, start) = if draft {
+                    let start = Start::Draft(message.id.clone());
+                    ("write-on", "edit", "mail.ai.reply.openDraft", start)
+                } else {
+                    let start = Start::Reply {
+                        message: Box::new(message.clone()),
+                        all: false,
+                        to: None,
+                        text: None,
+                    };
+                    ("reply", "reply", "mail.web.reply", start)
+                };
+                icon_button("reply-here", icon, cx.text(text))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.answer(start.clone(), window, cx);
+                    }))
+                    .named(format!("{name} {at}"))
+            }))
+            .child(self.draw_more(at, message, sends == Some(true), cx));
         row()
             .items_start()
             .gap(px(12.))
             .child(avatar(name.clone(), None::<String>, 40.))
             .child(
-                column()
+                // Where both have no room side by side, the time and the buttons stand below the names.
+                row()
                     .flex_1()
                     .min_w_0()
-                    .child(
-                        row()
-                            .id("sender")
-                            .gap(px(6.))
-                            .when(foldable, |line| {
-                                line.cursor_pointer().on_click(cx.listener(
-                                    move |this, _, _, cx| {
-                                        this.unfolded.insert(fold.clone(), false);
-                                        cx.notify();
-                                    },
-                                ))
-                            })
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .max_w(gpui::relative(0.6))
-                                    .truncate()
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(name.clone()),
-                            )
-                            .children((address != name).then(|| {
-                                div().min_w_0().truncate().child(quiet(address.clone(), cx))
-                            }))
-                            .children(draft.then(|| draft_mark(cx))),
-                    )
-                    .child(
-                        row()
-                            .id("to-whom")
-                            .relative()
-                            .gap(px(2.))
-                            .cursor_pointer()
-                            .role(Role::Button)
-                            .aria_label(cx.text("mail.read.details"))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if !this.details.remove(&turned) {
-                                    this.details.insert(turned.clone());
-                                }
-                                cx.notify();
-                            }))
-                            .child(div().min_w_0().truncate().child(quiet(to, cx)))
-                            .child(
-                                symbol(if open {
-                                    "keyboard_arrow_up"
-                                } else {
-                                    "keyboard_arrow_down"
-                                })
-                                .size(px(16.))
-                                .text_color(paint.on_surface_variant),
-                            )
-                            .named(format!("details {at}")),
-                    ),
-            )
-            .child(
-                quiet(cx.long(message.received_at), cx)
-                    .flex_none()
-                    .pt(px(4.)),
-            )
-            .child(
-                row()
-                    .flex_none()
-                    .child(star.named(format!("open star {at}")))
-                    .children((sends == Some(true)).then(|| {
-                        // A draft is written on, not answered.
-                        let (name, icon, text, start) = if draft {
-                            let start = Start::Draft(message.id.clone());
-                            ("write-on", "edit", "mail.ai.reply.openDraft", start)
-                        } else {
-                            let start = Start::Reply {
-                                message: Box::new(message.clone()),
-                                all: false,
-                                to: None,
-                                text: None,
-                            };
-                            ("reply", "reply", "mail.web.reply", start)
-                        };
-                        icon_button("reply-here", icon, cx.text(text))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.answer(start.clone(), window, cx);
-                            }))
-                            .named(format!("{name} {at}"))
-                    }))
-                    .child(self.draw_more(at, message, sends == Some(true), cx)),
+                    .flex_wrap()
+                    .items_start()
+                    .gap_x(px(12.))
+                    .child(people)
+                    .child(row().flex_none().gap(px(8.)).child(when).child(acts)),
             )
     }
 

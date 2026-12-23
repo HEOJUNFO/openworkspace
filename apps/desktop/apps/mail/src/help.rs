@@ -346,7 +346,7 @@ impl Help {
                         .child(div().flex_1().min_w_0().child(told::calendar_span(
                             &slot.start,
                             Some(&slot.end),
-                            &cx.clock(),
+                            cx.clock(),
                         )))
                         .child(act.named(format!("book {}", at + 1)))
                 });

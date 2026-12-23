@@ -1,4 +1,5 @@
-//! The list of messages: one line each while nothing is open, and beside an open conversation three.
+//! The list of messages: one line each while nothing is open, and three beside an open conversation or in a small
+//! window.
 
 mod rows;
 
@@ -32,6 +33,15 @@ const BESIDE: f32 = 380.;
 /// How wide the assistant's panel is.
 pub(crate) const PANEL: f32 = 320.;
 
+/// The room for the mail beside the rail and the folders.
+fn room(window: &Window) -> f32 {
+    f32::from(window.viewport_size().width) - 272. - 60.
+}
+/// Whether the window is too small for a conversation with the assistant's panel beside it.
+pub(crate) fn panel_alone(window: &Window) -> bool {
+    room(window) < PANEL + 360.
+}
+
 impl Mail {
     pub(crate) fn draw_main(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if let Some(instead) = self.draw_not_ready(cx) {
@@ -39,9 +49,11 @@ impl Mail {
         }
         let beside = self.reading.is_some();
         let panel = if self.panel.is_some() { PANEL } else { 0. };
-        let room = f32::from(window.viewport_size().width) - 272. - 60. - panel;
         // Without room for both, the conversation stands in the list's place.
+        let room = room(window) - panel;
         let hidden = beside && room < BESIDE + 420.;
+        // One line has to hold the sender, the subject, the files and the time.
+        let narrow = beside || room < 640.;
         let list = (!hidden).then(|| {
             column()
                 .h_full()
@@ -58,7 +70,7 @@ impl Mail {
                 })
                 .children(self.draw_bar(beside, cx))
                 .children(self.draw_notes(cx))
-                .child(self.draw_rows(beside, cx))
+                .child(self.draw_rows(narrow, cx))
         });
         column()
             .size_full()

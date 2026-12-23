@@ -1,4 +1,4 @@
-//! The rows of the list: one line each over its whole width, three beside an open conversation.
+//! The rows of the list: one line each where the list is wide, three where it is narrow.
 
 use super::{star, subject};
 use crate::known::Listed;
@@ -22,7 +22,7 @@ use ows_ui::{
 use std::ops::Range;
 
 impl Mail {
-    pub(super) fn draw_rows(&mut self, beside: bool, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn draw_rows(&mut self, narrow: bool, cx: &mut Context<Self>) -> AnyElement {
         if self.pages.len() == 0 {
             if let Some(error) = &self.problem {
                 let again = cx.listener(|this, _, _, cx| {
@@ -52,7 +52,7 @@ impl Mail {
             cx.processor(move |this: &mut Self, range: Range<usize>, _, cx| {
                 this.read_rows(range.clone(), cx);
                 range
-                    .map(|at| this.draw_row(at, beside, cx))
+                    .map(|at| this.draw_row(at, narrow, cx))
                     .collect::<Vec<_>>()
             }),
         )
@@ -75,9 +75,9 @@ impl Mail {
             .into_any_element()
     }
 
-    fn draw_row(&self, at: usize, beside: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn draw_row(&self, at: usize, narrow: bool, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
-        let height = if beside { 80. } else { 42. };
+        let height = if narrow { 80. } else { 42. };
         let line = div()
             .id(at)
             .w_full()
@@ -92,7 +92,7 @@ impl Mail {
                 .gap(px(16.))
                 .px(px(16.))
                 .child(bar(120.))
-                .child(bar(if beside { 160. } else { 420. }))
+                .child(bar(if narrow { 160. } else { 420. }))
                 .into_any_element();
         };
         let key: Key = (mailbox.to_owned(), message.id.clone());
@@ -139,7 +139,7 @@ impl Mail {
                     }
                 }
             }));
-        let inner = if beside {
+        let inner = if narrow {
             self.draw_narrow(&key, message, chosen, cx)
         } else {
             self.draw_wide(&key, message, chosen, cx)
