@@ -1,7 +1,6 @@
 //! Saving what a form holds: a to-do, a new event, or a change of one, of all its occurrences or of some.
 
 use crate::{
-    calls::work_in,
     form::{Clocks, Content, FILE, Form, Kind, MEETING, Meet, Said},
     layout::{add_days, days_between},
     marks::has_marks,
@@ -428,8 +427,7 @@ impl Form {
         self.saving = true;
         self.problem = None;
         cx.notify();
-        work_in(
-            cx,
+        cx.work_in(
             window,
             move |api| {
                 let made = match meeting.map(|input| api.call::<MeetingCreate>(&input)) {
@@ -441,7 +439,7 @@ impl Form {
                     r#type: MEETING.into(),
                     id: id.clone(),
                 }));
-                (made, send(api, attached))
+                (made, send(&api, attached))
             },
             |this, (made, answer), _, cx| {
                 if made.is_some() {

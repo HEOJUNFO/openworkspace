@@ -4,6 +4,8 @@ use crate::{
     look::Paints,
     parts::{Named, column, icon_button, quiet, row, symbol},
     people::{Face, agent, person},
+    texts::Language,
+    when::When,
     workspace::{Calls, Words},
 };
 use gpui::{
@@ -14,10 +16,12 @@ use gpui::{
 use gpui_component::{
     Sizable,
     button::Button,
+    calendar::Date as Picked,
+    date_picker::DatePickerState,
     input::{Input, InputEvent, InputState},
     menu::{DropdownMenu, PopupMenuItem},
 };
-use jiff::civil::Time;
+use jiff::civil::{Date, Time};
 use ows_api::contacts::{
     AddressbookResolve, AddressbookResolveInput, AddressbookSearch, AddressbookSearchInput,
     addressbook_search::Result as Found,
@@ -27,6 +31,26 @@ use std::{collections::HashMap, time::Duration};
 /// The list under a field is there only while the field has the focus: whatever dialog is open is its own, and it
 /// stands over that one.
 const OVER_DIALOGS: usize = usize::MAX / 4;
+
+/// A field for a date, in the person's week and language.
+pub fn date_field<V>(
+    date: Option<Date>,
+    window: &mut Window,
+    cx: &mut Context<V>,
+) -> Entity<DatePickerState> {
+    let first_day = cx.clock().first_day;
+    let format = match cx.language() {
+        Language::English => "%b %-d, %Y",
+        Language::Chinese => "%Y\u{5e74}%-m\u{6708}%-d\u{65e5}",
+    };
+    cx.new(|cx| {
+        let mut state = DatePickerState::new(window, cx)
+            .first_day_of_week(first_day)
+            .date_format(format);
+        state.set_date(Picked::Single(date), window, cx);
+        state
+    })
+}
 
 /// Someone who was chosen.
 #[derive(Clone, Debug, Default, PartialEq)]

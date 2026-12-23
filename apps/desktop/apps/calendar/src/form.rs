@@ -2,7 +2,6 @@
 //! is typed in the small one goes on in the full one.
 
 use crate::{
-    calls::work_in,
     lanes::{Lanes, SlotChosen},
     marks,
     model::{iso, own_dates},
@@ -29,7 +28,6 @@ use ows_api::{
         external_account_list::Account,
         resource_list::Resource,
     },
-    contacts::{AddressbookSearch, AddressbookSearchInput},
     rtc::{ServiceGet, ServiceGetInput},
     todos::{ListList, ListListInput, list_list::List},
 };
@@ -562,7 +560,7 @@ impl Form {
     }
 
     /// What goes by the time and the guests: who is free, which rooms are, and the place among the days.
-    fn follow_times(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn follow_times(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         let times = self.times.read(cx);
         let (slot, zone) = (times.slot(), times.time_zone(cx));
         let guests = self.people(cx);
@@ -594,121 +592,6 @@ impl Form {
                 this.rooms = answer.resources;
             }
         });
-    }
-
-    /// Guests who are members of the organization, by id and name.
-    pub(crate) fn people(&self, cx: &gpui::App) -> Vec<(String, String)> {
-        let chosen = self.guests.read(cx).chosen().iter();
-        chosen
-            .filter(|one| matches!(one.kind.as_str(), "person" | "agent"))
-            .map(|one| (one.id.clone(), one.name.clone()))
-            .collect()
-    }
-    /// The guests as the server takes them: members, groups and agents by id, and others by their address.
-    pub(crate) fn invited(&self, cx: &gpui::App) -> (Vec<String>, Vec<String>) {
-        let google = self.calendar.starts_with("google-");
-        let (mut guests, mut outside) = (vec![], vec![]);
-        for one in self.guests.read(cx).chosen() {
-            match one.kind.as_str() {
-                "group" if one.id.starts_with("group:") => guests.push(one.id.clone()),
-                "group" => guests.push(format!("group:{}", one.id)),
-                "address" if google => guests.push(format!("{GOOGLE_GUEST}{}", one.id)),
-                "address" => outside.push(one.id.clone()),
-                _ => guests.push(one.id.clone()),
-            }
-        }
-        (guests, outside)
-    }
-
-    /// A label becomes its members. A contact and an address become the member who has it, and stay an address where
-    /// nobody has.
-    fn settle_guests(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let people = self.people(cx);
-        self.words.update(cx, |words, _| words.name(people));
-        let open: Vec<_> = self
-            .guests
-            .read(cx)
-            .chosen()
-            .iter()
-            .filter(|one| {
-                one.kind == "label"
-                    || (one.kind == "address" && one.source.is_empty())
-                    || (one.kind == "person" && !matches!(one.source.as_str(), "" | "directory"))
-            })
-            .cloned()
-            .collect();
-        for one in open {
-            let mut addresses: Vec<_> = one.email.iter().cloned().collect();
-            if addresses.is_empty() && one.kind != "label" {
-                self.problem = Some(cx.text("calendar.noSuchPerson"));
-            }
-            addresses.dedup();
-            let (members, asked) = (one.members.clone(), one.clone());
-            work_in(
-                cx,
-                window,
-                move |api| {
-                    let find = |text: &str| {
-                        let input = AddressbookSearchInput {
-                            query: Some(text.to_owned()),
-                            sources: Some(vec!["directory".into()]),
-                            kinds: Some(vec!["person".into()]),
-                            limit: Some(8),
-                            ..Default::default()
-                        };
-                        let answer = api.call::<AddressbookSearch>(&input);
-                        answer.map(|answer| answer.results).unwrap_or_default()
-                    };
-                    let mut found: Vec<Someone> = vec![];
-                    for id in &members {
-                        let known = find(id).into_iter().find(|other| other.id == *id);
-                        found.push(known.map_or_else(|| Someone::person(id, id), Into::into));
-                    }
-                    for address in &addresses {
-                        let same = |other: &Option<String>| {
-                            other
-                                .as_ref()
-                                .is_some_and(|other| other.eq_ignore_ascii_case(address))
-                        };
-                        let known = find(address).into_iter().find(|other| same(&other.email));
-                        found.extend(known.map(Someone::from));
-                    }
-                    found
-                },
-                move |this, mut found, window, cx| {
-                    if found.is_empty()
-                        && let Some(address) = asked.email.clone()
-                    {
-                        found.push(Someone {
-                            kind: "address".into(),
-                            id: address.to_lowercase(),
-                            name: asked.name.clone(),
-                            email: Some(address),
-                            source: "address".into(),
-                            ..Default::default()
-                        });
-                    }
-                    this.guests.update(cx, |guests, cx| {
-                        let mut chosen = guests.chosen().to_vec();
-                        let at = chosen.iter().position(|one| one.id == asked.id);
-                        let Some(at) = at else { return };
-                        chosen.remove(at);
-                        for one in found {
-                            if !chosen.iter().any(|other| other.id == one.id) {
-                                chosen.push(one);
-                            }
-                        }
-                        guests.set(chosen, cx);
-                    });
-                    this.settle_names(cx);
-                    this.follow_times(window, cx);
-                },
-            );
-        }
-    }
-    fn settle_names(&mut self, cx: &mut Context<Self>) {
-        let people = self.people(cx);
-        self.words.update(cx, |words, _| words.name(people));
     }
 
     pub(crate) fn is_busy(&self, cx: &gpui::App) -> bool {

@@ -25,6 +25,7 @@ use jiff::{
 use ows_ui::{
     Named, Paints, When, Words,
     parts::{column, quiet, row, symbol},
+    pick::date_field,
 };
 
 /// How a series ends.
@@ -58,28 +59,6 @@ pub struct Times {
 }
 impl EventEmitter<TimesChanged> for Times {}
 
-/// How a date stands in a field, in the person's language.
-pub fn date_format(cx: &gpui::App) -> &'static str {
-    match cx.language() {
-        ows_ui::Language::English => "%b %-d, %Y",
-        ows_ui::Language::Chinese => "%Y\u{5e74}%-m\u{6708}%-d\u{65e5}",
-    }
-}
-/// A field for a date, in the person's week and language.
-pub fn date_field<V>(
-    date: Option<Date>,
-    window: &mut Window,
-    cx: &mut Context<V>,
-) -> Entity<DatePickerState> {
-    let (first_day, format) = (cx.clock().first_day, date_format(cx));
-    cx.new(|cx| {
-        let mut state = DatePickerState::new(window, cx)
-            .first_day_of_week(first_day)
-            .date_format(format);
-        state.set_date(Picked::Single(date), window, cx);
-        state
-    })
-}
 /// A field for a time of the day, by the person's clock.
 pub fn time_field<V>(
     time: Time,

@@ -3,7 +3,6 @@
 
 mod blocks;
 mod booking;
-mod calls;
 mod choice;
 mod details;
 mod dialogs;
@@ -13,6 +12,7 @@ mod facts;
 mod fields;
 mod files;
 mod form;
+mod guests;
 mod helper;
 mod hours;
 mod insights;
@@ -662,5 +662,56 @@ impl Render for Calendar {
             .children(self.draw_drag(cx))
             .children(self.draw_float(window, cx))
             .named("calendar")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_text_is_there_in_both_languages() {
+        ows_ui::texts::check(
+            include_str!("../texts/en.json"),
+            include_str!("../texts/zh-CN.json"),
+            &[
+                include_str!("blocks.rs"),
+                include_str!("booking.rs"),
+                include_str!("details.rs"),
+                include_str!("dialogs.rs"),
+                include_str!("drag.rs"),
+                include_str!("editor.rs"),
+                include_str!("facts.rs"),
+                include_str!("fields.rs"),
+                include_str!("files.rs"),
+                include_str!("form.rs"),
+                include_str!("guests.rs"),
+                include_str!("helper.rs"),
+                include_str!("hours.rs"),
+                include_str!("insights.rs"),
+                include_str!("lanes.rs"),
+                include_str!("lib.rs"),
+                include_str!("links.rs"),
+                include_str!("mail.rs"),
+                include_str!("model.rs"),
+                include_str!("month.rs"),
+                include_str!("outside.rs"),
+                include_str!("overview.rs"),
+                include_str!("place.rs"),
+                include_str!("preview.rs"),
+                include_str!("questions.rs"),
+                include_str!("save.rs"),
+                include_str!("schedule.rs"),
+                include_str!("schedule_form.rs"),
+                include_str!("schedules.rs"),
+                include_str!("search.rs"),
+                include_str!("sharing.rs"),
+                include_str!("side.rs"),
+                include_str!("stage.rs"),
+                include_str!("tasks.rs"),
+                include_str!("times.rs"),
+                include_str!("turn.rs"),
+                include_str!("words.rs"),
+            ],
+            &["calendar."],
+        );
     }
 }

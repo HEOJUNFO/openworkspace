@@ -3,7 +3,7 @@
 use crate::{
     choice::{choice, tab},
     dialogs::problem_text,
-    times::{date_field, day_chip},
+    times::day_chip,
 };
 use gpui::{
     AppContext, Context, Entity, EventEmitter, Render, SharedString, Subscription, Window, div,
@@ -24,6 +24,7 @@ use ows_client::CallError;
 use ows_ui::{
     Calls, Named, Words,
     parts::{Ask, column, field, row, toast},
+    pick::date_field,
 };
 
 pub struct PlaceChanged;

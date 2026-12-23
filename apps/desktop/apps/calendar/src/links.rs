@@ -2,7 +2,6 @@
 
 use crate::{
     Calendar,
-    calls::work_in,
     form::{Kind, Meet, someone},
     layout::View,
     model::{Shown, may_manage},
@@ -15,7 +14,7 @@ use ows_api::{
     contacts::{AddressbookSearch, AddressbookSearchInput},
 };
 use ows_client::CallError;
-use ows_ui::{Loaded, Page, Route, When, Words, open, pick::Someone};
+use ows_ui::{Calls, Loaded, Page, Route, When, Words, open, pick::Someone};
 
 /// The day an event is on: that of the occurrence a link names, or its first.
 fn day_of(event: &Event, occurrence: Option<&str>, zone: &TimeZone) -> Option<Date> {
@@ -62,8 +61,7 @@ impl Calendar {
     /// Opens an event with someone already invited.
     fn invite(&mut self, who: String, window: &mut Window, cx: &mut Context<Self>) {
         let asked = who.clone();
-        work_in(
-            cx,
+        cx.work_in(
             window,
             move |api| {
                 let input = AddressbookSearchInput {
@@ -105,8 +103,7 @@ impl Calendar {
         let occurrence = text("occurrence").or_else(|| text("start"));
         let view = route.part(1).and_then(View::of).unwrap_or(self.view);
         let (zone, name) = (Self::zone(cx), Self::zone_name(cx));
-        work_in(
-            cx,
+        cx.work_in(
             window,
             move |api| -> Result<Option<(Date, Shown)>, CallError> {
                 let event = api.call::<EventGet>(&EventGetInput { event: id })?;

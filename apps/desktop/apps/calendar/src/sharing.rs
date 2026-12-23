@@ -173,8 +173,7 @@ impl Sharing {
         }
         self.busy = true;
         let (calendar, level) = (self.calendar.id.clone(), self.level.clone());
-        crate::calls::work_in(
-            cx,
+        cx.work_in(
             window,
             move |api| {
                 let mut last = None;
@@ -570,8 +569,7 @@ pub fn import_files<V: 'static>(
     cx: &mut Context<V>,
     then: impl FnOnce(&mut V, Result<SharedString, SharedString>, &mut Context<V>) + 'static,
 ) {
-    crate::calls::work_in(
-        cx,
+    cx.work_in(
         window,
         move |api| {
             let (mut created, mut updated, mut different) = (0i64, 0i64, 0i64);

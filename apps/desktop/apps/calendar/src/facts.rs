@@ -12,17 +12,15 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Selectable, Sizable,
+    Sizable,
     button::{Button, ButtonVariants},
-    input::Textarea,
     scroll::ScrollableElement,
 };
 use jiff::Timestamp;
 use ows_api::calendar::event_get::Event;
 use ows_ui::{
     Loaded, Named, Paints, Route, When, Words, Workspace, open, open_link,
-    parts::{chip, column, failed, icon_button, quiet, row, symbol, waiting_rows},
-    people::person,
+    parts::{column, failed, icon_button, quiet, row, symbol, waiting_rows},
 };
 
 /// Who changed an event and when, the last change first.
@@ -351,115 +349,6 @@ impl Details {
         Some(line("draft", body, cx))
     }
 
-    fn draw_guests(&self, event: &Event, cx: &mut Context<Self>) -> Option<Div> {
-        let guests = self.guests();
-        let outside = event.external_attendees.clone().unwrap_or_default();
-        let count = guests.len() + outside.len();
-        if count == 0 {
-            return None;
-        }
-        let paint = cx.paint();
-        let rows: Vec<_> = guests
-            .iter()
-            .map(|one| {
-                let name = one.name.clone().unwrap_or_else(|| one.id.clone());
-                let given = self.response_of(&one.id);
-                let response = given.map(|one| one.response.as_str());
-                let mark = match response {
-                    Some("accepted") => Some(("check", paint.success)),
-                    Some("declined") => Some(("close", paint.error)),
-                    _ => None,
-                };
-                let said = match response {
-                    None => cx.text("calendar.rsvpPending"),
-                    Some("agent") => given
-                        .and_then(|one| one.label.clone())
-                        .map_or_else(|| cx.text("calendar.agent.attendingLabel"), Into::into),
-                    Some(response) => cx.text(&format!("calendar.response.{response}")),
-                };
-                let note = given.and_then(|one| one.decline_message.clone());
-                row()
-                    .relative()
-                    .gap(px(10.))
-                    .py(px(3.))
-                    .child(
-                        div()
-                            .relative()
-                            .child(person(&one.id, name.clone(), one.picture.clone(), 28., cx))
-                            .children(mark.map(|(icon, ink)| {
-                                row()
-                                    .absolute()
-                                    .right(px(-4.))
-                                    .bottom(px(-3.))
-                                    .size(px(15.))
-                                    .justify_center()
-                                    .rounded_full()
-                                    .bg(ink)
-                                    .text_color(paint.surface)
-                                    .child(symbol(icon).size(px(11.)))
-                            })),
-                    )
-                    .child(
-                        column()
-                            .min_w_0()
-                            .child(div().truncate().child(name.clone()))
-                            .child(
-                                row()
-                                    .gap(px(6.))
-                                    .children((response == Some("agent")).then(|| {
-                                        chip(
-                                            cx.text("calendar.agent.badge"),
-                                            paint.tertiary_container,
-                                            paint.on_surface,
-                                        )
-                                    }))
-                                    .child(quiet(said, cx)),
-                            )
-                            .children(note.map(|note| quiet(note, cx))),
-                    )
-                    .named(format!("guest {name}"))
-            })
-            .collect();
-        let addresses = outside.into_iter().map(|address| {
-            row()
-                .gap(px(10.))
-                .py(px(3.))
-                .child(symbol("mail").size(px(20.)))
-                .child(address)
-        });
-        let count = cx.text_with("calendar.guestCount", &[("count", count.into())]);
-        let body = column()
-            .gap(px(2.))
-            .child(div().child(count))
-            .children(rows)
-            .children(addresses);
-        Some(line("group", body, cx))
-    }
-
-    fn draw_rooms(&self, event: &Event, cx: &Context<Self>) -> Option<Div> {
-        let rooms = event.resources.as_ref().filter(|rooms| !rooms.is_empty())?;
-        let paint = cx.paint();
-        let rooms: Vec<_> = rooms
-            .iter()
-            .map(|room| {
-                let mut name = vec![room.name.clone()];
-                name.extend(room.building_name.clone());
-                name.extend(room.floor.clone());
-                let ink = if room.status == "accepted" {
-                    paint.success
-                } else {
-                    paint.error
-                };
-                let status = cx.text(&format!("calendar.resource.status.{}", room.status));
-                row()
-                    .gap(px(8.))
-                    .child(name.join(" · "))
-                    .child(div().text_size(px(12.)).text_color(ink).child(status))
-            })
-            .collect();
-        Some(line("apartment", column().gap(px(4.)).children(rooms), cx))
-    }
-
     fn draw_body(&self, event: &Event, cx: &mut Context<Self>) -> Div {
         let it = &self.shown.it;
         let kind = event.event_kind.as_ref().filter(|kind| *kind != "default");
@@ -604,94 +493,6 @@ impl Details {
             said.push(lead_text(minutes, cx).to_string());
         }
         line("event", said.join(" · "), cx)
-    }
-
-    /// The question whether they take part, for whom is invited.
-    fn draw_answer(&self, cx: &mut Context<Self>) -> Option<Div> {
-        if self.shown.it.invited != Some(true) {
-            return None;
-        }
-        let paint = cx.paint();
-        let workspace = Workspace::of(cx);
-        let role = workspace.me.workspace.as_ref().map(|one| one.role.as_str());
-        let denied = if role == Some("guest") {
-            Some("calendar.agent.guestDisabled")
-        } else {
-            let event = self.event.ready();
-            let off = event.is_some_and(|event| event.allow_attending_agents == Some(false));
-            off.then_some("calendar.agent.hostDisabled")
-        };
-        let answers = ["accepted", "declined", "tentative", "agent"].map(|choice| {
-            let on = self.answer.as_deref() == Some(choice);
-            Button::new(choice)
-                .map(|button| {
-                    if on {
-                        button.primary()
-                    } else {
-                        button.outline()
-                    }
-                })
-                .small()
-                .selected(on)
-                .disabled(self.sending || (choice == "agent" && denied.is_some()))
-                .label(cx.text(&format!("calendar.response.{choice}")))
-                .on_click(cx.listener(move |this, _, window, cx| this.answer(choice, window, cx)))
-                .named(format!("answer {choice}"))
-        });
-        let agent = self.answer.as_deref() == Some("agent") && denied.is_none();
-        let update = agent.then(|| {
-            column()
-                .gap(px(8.))
-                .child(cx.text("calendar.agent.updateLabel"))
-                .child(
-                    div()
-                        .relative()
-                        .child(Textarea::new(&self.update))
-                        .named("agent-update"),
-                )
-                .child(quiet(cx.text("calendar.agent.updateHint"), cx))
-                .child(
-                    row()
-                        .justify_end()
-                        .gap(px(8.))
-                        .children(self.update_kept.then(|| {
-                            div()
-                                .flex_1()
-                                .child(quiet(cx.text("calendar.agent.saved"), cx))
-                        }))
-                        .child(
-                            Button::new("save-update")
-                                .primary()
-                                .small()
-                                .loading(self.sending)
-                                .label(cx.text("calendar.agent.saveUpdate"))
-                                .on_click(
-                                    cx.listener(|this, _, window, cx| this.save_update(window, cx)),
-                                )
-                                .named("save-update"),
-                        ),
-                )
-        });
-        Some(
-            column()
-                .relative()
-                .flex_none()
-                .gap(px(10.))
-                .px(px(20.))
-                .py(px(12.))
-                .border_t_1()
-                .border_color(paint.outline_variant)
-                .child(
-                    row()
-                        .flex_wrap()
-                        .gap(px(8.))
-                        .child(div().pr(px(6.)).child(cx.text("calendar.going")))
-                        .children(answers),
-                )
-                .children(denied.map(|id| quiet(cx.text(id), cx)))
-                .children(update)
-                .named("answer"),
-        )
     }
 }
 

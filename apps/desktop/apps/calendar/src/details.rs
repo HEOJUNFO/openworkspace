@@ -1,7 +1,6 @@
 //! An event as it is read: when, where, with whom, what belongs to it, and the person's answer to the invitation.
 
 use crate::{
-    calls::work_in,
     fields::Lead,
     form::{FILE, MEETING},
     model::Shown,
@@ -462,8 +461,7 @@ impl Details {
             recurrence_id: self.shown.it.recurrence_id.clone(),
             revision,
         };
-        work_in(
-            cx,
+        cx.work_in(
             window,
             move |api| {
                 let answer = api.call::<ConflictResolve>(&input);

@@ -3,7 +3,6 @@
 
 use crate::{
     Calendar, Thing,
-    calls::work_in,
     hours::HOUR,
     layout::{self, Placed, SHORTEST, add_days, minutes_from},
     model::{instant, iso, local, plan_of},
@@ -314,8 +313,7 @@ impl Calendar {
         let (from, to) = (one.placed.start, one.placed.end);
         let event = one.it.event.clone();
         self.arrange(cx);
-        work_in(
-            cx,
+        cx.work_in(
             window,
             move |api| {
                 let whole = api.call::<EventGet>(&EventGetInput {

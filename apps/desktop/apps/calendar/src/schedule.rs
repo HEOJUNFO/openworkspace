@@ -6,7 +6,7 @@ use crate::{
     periods::{Period, PeriodChanged, WORKDAY, on_day, sound},
     preview::Preview,
     questions::Asked,
-    times::{Zones, date_field, zone_select},
+    times::{Zones, zone_select},
     words::Words as Description,
 };
 use gpui::{
@@ -24,7 +24,7 @@ use ows_api::calendar::{
     appointment_get::Appointment,
     calendar_list::Calendar as Shared,
 };
-use ows_ui::{Words, Workspace, parts::confirm};
+use ows_ui::{Calls, Words, Workspace, parts::confirm, pick::date_field};
 use std::collections::BTreeSet;
 
 pub const DURATIONS: [i64; 6] = [15, 30, 45, 60, 90, 120];
@@ -398,8 +398,7 @@ impl Schedule {
             .schedule
             .as_ref()
             .map(|old| (old.id.clone(), old.version));
-        crate::calls::work_in(
-            cx,
+        cx.work_in(
             window,
             move |api| match old {
                 Some((id, expected_version)) => {

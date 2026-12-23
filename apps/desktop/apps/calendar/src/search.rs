@@ -6,7 +6,6 @@ use crate::{
     layout::add_days,
     model::{Shown, color, instant, iso, own_dates, title_of},
     stage::Full,
-    times::date_field,
 };
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, FontWeight, Point, Render, Role,
@@ -25,7 +24,7 @@ use ows_api::calendar::{EventList, EventListInput, event_list::Search as SearchW
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
     parts::{column, empty, failed, field, icon_button, main_head, quiet, row, waiting_rows},
-    pick::{Chosen, People, Someone},
+    pick::{Chosen, People, Someone, date_field},
 };
 
 /// The server looks through no more than this at once.
