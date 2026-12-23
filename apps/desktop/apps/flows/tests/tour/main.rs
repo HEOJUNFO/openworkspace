@@ -27,12 +27,17 @@ mod blocks;
 mod edit;
 mod files;
 mod keeping;
+mod lists;
+mod nodes;
 mod outside;
 mod own;
 mod runs;
+mod sources;
 mod start;
 mod steps;
+mod timing;
 mod trying;
+mod unanswered;
 
 use ows_client::{Address, Api, Client};
 use ows_shell::testing::tour;
