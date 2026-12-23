@@ -19,6 +19,7 @@ use gpui_component::{
     checkbox::Checkbox,
     date_picker::{DatePicker, DatePickerState},
     input::{Input, InputState, Textarea, TextareaState},
+    radio::Radio,
     scroll::ScrollableElement,
     spinner::Spinner,
     switch::Switch,
@@ -278,14 +279,17 @@ impl Making<'_, '_> {
             }),
         )
     }
-    /// One of many, that is searched for.
+    /// One of many, that is searched for. The one that is set stands first where a person would have to look for it.
     pub fn pick(
         &mut self,
         name: &'static str,
         label: &str,
         value: &str,
-        choices: Vec<Choice>,
+        mut choices: Vec<Choice>,
     ) -> &mut Self {
+        if choices.len() > MANY {
+            choices.sort_by_key(|choice| choice.value != value);
+        }
         let chosen = Some(value.to_owned()).filter(|value| !value.is_empty());
         self.ticks(name, label, chosen, choices);
         if let Kind::Ticks(ticks) = &mut self.last().kind {
@@ -731,31 +735,38 @@ impl Form {
             .filter(fits)
             .map(|choice| {
                 let value = choice.value.clone();
+                let id = SharedString::from(format!("{name} {value}"));
+                let chosen = ticks.chosen.contains(&value);
+                let change = cx.listener(move |form: &mut Self, on: &bool, _, cx| {
+                    if let Kind::Ticks(ticks) = &mut form.fields[at].kind {
+                        if ticks.one {
+                            ticks.chosen = BTreeSet::from([value.clone()]);
+                        } else if *on {
+                            ticks.chosen.insert(value.clone());
+                        } else {
+                            ticks.chosen.remove(&value);
+                        }
+                    }
+                    cx.notify();
+                });
+                // A round mark says that choosing one gives up the other.
+                let mark = if ticks.one {
+                    let mark = Radio::new(id.clone()).checked(chosen);
+                    let mark = mark.label(choice.name.clone()).on_change(change);
+                    mark.into_any_element()
+                } else {
+                    let mark = Checkbox::new(id.clone()).checked(chosen);
+                    let mark = mark.label(choice.name.clone()).on_change(change);
+                    mark.into_any_element()
+                };
                 column()
                     .relative()
                     .flex_none()
                     .py(px(5.))
                     .gap(px(2.))
-                    .child(
-                        Checkbox::new(SharedString::from(format!("{name} {}", choice.value)))
-                            .checked(ticks.chosen.contains(&choice.value))
-                            .label(choice.name.clone())
-                            .on_change(cx.listener(move |form, on: &bool, _, cx| {
-                                if let Kind::Ticks(ticks) = &mut form.fields[at].kind {
-                                    if ticks.one {
-                                        ticks.chosen.clear();
-                                    }
-                                    if *on {
-                                        ticks.chosen.insert(value.clone());
-                                    } else {
-                                        ticks.chosen.remove(&value);
-                                    }
-                                }
-                                cx.notify();
-                            })),
-                    )
+                    .child(mark)
                     .children(choice.lead.clone().map(|lead| quiet(lead, cx).pl(px(24.))))
-                    .named(format!("{name} {}", choice.value))
+                    .named(id)
             })
             .collect();
         let none = rows.is_empty();
