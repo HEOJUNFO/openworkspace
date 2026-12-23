@@ -68,6 +68,8 @@ Implemented in [`apps/api/src/agent-host-eval/meeting.ts`](../../apps/api/src/ag
 - **Agent-to-agent guard, turn-taking and barge-in latency (`AGH-027`, `AGH-122`, `AGH-300`, `AGH-301`)**: verifies agent speech carries `byAgent: true` and triggers zero agent runs, verifies 70 ms brief noise does not interrupt speech, measures repeated spoken turns (`ownShareMs` p95 and end-to-end `turn` p95) with fixed stand-in delays, and verifies 100% barge-in yield within 300 ms p95.
 - **Negative gate (`HAT-21`)**: running the identical script with `skipDecisionConfirmation: true` (stand-in model skips confirming Item 2's decision) drops `decisionsConfirmedRate` to `0.50` and composite `hosting.score` to `0.90` (`< 0.95`), failing the evaluation run with explicit diagnostics naming both breached thresholds.
 
+The positive stand-in run records 20 complete spoken turns on each database. With nearest-rank p95 the nineteenth ordered observation determines the result, and the maximum remains visible. The separate interruption probes contribute only to the interruption metrics. Fault injections use shorter scripts and the optional live-model run keeps its four-turn default.
+
 ### 2. Scripted 20-thread space (`HAT-22`)
 
 Implemented in [`apps/api/src/agent-host-eval/space.ts`](../../apps/api/src/agent-host-eval/space.ts). Runs a mixed-audience Chat space (`Platform Ops`, with members `ada`, `grace`, `bob`, `mei` joined with `history: none`, `lee`, and guest `gus`) across 20 scripted threads over both HTTP and MCP:

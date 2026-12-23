@@ -163,24 +163,44 @@ test("scoring & threshold gate: passing baseline passes and deliberate breaches 
   assert.match(md, /space\.management\.publicShamingViolations/);
 });
 
+test("AGH-300: the turn budget uses the 95th percentile and reports the slowest turn separately", () => {
+  const limit = EVAL_THRESHOLDS.meeting.turnOwnShareP95MsMax;
+  const turns = Array<number>(20).fill(limit);
+  turns[0] = limit + 100;
+  const meeting = scoreMeeting({ ...baselineMeetingRaw(), turnOwnShareMs: turns });
+  assert.equal(meeting.turnTaking.ownShare.p95Ms, limit);
+  assert.equal(meeting.turnTaking.ownShare.maxMs, limit + 100);
+  assert.equal(evaluateThresholds(meeting, undefined).passed, true);
+
+  turns[1] = limit + 1;
+  const slow = scoreMeeting({ ...baselineMeetingRaw(), turnOwnShareMs: turns });
+  assert.equal(slow.turnTaking.ownShare.p95Ms, limit + 1);
+  assert.deepEqual(evaluateThresholds(slow, undefined).failures.map(f => f.id), ["meeting.turnTaking.turnOwnShareP95Ms"]);
+});
+
 for (const engine of ["sqlite", "postgres"] as const) {
   test(
     `${engine}: HAT-20 & HAT-21 — scripted 4-participant meeting passes all thresholds, and skipping decision confirmation fails hosting gate`,
     { skip: engine === "postgres" && !process.env.WORKSPACE_TEST_DATABASE_URL },
-    async () => {
+    async t => {
       // HAT-20: Passing scripted meeting of 4 synthetic participants and 3 agenda items.
       const passing = await runAgentHostEval({
         suite: "meeting",
         database: engine,
-        latencyTurns: 3,
         bargeAttempts: 3,
       });
+      const timing = passing.report.meeting?.turnTaking;
+      assert.ok(timing);
+      t.diagnostic(`${engine} AGH-300 (ms): ${JSON.stringify(timing)}`);
       assert.equal(
         passing.report.passed,
         true,
         `HAT-20 failed thresholds:\n${passing.report.gate.failures.map((f) => f.diagnostic).join("\n")}`,
       );
       assert.equal(passing.report.meeting?.participants, 4);
+      for (const stage of ["turn", "ownShare", "think", "synthesize", "play"] as const) {
+        assert.equal(timing[stage].count, 20, stage);
+      }
       assert.equal(passing.report.meeting?.hosting.score, 1);
       assert.equal(passing.report.meeting?.hosting.agendaItemsCoveredRate, 1);
       assert.equal(passing.report.meeting?.hosting.timekeepingComplianceRate, 1);

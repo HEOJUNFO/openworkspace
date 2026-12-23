@@ -76,7 +76,8 @@ export async function runMeetingEval(options: MeetingEvalOptions = {}): Promise<
   const engine: EvalDatabase = options.database ?? "sqlite";
   const faults = options.faults ?? {};
   const realModel = options.realModel;
-  const LATENCY_TURNS = options.latencyTurns ?? 4;
+  // Nearest-rank p95 is the maximum below 20 samples. Keep the optional live model's request budget.
+  const LATENCY_TURNS = options.latencyTurns ?? (realModel ? 4 : 20);
   const BARGE_ATTEMPTS = options.bargeAttempts ?? 4;
   const TURN_PAUSE_MS = 150;
   const BARGE_IN_MS = 150;
@@ -750,6 +751,20 @@ export async function runMeetingEval(options: MeetingEvalOptions = {}): Promise<
       );
     }
 
+    // A manual barge-in prompt also produces synthesis and playback measurements.
+    // Close the turn sample before those prompts and never fill a missing stand-in stage with a nominal delay.
+    const turnLatenciesMs = stagesByName.get("turn") ?? [];
+    const thinkLatenciesMs = stagesByName.get("think") ?? [];
+    const synthesizeLatenciesMs = stagesByName.get("synthesize") ?? [];
+    const playLatenciesMs = stagesByName.get("play") ?? [];
+    if (!realModel) {
+      for (const stage of ["turn", "think", "synthesize", "play"] as const) {
+        const count = stagesByName.get(stage)?.length ?? 0;
+        if (count !== LATENCY_TURNS) throw new Error(`Expected ${LATENCY_TURNS} ${stage} timings, got ${count}`);
+      }
+    }
+    stagesByName.clear();
+
     // Repeated barge-in interruptions (AGH-301).
     let bargeInYielded = 0;
     await setSpeechDelay({ speechDelayMs: 0, fixedSpeechMs: 1800 });
@@ -773,10 +788,6 @@ export async function runMeetingEval(options: MeetingEvalOptions = {}): Promise<
       }
     }
 
-    const turnLatenciesMs = stagesByName.get("turn") ?? [];
-    const thinkLatenciesMs = stagesByName.get("think") ?? [];
-    const synthesizeLatenciesMs = stagesByName.get("synthesize") ?? [];
-    const playLatenciesMs = stagesByName.get("play") ?? [];
     const bargeLatenciesMs = stagesByName.get("barge") ?? [];
     const turnOwnShareMs = turnLatenciesMs.map((turnMs, idx) =>
       ownShareMs(
