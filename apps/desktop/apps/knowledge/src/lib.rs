@@ -476,6 +476,7 @@ mod tests {
                 include_str!("notebook.rs"),
                 include_str!("people.rs"),
                 include_str!("search.rs"),
+                include_str!("search/found.rs"),
             ],
             &["knowledge."],
         );
