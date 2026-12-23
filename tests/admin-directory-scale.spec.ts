@@ -46,6 +46,12 @@ test("large directories keep namesakes distinct, restrict candidates and search 
     await expect(exportCsv).toBeDisabled();
     await expect(actor).toHaveValue("Alex Kim");
     await expect(namesakes).toHaveCount(0);
+    const searchConsole = page.getByRole("searchbox", { name: "Search pages and settings" });
+    await searchConsole.fill("upload");
+    await expect(page.getByRole("heading", { name: "Search results" })).toBeVisible();
+    await searchConsole.clear();
+    await expect(actor).toHaveValue("Alex Kim");
+    await expect(exportCsv).toBeDisabled();
     await actor.focus();
     await namesakes.filter({ hasText: address(238) }).click();
     await expect(page.locator(".ad-person-selected")).toContainText(address(238));

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useT } from "@open-workspace/client-core/i18n";
 import { PeoplePicker, useDirectoryEntries } from "@open-workspace/client-core/people/PeoplePicker";
 import { IconButton } from "@open-workspace/client-core/ui/IconButton";
@@ -10,12 +10,12 @@ export function PersonFilter({ label, value, onChange, manualHint, onPending }: 
 }) {
   const t = useT();
   const [query, setQuery] = useState("");
-  // Tabs and advanced filters can unmount the input while the parent action stays visible.
-  useEffect(() => () => onPending?.(false), [onPending]);
-  const changeQuery = (next: string) => {
-    setQuery(next);
-    onPending?.(!!next.trim());
-  };
+  // Console search hides the page but preserves the query. Restore the guard before actions become visible again.
+  const pending = !!query.trim();
+  useLayoutEffect(() => {
+    onPending?.(pending);
+    return () => onPending?.(false);
+  }, [onPending, pending]);
   const [manual, setManual] = useState(false);
   const [entry] = useDirectoryEntries(value && !manual ? [value] : []);
   const name = entry ? [entry.name, entry.email].filter(Boolean).join(" · ") : value;
@@ -23,7 +23,7 @@ export function PersonFilter({ label, value, onChange, manualHint, onPending }: 
     <div className="ad-person-label">
       <span>{label}</span>
       <button type="button" className="ad-text-button" onClick={() => {
-        changeQuery("");
+        setQuery("");
         setManual(!manual);
       }}>{t(manual ? "admin.people.byName" : "admin.people.byId")}</button>
     </div>
@@ -33,7 +33,7 @@ export function PersonFilter({ label, value, onChange, manualHint, onPending }: 
         <IconButton size="sm" icon={X} label={t("workspace.recipients.remove", { name })} onClick={() => onChange("")}/>
       </div>
       : <PeoplePicker selectOnTab={false} searchOnFocus={false} kinds={["person"]} label={label} placeholder={t("admin.people.nameHint")} floating
-        value={query} onValueChange={changeQuery} onPick={person => { changeQuery(""); onChange(person.id); }}/>}
-    {query.trim() && <span className="ad-hint">{t("admin.people.pickFirst")}</span>}
+        value={query} onValueChange={setQuery} onPick={person => { setQuery(""); onChange(person.id); }}/>}
+    {pending && <span className="ad-hint">{t("admin.people.pickFirst")}</span>}
   </div>;
 }
