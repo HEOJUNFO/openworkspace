@@ -1,7 +1,6 @@
 //! What stands where an address leads to something the person cannot open: it does not say whether there is something,
 //! and lets them ask for it. The page's `AskForAccess.tsx`.
 
-use crate::form::{Offer, problem, select};
 use gpui::{
     AppContext, Context, Entity, IntoElement, Render, SharedString, Window, div, prelude::*, px,
 };
@@ -12,7 +11,9 @@ use gpui_component::{
 };
 use ows_api::drive::{AccessRequest, AccessRequestInput, access_request::Access as Request};
 use ows_ui::{
-    Calls, Named, Route, Words, open,
+    Calls, Named, Route, Words,
+    fields::{Offer, problem, select},
+    open,
     parts::{column, field, heading, quiet, row, symbol},
     people::person,
 };

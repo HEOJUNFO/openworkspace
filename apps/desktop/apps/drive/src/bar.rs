@@ -3,12 +3,13 @@
 
 use crate::{
     Drive, GRID,
+    advanced::location_text,
     files::Dragged,
     go,
     listing::{By, Sort},
     menus,
     place::Place,
-    query::{DAYS, Query, days_named, days_of},
+    query::{DAYS, LOCATIONS, Query, days_named, days_of},
 };
 use gpui::{AnyElement, Context, Div, IntoElement, SharedString, div, prelude::*, px};
 use gpui_component::{
@@ -28,6 +29,22 @@ pub const TYPES: [&str; 14] = [
 ];
 /// The apps a file can have been sent in. Texts: `drive.source.<app>`.
 pub const SOURCES: [&str; 6] = ["chat", "mail", "copilot", "meet", "calendar", "projects"];
+
+/// A value a filter can have, as its menu offers it.
+struct Filter {
+    value: String,
+    text: SharedString,
+    icon: &'static str,
+}
+impl Filter {
+    fn new(value: impl Into<String>, text: impl Into<SharedString>, icon: &'static str) -> Self {
+        Self {
+            value: value.into(),
+            text: text.into(),
+            icon,
+        }
+    }
+}
 
 impl Drive {
     /// The filters that hold: a search's own, or the chips over a place.
@@ -68,6 +85,7 @@ impl Drive {
                     .min_w_0()
                     .child(row().gap(px(2.)).children(self.draw_path(cx))),
             )
+            .child(self.finder.clone())
             .when(lists, |head| {
                 head.child(
                     icon_button("layout", layout.0, cx.text(layout.1))
@@ -91,10 +109,12 @@ impl Drive {
             .flex_none()
             .child(head)
             .children(self.draw_notes(cx))
+            .children(self.overview.clone())
             .children(tools.map(|tools| {
                 tools
                     .flex_none()
-                    .h(px(44.))
+                    .min_h(px(44.))
+                    .py(px(6.))
                     .px(px(16.))
                     .gap(px(6.))
                     .relative()
@@ -193,15 +213,13 @@ impl Drive {
     /// What there is to say about all of the place.
     fn draw_notes(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut notes = vec![];
-        if let Some(storage) = self.storage.ready()
-            && ["warning", "critical", "exceeded"].contains(&storage.status.as_str())
-        {
-            let title = cx.text(&format!("drive.storage.{}", storage.status));
-            let lead = storage
-                .remediation
-                .clone()
-                .unwrap_or_else(|| cx.text("drive.storage.alertRemediation").to_string());
-            notes.push(banner("cloud", format!("{title}. {lead}"), cx).into_any_element());
+        notes.extend(self.draw_holding(cx));
+        notes.extend(self.draw_scarce(cx));
+        if self.place == Place::Storage {
+            notes.extend(self.draw_usage(cx));
+        }
+        if let Some(error) = &self.problem {
+            notes.push(banner("error", cx.problem(error), cx).into_any_element());
         }
         if self.place == Place::Trash && !self.listing.is_empty() {
             let deletable = self
@@ -241,95 +259,81 @@ impl Drive {
 
     fn draw_filters(&self, cx: &mut Context<Self>) -> Div {
         let query = self.filters();
-        let today = cx.clock().now().date();
-        let view = cx.entity();
-        let mut chips: Vec<AnyElement> = vec![];
-        let kind_text = query
-            .kind
-            .as_deref()
-            .filter(|kind| TYPES.contains(kind))
-            .map_or(cx.text("drive.type"), |kind| {
-                cx.text(&format!("drive.kind.{kind}"))
-            });
-        chips.push(
-            self.menu_chip(
-                "filter-type",
-                kind_text,
-                query.kind.is_some(),
-                TYPES
-                    .iter()
-                    .map(|kind| {
-                        (
-                            *kind,
-                            cx.text(&format!("drive.kind.{kind}")),
-                            crate::file::look(kind).0,
-                            query.kind.as_deref() == Some(kind),
-                        )
-                    })
-                    .collect(),
-                |query, kind| query.kind = kind.map(str::to_owned),
-                &view,
-            ),
-        );
-        let days = days_named(query, &DAYS, today);
-        let days_text = |name: &str| {
-            let year = i64::from(today.year());
-            match name {
-                "year" => cx.text_with("drive.days.year", &[("year", year.to_string().into())]),
-                "lastYear" => cx.text_with(
-                    "drive.days.lastYear",
-                    &[("year", (year - 1).to_string().into())],
-                ),
-                name => cx.text(&format!("drive.days.{name}")),
-            }
-        };
-        chips.push(
-            self.menu_chip(
-                "filter-days",
-                days.map_or(cx.text("drive.modified"), days_text),
-                days.is_some(),
-                DAYS.iter()
-                    .map(|name| (*name, days_text(name), "schedule", days == Some(name)))
-                    .collect(),
-                move |query, name| {
-                    (query.after, query.before) =
-                        name.map_or((None, None), |name| days_of(name, today));
-                },
-                &view,
-            ),
-        );
-        let source_text = query
-            .source
-            .as_deref()
-            .filter(|source| SOURCES.contains(source))
-            .map_or(cx.text("drive.search.source"), |source| {
-                cx.text(&format!("drive.source.{source}"))
-            });
-        if matches!(self.place, Place::Search(_)) {
-            chips.push(
-                self.menu_chip(
-                    "filter-source",
-                    source_text,
-                    query.source.is_some(),
-                    SOURCES
-                        .iter()
-                        .map(|source| {
-                            (
-                                *source,
-                                cx.text(&format!("drive.source.{source}")),
-                                "send",
-                                query.source.as_deref() == Some(source),
-                            )
-                        })
-                        .collect(),
-                    |query, source| query.source = source.map(str::to_owned),
-                    &view,
-                ),
-            );
+        let searching = matches!(self.place, Place::Search(_));
+        let mut chips = vec![];
+        if searching {
+            chips.push(self.draw_title_only(query, cx));
+        }
+        let offered = TYPES
+            .iter()
+            .map(|kind| {
+                Filter::new(
+                    *kind,
+                    cx.text(&format!("drive.kind.{kind}")),
+                    crate::file::look(kind).0,
+                )
+            })
+            .collect();
+        chips.push(self.menu_chip(
+            "filter-type",
+            "drive.type",
+            query.kind.as_deref(),
+            offered,
+            |query, kind| query.kind = kind,
+            cx,
+        ));
+        if searching {
+            chips.push(self.draw_people(query, cx));
+        }
+        chips.push(self.draw_days(query, cx));
+        if searching {
+            let offered = LOCATIONS
+                .iter()
+                .map(|place| Filter::new(*place, cx.text(location_text(place)), "folder"))
+                .collect();
+            chips.push(self.menu_chip(
+                "filter-location",
+                "drive.search.location",
+                query.location.as_deref(),
+                offered,
+                |query, place| query.location = place,
+                cx,
+            ));
+        }
+        if !self.labels.is_empty() || query.label.is_some() {
+            let offered = self
+                .labels
+                .iter()
+                .map(|label| Filter::new(&*label.id, label.name.clone(), "label"))
+                .collect();
+            chips.push(self.menu_chip(
+                "filter-label",
+                "drive.labels.filter",
+                query.label.as_deref(),
+                offered,
+                |query, label| query.label = label,
+                cx,
+            ));
+        }
+        if searching {
+            let offered = SOURCES
+                .iter()
+                .map(|source| {
+                    Filter::new(*source, cx.text(&format!("drive.source.{source}")), "send")
+                })
+                .collect();
+            chips.push(self.menu_chip(
+                "filter-source",
+                "drive.search.source",
+                query.source.as_deref(),
+                offered,
+                |query, source| query.source = source,
+                cx,
+            ));
         }
         let sort = self.sort();
         row()
-            .children(chips)
+            .child(row().flex_wrap().gap(px(6.)).children(chips))
             .children(query.has_filters().then(|| {
                 Button::new("clear-filters")
                     .ghost()
@@ -354,36 +358,179 @@ impl Drive {
             .child(self.draw_order(sort, cx))
     }
 
+    /// Words of a name alone, or of what is in a file as well.
+    fn draw_title_only(&self, query: &Query, cx: &mut Context<Self>) -> AnyElement {
+        let on = query.words.is_empty() && !query.title.is_empty();
+        Button::new("title-only")
+            .small()
+            .map(|chip| if on { chip.primary() } else { chip.outline() })
+            .label(cx.text("drive.search.titleOnly"))
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.refine(
+                    |query| {
+                        if query.words.is_empty() {
+                            query.words = std::mem::take(&mut query.title);
+                        } else {
+                            let words = std::mem::take(&mut query.words);
+                            query.title.extend(words);
+                        }
+                    },
+                    window,
+                    cx,
+                );
+            }))
+            .named("title-only")
+            .into_any_element()
+    }
+
+    fn draw_people(&self, query: &Query, cx: &mut Context<Self>) -> AnyElement {
+        let owners = self.files().map(|files| files.owners()).unwrap_or_default();
+        let mut offered = vec![
+            Filter::new("me", cx.text("drive.search.ownedByMe"), "person"),
+            Filter::new("-me", cx.text("drive.search.notOwnedByMe"), "group"),
+        ];
+        offered.extend(
+            owners
+                .into_iter()
+                .map(|owner| Filter::new(&*owner.id, owner.name.clone(), "person")),
+        );
+        let not = if query.not_owner { "-" } else { "" };
+        let holds = query.owner.as_ref().map(|owner| format!("{not}{owner}"));
+        self.menu_chip(
+            "filter-people",
+            "drive.search.people",
+            holds.as_deref(),
+            offered,
+            |query, owner| {
+                query.not_owner = owner.as_ref().is_some_and(|owner| owner.starts_with('-'));
+                query.owner = owner.map(|owner| owner.trim_start_matches('-').to_owned());
+            },
+            cx,
+        )
+    }
+
+    fn draw_days(&self, query: &Query, cx: &mut Context<Self>) -> AnyElement {
+        let today = cx.clock().now().date();
+        let year = i64::from(today.year());
+        let text = |name: &str| match name {
+            "year" => cx.text_with("drive.days.year", &[("year", year.to_string().into())]),
+            "lastYear" => cx.text_with(
+                "drive.days.lastYear",
+                &[("year", (year - 1).to_string().into())],
+            ),
+            "custom" => cx.text("drive.search.date.custom"),
+            name => cx.text(&format!("drive.days.{name}")),
+        };
+        let mut offered: Vec<_> = DAYS
+            .iter()
+            .map(|name| Filter::new(*name, text(name), "schedule"))
+            .collect();
+        offered.push(Filter::new("custom", text("custom"), "calendar_month"));
+        let holds = days_named(query, &DAYS, today);
+        // Days of their own are said as they are.
+        let say = |day: jiff::civil::Date| cx.clock().date_of(day);
+        let shown = match (holds, query.after, query.before) {
+            (Some("custom"), after, before) => {
+                let through = before.and_then(|day| day.yesterday().ok());
+                Some(match (after, through) {
+                    (Some(after), Some(through)) => cx.text_with(
+                        "drive.search.between",
+                        &[
+                            ("after", say(after).into()),
+                            ("before", say(through).into()),
+                        ],
+                    ),
+                    (Some(after), None) => {
+                        cx.text_with("drive.search.afterDay", &[("day", say(after).into())])
+                    }
+                    (None, Some(through)) => {
+                        cx.text_with("drive.search.beforeDay", &[("day", say(through).into())])
+                    }
+                    (None, None) => text("custom"),
+                })
+            }
+            _ => None,
+        };
+        self.chip_menu(
+            "filter-days",
+            shown.unwrap_or_else(|| holds.map_or(cx.text("drive.modified"), text)),
+            holds,
+            offered,
+            move |this, name, window, cx| match name.as_deref() {
+                Some("custom") => this.choose_days(window, cx),
+                name => {
+                    let days = name.map_or((None, None), |name| days_of(name, today));
+                    this.refine(|query| (query.after, query.before) = days, window, cx);
+                }
+            },
+            cx,
+        )
+    }
+
     /// A chip whose menu sets a filter, or clears it again.
     fn menu_chip(
         &self,
         id: &'static str,
-        text: SharedString,
-        on: bool,
-        offered: Vec<(&'static str, SharedString, &'static str, bool)>,
-        set: impl Fn(&mut Query, Option<&'static str>) + Clone + 'static,
-        view: &gpui::Entity<Self>,
+        text: &str,
+        holds: Option<&str>,
+        offered: Vec<Filter>,
+        set: impl Fn(&mut Query, Option<String>) + Clone + 'static,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
-        let view = view.clone();
+        let said = offered
+            .iter()
+            .find(|filter| Some(filter.value.as_str()) == holds)
+            .map(|filter| filter.text.clone());
+        let text = match (said, holds) {
+            (Some(said), _) => said,
+            // From an address: it holds, though it is not among those that are offered.
+            (None, Some(value)) => SharedString::from(value.to_owned()),
+            (None, None) => cx.text(text),
+        };
+        let set = move |this: &mut Self,
+                        value: Option<String>,
+                        window: &mut gpui::Window,
+                        cx: &mut Context<Self>| {
+            this.refine(|query| set(query, value), window, cx);
+        };
+        self.chip_menu(id, text, holds, offered, set, cx)
+    }
+
+    fn chip_menu(
+        &self,
+        id: &'static str,
+        text: SharedString,
+        holds: Option<&str>,
+        offered: Vec<Filter>,
+        choose: impl Fn(&mut Self, Option<String>, &mut gpui::Window, &mut Context<Self>)
+        + Clone
+        + 'static,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (view, holds) = (cx.entity(), holds.map(str::to_owned));
+        let chip = self.chip(id, text, holds.is_some());
         div()
             .relative()
-            .child(self.chip(id, text, on).dropdown_menu(move |menu, _, _| {
-                offered.iter().fold(
-                    menu.max_h(px(420.)).scrollable(true),
-                    |menu, (value, text, icon, holds)| {
-                        let (view, set) = (view.clone(), set.clone());
-                        let name = format!("choose {value}");
-                        let value = (!holds).then_some(*value);
-                        let icon = if *holds { "check" } else { icon };
-                        menu.item(menu_item(name, icon, text.clone()).on_click(
-                            move |_, window, cx| {
-                                view.update(cx, |this, cx| {
-                                    this.refine(|query| set(query, value), window, cx);
-                                });
-                            },
-                        ))
-                    },
-                )
+            .child(chip.dropdown_menu(move |menu, _, _| {
+                offered
+                    .iter()
+                    .fold(menu.max_h(px(420.)).scrollable(true), |menu, filter| {
+                        let (view, choose) = (view.clone(), choose.clone());
+                        let on = holds.as_ref() == Some(&filter.value);
+                        // The one that holds is taken off again, but the days of one's own are changed.
+                        let value = (!on || filter.value == "custom").then(|| filter.value.clone());
+                        menu.item(
+                            menu_item(
+                                format!("choose {}", filter.value),
+                                if on { "check" } else { filter.icon },
+                                filter.text.clone(),
+                            )
+                            .on_click(move |_, window, cx| {
+                                let value = value.clone();
+                                view.update(cx, |this, cx| choose(this, value, window, cx));
+                            }),
+                        )
+                    })
             }))
             .named(id)
             .into_any_element()

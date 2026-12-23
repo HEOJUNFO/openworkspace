@@ -73,6 +73,8 @@ impl Sort {
 pub struct Found {
     pub names: HashSet<String>,
     pub inside: HashSet<String>,
+    /// Those that were sent in the app the search names, where it names one.
+    pub sent: Option<HashSet<String>>,
 }
 
 pub struct Asked<'a> {
@@ -219,7 +221,12 @@ fn found(asked: &Asked, query: &Query) -> Vec<File> {
             // A name in another writing, as pinyin for Chinese, only the server finds.
             let named = by_words || asked.found.names.contains(&file.id);
             let inside = by_title && asked.found.inside.contains(&file.id);
-            let sent = query.source.is_none() || asked.found.names.contains(&file.id);
+            let sent = query.source.is_none()
+                || asked
+                    .found
+                    .sent
+                    .as_ref()
+                    .is_some_and(|sent| sent.contains(&file.id));
             (named || inside)
                 && sent
                 && query.takes(file, asked.catalog.in_trash(&file.id), asked.clock)
@@ -236,7 +243,7 @@ fn lower_words(text: &str) -> Vec<String> {
 
 /// How close a name is to what was asked: the name itself, one that begins with it, one that holds the words, and
 /// a file that was found by what is in it.
-fn relevance(file: &File, asked: &str) -> u8 {
+pub fn relevance(file: &File, asked: &str) -> u8 {
     let name = file.name.to_lowercase();
     let stem = crate::file::stem(&name);
     if stem == asked {
@@ -306,21 +313,22 @@ pub fn natural(a: &str, b: &str) -> Ordering {
     }
 }
 
+/// The group of days a moment falls in, `drive.day.<name>`.
+pub fn day_of(at: i64, clock: &Clock) -> &'static str {
+    let since = clock.now().date().since(clock.at(at).date());
+    match since.map_or(i64::MAX, |span| span.get_days().into()) {
+        ..=0 => "today",
+        1 => "yesterday",
+        2..=7 => "week",
+        8..=30 => "month",
+        _ => "earlier",
+    }
+}
+
 fn by_day(files: Vec<File>, clock: &Clock) -> Vec<Group> {
-    let today = clock.now().date();
     let mut groups: Vec<Group> = vec![];
     for file in files {
-        let day = clock.at(file.opened().unwrap_or_default()).date();
-        let days = today
-            .since(day)
-            .map_or(i64::MAX, |span| span.get_days().into());
-        let title = match days {
-            ..=0 => "today",
-            1 => "yesterday",
-            2..=7 => "week",
-            8..=30 => "month",
-            _ => "earlier",
-        };
+        let title = day_of(file.opened().unwrap_or_default(), clock);
         match groups.last_mut().filter(|group| group.title == Some(title)) {
             Some(group) => group.files.push(file),
             None => groups.push(Group {

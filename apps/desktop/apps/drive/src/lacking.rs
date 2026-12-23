@@ -1,7 +1,6 @@
 //! Who cannot open which file, before files are sent to people: `platform/client-core/src/files/FileAccessDialog.tsx`
 //! and the rules of its `access-logic.ts`. Nothing is given that the person may not give, nor to whom it cannot be.
 
-use crate::form::{Offer, hint, select};
 use gpui::{App, Div, SharedString, div, prelude::*, px};
 use gpui_component::radio::Radio;
 use ows_api::drive::{
@@ -11,6 +10,7 @@ use ows_api::drive::{
 use ows_client::Api;
 use ows_ui::{
     Answer, Named, Words,
+    fields::{Offer, hint, select},
     parts::{banner, column, heading, row},
 };
 use serde_json::{Value, json};

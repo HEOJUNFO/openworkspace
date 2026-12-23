@@ -5,7 +5,6 @@ use crate::{
     Drive,
     details::section,
     file::File,
-    form::{Offer, hint, panel, problem, select, tick},
     governance::{Governance, Saved},
 };
 use gpui::{
@@ -31,6 +30,7 @@ use ows_api::{
 use ows_client::CallError;
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Words, Workspace,
+    fields::{Offer, hint, panel, problem, select, tick},
     parts::{chip, column, quiet, row, symbol, waiting},
     people::person,
     when,

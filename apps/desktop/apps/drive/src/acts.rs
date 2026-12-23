@@ -406,8 +406,8 @@ impl Drive {
         );
     }
 
-    /// Opens a file that is no folder, and tells the workspace, which keeps when each was opened last.
-    pub fn open_document(&mut self, file: &File, window: &mut Window, cx: &mut Context<Self>) {
+    /// Tells the workspace that a file is opened: it keeps when each was opened last.
+    pub fn mark_opened(&mut self, file: &File, cx: &mut Context<Self>) {
         let now = cx.clock().now().timestamp().as_millisecond();
         let id = file.id.clone();
         cx.work(
@@ -419,6 +419,11 @@ impl Drive {
                 }
             },
         );
+    }
+
+    /// Opens a file in the app of its kind.
+    pub fn open_document(&mut self, file: &File, window: &mut Window, cx: &mut Context<Self>) {
+        self.mark_opened(file, cx);
         open(Route::of(["file", &file.id]), window, cx);
     }
 

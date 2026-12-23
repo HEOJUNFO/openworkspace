@@ -242,6 +242,17 @@ pub fn editors(file: &File) -> &'static [&'static str] {
     }
 }
 
+/// The kind of document an Office file becomes as it is sent, where the person wants that: `convertsOnUpload` in
+/// `modules/office/client/manifest.tsx`.
+pub fn becomes(name: &str) -> Option<&'static str> {
+    Some(match extension(name).as_str() {
+        "docx" | "doc" => "doc",
+        "xlsx" | "xls" => "sheet",
+        "pptx" | "ppt" => "slide",
+        _ => return None,
+    })
+}
+
 /// The icon and the color of a kind. The colors are the products' own marks, the same on the page and in every
 /// palette, as a flag's are.
 pub fn look(kind: &str) -> (&'static str, Hsla) {

@@ -126,6 +126,10 @@ impl Drive {
                 }
             }
             "a" if keys.secondary(cx) => self.choice.all(&self.listing),
+            "/" => {
+                let finder = self.finder.clone();
+                finder.update(cx, |finder, cx| finder.focus(window, cx));
+            }
             "escape" => self.choice.clear(),
             "enter" => {
                 let Some(file) = self.choice.at.as_deref().and_then(|id| self.get(id)) else {

@@ -24,6 +24,8 @@ gpui-component = "=1.1.0"
 gpui-base = "=1.1.0"
 gpui-kit-assets = "=1.1.0"
 anyhow = "1"
+# The pages of a PDF, painted without the system or a library in another language.
+hayro = { version = "0.10", default-features = false, features = ["embed-fonts", "embed-cmaps"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 jiff = "1"
 sys-locale = "0.3"

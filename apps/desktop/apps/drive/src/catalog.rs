@@ -1,7 +1,7 @@
 //! All the files the person can see, as the server last listed them, with the ways through them: by id, by folder,
 //! and up to the top. It never changes: another list makes another catalog.
 
-use crate::file::File;
+use crate::file::{File, Owner};
 use std::collections::HashMap;
 
 #[derive(Debug, Default)]
@@ -48,6 +48,18 @@ impl Catalog {
     }
     pub fn get(&self, id: &str) -> Option<&File> {
         self.by_id.get(id).map(|at| &self.files[*at])
+    }
+    /// Everyone else whose files the person has, by their names.
+    pub fn owners(&self) -> Vec<&Owner> {
+        let mut owners: Vec<&Owner> = vec![];
+        for file in &self.files {
+            let owner = &file.owner;
+            if !owner.me && !owner.name.is_empty() && !owners.iter().any(|one| one.id == owner.id) {
+                owners.push(owner);
+            }
+        }
+        owners.sort_by_key(|owner| owner.name.to_lowercase());
+        owners
     }
     pub fn children(&self, id: &str) -> impl Iterator<Item = &File> {
         self.children

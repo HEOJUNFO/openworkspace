@@ -1,10 +1,6 @@
 //! What of a file a person is told about: its comments and its edits. The page's `FileNotificationDialog.tsx`.
 
-use crate::{
-    Drive,
-    file::File,
-    form::{hint, problem},
-};
+use crate::{Drive, file::File};
 use gpui::{
     AppContext, Context, Div, IntoElement, Render, SharedString, Window, div, prelude::*, px,
 };
@@ -15,7 +11,9 @@ use ows_api::notifications::{
     SubscriptionGet, SubscriptionGetInput, SubscriptionSet, SubscriptionSetInput,
 };
 use ows_ui::{
-    Calls, Named, Route, Words, open,
+    Calls, Named, Route, Words,
+    fields::{hint, problem},
+    open,
     parts::{column, row, toast},
 };
 
@@ -35,7 +33,7 @@ impl Drive {
     pub fn ask_what_to_tell(&self, file: &File, window: &mut Window, cx: &mut Context<Self>) {
         let file = file.id.clone();
         let view = cx.new(|cx| Notify::new(file, cx));
-        crate::form::panel(|cx| cx.text("drive.notify.title"), 440., view, window, cx);
+        ows_ui::fields::panel(|cx| cx.text("drive.notify.title"), 440., view, window, cx);
     }
 }
 

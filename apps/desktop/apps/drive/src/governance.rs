@@ -1,12 +1,7 @@
 //! The rules of a shared drive: which department owns it, who has it without being asked, who decides about access, and
 //! how files are published into it. The page's form of the same in `TeamDrive.tsx`.
 
-use crate::{
-    Drive,
-    details::section,
-    form::{Offer, hint, problem, select, tick},
-    members::ROLES,
-};
+use crate::{Drive, details::section, members::ROLES};
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, IntoElement, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
@@ -28,6 +23,7 @@ use ows_api::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Words,
+    fields::{Offer, hint, problem, select, tick},
     parts::{column, field, icon_button, row},
     people::person,
     pick::{Chosen, People},

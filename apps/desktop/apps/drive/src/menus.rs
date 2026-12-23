@@ -3,13 +3,14 @@
 
 use crate::{
     Drive,
+    convert::{ask_for_copy, edit_in},
     details::Part,
-    file::{File, MADE, look},
+    file::{File, MADE, editors, look},
     place::Place,
 };
 use gpui::{App, Context, Entity, SharedString, Window};
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
-use ows_ui::{Words, parts::menu_item};
+use ows_ui::{Words, parts::menu_item, workspace::open_in_browser};
 use std::rc::Rc;
 
 pub type Act = Rc<dyn Fn(&mut Drive, &mut Window, &mut Context<Drive>)>;
@@ -113,6 +114,20 @@ fn actions(drive: &Drive, files: &[File], cx: &App) -> Vec<Action> {
                 cx.text("drive.openInBrowser"),
                 move |_, _, cx| crate::acts::open_in_the_browser(&shown, cx),
             ));
+        }
+        for (kind, name) in editors(&file).iter().zip(["edit-copy", "edit-other-copy"]) {
+            let edited = file.clone();
+            out.push(
+                action(
+                    name,
+                    look(kind).0,
+                    edit_in(kind, cx),
+                    move |_, window, cx| {
+                        ask_for_copy(&edited, kind, window, cx);
+                    },
+                )
+                .allowed(file.capabilities.can_duplicate && file.capabilities.can_download),
+            );
         }
         if file.is_drive() {
             let managed = file.clone();
@@ -295,7 +310,17 @@ pub fn on_chosen(
     if chosen.is_empty() {
         return new_files(menu, view, window, cx);
     }
-    let actions = actions(drive, &chosen, cx);
+    on_files(menu, view, &chosen, cx)
+}
+
+/// The menu of these files.
+pub fn on_files(
+    menu: PopupMenu,
+    view: &Entity<Drive>,
+    files: &[File],
+    cx: &mut Context<PopupMenu>,
+) -> PopupMenu {
+    let actions = actions(view.read(cx), files, cx);
     let all_allowed = actions.iter().all(|action| action.allowed);
     let mut menu = menu.max_h(gpui::px(560.)).scrollable(true);
     for action in &actions {
@@ -363,6 +388,25 @@ pub fn new_files(
         .item(
             entry("upload-folder", "folder", "drive.folderUpload", "upload")
                 .on_click(act(Drive::choose_folder)),
+        )
+        .item(
+            menu_item(
+                "from-template",
+                "grid_view",
+                cx.text("drive.orgTemplates.fromTemplate"),
+            )
+            .disabled(
+                !may_add
+                    || !modules.contains("office")
+                    || creation
+                        .as_ref()
+                        .is_some_and(|policy| !policy.allow_file_creation),
+            )
+            .on_click(act(Drive::choose_template)),
+        )
+        .item(
+            menu_item("import", "open_in_new", cx.text("drive.importInBrowser"))
+                .on_click(|_, _, cx| open_in_browser(&Place::Mine.route(), cx)),
         )
         .separator();
     for kind in &kinds {

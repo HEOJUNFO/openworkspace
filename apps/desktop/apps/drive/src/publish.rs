@@ -1,11 +1,7 @@
 //! Sends a file to be published into a shared drive, where the drive's approvers let it in. The page's
 //! `PublishToDriveModal.tsx`.
 
-use crate::{
-    Drive,
-    file::File,
-    form::{Offer, hint, panel, problem, select},
-};
+use crate::{Drive, file::File};
 use gpui::{
     AppContext, Context, Div, Entity, IntoElement, Render, SharedString, Window, div, prelude::*,
     px,
@@ -21,7 +17,9 @@ use ows_api::drive::{
     publish_list::Submission,
 };
 use ows_ui::{
-    Calls, Loaded, Named, Route, Words, open,
+    Calls, Loaded, Named, Route, Words,
+    fields::{Offer, hint, panel, problem, select},
+    open,
     parts::{column, field, quiet, row, waiting},
 };
 

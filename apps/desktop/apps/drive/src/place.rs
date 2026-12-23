@@ -18,7 +18,21 @@ pub enum Place {
     Folder(String),
     Search(Query),
     /// A file shown here: a picture, a text, a sound.
-    Preview(String),
+    Preview(Seen),
+}
+
+/// What of a file is shown: how it is now, or an older version, and where a citation points to in it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Seen {
+    pub id: String,
+    pub version: Option<String>,
+    pub cited: Option<Cited>,
+}
+/// A passage of the file and the revision it was read from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cited {
+    pub passage: String,
+    pub revision: String,
 }
 
 /// What a route asks for beside the place it leads to.
@@ -69,7 +83,16 @@ impl Place {
                 None => Self::Home,
                 // An older address of a folder, which mails still name.
                 Some("folder") => Self::Folder(id(2)?),
-                Some("preview") => Self::Preview(id(2)?),
+                Some("preview") => {
+                    let given = |name| route.get(name).map(str::to_owned);
+                    Self::Preview(Seen {
+                        id: id(2)?,
+                        version: given("version"),
+                        cited: given("passage")
+                            .zip(given("revision"))
+                            .map(|(passage, revision)| Cited { passage, revision }),
+                    })
+                }
                 Some(_) => return None,
             },
             Some("files") => Self::Mine,
@@ -105,7 +128,18 @@ impl Place {
     pub fn route(&self) -> Route {
         match self {
             Self::Folder(id) => Route::of(["folder", id]),
-            Self::Preview(id) => Route::of(["drive", "preview", id]),
+            Self::Preview(seen) => {
+                let mut route = Route::of(["drive", "preview", &seen.id]);
+                if let Some(version) = &seen.version {
+                    route = route.with("version", version.as_str());
+                }
+                if let Some(cited) = &seen.cited {
+                    route = route
+                        .with("passage", cited.passage.as_str())
+                        .with("revision", cited.revision.as_str());
+                }
+                route
+            }
             Self::Search(query) => Route::of(["search"]).with("q", query.to_string()),
             Self::Home => Route::of(["drive"]),
             _ => Route::of([self.name()]),

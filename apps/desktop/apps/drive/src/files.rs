@@ -4,7 +4,7 @@
 use crate::{
     Drive,
     file::File,
-    go,
+    go, leaving,
     listing::{By, touched},
     menus,
     place::Place,
@@ -344,11 +344,17 @@ impl Drive {
                 cx.listener(move |this, _, _, cx| this.point_at(&pointed, cx)),
             )
             .when(movable, |frame| {
-                frame.on_drag(dragged, |dragged, _, _, cx| {
-                    cx.stop_propagation();
-                    let dragged = dragged.clone();
-                    gpui::AppContext::new(cx, |_| dragged)
-                })
+                let (view, left) = (cx.entity(), cx.entity());
+                frame
+                    .on_drag(dragged, move |dragged, _, _, cx| {
+                        cx.stop_propagation();
+                        let dragged = dragged.clone();
+                        view.update(cx, |this, cx| this.prepare_to_leave(&dragged.files, cx));
+                        gpui::AppContext::new(cx, |_| dragged)
+                    })
+                    .external_drag_payload(move |dragged: &Dragged, window, cx| {
+                        leaving::payload(&left, &dragged.files, window, cx)
+                    })
             })
             .when(takes, |frame| {
                 let (into, paths) = (file.id.clone(), file.id.clone());
@@ -670,6 +676,9 @@ impl Drive {
         }
         if file.is_folder() {
             return go(&Place::Folder(file.id.clone()), window, cx);
+        }
+        if crate::content::is_shown_here(file) {
+            return self.preview(file, window, cx);
         }
         self.open_document(file, window, cx);
     }

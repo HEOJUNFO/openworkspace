@@ -3,7 +3,7 @@
 
 use crate::{
     Drive,
-    file::File,
+    file::{File, becomes},
     transfers::{Job, Made, Progress, Way},
 };
 use gpui::{App, Context, IntoElement, PathPromptOptions, Window, div, prelude::*, px};
@@ -31,8 +31,10 @@ use std::{
 const RELEASE: &str = "1.7.0-alpha.2";
 /// The folder downloads go to, among the client's choices.
 const DOWNLOADS: &str = "downloads folder";
-/// What the systems leave in folders for themselves.
-const LEFT_OUT: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
+/// Whether Office files become documents of the workspace as they are sent, among the choices too.
+pub const CONVERTS: &str = "convert uploads";
+/// What a system leaves in folders for itself. Names that begin with a dot are left out as well, as on the page.
+const LEFT_OUT: [&str; 2] = ["Thumbs.db", "desktop.ini"];
 
 /// Files of the computer, with the folders they are in under the one that was chosen.
 #[derive(Debug, Default, PartialEq)]
@@ -60,7 +62,7 @@ fn local(paths: &[PathBuf]) -> Local {
         let Ok(about) = fs::symlink_metadata(path) else {
             return;
         };
-        if LEFT_OUT.contains(&name.as_str()) || about.is_symlink() {
+        if LEFT_OUT.contains(&name.as_str()) || name.starts_with('.') || about.is_symlink() {
             return;
         }
         if about.is_dir() {
@@ -394,6 +396,7 @@ impl Drive {
             .files
             .retain(|file| !skipped.contains(file.within.first().unwrap_or(&file.name)));
         let transfers = self.transfers.clone();
+        let converts = Workspace::of(cx).store.choice(CONVERTS).unwrap_or(false);
         cx.work_in(
             window,
             move |api| {
@@ -425,8 +428,12 @@ impl Drive {
                         .filter(|_| top)
                         .unwrap_or(&file.name)
                         .to_owned();
+                    let kind = becomes(&file.name).filter(|_| converts && replaced.is_none());
                     let destination = Destination {
-                        name: replaced.is_none().then(|| name.clone()),
+                        name: replaced.is_none().then(|| match kind {
+                            Some(_) => crate::file::stem(&name).to_owned(),
+                            None => name.clone(),
+                        }),
                         folder: match (&replaced, top) {
                             (Some(_), _) => None,
                             (None, true) => folder.clone(),
@@ -434,6 +441,8 @@ impl Drive {
                         },
                         media_type: media_type(&file.name).map(str::to_owned),
                         file: replaced,
+                        import_name: kind.map(|_| file.name.clone()),
+                        kind: kind.map(str::to_owned),
                     };
                     Job {
                         way: Way::Up,

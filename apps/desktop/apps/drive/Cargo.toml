@@ -9,6 +9,8 @@ publish.workspace = true
 [dependencies]
 gpui.workspace = true
 gpui-component.workspace = true
+hayro.workspace = true
+image.workspace = true
 jiff.workspace = true
 ows-api.workspace = true
 ows-client.workspace = true

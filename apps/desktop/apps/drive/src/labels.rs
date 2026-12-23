@@ -1,10 +1,6 @@
 //! The classification labels of a file, with the values of their fields. The page's `FileLabelsEditor.tsx`.
 
-use crate::{
-    details::section,
-    file::File,
-    form::{Offer, hint, problem, select, tick},
-};
+use crate::{details::section, file::File};
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, IntoElement, Render, SharedString, Subscription,
     Window, div, prelude::*, px,
@@ -24,6 +20,7 @@ use ows_api::drive::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
+    fields::{Offer, hint, problem, select, tick},
     parts::{chip, column, field as line, quiet, row},
 };
 use serde_json::{Map, Value};
