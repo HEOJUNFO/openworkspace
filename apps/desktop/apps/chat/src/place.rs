@@ -110,6 +110,19 @@ impl Terms {
 }
 
 impl RoomPlace {
+    /// What can still be opened of it, by what the server says has become of the thread and the message it names:
+    /// `ok`, `none`, `removed` or `missing`. Of a removed thread its replies may be left.
+    pub fn left(&self, thread: &str, message: &str) -> Self {
+        let mut left = self.clone();
+        let gone = |state: &str| matches!(state, "removed" | "missing");
+        if thread == "missing" || (thread == "removed" && message != "ok") {
+            left.thread = None;
+            left.message = None;
+        } else if gone(message) {
+            left.message = None;
+        }
+        left
+    }
     pub fn of(room: &str) -> Self {
         Self {
             room: room.to_owned(),
@@ -162,5 +175,24 @@ mod tests {
         }
         let unknown = Route::parse("#/chat/nowhere", "").unwrap();
         assert_eq!(Place::read(&unknown), Place::Home);
+    }
+
+    #[test]
+    fn a_link_to_something_removed_opens_what_is_left() {
+        let link = RoomPlace {
+            room: "r".to_owned(),
+            thread: Some("t".to_owned()),
+            message: Some("m".to_owned()),
+            ..RoomPlace::default()
+        };
+        let left = |thread, message| {
+            let left = link.left(thread, message);
+            (left.thread.is_some(), left.message.is_some())
+        };
+        assert_eq!(left("ok", "ok"), (true, true));
+        assert_eq!(left("ok", "removed"), (true, false));
+        assert_eq!(left("removed", "ok"), (true, true));
+        assert_eq!(left("removed", "missing"), (false, false));
+        assert_eq!(left("missing", "ok"), (false, false));
     }
 }

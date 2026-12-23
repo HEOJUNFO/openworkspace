@@ -104,3 +104,4 @@ chat.inactive.decide
 chat.faq.list
 chat.faq.update
 chat.emoji.upload
+chat.conversation.common

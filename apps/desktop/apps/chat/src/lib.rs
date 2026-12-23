@@ -5,6 +5,7 @@ mod agent;
 mod arrange;
 mod ask;
 mod attach;
+mod banner;
 mod book;
 mod card;
 mod catchup;
@@ -26,10 +27,12 @@ mod mention;
 mod menus;
 mod message;
 mod new;
+mod notice;
 mod panel;
 mod picker;
 mod place;
 mod poll;
+mod profile;
 mod receipts;
 mod rich;
 mod run;
@@ -50,7 +53,7 @@ use book::Book;
 use found::{Found, Of};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Pixels, Render,
-    Styled, Subscription, Window, div, px,
+    SharedString, Styled, Subscription, Window, div, px,
 };
 use home::Home;
 use menus::Popped;
@@ -97,6 +100,10 @@ pub struct Chat {
     /// Conversations open beside the list of Home.
     split: bool,
     _follows: Vec<Subscription>,
+    /// What a link led to that is not there any more, in words.
+    gone: Option<SharedString>,
+    /// Hears what becomes of the open conversation.
+    _kept_up: Option<Subscription>,
 }
 
 impl Chat {
@@ -122,6 +129,8 @@ impl Chat {
             menu: None,
             split: false,
             _follows: vec![follows, asked],
+            gone: None,
+            _kept_up: None,
         };
         this.set_split(split, cx);
         this
@@ -136,18 +145,25 @@ impl Chat {
         cx.notify();
     }
 
-    fn open_room(&mut self, place: RoomPlace, window: &Window, cx: &mut Context<Self>) {
+    /// Whether this is still where the person is: they may have gone on while something was read.
+    fn is_at(&self, place: &RoomPlace) -> bool {
+        matches!(&self.place, Place::Room(now) if now.room == place.room)
+    }
+
+    fn open_room(&mut self, place: RoomPlace, window: &mut Window, cx: &mut Context<Self>) {
         self.room = Loaded::Waiting;
         self.thread = None;
         self.panel = None;
+        self.follow_link(place, window, cx, Self::read_room);
+    }
+    fn read_room(&mut self, place: RoomPlace, window: &mut Window, cx: &mut Context<Self>) {
         let input = chat::ConversationGetInput {
             conversation: place.room.clone(),
             omit_preview: Some(true),
             ..Default::default()
         };
         cx.call_in::<GetRoom>(window, input, move |this, answer, window, cx| {
-            // The person may have gone on in the meantime.
-            if !matches!(&this.place, Place::Room(now) if now.room == place.room) {
+            if !this.is_at(&place) {
                 return;
             }
             match answer {
@@ -161,6 +177,7 @@ impl Chat {
                     if let Some(agent) = ask {
                         ask::open(&timeline.read(cx).room.clone(), &agent, window, cx);
                     }
+                    this._kept_up = Some(cx.observe(&timeline, Self::keep_panel_up));
                     this.room = Loaded::Ready(timeline);
                     this.open_thread(&place, window, cx);
                     this.use_tool(this.tool, window, cx);
@@ -170,8 +187,34 @@ impl Chat {
             cx.notify();
         });
     }
+    /// Goes to another place in the conversation that is open.
+    fn go_on(&mut self, place: RoomPlace, window: &mut Window, cx: &mut Context<Self>) {
+        if let (Loaded::Ready(timeline), None, Some(message)) =
+            (&self.room, &place.thread, &place.message)
+        {
+            timeline.update(cx, |timeline, cx| timeline.jump(message, window, cx));
+        }
+        self.open_thread(&place, window, cx);
+        cx.notify();
+    }
+
+    /// What stands beside a conversation shows it as it is now.
+    fn keep_panel_up(&mut self, timeline: Entity<Timeline>, cx: &mut Context<Self>) {
+        let Some(panel) = self.panel.clone() else {
+            return;
+        };
+        let room = &timeline.read(cx).room;
+        if panel.read(cx).room != *room {
+            let room = room.clone();
+            panel.update(cx, |panel, cx| {
+                panel.room = room;
+                cx.notify();
+            });
+        }
+    }
+
     /// Reads the open conversation from the beginning.
-    fn open_again(&mut self, window: &Window, cx: &mut Context<Self>) {
+    fn open_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Place::Room(place) = self.place.clone() {
             self.open_room(place, window, cx);
         }
@@ -344,12 +387,19 @@ impl Chat {
                 failed(error, again, cx).into_any_element()
             }
             Loaded::Ready(timeline) => {
-                let head = self.shown_room(cx);
-                let head = head.map(|room| self.head(&room, shares.narrow, cx));
+                let mut unsent = timeline.read(cx).unsent.len();
+                if let Some((_, thread)) = &self.thread {
+                    unsent += thread.read(cx).unsent.len();
+                }
+                let above = self.shown_room(cx).map(|room| {
+                    let head = self.head(&room, shares.narrow, cx).into_any_element();
+                    let banners = self.banners(&room, unsent, cx);
+                    column().flex_none().child(head).children(banners)
+                });
                 column()
                     .size_full()
                     .min_w_0()
-                    .children(head)
+                    .children(above)
                     .child(div().flex_1().min_h_0().child(timeline.clone()))
                     .into_any_element()
             }
@@ -445,10 +495,7 @@ impl Page for Chat {
                     if let Some(agent) = &place.ask {
                         ask::open(&timeline.read(cx).room.clone(), agent, window, cx);
                     }
-                    if let (None, Some(message)) = (&place.thread, &place.message) {
-                        timeline.update(cx, |timeline, cx| timeline.jump(message, window, cx));
-                    }
-                    self.open_thread(&place, window, cx);
+                    self.follow_link(place, window, cx, Self::go_on);
                 }
                 _ => self.open_room(place, window, cx),
             }

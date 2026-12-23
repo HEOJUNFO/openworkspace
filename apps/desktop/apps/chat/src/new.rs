@@ -312,15 +312,14 @@ pub fn timers(
 /// A time in the largest unit it is a whole number of.
 pub fn span(seconds: i64, cx: &App) -> SharedString {
     let units = [
-        (86_400, "Days"),
-        (3600, "Hours"),
-        (60, "Minutes"),
-        (1, "Seconds"),
+        (86_400, "chat.ephemeral.unitDays"),
+        (3600, "chat.ephemeral.unitHours"),
+        (60, "chat.ephemeral.unitMinutes"),
+        (1, "chat.ephemeral.unitSeconds"),
     ];
     let whole = |unit: &&(i64, &str)| seconds >= unit.0 && seconds % unit.0 == 0;
     let (length, name) = units.iter().find(whole).unwrap_or(&units[3]);
-    let id = format!("chat.ephemeral.unit{name}");
-    cx.text_with(&id, &[("count", (seconds / length).into())])
+    cx.text_with(name, &[("count", (seconds / length).into())])
 }
 
 /// Opens the chat with whoever was found: one that is there, or a new one.

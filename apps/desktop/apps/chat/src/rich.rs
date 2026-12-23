@@ -2,6 +2,7 @@
 //! links to can be clicked.
 
 use crate::{
+    profile::open_person,
     stickers,
     text::{Block, Color, EVERYONE, Inline, Mark},
 };
@@ -35,13 +36,28 @@ pub fn shade(color: Color, cx: &App) -> Hsla {
     }
 }
 
+/// Where a part of a text leads.
+#[derive(Clone)]
+enum Leads {
+    Link(SharedString),
+    Person { id: String, name: String },
+}
+impl Leads {
+    fn follow(&self, window: &mut Window, cx: &mut App) {
+        match self {
+            Self::Link(address) => open_link(address, window, cx),
+            Self::Person { id, name } => open_person(id, name, window, cx),
+        }
+    }
+}
+
 /// A run of text laid out in one piece: what it says, how each part looks, and where it leads.
 #[derive(Default)]
 struct Laid {
     text: String,
     styles: Vec<(Range<usize>, HighlightStyle)>,
     code: Vec<Range<usize>>,
-    links: Vec<(Range<usize>, SharedString)>,
+    links: Vec<(Range<usize>, Leads)>,
     /// Where an emoji that is a picture stands, and where the picture is.
     pictures: Vec<(usize, String)>,
 }
@@ -98,10 +114,15 @@ impl Laid {
                         ..style
                     };
                     let place = self.push(text, style);
-                    self.links.push((place, href.clone().into()));
+                    self.links.push((place, Leads::Link(href.clone().into())));
                 }
                 Inline::Mention { kind, id, text } => {
-                    _ = self.push(text, named(kind == "person" && id == me));
+                    let person = kind == "person";
+                    let place = self.push(text, named(person && id == me));
+                    if person {
+                        let (id, name) = (id.clone(), text.trim_start_matches('@').to_owned());
+                        self.links.push((place, Leads::Person { id, name }));
+                    }
                 }
                 Inline::Everyone => _ = self.push(EVERYONE, named(true)),
                 Inline::Marked(mark, children) => {
@@ -208,7 +229,7 @@ pub struct Words {
     id: ElementId,
     text: SharedString,
     styled: StyledText,
-    links: Rc<[(Range<usize>, SharedString)]>,
+    links: Rc<[(Range<usize>, Leads)]>,
     pictures: Vec<(usize, String)>,
     drawn: Vec<AnyElement>,
 }
@@ -362,7 +383,7 @@ impl Element for Words {
                     .take()
                     .filter(|at| link_at(event.position, window) == Some(*at));
                 if let Some(at) = link {
-                    open_link(&links[at].1, window, cx);
+                    links[at].1.follow(window, cx);
                 }
             }
         });

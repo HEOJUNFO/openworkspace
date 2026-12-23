@@ -5,10 +5,15 @@
 mod act;
 mod agents;
 mod cards;
+mod direct;
+mod emoji;
+mod invited;
 mod list;
 mod lists;
 mod manage;
+mod more;
 mod talk;
+mod vanish;
 mod write;
 
 use ows_client::{Address, Api, Client};

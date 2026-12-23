@@ -1,14 +1,8 @@
 //! One message as it stands in a timeline: who wrote it and when, what it says and carries, and what people did with it.
 
 use crate::{
-    actions::who,
-    card, kinds,
-    place::RoomPlace,
-    rich,
-    sending::Unsent,
-    stickers,
-    timeline::Timeline,
-    wire::{Notice, Post, Room},
+    actions::who, agent::agent_mark, card, kinds, place::RoomPlace, profile::open_person, rich,
+    sending::Unsent, stickers, timeline::Timeline, wire::Post,
 };
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled,
@@ -39,6 +33,70 @@ pub fn sender_face(sender: &chat::message_get::Sender, size: f32, cx: &App) -> A
         .into_any_element()
 }
 
+fn name_of(sender: &chat::message_get::Sender, cx: &App) -> SharedString {
+    if sender.kind == "person" && sender.state.as_deref() == Some("erased") {
+        return cx.text("chat.deletedUser");
+    }
+    sender.name.clone().into()
+}
+
+/// The name of whoever wrote a message, which opens the card of a person.
+fn sender_name(sender: &chat::message_get::Sender, cx: &App) -> AnyElement {
+    let name = name_of(sender, cx);
+    let shown = div().font_weight(FontWeight::BOLD).child(name.clone());
+    let known = sender.kind == "person"
+        && sender.platform.is_none()
+        && sender.state.as_deref() != Some("erased");
+    if !known {
+        return shown.into_any_element();
+    }
+    let (id, called) = (sender.id.clone(), name.to_string());
+    shown
+        .id("sender")
+        .relative()
+        .cursor_pointer()
+        .hover(Styled::underline)
+        .on_click(move |_, window, cx| open_person(&id, &called, window, cx))
+        .named(format!("sender {name}"))
+        .into_any_element()
+}
+
+/// What stands beside a sender who is not simply a member: an app, an agent and whose it is, someone who left.
+fn marks(sender: &chat::message_get::Sender, cx: &App) -> Vec<AnyElement> {
+    let paint = cx.paint();
+    let plain = |id| {
+        chip(
+            cx.text(id),
+            paint.surface_container,
+            paint.on_surface_variant,
+        )
+        .into_any_element()
+    };
+    if sender.kind == "person" {
+        let left = sender.state.as_deref() == Some("departed");
+        return left
+            .then(|| plain("chat.formerMember"))
+            .into_iter()
+            .collect();
+    }
+    if sender.space_agent == Some(true) {
+        return vec![plain("chat.spaceAgent.dedicated")];
+    }
+    if sender.personal_agent == Some(true) {
+        let whose = sender.of.as_ref().map(|person| {
+            let given = [("person", person.into())];
+            quiet(cx.text_with("chat.spaceAgent.of", &given), cx).into_any_element()
+        });
+        return [agent_mark(cx)].into_iter().chain(whose).collect();
+    }
+    match (sender.organization_agent, &sender.platform) {
+        (Some(true), _) => vec![plain("chat.organizationAgent")],
+        // Someone who writes from another chat has a chip of their own there.
+        (_, Some(_)) => Vec::new(),
+        _ => vec![plain("chat.appLabel")],
+    }
+}
+
 /// The frame of a message: the picture's place on the left, the content beside it.
 fn frame(gutter: impl IntoElement) -> Div {
     row()
@@ -66,31 +124,20 @@ pub fn draw(
         return hidden(post, cx);
     }
     if let Some(notice) = &post.notice {
-        return row()
+        let words = crate::notice::said(notice, &timeline.room, cx);
+        return quiet(words, cx)
             .w_full()
-            .justify_center()
             .px(px(20.))
             .py(px(6.))
-            .child(quiet(said(notice, &timeline.room, cx), cx).text_center())
+            .text_center()
             .into_any_element();
     }
     let gutter = headed.then(|| sender_face(&post.sender, 36., cx));
     let head = headed.then(|| {
         row()
             .gap(px(8.))
-            .child(
-                div()
-                    .font_weight(FontWeight::BOLD)
-                    .child(post.sender.name.clone()),
-            )
-            .when(post.sender.kind != "person", |head| {
-                let label = cx.text("chat.appLabel");
-                head.child(chip(
-                    label,
-                    paint.surface_container,
-                    paint.on_surface_variant,
-                ))
-            })
+            .child(sender_name(&post.sender, cx))
+            .children(marks(&post.sender, cx))
             .when(post.sender.external == Some(true), |head| {
                 let label = cx.text("chat.external");
                 head.child(chip(
@@ -450,44 +497,6 @@ pub fn draw_unsent(unsent: &Unsent, cx: &mut Context<Timeline>) -> AnyElement {
                 .child(state),
         )
         .into_any_element()
-}
-
-/// What a notice says, with the names of those it is about.
-fn said(notice: &Notice, room: &Room, cx: &App) -> SharedString {
-    let name_of = |id: &str| {
-        let known = room.people().iter().find(|person| person.id == id);
-        known.map_or_else(
-            || cx.text("chat.someone").to_string(),
-            |person| person.name.clone(),
-        )
-    };
-    let by = notice.by.as_deref().map(name_of).unwrap_or_default();
-    let people: Vec<_> = notice.people.iter().map(|id| name_of(id)).collect();
-    let people = people.join(", ");
-    let count = i64::try_from(notice.people.len()).unwrap_or(0);
-    let earlier = notice.history.as_ref().map(|earlier| {
-        let count = earlier.count.unwrap_or(0);
-        cx.text_with(
-            &format!("chat.history.{}", earlier.mode),
-            &[("count", count.into())],
-        )
-        .to_string()
-    });
-    // Where a notice names only one person, it is who did it; otherwise the name is what something is called now.
-    let name = notice.name.clone().unwrap_or_else(|| by.clone());
-    let given = [
-        ("by", (&by).into()),
-        ("name", (&name).into()),
-        ("people", (&people).into()),
-        ("count", count.into()),
-        ("history", (&earlier.unwrap_or_default()).into()),
-    ];
-    let kind = &notice.kind;
-    let id = format!("chat.notice.{kind}");
-    if cx.language().text_if(&id).is_none() {
-        return cx.text("chat.messageUnavailable");
-    }
-    cx.text_with(&id, &given)
 }
 
 /// Whether a message is one emoji and nothing else, which is drawn large.

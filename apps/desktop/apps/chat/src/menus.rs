@@ -97,7 +97,7 @@ impl Chat {
             ));
         }
         chats.push(item(
-            "find",
+            "find someone",
             "person_search",
             cx.text("chat.find.open"),
             Self::find_chat,

@@ -10,7 +10,7 @@ use crate::{
     mention::Offers,
     picker::{Picked, Picker},
     text::{self, LIMIT, units},
-    wire::{Post, Room},
+    wire::{Post, Room, again},
 };
 use gpui::{
     AnyElement, App, AppContext, ClipboardEntry, ClipboardItem, Context, DismissEvent, Entity,
@@ -18,7 +18,7 @@ use gpui::{
     Styled, Subscription, Task, Window, anchored, deferred, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Selectable,
+    Disableable, Selectable, Sizable,
     button::Button,
     input::{Enter, Escape, IndentInline, InputEvent, MoveDown, MoveUp, Textarea, TextareaState},
     menu::DropdownMenu,
@@ -29,6 +29,8 @@ use ows_ui::{
     parts::{chip, column, icon_button, menu_item, quiet, row, symbol},
 };
 use std::{collections::HashMap, time::Duration};
+
+mod closed;
 
 /// How long the person pauses before what they wrote is kept and its links are looked up.
 const PAUSE: Duration = Duration::from_millis(400);
@@ -559,12 +561,6 @@ impl Composer {
     }
 }
 
-/// The same thing under the name another capability's types have for it.
-fn again<T: serde::Serialize, U: serde::de::DeserializeOwned + Default>(thing: &T) -> U {
-    let value = serde_json::to_value(thing).unwrap_or_default();
-    serde_json::from_value(value).unwrap_or_default()
-}
-
 impl Render for Composer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The conversation may have another name by now.
@@ -576,13 +572,8 @@ impl Render for Composer {
         }
         let paint = cx.paint();
         let frame = column().flex_none().px(px(20.)).pb(px(16.)).pt(px(4.));
-        if let Err(why) = self.room.may("post", cx) {
-            let words = div().p(px(12.)).rounded(px(8.)).bg(paint.surface_container);
-            let words = words
-                .relative()
-                .text_color(paint.on_surface_variant)
-                .child(why);
-            return frame.child(words.named("no-field"));
+        if let Some(closed) = self.closed(cx) {
+            return frame.child(closed);
         }
         let view = cx.entity();
         let field = Textarea::new(&self.field)
@@ -674,7 +665,17 @@ impl Render for Composer {
             .children(emoji)
             .children(self.meeting.then(|| {
                 let words = cx.text("chat.meeting");
-                chip(words, paint.surface_container, paint.on_surface).into_any_element()
+                let leave = icon_button("no-meeting", "close", cx.text("chat.removeMeeting"));
+                let leave = leave.small().on_click(cx.listener(|this, _, _, cx| {
+                    this.meeting = false;
+                    this.keep(cx);
+                    cx.notify();
+                }));
+                row()
+                    .gap(px(4.))
+                    .pt(px(6.))
+                    .child(chip(words, paint.surface_container, paint.on_surface))
+                    .child(leave.named("no-meeting"))
             }))
     }
 }

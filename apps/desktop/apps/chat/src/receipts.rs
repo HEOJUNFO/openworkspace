@@ -62,7 +62,9 @@ impl Timeline {
     }
     pub fn ask_receipts(&mut self, cx: &mut Context<Self>) {
         let me = &Workspace::of(cx).me.user.id;
-        let first = self.list.logical_scroll_top().item_ix;
+        // A list that stands at its end says that it begins after its last row.
+        let last = self.rows.len().saturating_sub(TOGETHER);
+        let first = self.list.logical_scroll_top().item_ix.min(last);
         let shown = self.rows.iter().skip(first).take(TOGETHER);
         let shown = shown.filter_map(|row| match row {
             Row::Post { id, .. } => self.post(id),
@@ -146,7 +148,8 @@ impl Timeline {
                     this.open_readers(&id, event.position(), window, cx);
                 }),
             );
-        Some(ring.named("readers").into_any_element())
+        let name = count.map_or_else(|| "readers".to_owned(), |count| format!("readers {count}"));
+        Some(ring.named(name).into_any_element())
     }
 
     pub fn open_readers(

@@ -31,6 +31,12 @@ pub type FindPosts = As<chat::MessageSearch, Found>;
 pub type ListMentions = As<chat::MentionList, Vec<Post>>;
 pub type ListThreads = As<chat::ThreadList, Vec<Post>>;
 
+/// The same thing under the name another capability's types have for it.
+pub fn again<T: Serialize, U: DeserializeOwned + Default>(thing: &T) -> U {
+    let value = serde_json::to_value(thing).unwrap_or_default();
+    serde_json::from_value(value).unwrap_or_default()
+}
+
 /// Someone in a conversation.
 pub type Person = chat::conversation_get::AvatarPeopleItem;
 

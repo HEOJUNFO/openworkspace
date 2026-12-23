@@ -96,6 +96,26 @@ fn write(look: &str, language: Language, mark: &str) {
     tour.pass(std::time::Duration::from_millis(600));
     tour.shot("files");
 
+    // The picture grows, and both go to this computer.
+    tour.click("picture plan.svg");
+    tour.wait("picture-viewer");
+    tour.pass(std::time::Duration::from_millis(600));
+    tour.shot("viewer");
+    for (button, file) in [("save-picture", &files[0]), ("save notes.txt", &files[1])] {
+        let kept = file.with_file_name(format!("kept {button}"));
+        tour.answer([kept.clone()]);
+        tour.click(button);
+        let saved = tour.until("the saved file", |_| {
+            std::fs::read(&kept).ok().filter(|saved| !saved.is_empty())
+        });
+        assert_eq!(saved, std::fs::read(file).unwrap(), "{button}");
+        if tour.sees("picture-viewer") {
+            tour.keys("escape");
+            tour.wait_gone("picture-viewer");
+        }
+    }
+    tour.click("field");
+
     // What is half written waits for its writer.
     tour.write("Half a thou");
     tour.pass(std::time::Duration::from_millis(600));

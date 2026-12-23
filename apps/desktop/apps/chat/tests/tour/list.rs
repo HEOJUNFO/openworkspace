@@ -132,8 +132,8 @@ fn list(look: &str, language: Language, mark: &str) {
 
     // Found by name.
     tour.click("new-chat");
-    tour.wait("find");
-    tour.click("find");
+    tour.wait("find someone");
+    tour.click("find someone");
     tour.wait("find-chat");
     tour.write("Grace");
     tour.wait("found Grace Hopper");

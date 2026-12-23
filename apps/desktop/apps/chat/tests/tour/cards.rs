@@ -85,8 +85,8 @@ fn cards(look: &str, language: Language, mark: &str) {
     tour.wait("message I vote for soup");
     let input = json!({ "conversation": sample.room, "message": mine["id"] });
     ask(&sample.other, "chat.read.mark", input);
-    tour.pass(std::time::Duration::from_secs(6));
-    tour.click("readers");
+    tour.wait("readers 1");
+    tour.click("readers 1");
     tour.wait("readers-list");
     tour.shot("readers");
     tour.keys("escape");

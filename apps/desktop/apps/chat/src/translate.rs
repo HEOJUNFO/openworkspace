@@ -3,7 +3,7 @@
 
 use crate::{
     timeline::Timeline,
-    wire::{Post, named},
+    wire::{Post, again, named},
 };
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Window, prelude::*};
 use gpui_component::{
@@ -15,7 +15,6 @@ use ows_ui::{
     Calls, Named, Words, Workspace,
     parts::{quiet, symbol, toast_problem},
 };
-use serde::{Serialize, de::DeserializeOwned};
 
 /// What is known of a message in the reader's language.
 pub enum Read {
@@ -30,12 +29,6 @@ pub enum Read {
         /// The person wants to see what was written.
         original: bool,
     },
-}
-
-/// The same thing as another module's type names it.
-fn again<T: Serialize, U: DeserializeOwned + Default>(thing: &T) -> U {
-    let value = serde_json::to_value(thing).unwrap_or_default();
-    serde_json::from_value(value).unwrap_or_default()
 }
 
 impl Timeline {

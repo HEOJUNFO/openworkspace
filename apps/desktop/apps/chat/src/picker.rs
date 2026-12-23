@@ -440,7 +440,13 @@ impl Render for Picker {
             .child(
                 row()
                     .gap(px(6.))
-                    .child(div().flex_1().child(Input::new(&self.search)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .relative()
+                            .child(Input::new(&self.search))
+                            .named("emoji-search"),
+                    )
                     .children(tone),
             )
             .child(row().gap(px(2.)).children(packs))
