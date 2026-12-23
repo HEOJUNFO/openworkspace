@@ -352,6 +352,55 @@ fn leaving(stage: &Stage) -> gpui::Task<bool> {
     })
 }
 
+/// The client tells what is new itself: the page inside puts up no card of its own when somebody writes, and does not
+/// tell the workspace that it had. It needs somebody else's session, and an hour at which cards are shown.
+async fn notices(stages: &Stages) {
+    let Some(cookie) = std::env::var_os("OWS_TOUR_OTHER_COOKIE") else {
+        return println!("notices: OWS_TOUR_OTHER_COOKIE names nobody who could write");
+    };
+    let route = Route::of(["home"]);
+    let stage = at(stages, "google:light", Language::English, route).await;
+    let api = api(&stage);
+    let next = || call(&api, "notifications.attention.nextcard", json!({}));
+    let doc = make(&api, "doc");
+    stage.update(|window, cx| ows_ui::open(Route::of(["file", &doc]), window, cx));
+    let page = stage.page().await;
+    page.wait("document.querySelector('canvas')").await;
+
+    let cookie = std::fs::read_to_string(cookie).unwrap();
+    let home = api.address().clone();
+    let other = Api::with_cookie(&Client::default(), home, cookie.trim(), "en-US");
+    let me = stage.update(|_, cx| Workspace::of(cx).me.user.id.clone());
+    let with = json!({ "kind": "direct", "people": [me] });
+    let room = call(&other, "chat.conversation.create", with)["id"].clone();
+    let first = next();
+    page.run("performance.clearResourceTimings(); return ''")
+        .await;
+    let text = json!({ "conversation": room, "text": "Web view: a message while a file is open" });
+    let sent = call(&other, "chat.message.send", text)["id"].clone();
+    page.wait(
+        "performance.getEntriesByType('resource').some(asked => asked.name.endsWith('nextcard'))",
+    )
+    .await;
+    stage.pass(Duration::from_millis(1500)).await;
+    let cards = "return String(document.querySelectorAll('[data-testid=attention-card]').length)";
+    assert_eq!(page.run(cards).await, "0");
+    stage.shot("notices").await;
+    match first["item"]["id"].as_str() {
+        Some(id) => {
+            let now = call(&api, "notifications.attention.get", json!({ "id": id }));
+            assert_eq!(
+                now["item"]["updatedAt"], first["item"]["updatedAt"],
+                "{now}"
+            );
+        }
+        None => println!("notices: no card is due now: {first}"),
+    }
+    call(&other, "chat.message.remove", json!({ "message": sent }));
+    trash(&api, &doc);
+    stage.close();
+}
+
 /// Every kind of file, one after another in the same window, in the language of the account.
 async fn kinds(stages: &Stages) {
     let route = Route::of(["home"]);
@@ -591,6 +640,6 @@ fn main() {
                 }
             )*};
         }
-        run!(writing away kinds doors letters);
+        run!(writing away notices kinds doors letters);
     });
 }

@@ -6,6 +6,7 @@
 
 use crate::{
     lock::{Lock, Verdict},
+    page::NOTICES,
     told::{Fault, Plan, Said, Told},
 };
 use anyhow::{Context as _, Result};
@@ -89,6 +90,7 @@ impl Native {
         let builder = match plan.script {
             Some(script) => builder
                 .with_initialization_script_for_main_only(script, true)
+                .with_initialization_script_for_main_only(NOTICES, true)
                 .with_ipc_handler({
                     let (lock, tell) = (plan.lock.clone(), tell.clone());
                     move |message: Request<String>| {

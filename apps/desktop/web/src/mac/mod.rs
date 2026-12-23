@@ -7,7 +7,10 @@ mod panel;
 #[cfg(feature = "testing")]
 pub(crate) mod testing;
 
-use crate::told::{Fault, Plan, Told};
+use crate::{
+    page::NOTICES,
+    told::{Fault, Plan, Told},
+};
 use anyhow::{Context as _, Result};
 use block2::RcBlock;
 use delegate::Delegate;
@@ -99,6 +102,14 @@ impl Native {
                         WKUserScriptInjectionTime::AtDocumentStart,
                         true,
                         &world,
+                    ),
+                );
+                controller.addUserScript(
+                    &WKUserScript::initWithSource_injectionTime_forMainFrameOnly(
+                        WKUserScript::alloc(main),
+                        &NSString::from_str(NOTICES),
+                        WKUserScriptInjectionTime::AtDocumentStart,
+                        true,
                     ),
                 );
                 #[cfg(feature = "testing")]

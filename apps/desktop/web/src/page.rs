@@ -32,6 +32,8 @@ use std::{
 actions!(web, [FindText, Reload, Print, ZoomIn, ZoomOut, ZoomNormal]);
 const CONTEXT: &str = "WebPage";
 const SCRIPT: &str = include_str!("page.js");
+/// For every page of the workspace, beside the client's script.
+pub(crate) const NOTICES: &str = include_str!("notices.js");
 /// The steps of a browser's zoom.
 const ZOOMS: [f64; 11] = [0.5, 0.67, 0.75, 0.8, 0.9, 1., 1.1, 1.25, 1.5, 1.75, 2.];
 const NORMAL: usize = 5;
