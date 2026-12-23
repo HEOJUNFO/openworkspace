@@ -69,6 +69,14 @@ impl fmt::Display for CallError {
 
 pub type Answer<T> = Result<T, CallError>;
 
+/// The session's `Set-Cookie`. It has no `Debug`, so that no log can hold it.
+pub struct ViewCookie(String);
+impl ViewCookie {
+    pub fn header(&self) -> &str {
+        &self.0
+    }
+}
+
 /// The workspace, as the person who is signed in. Cheap to clone.
 #[derive(Clone)]
 pub struct Api(Arc<Inner>);
@@ -128,6 +136,14 @@ impl Api {
     }
     pub(crate) fn cookie(&self) -> Option<&str> {
         self.0.cookie.as_deref()
+    }
+    /// The session as the cookie a server would set, for the cookie store of a web view that shows this workspace:
+    /// kept from scripts, and gone with the store. It goes nowhere else.
+    pub fn view_cookie(&self) -> Option<ViewCookie> {
+        let encrypted = self.0.address.at("").starts_with("https:");
+        let secure = if encrypted { "; Secure" } else { "" };
+        self.cookie()
+            .map(|cookie| ViewCookie(format!("{cookie}; Path=/; HttpOnly; SameSite=Lax{secure}")))
     }
 
     pub fn call<C: Capability>(&self, input: &C::Input) -> Answer<C::Output> {
@@ -391,6 +407,24 @@ mod tests {
             deleted.starts_with("DELETE /workspace-api/files/a "),
             "{deleted}"
         );
+    }
+
+    #[test]
+    fn a_view_gets_the_session_as_a_cookie_no_script_reads() {
+        for (typed, header) in [
+            (
+                "https://work.example.com",
+                "ow_session=token; Path=/; HttpOnly; SameSite=Lax; Secure",
+            ),
+            (
+                "localhost:3010",
+                "ow_session=token; Path=/; HttpOnly; SameSite=Lax",
+            ),
+        ] {
+            let address = Address::parse(typed).unwrap();
+            let api = Api::with_cookie(&Client::default(), address, "ow_session=token", "en-US");
+            assert_eq!(api.view_cookie().unwrap().header(), header);
+        }
     }
 
     #[test]
