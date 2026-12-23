@@ -518,7 +518,6 @@ impl MediaTransport {
             .position(|(known, _)| known == mid);
         let Some(at) = at else { return Ok(()) };
         let (_, transceiver) = self.sections.borrow_mut().remove(at);
-        let _ = transceiver.replace(None);
         self.connection.remove(&*transceiver)?;
         if self.remote.borrow_mut().close(mid)? {
             transceiver.stop();
@@ -700,7 +699,7 @@ impl Produced {
             .steps
             .step(async {
                 self.transport.open()?;
-                self.transceiver.replace(Some(track.clone()))?;
+                self.transceiver.replace(track.clone())?;
                 track.enable(!self.paused.get());
                 *self.track.borrow_mut() = track;
                 Ok(())

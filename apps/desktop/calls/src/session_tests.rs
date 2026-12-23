@@ -75,6 +75,8 @@ fn track(id: &str) -> Arc<dyn Track> {
     Arc::new(Named(id.into()))
 }
 
+type Says = Rc<dyn Fn(Said)>;
+
 /// The call as the server would answer it, the device that is used, and everything both were asked, in order.
 #[derive(Default)]
 struct World {
@@ -87,7 +89,7 @@ struct World {
     producers: RefCell<Vec<Producer>>,
     transports: RefCell<Vec<String>>,
     made: Cell<u32>,
-    tell: RefCell<Option<Rc<dyn Fn(Said)>>>,
+    tell: RefCell<Option<Says>>,
     handlers: RefCell<HashMap<String, Rc<dyn Handlers>>>,
     held: Cell<bool>,
     refresh: RefCell<Option<Rc<dyn Fn()>>>,

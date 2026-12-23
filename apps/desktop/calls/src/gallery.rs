@@ -54,7 +54,9 @@ fn health(before: Option<&Look>, after: Option<&Look>, had_hd: bool, had_motion:
         return Health::Pressure;
     }
     let losing = lost > (packets + lost) * 0.01;
-    if rate >= if economy { 12. } else { 20. } && !losing && !(decode > 25.) {
+    // How long decoding takes is not always told, and is then no reason against it.
+    let slow = decode > 25.;
+    if rate >= if economy { 12. } else { 20. } && !losing && !slow {
         return Health::Clear;
     }
     Health::Uncertain
@@ -248,6 +250,7 @@ mod tests {
                 lost: Some(0),
                 decoding: Some(0.),
                 height: Some(720),
+                level: None,
             };
             Self {
                 gallery,

@@ -9,7 +9,6 @@ use crate::{
     run::Turns,
 };
 use std::{
-    cell::RefCell,
     rc::{Rc, Weak},
     time::Duration,
 };
@@ -272,7 +271,7 @@ pub fn watch(turns: &Turns, camera: &Rc<Produced>, random: impl Fn() -> f64) {
     };
     let (low, high) = (low.clone(), high.clone());
     let some = |least: u32, most: f64| least + (random() * most) as u32;
-    let watcher = RefCell::new(Watcher {
+    let mut watcher = Watcher {
         hold: Hold::new(some(2, 3.)),
         budget: Budget::default(),
         recovery: Recovery::new(some(12, 12.)),
@@ -281,7 +280,7 @@ pub fn watch(turns: &Turns, camera: &Rc<Produced>, random: impl Fn() -> f64) {
         release_at: Duration::ZERO,
         answers: vec![],
         original: None,
-    });
+    };
     let first = LOOK + LOOK.mul_f64(random().clamp(0., 1.));
     let (clock, camera): (_, Weak<Produced>) = (turns.clone(), Rc::downgrade(camera));
     turns.spawn(async move {
@@ -293,9 +292,8 @@ pub fn watch(turns: &Turns, camera: &Rc<Produced>, random: impl Fn() -> f64) {
                 camera.statistics().await.ok()
             };
             let statistics = statistics.filter(|_| !camera.closed() && !camera.paused());
-            let mut watcher = watcher.borrow_mut();
             watcher.look(&camera, (&low, &high), statistics, clock.now());
-            drop((watcher, camera));
+            drop(camera);
             clock.sleep(LOOK).await;
         }
     });

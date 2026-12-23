@@ -11,7 +11,16 @@ use crate::{
     contract::IceServer,
     rtp::{Encoding, Kind},
 };
-use std::{fmt, future::Future, pin::Pin, sync::Arc};
+use std::{
+    any::Any,
+    fmt,
+    future::Future,
+    pin::Pin,
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    },
+};
 
 /// What is answered later, on any thread.
 pub type Later<T> = Pin<Box<dyn Future<Output = Result<T, Failure>> + Send>>;
@@ -60,9 +69,10 @@ pub trait Engine: Send + Sync {
 
     /// The cameras, microphones and speakers there are now, the system's choice first.
     fn devices(&self) -> Vec<Device>;
-    /// Hears that a device came or went. There is one listener at a time.
-    fn on_devices(&self, told: Tell<()>);
-    /// The screens and windows that can be shared, each with a small picture where the system gives one.
+    /// Hears that a device came or went, until what is answered is dropped.
+    fn on_devices(&self, told: Tell<()>) -> Watch;
+    /// The screens and windows that can be shared, each with a small picture where the system gives one. None at all
+    /// means that the system shows them itself when `screen` is asked for without one.
     fn screens(&self) -> Later<Vec<Shareable>>;
 
     fn microphone(&self, wish: Microphone) -> Later<Arc<dyn Track>>;
@@ -72,6 +82,8 @@ pub trait Engine: Send + Sync {
     fn speaker(&self, device: Option<&str>) -> Result<(), Failure>;
     /// Plays a short tone, for whoever wants to know that they will hear the others.
     fn chime(&self, device: Option<&str>) -> Result<(), Failure>;
+    /// Says how loud a track is, in its `level`, although nobody is sent it yet, until what is answered is dropped.
+    fn measure(&self, track: Arc<dyn Track>) -> Watch;
 }
 
 /// How a connection is. `Disconnected` may come back by itself, `Failed` does not.
@@ -120,7 +132,7 @@ pub trait Connection: Send + Sync {
         encodings: &[Encoding],
     ) -> Result<Arc<dyn Transceiver>, Failure>;
     fn transceivers(&self) -> Vec<Arc<dyn Transceiver>>;
-    /// Stops sending on a section. It stays until it is stopped.
+    /// Stops sending on a section, which gives its track up. The section stays until it is stopped.
     fn remove(&self, transceiver: &dyn Transceiver) -> Result<(), Failure>;
     fn configure(&self, servers: &[IceServer], relay_only: bool) -> Result<(), Failure>;
     fn statistics(&self) -> Later<Statistics>;
@@ -132,8 +144,8 @@ pub trait Transceiver: Send + Sync {
     /// Its name in the descriptions, once there is one.
     fn mid(&self) -> Option<String>;
     fn stop(&self);
-    /// Sends another track in place of the one it has, or nothing.
-    fn replace(&self, track: Option<Arc<dyn Track>>) -> Result<(), Failure>;
+    /// Sends another track in place of the one it has.
+    fn replace(&self, track: Arc<dyn Track>) -> Result<(), Failure>;
     fn received(&self) -> Arc<dyn Track>;
     /// The sizes it sends now, with what each keeps to.
     fn encodings(&self) -> Vec<Encoding>;
@@ -144,7 +156,7 @@ pub trait Transceiver: Send + Sync {
 }
 
 /// Sound or pictures: this computer's own, or received.
-pub trait Track: Send + Sync {
+pub trait Track: Any + Send + Sync {
     fn id(&self) -> String;
     fn kind(&self) -> Kind;
     /// A track that is off goes on as silence, or as black.
@@ -164,19 +176,31 @@ pub trait Track: Send + Sync {
     fn watch(&self, sink: Tell<Frame>) -> Watch;
 }
 
-/// Ends the watching of a track when it is dropped.
-pub struct Watch(Option<Box<dyn FnOnce() + Send>>);
+/// Ends what it stands for when it is dropped.
+#[derive(Default)]
+pub struct Watch {
+    most: Arc<AtomicU32>,
+    end: Option<Box<dyn FnOnce() + Send>>,
+}
 impl Watch {
-    pub fn new(end: impl FnOnce() + Send + 'static) -> Self {
-        Self(Some(Box::new(end)))
+    /// `most` is where the widest picture that is wanted is read, or 0.
+    pub fn new(most: Arc<AtomicU32>, end: impl FnOnce() + Send + 'static) -> Self {
+        Self {
+            most,
+            end: Some(Box::new(end)),
+        }
     }
     pub fn none() -> Self {
-        Self(None)
+        Self::default()
+    }
+    /// Pictures are made at most this wide from now on: a small tile needs no large picture.
+    pub fn fit(&self, width: u32) {
+        self.most.store(width, Ordering::Relaxed);
     }
 }
 impl Drop for Watch {
     fn drop(&mut self) {
-        if let Some(end) = self.0.take() {
+        if let Some(end) = self.end.take() {
             end();
         }
     }
@@ -288,4 +312,6 @@ pub struct ReceivedStatistics {
     /// How long decoding took, all together, in seconds.
     pub decoding: Option<f64>,
     pub height: Option<u32>,
+    /// How loud it is, from 0 to 1. Only sound has it.
+    pub level: Option<f64>,
 }

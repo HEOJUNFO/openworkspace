@@ -38,6 +38,14 @@ impl Source {
             Self::ScreenAudio => "screen-audio",
         }
     }
+    /// What the call's rules call publishing it.
+    pub fn action(self) -> &'static str {
+        match self {
+            Self::Microphone => "media.publishAudio",
+            Self::Camera => "media.publishVideo",
+            Self::Screen | Self::ScreenAudio => "media.publishScreen",
+        }
+    }
 }
 
 /// A track of the call, as the server lists it.

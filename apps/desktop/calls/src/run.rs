@@ -44,11 +44,13 @@ enum Clock {
     Played(Cell<Duration>),
 }
 
+type Due = Box<dyn FnOnce()>;
+
 struct Inner {
     ready: Arc<Ready>,
     tasks: RefCell<HashMap<u64, Task>>,
     /// By when they are due, and in the order they were set.
-    timers: RefCell<BTreeMap<(Duration, u64), Box<dyn FnOnce()>>>,
+    timers: RefCell<BTreeMap<(Duration, u64), Due>>,
     clock: Clock,
     next: Cell<u64>,
 }

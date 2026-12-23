@@ -63,7 +63,9 @@ impl Engine for Played {
     fn devices(&self) -> Vec<Device> {
         vec![]
     }
-    fn on_devices(&self, _: Tell<()>) {}
+    fn on_devices(&self, _: Tell<()>) -> Watch {
+        Watch::none()
+    }
     fn screens(&self) -> Later<Vec<Shareable>> {
         ready(vec![])
     }
@@ -81,6 +83,9 @@ impl Engine for Played {
     }
     fn chime(&self, _: Option<&str>) -> Result<(), Failure> {
         Ok(())
+    }
+    fn measure(&self, _: Arc<dyn Track>) -> Watch {
+        Watch::none()
     }
 }
 
@@ -242,6 +247,12 @@ impl Connection for Line {
             .collect()
     }
     fn remove(&self, transceiver: &dyn Transceiver) -> Result<(), Failure> {
+        // The page takes the track off first. Here that is part of removing.
+        let row = next(&self.script, "call", "replace");
+        assert_eq!(
+            (&row["mid"], &row["track"]),
+            (&json!(transceiver.mid()), &Value::Null)
+        );
         let row = next(&self.script, "call", "remove");
         assert_eq!(row["mid"], json!(transceiver.mid()));
         Ok(())
@@ -267,10 +278,10 @@ impl Transceiver for Section {
         let row = next(&self.script, "call", "stop");
         assert_eq!(row["mid"], json!(self.mid()));
     }
-    fn replace(&self, track: Option<Arc<dyn Track>>) -> Result<(), Failure> {
+    fn replace(&self, track: Arc<dyn Track>) -> Result<(), Failure> {
         let row = next(&self.script, "call", "replace");
         assert_eq!(row["mid"], json!(self.mid()));
-        assert_eq!(row["track"], json!(track.map(|track| track.id())));
+        assert_eq!(row["track"], json!(track.id()));
         Ok(())
     }
     fn received(&self) -> Arc<dyn Track> {
