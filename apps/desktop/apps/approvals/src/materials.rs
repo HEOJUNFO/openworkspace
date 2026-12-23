@@ -4,11 +4,11 @@
 use crate::{
     linked,
     model::{Attachment, Request, RequestGet},
+    take::{Load, take},
 };
 use gpui::{AnyElement, Context, EventEmitter, IntoElement, Render, Window, div, prelude::*, px};
 use gpui_component::{Disableable, Sizable, button::Button};
 use ows_api::approvals as api;
-use ows_client::transfer;
 use ows_ui::{
     Calls, Named, Paints, Route, When, Words,
     drive::{ask_files, kind_symbol},
@@ -144,17 +144,16 @@ impl Materials {
         });
     }
 
-    /// The files this person may take along, by their ids and names.
-    fn loads(&self) -> Vec<(String, String)> {
+    /// The files this person may take along.
+    fn loads(&self) -> Vec<Load> {
         let may = |file: &Attachment| {
             let seen = self.seen.get(&file.file_id)?.as_ref()?;
-            let stored = !matches!(
-                seen.kind.as_str(),
-                "sheet" | "doc" | "slide" | "base" | "board" | "form"
-            );
-            // A version that was submitted opens beside the file: its bytes today may be other ones.
-            (seen.capabilities.can_download && stored && file.version_number.is_none())
-                .then(|| (file.file_id.clone(), seen.name.clone()))
+            seen.capabilities.can_download.then(|| Load {
+                id: file.file_id.clone(),
+                name: seen.name.clone(),
+                kind: seen.kind.clone(),
+                version: file.version_number,
+            })
         };
         self.files.iter().filter_map(may).collect()
     }
@@ -164,11 +163,7 @@ impl Materials {
             this.saving = true;
             cx.notify();
             let work = move |api: ows_client::Api| {
-                loads.iter().try_for_each(|(id, name)| {
-                    let to = files::free(&folder, name);
-                    transfer::download(&api, &transfer::content_of(id), &to, |_, _| true)
-                        .map(|_| ())
-                })
+                loads.iter().try_for_each(|load| take(&api, &folder, load))
             };
             cx.work_in(window, work, |this, answer, window, cx| {
                 this.saving = false;
@@ -345,8 +340,11 @@ impl Render for Materials {
         let loads = self.loads().len();
         let save = (!self.choosing && loads > 1).then(|| {
             let label = cx.text_with("approvals.materials.saveAll", &[("count", loads.into())]);
-            row().gap(px(8.)).child(
+            let fewer = (loads < self.files.len())
+                .then(|| quiet(cx.text("approvals.materials.skipped"), cx));
+            row().gap(px(8.)).children(fewer).child(
                 Button::new("save-all")
+                    .outline()
                     .small()
                     .icon(symbol("download"))
                     .label(label)
@@ -360,6 +358,7 @@ impl Render for Materials {
                 .gap(px(8.))
                 .child(
                     Button::new("attach-files")
+                        .outline()
                         .small()
                         .icon(symbol("attach_file"))
                         .label(cx.text("approvals.materials.attach"))
@@ -369,6 +368,7 @@ impl Render for Materials {
                 )
                 .child(
                     Button::new("link-requests")
+                        .outline()
                         .small()
                         .icon(symbol("approval"))
                         .label(cx.text("approvals.materials.link"))

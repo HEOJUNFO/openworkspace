@@ -10,6 +10,7 @@ mod chain;
 mod chooser;
 mod cover;
 mod decide;
+mod definition;
 mod delegate;
 mod designer;
 mod draft;
@@ -30,6 +31,7 @@ mod project;
 mod request;
 mod route;
 mod starters;
+mod take;
 mod templates;
 mod tools;
 mod way;
@@ -276,7 +278,7 @@ impl Approvals {
     fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let chooser = cx.new(|cx| Chooser::new(self.about.clone(), window, cx));
         let heard = cx.subscribe_in(&chooser, window, |this, _, said, window, cx| match said {
-            chooser::Said::Chosen(template) => this.write(template.clone(), window, cx),
+            chooser::Said::Chosen(template) => this.write((**template).clone(), window, cx),
             chooser::Said::Templates => open(inbox::place("templates"), window, cx),
         });
         self.put(Place::New, chooser.into(), Some(heard), cx);
@@ -486,6 +488,7 @@ mod tests {
                 include_str!("chooser.rs"),
                 include_str!("cover.rs"),
                 include_str!("decide.rs"),
+                include_str!("definition.rs"),
                 include_str!("delegate.rs"),
                 include_str!("filter.rs"),
                 include_str!("form.rs"),
@@ -502,6 +505,7 @@ mod tests {
                 include_str!("request.rs"),
                 include_str!("request/asks.rs"),
                 include_str!("tools.rs"),
+                include_str!("take.rs"),
                 include_str!("templates.rs"),
                 include_str!("route.rs"),
                 include_str!("route/parts.rs"),
@@ -516,5 +520,23 @@ mod tests {
             ],
             &["approvals."],
         );
+    }
+
+    /// The texts whose ids are put together from what the server names.
+    #[test]
+    fn built_ids_have_texts() {
+        let texts: serde_json::Value =
+            serde_json::from_str(include_str!("../texts/en.json")).unwrap();
+        for (part, ids) in [
+            ("subject", crate::filter::KINDS.as_slice()),
+            ("status", &crate::filter::STATES),
+            ("fieldType", &crate::fields::TYPES),
+            ("target", &crate::route::TARGETS),
+        ] {
+            for id in ids {
+                let id = format!("approvals.{part}.{id}");
+                assert!(texts[&id].is_string(), "{id}");
+            }
+        }
     }
 }

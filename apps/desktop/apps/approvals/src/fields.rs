@@ -16,7 +16,7 @@ use ows_ui::{
 };
 use serde_json::json;
 
-const TYPES: [&str; 19] = [
+pub const TYPES: [&str; 19] = [
     "short_answer",
     "paragraph",
     "multiple_choice",
@@ -598,6 +598,7 @@ impl Designer {
                       act: fn(&mut Self, &mut Context<Self>),
                       cx: &mut Context<Self>| {
             Button::new(name)
+                .outline()
                 .small()
                 .icon(symbol("add"))
                 .label(cx.text(word))

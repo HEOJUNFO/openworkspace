@@ -1,6 +1,6 @@
 # Material Symbols (Outlined, weight 400) of Approvals that the client has not besides.
-approval-fill
 apartment
+approval-fill
 bar_chart
 edit_document
 flight
@@ -8,10 +8,12 @@ folder_copy
 gavel
 inventory_2
 key
+label
 outbox
 payments
+redo
 rule
 shopping_cart
 star-fill
+verified_user
 wand_stars
-redo

@@ -23,7 +23,7 @@ use gpui_component::{
 };
 use ows_api::approvals as api;
 use ows_ui::{
-    Calls, Loaded, Named, Off, Paints, Words,
+    Calls, Loaded, Named, Paints, Words,
     parts::{
         chip, column, confirm, failed, field, heading, icon_button, main_head, quiet, row, toast,
         toast_problem, waiting_rows,
@@ -40,7 +40,7 @@ pub enum Said {
 
 /// What is written: a new request, or one that is there and goes out again under the template it was made with.
 enum Of {
-    New(Template),
+    New(Box<Template>),
     Again(Box<Request>),
 }
 
@@ -80,7 +80,15 @@ impl Paper {
         let restored = kept.is_some();
         let schema = Schema::of(&template.form(cx));
         let slug = template.slug.clone();
-        let mut this = Self::begin(Of::New(template), schema, &slug, kept, about, window, cx);
+        let mut this = Self::begin(
+            Of::New(template.into()),
+            schema,
+            &slug,
+            kept,
+            about,
+            window,
+            cx,
+        );
         this.restored = restored;
         this.dirty = restored;
         this
@@ -95,7 +103,15 @@ impl Paper {
     ) -> Self {
         let schema = Schema::of(&template.form(cx));
         let slug = template.slug.clone();
-        let mut this = Self::begin(Of::New(template), schema, &slug, None, about, window, cx);
+        let mut this = Self::begin(
+            Of::New(template.into()),
+            schema,
+            &slug,
+            None,
+            about,
+            window,
+            cx,
+        );
         let form = this.form.clone();
         let project = cx.new(|cx| OfProject::new(project, form, cx));
         this._heard.push(
@@ -443,7 +459,7 @@ impl Paper {
                 view.update(cx, |this, cx| {
                     if let Of::New(template) = &this.of {
                         draft::keep(template, None, cx);
-                        *this = Self::new(template.clone(), this.about.clone(), window, cx);
+                        *this = Self::new((**template).clone(), this.about.clone(), window, cx);
                         cx.notify();
                     }
                 });
@@ -596,7 +612,7 @@ impl Render for Paper {
         });
         let title = div()
             .relative()
-            .child(Input::new(&self.title).off(self.busy, cx))
+            .child(Input::new(&self.title).disabled(self.busy))
             .named("request-title");
         let copy = (!again).then(|| {
             let people = div()
@@ -677,6 +693,7 @@ impl Render for Paper {
                                 )
                                 .child(
                                     Button::new("cancel-paper")
+                                        .outline()
                                         .label(cx.text("approvals.action.cancel"))
                                         .disabled(self.busy)
                                         .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Left)))

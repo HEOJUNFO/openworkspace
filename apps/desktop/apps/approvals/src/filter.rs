@@ -19,7 +19,7 @@ use ows_ui::{
     pick::{Chosen, People, choice_button},
 };
 
-pub const KINDS: [&str; 5] = ["template", "file", "flow", "access", "agent"];
+pub const KINDS: [&str; 6] = ["template", "file", "flow", "access", "agent", "definition"];
 pub const STATES: [&str; 6] = [
     "pending",
     "returned",

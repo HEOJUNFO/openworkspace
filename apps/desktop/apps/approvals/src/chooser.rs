@@ -1,16 +1,21 @@
 //! Which template a new request is made from: what was begun, what the person marked or used last, and all the others.
 
-use crate::{about::About, draft, model::Template};
+use crate::{
+    about::About,
+    definition::{self, Owned, OwnedDefinitions},
+    draft,
+    model::Template,
+};
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, FontWeight, IntoElement, Render,
     Role, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    button::Button,
+    button::{Button, ButtonVariants},
     input::{Input, InputEvent, InputState},
 };
 use ows_ui::{
-    Loaded, Named, Paints, Words,
+    CallError, Calls, Loaded, Named, Paints, Words,
     parts::{
         Pressed, column, empty, failed, heading, icon_button, main_head, quiet, row, symbol,
         waiting_rows,
@@ -19,7 +24,7 @@ use ows_ui::{
 };
 
 pub enum Said {
-    Chosen(Template),
+    Chosen(Box<Template>),
     /// The person wants to see the templates, to publish one.
     Templates,
 }
@@ -28,6 +33,8 @@ pub struct Chooser {
     about: Entity<About>,
     search: Entity<InputState>,
     category: Option<String>,
+    /// The business definitions this person owns, whose change is asked for here too.
+    owned: Loaded<Owned>,
     _heard: [Subscription; 2],
 }
 impl EventEmitter<Said> for Chooser {}
@@ -59,17 +66,64 @@ impl Chooser {
                 InputEvent::Change => cx.notify(),
                 InputEvent::PressEnter { .. } => {
                     if let [only] = this.found(cx).as_slice() {
-                        cx.emit(Said::Chosen(only.clone()));
+                        cx.emit(Said::Chosen(Box::new(only.clone())));
                     }
                 }
                 _ => {}
             }),
         ];
-        Self {
+        let mut chooser = Self {
             about,
             search,
             category: None,
+            owned: Loaded::Waiting,
             _heard: heard,
+        };
+        chooser.read_owned(cx);
+        chooser
+    }
+    fn read_owned(&mut self, cx: &mut Context<Self>) {
+        self.owned = Loaded::Waiting;
+        cx.call::<OwnedDefinitions>(serde_json::json!({}), |this, answer, cx| {
+            // Where the organization does not use definitions there is nothing to offer, and nothing failed.
+            let absent = matches!(&answer, Err(CallError::Refused(refused))
+                if ["not_found", "not_enabled", "forbidden"].contains(&refused.code.as_str()));
+            this.owned = if absent {
+                Loaded::Ready(Owned::default())
+            } else {
+                match answer {
+                    Ok(owned) => Loaded::Ready(owned),
+                    Err(error) => Loaded::Failed(error),
+                }
+            };
+            cx.notify();
+        });
+        cx.notify();
+    }
+    fn draw_owned(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        match &self.owned {
+            Loaded::Waiting => None,
+            Loaded::Failed(_) => {
+                let again = Button::new("definitions-again")
+                    .ghost()
+                    .label(cx.text("approvals.definition.retry"))
+                    .on_click(cx.listener(|this, _, _, cx| this.read_owned(cx)));
+                let failed = row()
+                    .gap(px(6.))
+                    .child(quiet(cx.text("approvals.definition.failed"), cx))
+                    .child(again.named("definitions-again"));
+                Some(failed.into_any_element())
+            }
+            Loaded::Ready(owned) if owned.types.is_empty() => None,
+            Loaded::Ready(owned) => {
+                let owned = owned.clone();
+                let change = Button::new("change-definition")
+                    .outline()
+                    .icon(symbol("label").size(px(16.)))
+                    .label(cx.text("approvals.definition.title"))
+                    .on_click(move |_, window, cx| definition::ask(owned.clone(), window, cx));
+                Some(change.named("change-definition").into_any_element())
+            }
         }
     }
 
@@ -176,7 +230,9 @@ impl Chooser {
                     ),
             )
             .child(star)
-            .on_click(cx.listener(move |_, _, _, cx| cx.emit(Said::Chosen(chosen.clone()))))
+            .on_click(
+                cx.listener(move |_, _, _, cx| cx.emit(Said::Chosen(Box::new(chosen.clone())))),
+            )
             .named(format!("template {name}"))
             .into_any_element()
     }
@@ -289,6 +345,7 @@ impl Render for Chooser {
                 let go = manages.then(|| {
                     row().justify_center().child(
                         Button::new("go-templates")
+                            .outline()
                             .label(cx.text("approvals.new.openTemplates"))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Templates)))
                             .named("go-templates"),
@@ -316,7 +373,15 @@ impl Render for Chooser {
         };
         column()
             .size_full()
-            .child(main_head(cx).child(heading(cx.text("approvals.new.title"))))
+            .child(
+                main_head(cx)
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(heading(cx.text("approvals.new.title"))),
+                    )
+                    .children(self.draw_owned(cx)),
+            )
             .child(
                 div()
                     .id("templates")
