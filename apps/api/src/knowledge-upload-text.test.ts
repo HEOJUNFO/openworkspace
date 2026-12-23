@@ -193,6 +193,21 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": a configu
   await t.waitFor(async () => assert.ok((await search("scan")).some((p: { revision: string }) => p.revision.endsWith(":protected"))), { timeout: 15000 });
   assert.deepEqual(await search("Jasperite"), []);
   assert.equal(submitted, 1);
+
+  // A search hit can precede the rest of a pass. Keep the provider and policy
+  // stable until the queue drains, excluding future retries after an outage.
+  const finishIndexing = (phase: string) => t.waitFor(async () => {
+    const jobs = await site.database.work.tasks.list({ workspace: "default", queue: "knowledge.index",
+      states: ["running", "queued", "retrying"], limit: 100 });
+    const now = Date.now();
+    const pending = jobs.filter(job => job.state === "running" || job.runAfter <= now);
+    assert.deepEqual(pending.map(job => [job.kind, job.state]), [], `${engine}: unfinished indexing after ${phase}`);
+  }, { timeout: 20000 });
+  // The scan is searchable before the OCR policy backfills finish enumerating files.
+  // Drain those passes while the workspace still contains only the image. Otherwise
+  // each pass can pick up and parse all the PDFs we are about to upload.
+  await finishIndexing("protecting the scan");
+
   async function uploadPdf(name: string, data: Uint8Array) {
     const pdf = Buffer.from(data);
     const created = await site.call("POST", routes.files, { name, kind: "upload", parentId: null, size: pdf.length, mediaType: "application/pdf" }, owner);
@@ -222,17 +237,10 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": a configu
   const damaged = await uploadPdf("Truncated source.pdf", Buffer.from("%PDF-1.7\n1 0 obj"));
   await t.waitFor(async () => assert.ok((await search("Truncated")).some((p: { resource: { id: string } }) => p.resource.id === damaged)), { timeout: 15000 });
   assert.deepEqual(postedPages, [null, "3"]);
-  // One searchable page does not mean the other PDFs have finished indexing.
-  // Keep the provider response and policy stable for each pass, excluding future outage retries.
-  const finishIndexing = () => t.waitFor(async () => {
-    const jobs = await site.database.work.tasks.list({ workspace: "default", queue: "knowledge.index",
-      states: ["running", "queued", "retrying"], limit: 100 });
-    assert.ok(jobs.every(job => job.state !== "running" && job.runAfter > Date.now()));
-  }, { timeout: 20000 });
-  await finishIndexing();
+  await finishIndexing("uploading the PDFs");
   await configure("ocrEnabled", false, 5);
   await t.waitFor(async () => assert.ok((await search("February")).length), { timeout: 15000 });
-  await finishIndexing();
+  await finishIndexing("disabling OCR");
   assert.deepEqual(await search("Amberite"), []);
   const { region } = await ok("region.assignment.get");
   await ok("admin.setting.change", { key: "region.processRegions", value: [region.id], expectedVersion: 0 });
@@ -240,7 +248,7 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": a configu
   await configure("ocrEnabled", true, 6);
   assert.deepEqual(await ok("knowledge.ocr.test"), { state: "unavailable" });
   await t.waitFor(async () => assert.ok((await search("February")).length), { timeout: 15000 });
-  await finishIndexing();
+  await finishIndexing("restricting the region");
   assert.deepEqual(await search("Amberite"), []);
   assert.equal(requests, before, "a restricted region blocks the probe and prevents uploading document bytes");
   pollMode = "malformed";
@@ -250,7 +258,7 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": a configu
     assert.ok(problemPolls.malformed > 0);
     assert.ok((await search("February")).some((p: { resource: { id: string } }) => p.resource.id === plain));
   }, { timeout: 20000 });
-  await finishIndexing();
+  await finishIndexing("a malformed response");
   const submissions = submitted;
   const refresh = async () => {
     for (const enabled of [false, true]) await ok("admin.indexing.change", { module: "drive", enabled, expectedWorkspace: "default",
@@ -262,12 +270,12 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": a configu
     assert.ok(problemPolls.failed > 0);
     assert.ok((await search("February")).length);
   }, { timeout: 20000 });
-  await finishIndexing();
+  await finishIndexing("a failed operation");
   assert.equal(submitted, submissions, "a malformed response is polled again with the saved operation");
   pollMode = "ready";
   await refresh();
   await t.waitFor(async () => assert.ok((await search("Amberite")).some((p: { resource: { id: string } }) => p.resource.id === plain)), { timeout: 20000 });
-  await finishIndexing();
+  await finishIndexing("replacing the operation");
   assert.equal(submitted, submissions + 1, "only the terminal operation is replaced");
 
   // Changing the privacy policy reindexes every source. On embedded SQLite,
@@ -280,7 +288,7 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": a configu
   assert.deepEqual(await search("Amberite"), []);
   const local = await uploadPdf("Private policy scan.pdf", knowledgePdf());
   await t.waitFor(async () => assert.ok((await search("February")).some((p: { resource: { id: string } }) => p.resource.id === local)), policyWait);
-  await finishIndexing();
+  await finishIndexing("the private upload");
   assert.equal(submitted, protectedCount, "selectable PDF text stays available without sending the original");
   await ok("admin.setting.change", { key: "models.policy.privateData", value: [], expectedVersion: 1 });
   await t.waitFor(async () => assert.ok((await search("Amberite")).some((p: { resource: { id: string } }) => p.resource.id === local)), policyWait);
