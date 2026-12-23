@@ -4,6 +4,7 @@
 
 mod acts;
 mod approve;
+mod ask;
 mod bar;
 mod catalog;
 mod choosing;
@@ -12,20 +13,24 @@ mod disk;
 mod file;
 mod files;
 mod form;
+mod governance;
 mod labels;
 mod lacking;
 mod listing;
+mod members;
 mod menus;
 mod moving;
 mod notify;
 mod panel;
 mod place;
+mod publish;
 mod query;
 mod review;
 mod share;
 mod side;
 mod transfers;
 
+use ask::Asking;
 use catalog::Catalog;
 use details::{Details, Part, Told};
 use file::File;
@@ -92,12 +97,16 @@ pub struct Drive {
     storage: Loaded<StorageSummaryOutput>,
     /// The details of a file beside the list, which follow the one that is chosen.
     details: Option<Entity<Details>>,
+    /// Stands in place of the files where an address leads to nothing the person can open.
+    asking: Option<Entity<Asking>>,
     /// The shared drives in the list on the left are shown.
     drives_shown: bool,
     /// Raised by each change made here. A list that was asked for before it is out of date, and another follows.
     turn: usize,
     /// A file that was just made or sent, to be chosen as soon as it is in the list.
     wanted: Option<String>,
+    /// The shared drive that is open is to be managed as soon as it is in the list.
+    managed: bool,
     /// The transfer whose file is to be chosen so.
     awaited: Option<usize>,
     _subscriptions: Vec<Subscription>,
@@ -107,7 +116,7 @@ impl Drive {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let transfers = cx.new(|_| Transfers::default());
         let _subscriptions = vec![
-            cx.follow(&["files.", "drive."], Self::read),
+            cx.follow(&["files.", "drive.", "authorization."], Self::read),
             cx.observe(&transfers, |_, _, cx| cx.notify()),
             cx.subscribe_in(&transfers, window, Self::transferred),
         ];
@@ -129,9 +138,11 @@ impl Drive {
             creation: Loaded::Waiting,
             storage: Loaded::Waiting,
             details: None,
+            asking: None,
             drives_shown: true,
             turn: 0,
             wanted: None,
+            managed: false,
             awaited: None,
             _subscriptions,
         };
@@ -282,6 +293,32 @@ impl Drive {
             owner: self.owner_of(file, cx),
         }
     }
+    /// Asks for access in place of a folder that is not among the person's files, and opens the management of a shared
+    /// drive an address asked for, once the list says which it is.
+    fn settle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(files), Place::Folder(id)) = (self.files(), &self.place) else {
+            self.asking = None;
+            return;
+        };
+        let (found, id) = (files.get(id).cloned(), id.clone());
+        match found {
+            Some(folder) => {
+                self.asking = None;
+                if std::mem::take(&mut self.managed) && folder.is_drive() {
+                    self.manage(&folder, window, cx);
+                }
+            }
+            None if self
+                .asking
+                .as_ref()
+                .is_none_or(|asking| asking.read(cx).id != id) =>
+            {
+                self.asking = Some(cx.new(|cx| Asking::new(id, window, cx)));
+            }
+            None => {}
+        }
+    }
+
     /// The details that are open go with the one file that is chosen, and take what the list has of it now.
     fn keep_details(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(details) = self.details.clone() else {
@@ -350,7 +387,8 @@ impl Page for Drive {
         self.show(place, window, cx);
         match also {
             Also::NewDrive => self.new_drive(window, cx),
-            Also::Members | Also::Nothing => {}
+            Also::Members => self.managed = true,
+            Also::Nothing => {}
         }
     }
 }
@@ -362,6 +400,7 @@ fn go(place: &Place, window: &mut Window, cx: &mut App) {
 
 impl Render for Drive {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.settle(window, cx);
         self.keep_details(window, cx);
         row()
             .size_full()
@@ -392,18 +431,22 @@ mod tests {
             &[
                 include_str!("acts.rs"),
                 include_str!("approve.rs"),
+                include_str!("ask.rs"),
                 include_str!("bar.rs"),
                 include_str!("details.rs"),
                 include_str!("disk.rs"),
                 include_str!("files.rs"),
+                include_str!("governance.rs"),
                 include_str!("labels.rs"),
                 include_str!("lacking.rs"),
                 include_str!("lib.rs"),
+                include_str!("members.rs"),
                 include_str!("menus.rs"),
                 include_str!("moving.rs"),
                 include_str!("notify.rs"),
                 include_str!("panel.rs"),
                 include_str!("place.rs"),
+                include_str!("publish.rs"),
                 include_str!("review.rs"),
                 include_str!("share.rs"),
                 include_str!("side.rs"),

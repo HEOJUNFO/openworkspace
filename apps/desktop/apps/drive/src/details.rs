@@ -77,7 +77,7 @@ impl Details {
             space: Loaded::Waiting,
             freeing: false,
             freed: None,
-            _follow: cx.follow(&["drive.", "files."], Self::read),
+            _follow: cx.follow(&["drive.", "files.", "authorization."], Self::read),
         };
         this.read(cx);
         this

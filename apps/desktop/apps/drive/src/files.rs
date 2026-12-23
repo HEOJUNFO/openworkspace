@@ -142,6 +142,9 @@ impl Drive {
         if self.catalog.ready().is_none() {
             return waiting_rows(8).into_any_element();
         }
+        if let (Place::Folder(_), None, Some(asking)) = (&self.place, self.folder(), &self.asking) {
+            return asking.clone().into_any_element();
+        }
         let view = cx.entity();
         let measured = canvas(
             {
@@ -245,9 +248,6 @@ impl Drive {
                 Some("drive.aProjectKeepsTheFilesOf"),
             ),
             Place::Storage => ("cloud", "drive.noUploadedFiles", None),
-            Place::Folder(id) if self.get(id).is_none() => {
-                ("error", "drive.folderUnavailable", None)
-            }
             _ => (
                 "folder",
                 "drive.noFilesHereYet",

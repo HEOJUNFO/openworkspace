@@ -60,7 +60,7 @@ impl Drive {
         } else {
             ("grid_view", "drive.gridLayout")
         };
-        let lists = self.place.lists_files();
+        let lists = self.place.lists_files() && self.asking.is_none();
         let head = main_head(cx)
             .child(
                 div()

@@ -29,9 +29,11 @@ pub fn panel(
             .child(
                 div()
                     .id("panel")
+                    .relative()
                     .max_h(most)
                     .overflow_y_scroll()
-                    .child(view.clone()),
+                    .child(view.clone())
+                    .named("panel"),
             )
             .on_ok(|_, _, _| false)
     });

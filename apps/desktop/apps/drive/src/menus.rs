@@ -114,6 +114,18 @@ fn actions(drive: &Drive, files: &[File], cx: &App) -> Vec<Action> {
                 move |_, _, cx| crate::acts::open_in_the_browser(&shown, cx),
             ));
         }
+        if file.is_drive() {
+            let managed = file.clone();
+            out.push(
+                action(
+                    "manage",
+                    "group",
+                    cx.text("drive.teamDrives.manage"),
+                    move |this, window, cx| this.manage(&managed, window, cx),
+                )
+                .handy(),
+            );
+        }
         let renamed = file.clone();
         out.push(
             action(
@@ -164,6 +176,15 @@ fn actions(drive: &Drive, files: &[File], cx: &App) -> Vec<Action> {
                     move |this, window, cx| this.ask_for_approval(&asked, window, cx),
                 ));
             }
+            if file.source.is_none() {
+                let published = file.clone();
+                out.push(action(
+                    "publish",
+                    "send",
+                    cx.text("drive.publish.action"),
+                    move |this, window, cx| this.publish(&published, window, cx),
+                ));
+            }
             let told = file.clone();
             out.push(action(
                 "notify",
@@ -172,18 +193,21 @@ fn actions(drive: &Drive, files: &[File], cx: &App) -> Vec<Action> {
                 move |this, window, cx| this.ask_what_to_tell(&told, window, cx),
             ));
         }
-        let shared = file.clone();
-        out.push(
-            action(
-                "share",
-                "person_add",
-                cx.text("drive.share"),
-                move |this, window, cx| this.share(&shared, window, cx),
-            )
-            .allowed(file.capabilities.can_see_access)
-            .handy()
-            .apart(),
-        );
+        // Who has a shared drive are its members.
+        if !file.is_drive() {
+            let shared = file.clone();
+            out.push(
+                action(
+                    "share",
+                    "person_add",
+                    cx.text("drive.share"),
+                    move |this, window, cx| this.share(&shared, window, cx),
+                )
+                .allowed(file.capabilities.can_see_access)
+                .handy()
+                .apart(),
+            );
+        }
         out.push(action(
             "link",
             "link",

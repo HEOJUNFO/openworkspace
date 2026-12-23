@@ -212,7 +212,10 @@ impl Share {
             guidance: None,
             failure: None,
             busy: false,
-            _heard: [heard, cx.follow(&["files.", "drive."], Self::read)],
+            _heard: [
+                heard,
+                cx.follow(&["files.", "drive.", "authorization."], Self::read),
+            ],
         };
         if !this.offered().contains(&"editor") {
             this.role = this.offered().last().unwrap_or(&"viewer").to_string();
