@@ -61,10 +61,10 @@ jobs:
             mesa-vulkan-drivers xvfb fonts-noto-core fonts-noto-cjk
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - run: cargo build --locked -p ows-desktop
       - name: Start the client and draw its first window
         timeout-minutes: 3
         run: |
-          cargo build --locked -p ows-desktop
           for start in "--language en --look google:light" "--language zh-CN --look slack.plum:dark"; do
             ${{ matrix.screen }} target/debug/ows-desktop --once $start | tee drawn
             grep -q "The first window was drawn" drawn
