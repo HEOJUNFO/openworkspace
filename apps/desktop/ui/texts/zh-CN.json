@@ -8,6 +8,8 @@
   "ui.error.other": "没有成功，请重试。",
   "ui.error.signedOut": "登录已失效，请重新登录。",
   "ui.passage.page": "第 {number} 页",
+  "ui.people.below": "{department}（含下级部门）",
+  "ui.people.direct": "{department}（仅本部门）",
   "ui.remove": "移除",
   "ui.report": "报告问题",
   "ui.report.inaccurate": "不准确",

@@ -8,6 +8,8 @@
   "ui.error.other": "That didn't work. Try again.",
   "ui.error.signedOut": "Your session has ended. Sign in again.",
   "ui.passage.page": "Page {number}",
+  "ui.people.below": "{department} and below",
+  "ui.people.direct": "{department} (direct only)",
   "ui.remove": "Remove",
   "ui.report": "Report a problem",
   "ui.report.inaccurate": "Inaccurate",

@@ -165,6 +165,18 @@ fn typed_address(address: &str) -> Someone {
     }
 }
 
+/// A department is two groups, with those below it and without, which the server names in English.
+pub fn group_name(id: &str, name: &str, cx: &App) -> String {
+    let (end, text) = match id.strip_prefix("dept-group:") {
+        Some(id) if id.ends_with(":subtree") => (" and below", "ui.people.below"),
+        Some(id) if id.ends_with(":direct") => (" (direct only)", "ui.people.direct"),
+        _ => return name.to_owned(),
+    };
+    let name = name.strip_suffix(end).unwrap_or(name);
+    cx.text_with(text, &[("department", name.into())])
+        .to_string()
+}
+
 /// Said when who is chosen changes.
 pub struct Chosen;
 
@@ -416,7 +428,8 @@ impl People {
                             .filter_map(|one| Some((one.id.clone(), one.member_emails.clone()?)));
                         this.behind = behind.collect();
                         let mut found: Vec<Someone> = vec![];
-                        for one in results.into_iter().map(Someone::from) {
+                        for mut one in results.into_iter().map(Someone::from) {
+                            one.name = group_name(&one.id, &one.name, cx);
                             if !known(&one) && !found.iter().any(|other| other.is_again(&one)) {
                                 found.push(one);
                             }

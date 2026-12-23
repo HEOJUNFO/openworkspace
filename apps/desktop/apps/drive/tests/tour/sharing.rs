@@ -2,6 +2,35 @@
 
 use super::*;
 
+/// Shares with a department, called in the language of the person. One without members, so that nobody is told.
+fn department(tour: &mut Tour, other: &Person, language: Language) {
+    let known = other.call("organization.department.list", json!({}));
+    let mut known = known["departments"].as_array().unwrap().iter();
+    let Some(name) = known
+        .find(|one| one["directMemberCount"] == 0)
+        .and_then(|one| one["name"].as_str())
+    else {
+        return;
+    };
+    let alone = match language {
+        Language::English => format!("{name} (direct only)"),
+        _ => format!("{name}\u{ff08}\u{4ec5}\u{672c}\u{90e8}\u{95e8}\u{ff09}"),
+    };
+    tour.click("add-people");
+    tour.write(name);
+    tour.wait(&format!("found {alone}"));
+    tour.shot("departments");
+    tour.click(&format!("found {alone}"));
+    tour.wait("send");
+    tour.click("send");
+    let role = format!("role {alone}");
+    tour.wait(&role);
+    tour.shot("department");
+    tour.click(&role);
+    tour.click("choose remove");
+    tour.wait_gone(&role);
+}
+
 /// Shares a file with the second person, who then has it, and takes it back.
 fn sharing(look: &str, language: Language) {
     let Some(mut tour) = begin("drive-sharing", look, language) else {
@@ -42,6 +71,7 @@ fn sharing(look: &str, language: Language) {
     tour.until("the second person edits", |_| {
         (other.file(&file).unwrap()["role"] == "editor").then_some(())
     });
+    department(&mut tour, &other, language);
     tour.click("general");
     tour.click("choose members");
     tour.wait("general-role");

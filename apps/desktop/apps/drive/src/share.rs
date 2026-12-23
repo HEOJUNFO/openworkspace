@@ -34,7 +34,7 @@ use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Words, Workspace,
     fields::{Offer, hint, panel, problem, select, tick},
     parts::{column, heading, icon_button, menu_item, quiet, row, symbol, waiting},
-    pick::{Chosen, People, Someone},
+    pick::{Chosen, People, Someone, group_name},
 };
 use serde_json::json;
 use std::{collections::HashMap, sync::Arc};
@@ -192,12 +192,12 @@ impl Share {
                 this.names.insert(member.user_id, one);
             }
         });
-        cx.read::<GroupList>("", GroupListInput {}, |this, answer, _| {
+        cx.read::<GroupList>("", GroupListInput {}, |this, answer, cx| {
             for group in answer.unwrap_or_default() {
                 let one = Someone {
                     kind: "group".into(),
                     id: group.id.clone(),
-                    name: group.name,
+                    name: group_name(&group.id, &group.name, cx),
                     email: group.email,
                     ..Default::default()
                 };
