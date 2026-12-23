@@ -140,7 +140,6 @@ impl Talk {
             body = body.child(
                 row().child(
                     Button::new("flow-draft")
-                        .outline()
                         .icon(symbol("account_tree"))
                         .label(cx.text("copilot.flowDraft.open"))
                         .on_click(move |_, window, cx| open(link.clone(), window, cx))
@@ -268,7 +267,6 @@ impl Talk {
         let buttons = choices.into_iter().map(|choice| {
             let (label, name) = (choice.clone(), format!("reply {choice}"));
             Button::new(SharedString::from(name.clone()))
-                .outline()
                 .label(label)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.composer
@@ -288,7 +286,6 @@ impl Talk {
     fn page(&self, id: String, source: String, cx: &mut Context<Self>) -> AnyElement {
         let private = self.private;
         let look = Button::new("page-in-browser")
-            .outline()
             .small()
             .icon(symbol("open_in_new"))
             .label(cx.text("copilot.pageInBrowser"))

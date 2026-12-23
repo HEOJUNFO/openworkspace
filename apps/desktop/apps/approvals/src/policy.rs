@@ -231,7 +231,6 @@ impl Designer {
             _ => id.clone().into(),
         };
         let choose = Button::new("report-file")
-            .outline()
             .icon(symbol("table"))
             .label(cx.text("approvals.report.choose"))
             .on_click(cx.listener(move |_, _, window, cx| {
@@ -268,7 +267,6 @@ impl Designer {
         let table = self.line("/reportingBaseTableId", Kind::Text, "", window, cx);
         let sync = self.id.as_ref().filter(|_| !id.is_empty()).map(|_| {
             Button::new("sync-report")
-                .outline()
                 .icon(symbol("sync"))
                 .label(cx.text("approvals.designer.syncNow"))
                 .disabled(self.busy)

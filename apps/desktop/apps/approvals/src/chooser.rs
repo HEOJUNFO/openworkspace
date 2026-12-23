@@ -118,7 +118,6 @@ impl Chooser {
             Loaded::Ready(owned) => {
                 let owned = owned.clone();
                 let change = Button::new("change-definition")
-                    .outline()
                     .icon(symbol("label").size(px(16.)))
                     .label(cx.text("approvals.definition.title"))
                     .on_click(move |_, window, cx| definition::ask(owned.clone(), window, cx));
@@ -345,7 +344,6 @@ impl Render for Chooser {
                 let go = manages.then(|| {
                     row().justify_center().child(
                         Button::new("go-templates")
-                            .outline()
                             .label(cx.text("approvals.new.openTemplates"))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Templates)))
                             .named("go-templates"),

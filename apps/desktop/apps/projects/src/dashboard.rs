@@ -214,7 +214,6 @@ impl Dashboard {
             .children((more > 0).then(|| quiet(format!("+{more}"), cx)))
             .child(
                 Button::new("share-project")
-                    .outline()
                     .small()
                     .icon(symbol("person_add").size(px(16.)))
                     .label(cx.text(label))
@@ -397,7 +396,6 @@ impl Render for Dashboard {
         let page = column().relative().size_full();
         if self.gone {
             let back = Button::new("back-to-projects")
-                .outline()
                 .label(cx.text("projects.back"))
                 .on_click(|_, window, cx| open(Route::of(["projects"]), window, cx))
                 .named("back-to-projects");

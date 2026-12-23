@@ -12,7 +12,7 @@ use gpui_component::{
 use ows_api::copilot::{ImageEdit, ImageEditInput, ImageGenerate, ImageGenerateInput};
 use ows_client::Api;
 use ows_ui::{
-    Named, Route, Words,
+    Named, Off, Route, Words,
     board::{Board, Body, Reading, Sheet, press, press_first},
     cards::block,
     files,
@@ -189,7 +189,7 @@ impl Sheet for Images {
             .loading(board.busy)
             .disabled(board.busy)
             .on_click(cx.listener(|board, _, window, cx| generate(board, window, cx)));
-        let prompt = Textarea::new(&sheet.prompt).disabled(board.busy);
+        let prompt = Textarea::new(&sheet.prompt).off(board.busy, cx);
         let asked = column()
             .gap(px(12.))
             .child(field(
@@ -237,7 +237,7 @@ fn shown(board: &Board<Images>, made: &Made, cx: &mut Context<Board<Images>>) ->
         .loading(board.busy)
         .disabled(board.busy)
         .on_click(cx.listener(|board, _, window, cx| edit(board, window, cx)));
-    let changes = Textarea::new(&board.sheet.changes).disabled(board.busy);
+    let changes = Textarea::new(&board.sheet.changes).off(board.busy, cx);
     block(
         cx.text(&format!("copilot.bp29.images.{title}")),
         Some(SharedString::from(&made.alt)),

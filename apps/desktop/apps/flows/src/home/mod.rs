@@ -19,7 +19,7 @@ use gpui_component::{
 };
 use ows_api::automation::{FlowDraft, TemplateList};
 use ows_ui::{
-    CallError, Calls, Loaded, Named, Paints, Words, Workspace,
+    CallError, Calls, Loaded, Named, Off, Paints, Words, Workspace,
     parts::{card, column, icon_button, quiet, row, symbol, toast_problem, waiting_rows},
 };
 use serde_json::{Value, json};
@@ -228,7 +228,7 @@ impl Discover {
                                 cx.stop_propagation();
                             }
                         }))
-                        .child(Textarea::new(&self.description).disabled(making))
+                        .child(Textarea::new(&self.description).off(making, cx))
                         .named("description"),
                 )
                 .children(self.problem.clone().map(|problem| {
@@ -401,7 +401,6 @@ impl Render for Discover {
                     .child(cx.text("flows.templates.failed"))
                     .child(
                         Button::new("retry")
-                            .outline()
                             .label(cx.text("flows.templates.retry"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.answer = Loaded::Waiting;
@@ -429,7 +428,6 @@ impl Render for Discover {
                         .gap(px(8.))
                         .child(
                             Button::new("scratch")
-                                .outline()
                                 .icon(symbol("add"))
                                 .label(cx.text("flows.discover.scratch"))
                                 .on_click(cx.listener(|_, _, window, cx| from_nothing(window, cx)))
@@ -437,7 +435,6 @@ impl Render for Discover {
                         )
                         .child(
                             Button::new("import")
-                                .outline()
                                 .icon(symbol("upload"))
                                 .label(cx.text("flows.import.button"))
                                 .on_click(cx.listener(|_, _, window, cx| import::ask(window, cx)))

@@ -18,7 +18,7 @@ use ows_api::{
     drive::{FileSearch, FileSearchInput},
 };
 use ows_ui::{
-    Named, Route, Words,
+    Named, Off, Route, Words,
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
     cards::{block, front, line, lines},
     form::{Choice, Form},
@@ -258,7 +258,7 @@ impl Sheet for One {
                     board.sheet.answer = Some(answer);
                 });
             }));
-        let field = Textarea::new(&board.sheet.prompt).disabled(board.busy);
+        let field = Textarea::new(&board.sheet.prompt).off(board.busy, cx);
         parts.push(
             block(cx.text("copilot.bp29.gems.prompt"), None, vec![], cx)
                 .child(div().relative().w_full().child(field).named("prompt"))

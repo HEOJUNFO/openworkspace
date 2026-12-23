@@ -182,7 +182,6 @@ impl Timeline {
             follow: !holds("following"),
         };
         let show = Button::new(SharedString::from(format!("open-task {}", post.id)))
-            .outline()
             .small()
             .label(cx.text("chat.task.open"));
         let route = address(&id);

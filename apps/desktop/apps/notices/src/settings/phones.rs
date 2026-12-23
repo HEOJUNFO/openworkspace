@@ -128,7 +128,6 @@ impl Settings {
             .child(
                 row().child(
                     Button::new("test")
-                        .outline()
                         .label(cx.text("notices.test.send"))
                         .on_click(cx.listener(|this, _, window, cx| this.test(window, cx)))
                         .named("test"),
@@ -158,7 +157,6 @@ impl Settings {
         );
         let remove = device.revoked_at.is_none().then(|| {
             Button::new(SharedString::from(format!("phone {id}")))
-                .outline()
                 .small()
                 .accessibility_label(label)
                 .label(cx.text("notices.devices.remove"))
@@ -214,7 +212,6 @@ impl Settings {
                         )
                         .child(
                             Button::new(SharedString::from(format!("reset {}", file.resource.id)))
-                                .outline()
                                 .small()
                                 .label(cx.text("notices.files.reset"))
                                 .on_click(cx.listener(move |this, _, window, cx| {

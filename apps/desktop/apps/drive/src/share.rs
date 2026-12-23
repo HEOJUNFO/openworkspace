@@ -474,7 +474,6 @@ impl Share {
             .justify_between()
             .child(
                 Button::new("copy-link")
-                    .outline()
                     .icon(symbol("link"))
                     .label(cx.text("drive.copyLink"))
                     .on_click(move |_, window, cx| {

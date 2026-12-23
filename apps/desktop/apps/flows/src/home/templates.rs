@@ -207,7 +207,6 @@ impl Discover {
                 .child(
                     row().child(
                         Button::new(SharedString::from(format!("use {id}")))
-                            .outline()
                             .disabled(template.definition.is_none())
                             .loading(self.making.as_ref() == Some(&id))
                             .label(cx.text("flows.templates.use"))
@@ -230,7 +229,6 @@ impl Discover {
         let id = format!("approval {}", approval.slug);
         let route = Route::of([APPROVALS, "templates"]).with("starter", &approval.slug);
         let button = Button::new(SharedString::from(id.clone()))
-            .outline()
             .label(cx.text("flows.templates.useApprovalStarter"))
             .accessibility_label(named)
             .on_click(move |_, window, cx| open(route.clone(), window, cx))

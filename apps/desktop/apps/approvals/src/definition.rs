@@ -11,7 +11,7 @@ use gpui_component::{
 };
 use ows_api::Capability;
 use ows_ui::{
-    Calls, Named, Paints, Route, Words, open,
+    Calls, Named, Off, Paints, Route, Words, open,
     parts::{Ask, banner, column, field, pointed, row, toast_problem},
     pick::choice_button,
 };
@@ -259,11 +259,11 @@ impl Render for Definition {
             });
         });
         let line = |label: &str, state: &Entity<InputState>, name: &'static str, cx: &App| {
-            let input = Input::new(state).disabled(self.busy);
+            let input = Input::new(state).off(self.busy, cx);
             let input = div().relative().child(input).named(name);
             field(cx.text(label), input, cx).flex_1()
         };
-        let description = Textarea::new(&draft.description).disabled(self.busy);
+        let description = Textarea::new(&draft.description).off(self.busy, cx);
         let description = div()
             .relative()
             .child(description)

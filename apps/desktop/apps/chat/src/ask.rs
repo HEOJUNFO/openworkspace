@@ -239,7 +239,6 @@ impl Render for Question {
             answer.named("agent-answer")
         });
         let look = Button::new("find-sources")
-            .outline()
             .label(cx.text("chat.spaceQuestion.look"))
             .disabled(!ready)
             .on_click(cx.listener(|this, _, window, cx| this.look(window, cx)))

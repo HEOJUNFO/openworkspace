@@ -14,11 +14,7 @@ use std::collections::HashSet;
 /// A button that leaves things out, or in. The one that holds now stands out.
 pub fn sieve_button(name: impl Into<SharedString>, label: SharedString, on: bool) -> Button {
     let button = Button::new(name.into()).small().label(label);
-    if on {
-        button.primary()
-    } else {
-        button.outline()
-    }
+    if on { button.primary() } else { button }
 }
 
 impl Found {

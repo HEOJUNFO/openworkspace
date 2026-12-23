@@ -344,7 +344,6 @@ impl Render for Materials {
                 .then(|| quiet(cx.text("approvals.materials.skipped"), cx));
             row().gap(px(8.)).children(fewer).child(
                 Button::new("save-all")
-                    .outline()
                     .small()
                     .icon(symbol("download"))
                     .label(label)
@@ -358,7 +357,6 @@ impl Render for Materials {
                 .gap(px(8.))
                 .child(
                     Button::new("attach-files")
-                        .outline()
                         .small()
                         .icon(symbol("attach_file"))
                         .label(cx.text("approvals.materials.attach"))
@@ -368,7 +366,6 @@ impl Render for Materials {
                 )
                 .child(
                     Button::new("link-requests")
-                        .outline()
                         .small()
                         .icon(symbol("approval"))
                         .label(cx.text("approvals.materials.link"))

@@ -226,7 +226,6 @@ impl Render for Asking {
                 "notices.resumeNotifications"
             };
             Button::new("resume")
-                .outline()
                 .small()
                 .label(cx.text(label))
                 .disabled(self.busy)

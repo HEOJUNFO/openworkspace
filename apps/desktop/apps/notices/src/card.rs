@@ -403,11 +403,7 @@ impl Card {
         let muted = item.clone();
         let plain = |name: &'static str, label: SharedString, main: bool| {
             let button = Button::new(name).small().label(label).disabled(self.busy);
-            if main {
-                button.primary()
-            } else {
-                button.outline()
-            }
+            if main { button.primary() } else { button }
         };
         // What an agent only tells leads to the conversation with it.
         let talk = safe(item.link.as_deref()).filter(|link| {
@@ -505,7 +501,6 @@ impl Card {
         let times = LATER.map(|(name, label, after)| {
             let id = item.id.clone();
             Button::new(name)
-                .outline()
                 .small()
                 .label(cx.text(label))
                 .disabled(self.busy)

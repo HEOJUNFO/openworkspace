@@ -126,7 +126,7 @@ impl Rating {
                 .label(cx.text(&format!("copilot.rating.reason.{reason}")));
             let chip = match self.reasons.contains(reason) {
                 true => chip.primary(),
-                false => chip.outline(),
+                false => chip,
             };
             chip.on_click(cx.listener(move |this, _, _, cx| {
                 match this.reasons.contains(reason) {

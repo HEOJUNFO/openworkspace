@@ -183,7 +183,6 @@ impl Graph {
                 words = format!("{words} {since}");
             }
             Button::new("ask-connection")
-                .outline()
                 .small()
                 .icon(symbol("wand_stars").size(px(16.)))
                 .label(cx.text("projects.graph.ask"))

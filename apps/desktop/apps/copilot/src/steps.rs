@@ -221,7 +221,6 @@ pub fn steps(source: Source, cx: &mut Context<Notices>) -> AnyElement {
         let action = cx.text(&format!("copilot.next.draft.{step}")).to_string();
         Button::new("next-step")
             .small()
-            .outline()
             .label(cx.text_with("copilot.next.review", &[("action", action.into())]))
             .on_click(cx.listener(move |_, _, window, cx| begin(step, &source, window, cx)))
             .named(format!("next {step} {topic}"))

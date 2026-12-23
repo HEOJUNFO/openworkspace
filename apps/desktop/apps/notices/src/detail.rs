@@ -209,7 +209,6 @@ impl Detail {
         }
         let toggle = |name: &'static str, label: &str, what: Asked, cx: &mut Context<Self>| {
             Button::new(name)
-                .outline()
                 .small()
                 .label(cx.text(label))
                 .disabled(self.busy)
@@ -227,7 +226,7 @@ impl Detail {
                 let button = if action.primary == Some(true) {
                     button.primary()
                 } else {
-                    button.outline()
+                    button
                 };
                 buttons.push(
                     button
@@ -262,7 +261,6 @@ impl Detail {
             let id = self.id.clone();
             buttons.push(
                 Button::new("dismiss")
-                    .outline()
                     .small()
                     .label(cx.text("notices.detail.dismiss"))
                     .disabled(self.busy)
@@ -283,7 +281,6 @@ impl Detail {
             let prompt = cx.text_with("notices.detail.askSecretaryPrompt", &given);
             buttons.push(
                 Button::new("secretary")
-                    .outline()
                     .small()
                     .icon(symbol("smart_toy"))
                     .label(cx.text("notices.detail.askSecretary"))
@@ -320,7 +317,6 @@ impl Detail {
                 .children(LATER.map(|(name, label, after)| {
                     let id = self.id.clone();
                     Button::new(name)
-                        .outline()
                         .small()
                         .label(cx.text(label))
                         .disabled(self.busy)

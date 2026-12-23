@@ -380,7 +380,6 @@ impl Search {
         }
         if !found.passages.is_empty() {
             let ask = Button::new("ask-found")
-                .outline()
                 .small()
                 .icon(symbol("smart_toy"))
                 .label(cx.text("copilot.find.answer"))

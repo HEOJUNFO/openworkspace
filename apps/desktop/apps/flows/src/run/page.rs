@@ -140,7 +140,6 @@ impl Render for RunPage {
                     )
                     .children(route.map(|route| {
                         Button::new("open-flow")
-                            .outline()
                             .label(cx.text("flows.run.openFlow"))
                             .on_click(move |_, window, cx| open(route.clone(), window, cx))
                             .named("open-flow")

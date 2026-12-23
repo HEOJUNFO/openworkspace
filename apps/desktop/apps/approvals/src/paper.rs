@@ -23,7 +23,7 @@ use gpui_component::{
 };
 use ows_api::approvals as api;
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Words,
+    Calls, Loaded, Named, Off, Paints, Words,
     parts::{
         chip, column, confirm, failed, field, heading, icon_button, main_head, quiet, row, toast,
         toast_problem, waiting_rows,
@@ -612,7 +612,7 @@ impl Render for Paper {
         });
         let title = div()
             .relative()
-            .child(Input::new(&self.title).disabled(self.busy))
+            .child(Input::new(&self.title).off(self.busy, cx))
             .named("request-title");
         let copy = (!again).then(|| {
             let people = div()
@@ -693,7 +693,6 @@ impl Render for Paper {
                                 )
                                 .child(
                                     Button::new("cancel-paper")
-                                        .outline()
                                         .label(cx.text("approvals.action.cancel"))
                                         .disabled(self.busy)
                                         .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Left)))

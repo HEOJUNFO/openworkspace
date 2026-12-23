@@ -363,7 +363,6 @@ impl Timeline {
         let away: Vec<_> = away.cloned().collect();
         let (words, place) = waiting_in(&self.room.id, &away, cx)?;
         let button = Button::new("draft-waits")
-            .outline()
             .small()
             .label(words)
             .icon(symbol("checklist"))

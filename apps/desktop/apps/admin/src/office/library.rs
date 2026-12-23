@@ -497,7 +497,6 @@ fn choose_place(now: Choice, places: Vec<Choice>, cx: &mut Context<Page>) -> Any
         now.name
     );
     Button::new("place")
-        .outline()
         .label(label)
         .dropdown_caret(true)
         .named("place")

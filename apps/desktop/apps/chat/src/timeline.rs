@@ -544,7 +544,6 @@ impl Render for Timeline {
         let away = self.newer || self.list.is_scrolled_to_end() == Some(false);
         let back = away.then(|| {
             let latest = icon_button("latest", "arrow_downward", cx.text("chat.latest"))
-                .outline()
                 .on_click(cx.listener(|this, _, window, cx| this.latest(window, cx)));
             let place = div().absolute().right(px(24.)).bottom(px(12.));
             place.child(latest.named("latest"))

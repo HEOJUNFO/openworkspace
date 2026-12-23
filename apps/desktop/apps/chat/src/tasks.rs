@@ -292,11 +292,7 @@ impl Tasks {
             let button = Button::new(SharedString::from(format!("{word} {id}")))
                 .small()
                 .label(cx.text(label));
-            let button = if yes {
-                button.primary()
-            } else {
-                button.outline()
-            };
+            let button = if yes { button.primary() } else { button };
             button
                 .on_click(cx.listener(move |_, _, window, cx| {
                     let id = id.clone();
@@ -471,7 +467,6 @@ impl Render for Tasks {
             board.items.iter().partition(|item| item.state == "done");
         let add = board.can_create.then(|| {
             Button::new("add-task")
-                .outline()
                 .icon(symbol("add"))
                 .label(cx.text("chat.tasks.new"))
                 .on_click(cx.listener(|this, _, window, cx| this.edit(None, window, cx)))

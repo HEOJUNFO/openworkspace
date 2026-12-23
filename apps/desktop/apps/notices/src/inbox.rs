@@ -453,7 +453,6 @@ impl Inbox {
                         list.child(
                             row().justify_center().p(px(10.)).child(
                                 Button::new("more")
-                                    .outline()
                                     .small()
                                     .label(cx.text("notices.showMore"))
                                     .named("more")

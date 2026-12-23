@@ -24,7 +24,7 @@ use ows_api::{
 };
 use ows_client::api::CallError;
 use ows_ui::{
-    Named, Route, When, Words,
+    Named, Off, Route, When, Words,
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
     cards::{Tone, block, front, line, lines, note, state},
     form::Form,
@@ -414,7 +414,7 @@ fn questions(
     book: &Notebook,
     cx: &mut Context<Board<Notebooks>>,
 ) -> AnyElement {
-    let field = Input::new(&board.sheet.question).disabled(board.busy);
+    let field = Input::new(&board.sheet.question).off(board.busy, cx);
     let button = press_first("ask-sources", "copilot.notebooks.ask", cx)
         .loading(board.busy)
         .disabled(board.busy || board.sheet.asked(book).is_empty())

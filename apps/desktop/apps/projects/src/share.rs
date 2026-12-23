@@ -331,7 +331,6 @@ impl Share {
         let asks = self.whom == "members" || self.role == "manager";
         let none = self.subject(cx).is_none() || (self.whom == "members" && open_to_all);
         let give = Button::new("give-access")
-            .outline()
             .label(cx.text(if asks {
                 "projects.head.next"
             } else {

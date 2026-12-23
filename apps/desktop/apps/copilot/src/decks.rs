@@ -14,7 +14,7 @@ use ows_api::copilot::{
 };
 use ows_client::Api;
 use ows_ui::{
-    Named, Route, Words,
+    Named, Off, Route, Words,
     board::{Board, Body, Reading, Sheet, press, press_first},
     cards::{Tone, block, note},
     open,
@@ -156,7 +156,7 @@ impl Sheet for Decks {
             parts.push(note("check_circle", said, Tone::Good, cx).into_any_element());
             parts.push(row().child(button).into_any_element());
         }
-        let about = Textarea::new(&sheet.about).disabled(board.busy);
+        let about = Textarea::new(&sheet.about).off(board.busy, cx);
         let planned = !sheet.steps.is_empty();
         let label = if planned {
             "copilot.deck.update"
@@ -232,7 +232,7 @@ fn outline(board: &Board<Decks>, cx: &mut Context<Board<Decks>>) -> AnyElement {
                     .child(
                         div().relative().flex_1().child(
                             Input::new(&step.title)
-                                .disabled(board.busy)
+                                .off(board.busy, cx)
                                 .aria_label(title),
                         ),
                     )
@@ -242,7 +242,7 @@ fn outline(board: &Board<Decks>, cx: &mut Context<Board<Decks>>) -> AnyElement {
             )
             .child(
                 Textarea::new(&step.points)
-                    .disabled(board.busy)
+                    .off(board.busy, cx)
                     .aria_label(points),
             )
             .named(format!("step {at}"))

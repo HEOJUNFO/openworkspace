@@ -634,13 +634,9 @@ impl Forwarding {
         let choose = |id: Option<String>, label: SharedString, cx: &mut Context<Self>| {
             let on = self.example == id;
             let name = SharedString::from(format!("example {label}"));
-            let button = Button::new(name.clone()).label(label).map(|button| {
-                if on {
-                    button.primary()
-                } else {
-                    button.outline()
-                }
-            });
+            let button = Button::new(name.clone())
+                .label(label)
+                .map(|button| if on { button.primary() } else { button });
             button
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.example = id.clone();

@@ -145,7 +145,7 @@ impl Links {
                     .child(div().child(from.clone()))
                     .child(field(
                         cx.text("projects.links.copyName"),
-                        written(&shown, "copy-name", false),
+                        written(&shown, "copy-name", false, cx),
                         cx,
                     ))
                     .child(quiet(cx.text("projects.links.flowDraft"), cx))
@@ -303,7 +303,6 @@ impl Links {
         };
         let see = item.route.clone().map(|to| {
             Button::new("open-linked")
-                .outline()
                 .small()
                 .label(cx.text(label))
                 .on_click(move |_, window, cx| open(to.clone(), window, cx))
@@ -513,7 +512,6 @@ impl Render for Links {
         let add = edits.then(|| {
             let goal = self.goal.clone();
             Button::new("link-more")
-                .outline()
                 .small()
                 .icon(symbol("link").size(px(16.)))
                 .label(cx.text(&format!("projects.panel.add.{}", kind.id())))

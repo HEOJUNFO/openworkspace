@@ -237,7 +237,6 @@ impl Detail {
                 }?;
                 Some(
                     Button::new(("link", at))
-                        .outline()
                         .small()
                         .icon(symbol("open_in_new"))
                         .label(sentence(language, &link.label))

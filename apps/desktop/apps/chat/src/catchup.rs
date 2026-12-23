@@ -113,7 +113,6 @@ impl CatchUp {
             "chat.catchUp.offer"
         });
         let button = Button::new("catch-up")
-            .outline()
             .small()
             .icon(symbol("wand_stars"))
             .label(label)

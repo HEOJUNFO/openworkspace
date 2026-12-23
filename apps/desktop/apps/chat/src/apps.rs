@@ -85,7 +85,6 @@ impl Chat {
                     .named("mention-app")
             });
             let connections = Button::new("connections")
-                .outline()
                 .label(cx.text("chat.apps.connections"))
                 .on_click(|_, window, cx| {
                     window.close_dialog(cx);

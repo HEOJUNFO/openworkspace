@@ -191,7 +191,6 @@ impl Render for Run {
             .map(|words| part("chat.task.question", div().child(words).into_any_element()));
         let grant = task.grant_url.clone().filter(|_| own).map(|url| {
             let review = Button::new("review-access")
-                .outline()
                 .label(cx.text("chat.task.reviewAccess"))
                 .on_click(move |_, window, cx| ows_ui::open_link(&url, window, cx))
                 .named("review-access");
@@ -207,11 +206,7 @@ impl Render for Run {
                     |allow: bool, name: &'static str, label: &str, cx: &mut Context<Self>| {
                         let ask = ask.id.clone();
                         let button = Button::new(name).label(cx.text(label)).disabled(self.busy);
-                        let button = if allow {
-                            button.primary()
-                        } else {
-                            button.outline()
-                        };
+                        let button = if allow { button.primary() } else { button };
                         button
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.answer(json!({ "ask": ask, "allow": allow }), window, cx);
@@ -257,7 +252,6 @@ impl Render for Run {
                 "chat.task.cancel"
             };
             Button::new("cancel-task")
-                .outline()
                 .small()
                 .label(cx.text(label))
                 .disabled(self.stops)

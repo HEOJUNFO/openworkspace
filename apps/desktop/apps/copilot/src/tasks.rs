@@ -131,7 +131,6 @@ impl Sheet for Tasks {
                 let place = output.resource.as_ref().and_then(place);
                 let open = place.map(|place| {
                     gpui_component::button::Button::new(("open", at))
-                        .outline()
                         .label(cx.text("copilot.work.open"))
                         .on_click(move |_, window, cx| open(place.clone(), window, cx))
                         .named(format!("open {at}"))

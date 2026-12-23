@@ -325,7 +325,6 @@ impl Settings {
                 .child(choose)
                 .child(
                     Button::new("add-time")
-                        .outline()
                         .icon(symbol("add"))
                         .label(cx.text("notices.attention.addDigestTime"))
                         .map(|button| gpui_component::Disableable::disabled(button, known))
@@ -350,7 +349,6 @@ impl Settings {
                 )
                 .child(
                     Button::new("clear-delegate")
-                        .outline()
                         .small()
                         .label(cx.text("notices.attention.delegateClear"))
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -395,7 +393,6 @@ impl Settings {
             let rest: Vec<_> = rest.cloned().collect();
             let given = [("kind", self.describe(kind, cx).as_ref().into())];
             Button::new(SharedString::from(format!("unmute {kind}")))
-                .outline()
                 .small()
                 .label(cx.text_with("notices.attention.unmuteKind", &given))
                 .on_click(cx.listener(move |this, _, window, cx| {

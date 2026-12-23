@@ -74,7 +74,6 @@ pub fn times(run: &Run, cx: &mut Context<Talk>) -> Option<AnyElement> {
                     let (label, said) = (shown(&choice.value, cx), plain(&choice.value));
                     let name = format!("date {said}");
                     Button::new(SharedString::from(name.clone()))
-                        .outline()
                         .small()
                         .label(label)
                         .on_click(cx.listener(move |this, _, window, cx| {
