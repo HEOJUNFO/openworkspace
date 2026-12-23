@@ -110,6 +110,8 @@ impl Native {
                 NSRect::new(NSPoint::new(0., 0.), NSSize::new(800., 600.)),
                 &configuration,
             );
+            #[cfg(feature = "testing")]
+            testing::pretend_seen(&view);
             view.setNavigationDelegate(Some(ProtocolObject::from_ref(&*delegate)));
             view.setUIDelegate(Some(ProtocolObject::from_ref(&*delegate)));
             #[cfg(debug_assertions)]

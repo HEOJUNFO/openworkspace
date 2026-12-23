@@ -268,11 +268,78 @@ async fn writing(stages: &Stages) {
     stage.wait("confirm").await;
     stage.shot("leave").await;
     stage.click("cancel").await;
-    assert!(!left.await, "the page stays");
+    assert!(!stage.answer(left).await, "the page stays");
     let left = leaving(&stage);
     stage.wait("confirm").await;
     stage.click("confirm").await;
-    assert!(left.await, "the changes are given up");
+    assert!(stage.answer(left).await, "the changes are given up");
+    trash(&api, &doc);
+    stage.close();
+}
+
+/// A window that nobody can see: minimized, covered, on another space or behind the lock. Its page has no frames to draw
+/// to, and still loads, saves and hears of changes; it draws when the window is back.
+async fn away(stages: &Stages) {
+    let route = Route::of(["home"]);
+    let stage = at(stages, "google:light", Language::English, route).await;
+    let api = api(&stage);
+    let doc = make(&api, "doc");
+    stage.set_away(true);
+    stage.update(|window, cx| ows_ui::open(Route::of(["file", &doc]), window, cx));
+    let page = stage.page().await;
+    page.wait("document.querySelector('canvas')").await;
+    stage.pass(Duration::from_millis(2000)).await;
+    assert_eq!(page.run("return document.visibilityState").await, "hidden");
+    stage.shot("away").await;
+    stage.set_away(false);
+    page.wait("document.visibilityState === 'visible'").await;
+    page.wait("!document.querySelector('[data-u-comp=workbench-skeleton-toolbar]')")
+        .await;
+    stage.shot("back").await;
+
+    // Typed right before the window goes.
+    page.click_at(400., 250.).await;
+    stage.write("typed and gone ").await;
+    stage.set_away(true);
+    stage
+        .until("the text typed right before", async || {
+            text_of(&api, &doc).contains("typed and gone").then_some(())
+        })
+        .await;
+    page.wait("document.visibilityState === 'hidden'").await;
+    // Written elsewhere meanwhile.
+    call(
+        &api,
+        "office.doc.write",
+        json!({ "id": doc, "text": "written elsewhere" }),
+    );
+    stage.pass(Duration::from_millis(1500)).await;
+    stage.set_away(false);
+    page.wait("document.visibilityState === 'visible'").await;
+    page.click_at(400., 250.).await;
+    stage
+        .until("both texts in the page", async || {
+            stage.key("cmd-a").await;
+            stage.key("cmd-c").await;
+            let copied = stage.update(|_, cx| cx.read_from_clipboard());
+            let copied = copied.and_then(|item| item.text()).unwrap_or_default();
+            let both = copied.contains("typed and gone") && copied.contains("written elsewhere");
+            both.then_some(())
+        })
+        .await;
+
+    // And typed, gone and left: nobody is there to be asked.
+    page.click_at(400., 250.).await;
+    stage.write("last ").await;
+    stage.set_away(true);
+    assert!(stage.answer(leaving(&stage)).await, "the page saves");
+    beside(&stage, |beside, _, _| beside.page = None);
+    stage.pass(Duration::from_millis(500)).await;
+    let text = text_of(&api, &doc);
+    assert!(
+        text.contains("last") && text.contains("typed and gone"),
+        "{text}"
+    );
     trash(&api, &doc);
     stage.close();
 }
@@ -285,11 +352,13 @@ fn leaving(stage: &Stage) -> gpui::Task<bool> {
     })
 }
 
-/// Every kind of file, one after another in the same window.
+/// Every kind of file, one after another in the same window, in the language of the account.
 async fn kinds(stages: &Stages) {
     let route = Route::of(["home"]);
     let stage = at(stages, "slack:light", Language::Chinese, route).await;
     let api = api(&stage);
+    let account = call(&api, "localization.preferences.get", json!({}));
+    let language = account["context"]["uiLocale"].as_str().unwrap().to_owned();
     for kind in ["sheet", "slide", "base", "board", "smartdoc"] {
         let id = make(&api, kind);
         stage.update(|window, cx| ows_ui::open(Route::of(["file", &id]), window, cx));
@@ -297,7 +366,7 @@ async fn kinds(stages: &Stages) {
         let page = stage.page().await;
         page.wait("document.querySelector('canvas, [contenteditable=true]')")
             .await;
-        page.wait("document.documentElement.lang.startsWith('zh')")
+        page.wait(&format!("document.documentElement.lang === '{language}'"))
             .await;
         stage.shot(kind).await;
         trash(&api, &id);
@@ -522,6 +591,6 @@ fn main() {
                 }
             )*};
         }
-        run!(writing kinds doors letters);
+        run!(writing away kinds doors letters);
     });
 }

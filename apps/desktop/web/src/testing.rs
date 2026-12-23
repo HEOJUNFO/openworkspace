@@ -6,12 +6,13 @@
 //! `fn main() { ows_web::testing::play(async |stages| …) }`.
 
 use crate::native::testing::{
-    Page, Screen, assert_own_clipboard, compose, keep_to_itself, picture as picture_of,
-    pretend_seen, process, run, use_own_clipboard,
+    Page, Screen, assert_own_clipboard, compose, keep_to_itself, picture as picture_of, process,
+    run, use_own_clipboard,
 };
+use futures_util::FutureExt;
 use gpui::{
     ActivationPolicy, AnyWindowHandle, App, AppContext, AsyncApp, Bounds, Entity, Pixels, Render,
-    Window, WindowBounds, WindowOptions, point, px, size,
+    Task, Window, WindowBounds, WindowOptions, point, px, size,
 };
 use gpui_component::Root;
 use image::RgbaImage;
@@ -186,9 +187,10 @@ impl Stage {
         self.update(|window, _| window.refresh());
         self.screen.draw();
         self.pass(Duration::from_millis(50)).await;
-        for (page, _) in self.screen.pages() {
-            pretend_seen(&page);
-        }
+    }
+    /// Takes the window from the screen, or brings it back.
+    pub fn set_away(&self, away: bool) {
+        self.screen.set_away(away);
     }
     /// Works on until `done` answers something.
     pub async fn until<T>(&self, what: &str, mut done: impl AsyncFnMut() -> Option<T>) -> T {
@@ -203,6 +205,13 @@ impl Stage {
                 panic!("{what} did not come; there are {:?}", Stands::names());
             }
         }
+    }
+    /// What a task of the client comes to, while the window goes on drawing: a dialog that was closed is only gone with
+    /// the next frame.
+    pub async fn answer<T: 'static>(&self, task: Task<T>) -> T {
+        let mut task = std::pin::pin!(task);
+        self.until("an answer", async || task.as_mut().now_or_never())
+            .await
     }
     pub async fn wait(&self, name: &str) -> Bounds<Pixels> {
         self.until(name, async || Stands::place(name)).await

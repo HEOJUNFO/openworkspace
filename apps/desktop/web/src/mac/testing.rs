@@ -89,6 +89,16 @@ impl Screen {
         self.0.orderBack(None);
     }
 
+    /// Takes the window from the screen, as minimizing it does, or brings it back to its place behind all others. For
+    /// its pages it is the same as a window that is wholly covered, on another space or behind the lock.
+    pub fn set_away(&self, away: bool) {
+        if away {
+            self.0.orderOut(None);
+        } else {
+            self.0.orderBack(None);
+        }
+    }
+
     /// Has the window drawn now, the way AppKit asks for it. A display that sleeps has no beat to draw to.
     pub fn draw(&self) {
         let content = self.0.contentView().expect("a window has a content view");
@@ -308,21 +318,45 @@ pub(crate) fn assert_own_clipboard(cx: &mut gpui::App) {
     );
 }
 
-/// Gives the pages a timer to draw to while the display sleeps: WebKit has no frames for them then, and an editor
-/// would wait for its first one. Nobody's screen has to be woken for a test.
+/// Keeps a page drawing while its window is where nobody sees it. WebKit asks for this when the page comes into the
+/// window and not again, so it has to be said before.
+pub(super) fn pretend_seen(page: &WKWebView) {
+    // SAFETY: A switch of WebKit's own for its tests, used only where the view answers to it.
+    unsafe {
+        if msg_send![page, respondsToSelector: sel!(_setWindowOcclusionDetectionEnabled:)] {
+            let _: () = msg_send![page, _setWindowOcclusionDetectionEnabled: false];
+        }
+    }
+}
+
+/// Gives a page that is seen a timer to draw to where WebKit has no frames for it, as while the display sleeps: an
+/// editor would wait for its first one. Nobody's screen has to be woken for a test. A page out of sight gets no frames,
+/// as in the client.
 pub(super) fn draw_without_display(controller: &WKUserContentController, main: MainThreadMarker) {
-    #[link(name = "CoreGraphics", kind = "framework")]
-    unsafe extern "C" {
-        fn CGMainDisplayID() -> u32;
-        fn CGDisplayIsAsleep(display: u32) -> u32;
-    }
-    const FRAMES: &str = "\
-        window.requestAnimationFrame = (draw) => setTimeout(() => draw(performance.now()), 16);\
-        window.cancelAnimationFrame = (frame) => clearTimeout(frame);";
-    // SAFETY: Both only ask, and take and answer plain numbers.
-    if unsafe { CGDisplayIsAsleep(CGMainDisplayID()) } == 0 {
-        return;
-    }
+    const FRAMES: &str = r#"(() => {
+  const ask = window.requestAnimationFrame.bind(window);
+  const forget = window.cancelAnimationFrame.bind(window);
+  const waiting = new Map();
+  let patience = 100;
+  const end = (frame) => {
+    const wait = waiting.get(frame);
+    clearInterval(wait?.timer);
+    waiting.delete(frame);
+    return wait;
+  };
+  window.requestAnimationFrame = (draw) => {
+    const frame = ask((now) => { patience = 100; end(frame)?.draw(now); });
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      patience = 16;
+      forget(frame);
+      end(frame)?.draw(performance.now());
+    }, patience);
+    waiting.set(frame, { draw, timer });
+    return frame;
+  };
+  window.cancelAnimationFrame = (frame) => { end(frame); forget(frame); };
+})();"#;
     // SAFETY: On the main thread, with a script of our own.
     unsafe {
         controller.addUserScript(
@@ -333,16 +367,6 @@ pub(super) fn draw_without_display(controller: &WKUserContentController, main: M
                 false,
             ),
         );
-    }
-}
-
-/// Keeps a page drawing while its window is where nobody sees it.
-pub(crate) fn pretend_seen(page: &Page) {
-    // SAFETY: A switch of WebKit's own for its tests, used only where the view answers to it.
-    unsafe {
-        if msg_send![page, respondsToSelector: sel!(_setWindowOcclusionDetectionEnabled:)] {
-            let _: () = msg_send![page, _setWindowOcclusionDetectionEnabled: false];
-        }
     }
 }
 
