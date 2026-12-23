@@ -273,6 +273,8 @@ export function Audit({ route }: { route?: string } = {}) {
   const [kind, setKind] = useState(() => initial.get("kind") ?? "");
   const [actedBy, setActedBy] = useState<"" | "person" | "agent">(() => parseActedBy(initial.get("actedBy")));
   const [person, setPerson] = useState(() => initial.get("actor") ?? "");
+  const [findingPerson, setFindingPerson] = useState(false);
+  const [filterRevision, setFilterRevision] = useState(0);
   const [file, setFile] = useState(() => initial.get("resource") ?? "");
   // The ids a person's activity shows for a task, an act and a grant: asked by one, the audit tells two tasks, one
   // act retried and one act shown twice apart (AGP-044).
@@ -297,6 +299,7 @@ export function Audit({ route }: { route?: string } = {}) {
   const [advanced, setAdvanced] = useState(false);
   const advancedCount = [outcome, search, kind, actedBy, person, file, task, operation, grant].filter((value) => value.trim()).length;
   const clearAdvanced = () => {
+    setFilterRevision(revision => revision + 1);
     setOutcome("");
     setSearch("");
     setKind("");
@@ -422,8 +425,8 @@ export function Audit({ route }: { route?: string } = {}) {
         ))}
       </div>
       <div className="ad-audit-export">
-        <button type="button" className="ad-button" disabled={exporting} onClick={() => download("csv")}>{t("admin.audit.exportCsv")}</button>
-        <button type="button" className="ad-button" disabled={exporting} onClick={() => download("json")}>{t("admin.audit.exportJson")}</button>
+        <button type="button" className="ad-button" disabled={exporting || findingPerson} onClick={() => download("csv")}>{t("admin.audit.exportCsv")}</button>
+        <button type="button" className="ad-button" disabled={exporting || findingPerson} onClick={() => download("json")}>{t("admin.audit.exportJson")}</button>
       </div>
     </div>
     <form className="ad-filters ad-audit-filters" onSubmit={(event) => { event.preventDefault(); load(); }}>
@@ -480,7 +483,7 @@ export function Audit({ route }: { route?: string } = {}) {
           <option value="person">{t("admin.audit.actedBy.person")}</option>
           <option value="agent">{t("admin.audit.actedBy.agent")}</option>
         </SelectControl></label>
-        <PersonFilter label={t("admin.audit.person")} value={person} onChange={setPerson}/>
+        <PersonFilter key={`${route}:${filterRevision}`} label={t("admin.audit.person")} value={person} onChange={setPerson} onPending={setFindingPerson}/>
         <label className="ad-field">{t("admin.audit.file")}<input className="ad-input" aria-label={t("admin.audit.file")} placeholder={t("admin.audit.fileHint")} value={file} onChange={(event) => setFile(event.target.value)}/></label>
         <label className="ad-field">{t("admin.audit.task")}<input className="ad-input" aria-label={t("admin.audit.task")} placeholder={t("admin.audit.taskHint")} value={task} onChange={(event) => setTask(event.target.value)}/></label>
         <label className="ad-field">{t("admin.audit.operation")}<input className="ad-input" aria-label={t("admin.audit.operation")} placeholder={t("admin.audit.operationHint")} value={operation} onChange={(event) => setOperation(event.target.value)}/></label>
@@ -494,7 +497,7 @@ export function Audit({ route }: { route?: string } = {}) {
           <option value="">{t("admin.audit.anyOutcome")}</option>
           {["done", "forbidden", "invalid_input", "not_found", "conflict", "unavailable", "internal"].map((code) => <option key={code} value={code}>{t(`admin.outcome.${code}`)}</option>)}
         </SelectControl></label>
-        <button type="button" className="ad-text-button" disabled={!advancedCount} onClick={clearAdvanced}>{t("admin.audit.clearAdvanced")}</button>
+        <button type="button" className="ad-text-button" disabled={!advancedCount && !findingPerson} onClick={clearAdvanced}>{t("admin.audit.clearAdvanced")}</button>
       </div>}
     </form>
     <p className="ad-hint">{t("admin.audit.copiesLeft")}</p>

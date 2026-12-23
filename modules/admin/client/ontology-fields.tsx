@@ -80,7 +80,9 @@ function Vocabulary({ item, update }: EditProps) {
   </details>;
 }
 
-export default function OntologyFields({ item, update, sources, remove }: EditProps & { sources: string[]; remove(): void }) {
+export default function OntologyFields({ item, update, sources, remove, onFindingOwner }: EditProps & {
+  sources: string[]; remove(): void; onFindingOwner: (pending: boolean) => void;
+}) {
   const t = useT();
   const [confirming, setConfirming] = useState(false);
   const hint = useId();
@@ -99,7 +101,7 @@ export default function OntologyFields({ item, update, sources, remove }: EditPr
         {sources.map(id => <option key={id}>{id}</option>)}
       </SelectControl></label>
       {type && <PersonFilter label={t("admin.mappings.ownerId")} manualHint={t("admin.mappings.ownerHint")}
-        value={item.ownerId ?? ""} onChange={id => update({ ownerId: id.trim() || undefined })}/>}
+        value={item.ownerId ?? ""} onPending={onFindingOwner} onChange={id => update({ ownerId: id.trim() || undefined })}/>}
       {type && !item.outside && item.source === "Topic" && <label>{t("admin.mappings.topicMatch")}<input className="ad-input" maxLength={120} value={item.topic ?? ""} onChange={e => update({ topic: e.target.value || undefined })}/></label>}
       <p className="ad-map-wide ad-map-note" id={hint}>{t(type ? "admin.mappings.typeHint" : "admin.mappings.relationHint")}</p>
       <label className="ad-map-wide">{t("admin.mappings.description")}<input className="ad-input" value={item.description} onChange={e => update({ description: e.target.value })}/></label>

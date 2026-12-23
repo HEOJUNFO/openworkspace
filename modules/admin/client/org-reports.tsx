@@ -71,6 +71,7 @@ export default function OrganizationReports() {
   const [days, setDays] = useState<number>(7);
   const [role, setRole] = useState<ActivityRoleFilter>("all");
   const [actorFilter, setActorFilter] = useState("");
+  const [findingActor, setFindingActor] = useState(false);
   const [kindFilter, setKindFilter] = useState("");
   const [trends, setTrends] = useState<OrganizationTrendReport>();
   const [apps, setApps] = useState<AppAdoptionReport>();
@@ -170,7 +171,7 @@ export default function OrganizationReports() {
             <option value="members">{t("admin.reports.role.members")}</option>
           </SelectControl>
         </label>
-        <PersonFilter label={t("admin.reports.actorFilter")} value={actorFilter} onChange={setActorFilter}/>
+        <PersonFilter label={t("admin.reports.actorFilter")} value={actorFilter} onChange={setActorFilter} onPending={setFindingActor}/>
         <label className="ad-field">
           {t("admin.reports.kindFilter")}
           <input className="ad-input" aria-label={t("admin.reports.kindFilter")} placeholder={t("admin.reports.kindHint")} value={kindFilter} onChange={(event) => setKindFilter(event.target.value)} />
@@ -180,7 +181,7 @@ export default function OrganizationReports() {
       <div className="rp-toolbar-end">
         <button type="button" className="ad-button" disabled={loading} onClick={() => void load()}>{t("admin.reports.refresh")}</button>
         {tab === "activity" && (
-          <button type="button" className="ad-button primary" disabled={exporting || loading} onClick={() => void exportActivityCsv()}>
+          <button type="button" className="ad-button primary" disabled={exporting || loading || findingActor} onClick={() => void exportActivityCsv()}>
             {t("admin.reports.exportCsv")}
           </button>
         )}

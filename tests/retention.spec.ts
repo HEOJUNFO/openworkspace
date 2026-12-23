@@ -54,6 +54,16 @@ test("an administrator configures retention rules, places and releases a legal h
     await hedy.getByRole("button", { name: "Check policy" }).click();
     await expect(hedy.getByText("Policy deletion allowed", { exact: true })).toBeVisible();
 
+    const target = hedy.getByRole("combobox", { name: "Member (optional)" });
+    const check = hedy.getByRole("button", { name: "Check policy" });
+    await target.fill("hedy@example.com");
+    await expect(hedy.getByRole("listbox", { name: "Member (optional)" }).getByRole("option")).toHaveCount(1);
+    await target.press("Tab");
+    await expect(check).toBeDisabled();
+    await expect(hedy.getByText("Policy deletion allowed", { exact: true })).toHaveCount(0);
+    await target.clear();
+    await expect(check).toBeEnabled();
+
     // 3. Create an active legal hold covering Chat and verify it overrides the 30-day expiry rule.
     await hedy.getByRole("button", { name: "Create legal hold" }).click();
     const holdDialog = hedy.getByRole("dialog", { name: "Create legal hold" });
@@ -63,6 +73,12 @@ test("an administrator configures retention rules, places and releases a legal h
     await holdDialog.getByLabel("Name").fill("Litigation Hold 2026");
     await holdDialog.getByLabel("App").selectOption("chat");
     await holdDialog.getByLabel("Reason").fill("Preserve Chat messages for legal review");
+    const addPerson = holdDialog.getByRole("combobox", { name: "Add people to the hold" });
+    await addPerson.fill("hedy@example.com");
+    await expect(hedy.getByRole("listbox", { name: "Add people to the hold" }).getByRole("option")).toHaveCount(1);
+    await addPerson.press("Tab");
+    await expect(placeHold).toBeDisabled();
+    await addPerson.clear();
     await placeHold.click();
     await expect(holdDialog).toBeHidden();
 

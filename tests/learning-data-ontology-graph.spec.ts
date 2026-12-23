@@ -244,6 +244,11 @@ test("Admin uses Ontology Graph View to inspect Core, Module and org. types, fil
   await editor.getByLabel("Organization term").last().fill(contract);
   await editor.getByLabel("Source term").last().selectOption("Document");
   await editor.getByLabel("Meaning").last().fill("Signed customer contract.");
+  const owner = editor.getByRole("combobox", { name: "Type owner (optional)" });
+  await owner.fill("Pending owner");
+  await expect(editor.getByRole("button", { name: "Save mapping draft" })).toBeDisabled();
+  await expect(editor.getByRole("button", { name: "Preview changes" })).toBeDisabled();
+  await owner.clear();
   await editor.getByRole("button", { name: "Save mapping draft" }).click();
   await expect(editor.getByRole("button", { name: "Save mapping draft" })).toBeDisabled();
   await editor.getByRole("button", { name: "Preview changes" }).click();

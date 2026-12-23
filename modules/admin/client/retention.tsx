@@ -1,7 +1,7 @@
 import { PeoplePicker, type PickerEntry } from "@open-workspace/client-core/people/PeoplePicker";
 import { PersonFilter } from "./person-filter";
 import { displayDate } from "@open-workspace/client-core/model";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useSession } from "@open-workspace/client-core/account";
 import { callCapability as capability } from "@open-workspace/client-core/capabilities";
 import { Dialog } from "@open-workspace/client-core/home/dialogs";
@@ -56,6 +56,15 @@ export default function Retention() {
   const [checkAgeDays, setCheckAgeDays] = useState(45);
   const [decision, setDecision] = useState<RetentionDecision>();
   const [checking, setChecking] = useState(false);
+  const [findingMember, setFindingMember] = useState(false);
+  const checkRequest = useRef<AbortController | undefined>(undefined);
+
+  // A verdict only applies to the inputs, rules and holds used for that request.
+  useEffect(() => {
+    setDecision(undefined);
+    setChecking(false);
+    return () => checkRequest.current?.abort();
+  }, [checkApp, checkResourceId, checkContainerId, checkUserId, checkAgeDays, findingMember, rules, holds]);
 
   const formatDate = useCallback(
     (time: number | undefined) => time ? displayDate(time, locale, { dateStyle: "medium", timeStyle: "short" }) : "—",
@@ -122,6 +131,11 @@ export default function Retention() {
   }
 
   async function runCheck() {
+    checkRequest.current?.abort();
+    const controller = new AbortController();
+    checkRequest.current = controller;
+    const { signal } = controller;
+    setDecision(undefined);
     setChecking(true);
     setFailure("");
     try {
@@ -134,12 +148,12 @@ export default function Retention() {
         ...(checkUserId.trim() ? { userIds: [checkUserId.trim()] } : {}),
         createdAt: Math.max(0, now - Math.round(age * DAY_MS)),
         asOf: now,
-      });
-      setDecision(result);
+      }, { signal });
+      if (!signal.aborted) setDecision(result);
     } catch (error) {
-      setFailure(errorText(error));
+      if (!signal.aborted) setFailure(errorText(error));
     } finally {
-      setChecking(false);
+      if (!signal.aborted) setChecking(false);
     }
   }
 
@@ -294,12 +308,12 @@ export default function Retention() {
             {t("admin.retention.checkContainer")}
             <input type="text" className="ad-input" value={checkContainerId} onChange={(event) => setCheckContainerId(event.target.value)} placeholder={t("admin.retention.optionalPlaceholder")} />
           </label>
-          <PersonFilter label={t("admin.retention.checkMember")} value={checkUserId} onChange={setCheckUserId}/>
+          <PersonFilter label={t("admin.retention.checkMember")} value={checkUserId} onChange={setCheckUserId} onPending={setFindingMember}/>
           <label className="ad-field">
             {t("admin.retention.checkAgeDays")}
             <input type="number" className="ad-input" min={0} max={RETENTION_MAX_DAYS} value={checkAgeDays} onChange={(event) => setCheckAgeDays(Number(event.target.value))} />
           </label>
-          <button type="button" className="ad-button primary" disabled={checking || !checkResourceId.trim()} onClick={() => void runCheck()}>
+          <button type="button" className="ad-button primary" disabled={checking || findingMember || !checkResourceId.trim()} onClick={() => void runCheck()}>
             {t("admin.retention.checkButton")}
           </button>
         </div>
@@ -493,7 +507,7 @@ function HoldDialog({ workspace, onClose, onCreated }: { workspace?: string; onC
       </label>
       <div className="ad-field ad-person-filter">
         <span>{t("admin.retention.pickUsers")}</span>
-        <PeoplePicker searchOnFocus={false} kinds={["person"]} label={t("admin.retention.pickUsers")} placeholder={t("admin.people.nameHint")} floating
+        <PeoplePicker selectOnTab={false} searchOnFocus={false} kinds={["person"]} label={t("admin.retention.pickUsers")} placeholder={t("admin.people.nameHint")} floating
           disabled={busy} value={query} onValueChange={setQuery} exclude={picked.map(person => person.id)}
           onPick={entry => { setPicked([...picked, entry]); setQuery(""); }}/>
         {query.trim() && <span className="ad-hint">{t("admin.people.pickFirst")}</span>}

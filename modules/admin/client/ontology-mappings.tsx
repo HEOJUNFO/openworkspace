@@ -47,6 +47,7 @@ export default function OntologyMappings({
   const [busy, setBusy] = useState(false), [failure, setFailure] = useState("");
   const [reload, setReload] = useState(0);
   const [selected, setSelected] = useState(0);
+  const [findingOwner, setFindingOwner] = useState(false);
   const [filter, setFilter] = useState("");
   const active = Math.min(selected, mappings.length - 1);
   const item = mappings[active];
@@ -90,7 +91,7 @@ export default function OntologyMappings({
   useEffect(() => {
     if (review) reviewRef.current?.focus();
   }, [review]);
-  const dirty = JSON.stringify(state?.mappings) !== JSON.stringify(mappings);
+  const dirty = findingOwner || JSON.stringify(state?.mappings) !== JSON.stringify(mappings);
   function edit(next: OntologyMapping[]) {
     setMappings(next); setReview(undefined); setFailure("");
     if (term && !next.some(entry => entry.id === term)) { setTerm(""); setExample(""); }
@@ -129,7 +130,7 @@ export default function OntologyMappings({
   const visible = mappings.map((entry, index) => ({ entry, index })).filter(({ entry }) =>
     [entry.id, entry.source, entry.description, ...(entry.aliases ?? [])].some(value => value.toLowerCase().includes(needle)));
   const invalidStates = (entry: OntologyMapping) => entry.watchStates?.some(value => !entry.states?.includes(value));
-  const invalid = mappings.some(invalidStates);
+  const invalid = findingOwner || mappings.some(invalidStates);
   const pending = dirty || state?.revision !== state?.published;
   const sample = review?.changes.sample;
   return <section ref={sectionRef} className="ad-mappings" id="ontology-mappings" tabIndex={-1} aria-label={t("admin.mappings.title")}>
@@ -179,7 +180,7 @@ export default function OntologyMappings({
             {!visible.length && <p className="ad-map-note" role="status">{t("admin.mappings.noResults")}</p>}
           </div>
         </div>
-        <OntologyFields key={`${state.revision}:${active}:${mappings.length}`} item={item} update={patch => update(active, patch)}
+        <OntologyFields onFindingOwner={setFindingOwner} key={`${state.revision}:${active}:${mappings.length}`} item={item} update={patch => update(active, patch)}
           sources={sources(item.kind).map(source => source.id)} remove={() => {
             edit(mappings.filter((_, index) => index !== active)); setSelected(Math.max(0, active - 1)); setFilter("");
           }}/>

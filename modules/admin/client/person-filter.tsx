@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useT } from "@open-workspace/client-core/i18n";
 import { PeoplePicker, useDirectoryEntries } from "@open-workspace/client-core/people/PeoplePicker";
 import { IconButton } from "@open-workspace/client-core/ui/IconButton";
@@ -10,6 +10,8 @@ export function PersonFilter({ label, value, onChange, manualHint, onPending }: 
 }) {
   const t = useT();
   const [query, setQuery] = useState("");
+  // Tabs and advanced filters can unmount the input while the parent action stays visible.
+  useEffect(() => () => onPending?.(false), [onPending]);
   const changeQuery = (next: string) => {
     setQuery(next);
     onPending?.(!!next.trim());
