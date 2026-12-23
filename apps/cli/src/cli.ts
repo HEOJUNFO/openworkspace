@@ -143,7 +143,8 @@ const SIGN_IN = "Run ows login first; a workspace of one's own needs none.";
 declare const __OWS_REMOTE_ONLY__: boolean;
 const remoteOnly = typeof __OWS_REMOTE_ONLY__ !== "undefined" && __OWS_REMOTE_ONLY__;
 
-export const usage = `Open Workspace from a terminal (ows).
+/** The host's operations are left out where the program works with a server elsewhere alone. */
+export const usageOf = (remoteOnly: boolean) => `Open Workspace from a terminal (ows).
 
 Usage:
   ows <command> [options]
@@ -228,8 +229,9 @@ Exit codes: 0 done, 1 failed, 2 not understood, 3 not signed in, 4 not allowed, 
 7 precondition failed, 8 invalid input, 9 unsupported, 10 not enabled, 11 not configured, 12 unavailable,
 13 rate limited, 14 the server's own error, 15 a task that ended failed or cancelled, 16 waits for your
 approval, 17 declined or taken back, 18 lapsed with nobody deciding.`;
+export const usage = usageOf(remoteOnly);
 
-const commandHelp: Record<string, string> = {
+export const commandHelp: Record<string, string> = {
   login: `Usage: ows login [--server <address>] [--scope "read write"] [--authorization-details <json>]
 
 Sign in to an Open Workspace server using the OAuth 2.1 device flow.
@@ -1099,7 +1101,7 @@ async function generated(terminal: Terminal, session: Session, words: string[], 
   return code;
 }
 
-const mediaTypes: Record<string, string> = {
+export const mediaTypes: Record<string, string> = {
   ".txt": "text/plain", ".md": "text/markdown", ".csv": "text/csv", ".json": "application/json", ".html": "text/html",
   ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".svg": "image/svg+xml", ".webp": "image/webp",
   ".avif": "image/avif", ".ico": "image/x-icon", ".webm": "video/webm", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".mp4": "video/mp4", ".zip": "application/zip", ".eml": "message/rfc822",

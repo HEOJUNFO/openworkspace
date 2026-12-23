@@ -52,6 +52,7 @@
     "modules": "node scripts/modules.mjs",
     "desktop:package": "node scripts/desktop-package.ts",
     "desktop:api": "node --experimental-strip-types --no-warnings scripts/desktop-api.ts",
+    "desktop:command": "node --experimental-strip-types --no-warnings scripts/desktop-command.mjs",
     "features": "node scripts/features.mjs",
     "new:module": "node scripts/new-module.mjs",
     "recorder:install": "node scripts/recorder-install.ts",

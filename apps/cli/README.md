@@ -39,5 +39,6 @@ Set a step's state here when it is merged (`planned`, `in progress`, `done`), an
 
 ## Rules here
 
+- The desktop client brings an `ows` of its own, in Rust ([`apps/desktop/command`](../desktop/DESIGN.md#on-the-computer), [decision 0139](../../docs/decisions/0139-command-line-in-rust.md)). A change to a command both have changes both, and a test in `src/cli.test.ts` holds them together. After a change to the help or the media types, `pnpm desktop:command`.
 - No implementation of its own: the same capabilities, the same checks
 - No dependencies beyond Node's own and `platform/core`, except the operations commands (`src/operations.ts`), which reach the data directly through `platform/database`, `platform/server-core` and `connectors/storage` and are loaded only when asked for

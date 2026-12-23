@@ -4625,6 +4625,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ows-command"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "getrandom 0.4.4",
+ "jiff 1.1.1",
+ "ows-client",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ureq",
+ "url",
+]
+
+[[package]]
 name = "ows-computer"
 version = "0.1.0"
 dependencies = [

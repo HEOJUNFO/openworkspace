@@ -21,8 +21,10 @@ export function cli(home: string, ...args: string[]) {
   const installed = join(home, "installation/node_modules", "@openworkspace.io", "cli", "src", "main.ts");
   const fromPackage = existsSync(installed);
   const env = { ...process.env, XDG_CONFIG_HOME: home, WORKSPACE_SERVER: PAGE };
-  // Windows installs a .cmd shim. Invoke its installed Node entry directly without interpreting arguments in a shell.
-  const child = fromPackage && process.platform !== "win32"
+  // The desktop client brings the same command line in Rust. OWS_COMMAND runs these tests with a build of that one.
+  const child = process.env.OWS_COMMAND ? spawn(process.env.OWS_COMMAND, args, { env })
+    // Windows installs a .cmd shim. Invoke its installed Node entry directly without interpreting arguments in a shell.
+    : fromPackage && process.platform !== "win32"
     ? spawn(join(home, "installation/node_modules/.bin/ows"), args, { env })
     : spawn(process.execPath, ["--experimental-strip-types", "--no-warnings=ExperimentalWarning",
       fromPackage ? installed : "apps/cli/src/main.ts", ...args], { env });

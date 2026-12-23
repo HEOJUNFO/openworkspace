@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { exitCodes, main, type Stored, type Terminal } from "./cli.ts";
+import { exitCodes, type Stored, type Terminal } from "./cli.ts";
+import { main } from "./command.testing.ts";
 
 /*
  * The command line against a server of the test's own that speaks the workspace's OAuth and HTTP API as
@@ -780,7 +781,7 @@ test("agent calls keep JSON on the CLI channel and never fetch the full catalog"
   const { used, out } = terminal(context, async (url, init) => {
     assert.equal(String(url), SERVER + "/workspace-api/capabilities");
     assert.equal(init?.method, "POST");
-    assert.equal((init?.headers as Record<string, string>)["X-Workspace-Client"], "cli");
+    assert.equal(new Headers(init?.headers).get("X-Workspace-Client"), "cli");
     calls.push(JSON.parse(String(init?.body)));
     return Response.json({ items: ["row"], next: 1 });
   });

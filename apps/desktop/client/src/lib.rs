@@ -19,7 +19,7 @@ pub mod vault;
 pub use address::{Address, AddressError};
 pub use api::{Api, CallError};
 pub use handover::Handover;
-pub use http::{Client, Failure, Found, Refusal};
+pub use http::{Client, Failure, Found, Refusal, agent};
 pub use link::Link;
 pub use release::Release;
 pub use session::Session;

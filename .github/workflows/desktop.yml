@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/desktop.yml"
       - "apps/desktop/**"
+      - "apps/cli/src/**"
       - "interfaces/google/tokens/**"
       - "interfaces/slack/tokens/**"
       - "!**/*.md"
@@ -61,7 +62,19 @@ jobs:
             mesa-vulkan-drivers xvfb fonts-noto-core fonts-noto-cjk
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-      - run: cargo build --locked -p ows-desktop
+      - run: cargo build --locked -p ows-desktop -p ows-command
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - name: Hold the client's ows to the tests of the command line
+        working-directory: .
+        run: |
+          export OWS_COMMAND="$PWD/apps/desktop/target/debug/ows${{ runner.os == 'Windows' && '.exe' || '' }}"
+          node --experimental-strip-types --test apps/cli/src/cli.test.ts
       - name: Start the client and draw its first window
         timeout-minutes: 3
         run: |

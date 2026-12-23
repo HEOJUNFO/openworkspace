@@ -14,6 +14,7 @@ runNode("scripts/boundaries.mjs");
 runNode(...typescript, "scripts/migrations.mjs", "--check");
 runNode(...typescript, "scripts/schema-snapshot.mjs", "--check");
 runNode(...typescript, "scripts/capabilities.mjs", "--parity", "--contracts");
+runNode(...typescript, "scripts/desktop-command.mjs", "--check");
 runNode(...typescript, "scripts/anchors.mjs");
 runNode(...typescript, "scripts/resource-links.mjs");
 runNode("scripts/capture.mjs");

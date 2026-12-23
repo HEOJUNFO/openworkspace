@@ -6,8 +6,10 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{io, sync::Once, time::Duration};
 use ureq::{
     Agent, Body,
+    config::ConfigBuilder,
     http::Response,
     tls::{RootCerts, TlsConfig},
+    typestate::AgentScope,
 };
 
 const INFO: &str = "/workspace-api/desktop";
@@ -75,29 +77,35 @@ pub struct Client {
     agent: Agent,
 }
 
+/// How this program calls a server: with the system's own trust store, following nothing, and with every answer's
+/// status for the caller to read.
+pub fn agent() -> ConfigBuilder<AgentScope> {
+    static PROVIDER: Once = Once::new();
+    // A second one that asks for a provider finds this one.
+    PROVIDER.call_once(|| {
+        // Marked deprecated only for having no post-quantum key exchange. The other provider needs CMake and NASM to
+        // build on Windows. DT9 looks at it again (apps/desktop/DESIGN.md, "Open").
+        #[allow(deprecated)]
+        let ring = rustls::crypto::ring::default_provider();
+        drop(ring.install_default());
+    });
+    Agent::config_builder()
+        .max_redirects(0)
+        .max_redirects_will_error(false)
+        .http_status_as_error(false)
+        .tls_config(
+            TlsConfig::builder()
+                .root_certs(RootCerts::PlatformVerifier)
+                .build(),
+        )
+}
+
 impl Default for Client {
     fn default() -> Self {
-        static PROVIDER: Once = Once::new();
-        // A second one that asks for a provider finds this one.
-        PROVIDER.call_once(|| {
-            // Marked deprecated only for having no post-quantum key exchange. The other provider needs CMake and NASM to
-            // build on Windows. DT9 looks at it again (apps/desktop/DESIGN.md, "Open").
-            #[allow(deprecated)]
-            let ring = rustls::crypto::ring::default_provider();
-            drop(ring.install_default());
-        });
-        let config = Agent::config_builder()
+        let config = agent()
             .user_agent(AGENT)
             .timeout_global(Some(Duration::from_secs(20)))
             .timeout_connect(Some(Duration::from_secs(8)))
-            .max_redirects(0)
-            .max_redirects_will_error(false)
-            .http_status_as_error(false)
-            .tls_config(
-                TlsConfig::builder()
-                    .root_certs(RootCerts::PlatformVerifier)
-                    .build(),
-            )
             .build();
         Self {
             agent: config.into(),

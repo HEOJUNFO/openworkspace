@@ -11,6 +11,7 @@ This applies together with the [repository guide](../../AGENTS.md). [README.md](
 | `ui` (`ows-ui`) | What every app is drawn with: colors, texts, times, faces, fields for people, parts, routes, the workspace as a global, the tour |
 | `shell` (`ows-shell`) | The bar, the rail, search, notices, settings, and going from place to place |
 | `apps/<name>` (`ows-<name>`) | One app each. It depends on `ows-ui` and `ows-api`, on `ows-client` for files, and on no other app |
+| `command` (`ows-command`) | The command line `ows`. Change `apps/cli` with it: its tests hold both |
 | `app` (`ows-desktop`) | The program: the first run, the window, the list of apps |
 
 What two apps need goes into `ui`. An app opens another only by a route: `open(Route::of(["file", id]), window, cx)`.
