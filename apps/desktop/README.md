@@ -27,6 +27,7 @@ cd apps/desktop && cargo run -p ows-desktop
 | Tests, the window's included, without a screen | `cargo test --workspace --locked` |
 | Each step of the window as a picture (macOS and Linux) | `OWS_PICTURES=<directory> cargo test -p ows-desktop -- --ignored pictures` |
 | The apps, walked through against a workspace that runs | [The tour](AGENTS.md#the-tour) |
+| `ows` against the tests of the command line, in the repository's root | `cargo build -p ows-command` in `apps/desktop`, then `OWS_COMMAND=$PWD/apps/desktop/target/debug/ows node --test apps/cli/src/cli.test.ts` |
 | Licenses, advisories and sources | `cargo deny check licenses advisories bans sources` |
 
 ## Packages
@@ -35,7 +36,7 @@ cd apps/desktop && cargo run -p ows-desktop
 pnpm desktop:package --version 1.2.3 --out <directory>
 ```
 
-It makes the package for the system it runs on, with the `ows` command line and a Node.js inside. Windows needs [NSIS](https://nsis.sourceforge.io), Linux `dpkg-deb`. Without signatures the package works, and the system warns whoever opens it.
+It makes the package for the system it runs on, with the `ows` command line inside. Windows needs [NSIS](https://nsis.sourceforge.io), Linux `dpkg-deb`. Without signatures the package works, and the system warns whoever opens it.
 
 `node scripts/test-desktop-package.ts <older> <newer>` installs a package, starts it, uses its command line and lets it update itself, with two folders that `desktop:package` and `desktop:package manifest` made. On Windows and Linux it installs on the computer it runs on, so [the workflow](../../.github/workflows/desktop-package.yml) runs it there. A tour that sits in an installed client takes the pictures of an update (`an_installed_client_updates_itself`).
 

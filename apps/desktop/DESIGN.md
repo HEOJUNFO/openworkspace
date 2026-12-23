@@ -10,7 +10,8 @@ The choices and their reasons are in [decision 0138](../../docs/decisions/0138-n
 | `ows-client` | The address, the hand-over, the session, calls, the live channel, moving files and the store on the computer. No interface | `ows-api` |
 | `ows-ui` | What every app is drawn with and works through: colors, texts, times, faces, fields for people, parts, routes, the workspace, and the tour that tests drive | `ows-api`, `ows-client` |
 | `ows-computer` | What the client does to the computer it is installed on: one client at a time, starting with the computer, the command line, reports of an unexpected end, and updates. No interface | `ows-client` |
-| `ows-shell` | The window around the apps: the bar, the rail, search, notices, settings, and the way from place to place | the four above |
+| `ows-command` in `command/` | The command line `ows`, a program of its own beside the client | `ows-client` |
+| `ows-shell` | The window around the apps: the bar, the rail, search, notices, settings, and the way from place to place | `ows-api`, `ows-client`, `ows-ui`, `ows-computer` |
 | `ows-<app>` in `apps/` | One app each | `ows-ui`, `ows-api`, `ows-client`; the shell only in its tests |
 | `ows-desktop` | The program: the first run, the window, the system's integration, the list of apps | all of them |
 
@@ -83,7 +84,10 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 - **One client.** The first one locks a file in its folder and listens on a free port of `127.0.0.1`; the port and a random key stand in a file only its person reads. A later start hands over the link it was opened with and ends, and the first comes to the front.
 - **Closing the window** leaves the client running for notices, on macOS by default as applications do there, and on Windows and Linux when the person turns it on. Quitting ends it.
 - **Starting with the computer** and **the command line** are off until the person turns them on, at the first run or in Settings › This computer. Both change only what belongs to the person: a login item of their own (a LaunchAgent, the `Run` key, an autostart entry), and one link in a folder the terminal already looks in. A file of that name which the client did not put there is left alone.
-- **The command line** is the `ows` of [apps/cli](../cli/README.md) with a Node.js of its own beside it. It signs in for itself, as a program: the person's session is not handed to scripts.
+- **The command line** is the `ows` of [apps/cli](../cli/README.md), written again in Rust so that the package needs no Node.js ([decision 0139](../../docs/decisions/0139-command-line-in-rust.md)). It signs in for itself, as a program: the person's session is not handed to scripts. Both keep the sign-in in the same file, so whoever has both signs in once.
+  - The commands come from the workspace's catalog, as in `apps/cli`. The help and the media types are one text, which `pnpm desktop:command` writes to `command/src/shared.json` and `pnpm check` compares.
+  - The tests of `apps/cli` hold it: `OWS_COMMAND=<program>` runs `apps/cli/src/cli.test.ts` and `tests/cli.spec.ts` against it.
+  - What runs a server (`install`, `backup`, `upgrade` and their like) is not in it, and it says which package has it.
 - **An unexpected end** writes a report on the computer: the version, the system, the thread and the functions that were running, with the person's folder taken out, at most 16,000 characters. It holds nothing the client showed. The next start shows the whole of it and asks: send it to the workspace, report it to the project, or drop it. `identity.desktop.report` takes it to the server's log and the event `identity.desktop.ended`.
 
 ## Packages and updates
@@ -96,6 +100,8 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 | Windows | NSIS installer, signed | For the signed-in user, without administrator rights | Yes: the installer runs silently and starts the client |
 | Linux | Debian package | Through the package manager | No: Settings leads to the page's download |
 | Linux | Archive | By unpacking; the client registers the scheme and its icon at its start | Yes: the folder is replaced |
+
+A package holds the client, `ows` and the licenses of what both are made of, and no runtime. It should stay near 30 MB. That is a goal, and `scripts/desktop-package.ts` prints the size of each package it makes. Measured on 2026-12-24 for macOS on Apple silicon, with the first run, the shell and To-dos: 11.2 MB, of which the client is 38.3 MB and `ows` 4.0 MB before compression.
 
 A release has a description, `desktop.json`, with each package's name, size and SHA-256, and an Ed25519 signature over its bytes. The server gives both out at `GET /workspace-api/desktop/release` and the packages at `/workspace-api/desktop/packages/<name>`: from `WORKSPACE_DESKTOP_PACKAGES`, or as a redirect to the project's release.
 

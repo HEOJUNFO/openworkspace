@@ -61,12 +61,18 @@ impl Installed {
         Some(of(Kind::of(&note)?, folder))
     }
 
-    /// A folder that came with the client.
+    /// The command line that came with the client. macOS has a place of its own for programs beside the first.
+    pub(crate) fn command(&self) -> PathBuf {
+        self.root.join(match self.kind {
+            Kind::Dmg => "Contents/Helpers/ows",
+            Kind::Installer => r"command\ows.exe",
+            Kind::Deb | Kind::Archive => "command/ows",
+        })
+    }
+
+    /// A file that came beside the program.
     pub(crate) fn part(&self, name: &str) -> PathBuf {
-        match self.kind {
-            Kind::Dmg => self.root.join("Contents/Resources").join(name),
-            _ => self.root.join(name),
-        }
+        self.root.join(name)
     }
 }
 

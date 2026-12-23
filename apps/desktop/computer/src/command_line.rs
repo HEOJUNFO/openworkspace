@@ -1,5 +1,5 @@
-//! The command line that comes with the client: `ows`, the same program as everywhere, with the Node.js it runs on.
-//! The client only puts it where the person's terminal finds it. A command they installed themselves stays theirs.
+//! The command line that comes with the client: `ows`, the same as everywhere, in a program of its own. The client only
+//! puts it where the person's terminal finds it. A command they installed themselves stays theirs.
 
 use crate::{Installed, home};
 use std::{
@@ -22,16 +22,22 @@ pub enum State {
 
 /// The command inside what is installed.
 pub fn brought() -> Option<PathBuf> {
-    let name = if cfg!(windows) { "ows.cmd" } else { "ows" };
-    let command = Installed::here()?.part("command").join(name);
+    let command = Installed::here()?.command();
     command.is_file().then_some(command)
 }
+
+/// What a terminal starts as `ows`.
+const NAMES: &[&str] = if cfg!(windows) {
+    &["ows.cmd", "ows.exe"]
+} else {
+    &["ows"]
+};
 
 /// The folder the terminal looks in that is the person's own.
 fn place() -> Option<PathBuf> {
     if cfg!(windows) {
         // On the PATH of everybody since Windows 10.
-        let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from)?;
+        let local = ows_client::named_folder("LOCALAPPDATA")?;
         return Some(local.join(r"Microsoft\WindowsApps\ows.cmd"));
     }
     Some(home()?.join(".local/bin/ows"))
@@ -82,7 +88,6 @@ fn searched() -> Vec<PathBuf> {
 
 fn look(command: &Path, place: &Path, searched: &[PathBuf]) -> State {
     let folder = place.parent().expect("a folder");
-    let name = place.file_name().expect("a name");
     if leads(place, command) {
         let found = searched.iter().any(|path| path == folder);
         let line = (!found).then(|| "export PATH=\"$HOME/.local/bin:$PATH\"".to_owned());
@@ -91,7 +96,9 @@ fn look(command: &Path, place: &Path, searched: &[PathBuf]) -> State {
             line,
         };
     }
-    let others = searched.iter().map(|path| path.join(name));
+    let others = searched
+        .iter()
+        .flat_map(|path| NAMES.iter().map(|name| path.join(name)));
     match std::iter::once(place.to_owned())
         .chain(others)
         .find(|path| path.exists())
@@ -125,7 +132,7 @@ fn write(command: &Path, place: &Path) -> io::Result<()> {
 }
 #[cfg(windows)]
 fn shim(command: &Path) -> String {
-    format!("@call \"{}\" %*\r\n", command.display())
+    format!("@\"{}\" %*\r\n", command.display())
 }
 
 #[cfg(all(test, unix))]

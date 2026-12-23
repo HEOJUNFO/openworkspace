@@ -85,58 +85,60 @@ function build() {
   const out = resolve(values.out ?? join(client, "target/packages"));
   mkdirSync(out, { recursive: true });
   const target = resolve(process.env.CARGO_TARGET_DIR ?? join(client, "target"));
-  const program = join(target, "release", system === "windows" ? "ows-desktop.exe" : "ows-desktop");
+  const ending = system === "windows" ? ".exe" : "";
+  const program = join(target, "release", `ows-desktop${ending}`), ows = join(target, "release", `ows${ending}`);
   if (!values.built) {
     const key = releaseKey();
     if (!key) console.log("There is no release key: this client takes no updates.");
-    run("cargo", ["build", "--release", "--locked", "-p", "ows-desktop"], { cwd: client, env: { ...process.env, OWS_VERSION: version, ...(key ? { OWS_RELEASE_KEY: key } : {}) } });
-    run(process.execPath, [join(root, "apps/cli/build.mjs")]);
+    run("cargo", ["build", "--release", "--locked", "-p", "ows-desktop", "-p", "ows-command"], { cwd: client, env: { ...process.env, OWS_VERSION: version, ...(key ? { OWS_RELEASE_KEY: key } : {}) } });
   }
   const work = mkdtempSync(join(tmpdir(), "ows-package-"));
   const named = (kind: DesktopPackageKind) => join(out, `open-workspace-${version}-${system}-${arch}.${kind}`);
   try {
-    if (system === "macos") macos(work, program, named("dmg"));
-    else if (system === "windows") windows(work, program, named("exe"));
-    else linux(work, program, arch, named);
+    if (system === "macos") macos(work, program, ows, named("dmg"));
+    else if (system === "windows") windows(work, program, ows, named("exe"));
+    else linux(work, program, ows, arch, named);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
   for (const name of readdirSync(out).filter((name) => name.includes(`-${version}-${system}-${arch}.`))) console.log(`${join(out, name)}  ${(statSync(join(out, name)).size / 1024 ** 2).toFixed(1)} MB`);
 }
 
-/** The licenses of what is inside, and the command line with the Node.js it runs on: the one that runs this script. */
-function common(folder: string, node: string) {
+/** The licenses: the workspace's own, and those of every library the programs are made of. */
+function licenses(folder: string) {
   mkdirSync(folder, { recursive: true });
   for (const file of ["LICENSE", "NOTICE"]) copyFileSync(join(root, file), join(folder, file));
-  const command = join(folder, "command");
-  cpSync(join(root, "apps/cli/dist"), command, { recursive: true });
-  mkdirSync(dirname(node), { recursive: true });
-  copyFileSync(process.execPath, node);
-  chmodSync(node, 0o755);
-  // Node.js lays its license beside its folder of programs, and on Windows beside the program.
-  const license = [join(dirname(process.execPath), "../LICENSE"), join(dirname(process.execPath), "LICENSE")].find(existsSync);
-  if (!license) throw new Error("This Node.js comes without its license. Use a release from nodejs.org.");
-  copyFileSync(license, join(folder, "LICENSE.nodejs"));
-  return command;
+  writeFileSync(join(folder, "THIRD-PARTY-LICENSES.txt"), thirdParty());
 }
 
-/** Runs the command line from wherever a link to it lies. `node` is seen from the command's own folder. */
-const wrapper = (node: string) => `#!/bin/sh
-self=$0
-while [ -L "$self" ]; do
-  to=$(readlink "$self")
-  case $to in /*) self=$to ;; *) self=$(dirname "$self")/$to ;; esac
-done
-here=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd)
-exec "$here/${node}" "$here/bin/ows.js" "$@"
-`;
+/** What is linked for this system alone, each text once with the names of those that came with it. */
+function thirdParty() {
+  type Package = { id: string; name: string; version: string; license: string | null; repository: string | null; manifest_path: string; source: string | null };
+  type Node = { id: string; deps: { pkg: string; dep_kinds: { kind: string | null }[] }[] };
+  const host = /^host: (.+)$/m.exec(execFileSync("rustc", ["-vV"], { encoding: "utf8" }))![1];
+  const read = execFileSync("cargo", ["metadata", "--format-version", "1", "--locked", "--filter-platform", host], { cwd: client, encoding: "utf8", maxBuffer: 2 ** 28, stdio: ["ignore", "pipe", "ignore"] });
+  const { packages, resolve } = JSON.parse(read) as { packages: Package[]; resolve: { nodes: Node[] } };
+  const nodes = new Map(resolve.nodes.map((node) => [node.id, node]));
+  const linked = new Set(packages.filter(({ name }) => name === "ows-desktop" || name === "ows-command").map(({ id }) => id));
+  for (const id of linked) for (const { pkg, dep_kinds } of nodes.get(id)!.deps) if (dep_kinds.some(({ kind }) => kind === null)) linked.add(pkg);
+  const texts = new Map<string, string[]>();
+  for (const one of packages.filter(({ id, source }) => linked.has(id) && source)) {
+    const folder = dirname(one.manifest_path);
+    const files = readdirSync(folder).filter((name) => /^(licen[sc]e|copying|notice|unlicense)/i.test(name) && statSync(join(folder, name)).isFile());
+    // Some publish only the name of their license. Its text is among the others, and the address says where they are.
+    const found = files.length ? files.map((name) => readFileSync(join(folder, name), "utf8").replace(/\r\n/g, "\n").trim()) : [`Published under ${one.license ?? "the license"} of ${one.repository ?? one.name}.`];
+    for (const text of found) texts.set(text, [...texts.get(text) ?? [], `${one.name} ${one.version} (${one.license ?? "see below"})`]);
+  }
+  return [...texts].map(([text, names]) => `${names.join("\n")}\n\n${text}\n`).join(`\n${"-".repeat(80)}\n\n`);
+}
 
-function macos(work: string, program: string, to: string) {
+function macos(work: string, program: string, ows: string, to: string) {
   const app = join(work, "image", `${NAME}.app`), contents = join(app, "Contents"), resources = join(contents, "Resources");
-  mkdirSync(join(contents, "MacOS"), { recursive: true });
-  copyFileSync(program, join(contents, "MacOS/open-workspace"));
-  const command = common(resources, join(contents, "Helpers/node"));
-  writeFileSync(join(command, "ows"), wrapper("../../Helpers/node"), { mode: 0o755 });
+  for (const [from, folder, name] of [[program, "MacOS", "open-workspace"], [ows, "Helpers", "ows"]]) {
+    mkdirSync(join(contents, folder), { recursive: true });
+    copyFileSync(from, join(contents, folder, name));
+  }
+  licenses(resources);
   copyFileSync(join(client, "app/icons/open-workspace.icns"), join(resources, "open-workspace.icns"));
   // What a version may hold is narrower on macOS: numbers alone.
   const numbers = version.replace(/[^0-9.].*$/, "");
@@ -174,8 +176,7 @@ ${entries}	<key>CFBundleLocalizations</key>
   const identity = process.env.OWS_CODESIGN_IDENTITY;
   // Without an identity the signature is the computer's own: Apple's chips run nothing that has none.
   const signing = (...more: string[]) => run("codesign", ["--force", "--options", "runtime", ...(identity ? ["--timestamp"] : []), "--sign", identity ?? "-", ...more]);
-  // Node.js comes signed by its own project, with the rights its compiler needs.
-  try { execFileSync("codesign", ["--verify", "--strict", join(contents, "Helpers/node")], { stdio: "ignore" }); } catch { signing(join(contents, "Helpers/node")); }
+  signing("--identifier", `${ID}.ows`, join(contents, "Helpers/ows"));
   signing("--entitlements", join(client, "package/entitlements.plist"), app);
   run("codesign", ["--verify", "--strict", "--deep", app]);
   if (process.env.OWS_NOTARY_KEY) {
@@ -186,7 +187,7 @@ ${entries}	<key>CFBundleLocalizations</key>
   }
   symlinkSync("/Applications", join(work, "image/Applications"));
   rmSync(to, { force: true });
-  run("hdiutil", ["create", "-quiet", "-volname", NAME, "-srcfolder", join(work, "image"), "-format", "ULFO", "-fs", "HFS+", to]);
+  run("hdiutil", ["create", "-quiet", "-volname", NAME, "-srcfolder", join(work, "image"), "-format", "ULMO", "-fs", "HFS+", to]);
   if (identity) run("codesign", ["--timestamp", "--sign", identity, to]);
   if (process.env.OWS_NOTARY_KEY) { notarize(to); run("xcrun", ["stapler", "staple", to]); }
 }
@@ -197,28 +198,32 @@ const purposes: Record<"en" | "zh-Hans", Record<string, string>> = {
 };
 const notarize = (file: string) => run("xcrun", ["notarytool", "submit", file, "--wait", "--key", process.env.OWS_NOTARY_KEY!, "--key-id", process.env.OWS_NOTARY_KEY_ID!, "--issuer", process.env.OWS_NOTARY_ISSUER!]);
 
-function windows(work: string, program: string, to: string) {
+function windows(work: string, program: string, ows: string, to: string) {
   const folder = join(work, "client"), exe = join(folder, `${NAME}.exe`);
-  const command = common(folder, join(folder, "command/node.exe"));
+  licenses(folder);
+  mkdirSync(join(folder, "command"));
   copyFileSync(program, exe);
-  writeFileSync(join(command, "ows.cmd"), '@"%~dp0node.exe" "%~dp0bin\\ows.js" %*\r\n');
+  copyFileSync(ows, join(folder, "command/ows.exe"));
   writeFileSync(join(folder, "package"), "exe\n");
   const signs = (file: string) => {
     const [tool, ...args] = process.env.OWS_WINDOWS_SIGN?.split(" ") ?? [];
     if (tool) run(tool, [...args, file]);
   };
   signs(exe);
+  signs(join(folder, "command/ows.exe"));
   const makensis = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles].map((programs) => join(programs ?? "", "NSIS/makensis.exe")).find(existsSync) ?? "makensis";
   run(makensis, ["/V2", "/INPUTCHARSET", "UTF8", `/DFOLDER=${folder}`, `/DOUT=${to}`, `/DVERSION=${version}`, `/DICON=${join(client, "app/icons/open-workspace.ico")}`, join(client, "package/windows.nsi")]);
   signs(to);
 }
 
-function linux(work: string, program: string, arch: DesktopArch, named: (kind: DesktopPackageKind) => string) {
+function linux(work: string, program: string, ows: string, arch: DesktopArch, named: (kind: DesktopPackageKind) => string) {
   const folder = join(work, "open-workspace");
-  const command = common(folder, join(folder, "command/node"));
-  copyFileSync(program, join(folder, "open-workspace"));
-  chmodSync(join(folder, "open-workspace"), 0o755);
-  writeFileSync(join(command, "ows"), wrapper("node"), { mode: 0o755 });
+  licenses(folder);
+  mkdirSync(join(folder, "command"));
+  for (const [from, name] of [[program, "open-workspace"], [ows, "command/ows"]]) {
+    copyFileSync(from, join(folder, name));
+    chmodSync(join(folder, name), 0o755);
+  }
   copyFileSync(join(client, "app/icons/256.png"), join(folder, "open-workspace.png"));
   copyFileSync(join(client, "package/open-workspace.desktop"), join(folder, "open-workspace.desktop"));
   writeFileSync(join(folder, "package"), "tar.gz\n");
@@ -240,7 +245,7 @@ function linux(work: string, program: string, arch: DesktopArch, named: (kind: D
   // What it is linked to, named by the system it is built on, and what it opens while it runs.
   mkdirSync(join(work, "debian"));
   writeFileSync(join(work, "debian/control"), "Source: open-workspace\n\nPackage: open-workspace\nArchitecture: any\n");
-  const linked = execFileSync("dpkg-shlibdeps", ["-O", join(to, "open-workspace")], { cwd: work, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/^shlibs:Depends=/, "").trim();
+  const linked = execFileSync("dpkg-shlibdeps", ["-O", join(to, "open-workspace"), join(to, "command/ows")], { cwd: work, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/^shlibs:Depends=/, "").trim();
   mkdirSync(join(deb, "DEBIAN"));
   writeFileSync(join(deb, "DEBIAN/control"), `Package: open-workspace
 Version: ${version.replace("-", "~")}

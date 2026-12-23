@@ -72,8 +72,8 @@ async function installed(program: string, command: string, replaces: boolean) {
   assert.equal(run(program, ["--version"]), older.manifest.version);
   run(program, ["--once"], { screen: true });
   console.log("It starts and draws its window.");
-  const version = system === "windows" ? run("cmd", ["/d", "/c", command, "--version"]) : run(command, ["--version"]);
-  assert.match(version, /^ows \d+\.\d+\.\d+/, "the command line answers");
+  const version = run(command, ["--version"]);
+  assert.equal(version, `ows ${older.manifest.version}`, "the command line answers");
   if (system !== "windows") {
     // The link the client puts where a terminal looks leads back to the package.
     run("ln", ["-s", command, join(home, "ows")]);
@@ -114,7 +114,7 @@ try {
     run("hdiutil", ["attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", image, package_(older, "dmg")]);
     try { run("ditto", [join(image, "Open Workspace.app"), app]); } finally { run("hdiutil", ["detach", "-quiet", "-force", image]); }
     run("codesign", ["--verify", "--strict", "--deep", app]);
-    await installed(join(app, "Contents/MacOS/open-workspace"), join(app, "Contents/Resources/command/ows"), true);
+    await installed(join(app, "Contents/MacOS/open-workspace"), join(app, "Contents/Helpers/ows"), true);
     run("codesign", ["--verify", "--strict", "--deep", app]);
   } else if (system === "windows") {
     assert.ok(process.env.CI, "this installs a program on the computer");
@@ -122,7 +122,7 @@ try {
     const folder = join(process.env.LOCALAPPDATA!, "Programs/Open Workspace"), program = join(folder, "Open Workspace.exe");
     const opens = run("reg", ["query", "HKCU\\Software\\Classes\\open-workspace\\shell\\open\\command", "/ve"]);
     assert.ok(opens.includes(program.replaceAll("/", "\\")), opens);
-    await installed(program, join(folder, "command/ows.cmd"), true);
+    await installed(program, join(folder, "command/ows.exe"), true);
     run(join(folder, "Uninstall.exe"), ["/S"]);
     for (let tries = 0; existsSync(program); tries += 1) { assert.ok(tries < 60, "it is taken away"); await wait(500); }
     run("reg", ["query", "HKCU\\Software\\Classes\\open-workspace"], { fails: true });
