@@ -235,7 +235,7 @@ impl Composer {
                 media_type: media_type(&name).map(str::to_owned),
                 name: Some(name),
                 folder,
-                file: None,
+                ..Destination::default()
             };
             transfer::upload(&api, &path, &to, |done, total| {
                 progress.done.store(done, Relaxed);
