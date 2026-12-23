@@ -170,6 +170,7 @@ mod tests {
         assert_eq!(store.answer::<Vec<i32>>("b", "list"), None);
         store.keep("b", "list", &vec![4]);
         assert_eq!(store.answer("b", "list"), Some(vec![4]));
+        drop(store);
         std::fs::remove_dir_all(folder).unwrap();
     }
 }
