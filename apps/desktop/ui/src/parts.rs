@@ -454,6 +454,7 @@ pub fn confirm(
     cx: &mut App,
 ) {
     let lead = lead.into();
+    let then = std::rc::Rc::new(then);
     let ask = Ask {
         title: title.into(),
         action: action.into(),
@@ -463,7 +464,9 @@ pub fn confirm(
     ask.open(
         move |_, _| div().child(lead.clone()).into_any_element(),
         move |window, cx| {
-            then(window, cx);
+            // The dialog gives the focus back as it closes. What follows comes after it, and may put it elsewhere.
+            let then = then.clone();
+            window.defer(cx, move |window, cx| then(window, cx));
             true
         },
         window,
