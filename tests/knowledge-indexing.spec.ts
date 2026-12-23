@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { api, call, closeAccounts, prepareAccounts, visit } from "./support/accounts";
+import { call, closeAccounts, prepareAccounts, sessionUserId, visit, workTogetherInNewOrganization } from "./support/accounts";
 import { SERVER, startEmpty } from "./support/workspace";
 
 test.beforeEach(startEmpty);
@@ -146,8 +146,11 @@ test("KAT-05: an administrator turns off indexing of a space in Admin, and its m
   const accounts = await prepareAccounts(browser, "Ada Lovelace", "Grace Hopper");
   const [hedy, ada, grace] = accounts;
   try {
-    const graceId: string = (await (await grace.request.get(api("session"))).json()).principal.user.id;
     const stamp = Date.now();
+    // Re-enabling a space backfills Chat in organization order. Keep this check
+    // independent of the message history left by other tests on the accounts server.
+    await workTogetherInNewOrganization(hedy, [ada, grace], `Space indexing ${stamp}`);
+    const graceId = await sessionUserId(grace);
     const word = `Spaceword${stamp}`;
     const room = await call<{ id: string; name: string }>(ada, "chat.conversation.create", { kind: "space", name: `Indexed ${stamp}`, people: [graceId] });
     await call(ada, "chat.message.send", { conversation: room.id, text: `${word} stays with its members` });
@@ -177,7 +180,7 @@ test("KAT-05: an administrator turns off indexing of a space in Admin, and its m
     expect(await hedy.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await scope.check();
     await expect.poll(() => found(), { timeout: 30_000 }).toBe(1);
-    const hedyId: string = (await (await hedy.request.get(api("session"))).json()).principal.user.id;
+    const hedyId = await sessionUserId(hedy);
     await call(ada, "chat.member.add", { conversation: room.id, people: [hedyId] });
     const shared = `Newexample${stamp}`;
     await call(ada, "chat.message.send", { conversation: room.id, text: shared });
