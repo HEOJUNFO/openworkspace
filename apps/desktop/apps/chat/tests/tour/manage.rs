@@ -72,41 +72,36 @@ fn manage(look: &str, language: Language, mark: &str) {
     tour.click("member-menu Priya Nair \u{b7} Demo");
     tour.wait("member remove");
     tour.click("member remove");
-    tour.wait("confirm");
-    tour.click("confirm");
     tour.wait_gone("member-menu Priya Nair \u{b7} Demo");
     tour.click("close-panel");
     tour.wait_gone("panel");
 
     // Its name and its rules.
-    tour.click("head-menu");
+    tour.click("room-title");
     tour.wait("room-settings");
     tour.shot("head-menu");
     tour.click("room-settings");
     tour.wait("space-name");
+    tour.pass(std::time::Duration::from_millis(400));
     tour.click("space-about");
     tour.write("Where we load the van");
-    tour.click("members-add");
+    tour.click("keep-history");
     tour.shot("room-settings");
     tour.click("confirm");
     tour.wait_gone("space-name");
     tour.until("the description on the server", |_| {
-        (room()["description"] == "Where we load the van").then_some(())
+        let room = room();
+        let told = room["description"] == "Where we load the van";
+        (told && room["historyEnabled"] == false).then_some(())
     });
 
-    // A picture for it, and no history.
+    // A picture for it.
     tour.answer([files(mark)[2].clone()]);
-    tour.click("head-menu");
+    tour.click("room-title");
     tour.wait("cover");
     tour.click("cover");
     tour.until("the picture on the server", |_| {
         (!room()["avatarUrl"].is_null()).then_some(())
-    });
-    tour.click("head-menu");
-    tour.wait("history");
-    tour.click("history");
-    tour.until("the end of the history", |_| {
-        (room()["historyEnabled"] == false).then_some(())
     });
     tour.pass(std::time::Duration::from_millis(500));
     tour.shot("changed");
@@ -128,7 +123,7 @@ fn manage(look: &str, language: Language, mark: &str) {
     tour.wait("task Rent the van");
 
     // And the way out: only the one who is left can close the door.
-    tour.click("head-menu");
+    tour.click("room-title");
     tour.wait("leave");
     tour.click("leave");
     tour.wait("confirm");

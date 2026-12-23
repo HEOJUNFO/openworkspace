@@ -1,12 +1,16 @@
 //! Draws the text of a message: paragraphs, lists, quotes and code. It can be selected across messages, and what it
 //! links to can be clicked.
 
-use crate::text::{Block, Color, EVERYONE, Inline, Mark};
+use crate::{
+    stickers,
+    text::{Block, Color, EVERYONE, Inline, Mark},
+};
 use gpui::{
-    App, Bounds, CursorStyle, DispatchPhase, Div, Element, ElementId, FontStyle, FontWeight,
-    GlobalElementId, HighlightStyle, Hitbox, HitboxBehavior, Hsla, InspectorElementId, LayoutId,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, SharedString,
-    StrikethroughStyle, Styled, StyledText, Subscription, UnderlineStyle, Window, div, fill, px,
+    AnyElement, App, AvailableSpace, Bounds, CursorStyle, DispatchPhase, Div, Element, ElementId,
+    FontStyle, FontWeight, GlobalElementId, HighlightStyle, Hitbox, HitboxBehavior, Hsla,
+    InspectorElementId, IntoElement, LayoutId, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement, Pixels, Point, SharedString, StrikethroughStyle, Styled, StyledText,
+    Subscription, UnderlineStyle, Window, div, fill, px,
 };
 use gpui_base::{TextSelectionHandle, TextSelectionRegistration, TextSelectionRun};
 use gpui_component::ActiveTheme;
@@ -38,7 +42,11 @@ struct Laid {
     styles: Vec<(Range<usize>, HighlightStyle)>,
     code: Vec<Range<usize>>,
     links: Vec<(Range<usize>, SharedString)>,
+    /// Where an emoji that is a picture stands, and where the picture is.
+    pictures: Vec<(usize, String)>,
 }
+/// The room in a line that a picture is drawn over: as wide as a letter is high, and a little more.
+const ROOM: &str = "\u{2003}\u{2009}";
 
 impl Laid {
     fn push(&mut self, words: &str, style: HighlightStyle) -> Range<usize> {
@@ -61,7 +69,16 @@ impl Laid {
         };
         for node in nodes {
             match node {
-                Inline::Text(words) => _ = self.push(words, style),
+                Inline::Text(words) => {
+                    let mut from = 0;
+                    for (place, path) in stickers::within(words) {
+                        self.push(&words[from..place.start], style);
+                        let room = self.push(ROOM, style);
+                        self.pictures.push((room.start, path));
+                        from = place.end;
+                    }
+                    self.push(&words[from..], style);
+                }
                 Inline::Code(words) => {
                     let ground = Some(paint.surface_container);
                     let style = HighlightStyle {
@@ -124,6 +141,8 @@ impl Laid {
                 .with_font_family_overrides(code.collect::<Vec<_>>()),
             text,
             links: self.links.into(),
+            pictures: self.pictures,
+            drawn: vec![],
         }
     }
 }
@@ -190,6 +209,8 @@ pub struct Words {
     text: SharedString,
     styled: StyledText,
     links: Rc<[(Range<usize>, SharedString)]>,
+    pictures: Vec<(usize, String)>,
+    drawn: Vec<AnyElement>,
 }
 
 /// What stays between two frames.
@@ -249,6 +270,19 @@ impl Element for Words {
     ) -> Hitbox {
         self.styled
             .prepaint(None, inspector, bounds, &mut (), window, cx);
+        let layout = self.styled.layout().clone();
+        let style = window.text_style();
+        let size = f32::from(style.font_size.to_pixels(window.rem_size())) * 1.2;
+        for (at, path) in &self.pictures {
+            let place = layout.position_for_index(*at);
+            let picture = stickers::drawn(path, size, window, cx);
+            if let (Some(mut place), Some(picture)) = (place, picture) {
+                place.y += (layout.line_height() - px(size)) / 2.;
+                let mut picture = picture.into_any_element();
+                picture.prepaint_as_root(place, AvailableSpace::min_size(), window, cx);
+                self.drawn.push(picture);
+            }
+        }
         window.insert_hitbox(bounds, HitboxBehavior::Normal)
     }
 
@@ -284,6 +318,9 @@ impl Element for Words {
         }
         self.styled
             .paint(None, inspector, bounds, &mut (), &mut (), window, cx);
+        for picture in &mut self.drawn {
+            picture.paint(window, cx);
+        }
         if self.links.is_empty() {
             return;
         }

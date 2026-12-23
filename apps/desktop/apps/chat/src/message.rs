@@ -6,6 +6,7 @@ use crate::{
     place::RoomPlace,
     rich,
     sending::Unsent,
+    stickers,
     timeline::Timeline,
     wire::{Notice, Post, Room},
 };
@@ -107,9 +108,15 @@ pub fn draw(
         None
     } else {
         let blocks = timeline.shown_blocks(post);
-        let large = is_one_emoji(&post.text) && post.quote.is_none() && post.forwarded.is_none();
+        let sticker = stickers::is_one(&post.text);
+        let large = (sticker || is_one_emoji(&post.text))
+            && post.quote.is_none()
+            && post.forwarded.is_none();
         let words = rich::blocks(&post.id, &blocks, cx);
-        Some(words.when(large, |words| words.text_size(px(34.)).line_height(px(44.))))
+        Some(words.when(large, |words| {
+            let (size, line) = if sticker { (64., 80.) } else { (34., 44.) };
+            words.text_size(px(size)).line_height(px(line))
+        }))
     };
     let state = row()
         .gap(px(6.))
@@ -158,11 +165,11 @@ pub fn draw(
                 .children(timeline.translation_line(post, cx))
                 .children(files(timeline, post, window, cx))
                 .children(timeline.cards(post, window, cx))
-                .children(reactions(timeline, post, cx))
+                .children(reactions(timeline, post, window, cx))
                 .children(replies(timeline, post, cx)),
         )
         .child(div().absolute().right(px(20.)).bottom(px(4.)).child(state))
-        .children(timeline.toolbar(post, cx))
+        .children(timeline.toolbar(post, window, cx))
         .named(name)
         .into_any_element()
 }
@@ -296,7 +303,12 @@ fn quote(post: &Post, cx: &App) -> Option<Div> {
     Some(div().child(body.named(name)))
 }
 
-fn reactions(timeline: &Timeline, post: &Post, cx: &mut Context<Timeline>) -> Option<Div> {
+fn reactions(
+    timeline: &Timeline,
+    post: &Post,
+    window: &mut Window,
+    cx: &mut Context<Timeline>,
+) -> Option<Div> {
     let paint = cx.paint();
     if !post.is_whole() || post.reactions.is_empty() {
         return None;
@@ -326,7 +338,7 @@ fn reactions(timeline: &Timeline, post: &Post, cx: &mut Context<Timeline>) -> Op
                 paint.outline_variant
             })
             .when(mine, |chip| chip.bg(paint.primary_container))
-            .child(emoji.clone())
+            .child(stickers::emoji(&emoji, 13., window, cx))
             .child(given.count.unwrap_or(0).to_string())
             .tooltip(move |window, cx| {
                 gpui_component::tooltip::Tooltip::new(names.clone()).build(window, cx)

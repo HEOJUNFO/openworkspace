@@ -5,9 +5,9 @@ use crate::{
     attach::Attached,
     book::Book,
     draft::{Draft, Pick, Quoted},
-    emoji::{Picked, Picker},
     format::{self, Bold, Bullets, Italic, Line, Link, Strike, Underline},
     mention::Offers,
+    picker::{Picked, Picker},
     text::{self, LIMIT, units},
     wire::{Post, Room},
 };

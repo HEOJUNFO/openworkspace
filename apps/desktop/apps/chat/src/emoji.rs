@@ -1,20 +1,10 @@
-//! The emoji, from the page's own catalog, and the picker that finds one by its group or by a word.
+//! The emoji, from the page's own catalog: by their groups and by the words they are found by.
 
-use gpui::{
-    AppContext, ClickEvent, Context, DismissEvent, Entity, EventEmitter, IntoElement,
-    ParentElement, Render, SharedString, Styled, Subscription, UniformListScrollHandle, Window,
-    div, prelude::*, px, uniform_list,
-};
-use gpui_component::input::{Input, InputEvent, InputState};
-use ows_ui::{
-    Language, Named, Paints, Words,
-    parts::{column, quiet, row},
-};
-use std::{collections::HashMap, ops::Range, sync::OnceLock};
+use ows_ui::Language;
+use std::{collections::HashMap, sync::OnceLock};
 
-const ACROSS: usize = 9;
 /// The groups in the page's order, each with the emoji that stands for it.
-const GROUPS: [(&str, &str); 9] = [
+pub const GROUPS: [(&str, &str); 9] = [
     ("faces", "\u{1f600}"),
     ("people", "\u{1f44b}"),
     ("nature", "\u{1f435}"),
@@ -32,8 +22,25 @@ pub struct Emoji {
     chinese: String,
     /// Everything it is found by, in small letters.
     words: String,
+    /// The same with a light skin, for those that have one.
+    light: Option<String>,
 }
+/// The skins, from none in particular to the darkest.
+pub const TONES: [&str; 6] = [
+    "",
+    "\u{1f3fb}",
+    "\u{1f3fc}",
+    "\u{1f3fd}",
+    "\u{1f3fe}",
+    "\u{1f3ff}",
+];
 impl Emoji {
+    pub fn with_tone(&self, tone: &str) -> String {
+        match &self.light {
+            Some(light) if !tone.is_empty() => light.replace(TONES[1], tone),
+            _ => self.glyph.clone(),
+        }
+    }
     pub fn name(&self, language: Language) -> &str {
         match language {
             Language::Chinese => &self.chinese,
@@ -42,7 +49,7 @@ impl Emoji {
     }
 }
 
-fn catalog() -> &'static HashMap<String, Vec<Emoji>> {
+pub fn catalog() -> &'static HashMap<String, Vec<Emoji>> {
     static CATALOG: OnceLock<HashMap<String, Vec<Emoji>>> = OnceLock::new();
     CATALOG.get_or_init(|| {
         let file = include_str!(concat!(
@@ -57,7 +64,8 @@ fn catalog() -> &'static HashMap<String, Vec<Emoji>> {
                 glyph: part(0),
                 english: part(1),
                 chinese: part(2),
-                words: given[1..].join(" ").to_lowercase(),
+                words: given[1..given.len().min(4)].join(" ").to_lowercase(),
+                light: given.get(4).filter(|light| !light.is_empty()).cloned(),
             }
         };
         let groups = groups.into_iter();
@@ -84,152 +92,6 @@ pub fn find(query: &str) -> Vec<&'static Emoji> {
     found
 }
 
-pub struct Picked(pub String);
-
-pub struct Picker {
-    search: Entity<InputState>,
-    group: &'static str,
-    scroll: UniformListScrollHandle,
-    _typed: Subscription,
-}
-impl EventEmitter<Picked> for Picker {}
-impl EventEmitter<DismissEvent> for Picker {}
-
-impl Picker {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let placeholder = cx.text("chat.emoji.search");
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
-        search.update(cx, |search, cx| search.focus(window, cx));
-        let typed = cx.subscribe(&search, |this, _, event, cx| match event {
-            InputEvent::PressEnter { .. } => {
-                if let Some(first) = this.shown(cx).first() {
-                    cx.emit(Picked(first.glyph.clone()));
-                }
-            }
-            _ => cx.notify(),
-        });
-        Self {
-            search,
-            group: GROUPS[0].0,
-            scroll: UniformListScrollHandle::new(),
-            _typed: typed,
-        }
-    }
-
-    fn shown(&self, cx: &Context<Self>) -> Vec<&'static Emoji> {
-        let query = self.search.read(cx).value();
-        if query.trim().is_empty() {
-            return catalog()[self.group].iter().collect();
-        }
-        find(&query)
-    }
-
-    fn rows(
-        &mut self,
-        rows: Range<usize>,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Vec<gpui::AnyElement> {
-        let (shown, paint, language) = (self.shown(cx), cx.paint(), cx.language());
-        let line = |at: usize| {
-            let emoji = shown.iter().skip(at * ACROSS).take(ACROSS);
-            row().h(px(36.)).children(emoji.map(|emoji| {
-                let glyph = emoji.glyph.clone();
-                div()
-                    .id(SharedString::from(glyph.clone()))
-                    .relative()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .size(px(34.))
-                    .rounded(px(6.))
-                    .text_size(px(20.))
-                    .cursor_pointer()
-                    .hover(|cell| cell.bg(paint.surface_hover))
-                    .tooltip({
-                        let name = SharedString::from(emoji.name(language).to_owned());
-                        move |window, cx| {
-                            gpui_component::tooltip::Tooltip::new(name.clone()).build(window, cx)
-                        }
-                    })
-                    .child(glyph.clone())
-                    .on_click(cx.listener({
-                        let glyph = glyph.clone();
-                        move |_, _: &ClickEvent, _, cx| cx.emit(Picked(glyph.clone()))
-                    }))
-                    .named(format!("emoji {glyph}"))
-            }))
-        };
-        rows.map(|at| line(at).into_any_element()).collect()
-    }
-}
-
-impl Render for Picker {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
-        let count = self.shown(cx).len();
-        let searching = !self.search.read(cx).value().trim().is_empty();
-        column()
-            .occlude()
-            .w(px(332.))
-            .p(px(10.))
-            .gap(px(8.))
-            .bg(paint.surface)
-            .text_color(paint.on_surface)
-            .border_1()
-            .border_color(paint.outline_variant)
-            .rounded(px(10.))
-            .shadow_lg()
-            .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(DismissEvent)))
-            .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    cx.emit(DismissEvent);
-                }
-            }))
-            .child(Input::new(&self.search))
-            .child(
-                row()
-                    .justify_between()
-                    .children(GROUPS.map(|(group, glyph)| {
-                        let label = cx.text(&format!("chat.emoji.{group}"));
-                        let open = !searching && self.group == group;
-                        div()
-                            .id(group)
-                            .relative()
-                            .p(px(5.))
-                            .rounded(px(6.))
-                            .text_size(px(17.))
-                            .cursor_pointer()
-                            .when(open, |tab| tab.bg(paint.primary_container))
-                            .hover(|tab| tab.bg(paint.surface_hover))
-                            .tooltip(move |window, cx| {
-                                gpui_component::tooltip::Tooltip::new(label.clone())
-                                    .build(window, cx)
-                            })
-                            .child(glyph)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.group = group;
-                                this.search
-                                    .update(cx, |search, cx| search.set_value("", window, cx));
-                                this.scroll.scroll_to_item(0, gpui::ScrollStrategy::Top);
-                                cx.notify();
-                            }))
-                            .named(format!("emoji-group {group}"))
-                    })),
-            )
-            .child(if count == 0 {
-                let words = quiet(cx.text("chat.emoji.empty"), cx).p(px(16.));
-                words.h(px(252.)).into_any_element()
-            } else {
-                uniform_list("emoji", count.div_ceil(ACROSS), cx.processor(Self::rows))
-                    .track_scroll(&self.scroll)
-                    .h(px(252.))
-                    .into_any_element()
-            })
-            .named("emoji-picker")
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,6 +106,11 @@ mod tests {
         assert_eq!(find("waving hand")[0].glyph, "\u{1f44b}");
         assert_eq!(find("\u{6325}\u{624b}")[0].glyph, "\u{1f44b}");
         assert_eq!(find("rocket")[0].glyph, "\u{1f680}");
+        assert_eq!(
+            find("waving hand")[0].with_tone(TONES[3]),
+            "\u{1f44b}\u{1f3fd}"
+        );
+        assert_eq!(find("rocket")[0].with_tone(TONES[3]), "\u{1f680}");
         assert!(find("no such emoji at all").is_empty());
     }
 }

@@ -2,7 +2,6 @@
 
 use super::{Found, Sieve};
 use crate::place::Terms;
-use gpui::prelude::*;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, div, px};
 use gpui_component::button::Button;
 use gpui_component::date_picker::DatePicker;

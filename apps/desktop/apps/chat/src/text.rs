@@ -437,7 +437,8 @@ fn plain(nodes: &[Inline], out: &mut String) {
 /// The text in one line without its marks, for lists, quotes and notices.
 pub fn snippet(text: &str, most: usize) -> String {
     let mut words = String::new();
-    plain(&inline(&text.replace("```", ""), 0, &[], false), &mut words);
+    let text = crate::stickers::in_letters(&text.replace("```", ""));
+    plain(&inline(&text, 0, &[], false), &mut words);
     let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
     if words.chars().count() <= most {
         return words;

@@ -7,7 +7,6 @@ mod narrow;
 use crate::book::Book;
 use crate::place::{Place, Terms};
 use crate::wire::{FindPosts, ListMentions, ListThreads, Post};
-use gpui::prelude::*;
 use gpui::{
     App, AppContext, Context, Entity, IntoElement, ListAlignment, ListState, ParentElement, Render,
     Styled, Subscription, Window, div, list, px,

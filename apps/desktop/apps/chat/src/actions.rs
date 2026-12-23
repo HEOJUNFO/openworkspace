@@ -1,8 +1,9 @@
 //! What can be done with a message: the buttons that show over it, the menu behind them, and what each one does.
 
 use crate::{
-    emoji::{Picked, Picker},
+    picker::{Picked, Picker},
     place::RoomPlace,
+    stickers,
     timeline::Timeline,
     wire::{Post, React, Room, Unreact},
 };
@@ -226,7 +227,12 @@ impl Timeline {
     }
 
     /// The buttons over the message the mouse is on.
-    pub fn toolbar(&self, post: &Post, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub fn toolbar(
+        &self,
+        post: &Post,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let held = self.held.as_ref().is_some_and(|held| held.post == post.id);
         if !post.is_whole() || !(held || self.hovered.as_deref() == Some(&post.id)) {
             return None;
@@ -254,7 +260,7 @@ impl Timeline {
                     .tooltip(move |window, cx| {
                         gpui_component::tooltip::Tooltip::new(label.clone()).build(window, cx)
                     })
-                    .child(emoji.clone())
+                    .child(stickers::emoji(&emoji, 16., window, cx))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.react(&id, &emoji, window, cx);
                     }))
