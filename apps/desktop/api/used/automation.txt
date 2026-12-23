@@ -1,3 +1,11 @@
+automation.connection.operations
+automation.connector.list
+automation.decision.list
+automation.flow.delete
 automation.flow.list
+automation.flow.run
+automation.flow.turnoff
+automation.flow.turnon
 automation.mentiontask.get
 automation.run.list
+automation.schedule.preview

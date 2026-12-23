@@ -1,2 +1,15 @@
+identity.activity.list
+identity.activity.undo
+identity.agent.list
+identity.agent.pause
+identity.agent.resume
+identity.app.grant.narrow
+identity.app.grant.revoke
+identity.app.list
+identity.app.revoke
+identity.app.trust.end
 identity.desktop.report
+identity.sharedagent.activity.list
+identity.sharedagent.create
 identity.sharedagent.list
+identity.sharedagent.update

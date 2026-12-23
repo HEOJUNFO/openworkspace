@@ -1,0 +1,13 @@
+models.personal.get
+models.personal.set
+models.key.get
+models.voice.get
+models.voice.set
+models.learning.mine
+models.learning.notice.get
+models.learning.optout.set
+models.learning.erasure.request
+models.learning.consent.list
+models.learning.proposals.decide
+models.disclosure.preferences.get
+models.disclosure.preferences.set
