@@ -429,9 +429,13 @@ pub fn menu_item(
     .accessibility_label(read)
 }
 
-/// Says that something was done.
+/// Says that something was done. The same words again take the place of those that are there, as one setting after
+/// another says that it is saved.
 pub fn toast(text: impl Into<SharedString>, window: &mut Window, cx: &mut App) {
-    window.push_notification(Notification::success(text.into()), cx);
+    struct Done;
+    let text = text.into();
+    let note = Notification::success(text.clone()).id1::<Done>(text);
+    window.push_notification(note, cx);
 }
 /// Says that something was done, with a button that takes it back or leads on. It goes by itself after a while, and
 /// when the next one comes: only what was done last is taken back.
@@ -460,10 +464,12 @@ pub fn toast_with(
         .autohide(true);
     window.push_notification(note, cx);
 }
-/// Says that something did not work, and why.
+/// Says that something did not work, and why. The same problem again takes the place of the one that is there.
 pub fn toast_problem(error: &CallError, window: &mut Window, cx: &mut App) {
+    struct Problem;
     let text = cx.problem(error);
-    window.push_notification(Notification::error(text), cx);
+    let note = Notification::error(text.clone()).id1::<Problem>(text);
+    window.push_notification(note, cx);
 }
 
 /// Asks before something that cannot be taken back, or reaches others. `danger` is for what destroys: then Enter does
