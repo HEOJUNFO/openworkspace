@@ -39,3 +39,5 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_Sh
 
 [dev-dependencies]
 ows-sync = { path = ".", features = ["testing"] }
+fastrand = "2.5"
+ureq.workspace = true
