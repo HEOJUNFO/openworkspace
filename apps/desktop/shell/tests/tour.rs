@@ -1,6 +1,9 @@
 //! The shell, looked at: `OWS_TOUR=… OWS_TOUR_COOKIE=… cargo test -p ows-shell --test tour -- --ignored`.
 
-use ows_shell::testing::tour;
+use ows_shell::{
+    testing::tour,
+    updates::{State, Updates},
+};
 use ows_ui::Language;
 
 fn walk(look: &str, language: Language) {
@@ -24,6 +27,29 @@ fn walk(look: &str, language: Language) {
     tour.shot("language");
     tour.click("settings notices");
     tour.shot("notices-settings");
+    tour.click("settings computer");
+    tour.shot("computer");
+    for (name, state) in [
+        ("update-never", State::Never),
+        (
+            "update-fetching",
+            State::Fetching {
+                version: "0.3.0".into(),
+                part: 42,
+            },
+        ),
+        ("update-failed", State::Failed("shell.update.altered")),
+        (
+            "update-ready",
+            State::Ready {
+                version: "0.3.0".into(),
+                package: "nowhere".into(),
+            },
+        ),
+    ] {
+        tour.update(move |_, cx| Updates::pretend(state, cx));
+        tour.shot(name);
+    }
     tour.click("settings account");
     tour.shot("account");
     tour.click("sign-out");

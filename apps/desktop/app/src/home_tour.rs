@@ -73,23 +73,27 @@ fn from_the_address_to_the_workspace_and_out() {
     tour.shot("2-browser");
     let agreed = Command::new(browser).arg(&page).status().unwrap();
     assert!(agreed.success(), "the browser agrees");
+    // What this computer may do is offered once, and can be passed by.
+    tour.wait("setup skip");
+    tour.shot("3-new-computer");
+    tour.click("setup skip");
     tour.wait("online");
-    tour.shot("3-workspace");
+    tour.shot("4-workspace");
     assert!(vault.0.lock().unwrap().is_some(), "the session is kept");
 
     // The next start opens the workspace at once, and nobody is asked.
     drop((tour, home));
     let (mut tour, home) = open("connect-again", Language::English, &vault, &store);
     tour.wait("online");
-    tour.shot("4-next-start");
+    tour.shot("5-next-start");
     tour.click("me");
     tour.click("settings account");
     tour.click("sign-out");
     tour.wait("confirm");
-    tour.shot("5-sign-out");
+    tour.shot("6-sign-out");
     tour.keys("enter");
     tour.wait("address");
-    tour.shot("6-signed-out");
+    tour.shot("7-signed-out");
     assert!(
         vault.0.lock().unwrap().is_none(),
         "the computer forgot the session"
@@ -109,6 +113,7 @@ fn without_a_network() {
         Arc::new(Memory(Mutex::new(Some(session)))),
         Store::in_memory(),
     );
+    store.choose("computerOffered", &true);
     let (mut tour, home) = open("offline", Language::English, &vault, &store);
     tour.wait("online");
     tour.click("card tasks");
@@ -136,4 +141,68 @@ fn without_a_network() {
     tour.pass(std::time::Duration::from_secs(1));
     tour.shot("4-back");
     drop(home);
+}
+
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn after_an_unexpected_end() {
+    let Some((address, cookie)) = Tour::at() else {
+        return;
+    };
+    let folder = std::env::temp_dir().join(format!("ows-ended-{}", std::process::id()));
+    let reports = folder.join("reports");
+    let leave = |at: u32| {
+        std::fs::create_dir_all(&reports).unwrap();
+        let text = "Open Workspace 0.2.0 on macos (aarch64)\nThread main\npanicked at apps/todos/src/list.rs:120:9:\nindex out of bounds: the len is 3 but the index is 3\n\n".to_owned();
+        let calls = (0..40).map(|call| format!("{call:>4}: ows_todos::list::draw::h{call:016x}\n             at apps/todos/src/list.rs:{}:13\n", 100 + call));
+        std::fs::write(
+            reports.join(format!("{at}-1.txt")),
+            text + &calls.collect::<String>(),
+        )
+        .unwrap();
+        ows_computer::reports::left(&folder).unwrap()
+    };
+    let address = ows_client::Address::parse(&address).unwrap().unencrypted();
+    let session = ows_client::testing::session(address, &cookie);
+    let vault = Arc::new(Memory(Mutex::new(Some(session))));
+    let store = Store::in_memory();
+    store.choose("computerOffered", &true);
+    let ask = |tour: &mut Tour, home: &Entity<Home>, report| {
+        let home = home.clone();
+        tour.update(move |window, cx| {
+            home.update(cx, |home, cx| home.ask_about(report, window, cx));
+        });
+    };
+
+    // Its person reads all of it, and sends it to those who run the workspace.
+    let (mut tour, home) = open("report", Language::Chinese, &vault, &store);
+    ask(&mut tour, &home, leave(1));
+    tour.wait("report send");
+    tour.shot("1-asked");
+    tour.click("report send");
+    tour.wait_gone("report send");
+    tour.shot("2-sent");
+    assert_eq!(ows_computer::reports::left(&folder), None);
+
+    // Another keeps it to themselves.
+    drop((tour, home));
+    let (mut tour, home) = open("report-dropped", Language::English, &vault, &store);
+    ask(&mut tour, &home, leave(2));
+    tour.wait("report drop");
+    tour.shot("1-asked");
+    tour.click("report drop");
+    tour.wait_gone("report drop");
+    assert_eq!(ows_computer::reports::left(&folder), None);
+
+    // Before anyone is signed in there is nobody to send it to.
+    drop((tour, home));
+    let nobody = Arc::<Memory>::default();
+    let (mut tour, home) = open("report-nobody", Language::Chinese, &nobody, &store);
+    ask(&mut tour, &home, leave(3));
+    tour.pass(PATIENCE);
+    tour.wait("report publish");
+    assert!(!tour.sees("report send"));
+    tour.shot("1-asked");
+    drop(home);
+    std::fs::remove_dir_all(folder).unwrap();
 }

@@ -2,12 +2,13 @@
 //! What is about the person is kept in the workspace and holds on the page too; what is about this computer stays here.
 
 use crate::{
+    computer::{Computer, line},
     notices::CHOICE,
     shell::{Appearance, Ended, palettes},
 };
 use gpui::{
-    AnyElement, Context, Div, EventEmitter, FontWeight, Render, Role, SharedString, Window, div,
-    prelude::*, px, rgba,
+    AnyElement, Context, Div, Entity, EventEmitter, FontWeight, Render, Role, SharedString, Window,
+    div, prelude::*, px, rgba,
 };
 use gpui_component::{
     Disableable,
@@ -40,9 +41,10 @@ enum Part {
     Look,
     Language,
     Notices,
+    Computer,
     Account,
 }
-const PARTS: [(Part, &str, &str, &str); 4] = [
+const PARTS: [(Part, &str, &str, &str); 5] = [
     (Part::Look, "look", "palette", "shell.settings.look"),
     (
         Part::Language,
@@ -57,6 +59,12 @@ const PARTS: [(Part, &str, &str, &str); 4] = [
         "shell.settings.notices",
     ),
     (
+        Part::Computer,
+        "computer",
+        "computer",
+        "shell.settings.computer",
+    ),
+    (
         Part::Account,
         "account",
         "account_circle",
@@ -68,6 +76,7 @@ pub struct Settings {
     part: Part,
     preferences: PreferencesGetOutput,
     told: Loaded<Vec<Told>>,
+    computer: Entity<Computer>,
     changing: bool,
     _subscription: gpui::Subscription,
 }
@@ -85,6 +94,7 @@ impl Settings {
             part: Part::Look,
             preferences,
             told: Loaded::Waiting,
+            computer: cx.new(Computer::new),
             changing: false,
             _subscription,
         };
@@ -319,41 +329,20 @@ impl Settings {
     }
 
     fn notices_part(&self, cx: &mut Context<Self>) -> Div {
-        let paint = cx.paint();
         let store = Workspace::of(cx).store.clone();
         let system = store.choice(CHOICE).unwrap_or(true);
-        let line =
-            |label: SharedString, lead: Option<SharedString>, switch: Switch, name: String| {
-                row()
-                    .justify_between()
-                    .gap(px(16.))
-                    .py(px(10.))
-                    .border_b_1()
-                    .border_color(paint.outline_variant)
-                    .child(column().child(label.clone()).children(lead.map(|lead| {
-                        div()
-                            .text_size(px(12.))
-                            .text_color(paint.on_surface_variant)
-                            .child(lead)
-                    })))
-                    .child(
-                        div()
-                            .relative()
-                            .flex_none()
-                            .child(switch.accessibility_label(label))
-                            .named(name),
-                    )
-            };
         let here = line(
             cx.text("shell.notices.system"),
             Some(cx.text("shell.notices.system.lead")),
-            Switch::new("system").checked(system).on_click(cx.listener(
-                move |_, on: &bool, _, cx| {
+            Switch::new("system")
+                .checked(system)
+                .accessibility_label(cx.text("shell.notices.system"))
+                .on_click(cx.listener(move |_, on: &bool, _, cx| {
                     store.choose(CHOICE, on);
                     cx.notify();
-                },
-            )),
-            "switch system".into(),
+                })),
+            "switch system",
+            cx,
         );
         let apps: AnyElement = match &self.told {
             Loaded::Waiting => waiting_rows(6).into_any_element(),
@@ -371,16 +360,14 @@ impl Settings {
                     .collect();
                 lines.sort_by(|a, b| a.0.cmp(&b.0));
                 let lines = lines.into_iter().map(|(name, app, on)| {
-                    let switch = Switch::new(SharedString::from(app.clone())).checked(on);
                     let changed = app.clone();
-                    line(
-                        name,
-                        None,
-                        switch.on_click(cx.listener(move |this, on: &bool, window, cx| {
+                    let switch = Switch::new(SharedString::from(app.clone()))
+                        .checked(on)
+                        .accessibility_label(name.clone())
+                        .on_click(cx.listener(move |this, on: &bool, window, cx| {
                             this.tell(changed.clone(), *on, window, cx)
-                        })),
-                        format!("switch {app}"),
-                    )
+                        }));
+                    line(name, None, switch, format!("switch {app}"), cx)
                 });
                 column()
                     .children(lines.collect::<Vec<_>>())
@@ -428,11 +415,6 @@ impl Settings {
                 )
             }))
             .child(field(cx.text("shell.account.address"), address.name(), cx))
-            .child(field(
-                cx.text("shell.account.version"),
-                env!("CARGO_PKG_VERSION"),
-                cx,
-            ))
             .child(
                 row()
                     .gap(px(8.))
@@ -494,6 +476,7 @@ impl Render for Settings {
             Part::Look => self.look_part(cx),
             Part::Language => self.language_part(cx),
             Part::Notices => self.notices_part(cx),
+            Part::Computer => div().child(self.computer.clone()),
             Part::Account => self.account_part(cx),
         };
         div()

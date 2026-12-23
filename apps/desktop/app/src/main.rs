@@ -10,13 +10,14 @@ use first_run::Services;
 use futures_channel::mpsc;
 use futures_util::StreamExt;
 use gpui::{
-    App, AppContext, Bounds, KeyBinding, Menu, MenuItem, WindowBounds, WindowOptions, actions, px,
-    size,
+    App, AppContext, Bounds, KeyBinding, Menu, MenuItem, Window, WindowBounds, WindowOptions,
+    actions, px, size,
 };
 use gpui_component::{Root, TitleBar};
 use home::Home;
 use ows_client::{Client, Keychain, Link, Store};
-use ows_shell::Appearance;
+use ows_computer::{once, reports, start_up};
+use ows_shell::{Appearance, keeps_running};
 use ows_ui::{Language, Look, assets::Assets};
 use std::sync::Arc;
 
@@ -31,7 +32,9 @@ const QUIT: &str = if cfg!(target_os = "macos") {
 #[derive(Default)]
 struct Start {
     /// The page's link, where the system hands it over as an argument (Windows and Linux).
-    link: Option<Link>,
+    link: Option<String>,
+    /// With the computer: no window comes up before the person asks for it.
+    background: bool,
     /// For trying a language or a palette without changing the system's.
     language: Option<Language>,
     look: Option<Look>,
@@ -48,7 +51,9 @@ impl Start {
                 "--language" => start.language = arguments.next().map(|tag| Language::of([tag])),
                 "--look" => start.look = arguments.next().and_then(|look| Look::parse(&look)),
                 "--once" => start.once = true,
-                link => start.link = Link::parse(link).or(start.link),
+                start_up::BACKGROUND => start.background = true,
+                link if Link::parse(link).is_some() => start.link = Some(argument),
+                _ => {}
             }
         }
         start
@@ -80,6 +85,15 @@ fn device() -> String {
 
 fn main() {
     let start = Start::read(std::env::args().skip(1));
+    let folder = Store::folder();
+    // One client runs for a person. A second start hands its link to it, and brings it to the front.
+    let first = match once::start(&folder, start.link.as_deref().unwrap_or_default()) {
+        Ok(once::Start::Handed) if !start.once => return,
+        Ok(once::Start::First(first)) => Some(first),
+        _ => None,
+    };
+    let left = reports::left(&folder);
+    reports::watch(&folder);
     let application = gpui_platform::application().with_assets(Assets);
     let (links, mut arriving) = mpsc::unbounded();
     let from_system = links.clone();
@@ -89,7 +103,19 @@ fn main() {
             let _ = from_system.unbounded_send(link);
         }
     });
-    if let Some(link) = start.link {
+    let (asked, mut asks) = mpsc::unbounded();
+    if let Some(first) = first {
+        let links = links.clone();
+        first.listen(move |words| {
+            if let Some(link) = Link::parse(&words) {
+                let _ = links.unbounded_send(link);
+            }
+            asked.unbounded_send(()).is_ok()
+        });
+    }
+    // The person opens an application that has no window in front: from the Dock, or by starting it again.
+    application.on_reopen(|cx| show(cx));
+    if let Some(link) = start.link.as_deref().and_then(Link::parse) {
         let _ = links.unbounded_send(link);
     }
     application.run(move |cx: &mut App| {
@@ -100,7 +126,7 @@ fn main() {
         ows_shell::init();
         ows_shell::keys(cx);
         // A computer whose disk takes nothing still runs the client: it only forgets.
-        let store = Store::open(&Store::folder()).unwrap_or_else(|_| Store::in_memory());
+        let store = Store::open(&folder).unwrap_or_else(|_| Store::in_memory());
         match start.look {
             Some(look) => look.apply(cx),
             None => Appearance::kept(&store).apply(cx),
@@ -127,9 +153,12 @@ fn main() {
                 cx,
             ))),
             window_min_size: Some(size(px(860.), px(560.))),
+            show: !start.background,
+            focus: !start.background,
             ..TitleBar::window_options()
         };
-        let (once, look) = (start.once, start.look);
+        let quits = folder.clone();
+        let (once, look, background) = (start.once, start.look, start.background);
         let services = Services {
             client: Client::default(),
             vault: Arc::new(Keychain),
@@ -139,9 +168,32 @@ fn main() {
         let opened = cx.open_window(options, move |window, cx| {
             window.set_window_title(&title);
             let kept = store.clone();
+            let choices = store.clone();
+            window.on_window_should_close(cx, move |window, cx| {
+                let stays = keeps_running(&choices) && !once;
+                if stays {
+                    put_away(window, cx);
+                }
+                !stays
+            });
             let home = cx.new(|cx| Home::new(services, store, window, cx));
             // Links wait in the channel until there is a window to ask in.
             let view = home.downgrade();
+            if let Some(report) = left {
+                home.update(cx, |home, cx| home.ask_about(report, window, cx));
+            }
+            window
+                .spawn(cx, async move |cx| {
+                    while asks.next().await.is_some() {
+                        if cx.update(|_, cx| show(cx)).is_err() {
+                            break;
+                        }
+                    }
+                })
+                .detach();
+            if background && !cfg!(target_os = "macos") {
+                window.minimize_window();
+            }
             window
                 .spawn(cx, async move |cx| {
                     while let Some(link) = arriving.next().await {
@@ -175,8 +227,32 @@ fn main() {
             }
         })
         .detach();
-        cx.activate(true);
+        cx.on_app_quit(move |_| {
+            reports::ended_well(&quits);
+            async {}
+        })
+        .detach();
+        if !start.background {
+            cx.activate(true);
+        }
     });
+}
+
+/// Closing the window leaves the client running: macOS hides an application, elsewhere it goes to the taskbar.
+fn put_away(window: &Window, cx: &App) {
+    if cfg!(target_os = "macos") {
+        cx.hide();
+    } else {
+        window.minimize_window();
+    }
+}
+
+/// Brings the client's window to the front, from wherever it was put away.
+fn show(cx: &mut App) {
+    cx.activate(true);
+    if let Some(window) = cx.windows().first() {
+        let _ = window.update(cx, |_, window, _| window.activate_window());
+    }
 }
 
 #[cfg(test)]

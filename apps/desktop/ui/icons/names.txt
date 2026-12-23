@@ -34,6 +34,7 @@ chevron_right
 close
 cloud_done
 cloud_off
+computer
 contacts
 contacts-fill
 content_copy

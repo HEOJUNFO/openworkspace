@@ -1,7 +1,13 @@
 //! The frame: the bar with search, the state of the connection and notifications; the rail of apps; and the page of
 //! the app that is open. A page is made when its app is first opened and kept until the person leaves the workspace.
 
-use crate::{notices::Notices, search::Search, settings::Settings};
+use crate::{
+    computer::restart_button,
+    notices::Notices,
+    search::Search,
+    settings::Settings,
+    updates::{State, Updates},
+};
 use gpui::{
     AnyView, App, Context, Entity, EventEmitter, FontWeight, Role, SharedString, Stateful,
     Subscription, Window, actions, div, prelude::*, px,
@@ -125,6 +131,7 @@ pub struct Shell {
     search: Entity<Search>,
     notices: Entity<Notices>,
     settings: Entity<Settings>,
+    updates: Entity<Updates>,
     notices_open: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -182,7 +189,9 @@ impl Shell {
         let search = cx.new(|cx| Search::new(entries.clone(), window, cx));
         let notices = cx.new(|cx| Notices::new(window, cx));
         let settings = cx.new(|cx| Settings::new(begin.preferences, window, cx));
+        let updates = Updates::of(cx);
         let _subscriptions = vec![
+            cx.observe(&updates, |_, _, cx| cx.notify()),
             cx.subscribe(&hub, |_, _, news: &News, cx| match news {
                 News::SignedOut => cx.emit(Ended::SignedOut),
                 News::Online(_) => cx.notify(),
@@ -200,6 +209,7 @@ impl Shell {
             search,
             notices,
             settings,
+            updates,
             notices_open: false,
             _subscriptions,
         };
@@ -327,6 +337,14 @@ impl Shell {
                 row()
                     .gap(px(6.))
                     .pr(px(10.))
+                    // A newer client is there: one click, whenever it suits the person.
+                    .children(
+                        matches!(self.updates.read(cx).state, State::Ready { .. }).then(|| {
+                            div()
+                                .relative()
+                                .child(restart_button(&self.updates, cx).xsmall())
+                        }),
+                    )
                     .child(
                         row()
                             .id("state")

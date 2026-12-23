@@ -4,17 +4,26 @@ use crate::{
     apps,
     first_run::{Connected, FirstRun, Services},
 };
-use gpui::{Context, Entity, Render, Subscription, Window, div, prelude::*};
+use gpui::{AnyView, Context, Entity, Render, Subscription, Window, div, prelude::*};
 use gpui_component::{TitleBar, WindowExt, notification::Notification};
 use ows_client::{Api, Link, Store};
-use ows_shell::{Begin, Ended, Shell};
+use ows_computer::reports::Report;
+use ows_shell::{Begin, Ended, Setup, Shell, report};
 use ows_ui::{Paints, Route, Words, Workspace, parts::column, work};
+use std::time::Duration;
+
+/// How long the start waits for the workspace before it asks about the last run without one.
+const PATIENCE: Duration = Duration::from_secs(5);
 
 pub struct Home {
     services: Services,
     store: Store,
     first_run: Entity<FirstRun>,
     shell: Option<(Entity<Shell>, Subscription)>,
+    /// What is offered once on a new computer, over the workspace that is open already.
+    setup: Option<(Entity<Setup>, Subscription)>,
+    /// What the last run wrote down when it ended unexpectedly, until the person was asked about it.
+    report: Option<Report>,
     /// Where a link leads, once the workspace is open.
     open: Option<String>,
     _connected: Subscription,
@@ -36,8 +45,29 @@ impl Home {
             store,
             first_run,
             shell: None,
+            setup: None,
+            report: None,
             open: None,
             _connected,
+        }
+    }
+
+    /// Asks about the last run once the workspace is open, where the report can be sent, or soon after the start where
+    /// none is.
+    pub fn ask_about(&mut self, report: Report, window: &mut Window, cx: &mut Context<Self>) {
+        self.report = Some(report);
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(PATIENCE).await;
+            let _ = this.update_in(cx, |this, window, cx| this.ask(window, cx));
+        })
+        .detach();
+    }
+
+    fn ask(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.setup.is_none()
+            && let Some(report) = self.report.take()
+        {
+            report::ask(report, window, cx);
         }
     }
 
@@ -66,6 +96,15 @@ impl Home {
                         this.leave(*ended, window, cx)
                     });
                     this.shell = Some((shell, ended));
+                    this.setup = Setup::due(&this.store, cx).map(|setup| {
+                        let done = cx.subscribe_in(&setup, window, |this, _, _, window, cx| {
+                            this.setup = None;
+                            this.ask(window, cx);
+                            cx.notify();
+                        });
+                        (setup, done)
+                    });
+                    this.ask(window, cx);
                     if let Some(notice) = notice {
                         let text = cx.text(notice);
                         window.push_notification(Notification::warning(text), cx);
@@ -129,17 +168,17 @@ impl Home {
 impl Render for Home {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let asks = self.first_run.read(cx).asks();
-        match &self.shell {
-            Some((shell, _)) if !asks => div().size_full().child(shell.clone()),
-            _ => {
-                let paint = cx.paint();
-                column()
-                    .size_full()
-                    .bg(paint.page)
-                    .child(TitleBar::new().bg(paint.page).border_color(paint.page))
-                    .child(div().flex_1().min_h_0().child(self.first_run.clone()))
-            }
-        }
+        let page: AnyView = match (&self.shell, &self.setup) {
+            (Some(_), Some((setup, _))) if !asks => setup.clone().into(),
+            (Some((shell, _)), None) if !asks => return div().size_full().child(shell.clone()),
+            _ => self.first_run.clone().into(),
+        };
+        let paint = cx.paint();
+        column()
+            .size_full()
+            .bg(paint.page)
+            .child(TitleBar::new().bg(paint.page).border_color(paint.page))
+            .child(div().flex_1().min_h_0().child(page))
     }
 }
 

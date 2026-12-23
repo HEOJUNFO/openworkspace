@@ -1,13 +1,17 @@
 //! The client once someone is signed in: the bar over the window, the apps on the left, what is open beside them,
 //! search, notifications and settings. It knows the apps only as the list it is given.
 
+mod computer;
 mod notices;
+pub mod report;
 mod search;
 mod settings;
 mod shell;
 #[cfg(feature = "testing")]
 pub mod testing;
+pub mod updates;
 
+pub use computer::{Offered, Setup, keeps_running};
 pub use shell::{Appearance, Begin, Ended, Shell};
 
 /// The keys of the shell and its search.
@@ -32,10 +36,13 @@ mod tests {
             include_str!("../texts/en.json"),
             include_str!("../texts/zh-CN.json"),
             &[
+                include_str!("computer.rs"),
                 include_str!("notices.rs"),
+                include_str!("report.rs"),
                 include_str!("search.rs"),
                 include_str!("settings.rs"),
                 include_str!("shell.rs"),
+                include_str!("updates.rs"),
             ],
             &["shell."],
         );
