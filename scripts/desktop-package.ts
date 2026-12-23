@@ -21,6 +21,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { DESKTOP_MANIFEST, DESKTOP_SCHEME, DESKTOP_SIGNATURE, desktopManifest, type DesktopArch, type DesktopManifest, type DesktopPackage, type DesktopPackageKind, type DesktopSystem } from "../platform/core/src/desktop.ts";
+import { webrtc } from "./desktop-webrtc.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const client = join(root, "apps/desktop");
@@ -79,7 +80,7 @@ function releaseKey() {
   return key || undefined;
 }
 
-function build() {
+async function build() {
   const system = ({ darwin: "macos", win32: "windows", linux: "linux" } as Record<string, DesktopSystem>)[process.platform];
   const arch: DesktopArch = process.arch === "arm64" ? "aarch64" : "x86_64";
   const out = resolve(values.out ?? join(client, "target/packages"));
@@ -87,17 +88,18 @@ function build() {
   const target = resolve(process.env.CARGO_TARGET_DIR ?? join(client, "target"));
   const ending = system === "windows" ? ".exe" : "";
   const program = join(target, "release", `ows-desktop${ending}`), ows = join(target, "release", `ows${ending}`);
+  const calls = await webrtc();
   if (!values.built) {
     const key = releaseKey();
     if (!key) console.log("There is no release key: this client takes no updates.");
-    run("cargo", ["build", "--release", "--locked", "-p", "ows-desktop", "-p", "ows-command"], { cwd: client, env: { ...process.env, OWS_VERSION: version, ...(key ? { OWS_RELEASE_KEY: key } : {}) } });
+    run("cargo", ["build", "--release", "--locked", "-p", "ows-desktop", "-p", "ows-command"], { cwd: client, env: { ...process.env, LK_CUSTOM_WEBRTC: calls, OWS_VERSION: version, ...(key ? { OWS_RELEASE_KEY: key } : {}) } });
   }
   const work = mkdtempSync(join(tmpdir(), "ows-package-"));
   const named = (kind: DesktopPackageKind) => join(out, `open-workspace-${version}-${system}-${arch}.${kind}`);
   try {
-    if (system === "macos") macos(work, program, ows, named("dmg"));
-    else if (system === "windows") windows(work, program, ows, named("exe"));
-    else linux(work, program, ows, arch, named);
+    if (system === "macos") macos(work, program, ows, calls, named("dmg"));
+    else if (system === "windows") windows(work, program, ows, calls, named("exe"));
+    else linux(work, program, ows, calls, arch, named);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -105,10 +107,17 @@ function build() {
 }
 
 /** The licenses: the workspace's own, and those of every library the programs are made of. */
-function licenses(folder: string) {
+function licenses(folder: string, calls: string) {
   mkdirSync(folder, { recursive: true });
   for (const file of ["LICENSE", "NOTICE"]) copyFileSync(join(root, file), join(folder, file));
-  writeFileSync(join(folder, "THIRD-PARTY-LICENSES.txt"), thirdParty());
+  writeFileSync(join(folder, "THIRD-PARTY-LICENSES.txt"), [thirdParty(), ofCalls(calls)].join(`\n${"-".repeat(80)}\n\n`));
+}
+
+/** What the library for calls is made of, as it says itself. The linker leaves FFmpeg out of the program, so its text would be untrue here. */
+function ofCalls(folder: string) {
+  const parts = readFileSync(join(folder, "LICENSE.md"), "utf8").replace(/\r\n/g, "\n").split(/^(?=# )/m).filter((part) => part.startsWith("# ") && !part.startsWith("# ffmpeg\n"));
+  if (!parts.some((part) => part.startsWith("# webrtc\n"))) throw new Error("The library for calls does not say what it is made of.");
+  return parts.map((part) => part.replace(/^# (.+)$/m, "$1, part of WebRTC").replace(/^```$/gm, "").replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#x27;", "'").replaceAll("&amp;", "&").trim()).join(`\n\n${"-".repeat(80)}\n\n`) + "\n";
 }
 
 /** What is linked for this system alone, each text once with the names of those that came with it. */
@@ -132,13 +141,13 @@ function thirdParty() {
   return [...texts].map(([text, names]) => `${names.join("\n")}\n\n${text}\n`).join(`\n${"-".repeat(80)}\n\n`);
 }
 
-function macos(work: string, program: string, ows: string, to: string) {
+function macos(work: string, program: string, ows: string, calls: string, to: string) {
   const app = join(work, "image", `${NAME}.app`), contents = join(app, "Contents"), resources = join(contents, "Resources");
   for (const [from, folder, name] of [[program, "MacOS", "open-workspace"], [ows, "Helpers", "ows"]]) {
     mkdirSync(join(contents, folder), { recursive: true });
     copyFileSync(from, join(contents, folder, name));
   }
-  licenses(resources);
+  licenses(resources, calls);
   copyFileSync(join(client, "app/icons/open-workspace.icns"), join(resources, "open-workspace.icns"));
   // What a version may hold is narrower on macOS: numbers alone.
   const numbers = version.replace(/[^0-9.].*$/, "");
@@ -198,9 +207,9 @@ const purposes: Record<"en" | "zh-Hans", Record<string, string>> = {
 };
 const notarize = (file: string) => run("xcrun", ["notarytool", "submit", file, "--wait", "--key", process.env.OWS_NOTARY_KEY!, "--key-id", process.env.OWS_NOTARY_KEY_ID!, "--issuer", process.env.OWS_NOTARY_ISSUER!]);
 
-function windows(work: string, program: string, ows: string, to: string) {
+function windows(work: string, program: string, ows: string, calls: string, to: string) {
   const folder = join(work, "client"), exe = join(folder, `${NAME}.exe`);
-  licenses(folder);
+  licenses(folder, calls);
   mkdirSync(join(folder, "command"));
   copyFileSync(program, exe);
   copyFileSync(ows, join(folder, "command/ows.exe"));
@@ -216,9 +225,9 @@ function windows(work: string, program: string, ows: string, to: string) {
   signs(to);
 }
 
-function linux(work: string, program: string, ows: string, arch: DesktopArch, named: (kind: DesktopPackageKind) => string) {
+function linux(work: string, program: string, ows: string, calls: string, arch: DesktopArch, named: (kind: DesktopPackageKind) => string) {
   const folder = join(work, "open-workspace");
-  licenses(folder);
+  licenses(folder, calls);
   mkdirSync(join(folder, "command"));
   for (const [from, name] of [[program, "open-workspace"], [ows, "command/ows"]]) {
     copyFileSync(from, join(folder, name));
@@ -263,5 +272,5 @@ Description: Your workspace: chat, mail, calendar, files and calls
 
 if (command === "keys") keys(place);
 else if (command === "manifest") manifest(place);
-else if (command === "build") build();
+else if (command === "build") await build();
 else throw new Error(`There is no command ${command}.`);

@@ -36,7 +36,7 @@ cd apps/desktop && cargo run -p ows-desktop
 pnpm desktop:package --version 1.2.3 --out <directory>
 ```
 
-It makes the package for the system it runs on, with the `ows` command line inside. Windows needs [NSIS](https://nsis.sourceforge.io), Linux `dpkg-deb`. Without signatures the package works, and the system warns whoever opens it.
+It makes the package for the system it runs on, with the `ows` command line inside. The library that carries calls, 110 to 270 MB for each system, is fetched once into `~/.cache/open-workspace` by `node scripts/desktop-webrtc.ts` and compared with the checksum in that script. For a build by hand, set `LK_CUSTOM_WEBRTC` to the folder it prints. Otherwise the build fetches the library itself and checks nothing. Windows needs [NSIS](https://nsis.sourceforge.io), Linux `dpkg-deb`. Without signatures the package works, and the system warns whoever opens it.
 
 `node scripts/test-desktop-package.ts <older> <newer>` installs a package, starts it, uses its command line and lets it update itself, with two folders that `desktop:package` and `desktop:package manifest` made. On Windows and Linux it installs on the computer it runs on, so [the workflow](../../.github/workflows/desktop-package.yml) runs it there. A tour that sits in an installed client takes the pictures of an update (`an_installed_client_updates_itself`).
 
