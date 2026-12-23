@@ -305,7 +305,10 @@ mod tests {
             include_str!("../texts/en.json"),
             include_str!("../texts/zh-CN.json"),
             &[
+                include_str!("fields.rs"),
+                include_str!("markdown.rs"),
                 include_str!("parts.rs"),
+                include_str!("passage.rs"),
                 include_str!("workspace.rs"),
                 include_str!("when.rs"),
             ],

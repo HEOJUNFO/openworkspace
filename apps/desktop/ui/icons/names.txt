@@ -125,3 +125,7 @@ visibility
 warning
 web
 web-fill
+# Where a passage comes from: passage.rs.
+database
+hard_drive
+article

@@ -419,6 +419,13 @@ pub trait Calls<V: 'static> {
         kinds: &'static [&'static str],
         again: impl Fn(&mut V, &mut Context<V>) + 'static,
     ) -> Subscription;
+    /// Whether the person can use a capability at this moment. One that asks a model can be there and yet have none to
+    /// ask, and is then not offered.
+    fn usable(
+        &mut self,
+        id: &'static str,
+        then: impl FnOnce(&mut V, bool, &mut Context<V>) + 'static,
+    );
     /// Any blocking work with the workspace, such as several calls in a row or a file.
     fn work<T: Send + 'static>(
         &mut self,
@@ -539,6 +546,25 @@ impl<V: 'static> Calls<V> for Context<'_, V> {
             })
             .detach();
         })
+    }
+
+    fn usable(
+        &mut self,
+        id: &'static str,
+        then: impl FnOnce(&mut V, bool, &mut Context<V>) + 'static,
+    ) {
+        self.work(
+            move |api| {
+                let path = format!("/workspace-api/capabilities?availability={id}");
+                let known: Answer<Vec<serde_json::Value>> = api.get(&path);
+                known.is_ok_and(|known| {
+                    known
+                        .iter()
+                        .any(|one| one["id"] == id && one["availability"]["state"] == "ready")
+                })
+            },
+            then,
+        );
     }
 
     fn work<T: Send + 'static>(
