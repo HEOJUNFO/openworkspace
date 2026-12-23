@@ -115,6 +115,7 @@ import { RTC_REPOSITORY } from "@open-workspace/rtc-server/repository";
 import { JOIN_GRANT_USES } from "@open-workspace/server-core/call-permissions";
 import { CALL_VOICE_SESSIONS } from "@open-workspace/server-core/call-agents";
 import { AUDIT_LOG } from "@open-workspace/server-core/audit";
+import { desktopRelease } from "@open-workspace/server-core/desktop-release";
 import { AUTHORIZATION } from "@open-workspace/server-core/authorization";
 import { MENTION_TASK_RECORD, TASK_BEARER, type AuthenticateTaskBearer } from "@open-workspace/server-core/task-credentials";
 import { CAPABILITIES, contextFor, createRegistry, type Capability } from "@open-workspace/server-core/capabilities";
@@ -1300,6 +1301,7 @@ export async function compose(config: Config, available: ServerModule[] = instal
       product: "open-workspace", version, desktop: DESKTOP_PROTOCOL, signIn: hasAccounts,
       protocols: [LIVE_PROTOCOL, ...signalingProtocols.map((entry) => entry.protocol)],
     } satisfies DesktopInfo));
+  desktopRelease(config.desktopPackages).serve(app);
   // Who the caller is, and how people sign in when they have to.
   app.get(routes.session, { schema: { summary: "Who is asking, their organizations and how people sign in", tags: ["server"] } }, async (request, reply) => {
     let session: Session;

@@ -39,6 +39,8 @@ export interface Config {
    * is served elsewhere: by Vite in development and in the tests, or by a web server in front.
    */
   webRoot: string | undefined;
+  /** Where the description of the desktop client this workspace gives out lies, and its packages where it keeps them. */
+  desktopPackages: string | undefined;
   /**
    * The Univer license for a browser, which the server hands to the render page that draws covers and to the
    * Univer it runs without a page: VITE_UNIVER_LICENSE, or else the development license that comes with the
@@ -558,6 +560,8 @@ export function readConfig(given: NodeJS.ProcessEnv = process.env): Config {
       return Number.isFinite(parsed) ? Math.max(0, Math.min(300, Math.trunc(parsed))) : 30;
     })(),
     webRoot: env.WORKSPACE_WEB_ROOT?.trim() ? resolve(env.WORKSPACE_WEB_ROOT.trim()) : undefined,
+    desktopPackages: env.WORKSPACE_DESKTOP_PACKAGES?.trim() ? resolve(env.WORKSPACE_DESKTOP_PACKAGES.trim())
+      : env.WORKSPACE_WEB_ROOT?.trim() ? resolve(env.WORKSPACE_WEB_ROOT.trim(), "desktop-client") : undefined,
     browserLicense: env.VITE_UNIVER_LICENSE?.trim() || (!server.development ? server.license : BROWSER_LICENSE),
     auth, ...address,
     oidc: {

@@ -13,7 +13,7 @@ import { JoinRefused, type Cluster } from "@open-workspace/server-core/cluster";
  */
 
 /** The variables that say where this machine itself keeps things, which another machine sets for itself. */
-const ownToThisMachine = new Set(["WORKSPACE_DATA", "WORKSPACE_WEB_ROOT", "WORKSPACE_RENDER_PAGE", "WORKSPACE_CONFIG_FILE", "WORKSPACE_WORKER", "WORKSPACE_WORKER_INTERVAL",
+const ownToThisMachine = new Set(["WORKSPACE_DATA", "WORKSPACE_WEB_ROOT", "WORKSPACE_DESKTOP_PACKAGES", "WORKSPACE_RENDER_PAGE", "WORKSPACE_CONFIG_FILE", "WORKSPACE_WORKER", "WORKSPACE_WORKER_INTERVAL",
   // What one process runs, and the files of a gateway's certificate, are each machine's own (N5).
   "WORKSPACE_ROLES", "WORKSPACE_GATEWAY_TLS_CERT", "WORKSPACE_GATEWAY_TLS_KEY",
   // Where a process answers Prometheus is its machine's own address (N7).

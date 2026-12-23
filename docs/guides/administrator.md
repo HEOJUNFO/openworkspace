@@ -8,6 +8,7 @@ This guide pulls together the daily operator workflows and links to the focused 
 - [Single-machine performance and hardware sizing](performance.md) — 1–50 / 50–150 / 150–300 seat hardware table, PostgreSQL and Node.js tuning, and measured 300-seat benchmarks (`pnpm bench:300`)
 - [Local-network trial guide](trial.md) — repeatable internal LAN setup on a private IP with local CA trust, phone QR enrollment, outbound-internet push notifications & AI features, and public-domain cutover
 - [Accounts and signing in](accounts.md) — workspace accounts, OpenID Connect, SAML 2.0 Service Provider, OAuth 2.1 apps, and service accounts
+- [Desktop client](desktop.md) — giving it out, updates, reports, and a workspace without the internet
 - [The workspace's own mail](workspace-mail.md) and [Mail cutover](mail-cutover.md) — domain verification, native `open-workspace-mail` or SMTP relay setup, and DNS records
 - [Operating a workspace](operations.md) — revocation journals, encrypted online backups, restore holds, drills, logs, Prometheus metrics, and cluster operations
 - [Internet-trial security threat model](../security/threat-model-internet-trial.md) — STRIDE analysis across all six internet-facing entry points, dependency audit, and pre-trial hardening checklist (BP64 Step S.3)

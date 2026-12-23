@@ -23,6 +23,7 @@ Every document of the project, what it answers, and the rules for keeping them. 
 | Why was it done this way | [decisions/](decisions/) | One record per choice that had alternatives. A record is not edited after the fact; a new one supersedes it |
 | How does a portal embed a file picker or an editor | [guides/embedding.md](guides/embedding.md) | Session grants, portal integration and saved changes |
 | How do I add an app, a server module or a tool | [guides/extending.md](guides/extending.md) | How the code works today |
+| How do people get the desktop client, and what does a workspace give out | [guides/desktop.md](guides/desktop.md) | How the code works today |
 | How do accounts and signing in work, and how are they set up | [guides/accounts.md](guides/accounts.md) | How the code works today |
 | How do I ask my agent for help in a meeting and get the result afterward | [guides/meeting-agent.md](guides/meeting-agent.md) | Microphone opt-in, model setup and private meeting records |
 | How does the workspace send its own mail, and how is a domain set up for it | [guides/workspace-mail.md](guides/workspace-mail.md) | How the code works today |

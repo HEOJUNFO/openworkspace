@@ -103,6 +103,7 @@ import { sessionEvents } from "@open-workspace/core/session-control";
 import { serveSessionControlFixture } from "./session-control-fixture.ts";
 import { desktopEvents } from "@open-workspace/core/desktop";
 import { desktopSessions, desktopSettings } from "./desktop.ts";
+import { desktopReports } from "./desktop-report.ts";
 import { isSecurityKey, requirementSettings, signInRequirements, type OwedAnswer } from "./sign-in-requirements.ts";
 import { passwordPolicySettings } from "./password-policy.ts";
 import { createTransportPolicy, transportCapabilityList, transportSettings } from "./transport.ts";
@@ -292,6 +293,7 @@ export function accountModule(installation?: InstallationSessions): ServerModule
         readTask: async (workspace, task, purpose) => services.find(MENTION_TASK_RECORD)?.(workspace, task, purpose),
         mentionable: () => services.find(MENTIONABLE), authorization: () => services.find(AUTHORIZATION),
         scimDirectory: () => services.find(SCIM_DIRECTORY),
+        log: (message, details) => context.app.log.warn(details, message),
       });
       services.provide(IDENTITY, signIn.identity);
       services.provide(TASK_CREDENTIALS, signIn.taskCredentials);
@@ -595,7 +597,7 @@ const everyoneInFirst: Memberships = {
  * started the server, when the settings do not add up to a way of signing in.
  */
 export function accounts(config: Config, repository: AccountsRepository, memberships: Memberships = everyoneInFirst,
-  extra: { catalog?: CapabilityRegistry; apps?: AppsRepository; configuration?: ConfigurationService; events?: Events; audit?: AuditRepository; installation?: InstallationSessions; adminPrivileges?: AdminPrivilegeService; secrets?: SecretStore; mail?: OutboundMail; localization?: LocalizationService; readTask?: ReadMentionTask; mentionable?: () => Mentionable | undefined; authorization?: () => Authorization | undefined; scimDirectory?: () => ScimDirectory | undefined } = {}):
+  extra: { catalog?: CapabilityRegistry; apps?: AppsRepository; configuration?: ConfigurationService; events?: Events; audit?: AuditRepository; installation?: InstallationSessions; adminPrivileges?: AdminPrivilegeService; secrets?: SecretStore; mail?: OutboundMail; localization?: LocalizationService; readTask?: ReadMentionTask; mentionable?: () => Mentionable | undefined; authorization?: () => Authorization | undefined; scimDirectory?: () => ScimDirectory | undefined; log?: (message: string, details: Record<string, unknown>) => void } = {}):
   { identity: Identity; sessionCookie: string; taskCredentials: TaskCredentials; authenticateTask: AuthenticateTaskBearer; serviceAccounts: ServiceAccounts; provisioning: ReturnType<typeof createAccountProvisioning>; browsers?: BrowserKeys; serve(context: ServerContext): RunningModule } {
   const installation = extra.installation;
   if (!installation && !WITH_ACCOUNTS.includes(config.auth)) {
@@ -1110,7 +1112,7 @@ export function accounts(config: Config, repository: AccountsRepository, members
           ...profileOnboarding?.capabilities ?? [],
           ...activations?.capabilities ?? [],
           // Where a member is signed in, and an administrator's sign-out (ADP-003). An installation console has no members.
-          ...installation ? [] : [...sessionControl({ repository, apps: extra.apps, memberships, configuration: extra.configuration, events: extra.events, adminPrivileges: extra.adminPrivileges }), ...transportCapabilityList(transport)],
+          ...installation ? [] : [...sessionControl({ repository, apps: extra.apps, memberships, configuration: extra.configuration, events: extra.events, adminPrivileges: extra.adminPrivileges }), ...desktopReports({ events: extra.events, log: extra.log }), ...transportCapabilityList(transport)],
         ],
         notes: async () => {
           if (installation) return [];
