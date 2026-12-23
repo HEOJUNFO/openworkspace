@@ -230,24 +230,36 @@ impl Tour {
             window.dispatch_event(event, cx);
         });
     }
-    fn press(&mut self, at: Point<Pixels>, button: MouseButton) {
+    fn move_to(&mut self, position: Point<Pixels>, pressed_button: Option<MouseButton>) {
         self.send(PlatformInput::MouseMove(MouseMoveEvent {
-            position: at,
+            position,
             modifiers: Modifiers::default(),
-            pressed_button: None,
+            pressed_button,
         }));
+    }
+    fn press(&mut self, at: Point<Pixels>, button: MouseButton) {
+        self.press_with(at, button, Modifiers::default(), 1);
+    }
+    fn press_with(
+        &mut self,
+        position: Point<Pixels>,
+        button: MouseButton,
+        modifiers: Modifiers,
+        click_count: usize,
+    ) {
+        self.move_to(position, None);
         self.send(PlatformInput::MouseDown(MouseDownEvent {
-            position: at,
+            position,
             button,
-            modifiers: Modifiers::default(),
-            click_count: 1,
+            modifiers,
+            click_count,
             first_mouse: false,
         }));
         self.send(PlatformInput::MouseUp(MouseUpEvent {
-            position: at,
+            position,
             button,
-            modifiers: Modifiers::default(),
-            click_count: 1,
+            modifiers,
+            click_count,
         }));
     }
     pub fn click(&mut self, name: &str) {
@@ -258,13 +270,64 @@ impl Tour {
         let at = self.still(name);
         self.press(at, MouseButton::Right);
     }
-    pub fn hover(&mut self, name: &str) {
-        let position = self.wait(name).center();
-        self.send(PlatformInput::MouseMove(MouseMoveEvent {
-            position,
+    /// Clicks with keys held, such as `Modifiers::shift()` for a range or `Modifiers::secondary_key()` for one more.
+    pub fn click_with(&mut self, name: &str, modifiers: Modifiers) {
+        let at = self.wait(name).center();
+        self.press_with(at, MouseButton::Left, modifiers, 1);
+    }
+    pub fn double_click(&mut self, name: &str) {
+        let at = self.wait(name).center();
+        self.press(at, MouseButton::Left);
+        self.press_with(at, MouseButton::Left, Modifiers::default(), 2);
+    }
+    /// Drags one element onto another. `on_the_way` sees the screen before it is let go.
+    pub fn drag(&mut self, name: &str, onto: &str, on_the_way: impl FnOnce(&mut Self)) {
+        let from = self.wait(name).center();
+        let to = self.wait(onto).center();
+        self.move_to(from, None);
+        self.send(PlatformInput::MouseDown(MouseDownEvent {
+            position: from,
+            button: MouseButton::Left,
             modifiers: Modifiers::default(),
-            pressed_button: None,
+            click_count: 1,
+            first_mouse: false,
         }));
+        for step in 1..=4 {
+            let part = step as f32 / 4.;
+            let position = point(
+                from.x + (to.x - from.x) * part,
+                from.y + (to.y - from.y) * part,
+            );
+            self.move_to(position, Some(MouseButton::Left));
+        }
+        on_the_way(self);
+        self.send(PlatformInput::MouseUp(MouseUpEvent {
+            position: to,
+            button: MouseButton::Left,
+            modifiers: Modifiers::default(),
+            click_count: 1,
+        }));
+    }
+    /// Drops files of the computer onto an element, as from its file manager.
+    pub fn drop_files(
+        &mut self,
+        paths: Vec<PathBuf>,
+        onto: &str,
+        on_the_way: impl FnOnce(&mut Self),
+    ) {
+        let position = self.wait(onto).center();
+        let paths = ExternalPaths(paths.into());
+        self.send(PlatformInput::FileDrop(FileDropEvent::Entered {
+            position,
+            paths,
+        }));
+        self.send(PlatformInput::FileDrop(FileDropEvent::Pending { position }));
+        on_the_way(self);
+        self.send(PlatformInput::FileDrop(FileDropEvent::Submit { position }));
+    }
+    pub fn hover(&mut self, name: &str) {
+        let at = self.wait(name).center();
+        self.move_to(at, None);
     }
     pub fn scroll(&mut self, name: &str, down: f32) {
         let position = self.wait(name).center();
