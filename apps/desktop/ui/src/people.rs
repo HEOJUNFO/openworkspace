@@ -94,8 +94,8 @@ pub fn agent(
     avatar(name, Some(path), size)
 }
 
-/// FNV-1a over the id's UTF-16, as the server picks it.
-fn first_face(id: &str) -> Face {
+/// The face an id leads to: FNV-1a over its UTF-16, as the server picks it.
+pub fn first_face(id: &str) -> Face {
     let hash = id.encode_utf16().fold(0x811c_9dc5u32, |hash, unit| {
         (hash ^ u32::from(unit)).wrapping_mul(0x0100_0193)
     }) as usize;

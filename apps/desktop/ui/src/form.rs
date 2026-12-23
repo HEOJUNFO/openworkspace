@@ -178,7 +178,11 @@ pub struct Making<'a, 'b> {
 }
 impl Making<'_, '_> {
     fn add(&mut self, name: &'static str, label: &str, kind: Kind) -> &mut Self {
-        let label = self.cx.text(label);
+        let label = if label.is_empty() {
+            SharedString::default()
+        } else {
+            self.cx.text(label)
+        };
         self.form.fields.push(Field {
             name,
             label,
@@ -360,6 +364,11 @@ impl Making<'_, '_> {
         self
     }
 
+    /// The name of the last field, where it is no text of the client: what an organization calls it.
+    pub fn called(&mut self, label: impl Into<SharedString>) -> &mut Self {
+        self.last().label = label.into();
+        self
+    }
     pub fn needed(&mut self) -> &mut Self {
         self.last().needed = true;
         self

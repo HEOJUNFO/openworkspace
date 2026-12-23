@@ -13,6 +13,7 @@ use gpui::{
 use gpui_component::{
     ActiveTheme, WindowExt,
     button::{Button, ButtonVariants},
+    chart::BarChart,
     scroll::ScrollableElement,
 };
 
@@ -94,6 +95,41 @@ pub fn line(
         .when(!back.is_empty(), |line| {
             line.child(row().flex_none().gap(px(6.)).children(back))
         })
+}
+
+/// A small table in a page: its titles, each with a width where it does not take the room that is left, and its rows.
+/// Records that are searched, sorted or chosen are a list of their own ([`crate::records`]).
+pub fn table(titles: Vec<(SharedString, Option<f32>)>, rows: Vec<Parts>, cx: &App) -> Div {
+    let paint = cx.paint();
+    let cell = |width: Option<f32>| match width {
+        Some(width) => div().flex_none().w(px(width)),
+        None => div().flex_1().min_w_0(),
+    };
+    let widths: Vec<_> = titles.iter().map(|(_, width)| *width).collect();
+    let line = move || row().w_full().items_start().gap(px(12.)).py(px(8.));
+    let head = titles
+        .into_iter()
+        .map(|(title, width)| cell(width).child(title));
+    column()
+        .w_full()
+        .child(
+            line()
+                .text_size(px(12.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(paint.on_surface_variant)
+                .children(head),
+        )
+        .children(rows.into_iter().map(|parts| {
+            let cells = parts.into_iter().zip(&widths);
+            line()
+                .border_t_1()
+                .border_color(paint.outline_variant)
+                .children(cells.map(|(part, width)| cell(*width).child(part)))
+        }))
+}
+/// Words in a table.
+pub fn words(words: impl Into<SharedString>) -> AnyElement {
+    div().child(words.into()).into_any_element()
 }
 
 /// An icon at the front of a line.
@@ -225,6 +261,30 @@ pub fn meter(share: f64, tone: Tone, cx: &App) -> Div {
                 .bg(ink)
                 .w(gpui::relative(share.clamp(0., 1.) as f32)),
         )
+}
+
+/// Values one after another as bars, such as one for each day. `name` says what they count.
+pub fn bars(
+    name: impl Into<SharedString>,
+    values: Vec<(SharedString, f64)>,
+    height: f32,
+    cx: &App,
+) -> Div {
+    let (name, ink) = (name.into(), cx.paint().primary);
+    let few = values.len().min(8);
+    div().w_full().h(px(height)).child(
+        BarChart::new(values)
+            .id(SharedString::from(format!("bars {name}")))
+            .accessibility_label(name.clone())
+            .name(name)
+            .band(|(label, _): &(SharedString, f64)| label.clone())
+            .value(|(_, value)| *value)
+            .band_tick_count(few)
+            .value_axis(true)
+            .value_tick_count(4)
+            .fill(move |_, _, _, _| ink)
+            .appear(false),
+    )
 }
 
 /// A value to take along, such as an address or an id, with a button that copies it.

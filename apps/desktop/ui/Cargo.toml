@@ -8,7 +8,7 @@ publish.workspace = true
 
 [features]
 # The tour: the client driven without a screen, against a real workspace or a stand-in, with pictures.
-testing = ["gpui/test-support", "gpui_platform/test-support", "dep:gpui_platform_apple", "dep:image"]
+testing = ["gpui/test-support", "gpui_platform/test-support", "dep:gpui_platform_apple"]
 
 [dependencies]
 anyhow.workspace = true
@@ -20,7 +20,7 @@ gpui-base.workspace = true
 gpui-component.workspace = true
 gpui-kit-assets.workspace = true
 gpui_platform = { workspace = true, optional = false }
-image = { workspace = true, optional = true }
+image = { workspace = true, features = ["jpeg", "webp"] }
 jiff.workspace = true
 ows-api = { path = "../api" }
 ows-client = { path = "../client" }

@@ -4,9 +4,11 @@
 use crate::{Workspace, work};
 use base64::Engine;
 use gpui::{App, Asset, Image, ImageFormat, ImageSource, Img, SharedString, Window, img};
-use std::{future::Future, sync::Arc};
+use std::{fs, future::Future, io::Cursor, path::Path, sync::Arc};
 
 const MOST: u64 = 32 * 1024 * 1024;
+/// The largest file a picture is made from, as on the page.
+const LARGEST: u64 = 5 * 1024 * 1024;
 
 pub enum Pictures {}
 
@@ -93,4 +95,19 @@ pub fn picture(path: &str, window: &mut Window, cx: &mut App) -> Option<Img> {
         return None;
     };
     Some(img(ImageSource::Image(image)))
+}
+
+/// A picture from a file, cut to a square of `side` points around its middle, as a PNG in base64: how the workspace
+/// keeps the pictures of groups and of the organization. None where the file is no picture, or a very large one.
+pub fn square(path: &Path, side: u32) -> Option<String> {
+    if fs::metadata(path).ok()?.len() > LARGEST {
+        return None;
+    }
+    let picture = image::load_from_memory(&fs::read(path).ok()?).ok()?;
+    let picture = picture.resize_to_fill(side, side, image::imageops::FilterType::CatmullRom);
+    let mut content = Cursor::new(vec![]);
+    picture
+        .write_to(&mut content, image::ImageFormat::Png)
+        .ok()?;
+    Some(base64::engine::general_purpose::STANDARD.encode(content.into_inner()))
 }

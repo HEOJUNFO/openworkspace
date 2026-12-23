@@ -14,7 +14,7 @@ use crate::{
 };
 use gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, IntoElement, Render, Role, SharedString,
-    Subscription, Window, div, prelude::*, px,
+    Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use gpui_component::scroll::ScrollableElement;
 use ows_client::{Api, api::Answer};
@@ -46,7 +46,7 @@ pub trait Sheet: Sized + 'static {
     const FOLLOWS: &'static [&'static str] = &[];
 
     /// `at` is the place in the page: its tab, or whatever its address names.
-    fn read(&self, at: &Route) -> Reading<Self::Read>;
+    fn read(&self, at: &Route, cx: &App) -> Reading<Self::Read>;
     fn title(&self, read: Option<&Self::Read>, cx: &App) -> SharedString;
     /// A word on what the page is for.
     fn lead(&self, _cx: &App) -> Option<SharedString> {
@@ -117,7 +117,7 @@ impl<S: Sheet> Board<S> {
     pub fn again(&mut self, cx: &mut Context<Self>) {
         self.turn += 1;
         let turn = self.turn;
-        let read = self.sheet.read(&self.at);
+        let read = self.sheet.read(&self.at, cx);
         cx.work(
             move |api| read(&api),
             move |board, answer, _| {
@@ -255,6 +255,44 @@ impl<S: Sheet> Board<S> {
         );
     }
 
+    /// Sends what a form in the page holds, where nothing is missing in it. A refusal stands under the form.
+    pub fn send<T: Send + 'static>(
+        &mut self,
+        form: &Entity<Form>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        work: impl FnOnce(&Api, &Given) -> Answer<T> + Send + 'static,
+        then: impl FnOnce(&mut Self, T, &mut Window, &mut Context<Self>) + 'static,
+    ) {
+        if form.read(cx).is_busy() {
+            return;
+        }
+        let Some(given) = form.update(cx, |form, cx| form.given(cx)) else {
+            return;
+        };
+        form.update(cx, |form, cx| form.begin(cx));
+        let form = form.clone();
+        cx.work_in(
+            window,
+            move |api| work(&api, &given),
+            move |board, answer, window, cx| {
+                let problem = answer.as_ref().err().map(|error| cx.problem(error));
+                form.update(cx, |form, cx| form.refuse(problem, cx));
+                if let Ok(answer) = answer {
+                    then(board, answer, window, cx);
+                }
+                cx.notify();
+            },
+        );
+    }
+
+    /// Who hears when something was changed here, where the page is a part of another.
+    pub fn tells<O: Sheet>(&mut self, other: WeakEntity<Board<O>>) {
+        self.changed = Some(Rc::new(move |cx| {
+            let _ = other.update(cx, |board, cx| board.touched(cx));
+        }));
+    }
+
     /// Opens a page with details beside this one. `name` says of what they are.
     pub fn beside<D: Sheet>(
         &mut self,
@@ -270,9 +308,7 @@ impl<S: Sheet> Board<S> {
             pane.closed = Some(Rc::new(move |window, cx| {
                 let _ = closing.update(cx, |board: &mut Self, cx| board.close(window, cx));
             }));
-            pane.changed = Some(Rc::new(move |cx| {
-                let _ = changing.update(cx, |board: &mut Self, cx| board.touched(cx));
-            }));
+            pane.tells(changing);
             pane
         });
         self.beside = Some((name, pane.into()));
@@ -448,6 +484,38 @@ impl<S: Sheet> Render for Board<S> {
     }
 }
 
+/// What an entry of a list does, with the page it is on: for `Records::act`.
+pub fn on<S, A, F>(
+    cx: &Context<Board<S>>,
+    run: F,
+) -> impl Fn(A, &mut Window, &mut App) + use<S, A, F> + 'static
+where
+    S: Sheet,
+    A: 'static,
+    F: Fn(&mut Board<S>, A, &mut Window, &mut Context<Board<S>>) + 'static,
+{
+    let board = cx.weak_entity();
+    move |given, window, cx| {
+        let _ = board.update(cx, |board, cx| run(board, given, window, cx));
+    }
+}
+/// The same for one record: what opens it, or an entry of its menu that is for one alone.
+pub fn on_one<S, R, F>(
+    cx: &Context<Board<S>>,
+    run: F,
+) -> impl Fn(Vec<R>, &mut Window, &mut App) + use<S, R, F> + 'static
+where
+    S: Sheet,
+    R: Clone + 'static,
+    F: Fn(&mut Board<S>, R, &mut Window, &mut Context<Board<S>>) + 'static,
+{
+    on(cx, move |board, records: Vec<R>, window, cx| {
+        for record in records {
+            run(board, record, window, cx);
+        }
+    })
+}
+
 /// A button of a page: its id, which the tour clicks, and the id of its name.
 pub fn press(id: &'static str, name: &str, cx: &App) -> gpui_component::button::Button {
     gpui_component::button::Button::new(id)
@@ -462,4 +530,61 @@ pub fn press_first(id: &'static str, name: &str, cx: &App) -> gpui_component::bu
         .primary()
         .label(cx.text(name))
         .named(id)
+}
+
+/// A list that takes the room under what stands above it.
+pub fn filling(above: Parts, list: impl IntoElement) -> Body {
+    Body::Whole(
+        column()
+            .size_full()
+            .gap(px(12.))
+            .children(above)
+            .child(div().flex_1().min_h_0().child(list))
+            .into_any_element(),
+    )
+}
+
+/// A button of the page's head, and the one of them that matters most.
+pub fn also<S: Sheet>(
+    id: &'static str,
+    label: &str,
+    cx: &Context<Board<S>>,
+    run: impl Fn(&mut Board<S>, &mut Window, &mut Context<Board<S>>) + 'static,
+) -> AnyElement {
+    press(id, label, cx)
+        .on_click(cx.listener(move |board, _, window, cx| run(board, window, cx)))
+        .into_any_element()
+}
+pub fn first<S: Sheet>(
+    id: &'static str,
+    label: &str,
+    cx: &Context<Board<S>>,
+    run: impl Fn(&mut Board<S>, &mut Window, &mut Context<Board<S>>) + 'static,
+) -> AnyElement {
+    press_first(id, label, cx)
+        .on_click(cx.listener(move |board, _, window, cx| run(board, window, cx)))
+        .into_any_element()
+}
+/// The words of a page before its parts.
+pub fn lead(id: &str, cx: &App) -> AnyElement {
+    quiet(cx.text(id), cx).into_any_element()
+}
+
+/// The words of a form's dialog.
+pub fn asking(title: &str, action: &str, cx: &App) -> Ask {
+    Ask::new(cx.text(title), cx.text(action)).width(520.)
+}
+/// The same for something that destroys: Enter does not agree to it.
+pub fn asking_twice(title: impl Into<SharedString>, action: &str, cx: &App) -> Ask {
+    let mut ask = Ask::new(title, cx.text(action)).width(520.);
+    ask.danger = true;
+    ask
+}
+
+/// A text with one word put in.
+pub fn with(id: &str, name: &'static str, value: impl Into<String>, cx: &App) -> SharedString {
+    cx.text_with(id, &[(name, value.into().into())])
+}
+pub fn counted(id: &str, count: usize, cx: &App) -> SharedString {
+    cx.text_with(id, &[("count", count.into())])
 }

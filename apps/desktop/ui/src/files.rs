@@ -1,6 +1,7 @@
 //! Files of the person's computer: the ones they choose, and the place they choose for one that is saved. The system's
 //! own dialogs ask. The tour, which has no screen, says beforehand what the person would answer.
 
+use crate::{parts::toast, work, workspace::Words};
 use gpui::{App, Context, PathPromptOptions, Window};
 use std::path::{Path, PathBuf};
 
@@ -86,6 +87,21 @@ pub fn view(path: &Path, cx: &App) {
     let _ = cx;
     #[cfg(not(feature = "testing"))]
     cx.open_with_system(path);
+}
+
+/// Asks where to save something the application made, writes it, and says that it did.
+pub fn keep<V: 'static>(name: &str, content: Vec<u8>, window: &Window, cx: &mut Context<V>) {
+    place(name, window, cx, move |_, path, window, cx| {
+        let kept = work::aside(move || std::fs::write(path, content));
+        cx.spawn_in(window, async move |_, cx| {
+            let kept = matches!(kept.await, Ok(Ok(())));
+            let _ = cx.update(|window, cx| {
+                let said = if kept { "ui.saved" } else { "ui.error.other" };
+                toast(cx.text(said), window, cx);
+            });
+        })
+        .detach();
+    });
 }
 
 /// The person's folder for downloads, or their own folder where there is none.

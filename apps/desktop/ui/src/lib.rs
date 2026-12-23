@@ -4,6 +4,7 @@
 pub mod assets;
 pub mod board;
 pub mod cards;
+pub mod cells;
 pub mod cited;
 pub mod fields;
 pub mod files;

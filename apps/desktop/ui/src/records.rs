@@ -5,17 +5,16 @@ use crate::{
     files,
     look::Paints,
     parts::{
-        Named, Parts, column, empty, failed, icon_button, menu_item, quiet, row, symbol, toast,
+        Named, Parts, column, empty, failed, icon_button, menu_item, quiet, row, symbol,
         waiting_rows,
     },
     pick::choice_button,
-    work,
     workspace::{Calls, Loaded, Words},
 };
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FocusHandle, Focusable, FontWeight,
-    IntoElement, KeyDownEvent, Render, Role, ScrollStrategy, SharedString, Subscription,
-    UniformListScrollHandle, Window, div, prelude::*, px, uniform_list,
+    IntoElement, KeyDownEvent, Pixels, Render, Role, ScrollStrategy, SharedString, Subscription,
+    UniformListScrollHandle, Window, canvas, div, prelude::*, px, uniform_list,
 };
 use gpui_component::{
     Sizable,
@@ -35,6 +34,8 @@ use std::{
 };
 
 const HEIGHT: f32 = 44.;
+/// What the column without a width keeps at least.
+const LEAST: f32 = 220.;
 
 /// What is asked of a list: the words of its search, its filters by name, and where the last part ended.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -71,43 +72,16 @@ type Text<R> = Rc<dyn Fn(&R, &App) -> SharedString>;
 type Drawn<R> = Rc<dyn Fn(&R, &App) -> AnyElement>;
 type Rank<R> = Rc<dyn Fn(&R) -> f64>;
 
-/// A column: its title, and what it says of a record. The first one takes the room that is left.
-pub struct Column<R> {
+/// A column: its title, and what it says of a record. One without a width takes the room that is left.
+struct Column<R> {
     title: &'static str,
     text: Text<R>,
     drawn: Option<Drawn<R>>,
     rank: Option<Rank<R>>,
     width: Option<f32>,
 }
-impl<R> Column<R> {
-    /// `title` is a text's id.
-    pub fn new(title: &'static str, text: impl Fn(&R, &App) -> SharedString + 'static) -> Self {
-        Self {
-            title,
-            text: Rc::new(text),
-            drawn: None,
-            rank: None,
-            width: None,
-        }
-    }
-    pub fn wide(mut self, width: f32) -> Self {
-        self.width = Some(width);
-        self
-    }
-    /// Draws the cell as more than its words.
-    pub fn drawn(mut self, drawn: impl Fn(&R, &App) -> AnyElement + 'static) -> Self {
-        self.drawn = Some(Rc::new(drawn));
-        self
-    }
-    /// Orders by a number or a time in place of the words.
-    pub fn by(mut self, rank: impl Fn(&R) -> f64 + 'static) -> Self {
-        self.rank = Some(Rc::new(rank));
-        self
-    }
-}
-
 /// Something that can be done with a record, or with several.
-pub struct Act<R> {
+struct Act<R> {
     id: &'static str,
     icon: &'static str,
     label: &'static str,
@@ -116,32 +90,6 @@ pub struct Act<R> {
     run: Run<R>,
 }
 type Run<R> = Rc<dyn Fn(Vec<R>, &mut Window, &mut App)>;
-impl<R> Act<R> {
-    pub fn new(
-        id: &'static str,
-        icon: &'static str,
-        label: &'static str,
-        run: impl Fn(Vec<R>, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        Self {
-            id,
-            icon,
-            label,
-            may: Rc::new(|_, _| true),
-            many: false,
-            run: Rc::new(run),
-        }
-    }
-    pub fn may(mut self, may: impl Fn(&R, &App) -> bool + 'static) -> Self {
-        self.may = Rc::new(may);
-        self
-    }
-    /// It can be done with several at once.
-    pub fn many(mut self) -> Self {
-        self.many = true;
-        self
-    }
-}
 
 struct Filter {
     name: &'static str,
@@ -157,13 +105,14 @@ pub struct Records<R: 'static> {
     columns: Vec<Column<R>>,
     read: Read<R>,
     fits: Option<Fits<R>>,
-    acts: Rc<Vec<Act<R>>>,
+    acts: Vec<Act<R>>,
     filters: Vec<Filter>,
     tools: Option<Tools>,
     open: Option<Rc<dyn Fn(&R, &mut Window, &mut App)>>,
     saves: Option<&'static str>,
     empty: (&'static str, &'static str, Option<&'static str>),
     search: Option<Entity<InputState>>,
+    also: Option<Text<R>>,
     /// Whether the workspace does the searching: what it found is not searched a second time.
     asks: bool,
     rows: Loaded<Rc<Vec<R>>>,
@@ -179,6 +128,8 @@ pub struct Records<R: 'static> {
     at: Option<usize>,
     turn: usize,
     focus: FocusHandle,
+    /// How wide the list was drawn last: where it is narrow, the last columns stay away.
+    room: Pixels,
     scroll: UniformListScrollHandle,
     _heard: Vec<Subscription>,
 }
@@ -192,7 +143,6 @@ impl<R: Send + Clone + 'static> Records<R> {
     /// A list that `read` reads, off the main thread. It is read as soon as it is made.
     pub fn new(
         id: fn(&R) -> String,
-        columns: Vec<Column<R>>,
         read: impl Fn(&Api, &Query) -> Answer<Batch<R>> + Send + Sync + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -200,10 +150,11 @@ impl<R: Send + Clone + 'static> Records<R> {
         cx.defer_in(window, |this, _, cx| this.again(cx));
         Self {
             id,
-            columns,
+            columns: vec![],
+            also: None,
             read: Arc::new(read),
             fits: None,
-            acts: Rc::new(vec![]),
+            acts: vec![],
             filters: vec![],
             tools: None,
             open: None,
@@ -222,11 +173,49 @@ impl<R: Send + Clone + 'static> Records<R> {
             at: None,
             turn: 0,
             focus: cx.focus_handle(),
+            room: px(0.),
             scroll: UniformListScrollHandle::new(),
             _heard: vec![],
         }
     }
+    /// Adds a column: its title's text id, and what it says of a record. `wide`, `drawn` and `by` speak of the last one.
+    pub fn column(
+        mut self,
+        title: &'static str,
+        text: impl Fn(&R, &App) -> SharedString + 'static,
+    ) -> Self {
+        self.columns.push(Column {
+            title,
+            text: Rc::new(text),
+            drawn: None,
+            rank: None,
+            width: None,
+        });
+        self
+    }
+    pub fn wide(mut self, width: f32) -> Self {
+        self.last_column().width = Some(width);
+        self
+    }
+    /// Draws the cell as more than its words.
+    pub fn drawn(mut self, drawn: impl Fn(&R, &App) -> AnyElement + 'static) -> Self {
+        self.last_column().drawn = Some(Rc::new(drawn));
+        self
+    }
+    /// Orders by a number or a time in place of the words.
+    pub fn by(mut self, rank: impl Fn(&R) -> f64 + 'static) -> Self {
+        self.last_column().rank = Some(Rc::new(rank));
+        self
+    }
+    fn last_column(&mut self) -> &mut Column<R> {
+        self.columns.last_mut().expect("a column was added")
+    }
     /// A search in what was read already. The words are looked for in every column.
+    /// Other words the search finds a record by, that no column says.
+    pub fn found_by(mut self, words: impl Fn(&R, &App) -> SharedString + 'static) -> Self {
+        self.also = Some(Rc::new(words));
+        self
+    }
     pub fn searched(self, hint: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         self.with_search(hint, false, window, cx)
     }
@@ -280,9 +269,37 @@ impl<R: Send + Clone + 'static> Records<R> {
         self.fits = Some(Rc::new(fits));
         self
     }
-    pub fn acts(mut self, acts: Vec<Act<R>>) -> Self {
-        self.acts = Rc::new(acts);
+    /// Adds something that can be done with a record: its id, which the tour clicks, its icon and its text's id.
+    /// `may` and `many` speak of the last one.
+    pub fn act(
+        mut self,
+        id: &'static str,
+        icon: &'static str,
+        label: &'static str,
+        run: impl Fn(Vec<R>, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.acts.push(Act {
+            id,
+            icon,
+            label,
+            may: Rc::new(|_, _| true),
+            many: false,
+            run: Rc::new(run),
+        });
         self
+    }
+    /// With which records it can be done.
+    pub fn may(mut self, may: impl Fn(&R, &App) -> bool + 'static) -> Self {
+        self.last_act().may = Rc::new(may);
+        self
+    }
+    /// It can be done with several at once.
+    pub fn many(mut self) -> Self {
+        self.last_act().many = true;
+        self
+    }
+    fn last_act(&mut self) -> &mut Act<R> {
+        self.acts.last_mut().expect("an act was added")
     }
     pub fn opens(mut self, open: impl Fn(&R, &mut Window, &mut App) + 'static) -> Self {
         self.open = Some(Rc::new(open));
@@ -417,7 +434,9 @@ impl<R: Send + Clone + 'static> Records<R> {
                 || self
                     .columns
                     .iter()
-                    .any(|column| (column.text)(row, cx).to_lowercase().contains(&words))
+                    .map(|column| &column.text)
+                    .chain(&self.also)
+                    .any(|text| text(row, cx).to_lowercase().contains(&words))
         };
         let mut shown: Vec<usize> = (0..rows.len())
             .filter(|at| fits(&rows[*at]) && (self.asks || found(&rows[*at])))
@@ -496,17 +515,7 @@ impl<R: Send + Clone + 'static> Records<R> {
                 .map(|column| cell(&(column.text)(row, cx)));
             table += &line(cells.collect());
         }
-        files::place(name, window, cx, move |_, path, window, cx| {
-            let saved = work::aside(move || std::fs::write(path, table));
-            cx.spawn_in(window, async move |_, cx| {
-                let saved = matches!(saved.await, Ok(Ok(())));
-                let _ = cx.update(|window, cx| {
-                    let said = if saved { "ui.saved" } else { "ui.error.other" };
-                    toast(cx.text(said), window, cx);
-                });
-            })
-            .detach();
-        });
+        files::keep(name, table.into_bytes(), window, cx);
     }
 
     fn draw_tools(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<Div> {
@@ -607,10 +616,24 @@ impl<R: Send + Clone + 'static> Records<R> {
             .children(acts)
     }
 
+    /// The columns there is room for. The first always is one; the others leave from the last.
+    fn columns(&self) -> &[Column<R>] {
+        let needs = |columns: &[Column<R>]| {
+            let of = |column: &Column<R>| 12. + column.width.unwrap_or(LEAST);
+            columns.iter().map(of).sum::<f32>()
+        };
+        let room = f32::from(self.room) - 90.;
+        let mut count = self.columns.len();
+        while self.room > px(0.) && count > 1 && needs(&self.columns[..count]) > room {
+            count -= 1;
+        }
+        &self.columns[..count]
+    }
+
     fn draw_titles(&self, cx: &mut Context<Self>) -> Div {
         let paint = cx.paint();
         let titles: Vec<_> = self
-            .columns
+            .columns()
             .iter()
             .enumerate()
             .map(|(nth, column)| {
@@ -691,7 +714,7 @@ impl<R: Send + Clone + 'static> Records<R> {
         let open = self.opened.as_ref() == Some(&id);
         let label = self.columns.first().map(|column| (column.text)(record, cx));
         let cells: Vec<_> = self
-            .columns
+            .columns()
             .iter()
             .map(|column| {
                 cell(column.width).child(match &column.drawn {
@@ -720,9 +743,15 @@ impl<R: Send + Clone + 'static> Records<R> {
                 )
                 .named(format!("choose {}", label.clone().unwrap_or_default()))
         });
-        let able = self.acts.iter().any(|act| (act.may)(record, cx));
-        let menu = able.then(|| {
-            let (acts, record) = (self.acts.clone(), record.clone());
+        // Drawn with the row: the menu holds what can be done with this record as it is now.
+        let acts: Vec<_> = self
+            .acts
+            .iter()
+            .filter(|act| (act.may)(record, cx))
+            .map(|act| (act.id, act.icon, act.label, act.run.clone()))
+            .collect();
+        let menu = (!acts.is_empty()).then(|| {
+            let record = record.clone();
             div()
                 .relative()
                 .flex_none()
@@ -731,19 +760,12 @@ impl<R: Send + Clone + 'static> Records<R> {
                     icon_button(("menu", at), "more_vert", cx.text("ui.more"))
                         .small()
                         .dropdown_menu(move |menu, _, cx| {
-                            acts.iter().filter(|act| (act.may)(&record, cx)).fold(
-                                menu,
-                                |menu, act| {
-                                    let (run, record) = (act.run.clone(), record.clone());
-                                    menu.item(
-                                        menu_item(act.id, act.icon, cx.text(act.label)).on_click(
-                                            move |_, window, cx| {
-                                                run(vec![record.clone()], window, cx)
-                                            },
-                                        ),
-                                    )
-                                },
-                            )
+                            acts.iter().fold(menu, |menu, (id, icon, label, run)| {
+                                let (run, record) = (run.clone(), record.clone());
+                                menu.item(menu_item(*id, icon, cx.text(label)).on_click(
+                                    move |_, window, cx| run(vec![record.clone()], window, cx),
+                                ))
+                            })
                         }),
                 )
         });
@@ -844,6 +866,20 @@ impl<R: Send + Clone + 'static> Render for Records<R> {
         } else {
             self.draw_chosen(cx)
         };
+        let list = cx.weak_entity();
+        let measured = canvas(
+            move |bounds, _, cx| {
+                let _ = list.update(cx, |list, cx| {
+                    if list.room != bounds.size.width {
+                        list.room = bounds.size.width;
+                        cx.notify();
+                    }
+                });
+            },
+            |_, (), _, _| {},
+        )
+        .w_full()
+        .h(px(0.));
         let count = self.shown.len();
         let foot = (count > 0).then(|| {
             let id = if self.next.is_some() {
@@ -885,6 +921,7 @@ impl<R: Send + Clone + 'static> Render for Records<R> {
                 }
                 cx.stop_propagation();
             }))
+            .child(measured)
             .children(self.draw_tools(window, cx))
             .child(head)
             .child(div().flex_1().min_h_0().child(self.draw_rows(cx)))
