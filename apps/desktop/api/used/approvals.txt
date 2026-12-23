@@ -1,0 +1,3 @@
+approvals.hub.list
+approvals.request.list
+approvals.template.list

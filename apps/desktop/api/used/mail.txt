@@ -1,5 +1,5 @@
-mail.account.remove
 mail.access.policy.get
+mail.account.remove
 mail.ai.ask
 mail.ai.crm.context
 mail.ai.draft

@@ -1,2 +1,3 @@
 workspace.module.list
+workspace.request.list
 workspace.task.cancel
