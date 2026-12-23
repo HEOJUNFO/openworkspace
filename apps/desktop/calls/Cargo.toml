@@ -1,0 +1,21 @@
+[package]
+name = "ows-calls"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The stand-in for the media library, for the tests of the crates that show a call.
+testing = []
+
+[dependencies]
+ows-client = { path = "../client" }
+futures-channel.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+ows-client = { path = "../client", features = ["testing"] }

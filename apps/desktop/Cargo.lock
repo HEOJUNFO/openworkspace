@@ -5957,6 +5957,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ows-calls"
+version = "0.1.0"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "ows-client",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ows-chat"
 version = "0.1.0"
 dependencies = [

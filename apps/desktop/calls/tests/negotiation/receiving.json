@@ -1,0 +1,1416 @@
+{
+ "given": {
+  "direction": "recv",
+  "router": {
+   "codecs": [
+    {
+     "kind": "audio",
+     "mimeType": "audio/opus",
+     "clockRate": 48000,
+     "channels": 2,
+     "preferredPayloadType": 100,
+     "parameters": {},
+     "rtcpFeedback": [
+      {
+       "type": "nack"
+      },
+      {
+       "type": "transport-cc"
+      }
+     ]
+    },
+    {
+     "kind": "video",
+     "mimeType": "video/VP8",
+     "clockRate": 90000,
+     "preferredPayloadType": 101,
+     "parameters": {},
+     "rtcpFeedback": [
+      {
+       "type": "nack"
+      },
+      {
+       "type": "nack",
+       "parameter": "pli"
+      },
+      {
+       "type": "ccm",
+       "parameter": "fir"
+      },
+      {
+       "type": "goog-remb"
+      },
+      {
+       "type": "transport-cc"
+      }
+     ]
+    },
+    {
+     "kind": "video",
+     "mimeType": "video/rtx",
+     "clockRate": 90000,
+     "preferredPayloadType": 102,
+     "parameters": {
+      "apt": 101
+     },
+     "rtcpFeedback": []
+    },
+    {
+     "kind": "video",
+     "mimeType": "video/H264",
+     "clockRate": 90000,
+     "preferredPayloadType": 103,
+     "parameters": {
+      "packetization-mode": 1,
+      "level-asymmetry-allowed": 1,
+      "profile-level-id": "42e01f"
+     },
+     "rtcpFeedback": [
+      {
+       "type": "nack"
+      },
+      {
+       "type": "nack",
+       "parameter": "pli"
+      },
+      {
+       "type": "ccm",
+       "parameter": "fir"
+      },
+      {
+       "type": "goog-remb"
+      },
+      {
+       "type": "transport-cc"
+      }
+     ]
+    },
+    {
+     "kind": "video",
+     "mimeType": "video/rtx",
+     "clockRate": 90000,
+     "preferredPayloadType": 104,
+     "parameters": {
+      "apt": 103
+     },
+     "rtcpFeedback": []
+    }
+   ],
+   "headerExtensions": [
+    {
+     "kind": "audio",
+     "uri": "urn:ietf:params:rtp-hdrext:sdes:mid",
+     "preferredId": 1,
+     "preferredEncrypt": false,
+     "direction": "sendrecv"
+    },
+    {
+     "kind": "video",
+     "uri": "urn:ietf:params:rtp-hdrext:sdes:mid",
+     "preferredId": 1,
+     "preferredEncrypt": false,
+     "direction": "sendrecv"
+    },
+    {
+     "kind": "video",
+     "uri": "urn:ietf:params:rtp-hdrext:sdes:rtp-stream-id",
+     "preferredId": 2,
+     "preferredEncrypt": false,
+     "direction": "recvonly"
+    },
+    {
+     "kind": "video",
+     "uri": "urn:ietf:params:rtp-hdrext:sdes:repaired-rtp-stream-id",
+     "preferredId": 3,
+     "preferredEncrypt": false,
+     "direction": "recvonly"
+    },
+    {
+     "kind": "audio",
+     "uri": "http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time",
+     "preferredId": 4,
+     "preferredEncrypt": false,
+     "direction": "sendrecv"
+    },
+    {
+     "kind": "video",
+     "uri": "http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time",
+     "preferredId": 4,
+     "preferredEncrypt": false,
+     "direction": "sendrecv"
+    },
+    {
+     "kind": "audio",
+     "uri": "http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01",
+     "preferredId": 5,
+     "preferredEncrypt": false,
+     "direction": "recvonly"
+    },
+    {
+     "kind": "video",
+     "uri": "http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01",
+     "preferredId": 5,
+     "preferredEncrypt": false,
+     "direction": "sendrecv"
+    },
+    {
+     "kind": "video",
+     "uri": "https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension",
+     "preferredId": 8,
+     "preferredEncrypt": false,
+     "direction": "sendrecv"
+    },
+    {
+     "kind": "audio",
+     "uri": "urn:ietf:params:rtp-hdrext:ssrc-audio-level",
+     "preferredId": 10,
+     "preferredEncrypt": false,
+     "direction": "sendrecv"
+    },
+    {
+     "kind": "video",
+     "uri": "urn:3gpp:video-orientation",
+     "preferredId": 11,
+     "preferredEncrypt": false,
+     "direction": "sendrecv"
+    },
+    {
+     "kind": "video",
+     "uri": "urn:ietf:params:rtp-hdrext:toffset",
+     "preferredId": 12,
+     "preferredEncrypt": false,
+     "direction": "sendrecv"
+    },
+    {
+     "kind": "audio",
+     "uri": "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time",
+     "preferredId": 13,
+     "preferredEncrypt": false,
+     "direction": "sendrecv"
+    },
+    {
+     "kind": "video",
+     "uri": "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time",
+     "preferredId": 13,
+     "preferredEncrypt": false,
+     "direction": "sendrecv"
+    },
+    {
+     "kind": "video",
+     "uri": "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay",
+     "preferredId": 14,
+     "preferredEncrypt": false,
+     "direction": "sendrecv"
+    }
+   ]
+  },
+  "transport": {
+   "id": "recvOne",
+   "direction": "recv",
+   "iceParameters": {
+    "usernameFragment": "recvOne",
+    "password": "passwordOfTheTransportrecvOne",
+    "iceLite": true
+   },
+   "iceCandidates": [
+    {
+     "foundation": "udpcandidate",
+     "priority": 1076302079,
+     "ip": "192.0.2.10",
+     "address": "192.0.2.10",
+     "protocol": "udp",
+     "port": 44444,
+     "type": "host"
+    },
+    {
+     "foundation": "tcpcandidate",
+     "priority": 1076276479,
+     "ip": "192.0.2.10",
+     "address": "192.0.2.10",
+     "protocol": "tcp",
+     "port": 44445,
+     "type": "host",
+     "tcpType": "passive"
+    }
+   ],
+   "dtlsParameters": {
+    "role": "server",
+    "fingerprints": [
+     {
+      "algorithm": "sha-1",
+      "value": "0A:0A:0A:0A:0A:0A:0A:0A:0A:0A:0A:0A:0A:0A:0A:0A:0A:0A:0A:0A"
+     },
+     {
+      "algorithm": "sha-256",
+      "value": "0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B"
+     }
+    ]
+   }
+  },
+  "again": {
+   "usernameFragment": "recvTwo",
+   "password": "passwordOfTheTransportrecvTwo",
+   "iceLite": true
+  },
+  "relay": {
+   "urls": [
+    "turn:turn.example:3478?transport=udp",
+    "stun:stun.example:3478"
+   ],
+   "username": "1800000000:desk",
+   "credential": "made-for-this-recording"
+  },
+  "consumers": [
+   {
+    "id": "ada",
+    "producer": "producer-ada",
+    "participant": "p-ada",
+    "endpoint": "e-ada",
+    "source": "microphone",
+    "kind": "audio",
+    "paused": true,
+    "rtpParameters": {
+     "mid": "0",
+     "codecs": [
+      {
+       "mimeType": "audio/opus",
+       "clockRate": 48000,
+       "channels": 2,
+       "parameters": {
+        "minptime": 10,
+        "useinbandfec": 1,
+        "sprop-stereo": 1
+       },
+       "rtcpFeedback": [],
+       "payloadType": 100
+      }
+     ],
+     "headerExtensions": [
+      {
+       "uri": "urn:ietf:params:rtp-hdrext:sdes:mid",
+       "id": 1,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time",
+       "id": 4,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "urn:ietf:params:rtp-hdrext:ssrc-audio-level",
+       "id": 10,
+       "encrypt": false,
+       "parameters": {}
+      }
+     ],
+     "encodings": [
+      {
+       "ssrc": 1001
+      }
+     ],
+     "rtcp": {
+      "cname": "name-of-ada",
+      "reducedSize": true,
+      "mux": true
+     }
+    }
+   },
+   {
+    "id": "bob",
+    "producer": "producer-bob",
+    "participant": "p-bob",
+    "endpoint": "e-bob",
+    "source": "camera",
+    "kind": "video",
+    "paused": true,
+    "rtpParameters": {
+     "mid": "1",
+     "codecs": [
+      {
+       "mimeType": "video/H264",
+       "clockRate": 90000,
+       "parameters": {
+        "packetization-mode": 1,
+        "level-asymmetry-allowed": 1,
+        "profile-level-id": "42e01f"
+       },
+       "rtcpFeedback": [
+        {
+         "type": "nack"
+        },
+        {
+         "type": "nack",
+         "parameter": "pli"
+        },
+        {
+         "type": "ccm",
+         "parameter": "fir"
+        },
+        {
+         "type": "goog-remb"
+        },
+        {
+         "type": "transport-cc"
+        }
+       ],
+       "payloadType": 103
+      },
+      {
+       "mimeType": "video/rtx",
+       "clockRate": 90000,
+       "parameters": {
+        "apt": 103
+       },
+       "rtcpFeedback": [],
+       "payloadType": 104
+      }
+     ],
+     "headerExtensions": [
+      {
+       "uri": "urn:ietf:params:rtp-hdrext:sdes:mid",
+       "id": 1,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time",
+       "id": 4,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01",
+       "id": 5,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "urn:3gpp:video-orientation",
+       "id": 11,
+       "encrypt": false,
+       "parameters": {}
+      }
+     ],
+     "encodings": [
+      {
+       "ssrc": 2001,
+       "rtx": {
+        "ssrc": 2002
+       },
+       "scalabilityMode": "L1T3"
+      }
+     ],
+     "rtcp": {
+      "cname": "name-of-bob",
+      "reducedSize": true,
+      "mux": true
+     }
+    }
+   },
+   {
+    "id": "cyd",
+    "producer": "producer-cyd",
+    "participant": "p-cyd",
+    "endpoint": "e-cyd",
+    "source": "screen",
+    "kind": "video",
+    "paused": true,
+    "rtpParameters": {
+     "mid": "2",
+     "codecs": [
+      {
+       "mimeType": "video/VP8",
+       "clockRate": 90000,
+       "parameters": {},
+       "rtcpFeedback": [
+        {
+         "type": "nack"
+        },
+        {
+         "type": "nack",
+         "parameter": "pli"
+        },
+        {
+         "type": "ccm",
+         "parameter": "fir"
+        },
+        {
+         "type": "goog-remb"
+        },
+        {
+         "type": "transport-cc"
+        }
+       ],
+       "payloadType": 101
+      },
+      {
+       "mimeType": "video/rtx",
+       "clockRate": 90000,
+       "parameters": {
+        "apt": 101
+       },
+       "rtcpFeedback": [],
+       "payloadType": 102
+      }
+     ],
+     "headerExtensions": [
+      {
+       "uri": "urn:ietf:params:rtp-hdrext:sdes:mid",
+       "id": 1,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time",
+       "id": 4,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01",
+       "id": 5,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "urn:3gpp:video-orientation",
+       "id": 11,
+       "encrypt": false,
+       "parameters": {}
+      }
+     ],
+     "encodings": [
+      {
+       "ssrc": 3001,
+       "rtx": {
+        "ssrc": 3002
+       },
+       "scalabilityMode": "L1T3"
+      }
+     ],
+     "rtcp": {
+      "cname": "name-of-cyd",
+      "reducedSize": true,
+      "mux": true
+     },
+     "msid": "shared-stream shared-track"
+    }
+   },
+   {
+    "id": "dee",
+    "producer": "producer-dee",
+    "participant": "p-dee",
+    "endpoint": "e-dee",
+    "source": "camera",
+    "kind": "video",
+    "paused": true,
+    "rtpParameters": {
+     "mid": "3",
+     "codecs": [
+      {
+       "mimeType": "video/VP8",
+       "clockRate": 90000,
+       "parameters": {},
+       "rtcpFeedback": [
+        {
+         "type": "nack"
+        },
+        {
+         "type": "nack",
+         "parameter": "pli"
+        },
+        {
+         "type": "ccm",
+         "parameter": "fir"
+        },
+        {
+         "type": "goog-remb"
+        },
+        {
+         "type": "transport-cc"
+        }
+       ],
+       "payloadType": 101
+      },
+      {
+       "mimeType": "video/rtx",
+       "clockRate": 90000,
+       "parameters": {
+        "apt": 101
+       },
+       "rtcpFeedback": [],
+       "payloadType": 102
+      }
+     ],
+     "headerExtensions": [
+      {
+       "uri": "urn:ietf:params:rtp-hdrext:sdes:mid",
+       "id": 1,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time",
+       "id": 4,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01",
+       "id": 5,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "urn:3gpp:video-orientation",
+       "id": 11,
+       "encrypt": false,
+       "parameters": {}
+      }
+     ],
+     "encodings": [
+      {
+       "ssrc": 4001,
+       "rtx": {
+        "ssrc": 4002
+       },
+       "scalabilityMode": "L1T3"
+      }
+     ],
+     "rtcp": {
+      "cname": "name-of-dee",
+      "reducedSize": true,
+      "mux": true
+     }
+    }
+   },
+   {
+    "id": "eve",
+    "producer": "producer-eve",
+    "participant": "p-eve",
+    "endpoint": "e-eve",
+    "source": "microphone",
+    "kind": "audio",
+    "paused": true,
+    "rtpParameters": {
+     "mid": "4",
+     "codecs": [
+      {
+       "mimeType": "audio/opus",
+       "clockRate": 48000,
+       "channels": 2,
+       "parameters": {
+        "minptime": 10,
+        "useinbandfec": 1,
+        "sprop-stereo": 1
+       },
+       "rtcpFeedback": [],
+       "payloadType": 100
+      }
+     ],
+     "headerExtensions": [
+      {
+       "uri": "urn:ietf:params:rtp-hdrext:sdes:mid",
+       "id": 1,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time",
+       "id": 4,
+       "encrypt": false,
+       "parameters": {}
+      },
+      {
+       "uri": "urn:ietf:params:rtp-hdrext:ssrc-audio-level",
+       "id": 10,
+       "encrypt": false,
+       "parameters": {}
+      }
+     ],
+     "encodings": [
+      {
+       "ssrc": 5001
+      }
+     ],
+     "rtcp": {
+      "cname": "name-of-eve",
+      "reducedSize": true,
+      "mux": true
+     }
+    }
+   }
+  ]
+ },
+ "browser": "159.0.8154.113",
+ "log": [
+  {
+   "on": 1,
+   "call": "new",
+   "servers": [],
+   "policy": "all"
+  },
+  {
+   "on": 1,
+   "call": "add",
+   "kind": "audio",
+   "direction": "recvonly"
+  },
+  {
+   "on": 1,
+   "call": "add",
+   "kind": "video",
+   "direction": "recvonly",
+   "encodings": [
+    {
+     "scalabilityMode": "L3T3"
+    }
+   ]
+  },
+  {
+   "on": 1,
+   "call": "offer",
+   "restart": false,
+   "sdp": "v=0\r\no=- 7089026835947568725 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 1\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111 63 9 0 8 13 110 126\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:lBmu\r\na=ice-pwd:UdZlU8hkpi+Kw1CuKZsIZb2f\r\na=ice-options:trickle\r\na=fingerprint:sha-256 AD:EE:A2:C9:7B:D3:BF:F8:90:6D:C2:64:1E:8F:2D:63:4C:10:E2:E8:4E:07:E2:45:4E:F1:15:5E:33:05:52:1D\r\na=setup:actpass\r\na=mid:0\r\na=extmap:1 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:4 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtcp-xr:rcvr-rtt=all\r\na=rtpmap:111 opus/48000/2\r\na=rtcp-fb:111 transport-cc\r\na=fmtp:111 minptime=10;useinbandfec=1\r\na=rtpmap:63 red/48000/2\r\na=fmtp:63 111/111\r\na=rtpmap:9 G722/8000\r\na=rtpmap:0 PCMU/8000\r\na=rtpmap:8 PCMA/8000\r\na=rtpmap:13 CN/8000\r\na=rtpmap:110 telephone-event/48000\r\na=rtpmap:126 telephone-event/8000\r\nm=video 9 UDP/TLS/RTP/SAVPF 96 97 98 99 100 101 35 36 37 38 102 103 104 107 108 109 114 115 116 117 39 40 41 42 43 44 45 46 47 48 118 119 120 121 49 50 51 52 122 123 124 53\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:lBmu\r\na=ice-pwd:UdZlU8hkpi+Kw1CuKZsIZb2f\r\na=ice-options:trickle\r\na=fingerprint:sha-256 AD:EE:A2:C9:7B:D3:BF:F8:90:6D:C2:64:1E:8F:2D:63:4C:10:E2:E8:4E:07:E2:45:4E:F1:15:5E:33:05:52:1D\r\na=setup:actpass\r\na=mid:1\r\na=extmap:14 urn:ietf:params:rtp-hdrext:toffset\r\na=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:13 urn:3gpp:video-orientation\r\na=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:5 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\na=extmap:6 http://www.webrtc.org/experiments/rtp-hdrext/video-content-type\r\na=extmap:7 http://www.webrtc.org/experiments/rtp-hdrext/video-timing\r\na=extmap:8 http://www.webrtc.org/experiments/rtp-hdrext/color-space\r\na=extmap:4 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:10 urn:ietf:params:rtp-hdrext:sdes:rtp-stream-id\r\na=extmap:11 urn:ietf:params:rtp-hdrext:sdes:repaired-rtp-stream-id\r\na=extmap:12 https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension\r\na=extmap:9 http://www.webrtc.org/experiments/rtp-hdrext/video-layers-allocation00\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtcp-xr:rcvr-rtt=all\r\na=rtpmap:96 VP8/90000\r\na=rtcp-fb:96 goog-remb\r\na=rtcp-fb:96 transport-cc\r\na=rtcp-fb:96 ccm fir\r\na=rtcp-fb:96 nack\r\na=rtcp-fb:96 nack pli\r\na=rtpmap:97 rtx/90000\r\na=fmtp:97 apt=96\r\na=rtpmap:98 VP9/90000\r\na=rtcp-fb:98 goog-remb\r\na=rtcp-fb:98 transport-cc\r\na=rtcp-fb:98 ccm fir\r\na=rtcp-fb:98 nack\r\na=rtcp-fb:98 nack pli\r\na=fmtp:98 profile-id=0\r\na=rtpmap:99 rtx/90000\r\na=fmtp:99 apt=98\r\na=rtpmap:100 VP9/90000\r\na=rtcp-fb:100 goog-remb\r\na=rtcp-fb:100 transport-cc\r\na=rtcp-fb:100 ccm fir\r\na=rtcp-fb:100 nack\r\na=rtcp-fb:100 nack pli\r\na=fmtp:100 profile-id=2\r\na=rtpmap:101 rtx/90000\r\na=fmtp:101 apt=100\r\na=rtpmap:35 VP9/90000\r\na=rtcp-fb:35 goog-remb\r\na=rtcp-fb:35 transport-cc\r\na=rtcp-fb:35 ccm fir\r\na=rtcp-fb:35 nack\r\na=rtcp-fb:35 nack pli\r\na=fmtp:35 profile-id=1\r\na=rtpmap:36 rtx/90000\r\na=fmtp:36 apt=35\r\na=rtpmap:37 VP9/90000\r\na=rtcp-fb:37 goog-remb\r\na=rtcp-fb:37 transport-cc\r\na=rtcp-fb:37 ccm fir\r\na=rtcp-fb:37 nack\r\na=rtcp-fb:37 nack pli\r\na=fmtp:37 profile-id=3\r\na=rtpmap:38 rtx/90000\r\na=fmtp:38 apt=37\r\na=rtpmap:102 H264/90000\r\na=rtcp-fb:102 goog-remb\r\na=rtcp-fb:102 transport-cc\r\na=rtcp-fb:102 ccm fir\r\na=rtcp-fb:102 nack\r\na=rtcp-fb:102 nack pli\r\na=fmtp:102 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f\r\na=rtpmap:103 rtx/90000\r\na=fmtp:103 apt=102\r\na=rtpmap:104 H264/90000\r\na=rtcp-fb:104 goog-remb\r\na=rtcp-fb:104 transport-cc\r\na=rtcp-fb:104 ccm fir\r\na=rtcp-fb:104 nack\r\na=rtcp-fb:104 nack pli\r\na=fmtp:104 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=42001f\r\na=rtpmap:107 rtx/90000\r\na=fmtp:107 apt=104\r\na=rtpmap:108 H264/90000\r\na=rtcp-fb:108 goog-remb\r\na=rtcp-fb:108 transport-cc\r\na=rtcp-fb:108 ccm fir\r\na=rtcp-fb:108 nack\r\na=rtcp-fb:108 nack pli\r\na=fmtp:108 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\na=rtpmap:109 rtx/90000\r\na=fmtp:109 apt=108\r\na=rtpmap:114 H264/90000\r\na=rtcp-fb:114 goog-remb\r\na=rtcp-fb:114 transport-cc\r\na=rtcp-fb:114 ccm fir\r\na=rtcp-fb:114 nack\r\na=rtcp-fb:114 nack pli\r\na=fmtp:114 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=42e01f\r\na=rtpmap:115 rtx/90000\r\na=fmtp:115 apt=114\r\na=rtpmap:116 H264/90000\r\na=rtcp-fb:116 goog-remb\r\na=rtcp-fb:116 transport-cc\r\na=rtcp-fb:116 ccm fir\r\na=rtcp-fb:116 nack\r\na=rtcp-fb:116 nack pli\r\na=fmtp:116 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=4d001f\r\na=rtpmap:117 rtx/90000\r\na=fmtp:117 apt=116\r\na=rtpmap:39 H264/90000\r\na=rtcp-fb:39 goog-remb\r\na=rtcp-fb:39 transport-cc\r\na=rtcp-fb:39 ccm fir\r\na=rtcp-fb:39 nack\r\na=rtcp-fb:39 nack pli\r\na=fmtp:39 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=4d001f\r\na=rtpmap:40 rtx/90000\r\na=fmtp:40 apt=39\r\na=rtpmap:41 H264/90000\r\na=rtcp-fb:41 goog-remb\r\na=rtcp-fb:41 transport-cc\r\na=rtcp-fb:41 ccm fir\r\na=rtcp-fb:41 nack\r\na=rtcp-fb:41 nack pli\r\na=fmtp:41 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=f4001f\r\na=rtpmap:42 rtx/90000\r\na=fmtp:42 apt=41\r\na=rtpmap:43 H264/90000\r\na=rtcp-fb:43 goog-remb\r\na=rtcp-fb:43 transport-cc\r\na=rtcp-fb:43 ccm fir\r\na=rtcp-fb:43 nack\r\na=rtcp-fb:43 nack pli\r\na=fmtp:43 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=f4001f\r\na=rtpmap:44 rtx/90000\r\na=fmtp:44 apt=43\r\na=rtpmap:45 AV1/90000\r\na=rtcp-fb:45 goog-remb\r\na=rtcp-fb:45 transport-cc\r\na=rtcp-fb:45 ccm fir\r\na=rtcp-fb:45 nack\r\na=rtcp-fb:45 nack pli\r\na=fmtp:45 level-idx=5;profile=0;tier=0\r\na=rtpmap:46 rtx/90000\r\na=fmtp:46 apt=45\r\na=rtpmap:47 AV1/90000\r\na=rtcp-fb:47 goog-remb\r\na=rtcp-fb:47 transport-cc\r\na=rtcp-fb:47 ccm fir\r\na=rtcp-fb:47 nack\r\na=rtcp-fb:47 nack pli\r\na=fmtp:47 level-idx=5;profile=1;tier=0\r\na=rtpmap:48 rtx/90000\r\na=fmtp:48 apt=47\r\na=rtpmap:118 H264/90000\r\na=rtcp-fb:118 goog-remb\r\na=rtcp-fb:118 transport-cc\r\na=rtcp-fb:118 ccm fir\r\na=rtcp-fb:118 nack\r\na=rtcp-fb:118 nack pli\r\na=fmtp:118 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=64001f\r\na=rtpmap:119 rtx/90000\r\na=fmtp:119 apt=118\r\na=rtpmap:120 H264/90000\r\na=rtcp-fb:120 goog-remb\r\na=rtcp-fb:120 transport-cc\r\na=rtcp-fb:120 ccm fir\r\na=rtcp-fb:120 nack\r\na=rtcp-fb:120 nack pli\r\na=fmtp:120 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=64001f\r\na=rtpmap:121 rtx/90000\r\na=fmtp:121 apt=120\r\na=rtpmap:49 H265/90000\r\na=rtcp-fb:49 goog-remb\r\na=rtcp-fb:49 transport-cc\r\na=rtcp-fb:49 ccm fir\r\na=rtcp-fb:49 nack\r\na=rtcp-fb:49 nack pli\r\na=fmtp:49 level-id=180;profile-id=1;tier-flag=0;tx-mode=SRST\r\na=rtpmap:50 rtx/90000\r\na=fmtp:50 apt=49\r\na=rtpmap:51 H265/90000\r\na=rtcp-fb:51 goog-remb\r\na=rtcp-fb:51 transport-cc\r\na=rtcp-fb:51 ccm fir\r\na=rtcp-fb:51 nack\r\na=rtcp-fb:51 nack pli\r\na=fmtp:51 level-id=180;profile-id=2;tier-flag=0;tx-mode=SRST\r\na=rtpmap:52 rtx/90000\r\na=fmtp:52 apt=51\r\na=rtpmap:122 red/90000\r\na=rtpmap:123 rtx/90000\r\na=fmtp:123 apt=122\r\na=rtpmap:124 ulpfec/90000\r\na=rtpmap:53 flexfec-03/90000\r\na=rtcp-fb:53 goog-remb\r\na=rtcp-fb:53 transport-cc\r\na=fmtp:53 repair-window=10000000\r\n"
+  },
+  {
+   "on": 1,
+   "call": "close"
+  },
+  {
+   "on": 2,
+   "call": "new",
+   "servers": [],
+   "policy": "all"
+  },
+  {
+   "on": 2,
+   "call": "add",
+   "kind": "audio",
+   "direction": "sendonly"
+  },
+  {
+   "on": 2,
+   "call": "add",
+   "kind": "video",
+   "direction": "sendonly",
+   "encodings": [
+    {
+     "scalabilityMode": "L3T3"
+    }
+   ]
+  },
+  {
+   "on": 2,
+   "call": "offer",
+   "restart": false,
+   "sdp": "v=0\r\no=- 1743951444730824480 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 1\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111 63 9 0 8 13 110 126\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:eSur\r\na=ice-pwd:Tmlv2q5Dyr7ixvAvwxG7VNZK\r\na=ice-options:trickle\r\na=fingerprint:sha-256 A2:5D:DA:ED:F1:99:9C:EF:BB:EA:4E:65:EB:EF:4A:5D:9A:21:2F:2D:5E:B4:AF:99:59:53:09:AD:01:6E:1C:5F\r\na=setup:actpass\r\na=mid:0\r\na=extmap:1 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:4 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=sendonly\r\na=msid:- 57223a67-7517-4f1d-87ac-cd15e34cf73f\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtcp-xr:rcvr-rtt=all\r\na=rtpmap:111 opus/48000/2\r\na=rtcp-fb:111 transport-cc\r\na=fmtp:111 minptime=10;useinbandfec=1\r\na=rtpmap:63 red/48000/2\r\na=fmtp:63 111/111\r\na=rtpmap:9 G722/8000\r\na=rtpmap:0 PCMU/8000\r\na=rtpmap:8 PCMA/8000\r\na=rtpmap:13 CN/8000\r\na=rtpmap:110 telephone-event/48000\r\na=rtpmap:126 telephone-event/8000\r\na=ssrc:3864092698 cname:lmE8aC1+Zh6SCqdD\r\na=ssrc:3864092698 msid:- 57223a67-7517-4f1d-87ac-cd15e34cf73f\r\nm=video 9 UDP/TLS/RTP/SAVPF 96 97 102 103 104 107 108 109 114 115 116 117 39 40 45 46 98 99 100 101 118 119 49 50 122 123 124\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:eSur\r\na=ice-pwd:Tmlv2q5Dyr7ixvAvwxG7VNZK\r\na=ice-options:trickle\r\na=fingerprint:sha-256 A2:5D:DA:ED:F1:99:9C:EF:BB:EA:4E:65:EB:EF:4A:5D:9A:21:2F:2D:5E:B4:AF:99:59:53:09:AD:01:6E:1C:5F\r\na=setup:actpass\r\na=mid:1\r\na=extmap:14 urn:ietf:params:rtp-hdrext:toffset\r\na=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:13 urn:3gpp:video-orientation\r\na=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:5 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\na=extmap:6 http://www.webrtc.org/experiments/rtp-hdrext/video-content-type\r\na=extmap:7 http://www.webrtc.org/experiments/rtp-hdrext/video-timing\r\na=extmap:8 http://www.webrtc.org/experiments/rtp-hdrext/color-space\r\na=extmap:4 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:10 urn:ietf:params:rtp-hdrext:sdes:rtp-stream-id\r\na=extmap:11 urn:ietf:params:rtp-hdrext:sdes:repaired-rtp-stream-id\r\na=extmap:12 https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension\r\na=extmap:9 http://www.webrtc.org/experiments/rtp-hdrext/video-layers-allocation00\r\na=sendonly\r\na=msid:- 7cd1bdfb-905c-4c9a-9c02-4c337cad4ed4\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtcp-xr:rcvr-rtt=all\r\na=rtpmap:96 VP8/90000\r\na=rtcp-fb:96 goog-remb\r\na=rtcp-fb:96 transport-cc\r\na=rtcp-fb:96 ccm fir\r\na=rtcp-fb:96 nack\r\na=rtcp-fb:96 nack pli\r\na=rtpmap:97 rtx/90000\r\na=fmtp:97 apt=96\r\na=rtpmap:102 H264/90000\r\na=rtcp-fb:102 goog-remb\r\na=rtcp-fb:102 transport-cc\r\na=rtcp-fb:102 ccm fir\r\na=rtcp-fb:102 nack\r\na=rtcp-fb:102 nack pli\r\na=fmtp:102 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f\r\na=rtpmap:103 rtx/90000\r\na=fmtp:103 apt=102\r\na=rtpmap:104 H264/90000\r\na=rtcp-fb:104 goog-remb\r\na=rtcp-fb:104 transport-cc\r\na=rtcp-fb:104 ccm fir\r\na=rtcp-fb:104 nack\r\na=rtcp-fb:104 nack pli\r\na=fmtp:104 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=42001f\r\na=rtpmap:107 rtx/90000\r\na=fmtp:107 apt=104\r\na=rtpmap:108 H264/90000\r\na=rtcp-fb:108 goog-remb\r\na=rtcp-fb:108 transport-cc\r\na=rtcp-fb:108 ccm fir\r\na=rtcp-fb:108 nack\r\na=rtcp-fb:108 nack pli\r\na=fmtp:108 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\na=rtpmap:109 rtx/90000\r\na=fmtp:109 apt=108\r\na=rtpmap:114 H264/90000\r\na=rtcp-fb:114 goog-remb\r\na=rtcp-fb:114 transport-cc\r\na=rtcp-fb:114 ccm fir\r\na=rtcp-fb:114 nack\r\na=rtcp-fb:114 nack pli\r\na=fmtp:114 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=42e01f\r\na=rtpmap:115 rtx/90000\r\na=fmtp:115 apt=114\r\na=rtpmap:116 H264/90000\r\na=rtcp-fb:116 goog-remb\r\na=rtcp-fb:116 transport-cc\r\na=rtcp-fb:116 ccm fir\r\na=rtcp-fb:116 nack\r\na=rtcp-fb:116 nack pli\r\na=fmtp:116 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=4d001f\r\na=rtpmap:117 rtx/90000\r\na=fmtp:117 apt=116\r\na=rtpmap:39 H264/90000\r\na=rtcp-fb:39 goog-remb\r\na=rtcp-fb:39 transport-cc\r\na=rtcp-fb:39 ccm fir\r\na=rtcp-fb:39 nack\r\na=rtcp-fb:39 nack pli\r\na=fmtp:39 level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=4d001f\r\na=rtpmap:40 rtx/90000\r\na=fmtp:40 apt=39\r\na=rtpmap:45 AV1/90000\r\na=rtcp-fb:45 goog-remb\r\na=rtcp-fb:45 transport-cc\r\na=rtcp-fb:45 ccm fir\r\na=rtcp-fb:45 nack\r\na=rtcp-fb:45 nack pli\r\na=fmtp:45 level-idx=5;profile=0;tier=0\r\na=rtpmap:46 rtx/90000\r\na=fmtp:46 apt=45\r\na=rtpmap:98 VP9/90000\r\na=rtcp-fb:98 goog-remb\r\na=rtcp-fb:98 transport-cc\r\na=rtcp-fb:98 ccm fir\r\na=rtcp-fb:98 nack\r\na=rtcp-fb:98 nack pli\r\na=fmtp:98 profile-id=0\r\na=rtpmap:99 rtx/90000\r\na=fmtp:99 apt=98\r\na=rtpmap:100 VP9/90000\r\na=rtcp-fb:100 goog-remb\r\na=rtcp-fb:100 transport-cc\r\na=rtcp-fb:100 ccm fir\r\na=rtcp-fb:100 nack\r\na=rtcp-fb:100 nack pli\r\na=fmtp:100 profile-id=2\r\na=rtpmap:101 rtx/90000\r\na=fmtp:101 apt=100\r\na=rtpmap:118 H264/90000\r\na=rtcp-fb:118 goog-remb\r\na=rtcp-fb:118 transport-cc\r\na=rtcp-fb:118 ccm fir\r\na=rtcp-fb:118 nack\r\na=rtcp-fb:118 nack pli\r\na=fmtp:118 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=64001f\r\na=rtpmap:119 rtx/90000\r\na=fmtp:119 apt=118\r\na=rtpmap:49 H265/90000\r\na=rtcp-fb:49 goog-remb\r\na=rtcp-fb:49 transport-cc\r\na=rtcp-fb:49 ccm fir\r\na=rtcp-fb:49 nack\r\na=rtcp-fb:49 nack pli\r\na=fmtp:49 level-id=186;profile-id=1;tier-flag=0;tx-mode=SRST\r\na=rtpmap:50 rtx/90000\r\na=fmtp:50 apt=49\r\na=rtpmap:122 red/90000\r\na=rtpmap:123 rtx/90000\r\na=fmtp:123 apt=122\r\na=rtpmap:124 ulpfec/90000\r\na=ssrc-group:FID 4221663335 1206337293\r\na=ssrc:4221663335 cname:lmE8aC1+Zh6SCqdD\r\na=ssrc:4221663335 msid:- 7cd1bdfb-905c-4c9a-9c02-4c337cad4ed4\r\na=ssrc:1206337293 cname:lmE8aC1+Zh6SCqdD\r\na=ssrc:1206337293 msid:- 7cd1bdfb-905c-4c9a-9c02-4c337cad4ed4\r\n"
+  },
+  {
+   "on": 2,
+   "call": "close"
+  },
+  {
+   "step": "load",
+   "answered": {
+    "codecs": [
+     {
+      "kind": "audio",
+      "mimeType": "audio/opus",
+      "preferredPayloadType": 100,
+      "clockRate": 48000,
+      "channels": 2,
+      "parameters": {
+       "minptime": 10,
+       "useinbandfec": 1
+      },
+      "rtcpFeedback": [
+       {
+        "type": "transport-cc",
+        "parameter": ""
+       },
+       {
+        "type": "nack",
+        "parameter": ""
+       }
+      ]
+     },
+     {
+      "kind": "video",
+      "mimeType": "video/VP8",
+      "preferredPayloadType": 101,
+      "clockRate": 90000,
+      "parameters": {},
+      "rtcpFeedback": [
+       {
+        "type": "goog-remb",
+        "parameter": ""
+       },
+       {
+        "type": "transport-cc",
+        "parameter": ""
+       },
+       {
+        "type": "ccm",
+        "parameter": "fir"
+       },
+       {
+        "type": "nack",
+        "parameter": ""
+       },
+       {
+        "type": "nack",
+        "parameter": "pli"
+       }
+      ]
+     },
+     {
+      "kind": "video",
+      "mimeType": "video/rtx",
+      "preferredPayloadType": 102,
+      "clockRate": 90000,
+      "parameters": {
+       "apt": 101
+      },
+      "rtcpFeedback": []
+     },
+     {
+      "kind": "video",
+      "mimeType": "video/H264",
+      "preferredPayloadType": 103,
+      "clockRate": 90000,
+      "parameters": {
+       "level-asymmetry-allowed": 1,
+       "packetization-mode": 1,
+       "profile-level-id": "42e01f"
+      },
+      "rtcpFeedback": [
+       {
+        "type": "goog-remb",
+        "parameter": ""
+       },
+       {
+        "type": "transport-cc",
+        "parameter": ""
+       },
+       {
+        "type": "ccm",
+        "parameter": "fir"
+       },
+       {
+        "type": "nack",
+        "parameter": ""
+       },
+       {
+        "type": "nack",
+        "parameter": "pli"
+       }
+      ]
+     },
+     {
+      "kind": "video",
+      "mimeType": "video/rtx",
+      "preferredPayloadType": 104,
+      "clockRate": 90000,
+      "parameters": {
+       "apt": 103
+      },
+      "rtcpFeedback": []
+     }
+    ],
+    "headerExtensions": [
+     {
+      "kind": "audio",
+      "uri": "urn:ietf:params:rtp-hdrext:sdes:mid",
+      "preferredId": 1,
+      "preferredEncrypt": false,
+      "direction": "sendrecv"
+     },
+     {
+      "kind": "video",
+      "uri": "urn:ietf:params:rtp-hdrext:sdes:mid",
+      "preferredId": 1,
+      "preferredEncrypt": false,
+      "direction": "sendrecv"
+     },
+     {
+      "kind": "audio",
+      "uri": "http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time",
+      "preferredId": 4,
+      "preferredEncrypt": false,
+      "direction": "sendrecv"
+     },
+     {
+      "kind": "video",
+      "uri": "http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time",
+      "preferredId": 4,
+      "preferredEncrypt": false,
+      "direction": "sendrecv"
+     },
+     {
+      "kind": "video",
+      "uri": "http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01",
+      "preferredId": 5,
+      "preferredEncrypt": false,
+      "direction": "sendrecv"
+     },
+     {
+      "kind": "video",
+      "uri": "https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension",
+      "preferredId": 8,
+      "preferredEncrypt": false,
+      "direction": "sendrecv"
+     },
+     {
+      "kind": "audio",
+      "uri": "urn:ietf:params:rtp-hdrext:ssrc-audio-level",
+      "preferredId": 10,
+      "preferredEncrypt": false,
+      "direction": "sendrecv"
+     },
+     {
+      "kind": "video",
+      "uri": "urn:3gpp:video-orientation",
+      "preferredId": 11,
+      "preferredEncrypt": false,
+      "direction": "sendrecv"
+     },
+     {
+      "kind": "video",
+      "uri": "urn:ietf:params:rtp-hdrext:toffset",
+      "preferredId": 12,
+      "preferredEncrypt": false,
+      "direction": "sendrecv"
+     },
+     {
+      "kind": "video",
+      "uri": "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay",
+      "preferredId": 14,
+      "preferredEncrypt": false,
+      "direction": "sendrecv"
+     }
+    ]
+   }
+  },
+  {
+   "on": 3,
+   "call": "new",
+   "servers": [
+    {
+     "urls": [
+      "turn:turn.example:3478?transport=udp",
+      "stun:stun.example:3478"
+     ],
+     "username": "1800000000:desk",
+     "credential": "made-for-this-recording"
+    }
+   ],
+   "policy": "all"
+  },
+  {
+   "step": "receive",
+   "consumers": [
+    "ada"
+   ]
+  },
+  {
+   "on": 3,
+   "call": "remote",
+   "type": "offer",
+   "sdp": "v=0\r\no=mediasoup-client-v3.26.0 10000 1 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=ice-lite\r\na=fingerprint:sha-256 0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B\r\na=ice-options:ice2\r\na=msid-semantic: WMS *\r\na=group:BUNDLE 0\r\nm=audio 7 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1;sprop-stereo=1\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:0\r\na=msid:name-of-ada ada\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1001 cname:name-of-ada\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     }
+    ]
+   }
+  },
+  {
+   "on": 3,
+   "call": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1\r\n"
+  },
+  {
+   "server": "connect",
+   "dtls": {
+    "role": "client",
+    "fingerprints": [
+     {
+      "algorithm": "sha-256",
+      "value": "26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74"
+     }
+    ]
+   }
+  },
+  {
+   "on": 3,
+   "call": "local",
+   "type": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=msid-semantic:  WMS\r\na=group:BUNDLE 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1;stereo=1\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:0\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "local": "v=0\r\no=- 2507524596496451951 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\n",
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     }
+    ]
+   }
+  },
+  {
+   "step": "receive",
+   "consumers": [
+    "bob",
+    "cyd"
+   ]
+  },
+  {
+   "on": 3,
+   "call": "remote",
+   "type": "offer",
+   "sdp": "v=0\r\no=mediasoup-client-v3.26.0 10000 2 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=ice-lite\r\na=fingerprint:sha-256 0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B\r\na=ice-options:ice2\r\na=msid-semantic: WMS *\r\na=group:BUNDLE 0 1 2\r\nm=audio 7 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1;sprop-stereo=1\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:0\r\na=msid:name-of-ada ada\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1001 cname:name-of-ada\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 103 104\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:103 H264/90000\r\na=rtpmap:104 rtx/90000\r\na=fmtp:103 packetization-mode=1;level-asymmetry-allowed=1;profile-level-id=42e01f\r\na=fmtp:104 apt=103\r\na=rtcp-fb:103 nack \r\na=rtcp-fb:103 nack pli\r\na=rtcp-fb:103 ccm fir\r\na=rtcp-fb:103 goog-remb \r\na=rtcp-fb:103 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:1\r\na=msid:name-of-bob bob\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:2001 cname:name-of-bob\r\na=ssrc:2002 cname:name-of-bob\r\na=ssrc-group:FID 2001 2002\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp-fb:101 nack \r\na=rtcp-fb:101 nack pli\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 goog-remb \r\na=rtcp-fb:101 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:2\r\na=msid:shared-stream cyd\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:3001 cname:name-of-cyd\r\na=ssrc:3002 cname:name-of-cyd\r\na=ssrc-group:FID 3001 3002\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "1",
+      "receives": "bob"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     }
+    ]
+   }
+  },
+  {
+   "on": 3,
+   "call": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 3 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 1 2\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 103 104\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:1\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:103 H264/90000\r\na=rtcp-fb:103 goog-remb\r\na=rtcp-fb:103 transport-cc\r\na=rtcp-fb:103 ccm fir\r\na=rtcp-fb:103 nack\r\na=rtcp-fb:103 nack pli\r\na=fmtp:103 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\na=rtpmap:104 rtx/90000\r\na=fmtp:104 apt=103\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\n"
+  },
+  {
+   "on": 3,
+   "call": "local",
+   "type": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 3 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=msid-semantic:  WMS\r\na=group:BUNDLE 0 1 2\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:0\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 103 104\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:103 H264/90000\r\na=rtpmap:104 rtx/90000\r\na=fmtp:103 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\na=fmtp:104 apt=103\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=rtcp-fb:103 goog-remb\r\na=rtcp-fb:103 transport-cc\r\na=rtcp-fb:103 ccm fir\r\na=rtcp-fb:103 nack\r\na=rtcp-fb:103 nack pli\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:1\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:2\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "local": "v=0\r\no=- 2507524596496451951 3 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 1 2\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 103 104\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:1\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:103 H264/90000\r\na=rtcp-fb:103 goog-remb\r\na=rtcp-fb:103 transport-cc\r\na=rtcp-fb:103 ccm fir\r\na=rtcp-fb:103 nack\r\na=rtcp-fb:103 nack pli\r\na=fmtp:103 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\na=rtpmap:104 rtx/90000\r\na=fmtp:104 apt=103\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\n",
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "1",
+      "receives": "bob"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     }
+    ]
+   }
+  },
+  {
+   "on": 3,
+   "call": "remote",
+   "type": "offer",
+   "sdp": "v=0\r\no=mediasoup-client-v3.26.0 10000 3 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=ice-lite\r\na=fingerprint:sha-256 0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B\r\na=ice-options:ice2\r\na=msid-semantic: WMS *\r\na=group:BUNDLE 0 1 2 probator\r\nm=audio 7 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1;sprop-stereo=1\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:0\r\na=msid:name-of-ada ada\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1001 cname:name-of-ada\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 103 104\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:103 H264/90000\r\na=rtpmap:104 rtx/90000\r\na=fmtp:103 packetization-mode=1;level-asymmetry-allowed=1;profile-level-id=42e01f\r\na=fmtp:104 apt=103\r\na=rtcp-fb:103 nack \r\na=rtcp-fb:103 nack pli\r\na=rtcp-fb:103 ccm fir\r\na=rtcp-fb:103 goog-remb \r\na=rtcp-fb:103 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:1\r\na=msid:name-of-bob bob\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:2001 cname:name-of-bob\r\na=ssrc:2002 cname:name-of-bob\r\na=ssrc-group:FID 2001 2002\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp-fb:101 nack \r\na=rtcp-fb:101 nack pli\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 goog-remb \r\na=rtcp-fb:101 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:2\r\na=msid:shared-stream cyd\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:3001 cname:name-of-cyd\r\na=ssrc:3002 cname:name-of-cyd\r\na=ssrc-group:FID 3001 3002\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:127 H264/90000\r\na=fmtp:127 packetization-mode=1;level-asymmetry-allowed=1;profile-level-id=42e01f\r\na=rtcp-fb:127 nack \r\na=rtcp-fb:127 nack pli\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 goog-remb \r\na=rtcp-fb:127 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:probator\r\na=msid:probator probator\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1234 cname:probator\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "1",
+      "receives": "bob"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     },
+     {
+      "mid": "probator",
+      "receives": "probator"
+     }
+    ]
+   }
+  },
+  {
+   "on": 3,
+   "call": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 4 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 1 2 probator\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 103 104\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:1\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:103 H264/90000\r\na=rtcp-fb:103 goog-remb\r\na=rtcp-fb:103 transport-cc\r\na=rtcp-fb:103 ccm fir\r\na=rtcp-fb:103 nack\r\na=rtcp-fb:103 nack pli\r\na=fmtp:103 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\na=rtpmap:104 rtx/90000\r\na=fmtp:104 apt=103\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n"
+  },
+  {
+   "on": 3,
+   "call": "local",
+   "type": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 4 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=msid-semantic:  WMS\r\na=group:BUNDLE 0 1 2 probator\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:0\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 103 104\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:103 H264/90000\r\na=rtpmap:104 rtx/90000\r\na=fmtp:103 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\na=fmtp:104 apt=103\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=rtcp-fb:103 goog-remb\r\na=rtcp-fb:103 transport-cc\r\na=rtcp-fb:103 ccm fir\r\na=rtcp-fb:103 nack\r\na=rtcp-fb:103 nack pli\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:1\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:2\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:127 H264/90000\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:probator\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "local": "v=0\r\no=- 2507524596496451951 4 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 1 2 probator\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 103 104\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:1\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:103 H264/90000\r\na=rtcp-fb:103 goog-remb\r\na=rtcp-fb:103 transport-cc\r\na=rtcp-fb:103 ccm fir\r\na=rtcp-fb:103 nack\r\na=rtcp-fb:103 nack pli\r\na=fmtp:103 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\na=rtpmap:104 rtx/90000\r\na=fmtp:104 apt=103\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n",
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "1",
+      "receives": "bob"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     },
+     {
+      "mid": "probator",
+      "receives": "probator"
+     }
+    ]
+   }
+  },
+  {
+   "step": "close",
+   "consumers": [
+    "bob"
+   ]
+  },
+  {
+   "on": 3,
+   "call": "remote",
+   "type": "offer",
+   "sdp": "v=0\r\no=mediasoup-client-v3.26.0 10000 4 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=ice-lite\r\na=fingerprint:sha-256 0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B\r\na=ice-options:ice2\r\na=msid-semantic: WMS *\r\na=group:BUNDLE 0 2 probator\r\nm=audio 7 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1;sprop-stereo=1\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:0\r\na=msid:name-of-ada ada\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1001 cname:name-of-ada\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 0 UDP/TLS/RTP/SAVPF 103 104\r\nc=IN IP4 127.0.0.1\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=setup:actpass\r\na=mid:1\r\na=msid:name-of-bob bob\r\na=inactive\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp-fb:101 nack \r\na=rtcp-fb:101 nack pli\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 goog-remb \r\na=rtcp-fb:101 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:2\r\na=msid:shared-stream cyd\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:3001 cname:name-of-cyd\r\na=ssrc:3002 cname:name-of-cyd\r\na=ssrc-group:FID 3001 3002\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:127 H264/90000\r\na=fmtp:127 packetization-mode=1;level-asymmetry-allowed=1;profile-level-id=42e01f\r\na=rtcp-fb:127 nack \r\na=rtcp-fb:127 nack pli\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 goog-remb \r\na=rtcp-fb:127 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:probator\r\na=msid:probator probator\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1234 cname:probator\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "1",
+      "receives": "bob"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     },
+     {
+      "mid": "probator",
+      "receives": "probator"
+     }
+    ]
+   }
+  },
+  {
+   "on": 3,
+   "call": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 5 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 2 probator\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 0 UDP/TLS/RTP/SAVPF 0\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:1\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=inactive\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n"
+  },
+  {
+   "on": 3,
+   "call": "local",
+   "type": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 5 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 2 probator\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 0 UDP/TLS/RTP/SAVPF 0\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:1\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=inactive\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n",
+   "after": {
+    "local": "v=0\r\no=- 2507524596496451951 5 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 2 probator\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 0 UDP/TLS/RTP/SAVPF 0\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:1\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=inactive\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n",
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     },
+     {
+      "mid": "probator",
+      "receives": "probator"
+     }
+    ]
+   }
+  },
+  {
+   "step": "receive",
+   "consumers": [
+    "dee"
+   ]
+  },
+  {
+   "on": 3,
+   "call": "remote",
+   "type": "offer",
+   "sdp": "v=0\r\no=mediasoup-client-v3.26.0 10000 5 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=ice-lite\r\na=fingerprint:sha-256 0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B\r\na=ice-options:ice2\r\na=msid-semantic: WMS *\r\na=group:BUNDLE 0 3 2 probator\r\nm=audio 7 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1;sprop-stereo=1\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:0\r\na=msid:name-of-ada ada\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1001 cname:name-of-ada\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp-fb:101 nack \r\na=rtcp-fb:101 nack pli\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 goog-remb \r\na=rtcp-fb:101 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:3\r\na=msid:name-of-dee dee\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:4001 cname:name-of-dee\r\na=ssrc:4002 cname:name-of-dee\r\na=ssrc-group:FID 4001 4002\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp-fb:101 nack \r\na=rtcp-fb:101 nack pli\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 goog-remb \r\na=rtcp-fb:101 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:2\r\na=msid:shared-stream cyd\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:3001 cname:name-of-cyd\r\na=ssrc:3002 cname:name-of-cyd\r\na=ssrc-group:FID 3001 3002\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:127 H264/90000\r\na=fmtp:127 packetization-mode=1;level-asymmetry-allowed=1;profile-level-id=42e01f\r\na=rtcp-fb:127 nack \r\na=rtcp-fb:127 nack pli\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 goog-remb \r\na=rtcp-fb:127 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:probator\r\na=msid:probator probator\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1234 cname:probator\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     },
+     {
+      "mid": "probator",
+      "receives": "probator"
+     },
+     {
+      "mid": "3",
+      "receives": "dee"
+     }
+    ]
+   }
+  },
+  {
+   "on": 3,
+   "call": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 6 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 3 2 probator\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:3\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n"
+  },
+  {
+   "on": 3,
+   "call": "local",
+   "type": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 6 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=msid-semantic:  WMS\r\na=group:BUNDLE 0 3 2 probator\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:0\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:3\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:2\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:127 H264/90000\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:probator\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "local": "v=0\r\no=- 2507524596496451951 6 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 3 2 probator\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:3\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n",
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     },
+     {
+      "mid": "probator",
+      "receives": "probator"
+     },
+     {
+      "mid": "3",
+      "receives": "dee"
+     }
+    ]
+   }
+  },
+  {
+   "step": "close",
+   "consumers": [
+    "ada"
+   ]
+  },
+  {
+   "on": 3,
+   "call": "remote",
+   "type": "offer",
+   "sdp": "v=0\r\no=mediasoup-client-v3.26.0 10000 6 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=ice-lite\r\na=fingerprint:sha-256 0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B\r\na=ice-options:ice2\r\na=msid-semantic: WMS *\r\na=group:BUNDLE 0 3 2 probator\r\nm=audio 7 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1;sprop-stereo=1\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:0\r\na=msid:name-of-ada ada\r\na=inactive\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1001 cname:name-of-ada\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp-fb:101 nack \r\na=rtcp-fb:101 nack pli\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 goog-remb \r\na=rtcp-fb:101 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:3\r\na=msid:name-of-dee dee\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:4001 cname:name-of-dee\r\na=ssrc:4002 cname:name-of-dee\r\na=ssrc-group:FID 4001 4002\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp-fb:101 nack \r\na=rtcp-fb:101 nack pli\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 goog-remb \r\na=rtcp-fb:101 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:2\r\na=msid:shared-stream cyd\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:3001 cname:name-of-cyd\r\na=ssrc:3002 cname:name-of-cyd\r\na=ssrc-group:FID 3001 3002\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:127 H264/90000\r\na=fmtp:127 packetization-mode=1;level-asymmetry-allowed=1;profile-level-id=42e01f\r\na=rtcp-fb:127 nack \r\na=rtcp-fb:127 nack pli\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 goog-remb \r\na=rtcp-fb:127 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:probator\r\na=msid:probator probator\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1234 cname:probator\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     },
+     {
+      "mid": "probator",
+      "receives": "probator"
+     },
+     {
+      "mid": "3",
+      "receives": "dee"
+     }
+    ]
+   }
+  },
+  {
+   "on": 3,
+   "call": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 7 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 3 2 probator\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=inactive\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:3\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n"
+  },
+  {
+   "on": 3,
+   "call": "local",
+   "type": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 7 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 3 2 probator\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=inactive\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:3\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n",
+   "after": {
+    "local": "v=0\r\no=- 2507524596496451951 7 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 3 2 probator\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=inactive\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:3\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n",
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     },
+     {
+      "mid": "probator",
+      "receives": "probator"
+     },
+     {
+      "mid": "3",
+      "receives": "dee"
+     }
+    ]
+   }
+  },
+  {
+   "step": "receive",
+   "consumers": [
+    "eve"
+   ]
+  },
+  {
+   "on": 3,
+   "call": "remote",
+   "type": "offer",
+   "sdp": "v=0\r\no=mediasoup-client-v3.26.0 10000 7 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=ice-lite\r\na=fingerprint:sha-256 0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B\r\na=ice-options:ice2\r\na=msid-semantic: WMS *\r\na=group:BUNDLE 0 3 2 probator 4\r\nm=audio 7 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1;sprop-stereo=1\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:0\r\na=msid:name-of-ada ada\r\na=inactive\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1001 cname:name-of-ada\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp-fb:101 nack \r\na=rtcp-fb:101 nack pli\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 goog-remb \r\na=rtcp-fb:101 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:3\r\na=msid:name-of-dee dee\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:4001 cname:name-of-dee\r\na=ssrc:4002 cname:name-of-dee\r\na=ssrc-group:FID 4001 4002\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp-fb:101 nack \r\na=rtcp-fb:101 nack pli\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 goog-remb \r\na=rtcp-fb:101 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:2\r\na=msid:shared-stream cyd\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:3001 cname:name-of-cyd\r\na=ssrc:3002 cname:name-of-cyd\r\na=ssrc-group:FID 3001 3002\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:127 H264/90000\r\na=fmtp:127 packetization-mode=1;level-asymmetry-allowed=1;profile-level-id=42e01f\r\na=rtcp-fb:127 nack \r\na=rtcp-fb:127 nack pli\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 goog-remb \r\na=rtcp-fb:127 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:probator\r\na=msid:probator probator\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1234 cname:probator\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=audio 7 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1;sprop-stereo=1\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:4\r\na=msid:name-of-eve eve\r\na=sendonly\r\na=ice-ufrag:recvOne\r\na=ice-pwd:passwordOfTheTransportrecvOne\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:5001 cname:name-of-eve\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     },
+     {
+      "mid": "probator",
+      "receives": "probator"
+     },
+     {
+      "mid": "3",
+      "receives": "dee"
+     },
+     {
+      "mid": "4",
+      "receives": "eve"
+     }
+    ]
+   }
+  },
+  {
+   "on": 3,
+   "call": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 8 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 3 2 probator 4\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=inactive\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:3\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:4\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1\r\n"
+  },
+  {
+   "on": 3,
+   "call": "local",
+   "type": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 8 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=msid-semantic:  WMS\r\na=group:BUNDLE 0 3 2 probator 4\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:0\r\na=inactive\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:3\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:2\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:127 H264/90000\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:probator\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1;stereo=1\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=setup:active\r\na=mid:4\r\na=recvonly\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=ice-options:trickle\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "local": "v=0\r\no=- 2507524596496451951 8 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 3 2 probator 4\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=inactive\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:3\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:hnpf\r\na=ice-pwd:xYSKoAjpKdF7xY5xFNZilgeJ\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:4\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\n",
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     },
+     {
+      "mid": "probator",
+      "receives": "probator"
+     },
+     {
+      "mid": "3",
+      "receives": "dee"
+     },
+     {
+      "mid": "4",
+      "receives": "eve"
+     }
+    ]
+   }
+  },
+  {
+   "step": "restart"
+  },
+  {
+   "on": 3,
+   "call": "remote",
+   "type": "offer",
+   "sdp": "v=0\r\no=mediasoup-client-v3.26.0 10000 8 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\na=extmap-allow-mixed\r\na=ice-lite\r\na=fingerprint:sha-256 0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B:0B\r\na=ice-options:ice2\r\na=msid-semantic: WMS *\r\na=group:BUNDLE 0 3 2 probator 4\r\nm=audio 7 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1;sprop-stereo=1\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:0\r\na=msid:name-of-ada ada\r\na=inactive\r\na=ice-ufrag:recvTwo\r\na=ice-pwd:passwordOfTheTransportrecvTwo\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1001 cname:name-of-ada\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp-fb:101 nack \r\na=rtcp-fb:101 nack pli\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 goog-remb \r\na=rtcp-fb:101 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:3\r\na=msid:name-of-dee dee\r\na=sendonly\r\na=ice-ufrag:recvTwo\r\na=ice-pwd:passwordOfTheTransportrecvTwo\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:4001 cname:name-of-dee\r\na=ssrc:4002 cname:name-of-dee\r\na=ssrc-group:FID 4001 4002\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:101 VP8/90000\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\na=rtcp-fb:101 nack \r\na=rtcp-fb:101 nack pli\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 goog-remb \r\na=rtcp-fb:101 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:2\r\na=msid:shared-stream cyd\r\na=sendonly\r\na=ice-ufrag:recvTwo\r\na=ice-pwd:passwordOfTheTransportrecvTwo\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:3001 cname:name-of-cyd\r\na=ssrc:3002 cname:name-of-cyd\r\na=ssrc-group:FID 3001 3002\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=video 7 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:127 H264/90000\r\na=fmtp:127 packetization-mode=1;level-asymmetry-allowed=1;profile-level-id=42e01f\r\na=rtcp-fb:127 nack \r\na=rtcp-fb:127 nack pli\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 goog-remb \r\na=rtcp-fb:127 transport-cc \r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:probator\r\na=msid:probator probator\r\na=sendonly\r\na=ice-ufrag:recvTwo\r\na=ice-pwd:passwordOfTheTransportrecvTwo\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:1234 cname:probator\r\na=rtcp-mux\r\na=rtcp-rsize\r\nm=audio 7 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 127.0.0.1\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;useinbandfec=1;sprop-stereo=1\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap-allow-mixed\r\na=setup:actpass\r\na=mid:4\r\na=msid:name-of-eve eve\r\na=sendonly\r\na=ice-ufrag:recvTwo\r\na=ice-pwd:passwordOfTheTransportrecvTwo\r\na=candidate:udpcandidate 1 udp 1076302079 192.0.2.10 44444 typ host\r\na=candidate:tcpcandidate 1 tcp 1076276479 192.0.2.10 44445 typ host tcptype passive\r\na=end-of-candidates\r\na=ice-options:renomination\r\na=ssrc:5001 cname:name-of-eve\r\na=rtcp-mux\r\na=rtcp-rsize\r\n",
+   "after": {
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     },
+     {
+      "mid": "probator",
+      "receives": "probator"
+     },
+     {
+      "mid": "3",
+      "receives": "dee"
+     },
+     {
+      "mid": "4",
+      "receives": "eve"
+     }
+    ]
+   }
+  },
+  {
+   "on": 3,
+   "call": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 9 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 3 2 probator 4\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=inactive\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:3\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:4\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\n"
+  },
+  {
+   "on": 3,
+   "call": "local",
+   "type": "answer",
+   "sdp": "v=0\r\no=- 2507524596496451951 9 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 3 2 probator 4\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=inactive\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:3\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:4\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\n",
+   "after": {
+    "local": "v=0\r\no=- 2507524596496451951 9 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0 3 2 probator 4\r\na=extmap-allow-mixed\r\na=msid-semantic: WMS\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:0\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=inactive\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:3\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 101 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:2\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:101 VP8/90000\r\na=rtcp-fb:101 goog-remb\r\na=rtcp-fb:101 transport-cc\r\na=rtcp-fb:101 ccm fir\r\na=rtcp-fb:101 nack\r\na=rtcp-fb:101 nack pli\r\na=rtpmap:102 rtx/90000\r\na=fmtp:102 apt=101\r\nm=video 9 UDP/TLS/RTP/SAVPF 127\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:probator\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:11 urn:3gpp:video-orientation\r\na=extmap:5 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:127 H264/90000\r\na=rtcp-fb:127 goog-remb\r\na=rtcp-fb:127 transport-cc\r\na=rtcp-fb:127 ccm fir\r\na=rtcp-fb:127 nack\r\na=rtcp-fb:127 nack pli\r\na=fmtp:127 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\nm=audio 9 UDP/TLS/RTP/SAVPF 100\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\na=ice-ufrag:/CJs\r\na=ice-pwd:Jw1jshtdftaE3XVrie2zQ6mg\r\na=ice-options:trickle\r\na=fingerprint:sha-256 26:63:53:A5:67:21:6A:11:99:71:9D:1B:70:8A:CB:25:D0:07:BA:D5:C2:AD:73:AB:E7:6D:75:02:F0:71:8A:74\r\na=setup:active\r\na=mid:4\r\na=extmap:10 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\na=extmap:4 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\na=extmap:1 urn:ietf:params:rtp-hdrext:sdes:mid\r\na=recvonly\r\na=rtcp-mux\r\na=rtcp-rsize\r\na=rtpmap:100 opus/48000/2\r\na=fmtp:100 minptime=10;stereo=1;useinbandfec=1\r\n",
+    "transceivers": [
+     {
+      "mid": "0",
+      "receives": "ada"
+     },
+     {
+      "mid": "2",
+      "receives": "cyd"
+     },
+     {
+      "mid": "probator",
+      "receives": "probator"
+     },
+     {
+      "mid": "3",
+      "receives": "dee"
+     },
+     {
+      "mid": "4",
+      "receives": "eve"
+     }
+    ]
+   }
+  },
+  {
+   "step": "end"
+  },
+  {
+   "on": 3,
+   "call": "close"
+  }
+ ]
+}
