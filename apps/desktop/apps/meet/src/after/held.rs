@@ -410,7 +410,28 @@ impl Render for Held {
                 .child(section(cx.text("meet.minutes.title")))
                 .children(posts)
         });
-        let line = cx.paint().outline_variant;
+        // Who sees nothing of all that has the whole width for the rest.
+        let any = self.attendance.is_some()
+            || !self.files.read(cx).is_empty()
+            || !self.sources.read(cx).is_empty();
+        let beside = any.then(|| {
+            div()
+                .w(px(340.))
+                .flex_none()
+                .h_full()
+                .border_l_1()
+                .border_color(cx.paint().outline_variant)
+                .child(
+                    column()
+                        .size_full()
+                        .overflow_y_scrollbar()
+                        .gap(px(20.))
+                        .p(px(16.))
+                        .children(self.attendance.clone())
+                        .child(self.files.clone())
+                        .child(self.sources.clone()),
+                )
+        });
         column()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(leave))
@@ -444,24 +465,7 @@ impl Render for Held {
                                 .children(self.agenda.clone()),
                         ),
                     )
-                    .child(
-                        div()
-                            .w(px(340.))
-                            .flex_none()
-                            .h_full()
-                            .border_l_1()
-                            .border_color(line)
-                            .child(
-                                column()
-                                    .size_full()
-                                    .overflow_y_scrollbar()
-                                    .gap(px(20.))
-                                    .p(px(16.))
-                                    .children(self.attendance.clone())
-                                    .child(self.files.clone())
-                                    .child(self.sources.clone()),
-                            ),
-                    ),
+                    .children(beside),
             )
     }
 }

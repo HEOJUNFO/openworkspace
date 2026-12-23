@@ -26,6 +26,10 @@ impl FileCards {
         }
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.ids.is_empty()
+    }
+
     pub fn show(&mut self, ids: Vec<String>, cx: &mut Context<Self>) {
         if ids == self.ids {
             return;

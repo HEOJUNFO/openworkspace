@@ -138,6 +138,16 @@ impl Sources {
             .children(kept)
             .into_any_element()
     }
+
+    /// Whether there is nothing to show of it: nobody asked anything, or the person was not in the call.
+    pub fn is_empty(&self) -> bool {
+        self.found.ready().is_none_or(|found| {
+            let private = found.private_answers.as_ref();
+            found.answers.is_empty()
+                && found.open_questions.is_empty()
+                && private.is_none_or(|answers| answers.is_empty())
+        })
+    }
 }
 
 impl Render for Sources {
