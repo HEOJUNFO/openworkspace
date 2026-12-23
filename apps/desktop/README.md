@@ -1,0 +1,41 @@
+# Desktop client
+
+The workspace as an application on macOS, Windows and Linux, in Rust with GPUI.
+
+Technical design: [DESIGN.md](DESIGN.md). Implementation plan: [PLAN.md](PLAN.md).
+
+| | |
+| --- | --- |
+| Work packages | DT1 to DT9, in the [roadmap](../../docs/roadmap.md#the-desktop-client) |
+| Read first | [Decision 0138](../../docs/decisions/0138-native-desktop-client.md), [Clients](../../docs/design/clients.md) |
+| Depends on | The server's published protocols at run time; the token files of `interfaces/` when it is built. No package of the page or the server |
+| Today | DT1 is in progress |
+
+## Owns
+
+- The windows, menus, notifications and system integration on the three systems
+- The session in the system's keychain, and the cache on the computer
+- Its own Cargo workspace and lockfile, and its own workflow
+
+## Offers to others
+
+- The address scheme `open-workspace:`, which the page's "Open in the desktop app" uses
+
+## Rules
+
+- Rust only here. `apps/desktop` is a Cargo workspace of its own; it shares nothing with `engines/`.
+- It calls what every client calls. A capability it lacks is added to its module, for every client.
+- It is the person's own session and never an app's grant. It names itself in `User-Agent` as `OpenWorkspaceDesktop/<version>`.
+- A web view opens only the workspace's own address and never gets the client's functions.
+- A text is a message with an id, in English and Chinese. Colors come from the packs' tokens.
+- GPUI, its components and every engine are pinned to exact versions, and each crate's license is one `deny.toml` allows.
+- A token, a code, an address with a code, or the content of a message is never written to a log or a crash report.
+
+## Plan
+
+| Step | Delivers | State |
+| --- | --- | --- |
+| DT1.1 | What an address answers, the hand-over of a session, the page's two ways to it | in progress |
+| DT1.2 | The first window: address, sign-in, the packs' colors, English and Chinese, and the workflow on three systems | in progress |
+
+Set a step's state here when it is merged (`planned`, `in progress`, `done`), and keep the "Today" line true.

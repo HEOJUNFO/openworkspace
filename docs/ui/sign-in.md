@@ -58,6 +58,10 @@ The device and sign-in flows keep the sign-in card's measures.
 | A tool that signs the person in (K8) | "Sign in to {app}" with the account chip, "Choose an account" before it, and what Google will share with the app: name, email address, language preference and profile picture; Continue | "Sign in to {app}", the account chip, "Use another account", the organization the app was added by, which cannot be changed, "Open Workspace will share with {app}:" and a row per detail the administrators allowed (who you are, name and picture, email address, groups), then "Cancel" and "Allow". Allowed once, the page says "Signing you in to {app}…" and asks nothing. A tool that wants a newer sign-in: "{app} asks you to sign in again", Cancel and Next, which signs out and comes back. Not compared side by side |
 | A tool signing the person out (K8) | Not seen: Google signs out of its own account chooser | "Sign out of Open Workspace?", the account chip, a 12px/16px note that only this browser's session ends, "Stay signed in" as a text button and "Sign out" filled ([EndSession.tsx](../../platform/client-core/src/EndSession.tsx)). Shown only when the tool's request did not carry an ID token the workspace issued for the person |
 
+## A computer asking to be connected
+
+"Connect this computer?" ([ConnectDesktop.tsx](../../platform/client-core/src/ConnectDesktop.tsx), DT1) is the page above with the same card, columns, account chip and buttons. Google has no page for it; what differs from the consent page is what it says: the organization and the computer as fields, then two lines on what connecting means, with 20px icons, and a note to connect only what one started oneself. It was checked at 1440px and 390px, in light and dark, in English and Chinese (`tests/desktop-connect.spec.ts`).
+
 ## Reviewing a workspace request
 
 The inbox groups decisions by the current person. Waiting requests, the person's own asks and their most recent approvals or declines each use the same list layout. Calendar reviews show the event, calendar, current and proposed times, time zone and guests in the existing preview. All-day dates show the last included day.

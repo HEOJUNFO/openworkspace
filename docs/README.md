@@ -197,6 +197,7 @@ A record number identifies a decision. Its context describes the system at that 
 | [0135](decisions/0135-meeting-visitors.md) | Shared links, personal invitations and call-only access for external visitors |
 | [0136](decisions/0136-private-review-references.md) | Private references for document review and exclusions from learning |
 | [0137](decisions/0137-native-phone-service.md) | Optional native Rust phone service for Meet calls, company extensions and SIP lines |
+| [0138](decisions/0138-native-desktop-client.md) | The desktop client in this repository, in Rust with GPUI: signed in with the person's own session through a one-time code, one arrangement, the calls' engine, updates |
 
 ## Rules
 

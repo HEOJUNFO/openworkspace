@@ -1,6 +1,6 @@
 # 0073 Business Plus scope for phase 1: internal services first, live acceptance required for external connectors, no SAML IdP, retention port before policy deletion
 
-Date: 2026-12-05. Status: accepted following review of all 256 unfinished rows of [the Business Plus feature matrix](../parity/business-plus.md) on 2026-12-05. Extends [decision 0105](0105-native-rust-mail-engine.md) (native Apache-2.0 Rust mail engine `open-workspace-mail`), [decision 0015](0015-calls-meetings-and-minutes.md) (calls and the media service), [decision 0028](0028-every-app-for-programs-and-agents.md) (every app for programs and agents) and [decision 0055](0055-connections-to-outside-services.md) (connections to outside services).
+Date: 2026-12-05. Status: accepted following review of all 256 unfinished rows of [the Business Plus feature matrix](../parity/business-plus.md) on 2026-12-05. Extends [decision 0105](0105-native-rust-mail-engine.md) (native Apache-2.0 Rust mail engine `open-workspace-mail`), [decision 0015](0015-calls-meetings-and-minutes.md) (calls and the media service), [decision 0028](0028-every-app-for-programs-and-agents.md) (every app for programs and agents) and [decision 0055](0055-connections-to-outside-services.md) (connections to outside services). [Decision 0138](0138-native-desktop-client.md) takes the native desktop client out of "Later".
 
 ## Context
 

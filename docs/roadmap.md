@@ -237,6 +237,22 @@ From [design/clients.md](design/clients.md) and [decision 0013](decisions/0013-c
 
 The editors already open on a phone in Univer's mobile interface, including PDFs from SDK 1.6.0.
 
+## The desktop client
+
+From [decision 0138](decisions/0138-native-desktop-client.md). The client is `apps/desktop`, in Rust with GPUI, for macOS, Windows and Linux. Its scenarios (DAT) are in [its design](../apps/desktop/DESIGN.md#acceptance). DT2 runs beside DT3 and settles what DT5 and DT8 build on; DT4 to DT7 start once DT3's interfaces are merged and run side by side. Nothing is released before DT9.
+
+| Id | Package | Area | Needs | Must pass | Status |
+| --- | --- | --- | --- | --- | --- |
+| DT1 | The foundation: what an address answers before signing in, the hand-over of a session by a one-time code, "Connect this computer" and "Open in the desktop app" on the page, the client's first window with address, sign-in and the packs' colors, English and Chinese, and a workflow on the three systems | core, identity, client-core, `apps/desktop` | K7, BP18 | DAT-01 to DAT-05 | in progress |
+| DT2 | The trials: nine cameras and a shared screen on an ordinary Windows computer against the page; the Univer editors in a web view on each system, with Chinese input, focus and saving before closing; the WebRTC library built without FFmpeg | `apps/desktop` | DT1 | DAT-06 to DAT-08 | planned |
+| DT3 | The shell: a client generated from the OpenAPI description, the live channel, the cache, navigation, search, notifications, settings and the components every app uses | `apps/desktop` | DT1 | DAT-09 to DAT-11 | planned |
+| DT4 | Communication: Chat, Mail, Contacts, Calendar and To-dos | `apps/desktop` | DT3 | DAT-12 to DAT-14 | planned |
+| DT5 | Files: Drive, the editors, Sites, Forms and Knowledge | `apps/desktop` | DT2, DT3 | DAT-15, DAT-16 | planned |
+| DT6 | The sync folder: Drive's files on the computer, on demand, with conflicts kept and nothing deleted silently | `apps/desktop`, drive | DT3 | DAT-17 to DAT-19 | planned |
+| DT7 | The Workspace Agent on the computer, the command line installed with the client, Approvals, Projects, Flows, Workbench and Admin | `apps/desktop`, copilot, cli | DT3 | DAT-20 to DAT-22 | planned |
+| DT8 | Calls and Meet: capture, sending and receiving, the call window, sharing the screen with sound | `apps/desktop`, meet | DT2, DT3 | DAT-23 to DAT-25 | planned |
+| DT9 | Release: packages and signatures, the download and "Open in the desktop app" for everyone on the page, updates from the workspace, crash reports on request, and the whole client accepted on the three systems | `apps/desktop`, workflows, guides | DT4 to DT8 | DAT-26 to DAT-28 | planned |
+
 ## Programs and agents
 
 From [the requirements on every app for programs and agents](requirements-agent-friendly.md) and [decision 0028](decisions/0028-every-app-for-programs-and-agents.md): what a person can do in any app, a program does through the HTTP API, an agent through MCP, a terminal through the command line and a flow as a step; every change is an event outside programs can follow. These packages build what all apps share; each app's own capabilities and events come with its packages.

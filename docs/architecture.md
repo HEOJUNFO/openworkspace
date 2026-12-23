@@ -530,6 +530,7 @@ Decided:
 | Modules are put together by a small container of the host's own: typed tokens, manifests checked before start, no decorators | [0008](decisions/0008-own-module-container.md) |
 | Globalization joins the requirements; the interface languages are Univer's 19; format conventions go to Univer as `region`; the time zone is one resolved setting and a meeting keeps its own; `WORKSPACE_` names; packages G1 to G10 | [0009](decisions/0009-globalization-baseline.md) |
 | Native apps in their own repositories on published, versioned protocols; form factors for Drive, Office homes and Univer mobile editors | [0013](decisions/0013-clients.md) |
+| The desktop client in this repository, in Rust with GPUI, signed in with the person's own session | [0138](decisions/0138-native-desktop-client.md) |
 | The requirements are in English | [0014](decisions/0014-requirements-in-english.md) |
 | Calls: mediasoup from npm in a media process of its own; sherpa-onnx for speech; calls in the native apps; the modules `rtc`, `recording`, `transcription`, `minutes`; packages R1 to R10 | [0015](decisions/0015-calls-meetings-and-minutes.md) |
 | Heavy work is optional, outside first, and queued: models, media, recording and browsers as services reached by URL, the project's own under `services/`; durable queues with visible waiting | [0016](decisions/0016-heavy-work-optional-and-queued.md) |

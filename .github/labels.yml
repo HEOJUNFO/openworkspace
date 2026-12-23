@@ -87,6 +87,7 @@
 - { name: "area:web", color: "ffe0b2", description: "apps/web" }
 - { name: "area:api", color: "ffe0b2", description: "apps/api, apps/worker, apps/collab" }
 - { name: "area:cli", color: "ffe0b2", description: "apps/cli" }
+- { name: "area:desktop", color: "ffe0b2", description: "apps/desktop" }
 - { name: "area:engines", color: "ffe0b2", description: "engines/" }
 - { name: "area:services", color: "ffe0b2", description: "services/: optional heavy services reached by URL" }
 - { name: "area:docs", color: "ffe0b2", description: "docs/" }
