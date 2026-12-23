@@ -155,6 +155,8 @@ fn main() {
         let title = language.text("window.title");
         cx.on_action(|_: &Quit, cx| quit(cx));
         ows_ui::offer::before_leaving(ows_web::leave_all, cx);
+        ows_sync_folder::begin(cx);
+        ows_copilot::begin(cx);
         cx.bind_keys([KeyBinding::new(QUIT, Quit, None)]);
         cx.set_menus([
             Menu::new(title.clone()).items([MenuItem::action(language.text("window.quit"), Quit)])

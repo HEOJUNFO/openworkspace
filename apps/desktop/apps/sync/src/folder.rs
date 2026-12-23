@@ -15,7 +15,11 @@ use ows_sync::{
     report::Answer,
     run::{Setting, Shown, Sync},
 };
-use ows_ui::{News, SettingsPart, Words as _, Workspace, work::apart};
+use ows_ui::{
+    News, SettingsPart, Words as _, Workspace,
+    setup::{self, Place, SetupPart},
+    work::apart,
+};
 use sha2::{Digest, Sha256};
 use std::{
     path::{Path, PathBuf},
@@ -83,8 +87,8 @@ pub struct Folder {
 struct Current(Entity<Folder>);
 impl Global for Current {}
 
-/// Goes on with the synced folder of whoever signs in, and ends it when they leave, and adds the settings' page. The
-/// client calls it once, when it starts.
+/// Goes on with the synced folder of whoever signs in, and ends it when they leave, and adds the settings' page and the line of
+/// the page for a new computer. The client calls it once, when it starts.
 pub fn begin(cx: &mut App) {
     let part = SettingsPart {
         id: "sync",
@@ -94,6 +98,19 @@ pub fn begin(cx: &mut App) {
         view: |window, cx| cx.new(|cx| SyncFolder::new(window, cx)).into(),
     };
     part.add(cx);
+    SetupPart {
+        id: "sync",
+        name: "sync.name",
+        lead: "sync.setup.lead",
+        icon: "cloud_sync",
+        module: "drive",
+        stands: |cx| match Folder::of(cx).read(cx).stands {
+            Stands::On(..) | Stands::Failed(_) => setup::Stands::Done,
+            _ => setup::Stands::Waiting,
+        },
+        place: Place::Here(|window, cx| cx.new(|cx| SyncFolder::new(window, cx)).into()),
+    }
+    .add(cx);
     cx.observe_global::<Workspace>(|cx| match Workspace::try_of(cx) {
         Some(_) => drop(Folder::of(cx)),
         None if cx.has_global::<Current>() => {

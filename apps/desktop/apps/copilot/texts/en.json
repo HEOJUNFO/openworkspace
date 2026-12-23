@@ -54,6 +54,7 @@
   "copilot.own.removeNote": "Remove “{note}”",
   "copilot.own.saveImage": "Save…",
   "copilot.own.settings": "Settings",
+  "copilot.own.setup.lead": "Works for you while you are away. Give it a name, and say what it may do.",
   "copilot.own.shared": "Shared.",
   "copilot.own.sourceAdded": "Added to the notebook",
   "copilot.own.speak": "Dictate in the browser",

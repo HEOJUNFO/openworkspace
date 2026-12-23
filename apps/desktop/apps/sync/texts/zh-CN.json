@@ -64,6 +64,7 @@
   "sync.question.placeGone": "“{name}”已从同步文件夹中移除",
   "sync.question.placeGone.lead": "它仍在云端硬盘中。不再保留在这台电脑，还是恢复？",
   "sync.resume": "继续",
+  "sync.setup.lead": "把你选的 Drive 文件夹作为普通文件放在这台电脑上，两边保持一致。",
   "sync.show": "显示",
   "sync.state.asking": "等待你的决定",
   "sync.state.ending": "正在停止…",

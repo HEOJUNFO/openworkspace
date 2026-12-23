@@ -54,6 +54,7 @@
   "copilot.own.removeNote": "删除“{note}”",
   "copilot.own.saveImage": "保存…",
   "copilot.own.settings": "设置",
+  "copilot.own.setup.lead": "你不在时替你办事。可以给它起名字，并决定它能做什么。",
   "copilot.own.shared": "已共享。",
   "copilot.own.sourceAdded": "已添加到笔记本",
   "copilot.own.speak": "在浏览器中口述",

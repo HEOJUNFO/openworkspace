@@ -64,6 +64,7 @@
   "sync.question.placeGone": "{name} was removed from the synced folder",
   "sync.question.placeGone.lead": "It is still in Drive. Stop keeping it on this computer, or bring it back?",
   "sync.resume": "Resume",
+  "sync.setup.lead": "Keeps the Drive folders you choose as ordinary files on this computer.",
   "sync.show": "Show",
   "sync.state.asking": "Waiting for your answer",
   "sync.state.ending": "Ending…",
