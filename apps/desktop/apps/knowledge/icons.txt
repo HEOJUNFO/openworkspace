@@ -1,0 +1,5 @@
+# Material Symbols (Outlined, weight 400) of Knowledge.
+menu_book
+menu_book-fill
+psychology
+wand_stars
