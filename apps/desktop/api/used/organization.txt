@@ -1,3 +1,7 @@
 organization.audience.list
+organization.department.list
 organization.group.browse
 organization.group.creation
+organization.group.list
+organization.member.list
+organization.role.list

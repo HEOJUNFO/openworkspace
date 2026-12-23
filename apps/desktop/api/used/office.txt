@@ -1,2 +1,7 @@
+office.comment.list
+office.comment.reply
+office.comment.resolve
 office.document.create
 office.template.builtin.gallery
+office.template.org.list
+office.template.org.use
