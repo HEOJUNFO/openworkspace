@@ -105,6 +105,11 @@ function RoleDirectory({ route, delegatedScopes, roleAssignments }: AdminPagePro
     () => (members.answer ?? []).filter((member) => member.state === "active" && member.role !== "guest"),
     [members.answer],
   );
+  // Nested groups and join policies are checked again on the server at assignment time.
+  const manualGroups = useMemo(
+    () => (groups.answer ?? []).filter(group => (group.kind ?? "standard") === "standard"),
+    [groups.answer],
+  );
   const activeDepartments = useMemo(
     () => (departments.answer?.departments ?? []).filter((dept) => dept.state === "active"),
     [departments.answer],
@@ -398,7 +403,7 @@ function RoleDirectory({ route, delegatedScopes, roleAssignments }: AdminPagePro
       canAssign={canAssignRole}
       roles={adminRoles.answer?.roles ?? []}
       members={activeMembers}
-      groups={groups.answer ?? []}
+      groups={manualGroups}
       departments={activeDepartments}
       onClose={() => setAssigningAdminRole(false)}
       onSaved={() => { setAssigningAdminRole(false); reloadAll(); }}
@@ -425,7 +430,7 @@ function RoleDirectory({ route, delegatedScopes, roleAssignments }: AdminPagePro
       catalog={canManageAdminRoles ? privilegeById : undefined}
       inScope={inScope}
       members={reader.whole ? activeMembers : activeMembers.filter(person => person.role === "member")}
-      groups={groups.answer ?? []}
+      groups={manualGroups}
       departments={targets}
       onClose={() => {
         if (requestedDepartment) location.hash = "#/admin/p/organization.units/" + encodeURIComponent(requestedDepartment.id);
@@ -593,6 +598,7 @@ function GrantRecipient({ members, groups, fixed, kind, id, onKind, onId }: {
         {...(kind === "user" ? { members } : { groups })} onChange={onId}
         empty={t(kind === "user" ? "organization.accessReview.choosePerson" : "organization.dynamic.chooseGroup")}/>
     </label>
+    {kind === "group" && <p className="og-hint">{t("organization.adminscopes.eligibleGroups")}</p>}
   </>;
 }
 

@@ -251,31 +251,6 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
   const canEditPolicies = reader.holds(adminPrivilegeIds.settingsDepartment, adminPrivilegeIds.adminSettingsManage) || hasDelegatedPrivilege(delegatedScopes, selected, departmentsById, "settings.department");
   const canImportCsv = reader.administers || Boolean(delegatedScopes?.length);
 
-  const coveringAdmins = useMemo(() => {
-    if (!selected || selected.state !== "active") return [];
-    return roleAssignments.flatMap((assignment) => {
-      if (assignment.scopeKind !== "department") return [];
-      const matchingScope = assignment.scopes.find((target) => {
-        const root = departmentsById.get(target.departmentId);
-        if (!root || root.state !== "active") return false;
-        return target.includeDescendants ? isDescendantPath(selected.path, root.path) : selected.id === root.id;
-      });
-      if (!matchingScope) return [];
-      const root = departmentsById.get(matchingScope.departmentId);
-      return [{
-        assignment,
-        includeDescendants: matchingScope.includeDescendants,
-        scopePath: root?.displayPath ?? (root ? `/${root.name}` : matchingScope.departmentId),
-        inherited: matchingScope.departmentId !== selected.id,
-      }];
-    });
-  }, [roleAssignments, selected, departmentsById]);
-
-  // The role assignment carries the built-in role name. The matching delegation owns its label and permission subset.
-  const readGrants = canDelegate && coveringAdmins.length > 0;
-  const grants = useAnswer<{ scopes: AdminScope[] }>(readGrants ? adminScopeCapabilities.list.id : undefined, { departmentId: selectedId });
-  const grantsById = useMemo(() => new Map(grants.answer?.scopes.map(scope => [scope.id, scope])), [grants.answer]);
-
   const noManagerCount = useMemo(
     () => (deptMembers ?? []).filter((entry) => !entry.managerId).length,
     [deptMembers],
@@ -607,27 +582,8 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
                         </div>
                       </div>
                       <p className="og-hint">{t("organization.departments.adminsHelp")}</p>
-                      {limitedAssignments && <p className="og-hint">{t("organization.departments.adminsLimited")}</p>}
-                      {coveringAdmins.length > 0
-                        ? <ul className="og-dept-grants">
-                            {coveringAdmins.map(({ assignment, scopePath, inherited, includeDescendants }) => {
-                              const grant = readGrants ? grantsById.get(assignment.id) : undefined;
-                              const role = grant && grant.role !== DEFAULT_DEPARTMENT_ADMIN_ROLE
-                                ? grant.role : adminRoleText(assignment.roleId, assignment.roleName);
-                              return <li key={assignment.id}>
-                                {assignment.principalKind === "user" ? <PersonChip id={assignment.principalId} name={assignment.principalName}/> : <strong>{assignment.principalName ?? assignment.principalId}</strong>}
-                                <span className="og-dept-badge primary">{role}</span>
-                                <span>{inherited ? t("organization.departments.adminInheritedFrom", { path: scopePath })
-                                  : t(includeDescendants ? "organization.adminscopes.subtree" : "organization.adminscopes.single")}</span>
-                                {grant && <details>
-                                  <summary>{t("organization.grants.details", { count: grant.privileges.length })}</summary>
-                                  <ul>{grant.privileges.map(id => <li key={id}>{t(`organization.adminscopes.priv.${id}`)}</li>)}</ul>
-                                </details>}
-                              </li>;
-                            })}
-                          </ul>
-                        : !limitedAssignments && <p className="og-hint">{t("organization.departments.noAdmins")}</p>}
-                      {readGrants && grants.failure && <Failure text={grants.failure}/>}
+                      <DepartmentGrants key={selected.id} selected={selected} departments={departmentsById}
+                        assignments={roleAssignments} limited={limitedAssignments} canDelegate={canDelegate}/>
                     </div>
                   )}
 
@@ -766,6 +722,53 @@ export default function Departments({ route, delegatedScopes }: AdminPageProps) 
       onClose={() => setImportingCsv(false)}
       onApplied={reloadAll}
     />}
+  </>;
+}
+
+function DepartmentGrants({ selected, departments, assignments, limited, canDelegate }: {
+  selected: Department; departments: ReadonlyMap<string, Department>;
+  assignments: AdminRoleAssignment[]; limited: boolean; canDelegate: boolean;
+}) {
+  const t = useT();
+  const grants = useAnswer<{ scopes: AdminScope[] }>(canDelegate ? adminScopeCapabilities.list.id : undefined, { departmentId: selected.id });
+  if (canDelegate && !grants.answer && !grants.failure) return <LoadingBar/>;
+
+  // A delegate may read other grants in this department but only their own role assignments.
+  // Bindings returned by both services share an ID. The grant carries its label and exact privileges.
+  const visible = new Map<string, AdminRoleAssignment | AdminScope>();
+  for (const assignment of assignments) {
+    if (assignment.scopeKind === "department") visible.set(assignment.id, assignment);
+  }
+  if (canDelegate) {
+    for (const grant of grants.answer?.scopes ?? []) visible.set(grant.id, grant);
+  }
+  const rows = [...visible.values()].map(entry => {
+    const target = entry.scopes.find(scope => scope.departmentId === selected.id) ?? entry.scopes.find(scope => {
+      const root = departments.get(scope.departmentId);
+      return scope.includeDescendants && root?.state === "active" && isDescendantPath(selected.path, root.path);
+    });
+    if (!target) return null;
+    const root = departments.get(target.departmentId);
+    const role = "roleId" in entry ? adminRoleText(entry.roleId, entry.roleName)
+      : entry.role === DEFAULT_DEPARTMENT_ADMIN_ROLE ? t("organization.grants.departmentAdmin") : entry.role;
+    return <li key={entry.id}>
+      {entry.principalKind === "user" ? <PersonChip id={entry.principalId} name={entry.principalName}/> : <strong>{entry.principalName ?? entry.principalId}</strong>}
+      <span className="og-dept-badge primary">{role}</span>
+      <span>{target.departmentId !== selected.id
+        ? t("organization.departments.adminInheritedFrom", { path: root?.displayPath ?? root?.name ?? target.departmentId })
+        : t(target.includeDescendants ? "organization.adminscopes.subtree" : "organization.adminscopes.single")}</span>
+      {"privileges" in entry && <details>
+        <summary>{t("organization.grants.details", { count: entry.privileges.length })}</summary>
+        <ul>{entry.privileges.map(id => <li key={id}>{t(`organization.adminscopes.priv.${id}`)}</li>)}</ul>
+      </details>}
+    </li>;
+  }).filter(Boolean);
+
+  return <>
+    {limited && <p className="og-hint">{t("organization.departments.adminsLimited")}</p>}
+    {canDelegate && <Failure text={grants.failure}/>}
+    {rows.length > 0 ? <ul className="og-dept-grants">{rows}</ul>
+      : !limited && !grants.failure && <p className="og-hint">{t("organization.departments.noAdmins")}</p>}
   </>;
 }
 

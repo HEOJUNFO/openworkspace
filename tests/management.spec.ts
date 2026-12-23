@@ -316,6 +316,12 @@ test("inherited and direct grants are explained separately in the directory", as
     await expect(dialog).toBeHidden();
     const added = member.getByRole("row").filter({ hasText: "智能体运营" }).filter({ hasText: "Manage department approval templates" });
     await expect(added).toBeVisible();
+    // The member can read delegations for this department, but not the full role assignment register.
+    await visit(member, "#/admin/p/organization.units/" + unit.id);
+    const departmentGrants = member.locator(".og-dept-grants");
+    await expect(departmentGrants).toContainText("智能体运维");
+    await expect(departmentGrants.locator(":scope > li").filter({ hasText: "智能体运营" })).toHaveCount(2);
+    await visit(member, "#/admin/p/console.roles");
     await added.getByRole("button", { name: "Revoke" }).click();
     await member.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
     await expect(added).toHaveCount(0);
