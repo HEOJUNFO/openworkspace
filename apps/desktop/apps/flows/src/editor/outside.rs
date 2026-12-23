@@ -126,11 +126,15 @@ impl Editor {
                 cx.notify();
             }
         }));
+        let said = match state.as_str() {
+            "good" => Some(hint(cx.text(good), cx).named("reached")),
+            "bad" => Some(wrong(cx.text(bad), cx).named("not-reached")),
+            _ => None,
+        };
         row()
             .gap(px(6.))
             .child(button.named("try-connection"))
-            .children((state == "good").then(|| hint(cx.text(good), cx)))
-            .children((state == "bad").then(|| wrong(cx.text(bad), cx)))
+            .children(said.map(|said| said.flex_1().min_w_0()))
     }
 
     /// A step that calls a service of the organization: the connection, and one of its operations.

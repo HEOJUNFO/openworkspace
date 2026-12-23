@@ -300,6 +300,7 @@ impl Watched {
                 .when(may && !ended(&run.state), |line| {
                     line.child(
                         Button::new("cancel-run")
+                            .outline()
                             .icon(symbol("close"))
                             .disabled(self.busy)
                             .label(cx.text("flows.run.cancel"))
@@ -372,16 +373,16 @@ impl Watched {
             .map(|actor| actor.name.clone())
             .unwrap_or_default();
         let mut title = words::node_title(node, cx).to_string();
+        let mut pass = String::new();
         if let Some(items) = &step.iteration {
-            let number = items
+            pass = items
                 .iter()
                 .map(|item| (item + 1).to_string())
                 .collect::<Vec<_>>()
                 .join(".");
-            title += &format!(
-                " \u{b7} {}",
-                cx.text_with("flows.run.iteration", &[("number", number.into())])
-            );
+            let words = [("number", pass.clone().into())];
+            let said = cx.text_with("flows.run.iteration", &words);
+            title += &format!(" \u{b7} {said}");
         }
         let box_ = |ground, ink| {
             column()
@@ -505,7 +506,13 @@ impl Watched {
             .child(
                 row()
                     .gap(px(8.))
-                    .child(div().flex_1().min_w_0().child(heading(title)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(heading(title))
+                            .named(format!("pass {pass}")),
+                    )
                     .child(state(kind_of(step), cx)),
             )
             .child(quiet(took(step, node, cx), cx))
@@ -575,7 +582,11 @@ impl Watched {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.answer(id.clone(), yes, window, cx);
                         }));
-                    let button = if yes { button.primary() } else { button };
+                    let button = if yes {
+                        button.primary()
+                    } else {
+                        button.outline()
+                    };
                     button.named(key)
                 };
                 row()
@@ -628,11 +639,11 @@ fn rows(output: &Value, cx: &App) -> Option<Div> {
         column()
             .gap(px(6.))
             .child(
-                row()
-                    .gap(px(8.))
-                    .child(cx.text_with("flows.datasync.runCounts", &counts))
-                    .children(label),
+                div()
+                    .w_full()
+                    .child(cx.text_with("flows.datasync.runCounts", &counts)),
             )
+            .children(label.map(|label| row().child(label)))
             .child(
                 div()
                     .id("rows")

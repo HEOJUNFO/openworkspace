@@ -325,19 +325,24 @@ impl Editor {
             let applied = one["applied"]
                 .as_str()
                 .filter(|applied| *applied != "exact");
-            row()
+            let when = row()
                 .gap(px(8.))
-                .text_size(px(12.))
                 .child(shown.unwrap_or_default().to_owned())
-                .children(at.map(|at| hint(at, cx)))
-                .children(applied.map(|applied| {
-                    let label = cx.text(&format!("flows.schedule.applied.{applied}"));
-                    chip(
-                        label,
-                        paint.surface_container_high,
-                        paint.on_surface_variant,
-                    )
-                }))
+                .children(at.map(|at| hint(at, cx)));
+            // Beside the times there is no room for it in the panel.
+            let mark = applied.map(|applied| {
+                let label = cx.text(&format!("flows.schedule.applied.{applied}"));
+                row().child(chip(
+                    label,
+                    paint.surface_container_high,
+                    paint.on_surface_variant,
+                ))
+            });
+            column()
+                .gap(px(4.))
+                .text_size(px(12.))
+                .child(when)
+                .children(mark)
         });
         column()
             .gap(px(6.))
