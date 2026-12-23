@@ -85,7 +85,6 @@ impl WebText {
         let plan = Plan {
             lock: Lock::shut(),
             script: None,
-            pictures: self.pictures == Pictures::Shown,
             // A letter is written for white paper.
             dark: false,
         };
@@ -96,7 +95,10 @@ impl WebText {
             return cx.notify();
         };
         native.set_background(white(), cx);
-        native.show(&document(&self.html, self.pictures));
+        native.show(
+            &document(&self.html, self.pictures),
+            self.pictures == Pictures::Shown,
+        );
         self.listens = cx.spawn_in(window, async move |this, cx| {
             while let Some(told) = told.next().await {
                 let heard = this.update_in(cx, |this, window, cx| this.hear(told, window, cx));

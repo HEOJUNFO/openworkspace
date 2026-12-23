@@ -6742,6 +6742,7 @@ dependencies = [
  "serde_json",
  "url",
  "webkit2gtk",
+ "webview2-com",
  "wry",
 ]
 

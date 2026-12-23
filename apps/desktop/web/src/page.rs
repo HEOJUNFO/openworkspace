@@ -4,7 +4,7 @@ use crate::{
     bar::{self, Find, Finding},
     leave::Opened,
     lock::Lock,
-    native::{COVERS, Native},
+    native::{COVERS, Native, STAYS},
     told::{Fault, Plan, Reply, Said, Told, color},
 };
 use futures_channel::{mpsc, oneshot};
@@ -222,7 +222,6 @@ impl WebPage {
         let plan = Plan {
             lock: Lock::to(&Workspace::of(cx).api.address().to_string(), &self.frames),
             script: Some(self.script(cx)),
-            pictures: true,
             dark: self.dark,
         };
         let native = match Native::new(plan, tell, window, cx) {
@@ -285,7 +284,7 @@ impl WebPage {
 
     fn hear(&mut self, told: Told, window: &mut Window, cx: &mut Context<Self>) {
         match told {
-            Told::Began | Told::Done => {}
+            Told::Done => {}
             Told::Shown => {
                 self.state = State::Shown;
                 // The keyboard goes to the page where the person left it to this view.
@@ -295,7 +294,7 @@ impl WebPage {
             }
             Told::Failed(fault) => {
                 // What is on the screen stays, when only a reload did not come through.
-                if self.state != State::Shown || fault == Fault::Ended {
+                if self.state != State::Shown || fault == Fault::Ended || !STAYS {
                     self.native = None;
                     self.state = match fault {
                         Fault::Offline => State::Offline,

@@ -24,13 +24,12 @@ use std::{
     sync::Mutex,
     time::UNIX_EPOCH,
 };
-use wry::{
-    NewWindowResponse, PageLoadEvent, PermissionResponse, WebViewBuilder, cookie::Cookie,
-    http::Request,
-};
+use wry::{NewWindowResponse, PermissionResponse, WebViewBuilder, cookie::Cookie, http::Request};
 
 /// Whether the view stands in front of what GPUI draws.
 pub(crate) const COVERS: bool = true;
+/// Whether a page stays on the screen when loading it again fails. WebView2 puts a page about the failure in its place.
+pub(crate) const STAYS: bool = cfg!(not(windows));
 
 pub(crate) struct Native {
     view: Entity<WebView>,
@@ -66,27 +65,9 @@ impl Native {
                     opens(&lock, &tell, address);
                     NewWindowResponse::Deny
                 }
-            })
-            .with_on_page_load_handler({
-                let tell = tell.clone();
-                move |event, _| {
-                    let _ = match event {
-                        PageLoadEvent::Started => tell.unbounded_send(Told::Began),
-                        PageLoadEvent::Finished => {
-                            let _ = tell.unbounded_send(Told::Shown);
-                            tell.unbounded_send(Told::Done)
-                        }
-                    };
-                }
             });
         let builder = saves(builder, &tell);
-        #[cfg(windows)]
-        let builder = builder.with_navigation_handler({
-            let (lock, tell) = (plan.lock.clone(), tell.clone());
-            // Given text arrives as an address of its own, and has no other: it runs no script to go further.
-            let first = std::cell::Cell::new(plan.script.is_none());
-            move |address| first.take() || goes(&lock, &tell, address)
-        });
+        let given_text = plan.script.is_none();
         let builder = match plan.script {
             Some(script) => builder
                 .with_initialization_script_for_main_only(script, true)
@@ -101,11 +82,13 @@ impl Native {
                         }
                     }
                 }),
+            // Without any script WebKitGTK would not answer the client either: see `guard`.
+            None if cfg!(target_os = "linux") => builder,
             None => builder.with_javascript_disabled(),
         };
         let view = WebView::build(builder, window, cx)?;
-        #[cfg(target_os = "linux")]
-        guard(&view, plan.lock, tell.clone());
+        follow(&view, &tell)?;
+        guard(&view, plan.lock, &tell, given_text)?;
         let handle = view.handle();
         let _ = handle.raw().set_visible(false);
         let native = Self {
@@ -130,7 +113,8 @@ impl Native {
         };
         self.report(load());
     }
-    pub fn show(&self, html: &str) {
+    /// The text's own policy is what lets its pictures come, or not.
+    pub fn show(&self, html: &str, _pictures: bool) {
         self.report(self.handle.raw().load_html(html).map_err(Into::into));
     }
     fn report(&self, done: Result<()>) {
@@ -242,10 +226,128 @@ impl Drop for Hides {
     }
 }
 
-/// Whether the view goes to an address. What it does not load itself is opened where it belongs.
+/// Follows how a page gets on. `wry` tells when one ends, and not whether it came.
 #[cfg(windows)]
-fn goes(lock: &Lock, tell: &UnboundedSender<Told>, address: String) -> bool {
-    match lock.view(&address, false) {
+fn follow(view: &WebView, tell: &UnboundedSender<Told>) -> Result<()> {
+    use webview2_com::{
+        ContentLoadingEventHandler, Microsoft::Web::WebView2::Win32::*,
+        NavigationCompletedEventHandler, ProcessFailedEventHandler,
+    };
+    use wry::WebViewExtWindows;
+
+    let failed = Rc::new(std::cell::Cell::new(false));
+    let shows = ContentLoadingEventHandler::create({
+        let (failed, tell) = (failed.clone(), tell.clone());
+        Box::new(move |_, page| {
+            let mut of_a_failure = Default::default();
+            if let Some(page) = page {
+                // SAFETY: WebView2 passes what it tells of, and writes the answer where it is told to.
+                unsafe { page.IsErrorPage(&mut of_a_failure)? };
+            }
+            failed.set(of_a_failure.as_bool());
+            if !failed.get() {
+                let _ = tell.unbounded_send(Told::Shown);
+            }
+            Ok(())
+        })
+    });
+    let ends = NavigationCompletedEventHandler::create({
+        let tell = tell.clone();
+        Box::new(move |_, page| {
+            let mut why = COREWEBVIEW2_WEB_ERROR_STATUS::default();
+            if let Some(page) = page {
+                // SAFETY: As above.
+                unsafe { page.WebErrorStatus(&mut why)? };
+            }
+            let told = match why {
+                // A file that is saved ends its load too, and leaves the page as it is.
+                _ if !failed.take() => Told::Done,
+                COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT
+                | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED
+                | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET
+                | COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED
+                | COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED
+                | COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE
+                | COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT => Told::Failed(Fault::Offline),
+                _ => Told::Failed(Fault::Other(format!("WebView2 says {}", why.0))),
+            };
+            let _ = tell.unbounded_send(told);
+            Ok(())
+        })
+    });
+    let dies = ProcessFailedEventHandler::create({
+        let tell = tell.clone();
+        Box::new(move |_, process| {
+            let mut which = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+            if let Some(process) = process {
+                // SAFETY: As above.
+                unsafe { process.ProcessFailedKind(&mut which)? };
+            }
+            // WebView2 starts its other processes again by itself.
+            if matches!(
+                which,
+                COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
+                    | COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+            ) {
+                let _ = tell.unbounded_send(Told::Failed(Fault::Ended));
+            }
+            Ok(())
+        })
+    });
+    let view = view.webview();
+    // The view keeps its handlers as long as it lives, so nobody asks for the tokens that take them back.
+    let mut token = 0;
+    // SAFETY: On the thread of the view, with handlers of the kind each takes.
+    unsafe {
+        view.add_ContentLoading(&shows, &mut token)?;
+        view.add_NavigationCompleted(&ends, &mut token)?;
+        view.add_ProcessFailed(&dies, &mut token)?;
+    }
+    Ok(())
+}
+
+/// Follows how a page gets on. `wry` tells when one ends, and not whether it came.
+#[cfg(target_os = "linux")]
+fn follow(view: &WebView, tell: &UnboundedSender<Told>) -> Result<()> {
+    use webkit2gtk::{LoadEvent, NetworkError, PolicyError, WebViewExt};
+    use wry::WebViewExtUnix;
+
+    let view = view.webview();
+    let told = tell.clone();
+    view.connect_load_changed(move |_, event| {
+        let _ = match event {
+            LoadEvent::Committed => told.unbounded_send(Told::Shown),
+            LoadEvent::Finished => told.unbounded_send(Told::Done),
+            _ => return,
+        };
+    });
+    // What answers true below keeps the engine from showing a page of its own about it.
+    let told = tell.clone();
+    view.connect_load_failed(move |_, _, _, error| {
+        // Another load took its place, or the lock or a file it saves ended this one.
+        let given_up = error.matches(NetworkError::Cancelled)
+            || error.matches(PolicyError::FrameLoadInterruptedByPolicyChange);
+        if !given_up {
+            let _ = told.unbounded_send(Told::Failed(Fault::Offline));
+        }
+        true
+    });
+    let told = tell.clone();
+    view.connect_load_failed_with_tls_errors(move |_, _, _, errors| {
+        let why = format!("the certificate is refused: {errors:?}");
+        let _ = told.unbounded_send(Told::Failed(Fault::Other(why)));
+        true
+    });
+    let told = tell.clone();
+    view.connect_web_process_terminated(move |_, _| {
+        let _ = told.unbounded_send(Told::Failed(Fault::Ended));
+    });
+    Ok(())
+}
+
+/// Whether the view goes to an address. What it does not load itself is opened where it belongs.
+fn goes(verdict: Verdict, tell: &UnboundedSender<Told>, address: String) -> bool {
+    match verdict {
         // The engine saves what it does not show.
         Verdict::Load | Verdict::Save => true,
         Verdict::Browser => {
@@ -256,45 +358,98 @@ fn goes(lock: &Lock, tell: &UnboundedSender<Told>, address: String) -> bool {
     }
 }
 
+/// Holds the page and its frames to what each may show. `wry` passes on the address alone, and not who asked for it.
+#[cfg(windows)]
+fn guard(view: &WebView, lock: Lock, tell: &UnboundedSender<Told>, given_text: bool) -> Result<()> {
+    use webview2_com::{CoTaskMemPWSTR, NavigationStartingEventHandler, take_pwstr};
+    use wry::WebViewExtWindows;
+
+    let asks = |of_a_frame: bool| {
+        let (lock, tell) = (lock.clone(), tell.clone());
+        // Given text arrives as an address of its own.
+        let first = std::cell::Cell::new(given_text && !of_a_frame);
+        NavigationStartingEventHandler::create(Box::new(move |_, going| {
+            let Some(going) = going else {
+                return Ok(());
+            };
+            let mut address = CoTaskMemPWSTR::default().take();
+            let mut asked = Default::default();
+            // SAFETY: WebView2 passes what it asks about, and the text it hands over is given back by `take_pwstr`.
+            let address = unsafe {
+                going.Uri(&mut address)?;
+                going.IsUserInitiated(&mut asked)?;
+                take_pwstr(address)
+            };
+            if first.take() {
+                return Ok(());
+            }
+            let verdict = if of_a_frame {
+                lock.frame(&address, asked.as_bool())
+            } else {
+                lock.view(&address, asked.as_bool())
+            };
+            if !goes(verdict, &tell, address) {
+                // SAFETY: As above.
+                unsafe { going.SetCancel(true)? };
+            }
+            Ok(())
+        }))
+    };
+    let view = view.webview();
+    let mut token = 0;
+    // SAFETY: On the thread of the view, with handlers of the kind it takes, which it keeps as long as it lives.
+    unsafe {
+        view.add_NavigationStarting(&asks(false), &mut token)?;
+        view.add_FrameNavigationStarting(&asks(true), &mut token)?;
+    }
+    Ok(())
+}
+
 /// WebKitGTK asks for the frames of a page as it does for the page, and does not say which it is. So the page is held
 /// to what its frames may show, and only a person's click opens the browser. `wry` passes on the address alone.
 #[cfg(target_os = "linux")]
-fn guard(view: &WebView, lock: Lock, tell: UnboundedSender<Told>) {
+fn guard(view: &WebView, lock: Lock, tell: &UnboundedSender<Told>, given_text: bool) -> Result<()> {
     use webkit2gtk::{
         NavigationPolicyDecision, NavigationPolicyDecisionExt, PolicyDecisionExt,
-        PolicyDecisionType, URIRequestExt, WebViewExt, glib::object::Cast,
+        PolicyDecisionType, SettingsExt, URIRequestExt, WebViewExt, glib::object::Cast,
     };
     use wry::WebViewExtUnix;
-    view.webview()
-        .connect_decide_policy(move |_, decision, kind| {
-            if kind != PolicyDecisionType::NavigationAction {
-                return false;
-            }
-            let action = decision
-                .downcast_ref::<NavigationPolicyDecision>()
-                .and_then(NavigationPolicyDecisionExt::navigation_action);
-            let Some(action) = action else {
-                return false;
-            };
-            let asked = action.is_user_gesture();
-            let address = action.request().and_then(|request| request.uri());
-            let address = address
-                .map(|address| address.to_string())
-                .unwrap_or_default();
-            let verdict = match lock.view(&address, asked) {
-                Verdict::Load => Verdict::Load,
-                _ => lock.frame(&address, asked),
-            };
-            match verdict {
-                Verdict::Load | Verdict::Save => decision.use_(),
-                Verdict::Browser => {
-                    let _ = tell.unbounded_send(Told::Browser(address));
-                    decision.ignore();
-                }
-                Verdict::Refuse => decision.ignore(),
-            }
-            true
-        });
+
+    let (view, tell) = (view.webview(), tell.clone());
+    // Given text runs no script. With scripts off the client could not ask it how high it is, so WebKitGTK takes the
+    // text's own out as it reads it.
+    if let Some(settings) = WebViewExt::settings(&view)
+        && given_text
+    {
+        settings.set_enable_javascript_markup(false);
+    }
+    view.connect_decide_policy(move |_, decision, kind| {
+        if kind != PolicyDecisionType::NavigationAction {
+            return false;
+        }
+        let action = decision
+            .downcast_ref::<NavigationPolicyDecision>()
+            .and_then(NavigationPolicyDecisionExt::navigation_action);
+        let Some(action) = action else {
+            return false;
+        };
+        let asked = action.is_user_gesture();
+        let address = action.request().and_then(|request| request.uri());
+        let address = address
+            .map(|address| address.to_string())
+            .unwrap_or_default();
+        let verdict = match lock.view(&address, asked) {
+            Verdict::Load => Verdict::Load,
+            _ => lock.frame(&address, asked),
+        };
+        if goes(verdict, &tell, address) {
+            decision.use_();
+        } else {
+            decision.ignore();
+        }
+        true
+    });
+    Ok(())
 }
 
 /// What the page wants a window for: a place of the workspace is the client's to open, the rest is the browser's.

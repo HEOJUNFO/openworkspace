@@ -10,8 +10,6 @@ pub(crate) struct Plan {
     pub lock: Lock,
     /// The client's script. None for a view whose text runs none at all.
     pub script: Option<String>,
-    /// Whether given text may fetch its pictures.
-    pub pictures: bool,
     pub dark: bool,
 }
 
@@ -28,8 +26,6 @@ pub(crate) enum Fault {
 pub(crate) type Reply<T> = Box<dyn FnOnce(T)>;
 
 pub(crate) enum Told {
-    /// A page began to load.
-    Began,
     /// The page draws.
     Shown,
     /// Everything the page asked for at first is there.

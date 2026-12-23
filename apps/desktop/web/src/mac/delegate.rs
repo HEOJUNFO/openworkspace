@@ -84,10 +84,6 @@ define_class!(
             },));
         }
 
-        #[unsafe(method(webView:didStartProvisionalNavigation:))]
-        fn begins(&self, _view: &WKWebView, _navigation: Option<&WKNavigation>) {
-            self.tell(Told::Began);
-        }
         #[unsafe(method(webView:didCommitNavigation:))]
         fn commits(&self, _view: &WKWebView, _navigation: Option<&WKNavigation>) {
             self.ivars().shown.set(true);

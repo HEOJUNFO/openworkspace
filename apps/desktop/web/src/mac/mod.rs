@@ -38,6 +38,8 @@ use std::{cell::RefCell, ptr::NonNull, rc::Rc};
 
 /// Whether the view stands in front of what GPUI draws. Here it does not.
 pub(crate) const COVERS: bool = false;
+/// Whether a page stays on the screen when loading it again fails.
+pub(crate) const STAYS: bool = true;
 
 thread_local! {
     /// What the pages of one session keep: cookies, storage, caches. It lives in memory, and goes with the session.
@@ -50,7 +52,6 @@ pub(crate) struct Native {
     // The view holds its delegate weakly.
     delegate: Retained<Delegate>,
     store: Retained<WKWebsiteDataStore>,
-    pictures: bool,
     tell: UnboundedSender<Told>,
 }
 
@@ -138,7 +139,6 @@ impl Native {
             element,
             delegate,
             store,
-            pictures: plan.pictures,
             tell,
         };
         native.set_dark(plan.dark, cx);
@@ -178,11 +178,11 @@ impl Native {
     }
 
     /// Shows given text, once the rules that keep it from the network are there. Without them it is not shown.
-    pub fn show(&self, html: &str) {
+    pub fn show(&self, html: &str, pictures: bool) {
         let Some(main) = MainThreadMarker::new() else {
             return;
         };
-        let (name, rules) = if self.pictures {
+        let (name, rules) = if pictures {
             ("ows-text-pictures", PICTURES_ONLY)
         } else {
             ("ows-text", NOTHING)
