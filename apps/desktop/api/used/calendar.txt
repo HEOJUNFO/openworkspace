@@ -26,13 +26,9 @@ calendar.worklocation.list
 calendar.worklocation.set
 calendar.worklocation.clear
 calendar.insights.get
-calendar.businesscalendar.list
-calendar.businesscalendar.get
-calendar.workinghours.save
 calendar.booking.get
 calendar.booking.cancel
 calendar.appointment.list
-calendar.appointment.get
 calendar.appointment.create
 calendar.appointment.update
 calendar.appointment.publish
@@ -43,7 +39,6 @@ calendar.mail.sync
 calendar.conflict.get
 calendar.conflict.resolve
 calendar.google.authorize
-calendar.google.finish
 calendar.google.list
 calendar.google.sync
 calendar.externalAccount.list
@@ -51,5 +46,4 @@ calendar.externalAccount.connect
 calendar.externalAccount.update
 calendar.externalAccount.disconnect
 calendar.externalAccount.sync
-calendar.external.write
 calendar.provider.list
