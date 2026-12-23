@@ -23,7 +23,7 @@ use gpui_component::{
 };
 use ows_api::{
     meet::{MeetingGet, MeetingGetInput},
-    minutes::{Summary, SummaryGet, SummaryGetInput},
+    minutes::{SummaryGet, SummaryGetInput, summary_get::Summary},
     recording::{
         RecordingDelete, RecordingDeleteInput, RecordingGet, RecordingGetInput, RecordingShare,
         RecordingShareInput,
@@ -380,7 +380,6 @@ impl Reader {
                 .collect();
             div().relative().named("download").child(
                 Button::new("download")
-                    .outline()
                     .icon(symbol("download").size(px(18.)))
                     .label(cx.text("meet.recordingFile.download"))
                     .dropdown_caret(true)

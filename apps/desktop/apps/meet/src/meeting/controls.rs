@@ -9,8 +9,8 @@ use gpui::{
 use ows_api::{
     chat::conversation_list::Conversation,
     meet::{
-        meeting_create::{AutoCapture, Conversation as Conversation2, PostMinutes},
         meeting_get::Meeting,
+        meeting_update::{AutoCapture, Conversation as Destination, PostMinutes},
     },
 };
 use ows_ui::{
@@ -244,8 +244,7 @@ impl Detail {
                             this.change(
                                 |input| match choice {
                                     Some(id) => {
-                                        input.conversation =
-                                            Some(Conversation2 { id, thread: None });
+                                        input.conversation = Some(Destination { id, thread: None });
                                     }
                                     None => input.clear_conversation = Some(true),
                                 },

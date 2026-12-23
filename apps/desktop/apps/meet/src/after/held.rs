@@ -32,8 +32,10 @@ use gpui_component::{
 };
 use ows_api::{
     meet::{
-        AgendaGetInput, FileList, FileListInput, Meeting, MinutesPost, MinutesPostInput,
-        MinutesStatus, MinutesStatusInput, Post, Preview,
+        AgendaGetInput, FileList, FileListInput, MinutesPost, MinutesPostInput, MinutesStatus,
+        MinutesStatusInput,
+        meeting_get::Meeting,
+        minutes_status::{Post, Preview},
     },
     recording::{RecordingList, RecordingListInput},
 };
@@ -97,7 +99,7 @@ impl Held {
             recordings: Loaded::Waiting,
             posts: vec![],
             files: cx.new(|_| FileCards::new("meet.callFiles")),
-            sources: cx.new(|cx| Sources::new(call.clone(), false, cx)),
+            sources: cx.new(|cx| Sources::new(call.clone(), cx)),
             attendance,
             agenda,
             posting: false,
@@ -268,7 +270,6 @@ impl Held {
             let route = Route::of(["file", &file]);
             Button::new("post-doc")
                 .small()
-                .outline()
                 .label(cx.text("meet.minutes.openDoc"))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named("post-doc")
@@ -281,7 +282,6 @@ impl Held {
             }
             Button::new("post-chat")
                 .small()
-                .outline()
                 .label(cx.text("meet.afterMeeting.openConversation"))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named("post-chat")

@@ -3,7 +3,7 @@
 
 use super::Recording;
 use gpui::{App, Context, SharedString, Window};
-use ows_api::recording::Object2;
+use ows_api::recording::recording_get::Object;
 use ows_client::transfer;
 use ows_ui::{
     Calls, Route, Words, files,
@@ -13,7 +13,7 @@ use ows_ui::{
 use std::path::PathBuf;
 
 /// What of a recording can be played or saved, the whole meeting first.
-pub fn playable(recording: &Recording) -> Vec<Object2> {
+pub fn playable(recording: &Recording) -> Vec<Object> {
     if !matches!(recording.state.as_str(), "ready" | "partial") {
         return vec![];
     }
@@ -23,8 +23,8 @@ pub fn playable(recording: &Recording) -> Vec<Object2> {
 }
 
 /// What a file of a recording holds: the whole meeting, or whose microphone, camera or screen.
-pub fn label_of(recording: &Recording, object: &Object2, cx: &App) -> SharedString {
-    let holds = |track: &&ows_api::recording::Track| {
+pub fn label_of(recording: &Recording, object: &Object, cx: &App) -> SharedString {
+    let holds = |track: &&ows_api::recording::recording_get::Track| {
         let part = |object: &Option<String>, name: &str| object.as_deref() == Some(name);
         part(&track.object, &object.name)
             || track
@@ -88,7 +88,7 @@ pub fn label_of(recording: &Recording, object: &Object2, cx: &App) -> SharedStri
 /// Saves a file of a recording where the person says.
 pub fn save<V: 'static>(
     recording: &Recording,
-    object: &Object2,
+    object: &Object,
     window: &Window,
     cx: &mut Context<V>,
 ) {
@@ -138,8 +138,8 @@ fn saved(name: &str, window: &mut Window, cx: &mut App) {
 pub fn play(
     recording: &str,
     passage: Option<(
-        &ows_api::transcription::Transcript,
-        &ows_api::transcription::Segment,
+        &ows_api::transcription::transcript_get::Transcript,
+        &ows_api::transcription::transcript_get::Segment,
     )>,
     window: &mut Window,
     cx: &mut App,

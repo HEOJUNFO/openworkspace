@@ -8,12 +8,12 @@ use gpui::{AppContext, Context, Entity, ListAlignment, ListState, Subscription, 
 use gpui_component::input::{InputEvent, InputState};
 use ows_api::{
     transcription::{
-        Segment, Transcript, TranscriptCreate, TranscriptCreateInput, TranscriptExport,
-        TranscriptExportInput, TranscriptFile, TranscriptFileInput, TranscriptFind,
-        TranscriptFindInput, TranscriptGet, TranscriptGetInput, TranscriptSearch,
-        TranscriptSearchInput,
+        TranscriptCreate, TranscriptCreateInput, TranscriptExport, TranscriptExportInput,
+        TranscriptFile, TranscriptFileInput, TranscriptFind, TranscriptFindInput, TranscriptGet,
+        TranscriptGetInput, TranscriptSearch, TranscriptSearchInput,
+        transcript_get::{Segment, Transcript},
     },
-    workspace::{Task, TaskGet, TaskGetInput},
+    workspace::{TaskGet, TaskGetInput, task_get::Task},
 };
 use ows_ui::{
     Calls, Loaded, Words, Workspace,

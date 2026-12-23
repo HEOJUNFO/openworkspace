@@ -7,7 +7,8 @@ use ows_api::{
     knowledge::{PassageGet, PassageGetInput},
     recording::{RecordingGet, RecordingGetInput, RecordingList, RecordingListInput},
     transcription::{
-        Segment, Transcript, TranscriptFind, TranscriptFindInput, TranscriptGet, TranscriptGetInput,
+        TranscriptFind, TranscriptFindInput, TranscriptGet, TranscriptGetInput,
+        transcript_get::{Segment, Transcript},
     },
 };
 use ows_client::api::Api;

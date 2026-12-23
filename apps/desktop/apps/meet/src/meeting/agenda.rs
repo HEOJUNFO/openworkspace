@@ -19,7 +19,7 @@ use ows_api::meet::{
     AgendaAdvance, AgendaAdvanceInput, AgendaDecide, AgendaGet, AgendaGetInput, AgendaPark,
     AgendaParkInput, AgendaUpdate, AgendaUpdateInput,
     agenda_get::{Agenda, Item, PreviousOpen, Timekeeping, User},
-    agenda_update::{Extend, Item as Item2, Material, Source},
+    agenda_update::{Extend, Item as Change, Material, Source},
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
@@ -205,7 +205,7 @@ impl AgendaPane {
 
     /// Saves the items as they are to be. The list is replaced as one: `expected_revision` keeps a change made
     /// elsewhere meanwhile from being lost.
-    fn save_items(&mut self, items: Vec<Item2>, window: &mut Window, cx: &mut Context<Self>) {
+    fn save_items(&mut self, items: Vec<Change>, window: &mut Window, cx: &mut Context<Self>) {
         let revision = self.agenda.ready().map(|agenda| agenda.revision);
         self.change(
             |input| {
@@ -217,7 +217,7 @@ impl AgendaPane {
         );
     }
 
-    fn items(&self) -> Vec<Item2> {
+    fn items(&self) -> Vec<Change> {
         let items = self.agenda.ready().into_iter().flat_map(|it| &it.items);
         items.map(kept).collect()
     }
@@ -229,7 +229,7 @@ impl AgendaPane {
         };
         let owner = self.owner.read(cx).chosen().first().cloned();
         let mut items = self.items();
-        items.push(Item2 {
+        items.push(Change {
             title,
             minutes: Some(minutes),
             owner: owner.as_ref().map(|owner| owner.id.clone()),
@@ -595,7 +595,7 @@ impl AgendaPane {
 }
 
 /// An item as the list is saved with it.
-fn kept(item: &Item) -> Item2 {
+fn kept(item: &Item) -> Change {
     let materials = item.materials.as_ref().map(|materials| {
         let kept = materials.iter().map(|one| Material {
             workspace: one.workspace.clone(),
@@ -608,7 +608,7 @@ fn kept(item: &Item) -> Item2 {
         });
         kept.collect()
     });
-    Item2 {
+    Change {
         id: Some(item.id.clone()),
         title: item.title.clone(),
         minutes: Some(item.minutes),

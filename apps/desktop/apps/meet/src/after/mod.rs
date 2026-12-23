@@ -15,9 +15,7 @@ use crate::page::Go;
 use gpui::{Context, EventEmitter, KeyDownEvent, SharedString, Task, Window};
 use std::time::Duration;
 
-/// A recording with its tracks. Its generated name depends on which capabilities the client uses, so only this line
-/// knows it.
-pub use ows_api::recording::Recording;
+pub use ows_api::recording::recording_get::Recording;
 
 /// Does something in a while. Dropping what it answers calls it off, so that there is one look ahead at a time.
 fn later<V: 'static>(

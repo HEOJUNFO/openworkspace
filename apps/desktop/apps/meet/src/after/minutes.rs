@@ -19,12 +19,13 @@ use gpui_component::{
 use ows_api::{
     copilot::{FeedbackDelete, FeedbackDeleteInput, FeedbackSubmit, FeedbackSubmitInput},
     minutes::{
-        EvidenceItem, StructuredResultItem, Summary, SummaryExport, SummaryExportInput,
-        SummaryFind, SummaryFindInput, SummaryGenerate, SummaryGenerateInput, SummaryGet,
-        SummaryGetInput, SummaryPropose, SummaryProposeInput, SummaryShare, SummaryShareInput,
+        SummaryExport, SummaryExportInput, SummaryFind, SummaryFindInput, SummaryGenerate,
+        SummaryGenerateInput, SummaryGet, SummaryGetInput, SummaryPropose, SummaryProposeInput,
+        SummaryShare, SummaryShareInput,
+        summary_get::{EvidenceItem, StructuredResultItem, Summary},
     },
     office::{MinutesCreate, MinutesCreateInput},
-    transcription::{Segment, Transcript},
+    transcription::transcript_get::{Segment, Transcript},
 };
 use ows_ui::{
     Calls, Loaded, Named, Route, Words, Workspace, open,
@@ -449,7 +450,6 @@ impl Minutes {
                 let route = Route::of(["file", &file.id]);
                 Button::new("open-doc")
                     .small()
-                    .outline()
                     .icon(symbol("description").size(px(16.)))
                     .label(cx.text("meet.minutes.openDoc"))
                     .on_click(move |_, window, cx| open(route.clone(), window, cx))
@@ -458,7 +458,6 @@ impl Minutes {
         let creates = (writes && you.create_document == Some(true)).then(|| {
             Button::new("create-doc")
                 .small()
-                .outline()
                 .icon(symbol("note_add").size(px(16.)))
                 .label(cx.text("meet.minutes.createDoc"))
                 .loading(self.busy)
@@ -468,7 +467,6 @@ impl Minutes {
         let proposes = (you.propose_todos == Some(true)).then(|| {
             Button::new("propose")
                 .small()
-                .outline()
                 .icon(symbol("task_alt").size(px(16.)))
                 .label(cx.text("meet.minutes.proposeTasks"))
                 .loading(self.busy)
