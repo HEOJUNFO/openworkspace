@@ -71,7 +71,7 @@ pub struct Notebook {
     problem: Option<SharedString>,
     ready: Ready,
     /// The source whose number was clicked, with the answer or the note it was clicked in.
-    shown: Option<(String, i64)>,
+    shown: Option<(String, usize)>,
     _entered: Subscription,
 }
 

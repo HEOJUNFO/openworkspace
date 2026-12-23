@@ -11,6 +11,7 @@ use ows_api::{
 use ows_client::{Api, CallError};
 use ows_ui::{
     Answer,
+    cited::Answered,
     passage::{Passage, Resource},
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -65,7 +66,7 @@ pub struct Note {
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Citation {
-    pub number: i64,
+    pub number: usize,
     pub source_title: String,
     pub href: Option<String>,
     pub excerpt: String,
@@ -108,13 +109,6 @@ pub fn search(api: &Api, input: &Value) -> Answer<Page> {
     ask(api, Search::ID, input)
 }
 /// An answer to the words of a search, from what it found.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct Answered {
-    pub found: bool,
-    pub answer: Option<String>,
-    pub sources: Vec<Passage>,
-}
 pub fn answer(api: &Api, input: &Value) -> Answer<Answered> {
     ask(api, Ask::ID, input)
 }

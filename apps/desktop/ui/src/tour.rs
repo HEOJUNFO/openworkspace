@@ -298,6 +298,10 @@ impl Tour {
         let at = self.steady(name).center();
         self.press(at, MouseButton::Left);
     }
+    /// Clicks a place within something, such as a time in a day.
+    pub fn click_at(&mut self, at: Point<Pixels>) {
+        self.press(at, MouseButton::Left);
+    }
     pub fn right_click(&mut self, name: &str) {
         let at = self.steady(name).center();
         self.press(at, MouseButton::Right);

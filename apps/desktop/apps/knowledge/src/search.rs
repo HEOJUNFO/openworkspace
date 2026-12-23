@@ -4,7 +4,7 @@
 
 mod found;
 
-use crate::model::{self, Answered, Page, Ready};
+use crate::model::{self, Page, Ready};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, Focusable, IntoElement, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
@@ -24,6 +24,7 @@ use ows_api::{
 use ows_client::CallError;
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Route, When, Words,
+    cited::Answered,
     fields::{Days, Offer, select},
     open,
     parts::{column, empty, failed, row, symbol, waiting_rows},

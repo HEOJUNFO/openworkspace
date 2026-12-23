@@ -15,6 +15,7 @@ use ows_api::{
 use ows_client::{Api, CallError};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace,
+    cited::Answered,
     parts::{column, icon_button, menu_item, quiet, row, symbol},
     passage::{Passage, source_icon, source_line, source_name},
     report::{SUBMIT, report_button},
@@ -27,12 +28,6 @@ const APPS: [&str; 4] = ["drive", "mail", "chat", "calendar"];
 const LEFT_OUT: &str = "apps left out of drive overviews";
 /// The most sources one answer has.
 const SOURCES: usize = 12;
-
-struct Answered {
-    found: bool,
-    text: String,
-    sources: Vec<Passage>,
-}
 
 pub struct Overview {
     drive: Entity<Drive>,
@@ -138,20 +133,13 @@ fn answer(api: &Api, question: &str, apps: &[String]) -> Result<Answered, CallEr
                 .map(|passage| json!({ "id": passage.id, "revision": passage.revision })),
         );
     }
-    let mut answered = Answered {
-        found: false,
-        text: String::new(),
-        sources: vec![],
-    };
     // Without anything found there is nothing to ask about: an open question would search everywhere.
-    if !evidence.is_empty() {
-        let input = json!({ "question": question, "evidence": evidence, "limit": SOURCES });
-        let answer = api.call_value(Ask::ID, &input)?;
-        answered.found = answer["found"] == true;
-        answered.text = answer["answer"].as_str().unwrap_or_default().to_owned();
-        answered.sources = serde_json::from_value(answer["sources"].clone()).unwrap_or_default();
+    if evidence.is_empty() {
+        return Ok(Answered::default());
     }
-    Ok(answered)
+    let input = json!({ "question": question, "evidence": evidence, "limit": SOURCES });
+    let answer = api.call_value(Ask::ID, &input)?;
+    Ok(serde_json::from_value(answer).unwrap_or_default())
 }
 
 impl Render for Overview {
@@ -229,11 +217,12 @@ impl Render for Overview {
                         source_line(passage, name, Some(at + 1), &self.question, cx)
                     })
                     .collect();
-                // As the page has it: the words as they came, without their marks drawn or their numbers linked.
+                // The page shows the words as they came. Here their marks are drawn and their numbers lead to the
+                // sources, as in a notebook of Knowledge: one answer reads like the other.
                 let text = if answer.found {
-                    SharedString::from(answer.text.clone())
+                    answer.draw("search-answer", cx).into_any_element()
                 } else {
-                    cx.text("drive.noAnswer")
+                    cx.text("drive.noAnswer").into_any_element()
                 };
                 Some(
                     column()

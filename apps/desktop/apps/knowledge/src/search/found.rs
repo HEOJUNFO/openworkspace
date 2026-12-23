@@ -98,23 +98,30 @@ impl Search {
                 ows_ui::fields::problem(cx.problem(error), cx).into_any_element()
             }
             Loaded::Ready(answer) => {
-                match &answer.answer {
-                    Some(text) if answer.found => column()
+                if answer.found {
+                    column()
                         .gap(px(8.))
-                        // As the page has it: the words as they came.
+                        // The page shows the words as they came. Here their marks are drawn and their numbers
+                        // lead to the sources, as in a notebook: one answer reads like the other.
                         .child(
                             row()
                                 .items_start()
                                 .gap(px(8.))
-                                .child(div().flex_1().min_w_0().child(text.clone()))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .child(answer.draw("search-answer", cx)),
+                                )
                                 .children(self.draw_report("search-answer", words, cx)),
                         )
                         .child(quiet(cx.text("knowledge.search.sources"), cx))
                         .children(answer.sources.iter().enumerate().map(|(at, passage)| {
                             source_line(passage, None, Some(at + 1), words, cx)
                         }))
-                        .into_any_element(),
-                    _ => quiet(cx.text("knowledge.search.noAnswer"), cx).into_any_element(),
+                        .into_any_element()
+                } else {
+                    quiet(cx.text("knowledge.search.noAnswer"), cx).into_any_element()
                 }
             }
         };

@@ -310,6 +310,7 @@ mod tests {
                 include_str!("markdown.rs"),
                 include_str!("parts.rs"),
                 include_str!("passage.rs"),
+                include_str!("cited.rs"),
                 include_str!("workspace.rs"),
                 include_str!("when.rs"),
             ],

@@ -168,7 +168,9 @@ fn search(look: &str, language: Language) {
     tour.shot("days");
     tour.click("clear-filters");
     until(&mut tour, "both once more", |tour| source(tour) >= 2);
-    let answer = json!({ "found": true, "answer": "The budget is **4200**.", "used": [1] });
+    // The model names the third of what it was given, which is the first and only source of its answer.
+    let answer = "The budget is **4200** for the spring [3].";
+    let answer = json!({ "found": true, "answer": answer, "used": [3] });
     if next_answer(answer) {
         tour.wait("ask");
         tour.click("ask");

@@ -1,12 +1,28 @@
 //! Search: the names that are offered while one types, the words in files, the filters, and an answer from the files.
 
 use super::*;
+use gpui::{point, px};
 
 fn choose(tour: &mut Tour, chip: &str, value: &str) {
     tour.click(chip);
     tour.wait(&format!("choose {value}"));
     tour.click(&format!("choose {value}"));
     tour.pass(Duration::from_millis(400));
+}
+
+/// Clicks along the first line of an answer until the number in it opens its source, one of the files.
+fn follow_number(tour: &mut Tour, files: &[String]) {
+    let line = tour.wait("answer");
+    let mut at = point(line.left(), line.top() + px(10.));
+    while !files.iter().any(|file| tour.sees(file)) {
+        at.x += px(6.);
+        assert!(
+            at.x < line.right(),
+            "no number in the answer leads to a source"
+        );
+        tour.click_at(at);
+        tour.pass(Duration::from_millis(30));
+    }
 }
 
 fn search(look: &str, language: Language) {
@@ -85,8 +101,9 @@ fn search(look: &str, language: Language) {
     tour.wait(&format!("file {plan}"));
     tour.shot("days-chosen");
 
-    let answer = "The budget is **4200** for the spring [1].";
-    next_answer(json!({ "found": true, "answer": answer, "used": [1] }));
+    // The model names the second of what it was given, which is the first and only source of its answer.
+    let answer = "The budget is **4200** for the spring [2].";
+    next_answer(json!({ "found": true, "answer": answer, "used": [2] }));
     if tour.sees("overview") {
         tour.click("overview");
         tour.wait("answer");
@@ -110,6 +127,14 @@ fn search(look: &str, language: Language) {
             me.call("copilot.feedback.delete", json!({ "id": told["id"] }));
             tour.pass(Duration::from_millis(500));
         }
+        follow_number(
+            &mut tour,
+            &[&plan, "notes.md"]
+                .map(|name| format!("shown {}", me.file(name).unwrap()["id"].as_str().unwrap())),
+        );
+        let again = Route::of(["search"]).with("q", &word);
+        tour.update(|window, cx| open(again, window, cx));
+        tour.wait(&format!("file {plan}"));
     }
 
     // Everything at once.
