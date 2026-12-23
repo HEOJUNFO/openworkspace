@@ -93,7 +93,9 @@ pub fn report_button(
     cx: &gpui::App,
 ) -> impl IntoElement + use<> {
     let title: SharedString = cx.text("ui.report");
-    icon_button("report", "flag", title.clone())
+    // Several answers may stand on one screen: buttons of one id would take each other's clicks.
+    let id = SharedString::from(format!("report {output}"));
+    icon_button(id, "flag", title.clone())
         .small()
         .on_click(move |_, window, cx| {
             let says = cx.text("ui.report.note");
