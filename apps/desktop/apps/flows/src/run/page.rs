@@ -140,6 +140,7 @@ impl Render for RunPage {
                     )
                     .children(route.map(|route| {
                         Button::new("open-flow")
+                            .outline()
                             .label(cx.text("flows.run.openFlow"))
                             .on_click(move |_, window, cx| open(route.clone(), window, cx))
                             .named("open-flow")
@@ -161,15 +162,20 @@ impl Render for RunPage {
                     .child(div().flex_1().min_w_0().h_full().child(self.chart.clone()))
                     .child(
                         div()
-                            .id("details")
                             .w(px(400.))
                             .flex_none()
                             .h_full()
-                            .overflow_y_scroll()
-                            .p(px(16.))
                             .border_l_1()
                             .border_color(paint.outline_variant)
-                            .child(detail),
+                            .child(
+                                div()
+                                    .id("details")
+                                    .size_full()
+                                    .overflow_y_scroll()
+                                    .p(px(16.))
+                                    .child(detail),
+                            )
+                            .named("detail"),
                     ),
             )
     }

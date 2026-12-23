@@ -1,27 +1,25 @@
 //! What reaches outside: a flow described in words, the person's connections, and a webhook that starts a flow. The
-//! services are stand-ins beside the workspace, named by `OWS_TOUR_MODEL` and `OWS_TOUR_SERVICE`; without them these
-//! tours have nothing to show.
+//! services are stand-ins beside the workspace, named by `OWS_TOUR_MODEL` and `OWS_TOUR_SERVICE`.
 
-use crate::{Server, begin, choose, edit, fill, go, own_name, saved};
+use crate::{Server, begin, choose, edit, fill, go, needs, own_name, saved};
 use base64::prelude::*;
 use ows_client::{Address, Api, Client};
 use ows_ui::{Language, tour::Tour};
 use ring::hmac;
 use serde_json::{Value, json};
 use std::{
-    env,
     io::{Read, Write},
     net::TcpStream,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 /// Tells the stand-in for a model what to answer next.
-fn answers(responses: Value) -> Option<()> {
-    let address = Address::parse(&env::var("OWS_TOUR_MODEL").ok()?).ok()?;
+fn answers(model: &str, responses: &Value) {
+    let address = Address::parse(model).expect("OWS_TOUR_MODEL is an address");
     let stub = Api::with_cookie(&Client::default(), address.unencrypted(), "", "en-US");
     let script = json!({ "model": "gpt-4.1", "responses": responses });
-    stub.post::<Value>("/stub/script", &script).ok()?;
-    Some(())
+    stub.post::<Value>("/stub/script", &script)
+        .expect("the stand-in takes a script");
 }
 
 /// Where a service of this computer sends the browser on to.
@@ -50,6 +48,9 @@ fn part(address: &str, name: &str) -> String {
 }
 
 fn words(look: &str, language: Language) {
+    let Some(model) = needs("flows-words", look, "OWS_TOUR_MODEL") else {
+        return;
+    };
     let name = own_name("words");
     let plan = json!({
         "name": name,
@@ -62,9 +63,7 @@ fn words(look: &str, language: Language) {
                 "otherwise": { "label": "Otherwise", "steps": [] } },
         ],
     });
-    if answers(json!([{ "text": plan.to_string() }])).is_none() {
-        return;
-    }
+    answers(&model, &json!([{ "text": plan.to_string() }]));
     let Some(mut tour) = begin("flows-words", look, language) else {
         return;
     };
@@ -83,7 +82,7 @@ fn words(look: &str, language: Language) {
     // What fits next, for a goal said in words.
     let suggestions =
         json!({ "suggestions": [{ "id": "chat.flowmessage.send", "reason": "Tells the team" }] });
-    answers(json!([{ "text": suggestions.to_string() }]));
+    answers(&model, &json!([{ "text": suggestions.to_string() }]));
     tour.click("place /do#2");
     tour.wait("suggest");
     tour.click("suggest");
@@ -99,7 +98,7 @@ fn words(look: &str, language: Language) {
 }
 
 fn connections(look: &str, language: Language) {
-    if env::var("OWS_TOUR_SERVICE").is_err() {
+    if needs("flows-connections", look, "OWS_TOUR_SERVICE").is_none() {
         return;
     }
     let Some(mut tour) = begin("flows-connections", look, language) else {
@@ -181,7 +180,8 @@ fn webhook(look: &str, language: Language) {
     tour.wait_gone("copy-secret");
     edit::add(&mut tour, "/do#0", "", "todos.item.create");
     let title = "/do/0/itemCreate/with/title";
-    fill(&mut tour, title, "Pay the bill of ");
+    let task = format!("{name}: pay ");
+    fill(&mut tour, title, &task);
     tour.click(&format!("variable {title}"));
     tour.pass(Duration::from_millis(500));
     tour.shot("payload");
@@ -217,6 +217,8 @@ fn webhook(look: &str, language: Language) {
     saved(&mut tour);
     tour.shot("removed");
     server.remove(&id);
+    assert_eq!(server.tasks(&task).len(), 1, "the signed call made a to-do");
+    server.forget_tasks(&task);
 }
 
 /// What was copied for the person to paste elsewhere.

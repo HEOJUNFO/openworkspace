@@ -17,7 +17,7 @@ fn trying(look: &str, language: Language) {
         { "remember": { "set": { "sum": "${ $workflow.input.amount }" } } },
         { "ask": { "call": "automation.decision.ask:1@default", "with": { "message": "Is this right?" },
             "export": { "as": "${ $context + { ask: . } }" } } },
-        { "makeTask": { "call": "todos.item.create:1@default", "with": { "title": "${ \"Pay \\($workflow.input.note)\" }" } } },
+        { "makeTask": { "call": "todos.item.create:1@default", "with": { "title": format!("${{ \"{name}: pay \\($workflow.input.note)\" }}") } } },
     ]);
     let id = server.flow(&name, input, steps);
     go(&mut tour, ["flows", "f", &id]);
@@ -76,6 +76,7 @@ fn trying(look: &str, language: Language) {
     tour.pass(Duration::from_millis(1200));
     tour.shot("history");
     server.remove(&id);
+    server.forget_tasks(&name);
 }
 
 walks!(trying);

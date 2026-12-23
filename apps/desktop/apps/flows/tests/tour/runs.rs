@@ -1,24 +1,9 @@
 //! Runs that did not go well, what another person shares, and the library of everything a flow can do.
 
-use crate::{Server, begin, fill, go, own_name, saved};
+use crate::{Server, begin, fill, go, needs, own_name, saved};
 use ows_ui::Language;
 use serde_json::{Value, json};
-use std::{env, time::Duration};
-
-/// Turns a flow on and runs it as it is.
-fn run(server: &Server, id: &str) -> String {
-    let flow = server.call("automation.flow.get", json!({ "id": id }));
-    let revision = &flow["draftRevision"];
-    server.call(
-        "automation.flow.turnon",
-        json!({ "id": id, "revision": revision }),
-    );
-    let run = server.call(
-        "automation.flow.run",
-        json!({ "id": id, "mode": "live", "input": {} }),
-    );
-    run["run"].as_str().expect("a run").to_owned()
-}
+use std::time::Duration;
 
 fn trouble(look: &str, language: Language) {
     let Some(mut tour) = begin("flows-trouble", look, language) else {
@@ -34,7 +19,7 @@ fn trouble(look: &str, language: Language) {
             { "after": { "set": { "note": "done" } } },
         ]),
     );
-    let failed = run(&server, &failing);
+    let failed = server.run(&failing);
     let asking = server.flow(
         &own_name("asking"),
         json!({}),
@@ -44,7 +29,7 @@ fn trouble(look: &str, language: Language) {
             { "ask": { "call": "automation.decision.ask:1@default", "with": { "message": "Go on?" } } },
         ]),
     );
-    let waiting = run(&server, &asking);
+    let waiting = server.run(&asking);
     go(&mut tour, ["flows", "r", &failed]);
     tour.wait("resume");
     tour.shot("failed");
@@ -70,7 +55,7 @@ fn trouble(look: &str, language: Language) {
 
 /// A flow of another person: `OWS_TOUR_OTHER_COOKIE` is theirs.
 fn shared(look: &str, language: Language) {
-    let Ok(cookie) = env::var("OWS_TOUR_OTHER_COOKIE") else {
+    let Some(cookie) = needs("flows-shared", look, "OWS_TOUR_OTHER_COOKIE") else {
         return;
     };
     let Some(mut tour) = begin("flows-shared", look, language) else {
@@ -96,7 +81,71 @@ fn shared(look: &str, language: Language) {
     tour.click("step makeTask");
     tour.pass(Duration::from_millis(700));
     tour.shot("read-only");
+    // A copy is one's own: it can be changed, and the flow it was made from stays as it is.
+    let copy = [("name", (&name).into())];
+    let copy = language.text_with("flows.editor.copyName", &copy);
+    tour.click("make-copy");
+    tour.wait_gone("make-copy");
+    tour.wait("step makeTask");
+    tour.click("step makeTask");
+    fill(
+        &mut tour,
+        "/do/0/makeTask/with/title",
+        "Water my own plants",
+    );
+    saved(&mut tour);
+    tour.shot("copied");
+    let (own, _, definition) = mine.definition(&copy);
+    assert_eq!(
+        definition["do"][0]["makeTask"]["with"]["title"],
+        "Water my own plants"
+    );
+    let own = mine.call("automation.flow.get", json!({ "id": own }));
+    assert_eq!((&own["owner"]["id"], &own["enabled"]), (me, &json!(false)));
+    let before = theirs.call("automation.flow.get", json!({ "id": id }));
+    let title = &before["definition"]["do"][0]["makeTask"]["with"]["title"];
+    assert_eq!(title, "Water the plants");
+    mine.remove(own["id"].as_str().expect("an id"));
     theirs.remove(&id);
+}
+
+/// More runs than are shown at once.
+fn many(look: &str, language: Language) {
+    let Some(mut tour) = begin("flows-many", look, language) else {
+        return;
+    };
+    let server = Server::new();
+    let name = own_name("many");
+    let id = server.flow(
+        &name,
+        json!({}),
+        json!([{ "note": { "set": { "note": 1 } } }]),
+    );
+    server.run(&id);
+    for _ in 0..69 {
+        server.run_again(&id);
+    }
+    let runs = json!({ "flow": id, "format": "document", "limit": 100 });
+    let all = |runs: &Value| {
+        let runs = runs.as_array().into_iter().flatten();
+        runs.filter(|run| run["state"] == "done").count() == 70
+    };
+    server.until("automation.run.list", &runs, all);
+    go(&mut tour, ["flows", "f", &id]);
+    tour.wait("runs");
+    tour.click("runs");
+    tour.pass(Duration::from_millis(900));
+    for _ in 0..6 {
+        tour.scroll("panel", 900.);
+    }
+    tour.shot("first");
+    tour.click("more-runs");
+    tour.wait_gone("more-runs");
+    for _ in 0..6 {
+        tour.scroll("panel", 900.);
+    }
+    tour.shot("all");
+    server.remove(&id);
 }
 
 fn library(look: &str, language: Language) {
@@ -134,4 +183,4 @@ fn library(look: &str, language: Language) {
     server.remove(&id);
 }
 
-walks!(trouble, shared, library);
+walks!(trouble, shared, many, library);

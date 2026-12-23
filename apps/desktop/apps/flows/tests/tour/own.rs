@@ -1,12 +1,13 @@
 //! The connections a person makes with their own accounts: a key, a server of theirs, and data they may read. The
 //! services are the stand-ins named by `OWS_TOUR_SERVICE` and `OWS_TOUR_DATA`.
 
-use crate::{begin, choose, confirm, fill, go, own_name};
+use crate::{Server, begin, choose, confirm, fill, go, needs, own_name};
 use ows_ui::Language;
-use std::{env, time::Duration};
+use serde_json::json;
+use std::time::Duration;
 
 fn accounts(look: &str, language: Language) {
-    let Ok(service) = env::var("OWS_TOUR_SERVICE") else {
+    let Some(service) = needs("flows-accounts", look, "OWS_TOUR_SERVICE") else {
         return;
     };
     let Some(mut tour) = begin("flows-accounts", look, language) else {
@@ -61,13 +62,13 @@ fn accounts(look: &str, language: Language) {
 }
 
 fn data(look: &str, language: Language) {
-    let Ok(service) = env::var("OWS_TOUR_DATA") else {
+    let Some(service) = needs("flows-data", look, "OWS_TOUR_DATA") else {
         return;
     };
     let Some(mut tour) = begin("flows-data", look, language) else {
         return;
     };
-    let name = own_name("data");
+    let (server, name) = (Server::new(), own_name("data"));
     go(&mut tour, ["flows", "connections", "mine"]);
     tour.wait("add-server");
     // Other tours of this person connect accounts meanwhile, which moves what stands below them.
@@ -106,14 +107,41 @@ fn data(look: &str, language: Language) {
     tour.click(&test);
     tour.wait("tested");
     tour.shot("tested");
+    // Another name and another token are saved; the token is never shown again.
+    let connection = |name: &str| {
+        let all = server.call(
+            "automation.dataconnection.list",
+            json!({ "layer": "personal" }),
+        );
+        let all = all["connections"].as_array().cloned().unwrap_or_default();
+        all.into_iter().find(|one| one["name"] == name)
+    };
+    let before = connection(&name).expect("the connection is kept");
+    let renamed = format!("{name} renamed");
     tour.click(&format!("edit {name}"));
-    tour.wait("data-name");
+    fill(&mut tour, "data-name", &renamed);
+    fill(&mut tour, "data-secret", "another token");
     tour.shot("edit");
-    tour.keys("escape");
-    tour.wait_gone("data-secret");
-    tour.click(&format!("delete {name}"));
     confirm(&mut tour);
-    tour.wait_gone(&test);
+    tour.wait(&format!("data {renamed}"));
+    tour.shot("edited");
+    let after = connection(&renamed).expect("the new name is kept");
+    assert!(connection(&name).is_none());
+    assert_eq!(
+        (&after["id"], &after["secretSet"]),
+        (&before["id"], &json!(true))
+    );
+    assert!(
+        after["version"].as_i64() > before["version"].as_i64(),
+        "{after}"
+    );
+    tour.click(&format!("test {renamed}"));
+    tour.wait("tested");
+    tour.shot("tested-again");
+    tour.click(&format!("delete {renamed}"));
+    confirm(&mut tour);
+    tour.wait_gone(&format!("test {renamed}"));
+    assert!(connection(&renamed).is_none());
 }
 
 walks!(accounts, data);

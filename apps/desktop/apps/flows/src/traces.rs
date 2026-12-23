@@ -265,7 +265,8 @@ impl Traces {
                 column()
                     .gap(px(6.))
                     .child(quiet(cx.text("flows.trace.traceparentLabel"), cx))
-                    .child(code(whole.traceparent.clone(), cx)),
+                    .child(code(whole.traceparent.clone(), cx))
+                    .named(format!("trace {}", whole.trace_id)),
             )
             .child(
                 row()
