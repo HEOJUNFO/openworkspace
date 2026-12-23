@@ -1,0 +1,84 @@
+[package]
+name = "ows-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The library is a download of 110 to 270 MB for whoever builds with it, so nothing asks for it that does not run a
+# call: only the program that is released turns `webrtc` on.
+[features]
+webrtc = [
+    "dep:libwebrtc",
+    "dep:nokhwa",
+    "dep:tokio",
+    "dep:zune-jpeg",
+    "dep:block2",
+    "dep:dispatch2",
+    "dep:objc2",
+    "dep:objc2-av-foundation",
+    "dep:objc2-core-media",
+    "dep:objc2-core-video",
+    "dep:objc2-foundation",
+]
+# Pictures and sounds that are made up, in place of this computer's devices.
+testing = ["ows-calls/testing"]
+
+[dependencies]
+ows-calls.workspace = true
+futures-channel.workspace = true
+futures-util.workspace = true
+libwebrtc = { workspace = true, optional = true }
+# The library starts tasks of its own and expects this around them. It is the one it brings itself.
+tokio = { version = "1", features = ["rt-multi-thread", "time"], optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = { version = "0.6", optional = true }
+dispatch2 = { version = "0.3", optional = true }
+objc2 = { version = "0.6", optional = true }
+objc2-av-foundation = { workspace = true, features = [
+    "block2",
+    "dispatch2",
+    "objc2-core-media",
+    "AVCaptureDevice",
+    "AVCaptureInput",
+    "AVCaptureOutputBase",
+    "AVCaptureSession",
+    "AVCaptureSessionPreset",
+    "AVCaptureVideoDataOutput",
+    "AVMediaFormat",
+    "std",
+], optional = true }
+objc2-core-media = { version = "0.3", default-features = false, features = [
+    "objc2-core-video",
+    "CMSampleBuffer",
+    "std",
+], optional = true }
+objc2-core-video = { version = "0.3", default-features = false, features = [
+    "CVBase",
+    "CVBuffer",
+    "CVImageBuffer",
+    "CVPixelBuffer",
+    "CVReturn",
+    "std",
+], optional = true }
+objc2-foundation = { version = "0.3", optional = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+nokhwa = { workspace = true, features = ["input-msmf"], optional = true }
+zune-jpeg = { version = "0.5", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nokhwa = { workspace = true, features = ["input-v4l"], optional = true }
+zune-jpeg = { version = "0.5", optional = true }
+
+[dev-dependencies]
+ows-calls = { workspace = true, features = ["testing"] }
+ows-client = { workspace = true, features = ["testing"] }
+image.workspace = true
+serde_json.workspace = true
+
+[[test]]
+name = "call"
+required-features = ["webrtc", "testing"]

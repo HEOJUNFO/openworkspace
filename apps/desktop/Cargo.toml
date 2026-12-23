@@ -1,5 +1,5 @@
 [workspace]
-members = ["api", "calls", "client", "command", "computer", "sync", "ui", "web", "shell", "app", "apps/*"]
+members = ["api", "calls", "client", "command", "computer", "engine", "sync", "ui", "web", "shell", "app", "apps/*"]
 resolver = "3"
 
 [workspace.package]
@@ -15,6 +15,7 @@ ows-api = { path = "api" }
 ows-calls = { path = "calls" }
 ows-client = { path = "client" }
 ows-computer = { path = "computer" }
+ows-engine = { path = "engine" }
 ows-ui = { path = "ui" }
 ows-shell = { path = "shell" }
 ows-web = { path = "web" }
@@ -54,6 +55,13 @@ semver = { version = "1", features = ["serde"] }
 windows-registry = "0.6"
 futures-channel = "0.3"
 futures-util = "0.3"
+# Google's WebRTC library, for calls, as LiveKit builds and binds it. The build fetches the library, 110 to 270 MB, or
+# takes it from the folder LK_CUSTOM_WEBRTC names. It is pinned with what it fetches (decision 0138).
+libwebrtc = "=0.5.2"
+# The camera: AVFoundation on a Mac, by the bindings the rest of the client uses there, and Media Foundation and
+# Video4Linux by one crate.
+objc2-av-foundation = { version = "0.3", default-features = false }
+nokhwa = { version = "0.10.11", default-features = false }
 
 # The names of functions stay in a release: a report of an unexpected end is of no use without them.
 [profile.release]
