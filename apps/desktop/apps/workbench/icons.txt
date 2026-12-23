@@ -1,0 +1,12 @@
+# Material Symbols this app draws beyond ui/icons/names.txt.
+article
+assignment
+ballot
+database
+draw
+folder_shared
+movie
+picture_as_pdf
+slideshow
+table
+verified_user
