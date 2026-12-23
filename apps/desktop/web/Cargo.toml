@@ -1,0 +1,48 @@
+[package]
+name = "ows-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# A real window with a real page, driven without a person and without taking the focus, with pictures.
+testing = ["ows-ui/testing", "dep:ows-shell", "ows-shell/testing", "dep:image", "dep:raw-window-handle"]
+
+[dependencies]
+anyhow.workspace = true
+futures-channel.workspace = true
+futures-util.workspace = true
+gpui.workspace = true
+gpui-component.workspace = true
+gpui_platform.workspace = true
+image = { workspace = true, optional = true }
+ows-client.workspace = true
+ows-shell = { workspace = true, optional = true }
+ows-ui.workspace = true
+raw-window-handle = { version = "0.6", optional = true }
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+
+# The system's own web view, beneath what GPUI draws: `gpui::NativeView`.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "NSAppearance", "NSColor", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSOpenPanel", "NSPanel", "NSPasteboard", "NSPrintInfo", "NSPrintOperation", "NSResponder", "NSSavePanel", "NSView", "NSWindow", "NSEvent", "NSText", "NSApplication", "NSGraphics", "NSRunningApplication", "NSWorkspace"] }
+objc2-foundation = "0.3"
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "bitflags", "objc2-app-kit", "objc2-core-foundation", "WKContentRuleList", "WKContentRuleListStore", "WKContentWorld", "WKDownload", "WKDownloadDelegate", "WKFindConfiguration", "WKFindResult", "WKFrameInfo", "WKHTTPCookieStore", "WKNavigation", "WKNavigationAction", "WKNavigationDelegate", "WKNavigationResponse", "WKOpenPanelParameters", "WKPreferences", "WKScriptMessage", "WKScriptMessageHandler", "WKSecurityOrigin", "WKSnapshotConfiguration", "WKUIDelegate", "WKUserContentController", "WKUserScript", "WKWebView", "WKWebViewConfiguration", "WKWebpagePreferences", "WKWebsiteDataRecord", "WKWebsiteDataStore", "WKWindowFeatures"] }
+
+# WebView2 and WebKitGTK, as children of the window: they cover what GPUI draws, and are hidden for it.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+gpui-webview = "=1.1.0"
+wry = "0.57"
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "2.0"
+
+# Windows live on the main thread, where a test harness runs nothing.
+[[test]]
+name = "pages"
+harness = false
+required-features = ["testing"]

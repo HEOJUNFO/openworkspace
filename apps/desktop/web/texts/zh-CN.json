@@ -1,0 +1,23 @@
+{
+  "web.back": "返回",
+  "web.browser": "在浏览器中打开",
+  "web.ended": "页面已停止运行。已保存的内容仍在工作区中。",
+  "web.find": "在此页面中查找",
+  "web.find.close": "关闭",
+  "web.find.next": "下一个匹配项",
+  "web.find.none": "无匹配项",
+  "web.find.previous": "上一个匹配项",
+  "web.leave.action": "放弃更改",
+  "web.leave.lead": "此页面的最新更改尚未保存到工作区。如果现在离开，这些更改将丢失。",
+  "web.leave.title": "不保存就离开？",
+  "web.notSaved": "无法保存“{name}”。",
+  "web.offline": "目前无法连接到工作区。",
+  "web.opening": "正在打开",
+  "web.other": "无法打开此页面。",
+  "web.saved": "已保存“{name}”",
+  "web.saving": "正在保存您的更改",
+  "web.show": "在文件夹中显示",
+  "web.signedOut": "您的会话已结束，请重新登录。",
+  "web.text.broken": "此内容无法在这里按原有版式显示。",
+  "web.unsupported": "此页面无法在这里的应用内显示，将改为在浏览器中打开。"
+}

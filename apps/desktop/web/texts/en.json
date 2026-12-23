@@ -1,0 +1,23 @@
+{
+  "web.back": "Go back",
+  "web.browser": "Open in the browser",
+  "web.ended": "The page stopped. What was saved is in the workspace.",
+  "web.find": "Find on this page",
+  "web.find.close": "Close",
+  "web.find.next": "Next match",
+  "web.find.none": "No matches",
+  "web.find.previous": "Previous match",
+  "web.leave.action": "Discard changes",
+  "web.leave.lead": "The latest changes on this page have not reached the workspace. If you leave now, they are lost.",
+  "web.leave.title": "Leave without saving?",
+  "web.notSaved": "{name} could not be saved.",
+  "web.offline": "The workspace cannot be reached right now.",
+  "web.opening": "Opening",
+  "web.other": "The page could not be opened.",
+  "web.saved": "Saved {name}",
+  "web.saving": "Saving your changes",
+  "web.show": "Show in folder",
+  "web.signedOut": "Your session has ended. Sign in again.",
+  "web.text.broken": "This text cannot be shown with its own layout here.",
+  "web.unsupported": "This page cannot be shown inside the app here. It opens in your browser instead."
+}
