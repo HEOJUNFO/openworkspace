@@ -111,6 +111,18 @@ impl Settings {
         this
     }
 
+    /// Opens one of the parts, the client's own or an app's, by its id: `settings/<part>`.
+    pub fn show(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((part, ..)) = PARTS.into_iter().find(|(_, own, ..)| *own == id) {
+            (self.part, self.added) = (part, None);
+        } else if let Some(part) = SettingsPart::all(cx).into_iter().find(|it| it.id == id) {
+            let view = || (part.view)(window, cx);
+            self.views.entry(part.id).or_insert_with(view);
+            self.added = Some(part.id);
+        }
+        cx.notify();
+    }
+
     fn read(&mut self, cx: &mut Context<Self>) {
         cx.read::<PreferenceGet>("", PreferenceGetInput::default(), |this, answer, _| {
             this.told.take(answer.map(|answer| answer.apps));
@@ -524,10 +536,7 @@ impl Render for Settings {
                     .child(cx.text(part.name))
                     .named(format!("settings {}", part.id))
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        let view = || (part.view)(window, cx);
-                        this.views.entry(part.id).or_insert_with(view);
-                        this.added = Some(part.id);
-                        cx.notify();
+                        this.show(part.id, window, cx);
                     }))
             })
             .collect();

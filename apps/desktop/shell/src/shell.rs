@@ -251,6 +251,10 @@ impl Shell {
             return self.open(At::Settings, None, window, cx);
         }
         let entry = self
+            if let Some(part) = route.part(1) {
+                self.settings
+                    .update(cx, |settings, cx| settings.show(part, window, cx));
+            }
             .entries
             .iter()
             .position(|entry| entry.routes.contains(&first.as_str()));
