@@ -1,1 +1,2 @@
 workspace.module.list
+workspace.task.cancel

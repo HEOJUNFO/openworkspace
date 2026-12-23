@@ -1,0 +1,3 @@
+translation.status.get
+translation.message.translate
+translation.automatic.set
