@@ -1,14 +1,16 @@
 //! Where flows begin: a box to describe one in words, an empty one, one from a file, and the templates by what they
 //! are for. A described flow is a proposal a model wrote; it is saved off, and runs only once a person turned it on.
 
+mod templates;
+
 use crate::{
-    draw::{marks, page, pill, searched},
+    draw::{marks, page, pill},
     flow::{self, Plain},
     import,
 };
 use gpui::{
-    App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString,
-    Subscription, Window, div, prelude::*, px,
+    AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
+    Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable,
@@ -17,100 +19,20 @@ use gpui_component::{
 };
 use ows_api::automation::{FlowDraft, TemplateList};
 use ows_ui::{
-    CallError, Calls, Loaded, Named, Off, Paints, Route, Words, Workspace, open,
+    CallError, Calls, Loaded, Named, Paints, Words, Workspace,
     parts::{card, column, icon_button, quiet, row, symbol, toast_problem, waiting_rows},
 };
 use serde_json::{Value, json};
+use templates::{Approval, Template, topic_name};
 
-/// The topics of the templates the workspace brings. The first owns the card; the others find it too.
-const TOPICS: [(&str, &[&str]); 18] = [
-    ("summarize", &["files", "ai"]),
-    ("brief", &["reports", "files", "ai"]),
-    ("research", &["reports", "ai"]),
-    ("new-file", &["team", "files"]),
-    ("reviewed-announcement", &["team"]),
-    ("addressed-announcement", &["team"]),
-    ("meeting-minutes", &["meetings", "ai"]),
-    ("meeting-notes-doc", &["meetings", "files"]),
-    ("meeting-action-tasks", &["tasks", "meetings"]),
-    ("meeting-preparation", &["meetings", "ai"]),
-    ("meeting-followup-calendar", &["meetings", "tasks"]),
-    ("meeting-followup-mail", &["mail", "meetings"]),
-    ("meeting-report-delivery", &["reports", "meetings"]),
-    ("personal-weekly-report", &["reports", "files"]),
-    ("personal-mail-followups", &["mail", "tasks"]),
-    ("watch-sources-weekly", &["reports", "ai"]),
-    ("org-database-sync", &["sync"]),
-    ("org-api-sync", &["sync"]),
-];
 const NEEDS: [&str; 9] = [
     "history", "effects", "source", "target", "state", "action", "schedule", "binding", "starter",
 ];
 
-#[derive(Clone)]
-struct Template {
-    id: String,
-    category: String,
-    name: SharedString,
-    lead: SharedString,
-    steps: Vec<SharedString>,
-    definition: Option<Value>,
-    missing: Option<String>,
-}
-impl Template {
-    fn read(answer: &Value, cx: &App) -> Self {
-        let text = |key: &str| answer[key].as_str().unwrap_or_default().to_owned();
-        let id = text("id");
-        let own = |part: &str, given: String| {
-            cx.language()
-                .text_if(&format!("flows.template.{id}.{part}"))
-                .unwrap_or_else(|| given.into())
-        };
-        let steps = answer["steps"].as_array().into_iter().flatten().enumerate();
-        Self {
-            category: text("category"),
-            name: own("name", text("name")),
-            lead: own("description", text("description")),
-            steps: steps
-                .map(|(at, step)| {
-                    own(
-                        &format!("step{}", at + 1),
-                        step.as_str().unwrap_or_default().to_owned(),
-                    )
-                })
-                .collect(),
-            definition: answer.get("definition").cloned(),
-            missing: answer["missing"][0].as_str().map(str::to_owned),
-            id,
-        }
-    }
-    fn topics(&self) -> Vec<&'static str> {
-        if let Some((_, topics)) = TOPICS.iter().find(|(id, _)| *id == self.id) {
-            return topics.to_vec();
-        }
-        vec![match self.category.as_str() {
-            "ai" => "ai",
-            "files" => "files",
-            _ => "other",
-        }]
-    }
-    fn has(&self, query: &str, cx: &App) -> bool {
-        let topics = self.topics().into_iter().map(|topic| topic_name(topic, cx));
-        let all: Vec<_> = [self.name.clone(), self.lead.clone()]
-            .into_iter()
-            .chain(self.steps.iter().cloned())
-            .chain(topics)
-            .collect();
-        all.join(" ").to_lowercase().contains(query)
-    }
-}
-fn topic_name(topic: &str, cx: &App) -> SharedString {
-    cx.text(&format!("flows.templates.{topic}"))
-}
-
 pub struct Discover {
     answer: Loaded<Value>,
     templates: Vec<Template>,
+    approvals: Vec<Approval>,
     description: Entity<TextareaState>,
     search: Entity<InputState>,
     topic: Option<&'static str>,
@@ -150,6 +72,7 @@ impl Discover {
         let mut this = Self {
             answer: Loaded::Waiting,
             templates: vec![],
+            approvals: vec![],
             description,
             search,
             topic: None,
@@ -170,6 +93,17 @@ impl Discover {
             }
             this.answer.take(answer);
         });
+        if Workspace::of(cx).has("approvals") {
+            cx.work(
+                |api| api.call_value("approvals.template.starters", &json!({})),
+                |this, answer, cx| {
+                    let answer = answer.unwrap_or_default();
+                    let starters = answer["starters"].as_array().into_iter().flatten();
+                    this.approvals = starters.map(|one| Approval::read(one, cx)).collect();
+                    cx.notify();
+                },
+            );
+        }
     }
 
     /// Whether a model can write a flow here: `ready`, or why not.
@@ -294,7 +228,7 @@ impl Discover {
                                 cx.stop_propagation();
                             }
                         }))
-                        .child(Textarea::new(&self.description).off(making, cx))
+                        .child(Textarea::new(&self.description).disabled(making))
                         .named("description"),
                 )
                 .children(self.problem.clone().map(|problem| {
@@ -454,187 +388,6 @@ impl Discover {
                 .when(many > 1, |star| star.child(arrows)),
         )
     }
-    fn lacks(&self, template: &Template, cx: &App) -> Div {
-        let why = template.missing.clone().map_or_else(
-            || cx.text("flows.templates.unavailable"),
-            SharedString::from,
-        );
-        div().text_size(px(12.)).child(why)
-    }
-
-    fn card(&self, template: &Template, cx: &mut Context<Self>) -> Div {
-        let id = template.id.clone();
-        let open = self.unfolded.as_ref() == Some(&id);
-        let fold = {
-            let id = id.clone();
-            row()
-                .id(SharedString::from(format!("steps {id}")))
-                .relative()
-                .gap(px(4.))
-                .cursor_pointer()
-                .text_size(px(13.))
-                .text_color(cx.paint().primary)
-                .child(
-                    symbol(if open {
-                        "keyboard_arrow_up"
-                    } else {
-                        "keyboard_arrow_down"
-                    })
-                    .size(px(18.)),
-                )
-                .child(cx.text("flows.chart.steps"))
-                .on_click(cx.listener({
-                    let id = id.clone();
-                    move |this, _, _, cx| {
-                        this.unfolded = (this.unfolded.as_ref() != Some(&id)).then(|| id.clone());
-                        cx.notify();
-                    }
-                }))
-                .named(format!("steps {id}"))
-        };
-        let steps = template.steps.iter().enumerate().map(|(at, step)| {
-            row()
-                .items_start()
-                .gap(px(8.))
-                .text_size(px(13.))
-                .child(quiet(SharedString::from((at + 1).to_string()), cx))
-                .child(div().min_w_0().child(step.clone()))
-        });
-        let named = cx.text_with(
-            "flows.templates.useNamed",
-            &[("name", template.name.clone().into())],
-        );
-        card(cx).w(px(330.)).p(px(16.)).child(
-            column()
-                .gap(px(8.))
-                .child(
-                    div()
-                        .font_weight(FontWeight::BOLD)
-                        .child(template.name.clone()),
-                )
-                .child(quiet(template.lead.clone(), cx))
-                .children(
-                    template
-                        .definition
-                        .as_ref()
-                        .map(|definition| marks(definition, 5, cx)),
-                )
-                .child(fold)
-                .when(open, |card| {
-                    card.child(column().gap(px(4.)).children(steps))
-                })
-                .children(template.definition.is_none().then(|| {
-                    self.lacks(template, cx)
-                        .text_color(cx.paint().on_surface_variant)
-                }))
-                .child(
-                    row().child(
-                        Button::new(SharedString::from(format!("use {id}")))
-                            .disabled(template.definition.is_none())
-                            .loading(self.making.as_ref() == Some(&id))
-                            .label(cx.text("flows.templates.use"))
-                            .accessibility_label(named)
-                            .on_click(cx.listener({
-                                let id = id.clone();
-                                move |this, _, window, cx| this.start(&id, window, cx)
-                            }))
-                            .named(format!("use {id}")),
-                    ),
-                ),
-        )
-    }
-
-    fn templates(&self, cx: &mut Context<Self>) -> Div {
-        let query = self.search.read(cx).value().trim().to_lowercase();
-        let shown: Vec<_> = self
-            .templates
-            .iter()
-            .filter(|one| self.topic.is_none_or(|topic| one.topics().contains(&topic)))
-            .filter(|one| query.is_empty() || one.has(&query, cx))
-            .cloned()
-            .collect();
-        let mut topics: Vec<&'static str> = vec![];
-        for topic in self.templates.iter().flat_map(Template::topics) {
-            if !topics.contains(&topic) {
-                topics.push(topic);
-            }
-        }
-        let approvals = Workspace::of(cx).has("approvals");
-        let pills: Vec<_> = std::iter::once(None)
-            .chain(topics.iter().copied().map(Some))
-            .map(|topic| {
-                let label = topic.map_or_else(
-                    || cx.text("flows.studio.all"),
-                    |topic| topic_name(topic, cx),
-                );
-                let id = format!("topic {}", topic.unwrap_or("all"));
-                pill(id, label, self.topic == topic, cx).on_click(cx.listener(
-                    move |this, _, _, cx| {
-                        this.topic = topic;
-                        cx.notify();
-                    },
-                ))
-            })
-            .collect();
-        let mut groups: Vec<(&'static str, Vec<Template>)> = vec![];
-        for template in shown {
-            let topic = self.topic.unwrap_or_else(|| template.topics()[0]);
-            match groups.iter_mut().find(|(known, _)| *known == topic) {
-                Some((_, templates)) => templates.push(template),
-                None => groups.push((topic, vec![template])),
-            }
-        }
-        let head = |text: SharedString| {
-            div()
-                .mt(px(16.))
-                .mb(px(8.))
-                .text_size(px(16.))
-                .font_weight(FontWeight::BOLD)
-                .child(text)
-        };
-        let none = groups.is_empty();
-        let groups: Vec<_> = groups
-            .into_iter()
-            .map(|(topic, templates)| {
-                let cards: Vec<_> = templates.iter().map(|one| self.card(one, cx)).collect();
-                column()
-                    .child(head(topic_name(topic, cx)))
-                    .child(row().flex_wrap().items_start().gap(px(12.)).children(cards))
-            })
-            .collect();
-        column()
-            .gap(px(12.))
-            .child(
-                div()
-                    .max_w(px(480.))
-                    .child(searched("search-templates", &self.search)),
-            )
-            .child(row().flex_wrap().gap(px(8.)).children(pills))
-            .when(none && !self.templates.is_empty(), |list| {
-                list.child(quiet(cx.text("flows.catalog.empty"), cx))
-            })
-            .children(groups)
-            .when(
-                approvals && self.topic.is_none() && query.is_empty(),
-                |list| {
-                    list.child(
-                        column()
-                            .child(head(cx.text("flows.templates.approvals")))
-                            .child(
-                                row().child(
-                                    Button::new("approval-templates")
-                                        .icon(symbol("approval"))
-                                        .label(cx.text("flows.templates.useApprovalStarter"))
-                                        .on_click(|_, window, cx| {
-                                            open(Route::of(["approvals", "templates"]), window, cx);
-                                        })
-                                        .named("approval-templates"),
-                                ),
-                            ),
-                    )
-                },
-            )
-    }
 }
 
 impl Render for Discover {
@@ -648,6 +401,7 @@ impl Render for Discover {
                     .child(cx.text("flows.templates.failed"))
                     .child(
                         Button::new("retry")
+                            .outline()
                             .label(cx.text("flows.templates.retry"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.answer = Loaded::Waiting;
@@ -675,6 +429,7 @@ impl Render for Discover {
                         .gap(px(8.))
                         .child(
                             Button::new("scratch")
+                                .outline()
                                 .icon(symbol("add"))
                                 .label(cx.text("flows.discover.scratch"))
                                 .on_click(cx.listener(|_, _, window, cx| from_nothing(window, cx)))
@@ -682,6 +437,7 @@ impl Render for Discover {
                         )
                         .child(
                             Button::new("import")
+                                .outline()
                                 .icon(symbol("upload"))
                                 .label(cx.text("flows.import.button"))
                                 .on_click(cx.listener(|_, _, window, cx| import::ask(window, cx)))
