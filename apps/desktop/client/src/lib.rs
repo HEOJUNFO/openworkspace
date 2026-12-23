@@ -10,6 +10,7 @@ pub mod link;
 pub mod live;
 pub mod release;
 pub mod session;
+pub mod steps;
 pub mod store;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
