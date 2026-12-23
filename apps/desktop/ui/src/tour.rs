@@ -380,7 +380,28 @@ impl Tour {
     }
     /// Scrolls the page something is on until it stands well within the window, or the page goes no further.
     pub fn bring(&mut self, name: &str) {
-        let height = self.update(|window, _| window.viewport_size().height);
+        let size = self.update(|window, _| window.viewport_size());
+        let height = size.height;
+        let moment = Duration::from_millis(60);
+        // It may still be on its way. A long list draws only what is near: that is looked through, up and then down.
+        for _ in 0..20 {
+            if self.sees(name) {
+                break;
+            }
+            self.pass(moment);
+        }
+        for step in 0..100 {
+            if self.sees(name) {
+                break;
+            }
+            let down = px(if step < 20 { 400. } else { -400. });
+            self.send(PlatformInput::Scroll(ScrollEvent {
+                position: point(size.width * 0.6, height / 2.),
+                delta: ScrollDelta::Pixels(point(px(0.), down)),
+                ..Default::default()
+            }));
+            self.pass(moment);
+        }
         let mut before = None;
         loop {
             let at = self.wait(name).center();
