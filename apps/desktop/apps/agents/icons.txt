@@ -1,0 +1,19 @@
+# Material Symbols this app draws, beside the shared ones.
+apps
+assignment_ind
+check_circle
+fact_check
+group
+history
+info
+lightbulb
+link
+link-fill
+lock
+school
+school-fill
+smart_toy
+thumb_up
+verified_user
+verified_user-fill
+warning
