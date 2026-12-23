@@ -21,6 +21,7 @@ use ows_ui::{
     Calls, Named, Paints, Route, Words, open,
     parts::{chip, column, empty, quiet, row, symbol, toast_problem},
 };
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
@@ -62,7 +63,7 @@ impl Library {
         }
     }
 
-    /// Reads who uses what, once the person looks at one of them.
+    /// Reads who uses what and what each asks of a program, once the person looks at one of them.
     fn learn(&mut self, cx: &mut Context<Self>) {
         if self.flows.is_some() {
             return;
@@ -77,6 +78,26 @@ impl Library {
             this.flows = Some(uses.collect());
             cx.notify();
         });
+        #[derive(Deserialize)]
+        struct Known {
+            id: String,
+            requires: Requires,
+        }
+        #[derive(Deserialize)]
+        struct Requires {
+            scopes: Vec<String>,
+        }
+        cx.work(
+            |api| api.get::<Vec<Known>>("/workspace-api/capabilities"),
+            |this, answer, cx| {
+                let known = answer.unwrap_or_default().into_iter();
+                let scopes = known.filter(|one| !one.requires.scopes.is_empty());
+                this.scopes = scopes
+                    .map(|one| (one.id, one.requires.scopes.join(", ")))
+                    .collect();
+                cx.notify();
+            },
+        );
         cx.call::<Plain<TemplateList>>(json!({}), |this, answer, cx| {
             let answer = answer.unwrap_or_default();
             let templates = answer["templates"].as_array().into_iter().flatten();

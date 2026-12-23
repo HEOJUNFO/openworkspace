@@ -4,7 +4,7 @@
 use crate::model::{
     condition::{Condition, Join, Operator, Row, Rules, rules},
     expression::{Part, Piece, Reference, pieces},
-    schedule::{Length, Start, event, is_webhook},
+    schedule::{Length, Start, event},
     tree::{Filter, Kind, Node},
 };
 use gpui::{App, SharedString};
@@ -390,7 +390,7 @@ pub fn starter(definition: &Value, description: Option<&str>, cx: &App) -> Strin
     }
 }
 
-fn comparison(condition: &Condition, cx: &App) -> String {
+pub fn comparison(condition: &Condition, cx: &App) -> String {
     let open = || cx.text("flows.condition.incomplete").to_string();
     let Some(left) = condition.left.as_ref().filter(|_| !condition.missing) else {
         return open();
@@ -560,8 +560,4 @@ pub fn failure(code: &str, detail: Option<&str>, actor: &str, cx: &App) -> Share
         "flows.hint.other".to_owned()
     };
     cx.text_with(&id, &[("name", actor.into())])
-}
-
-pub fn uses_webhook(definition: &Value) -> bool {
-    is_webhook(definition)
 }

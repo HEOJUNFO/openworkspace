@@ -1,5 +1,7 @@
 //! Flows, walked through as a person: `OWS_TOUR=… OWS_TOUR_COOKIE=… cargo test -p ows-flows --test tour -- --ignored`.
 
+mod edit;
+
 use ows_shell::testing::tour;
 use ows_ui::{Language, tour::Tour};
 use std::time::Duration;

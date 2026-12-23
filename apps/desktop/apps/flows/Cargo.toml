@@ -12,6 +12,7 @@ gpui-component.workspace = true
 jiff.workspace = true
 ows-api.workspace = true
 ows-ui.workspace = true
+serde.workspace = true
 # A definition keeps the order its author gave it: a card says the first two inputs of its step.
 serde_json = { workspace = true, features = ["preserve_order"] }
 

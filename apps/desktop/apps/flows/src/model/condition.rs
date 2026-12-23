@@ -375,11 +375,6 @@ pub fn joined(parts: &[String], join: Join) -> String {
     written(&parts.join(&format!(" {} ", join.word())))
 }
 
-/// The rules of a group as a part of the group around it.
-pub fn nested(parts: &[String], join: Join) -> String {
-    format!("({})", parts.join(&format!(" {} ", join.word())))
-}
-
 /// Whether the rules hold for values given by hand, where each names one that was given.
 pub fn holds(rules: &Rules, input: &Value) -> Option<bool> {
     let each = rules.rows.iter().map(|row| match row {

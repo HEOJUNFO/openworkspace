@@ -2,11 +2,59 @@
 //! document whose `do` is a tree of sequences. Nothing here draws. A flow saved here opens unchanged on the page, so
 //! each function writes what its counterpart there writes; `tests/as_the_page.json` holds the two together.
 
+use serde_json::{Value, json};
+
 pub mod condition;
 pub mod expression;
+pub mod inputs;
 pub mod schedule;
 pub mod tree;
 pub mod variables;
+
+/// Sets what a JSON pointer names, making the objects on the way to it, or takes it out.
+pub fn put(definition: &mut Value, pointer: &str, value: Option<Value>) {
+    let mut parts = pointer
+        .split('/')
+        .skip(1)
+        .map(|part| part.replace("~1", "/").replace("~0", "~"))
+        .peekable();
+    let mut at = definition;
+    while let Some(part) = parts.next() {
+        let last = parts.peek().is_none();
+        if let Value::Array(items) = at {
+            let place = part.parse::<usize>().unwrap_or(items.len());
+            match (items.get(place).is_some(), last) {
+                (true, false) => at = &mut items[place],
+                (_, false) => return,
+                (true, true) => {
+                    match value {
+                        Some(value) => items[place] = value,
+                        None => drop(items.remove(place)),
+                    }
+                    return;
+                }
+                (false, true) => return items.extend(value),
+            }
+            continue;
+        }
+        if !at.is_object() {
+            if value.is_none() {
+                return;
+            }
+            *at = json!({});
+        }
+        let Value::Object(fields) = at else { return };
+        if !last {
+            at = fields.entry(part).or_insert_with(|| json!({}));
+            continue;
+        }
+        match value {
+            Some(value) => drop(fields.insert(part, value)),
+            None => drop(fields.shift_remove(&part)),
+        }
+        return;
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -17,6 +65,20 @@ mod tests {
         variables,
     };
     use serde_json::{Value, json};
+
+    #[test]
+    fn a_field_is_put_where_its_pointer_says() {
+        let mut task = json!({ "call": "a", "with": { "list": ["x", "y"] } });
+        super::put(&mut task, "/with/list/1", Some(json!("z")));
+        super::put(&mut task, "/with/list/2", Some(json!("w")));
+        super::put(&mut task, "/with/list/0", None);
+        super::put(&mut task, "/with/a~1b/c", Some(json!(1)));
+        super::put(&mut task, "/without/c", None);
+        assert_eq!(
+            task,
+            json!({ "call": "a", "with": { "list": ["z", "w"], "a/b": { "c": 1 } }, "without": {} })
+        );
+    }
 
     fn page() -> Value {
         serde_json::from_str(include_str!("../../tests/as_the_page.json")).unwrap()

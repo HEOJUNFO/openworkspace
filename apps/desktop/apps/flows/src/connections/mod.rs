@@ -1,7 +1,7 @@
 //! The accounts and services flows may use: the person's own, those shared with them, those they could connect, and the
 //! data nodes the organization published. What only an administrator does stands in Admin.
 
-mod data;
+pub mod data;
 mod server;
 
 use crate::draw::{page, typed};

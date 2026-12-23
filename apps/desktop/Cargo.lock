@@ -6103,6 +6103,7 @@ dependencies = [
  "ows-api",
  "ows-shell",
  "ows-ui",
+ "serde",
  "serde_json",
 ]
 

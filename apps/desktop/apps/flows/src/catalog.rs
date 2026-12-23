@@ -213,28 +213,6 @@ const COMMON: [&str; 8] = [
     "calendar.event.create",
 ];
 
-/// The apps' groups, by the ids of their modules, so that they are the same in every language.
-pub fn group(module: &str) -> &'static str {
-    match module {
-        "mail" | "outbound" | "chat" | "calendar" | "contacts" | "notifications" => {
-            "flows.groups.communication"
-        }
-        "drive" | "files" | "office" | "exchange" | "sites" | "forms" | "nextcloud" | "media" => {
-            "flows.groups.files"
-        }
-        "meet" | "rtc" | "minutes" | "recording" | "transcription" | "translation" => {
-            "flows.groups.meetings"
-        }
-        "automation" | "projects" | "approvals" | "decisions" | "todos" | "workbench" => {
-            "flows.groups.work"
-        }
-        "copilot" | "knowledge" | "models" | "agent" | "agents" | "skills" => "flows.groups.ai",
-        "workspace" | "organization" | "identity" | "admin" | "authorization" | "region"
-        | "localization" | "security" => "flows.groups.workspace",
-        _ => "flows.groups.other",
-    }
-}
-
 #[derive(Clone)]
 pub enum Choice {
     /// A block of the flow itself, and the list a suggestion found for it.
@@ -484,6 +462,9 @@ impl Catalog {
 
     pub fn function(&self, name: &str) -> Option<&Rc<Function>> {
         self.functions.as_ref()?.get(*self.named.get(name)?)
+    }
+    pub fn functions(&self) -> impl Iterator<Item = &Rc<Function>> {
+        self.functions.iter().flatten()
     }
     pub fn event(&self, kind: &str) -> Option<&Rc<Event>> {
         let events = self.events.as_ref()?;

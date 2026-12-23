@@ -226,3 +226,51 @@ impl Render for Flows {
             )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use ows_ui::Language;
+    use std::{fs, path::Path};
+
+    fn sources(folder: &Path, all: &mut Vec<(String, String)>) {
+        for file in fs::read_dir(folder).unwrap() {
+            let path = file.unwrap().path();
+            if path.is_dir() {
+                sources(&path, all);
+            } else {
+                let code = fs::read_to_string(&path).unwrap();
+                all.push((path.display().to_string(), code));
+            }
+        }
+    }
+
+    /// Every text the code names is there, in both languages. Most are the page's own: one that is renamed there fails
+    /// here.
+    #[test]
+    fn texts_are_complete() {
+        ows_ui::texts::check(
+            include_str!("../texts/en.json"),
+            include_str!("../texts/zh-CN.json"),
+            &[],
+            &["flows."],
+        );
+        super::entry();
+        let mut all = vec![];
+        sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
+        let mut missing = vec![];
+        for (file, code) in &all {
+            for word in code.split('"').skip(1).step_by(2) {
+                let is_id = word.starts_with("flows.")
+                    && !word.ends_with('.')
+                    && word
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || b".-_".contains(&byte));
+                let there = |language: Language| language.text_if(word).is_some();
+                if is_id && !(there(Language::English) && there(Language::Chinese)) {
+                    missing.push(format!("{word} in {file}"));
+                }
+            }
+        }
+        assert!(missing.is_empty(), "no text for {missing:#?}");
+    }
+}

@@ -41,6 +41,15 @@ impl Flow {
         };
         flows.into_iter().filter_map(Self::read).collect()
     }
+    pub fn set_name(&mut self, name: String) {
+        self.view.name = name;
+    }
+    /// The draft now uses the newer version of what stands at `pointer`.
+    pub fn upgraded(&mut self, pointer: &str) {
+        if let Some(newer) = &mut self.view.node_upgrades {
+            newer.retain(|one| !pointer.starts_with(&format!("{}/", one.pointer)));
+        }
+    }
     /// Whether the person may start it by hand.
     pub fn by_hand(&self) -> bool {
         self.definition.get("schedule").is_none()

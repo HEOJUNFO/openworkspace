@@ -546,6 +546,31 @@ struct Asked {
     required: bool,
     input: Entity<InputState>,
 }
+impl Asked {
+    fn control(&self, cx: &App) -> Div {
+        let name = format!("value {}", self.name);
+        if self.kind != "boolean" {
+            return typed(&name, &self.input);
+        }
+        let options = vec![
+            (SharedString::default(), "\u{2014}".into()),
+            ("true".into(), cx.text("flows.panel.yes")),
+            ("false".into(), cx.text("flows.panel.no")),
+        ];
+        let input = self.input.clone();
+        let chosen = move |value: SharedString, window: &mut Window, cx: &mut App| {
+            input.update(cx, |input, cx| input.set_value(value, window, cx));
+            window.refresh();
+        };
+        let current = self.input.read(cx).value();
+        div().child(choice_button(
+            SharedString::from(name),
+            &current,
+            options,
+            chosen,
+        ))
+    }
+}
 impl Fields {
     pub fn new(schema: &Value, window: &mut Window, cx: &mut App) -> Self {
         let required = schema["required"].as_array().cloned().unwrap_or_default();
@@ -564,6 +589,13 @@ impl Fields {
     }
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+    /// Draws the view again as the values change.
+    pub fn follow<V: 'static>(&self, cx: &mut Context<V>) -> Vec<Subscription> {
+        let inputs = self.0.iter();
+        inputs
+            .map(|asked| cx.observe(&asked.input, |_, _, cx| cx.notify()))
+            .collect()
     }
     pub fn values(&self, cx: &App) -> Value {
         let mut values = Map::new();
@@ -595,7 +627,7 @@ impl Fields {
                             .clone()
                             .map(|hint| quiet(hint, cx).text_size(px(12.))),
                     )
-                    .child(typed(&format!("value {}", asked.name), &asked.input)),
+                    .child(asked.control(cx)),
                 cx,
             )
         }))
