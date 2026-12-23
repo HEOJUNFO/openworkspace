@@ -309,6 +309,7 @@ export default {
   "flows.event.identity.delegation.appointed": "智能体已获委任",
   "flows.event.identity.delegation.ended": "委托已结束",
   "flows.event.identity.delegation.updated": "委托已更新",
+  "flows.event.identity.desktop.connected": "桌面应用已连接",
   "flows.event.identity.grant.item.created": "授权项已创建",
   "flows.event.identity.grant.item.narrowed": "授权项已缩小范围",
   "flows.event.identity.grant.item.revoked": "授权项已撤销",
