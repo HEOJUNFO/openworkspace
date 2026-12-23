@@ -1,0 +1,41 @@
+[package]
+name = "ows-sync"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# A file system in memory and a stand-in for Drive that fail where a test says so.
+testing = ["dep:fastrand", "ows-client/testing"]
+
+[dependencies]
+fastrand = { version = "2.5", optional = true }
+getrandom.workspace = true
+icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data", "utf8_iter"] }
+jiff.workspace = true
+mime_guess = { version = "2.0", default-features = false }
+# What the system tells about a changed folder: FSEvents, inotify and ReadDirectoryChangesW.
+notify = "9.0"
+ows-api.workspace = true
+ows-client.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+# Renames that never replace, and exchanges, which the standard library does not have.
+rustix = { version = "1.1", features = ["fs", "process"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
+
+[target.'cfg(windows)'.dependencies]
+# What a file is, whatever it is called: the standard library has no stable name for it on Windows.
+file-id = "0.2.3"
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_Shell"] }
+
+[dev-dependencies]
+ows-sync = { path = ".", features = ["testing"] }

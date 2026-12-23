@@ -1,5 +1,5 @@
 [workspace]
-members = ["api", "client", "command", "computer", "ui", "web", "shell", "app", "apps/*"]
+members = ["api", "client", "command", "computer", "sync", "ui", "web", "shell", "app", "apps/*"]
 resolver = "3"
 
 [workspace.package]
@@ -17,6 +17,7 @@ ows-computer = { path = "computer" }
 ows-ui = { path = "ui" }
 ows-shell = { path = "shell" }
 ows-web = { path = "web" }
+ows-sync = { path = "sync" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11", "runtime_shaders"] }
 gpui-component = "=1.1.0"
