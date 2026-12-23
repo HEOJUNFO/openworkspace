@@ -1,0 +1,24 @@
+# The forms' views, and what can be done with a form.
+add
+arrow_back
+content_copy
+dataset
+delete
+draft
+edit
+edit_note
+keyboard_arrow_up
+keyboard_arrow_down
+fact_check
+group
+inbox
+link
+list_alt
+lock
+more_vert
+open_in_new
+public
+search
+send
+table
+wand_stars

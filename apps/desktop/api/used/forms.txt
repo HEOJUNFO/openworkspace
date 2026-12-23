@@ -1,0 +1,11 @@
+forms.ai.draft
+forms.form.create
+forms.form.delete
+forms.form.fields
+forms.form.get
+forms.form.list
+forms.form.publish
+forms.form.unpublish
+forms.form.update
+forms.policy.get
+forms.templates.list
