@@ -117,7 +117,7 @@ export const skinClasses: readonly string[] = [
   "ph-template-categories", "ph-template-choice", "ph-template-dialog", "ph-template-empty", "ph-template-filters", "ph-template-peek", "ph-template-picture", "ph-template-preview", "ph-template-row", "ph-template-tab", "ph-template-tabs", "ph-templates", "ph-templates-head", "ph-templates-inner", "ph-thumb",
   "ph-thumb-doc", "ph-thumb-plain", "ph-thumb-sheet", "ph-thumb-slide", "ph-thumb-tabs", "ph-width", "phone-drawer",
   "phone-drawer-head", "pinned", "placed", "planned", "popover", "popover-items", "popover-positioner", "popover-trigger", "pp-avatar", "pp-avatar-departed", "pp-badge",
-  "pp-detail", "pp-end", "pp-field", "pp-heading", "pp-list", "pp-mentions", "pp-name", "pp-name-row", "pp-option", "pp-popup",
+  "pp-detail", "pp-end", "pp-field", "pp-heading", "pp-list", "pp-mentions", "pp-name", "pp-name-row", "pp-option", "pp-popup", "pp-select",
   "pp-who", "primary", "product-icon", "profile-avatar-actions", "profile-avatar-collections", "profile-avatar-controls",
   "profile-avatar-gallery", "profile-avatar-row", "rp-box", "rp-chip", "rp-disabled", "rp-field", "rp-space", "save-status", "secondary", "setup", "setup-actions", "setup-alive",
   "setup-capabilities", "setup-content", "setup-done", "setup-error", "setup-field", "setup-fold", "setup-frame",
