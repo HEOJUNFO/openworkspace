@@ -151,7 +151,11 @@ fn reads_the_numbers() {
         tour.wait_gone("remove-report");
         press(&mut tour, "analytics-page", "templates");
         press(&mut tour, "analytics-page", "line Time with a customer");
-        tour.wait("request Visit Globex");
+        let listed = (0..80).any(|_| {
+            tour.pass(std::time::Duration::from_millis(100));
+            tour.names().iter().any(|name| name.starts_with("request "))
+        });
+        assert!(listed, "the requests behind the line");
         settle(&mut tour);
         tour.shot("followed");
     }

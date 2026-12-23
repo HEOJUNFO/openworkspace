@@ -16,7 +16,8 @@ fn makes_a_template_quickly() {
         };
         let chinese = language == Language::Chinese;
         tour.click("templates");
-        tour.wait("line Time with a customer");
+        tour.wait("templates-page");
+        settle(&mut tour);
         settle(&mut tour);
         tour.shot("all");
         let starter = if chinese { "简易请假" } else { "Time off" };

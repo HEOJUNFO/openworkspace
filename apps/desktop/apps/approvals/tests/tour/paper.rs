@@ -92,6 +92,9 @@ fn writes_a_request() {
         tour.write("18");
         settle(&mut tour);
         tour.shot("rows");
+        press(&mut tour, "paper", "add-row Costs");
+        press(&mut tour, "paper", "remove-row 3");
+        tour.wait_gone("remove-row 3");
         press(&mut tour, "paper", "How sure are you?: 4");
         press(&mut tour, "paper", "field How important is it?");
         press(&mut tour, "paper", "Rooms: Morning Large");

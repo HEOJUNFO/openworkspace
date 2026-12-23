@@ -1,5 +1,5 @@
-//! A new request for a project, as the project opens it. The walk needs a project named "Atlas launch" with a file and
-//! an approved request.
+//! A new request for a project, as the project opens it. The walk needs a project named "Atlas launch" with a file,
+//! "Supplier offer.txt", and an approved request.
 
 use crate::common::*;
 use ows_ui::{Route, Workspace, open};
@@ -33,7 +33,7 @@ fn asks_for_a_project() {
         settle(&mut tour);
         tour.keys("enter");
         tour.wait("paper");
-        tour.wait("project file Atlas budget");
+        tour.wait("project file Supplier offer.txt");
         settle(&mut tour);
         tour.shot("paper");
         press(&mut tour, "paper", "field Customer");
@@ -48,7 +48,7 @@ fn asks_for_a_project() {
             field.top() + gpui::px(170.),
         ));
         settle(&mut tour);
-        press(&mut tour, "paper", "project file Atlas budget");
+        press(&mut tour, "paper", "project file Supplier offer.txt");
         settle(&mut tour);
         pick(
             &mut tour,

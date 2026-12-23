@@ -17,8 +17,8 @@ fn lists() {
             tour.shot(view);
         }
         tour.click("awaiting_me");
-        tour.wait("request Visit Globex");
-        tour.click("request Visit Initech");
+        settle(&mut tour);
+        press(&mut tour, "requests", "request Visit Initech");
         tour.wait("approve");
         settle(&mut tour);
         tour.shot("request");

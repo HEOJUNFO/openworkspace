@@ -52,6 +52,12 @@ fn keeps_a_draft_and_what_is_linked() {
         tour.wait("file Budget tracker");
         settle(&mut tour);
         tour.click("file Budget tracker");
+        tour.click("find-file");
+        tour.keys("cmd-a");
+        tour.write("Team handbook");
+        tour.wait("file Team handbook");
+        settle(&mut tour);
+        tour.click("file Team handbook");
         tour.click("confirm");
         tour.wait_gone("confirm");
         press(&mut tour, "paper", "link-requests");
@@ -97,7 +103,23 @@ fn keeps_a_draft_and_what_is_linked() {
         tour.wait("request-menu");
         settle(&mut tour);
         tour.shot("sent");
-        tour.click("comment");
+        // The files are taken along in the versions that were submitted.
+        let folder = std::env::temp_dir().join(of_now("ows-approvals"));
+        std::fs::create_dir_all(&folder).unwrap();
+        tour.answer([folder.clone()]);
+        press(&mut tour, &format!("open {title}"), "save-all");
+        settle(&mut tour);
+        settle(&mut tour);
+        for name in ["Budget tracker", "Team handbook"] {
+            let file = folder.join(format!("{name}.univer.json"));
+            let file = std::fs::read(file).expect("a file that was saved");
+            let file: serde_json::Value = serde_json::from_slice(&file).unwrap();
+            assert_eq!(file["name"], name);
+            assert!(file["data"].is_object());
+        }
+        std::fs::remove_dir_all(&folder).unwrap();
+        tour.shot("saved");
+        press(&mut tour, &format!("open {title}"), "comment");
         tour.write("The budget is in the file.");
         tour.click("post");
         settle(&mut tour);
@@ -177,5 +199,40 @@ fn follows_what_happens_meanwhile() {
         settle(&mut tour);
         settle(&mut tour);
         tour.shot("arrows");
+    }
+}
+
+/// Walked as someone who owns the definition "Customer" and is no administrator.
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn asks_to_change_a_definition() {
+    for (look, language) in LOOKS {
+        let Some(mut tour) = begin("approvals-definition", look, language) else {
+            return;
+        };
+        tour.click("new-request");
+        opens(&mut tour, "find-template");
+        settle(&mut tour);
+        if !tour.sees("change-definition") {
+            return;
+        }
+        tour.click("change-definition");
+        opens(&mut tour, "definition-means");
+        tour.shot("definition");
+        tour.click("definition-states");
+        tour.keys("cmd-right");
+        tour.write(&of_now(", Paused"));
+        settle(&mut tour);
+        let paused = tour.names();
+        let paused = paused.iter().find(|name| name.starts_with("watch Paused"));
+        tour.click(&paused.expect("the new state").clone());
+        tour.click("definition-reason");
+        tour.write("Some customers pause for a season.");
+        settle(&mut tour);
+        tour.shot("changed");
+        tour.click("confirm");
+        tour.wait_gone("confirm");
+        settle(&mut tour);
+        tour.shot("asked");
     }
 }

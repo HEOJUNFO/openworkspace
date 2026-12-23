@@ -3,6 +3,7 @@
 
 mod acts;
 mod common;
+mod copies;
 mod design;
 mod kept;
 mod lists;
