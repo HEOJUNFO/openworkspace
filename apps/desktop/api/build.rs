@@ -5,11 +5,12 @@
 use serde_json::{Map, Value};
 use std::{collections::HashMap, env, fmt::Write, fs, path::Path};
 
-const WORDS: [&str; 36] = [
-    "as", "async", "await", "box", "break", "const", "continue", "crate", "do", "dyn", "else",
+const WORDS: [&str; 45] = [
+    "as", "async", "await", "become", "box", "break", "const", "continue", "do", "dyn", "else",
     "enum", "extern", "final", "fn", "for", "gen", "if", "impl", "in", "let", "loop", "macro",
-    "match", "mod", "move", "mut", "override", "pub", "ref", "return", "static", "trait", "type",
-    "use", "where",
+    "match", "mod", "move", "mut", "override", "priv", "pub", "ref", "return", "static", "struct",
+    "trait", "try", "type", "typeof", "unsafe", "unsized", "use", "virtual", "where", "while",
+    "yield",
 ];
 
 fn main() {
@@ -381,6 +382,9 @@ fn field_name(field: &str) -> String {
     let name = snake(field);
     if WORDS.contains(&name.as_str()) {
         format!("r#{name}")
+    } else if ["crate", "self", "super"].contains(&name.as_str()) {
+        // These name a place, and `r#` does not make them a name of anything else.
+        format!("{name}_")
     } else if name.starts_with(|first: char| first.is_ascii_digit()) || name.is_empty() {
         format!("n{name}")
     } else {
