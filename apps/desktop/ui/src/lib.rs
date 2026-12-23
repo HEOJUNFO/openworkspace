@@ -2,6 +2,7 @@
 //! workspace itself. An app is a crate that depends on this one and on no other app.
 
 pub mod assets;
+pub mod files;
 pub mod look;
 pub mod palette;
 pub mod parts;

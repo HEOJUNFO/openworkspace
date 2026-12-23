@@ -2,6 +2,7 @@
 //! picture that cannot be had leaves its place to what stands in for it.
 
 use crate::{Workspace, work};
+use base64::Engine;
 use gpui::{App, Asset, Image, ImageFormat, ImageSource, Img, SharedString, Window, img};
 use std::{future::Future, sync::Arc};
 
@@ -24,11 +25,23 @@ impl Asset for Pictures {
     fn load(place: Place, cx: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         let api = Workspace::try_of(cx).map(|workspace| workspace.api.clone());
         let answer = work::aside(move || {
-            let (kind, bytes) = api?.bytes(&place.path, MOST).ok()?;
+            let (kind, bytes) = match place.path.strip_prefix("data:") {
+                Some(carried) => carried_bytes(carried)?,
+                None => api?.bytes(&place.path, MOST).ok()?,
+            };
             Some(Arc::new(Image::from_bytes(format(&kind, &bytes)?, bytes)))
         });
         async move { answer.await.ok().flatten() }
     }
+}
+
+/// The bytes a record carries itself, such as a contact's picture: `image/png;base64,…`.
+fn carried_bytes(carried: &str) -> Option<(String, Vec<u8>)> {
+    let (kind, bytes) = carried.split_once(";base64,")?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(bytes.trim())
+        .ok()?;
+    Some((kind.to_owned(), bytes))
 }
 
 /// What the bytes are. They say it better than a header does.
@@ -58,7 +71,8 @@ fn format(kind: &str, bytes: &[u8]) -> Option<ImageFormat> {
     })
 }
 
-/// A picture that is there, or none while it is fetched and where it cannot be had.
+/// A picture that is there, or none while it is fetched and where it cannot be had. `path` is a path of the workspace,
+/// or a `data:` address that carries the picture.
 pub fn picture(path: &str, window: &mut Window, cx: &mut App) -> Option<Img> {
     let workspace = Workspace::try_of(cx)?;
     let path = SharedString::from(path.to_owned());

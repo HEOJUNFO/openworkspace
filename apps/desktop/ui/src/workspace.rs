@@ -227,18 +227,25 @@ pub fn open_link(link: &str, window: &mut Window, cx: &mut App) {
         return open(route, window, cx);
     }
     if let Some(path) = link.strip_prefix('/') {
-        cx.open_url(&format!("{address}/{path}"));
+        browse(&format!("{address}/{path}"), cx);
     } else if ["https://", "http://", "mailto:"]
         .iter()
         .any(|scheme| link.starts_with(scheme))
     {
-        cx.open_url(link);
+        browse(link, cx);
     }
 }
 
 /// The page's own form of a place, in the person's browser, where they are signed in already.
 pub fn open_in_browser(route: &Route, cx: &App) {
-    cx.open_url(&format!("{}/{route}", Workspace::of(cx).api.address()));
+    browse(&format!("{}/{route}", Workspace::of(cx).api.address()), cx);
+}
+
+/// Hands an address to the system. The tour, which has no browser, hears it.
+fn browse(address: &str, cx: &App) {
+    #[cfg(feature = "testing")]
+    crate::tour::heard(address);
+    cx.open_url(address);
 }
 
 /// An app of the client. The shell makes its page once, when it is first opened, and keeps it.

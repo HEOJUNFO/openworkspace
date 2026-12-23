@@ -445,3 +445,40 @@ pub fn time_button(
                 }),
         )
 }
+
+/// A button that shows which of a few things is chosen, and a menu to choose another.
+pub fn choice_button<T: Clone + PartialEq + 'static>(
+    id: &'static str,
+    value: &T,
+    choices: Vec<(T, SharedString)>,
+    chosen: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
+) -> impl IntoElement {
+    let value = value.clone();
+    let label = choices
+        .iter()
+        .find(|(choice, _)| *choice == value)
+        .map(|(_, label)| label.clone())
+        .unwrap_or_default();
+    div().relative().named(id).child(
+        Button::new(id)
+            .outline()
+            .label(label)
+            .dropdown_caret(true)
+            .dropdown_menu(move |menu, _, _| {
+                let menu = menu.scrollable(true).max_h(px(320.));
+                choices.iter().fold(menu, |menu, (choice, label)| {
+                    let (choice, chosen) = (choice.clone(), chosen.clone());
+                    let shown = label.clone();
+                    let name = format!("choose {label}");
+                    menu.item(
+                        PopupMenuItem::element(move |_, _| {
+                            div().relative().child(shown.clone()).named(name.clone())
+                        })
+                        .accessibility_label(label.clone())
+                        .checked(choice == value)
+                        .on_click(move |_, window, cx| chosen(choice.clone(), window, cx)),
+                    )
+                })
+            }),
+    )
+}

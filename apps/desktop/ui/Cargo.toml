@@ -12,6 +12,7 @@ testing = ["gpui/test-support", "gpui_platform/test-support", "dep:gpui_platform
 
 [dependencies]
 anyhow.workspace = true
+base64.workspace = true
 futures-channel.workspace = true
 futures-util.workspace = true
 gpui.workspace = true

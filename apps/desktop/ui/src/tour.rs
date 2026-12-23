@@ -7,14 +7,14 @@
 
 use crate::{assets::Assets, look::Look, texts::Language, workspace::speak};
 use gpui::{
-    AnyWindowHandle, App, Bounds, Entity, KeyUpEvent, Keystroke, Modifiers, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, Render,
-    ScrollDelta, ScrollEvent, Window, point, px, size,
+    AnyWindowHandle, App, Bounds, Entity, ExternalPaths, FileDropEvent, KeyUpEvent, Keystroke,
+    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
+    Point, Render, ScrollDelta, ScrollEvent, Window, point, px, size,
 };
 use gpui_component::Root;
 use std::{
     cell::RefCell,
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},
@@ -27,6 +27,17 @@ thread_local! {
     /// Where each named element stood when the window was last drawn, and in which drawing.
     static STANDS: RefCell<HashMap<String, (Bounds<Pixels>, usize)>> = RefCell::default();
     static DRAWN: RefCell<usize> = const { RefCell::new(0) };
+    /// What the person will answer when they are asked for files, and what was opened in the browser.
+    static ANSWERS: RefCell<VecDeque<Vec<PathBuf>>> = RefCell::default();
+    static OPENED: RefCell<Vec<String>> = RefCell::default();
+}
+
+/// The next answer to a dialog for files. None is a dialog that was closed.
+pub(crate) fn answered() -> Option<Vec<PathBuf>> {
+    Some(ANSWERS.with_borrow_mut(|answers| answers.pop_front().unwrap_or_default()))
+}
+pub(crate) fn heard(address: &str) {
+    OPENED.with_borrow_mut(|opened| opened.push(address.to_owned()));
 }
 
 pub(crate) fn stands(name: String, bounds: Bounds<Pixels>, window: &Window) {
@@ -247,6 +258,26 @@ impl Tour {
             delta: ScrollDelta::Pixels(point(px(0.), px(-down))),
             ..Default::default()
         }));
+    }
+
+    /// Says what the person answers when they are asked for files next, or for the place to save one.
+    pub fn answer(&mut self, paths: impl IntoIterator<Item = PathBuf>) {
+        ANSWERS.with_borrow_mut(|answers| answers.push_back(paths.into_iter().collect()));
+    }
+    /// What was handed to the browser since the last time this was asked.
+    pub fn opened(&mut self) -> Vec<String> {
+        OPENED.take()
+    }
+    /// Drops files of the computer on something.
+    pub fn drop_files(&mut self, name: &str, paths: impl IntoIterator<Item = PathBuf>) {
+        let position = self.wait(name).center();
+        let paths = ExternalPaths(paths.into_iter().collect());
+        self.send(PlatformInput::FileDrop(FileDropEvent::Entered {
+            position,
+            paths,
+        }));
+        self.send(PlatformInput::FileDrop(FileDropEvent::Pending { position }));
+        self.send(PlatformInput::FileDrop(FileDropEvent::Submit { position }));
     }
 
     /// Types into whatever has the focus.
