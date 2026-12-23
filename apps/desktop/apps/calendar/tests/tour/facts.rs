@@ -265,3 +265,74 @@ fn options_light_in_chinese() {
 fn options_dark_in_english() {
     views(DARK);
 }
+
+/// A whole day with a reminder at a time of one's own, and an answer for whoever invites someone who is away.
+fn whole(how: (&str, Language)) {
+    let Some(mut tour) = open("calendar-whole", how) else {
+        return;
+    };
+    let tour = &mut tour;
+    let title = own("whole");
+    go(tour, "#/calendar?create=event");
+    tour.wait("event-title");
+    if tour.sees("more-options") {
+        tour.click("more-options");
+    }
+    tour.wait("tab-find");
+    tour.click("event-title");
+    tour.write(&title);
+    tour.click("all-day");
+    tour.wait_gone("time-zone");
+    tour.click("reminder");
+    tour.keys("up");
+    tour.keys("enter");
+    tour.wait("reminder-minutes");
+    tour.click("reminder-minutes");
+    tour.keys("secondary-a");
+    tour.write("45");
+    tour.shot("form");
+    tour.click("save");
+    tour.wait_gone("form");
+    let made = found(tour, &title);
+    let event = read(tour, &made[0].event);
+    assert_eq!(event.time.kind, "allDay");
+    assert_eq!(event.reminder_minutes, Some(45));
+    tour.wait(&format!("event {title}"));
+    tour.click(&format!("event {title}"));
+    tour.wait("details");
+    tour.shot("details");
+    tour.click("edit");
+    tour.wait("reminder-minutes");
+    tour.shot("again");
+    tour.click("close-form");
+    tour.wait_gone("form");
+    drop_event(tour, &event.id);
+
+    let away = own("away");
+    tour.click("create");
+    tour.click("create-out");
+    tour.wait("decline-note");
+    tour.click("event-title");
+    tour.keys("secondary-a");
+    tour.write(&away);
+    tour.click("decline-note");
+    tour.write("Back on Monday.");
+    tour.shot("away");
+    tour.click("save");
+    tour.wait_gone("form");
+    let made = found(tour, &away);
+    let event = read(tour, &made[0].event);
+    assert_eq!(event.auto_decline, Some(true));
+    assert_eq!(event.decline_message.as_deref(), Some("Back on Monday."));
+    drop_event(tour, &event.id);
+}
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn whole_light_in_chinese() {
+    whole(LIGHT);
+}
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn whole_dark_in_english() {
+    whole(DARK);
+}

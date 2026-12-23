@@ -298,7 +298,9 @@ impl Form {
         let title = field("calendar.addTitle", &start.title, window, cx);
         let location = field("calendar.addLocation", &start.location, window, cx);
         let decline_note = field("calendar.declineNote", "", window, cx);
-        let minutes = field("calendar.reminder.minutes", "", window, cx);
+        let written = reminder.map(|minutes: i64| minutes.to_string());
+        let written = written.unwrap_or_default();
+        let minutes = field("calendar.reminder.minutes", &written, window, cx);
         let (lines, text) = start.description;
         let words = cx.new(|cx| Words::new(&lines, &text, window, cx));
         let (zone, rule) = (start.zone, start.rule);
@@ -502,7 +504,7 @@ impl Form {
         let note = event.decline_message.clone().unwrap_or_default();
         this.decline_note
             .update(cx, |field, cx| field.set_value(note, window, cx));
-        this.take_after(&event);
+        this.take_after(&event, window, cx);
         this.decline = event.auto_decline.unwrap_or(true);
         let rooms = event.resources.iter().flatten();
         this.booked = rooms.map(|one| one.id.clone()).collect();
@@ -518,11 +520,21 @@ impl Form {
     }
 
     /// What an event is besides its words, its time and who comes. A copy has it too: what was private stays so.
-    pub(crate) fn take_after(&mut self, event: &Event) {
+    pub(crate) fn take_after(
+        &mut self,
+        event: &Event,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.color = event.color.clone();
         self.busy = Some(event.busy);
         self.visibility = event.visibility.clone();
         self.reminder = event.reminder_minutes;
+        if let Some(minutes) = self.reminder {
+            self.minutes.update(cx, |field, cx| {
+                field.set_value(minutes.to_string(), window, cx);
+            });
+        }
         if let Some(own) = &event.guest_permissions {
             self.permissions = marks::alike(own);
         } else {

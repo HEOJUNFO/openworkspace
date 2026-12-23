@@ -156,6 +156,11 @@ impl Details {
             return;
         };
         self.reminder = event.reminder_minutes;
+        if let Some(minutes) = self.reminder.filter(|_| !self.own_reminder) {
+            self.minutes.update(cx, |field, cx| {
+                field.set_value(minutes.to_string(), window, cx);
+            });
+        }
         let me = Workspace::of(cx).me.user.id.clone();
         if let Some(mine) = self.response_of(&me) {
             let (response, update) = (mine.response.clone(), mine.update.clone());

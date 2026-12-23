@@ -392,7 +392,7 @@ impl Calendar {
             ..Start::at(slot, Self::zone_name(cx))
         };
         let form = self.new_form(start, window, cx);
-        form.update(cx, |form, _| form.take_after(event));
+        form.update(cx, |form, cx| form.take_after(event, window, cx));
         self.show_form(form, window, cx);
     }
 
