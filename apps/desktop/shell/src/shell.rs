@@ -9,8 +9,8 @@ use crate::{
     updates::{State, Updates},
 };
 use gpui::{
-    AnyView, App, Context, Entity, EventEmitter, FontWeight, Role, SharedString, Stateful,
-    Subscription, Window, actions, div, prelude::*, px,
+    AnyView, App, Context, Entity, EventEmitter, FocusHandle, FontWeight, Role, SharedString,
+    Stateful, Subscription, Window, actions, div, prelude::*, px,
 };
 use gpui_component::{
     ActiveTheme, Disableable, Sizable, TitleBar, popover::Popover, scroll::ScrollableElement,
@@ -181,6 +181,8 @@ pub struct Shell {
     notices_open: bool,
     /// What stands under every app, such as a call that goes on.
     over: Vec<AnyView>,
+    /// What has the focus where nothing else has it: without one, no key of the client is heard.
+    focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
 impl EventEmitter<Ended> for Shell {}
@@ -259,7 +261,11 @@ impl Shell {
             }),
             cx.subscribe(&settings, |_, _, ended: &Ended, cx| cx.emit(*ended)),
             cx.observe(&notices, |_, _, cx| cx.notify()),
+            // The field that had it is gone with its page, and the page that came has none.
+            cx.on_focus_lost(window, |this, window, cx| this.focus.focus(window, cx)),
         ];
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
         let mut this = Self {
             entries,
             pages: HashMap::new(),
@@ -274,6 +280,7 @@ impl Shell {
             updates,
             notices_open: false,
             over: vec![],
+            focus,
             _subscriptions,
         };
         this.over = overs().into_iter().map(|make| make(window, cx)).collect();
@@ -734,6 +741,8 @@ impl Render for Shell {
             .font_family(cx.theme().font_family.clone())
             .text_size(px(14.))
             .line_height(px(20.))
+            // A place of its own, without a size: a click beside a field leaves the focus where it is.
+            .child(div().absolute().track_focus(&self.focus))
             .child(self.bar(cx))
             .child(
                 div()
