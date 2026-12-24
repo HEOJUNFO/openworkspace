@@ -17,5 +17,11 @@ todos.item.delete
 todos.item.schedule
 todos.item.unschedule
 todos.item.follow
+todos.item.get
 todos.item.delegate
 todos.item.review
+todos.rules.settings
+todos.rules.configure
+todos.rules.suggest
+todos.rules.accept
+todos.rules.undo

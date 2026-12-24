@@ -3,6 +3,7 @@
 
 mod detail;
 mod filter;
+mod rules;
 
 use detail::{Changed, Detail};
 use filter::{VIEWS, day_of, due_text, is_shown};
@@ -30,6 +31,7 @@ use ows_ui::{
         toast_problem, waiting_rows,
     },
 };
+use rules::Rules;
 use std::collections::BTreeMap;
 
 pub fn entry() -> Entry {
@@ -65,6 +67,7 @@ pub struct Todos {
     /// A to-do a link names, opened once the to-dos are read.
     wanted: Option<String>,
     done_shown: bool,
+    rules: Entity<Rules>,
     /// Raised by each change made here. An answer that was asked for before it is out of date, and another follows.
     turn: usize,
     _subscriptions: Vec<Subscription>,
@@ -88,6 +91,7 @@ impl Todos {
             open: None,
             wanted: None,
             done_shown: false,
+            rules: cx.new(Rules::new),
             turn: 0,
             _subscriptions: vec![entered, changed],
         };
@@ -495,7 +499,8 @@ impl Todos {
                                 .child(side_section(cx.text("todos.lists")))
                                 .child(new_list),
                         )
-                        .children(lists),
+                        .children(lists)
+                        .child(self.rules.clone()),
                 ),
             )
     }
@@ -904,6 +909,7 @@ mod tests {
                 include_str!("detail.rs"),
                 include_str!("detail/assistant.rs"),
                 include_str!("filter.rs"),
+                include_str!("rules.rs"),
             ],
             &["todos."],
         );

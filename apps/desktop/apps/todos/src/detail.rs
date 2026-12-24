@@ -3,9 +3,10 @@
 mod assistant;
 
 use crate::filter::due_text;
+use assistant::Offer;
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, EventEmitter, IntoElement, Render,
-    SharedString, Subscription, Window, div, prelude::*, px,
+    ScrollHandle, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable, Sizable,
@@ -21,6 +22,7 @@ use jiff::{
     SignedDuration,
     civil::{Date, DateTime, Time, Weekday},
 };
+use ows_api::copilot::agent_get::Agent;
 use ows_api::todos::{
     ItemAssign, ItemAssignInput, ItemCreate, ItemCreateInput, ItemDelete, ItemDeleteInput,
     ItemFollow, ItemFollowInput, ItemSchedule, ItemScheduleInput, ItemUnschedule,
@@ -56,6 +58,11 @@ pub struct Detail {
     planned: Entity<DatePickerState>,
     related: Entity<People>,
     assignee: Entity<People>,
+    agent: Option<Agent>,
+    offer: Option<Offer>,
+    /// Whether a rule changes the to-do now.
+    busy: bool,
+    scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
 impl EventEmitter<Changed> for Detail {}
@@ -166,17 +173,30 @@ impl Detail {
             planned,
             related,
             assignee,
+            agent: None,
+            offer: None,
+            busy: false,
+            scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
         this.show_dates(window, cx);
+        this.meet_agent(cx);
         this
     }
 
     /// Takes the to-do as it is now. What the person is writing stays.
     pub fn fresh(&mut self, item: Item, steps: Vec<Item>, cx: &mut Context<Self>) {
-        self.item = item;
+        self.take(item);
         self.steps = steps;
         cx.notify();
+    }
+
+    /// What a rule offered was for the to-do as it was.
+    fn take(&mut self, item: Item) {
+        if item.version != self.item.version {
+            self.offer = None;
+        }
+        self.item = item;
     }
 
     fn due_date(&self) -> Option<Date> {
@@ -228,7 +248,7 @@ impl Detail {
     ) {
         match answer {
             Ok(item) => {
-                self.item = item;
+                self.take(item);
                 if let Some(said) = said {
                     toast(cx.text(said), window, cx);
                 }
@@ -851,50 +871,57 @@ impl Render for Detail {
                     .child(close),
             )
             .child(
-                div().flex_1().min_h_0().child(
-                    column()
-                        .size_full()
-                        .overflow_y_scrollbar()
-                        .p(px(16.))
-                        .gap(px(16.))
-                        .child(
-                            div()
-                                .relative()
-                                .child(
-                                    Input::new(&self.title)
-                                        .off(!edit, cx)
-                                        .when(!edit, |field| field.bg(still)),
-                                )
-                                .named("title"),
-                        )
-                        .child(
-                            div()
-                                .relative()
-                                .child(
-                                    Textarea::new(&self.notes)
-                                        .off(!edit, cx)
-                                        .when(!edit, |field| field.bg(still)),
-                                )
-                                .named("notes"),
-                        )
-                        .child(field(cx.text("todos.due"), self.draw_due(cx), cx))
-                        .child(field(cx.text("todos.planned"), self.draw_plan(cx), cx))
-                        .children(
-                            self.item
-                                .parent
-                                .is_none()
-                                .then(|| field(cx.text("todos.steps"), self.draw_steps(cx), cx)),
-                        )
-                        .child(field(cx.text("todos.list"), self.draw_lists(cx), cx))
-                        .children(people.map(|people| field(cx.text("todos.people"), people, cx)))
-                        .children(assign.map(|assign| field(cx.text("todos.assign"), assign, cx)))
-                        .children(
-                            self.draw_draft(cx)
-                                .map(|draft| field(cx.text("todos.draftTitle"), draft, cx)),
-                        )
-                        .children(source)
-                        .children(made),
-                ),
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .child(
+                        column()
+                            .id("detail-body")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.scroll)
+                            .p(px(16.))
+                            .gap(px(16.))
+                            .child(
+                                div()
+                                    .relative()
+                                    .child(
+                                        Input::new(&self.title)
+                                            .off(!edit, cx)
+                                            .when(!edit, |field| field.bg(still)),
+                                    )
+                                    .named("title"),
+                            )
+                            .child(
+                                div()
+                                    .relative()
+                                    .child(
+                                        Textarea::new(&self.notes)
+                                            .off(!edit, cx)
+                                            .when(!edit, |field| field.bg(still)),
+                                    )
+                                    .named("notes"),
+                            )
+                            .child(field(cx.text("todos.due"), self.draw_due(cx), cx))
+                            .child(field(cx.text("todos.planned"), self.draw_plan(cx), cx))
+                            .children(
+                                self.item.parent.is_none().then(|| {
+                                    field(cx.text("todos.steps"), self.draw_steps(cx), cx)
+                                }),
+                            )
+                            .child(field(cx.text("todos.list"), self.draw_lists(cx), cx))
+                            .children(
+                                people.map(|people| field(cx.text("todos.people"), people, cx)),
+                            )
+                            .children(
+                                assign.map(|assign| field(cx.text("todos.assign"), assign, cx)),
+                            )
+                            .children(self.draw_assistant(cx))
+                            .children(source)
+                            .children(made),
+                    )
+                    .vertical_scrollbar(&self.scroll),
             )
             .named("detail")
     }
