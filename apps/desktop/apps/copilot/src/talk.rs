@@ -13,8 +13,8 @@ use futures_channel::mpsc;
 use futures_util::StreamExt;
 use gpui::{
     AnyView, AppContext, Context, Entity, EventEmitter, FollowMode, IntoElement, ListAlignment,
-    ListState, ParentElement, Render, SharedString, Styled, Subscription, Window, div, list,
-    prelude::*, px,
+    ListOffset, ListState, ParentElement, Render, SharedString, Styled, Subscription, Window, div,
+    list, prelude::*, px,
 };
 use gpui_component::scroll::ScrollableElement;
 use ows_api::{
@@ -219,6 +219,13 @@ impl Talk {
         });
         cx.notify();
     }
+    /// What stands ahead of the turns is looked for: the conversation shows its beginning.
+    pub fn to_start(&mut self, cx: &mut Context<Self>) {
+        self.list.set_follow_mode(FollowMode::Normal);
+        self.list.scroll_to(ListOffset::default());
+        cx.notify();
+    }
+
     /// The turns, the question on its way, and what stands ahead of them.
     fn count(&self) -> usize {
         self.rows.len() + usize::from(self.pending.is_some()) + usize::from(self.ahead.is_some())

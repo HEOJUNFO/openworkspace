@@ -3,6 +3,7 @@
 use crate::{
     proposed::{ordered, review},
     rating::Rating,
+    reviewed::delivered,
     steps::{Source, steps},
 };
 use gpui::{
@@ -35,6 +36,8 @@ const FORMATS: [&str; 4] = ["todo", "doc", "sheet", "slide"];
 
 pub struct Notices {
     pub all: Vec<Notice>,
+    /// The delivery a notification led to, while the person looks at that alone.
+    pub asked: Option<String>,
     whole: bool,
     pub busy: bool,
     /// What the person thinks of each notice, by its id.
@@ -94,6 +97,7 @@ impl Notices {
     pub fn new() -> Self {
         Self {
             all: vec![],
+            asked: None,
             whole: false,
             busy: false,
             rated: HashMap::new(),
@@ -134,12 +138,13 @@ impl Notices {
         );
     }
 
-    /// `latest`: the last notice that names projects. What it proposes holds; earlier proposals are out of date.
+    /// `named`: all the projects told of, for the last notice that names some. What it proposes holds; earlier
+    /// proposals are out of date.
     fn draw(
         &mut self,
         notice: &Notice,
         at: usize,
-        latest: bool,
+        named: Option<&[Project]>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let paint = cx.paint();
@@ -185,9 +190,8 @@ impl Notices {
                 .child(review);
             parts.push(line.into_any_element());
         }
-        if latest {
-            let named = self.all.iter().flat_map(|notice| &notice.projects);
-            let projects = ordered(named.flatten(), agenda);
+        if let Some(named) = named {
+            let projects = ordered(named.iter(), agenda);
             parts.extend(self.proposed(projects, agenda, cx));
         }
         if let Some(report) = &notice.report {
@@ -598,7 +602,9 @@ impl Notices {
 
 impl gpui::Render for Notices {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let hidden = match self.whole {
+        let asked = self.asked.as_ref();
+        let asked = asked.map(|reference| delivered(&self.all, reference));
+        let hidden = match self.whole || asked.is_some() {
             true => 0,
             false => self.all.len().saturating_sub(FIRST),
         };
@@ -615,18 +621,41 @@ impl gpui::Render for Notices {
                     })),
             )
         });
-        let shown = self.all[hidden..].to_vec();
+        let history = asked.is_some().then(|| {
+            let button = press("history", "copilot.reminder.history", cx)
+                .small()
+                .ghost()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.asked = None;
+                    cx.notify();
+                }));
+            row().justify_center().child(button)
+        });
+        let nothing = asked.as_ref().is_some_and(Vec::is_empty);
+        let nothing = nothing.then(|| {
+            let words = quiet(cx.text("copilot.reminder.caughtUp"), cx);
+            row().justify_center().child(words).named("caught-up")
+        });
+        let told = asked.as_ref().unwrap_or(&self.all).iter();
+        let named = told.filter_map(|notice| notice.projects.as_ref());
+        let named: Vec<_> = named.flatten().cloned().collect();
+        let shown = asked.unwrap_or_else(|| self.all[hidden..].to_vec());
         let projects =
             |notice: &Notice| notice.projects.as_ref().is_some_and(|all| !all.is_empty());
         let latest = shown.iter().rposition(projects);
         let shown = shown.iter().enumerate();
-        let shown = shown.map(|(at, one)| self.draw(one, at, latest == Some(at), cx));
+        let shown = shown.map(|(at, one)| {
+            let named = (latest == Some(at)).then_some(&named[..]);
+            self.draw(one, at, named, cx)
+        });
         let shown: Vec<_> = shown.collect();
         column()
             .w_full()
             .gap(px(12.))
             .py(px(12.))
             .children(earlier)
+            .children(nothing)
             .children(shown)
+            .children(history)
     }
 }

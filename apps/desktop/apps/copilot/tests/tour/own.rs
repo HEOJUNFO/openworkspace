@@ -286,6 +286,7 @@ fn talks(look: &str, language: Language) {
     };
     let mark = stamp();
     go(&mut tour, "agent");
+    tour.wait("agent-head");
     tour.click("part talk");
     tour.wait("highlights");
     tour.pass(SOON);
@@ -343,11 +344,34 @@ fn follows(look: &str, language: Language) {
         read["notices"].to_string().contains(&title)
     });
     go(&mut tour, "agent");
+    tour.wait("agent-head");
     tour.click("part talk");
     let report = format!("next report {title}");
     tour.bring(&report);
     tour.pass(SOON);
     tour.shot("notice");
+    // A notification leads to what it was about, and that alone.
+    let read = call("copilot.agent.conversation.get", json!({}));
+    let told = read["notices"].as_array().unwrap().iter();
+    let told = told.flat_map(|notice| {
+        let projects = notice["projects"].as_array().into_iter().flatten();
+        projects.map(|project| (notice["id"].clone(), project.clone()))
+    });
+    let told: Vec<_> = told.collect();
+    let (id, one) = told.iter().rfind(|(_, one)| one["title"] == title).unwrap();
+    let reference = one["reminder"].as_str().or(id.as_str()).unwrap();
+    go(&mut tour, &format!("agent/talk?notice={reference}"));
+    tour.wait("history");
+    tour.wait(&report);
+    tour.pass(SOON);
+    tour.shot("reminder");
+    go(&mut tour, "agent/talk?notice=gone");
+    tour.wait("caught-up");
+    tour.pass(SOON);
+    tour.shot("caught-up");
+    tour.click("history");
+    tour.wait_gone("caught-up");
+    tour.bring(&report);
     tour.click(&report);
     tour.wait("confirm");
     tour.shot("report");
@@ -382,7 +406,7 @@ fn follows(look: &str, language: Language) {
         call("drive.file.trash", json!({ "id": file["id"] }));
     }
     for flow in flows() {
-        call("copilot.schedule.delete", json!({ "id": flow["id"] }));
+        call("automation.flow.delete", json!({ "id": flow["id"] }));
     }
     end(&project);
 }

@@ -88,7 +88,9 @@ impl Private {
                     notices.take(read);
                     cx.notify();
                 });
-                let ahead = (!read.notices.is_empty()).then(|| this.notices.clone().into());
+                let asked = this.notices.read(cx).asked.is_some();
+                let ahead = asked || !read.notices.is_empty();
+                let ahead = ahead.then(|| this.notices.clone().into());
                 let session = Some(read.session.clone());
                 this.talk.update(cx, |talk, cx| {
                     talk.ahead = ahead;
@@ -183,7 +185,17 @@ impl Private {
 }
 
 impl Page for Private {
-    fn go(&mut self, _: &Route, window: &mut Window, cx: &mut Context<Self>) {
+    fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
+        let asked = route.get("notice").map(str::to_owned);
+        if asked.is_some() {
+            self.talk.update(cx, |talk, cx| talk.to_start(cx));
+            // It may have come since the conversation was read.
+            self.read(window, cx);
+        }
+        self.notices.update(cx, |notices, cx| {
+            notices.asked = asked;
+            cx.notify();
+        });
         self.talk
             .read(cx)
             .composer
