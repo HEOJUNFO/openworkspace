@@ -3,11 +3,11 @@
 
 use crate::{
     Address, CallError, Client,
-    api::{Answer, header},
+    api::{Answer, STALLED, header},
     transfer,
 };
 use serde::Deserialize;
-use std::{path::Path, time::Duration};
+use std::path::Path;
 use ureq::{Body, http::Response};
 
 const RELEASE: &str = "/workspace-api/desktop/release";
@@ -69,7 +69,8 @@ impl Client {
         let request = request
             .config()
             .timeout_global(None)
-            .timeout_recv_response(Some(Duration::from_secs(60)))
+            .timeout_recv_response(Some(STALLED))
+            .timeout_per_read(Some(STALLED))
             .build();
         request.call().map_err(|_| CallError::Offline)
     }

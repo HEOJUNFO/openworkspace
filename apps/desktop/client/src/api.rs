@@ -77,6 +77,9 @@ impl ViewCookie {
     }
 }
 
+/// How long a connection may bring nothing before it counts as broken.
+pub(crate) const STALLED: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 60 });
+
 /// The workspace, as the person who is signed in. Cheap to clone.
 #[derive(Clone)]
 pub struct Api(Arc<Inner>);
@@ -280,7 +283,7 @@ impl Api {
         self.send_for(request, body, None)
     }
 
-    /// The same with the longest its answer may take to arrive.
+    /// The same with the longest its answer may take to arrive, for one that is silent in between.
     pub(crate) fn send_for(
         &self,
         request: ureq::http::request::Builder,
@@ -290,14 +293,18 @@ impl Api {
         let request = request
             .body(body)
             .map_err(|error| CallError::Unreadable(error.to_string()))?;
-        // A file may take long; what must not is the wait for its first byte.
+        // A file may take long; what must not is the wait for its next byte. A computer that slept finds its connections
+        // dead, and nothing else would tell.
+        let stalls = longest.is_none().then_some(STALLED);
         let request = self
             .0
             .agent
             .configure_request(request)
             .timeout_global(None)
-            .timeout_recv_response(Some(Duration::from_secs(60)))
+            .timeout_recv_response(Some(STALLED))
             .timeout_recv_body(longest)
+            .timeout_per_read(stalls)
+            .timeout_per_write(Some(STALLED))
             .build();
         let mut response = self.0.agent.run(request).map_err(|_| CallError::Offline)?;
         let status = response.status();
@@ -371,6 +378,22 @@ mod tests {
         for header in ["cookie: ow_session=token\r\n", "accept-language: zh-CN\r\n"] {
             assert!(asked.contains(header), "{asked}");
         }
+    }
+
+    #[test]
+    fn an_answer_that_stalls_is_given_up() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = Address::parse(&listener.local_addr().unwrap().to_string()).unwrap();
+        let held = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let begun = "HTTP/1.1 200 OK\r\nContent-Length: 90\r\n\r\n{\"unread\"";
+            std::io::Write::write_all(&mut stream, begun.as_bytes()).unwrap();
+            stream
+        });
+        let api = Api::new(&Client::default(), address, None, "en-US");
+        let answer = api.call::<NotificationCount>(&NotificationCountInput::default());
+        assert!(answer.is_err());
+        drop(held.join());
     }
 
     #[test]
