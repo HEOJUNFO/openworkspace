@@ -51,14 +51,15 @@ pub struct Kept {
     spaces: Vec<(String, String)>,
 }
 
-fn chance(among: usize) -> usize {
+/// A face by chance, of another shape than the one it has. The clock is random enough for a face.
+fn new_face(shape: Option<&str>) -> NewFace {
     let now = std::time::SystemTime::UNIX_EPOCH.elapsed();
-    now.map_or(0, |now| now.subsec_nanos() as usize / 1000) % among
-}
-fn new_face() -> NewFace {
+    let now = now.map_or(0, |now| now.subsec_nanos() as usize / 1000);
+    let shapes = SHAPES.iter().filter(|other| Some(**other) != shape);
+    let shapes: Vec<_> = shapes.collect();
     NewFace {
-        shape: SHAPES[chance(SHAPES.len())].into(),
-        color: COLORS[chance(COLORS.len())].into(),
+        shape: (*shapes[now % shapes.len()]).into(),
+        color: COLORS[now / shapes.len() % COLORS.len()].into(),
         eyes: EYES.into(),
     }
 }
@@ -224,7 +225,7 @@ fn create(board: &mut Board<Shared>, window: &mut Window, cx: &mut Context<Board
                 responsible: given.person("responsible").unwrap_or_default(),
                 department_id: unit.filter(|unit| !unit.is_empty()),
                 agent_profile: Some(Profile {
-                    face: new_face(),
+                    face: new_face(None),
                     persona: given.text("persona"),
                     home_space: None,
                 }),
@@ -390,17 +391,19 @@ fn edit(
         window,
         cx,
         move |api, given| {
-            let kept = profile.as_ref().filter(|_| !given.yes("face"));
-            let face = kept.map(|profile| NewFace {
-                shape: profile.face.shape.clone(),
-                color: profile.face.color.clone(),
-                eyes: profile.face.eyes.clone(),
-            });
+            let face = match &profile {
+                Some(profile) if !given.yes("face") => NewFace {
+                    shape: profile.face.shape.clone(),
+                    color: profile.face.color.clone(),
+                    eyes: profile.face.eyes.clone(),
+                },
+                profile => new_face(profile.as_ref().map(|one| one.face.shape.as_str())),
+            };
             api.call::<SharedagentUpdate>(&SharedagentUpdateInput {
                 name: Some(given.text("name").trim().to_owned()),
                 purpose: Some(given.text("purpose").trim().to_owned()),
                 agent_profile: Some(Profile {
-                    face: face.unwrap_or_else(new_face),
+                    face,
                     persona: given.text("persona"),
                     home_space: given.some("home"),
                 }),

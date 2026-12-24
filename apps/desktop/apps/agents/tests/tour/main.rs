@@ -184,6 +184,7 @@ fn looks_after(look: &str, language: Language) {
     tour.wait("confirm");
     tour.shot("edit");
     tour.click("face");
+    tour.shot("another-face");
     tour.click("confirm");
     tour.wait_gone("confirm");
     until("another face", || one()["agentProfile"]["face"] != face);
@@ -210,6 +211,7 @@ fn looks_after(look: &str, language: Language) {
     tour.shot("activity");
     go(&mut tour, "agents/shared");
     let row = format!("shared {name}");
+    tour.bring(&row);
     tour.click(&row);
     tour.click("turn-shared");
     tour.wait("confirm");
