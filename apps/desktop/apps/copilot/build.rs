@@ -69,7 +69,8 @@ fn entries(source: &str, words: &mut Map<String, Value>) {
             .replace("workspace.feedback.", "copilot.rating.")
             .replace("workspace.attention.", "copilot.attention.")
             .replace("workspace.search.", "copilot.find.")
-            .replace("workspace.voice.", "copilot.hear.");
+            .replace("workspace.voice.", "copilot.hear.")
+            .replace("workspace.agentAvatar.", "copilot.whose.");
         if key.starts_with("copilot.") && !APART.iter().any(|apart| key.starts_with(apart)) {
             // The client says the familiar "you" everywhere.
             words.insert(key, Value::String(text.replace('\u{60a8}', "\u{4f60}")));

@@ -21,6 +21,7 @@ use ows_ui::{
     parts::{column, field, heading, quiet, row},
     pick::choice_button,
 };
+use serde_json::json;
 
 const NAME_MOST: usize = 40;
 const PERSONAS: [&str; 6] = ["cheerful", "calm", "playful", "precise", "warm", "direct"];
@@ -142,7 +143,7 @@ impl Sheet for Profile {
                 .flex_1()
                 .min_w_0()
                 .gap(px(4.))
-                .child(heading(agent.label.clone()))
+                .child(heading(whose(agent, cx)))
                 .child(quiet(cx.text("copilot.agent.intro"), cx)),
         );
         let suspended = (agent.state == "suspended").then(|| {
@@ -275,6 +276,16 @@ impl Sheet for Profile {
     }
 }
 
+/// Its name and its person's. What the server writes of the two is English.
+fn whose(agent: &Agent, cx: &App) -> SharedString {
+    let person = agent.owner.as_ref().and_then(|owner| owner.name.as_ref());
+    let Some(person) = person else {
+        return agent.label.clone().into();
+    };
+    let given = [("agent", (&agent.name).into()), ("person", person.into())];
+    cx.text_with("copilot.whose.ownerOf", &given)
+}
+
 /// A color to choose, with a ring around the one that is.
 fn swatch(
     name: &'static str,
@@ -332,6 +343,11 @@ fn save(
         expected_version: version,
     };
     board.act("copilot.agent.saved", window, cx, move |api| {
-        api.call::<AgentUpdate>(&input)
+        api.call::<AgentUpdate>(&input)?;
+        // The page for a new computer offers the agent until the person has said who it is. The agent is saved
+        // whether or not this is.
+        let step = json!({ "step": "agent" });
+        _ = api.call_value("identity.onboarding.step.complete", &step);
+        Ok(())
     });
 }

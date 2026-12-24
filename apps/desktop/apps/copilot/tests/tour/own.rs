@@ -33,6 +33,9 @@ fn knows(look: &str, language: Language) {
         agent()["name"] == format!("Juno {}", &mark[4..])
     });
     assert_eq!(agent()["face"]["color"], "#ec4899");
+    let steps = call("identity.onboarding.get", json!({}));
+    let steps = steps["completedSteps"].as_array().unwrap().clone();
+    assert!(steps.contains(&json!("agent")), "it counts as set up");
     tour.pass(SOON);
     tour.shot("profile-saved");
     let back = json!({ "name": before["name"], "face": before["face"], "expectedVersion": agent()["version"] });

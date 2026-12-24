@@ -46,11 +46,9 @@ pub fn face(agent: &Agent, state: &str, size: f32) -> impl IntoElement + use<> {
         color: agent.face.color.clone(),
         eyes: agent.face.eyes.clone(),
     };
-    let state = match state {
-        "working" => "working",
-        "stopped" | "outOfBudget" | "notConfigured" | "suspended" => "blocked",
-        _ => "idle",
-    };
+    // The picture of an agent that cannot work is an exclamation mark without the face. Who it is has to be seen, and
+    // the words beside it say that it cannot.
+    let state = if state == "working" { state } else { "idle" };
     face_of(&agent.id, agent.name.clone(), Some(face), state, size)
 }
 
@@ -131,6 +129,7 @@ impl Sheet for Tasks {
                 let place = output.resource.as_ref().and_then(place);
                 let open = place.map(|place| {
                     gpui_component::button::Button::new(("open", at))
+                        .outline()
                         .label(cx.text("copilot.work.open"))
                         .on_click(move |_, window, cx| open(place.clone(), window, cx))
                         .named(format!("open {at}"))
