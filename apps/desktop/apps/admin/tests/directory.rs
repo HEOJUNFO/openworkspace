@@ -38,7 +38,7 @@ fn people((look, language): (&str, Language)) {
     tour.step("invite", "confirm", "invite");
     tour.step("confirm", "problem", "invite-missing");
     tour.fill("email", &guest);
-    tour.choose("role", "guest");
+    tour.choose("role", "admin.organization.role.guest");
     tour.step("confirm", "done", "invited");
     tour.click("done");
     tour.step("tab invitations", &format!("menu {guest}"), "invitations");

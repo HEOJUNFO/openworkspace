@@ -59,7 +59,7 @@ fn retention((look, language): (&str, Language)) {
     tour.click("add");
     tour.wait("name");
     tour.fill("name", &name);
-    tour.choose("app", "calendar");
+    tour.choose("app", "admin.retention.app.calendar");
     tour.fill("days", "400");
     tour.shot("rule");
     tour.agree();
@@ -211,3 +211,61 @@ fn drives((look, language): (&str, Language)) {
     }
 }
 walks!(a_shared_drive, drives);
+
+fn regions((look, language): (&str, Language)) {
+    let Some(mut tour) = console("do-regions", look, language) else {
+        return;
+    };
+    let region = format!("test-{}", own(language));
+    tour.go("/p/region.settings/regions", "register");
+    tour.step("register", "confirm", "register");
+    tour.fill("id", &region);
+    tour.fill("name", "Test region");
+    tour.fill("place", "On this computer");
+    tour.agree();
+    let remove = format!("remove {region}");
+    tour.wait(&remove);
+    tour.shot("registered");
+    tour.click("tab move");
+    tour.wait("plan");
+    tour.step("plan", "confirm", "plan");
+    tour.choose("target", &region);
+    tour.agree();
+    tour.wait("cancel-move");
+    tour.later("planned");
+    tour.click("cancel-move");
+    tour.wait_gone("cancel-move");
+    tour.shot("cancelled");
+    tour.click("tab regions");
+    tour.wait(&remove);
+    tour.step(&remove, "confirm", "remove");
+    tour.agree();
+    tour.wait_gone(&remove);
+}
+walks!(a_region, regions);
+
+fn company_home((look, language): (&str, Language)) {
+    let Some(mut tour) = console("do-company-home", look, language) else {
+        return;
+    };
+    let link = format!("Handbook {}", own(language));
+    tour.go("/p/sites.settings", "designate");
+    if !tour.sees("look") {
+        tour.step("designate", "confirm", "designate");
+        // The workspace of the walk has one Site.
+        tour.keys("tab space");
+        tour.agree();
+        tour.wait("look");
+    }
+    tour.later("designated");
+    tour.step("look", "confirm", "look");
+    tour.fill("name", "Northstar");
+    tour.agree();
+    tour.wait("link");
+    tour.step("link", "confirm", "link");
+    tour.fill("label", &link);
+    tour.fill("page", "index.html");
+    tour.agree();
+    tour.later("linked");
+}
+walks!(the_company_home, company_home);

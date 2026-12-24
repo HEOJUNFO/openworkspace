@@ -2,7 +2,7 @@
 
 use gpui_component::WindowExt;
 use ows_shell::testing::tour;
-use ows_ui::{Language, Route, tour::Tour};
+use ows_ui::{Language, Route, Words, tour::Tour};
 use std::time::Duration;
 
 /// The console, open in a window. None where no workspace is given to walk through.
@@ -34,13 +34,15 @@ pub fn own(language: Language) -> String {
 pub trait Walk {
     /// Opens a place of the console by its address, as a link does, and waits for something on it.
     fn go(&mut self, path: &str, there: &str);
+    /// Looks for something on the page, further down where it is not at the top: what is not on the screen is not drawn.
+    fn reach(&mut self, name: &str) -> bool;
     /// Clicks, waits for what that brings, and takes a picture.
     fn step(&mut self, click: &str, there: &str, picture: &str);
     /// Agrees to a dialog, and waits until it is gone and the page has caught up.
     fn agree(&mut self);
     /// Writes over what a field holds.
     fn fill(&mut self, field: &str, text: &str);
-    /// Chooses from a menu.
+    /// Chooses from a list by the value, or from a menu by the id of the choice's text.
     fn choose(&mut self, field: &str, choice: &str);
     /// A picture once what is under way has come in.
     fn later(&mut self, picture: &str);
@@ -52,6 +54,20 @@ impl Walk for Tour {
         let route = Route::parse(&format!("#/admin{path}"), "").expect("an address");
         self.update(|window, cx| ows_ui::open(route, window, cx));
         self.wait(there);
+    }
+    fn reach(&mut self, name: &str) -> bool {
+        for _ in 0..6 {
+            for _ in 0..20 {
+                if self.sees(name) {
+                    return true;
+                }
+                self.pass(Duration::from_millis(100));
+            }
+            if self.sees("parts") {
+                self.scroll("parts", 450.);
+            }
+        }
+        self.sees(name)
     }
     fn step(&mut self, click: &str, there: &str, picture: &str) {
         self.click(click);
@@ -71,6 +87,16 @@ impl Walk for Tour {
         self.write(text);
     }
     fn choose(&mut self, field: &str, choice: &str) {
+        let search = format!("search {field}");
+        if self.sees(&search) {
+            self.click(&search);
+            self.write(choice);
+        }
+        let listed = format!("{field} {choice}");
+        if self.sees(&listed) {
+            return self.click(&listed);
+        }
+        let choice = self.update(|_, cx| cx.text(choice));
         self.click(field);
         self.click(&format!("choose {choice}"));
     }

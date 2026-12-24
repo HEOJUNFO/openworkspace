@@ -58,7 +58,8 @@ fn mail((look, language): (&str, Language)) {
         return;
     };
     let name = format!("Invoices {}", own(language));
-    tour.go("/p/mail.settings/rules", "new-rule");
+    tour.go("/p/mail.settings/rules", "access");
+    assert!(tour.reach("new-rule"));
     tour.click("new-rule");
     tour.wait("name");
     tour.fill("name", &name);
@@ -72,7 +73,8 @@ fn mail((look, language): (&str, Language)) {
     tour.agree();
     tour.wait_gone(&format!("record {name}"));
     let alias = format!("sales-{}@openworkspace.test", own(language));
-    tour.go("/p/mail.settings/mailboxes", "new-alias");
+    tour.go("/p/mail.settings/mailboxes", "give");
+    assert!(tour.reach("new-alias"));
     tour.later("mailboxes");
     tour.click("new-alias");
     tour.wait("alias");

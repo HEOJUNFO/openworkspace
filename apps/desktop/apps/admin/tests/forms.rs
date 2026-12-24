@@ -23,7 +23,7 @@ const DIRECTORY: Forms = &[
 ];
 const APPS: Forms = &[
     ("apps.web", &["add"]),
-    ("drive.files", &["transfer"]),
+    ("drive.files", &["record Q4 renewal forecast > transfer"]),
     ("drive.team-drives", &["create-drive"]),
     ("drive.labels", &["create-label"]),
     ("calendar.settings", &["add-provider"]),
@@ -33,7 +33,7 @@ const APPS: Forms = &[
     ("outbound.settings", &["test"]),
     ("projects.settings", &["policy"]),
     ("approvals.management", &["create"]),
-    ("sites.settings", &["designate", "look", "link"]),
+    ("sites.settings", &["designate"]),
     ("contacts.external", &["create", "import"]),
     ("identity.sharedagents", &["create"]),
 ];
@@ -99,15 +99,15 @@ const ACCOUNT: Forms = &[
     ("console.roles", &["assign", "delegate"]),
     ("console.roles/roles", &["create"]),
     ("organization.domains", &["add-domain"]),
-    ("localization.packs", &["glossary"]),
+    ("localization.packs", &["manage zh-CN > glossary"]),
     ("region.settings/regions", &["register"]),
-    ("region.settings", &["test-policy", "plan"]),
+    ("region.settings", &["test-policy"]),
     ("console.https", &["change-address", "change-certificate"]),
     ("console.cluster", &["make-token"]),
     ("organization.organizations", &["create-organization"]),
 ];
 
-/// Opens one form, takes its picture and closes it. Answers what went wrong.
+/// Opens one form, takes its picture and closes it. Answers what went wrong. `first > button` presses `first` before.
 fn open(tour: &mut Tour, path: &str, button: &str) -> Option<String> {
     let wait = |tour: &mut Tour, names: &[&str]| {
         (0..30).any(|_| {
@@ -116,7 +116,17 @@ fn open(tour: &mut Tour, path: &str, button: &str) -> Option<String> {
         })
     };
     tour.go(&format!("/p/{path}"), "search-console");
-    if !wait(tour, &[button]) {
+    let button = match button.split_once(" > ") {
+        Some((first, button)) => {
+            if !tour.reach(first) {
+                return Some(format!("{path}: there is no {first}"));
+            }
+            tour.click(first);
+            button
+        }
+        None => button,
+    };
+    if !tour.reach(button) {
         tour.shot(&format!("{}-{button}-lost", path.replace('/', "-")));
         return Some(format!("{path}: there is no {button}"));
     }
