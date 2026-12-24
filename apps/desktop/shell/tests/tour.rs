@@ -28,7 +28,19 @@ fn walk(look: &str, language: Language) {
     tour.wait("found Globex renewal · Demo");
     tour.shot("search");
     tour.keys("escape");
-    tour.click("app settings");
+    tour.click("me");
+    tour.wait("account-quiet");
+    tour.shot("account-menu");
+    tour.click("account-quiet");
+    tour.wait("quiet");
+    tour.shot("quiet");
+    tour.keys("escape");
+    tour.wait_gone("quiet");
+    // The keys reach it too.
+    tour.click("me");
+    tour.wait("account-settings");
+    tour.click("account-settings");
+    tour.wait("settings account");
     tour.shot("look");
     tour.click("settings language");
     tour.shot("language");

@@ -2,6 +2,7 @@
 //! the app that is open. A page is made when its app is first opened and kept until the person leaves the workspace.
 
 use crate::{
+    account::account_button,
     computer::restart_button,
     notices::Notices,
     search::Search,
@@ -28,7 +29,7 @@ use ows_ui::{
     offer::{Offer, asking},
     palette::PALETTES,
     parts::{bar_button, column, count, quiet, row, symbol},
-    people::person,
+    quiet::Quiet,
     texts::Language,
     when::Clock,
     workspace::{Here, Me, Opened, open_in_browser, overs, speak},
@@ -262,6 +263,7 @@ impl Shell {
         let notices = cx.new(|cx| Notices::new(has_cards, window, cx));
         let settings = cx.new(|cx| Settings::new(begin.preferences, window, cx));
         let updates = Updates::of(cx);
+        let quiet = Quiet::of(cx);
         let _subscriptions = vec![
             cx.observe(&updates, |_, _, cx| cx.notify()),
             cx.subscribe(&hub, |_, _, news: &News, cx| match news {
@@ -271,6 +273,7 @@ impl Shell {
             }),
             cx.subscribe(&settings, |_, _, ended: &Ended, cx| cx.emit(*ended)),
             cx.observe(&notices, |_, _, cx| cx.notify()),
+            cx.observe(&quiet, |_, _, cx| cx.notify()),
             // The field that had it is gone with its page, and the page that came has none.
             cx.on_focus_lost(window, |this, window, cx| this.focus.focus(window, cx)),
         ];
@@ -394,7 +397,6 @@ impl Shell {
         let paint = cx.paint();
         let online = Workspace::hub(cx).read(cx).online;
         let unread = self.notices.read(cx).unread;
-        let me = Workspace::of(cx).me.clone();
         let state = if online {
             ("cloud_done", cx.text("shell.synced"))
         } else {
@@ -529,26 +531,7 @@ impl Shell {
                                     .map(|count| count.absolute().top(px(-3.)).right(px(-5.))),
                             ),
                     )
-                    .child(
-                        div()
-                            .id("me")
-                            .role(Role::Button)
-                            .aria_label(me.user.name.clone())
-                            .relative()
-                            .pl(px(6.))
-                            .cursor_pointer()
-                            .child(person(
-                                &me.user.id,
-                                me.user.name.clone(),
-                                me.user.picture.clone(),
-                                26.,
-                                cx,
-                            ))
-                            .named("me")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open(At::Settings, None, window, cx)
-                            })),
-                    ),
+                    .child(account_button(cx)),
             )
     }
 

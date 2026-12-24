@@ -1,6 +1,7 @@
 //! The client once someone is signed in: the bar over the window, the apps on the left, what is open beside them,
 //! search, notifications and settings. It knows the apps only as the list it is given.
 
+mod account;
 mod computer;
 mod notices;
 pub mod report;
@@ -38,6 +39,7 @@ mod tests {
             include_str!("../texts/en.json"),
             include_str!("../texts/zh-CN.json"),
             &[
+                include_str!("account.rs"),
                 include_str!("computer.rs"),
                 include_str!("notices.rs"),
                 include_str!("report.rs"),

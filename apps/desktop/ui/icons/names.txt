@@ -17,6 +17,7 @@ arrow_forward
 arrow_upward
 assignment_ind
 attach_file
+bedtime
 bookmark
 calendar_add_on
 calendar_month
