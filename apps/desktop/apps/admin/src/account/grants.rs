@@ -20,7 +20,7 @@ pub struct Held {
 
 impl Sheet for Grants {
     type Read = Held;
-    const FOLLOWS: &'static [&'static str] = &["admin.role.", "organization.adminscope"];
+    const FOLLOWS: &'static [&'static str] = &[admin!("role."), "organization.adminscope"];
 
     fn read(&self, _: &Route, _: &App) -> Reading<Held> {
         let id = self.id.clone();

@@ -21,8 +21,8 @@ pub use ows_ui::{
         nothing, on, on_one, press, press_first, reading, with,
     },
     cards::{
-        Tone, block, copied, facts, figure, figures, front, line, lines, meter, note, shown_once,
-        state, table, tell, words,
+        Tone, block, copied, copied_secret, covered, facts, figure, figures, front, line, lines,
+        meter, note, shown_once, state, table, tell, words,
     },
     cells::{chip_in, two, who},
     files,
@@ -141,10 +141,13 @@ pub fn handed(
         600.,
         move |_, cx| {
             let values = values.iter().map(|(id, label, value)| {
-                column()
-                    .gap(px(4.))
-                    .child(quiet(label.clone(), cx))
-                    .child(copied(id, value.clone(), cx))
+                column().gap(px(4.)).child(quiet(label.clone(), cx)).child(
+                    if id.contains("secret") {
+                        copied_secret(*id, value.clone(), cx)
+                    } else {
+                        copied(*id, value.clone(), cx)
+                    },
+                )
             });
             column()
                 .gap(px(14.))

@@ -317,7 +317,7 @@ fn send_picture(
 
 impl Sheet for Brand {
     type Read = Read;
-    const FOLLOWS: &'static [&'static str] = &["admin.brand"];
+    const FOLLOWS: &'static [&'static str] = &[admin!("brand")];
 
     fn read(&self, _: &Route, _: &App) -> Reading<Read> {
         reading(|api| api.call::<BrandSettingsGet>(&BrandSettingsGetInput {}))
@@ -489,6 +489,7 @@ fn draw_picture(
         "admin.brand.upload"
     };
     let send = Button::new(SharedString::from(format!("send {slot}")))
+        .outline()
         .small()
         .disabled(board.busy)
         .label(cx.text(label))

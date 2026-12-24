@@ -69,12 +69,8 @@ fn service_name(service: &str) -> &str {
 /// A kind of notification in words: the page's own, or what its module says of it.
 fn kind_name(kind: &Kind, cx: &App) -> SharedString {
     let key = format!("admin.workspace.attention.kindName.{}", kind.id);
-    let words = cx.text(&key);
-    if words == key {
-        kind.description.clone().into()
-    } else {
-        words
-    }
+    let words = cx.language().text_if(&key);
+    words.unwrap_or_else(|| kind.description.clone().into())
 }
 
 /// What the organization sets for a kind in place of the module: `kind:level:minutes`, either of them empty.

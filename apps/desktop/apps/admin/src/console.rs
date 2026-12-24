@@ -137,8 +137,6 @@ pub struct Console {
     search: Entity<InputState>,
     /// The page that is open, by its id. None is the home of the console.
     current: Option<(String, Box<dyn Opened>)>,
-    /// Where in the page.
-    inside: Route,
     home: Entity<Board<Home>>,
     /// What is unfolded in the navigation.
     unfolded: BTreeSet<String>,
@@ -165,7 +163,6 @@ impl Console {
         Self {
             search,
             current: None,
-            inside: Route::default(),
             home: cx.new(|cx| Board::new(window, cx, Home::new)),
             unfolded: BTreeSet::new(),
             lost: false,
@@ -428,13 +425,12 @@ impl Page for Console {
             };
             self.lost = page.is_none();
             self.current = page.map(|page| (id, page));
-            self.inside = Route::default();
         }
+        // A link leads there also from another tab of the same page.
         if let Some((_, page)) = &self.current
-            && inside != self.inside
+            && (same || inside != Route::default())
         {
             page.go(&inside, window, cx);
-            self.inside = inside;
         }
         cx.notify();
     }
@@ -445,7 +441,9 @@ impl Render for Console {
         let main = if !self.words(cx).is_empty() {
             self.draw_found(cx)
         } else if self.lost {
-            empty("search", cx.text("admin.noPage"), None, cx).into_any_element()
+            empty("search", cx.text("admin.noPage"), None, cx)
+                .named("lost")
+                .into_any_element()
         } else {
             match &self.current {
                 Some((_, page)) => page.view().into_any_element(),

@@ -321,7 +321,7 @@ fn sweep(board: &mut Board<Chat>, window: &mut Window, cx: &mut Context<Board<Ch
 
 impl Sheet for Chat {
     type Read = Overview;
-    const FOLLOWS: &'static [&'static str] = &["chat.policy", "admin.setting."];
+    const FOLLOWS: &'static [&'static str] = &["chat.policy", admin!("setting.")];
 
     fn read(&self, _: &Route, _: &App) -> Reading<Overview> {
         reading(|api| api.call::<AdminOverviewGet>(&AdminOverviewGetInput {}))

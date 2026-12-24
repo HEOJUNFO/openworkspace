@@ -19,12 +19,8 @@ impl Made for Suites {
 /// The name of a suite in the reader's language, or the server's.
 fn named(id: &str, server: &str, part: &str, cx: &App) -> SharedString {
     let key = format!("admin.featureSuites.suite.{id}.{part}");
-    let words = cx.text(&key);
-    if words == key {
-        server.to_owned().into()
-    } else {
-        words
-    }
+    let words = cx.language().text_if(&key);
+    words.unwrap_or_else(|| server.to_owned().into())
 }
 fn name(id: &str, all: &[Suite], cx: &App) -> SharedString {
     let suite = all.iter().find(|suite| suite.id == id);
@@ -94,7 +90,7 @@ fn turn(
 
 impl Sheet for Suites {
     type Read = State;
-    const FOLLOWS: &'static [&'static str] = &["admin.featureSuites", "models.connection"];
+    const FOLLOWS: &'static [&'static str] = &[admin!("featureSuites"), "models.connection"];
 
     fn read(&self, _: &Route, _: &App) -> Reading<State> {
         reading(|api| api.call::<FeatureSuitesList>(&FeatureSuitesListInput {}))

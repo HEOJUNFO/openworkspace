@@ -322,10 +322,11 @@ fn draw_setup(setup: &Setup, cx: &mut Context<Page>) -> AnyElement {
         ),
         first("code", "admin.security.enterCode", cx, confirm),
     ];
-    let picture = code(&setup.uri, 200., cx.text("admin.security.scan"), cx);
+    let uri = covered(setup.uri.clone());
+    let picture = code(&uri, 200., cx.text("admin.security.scan"), cx);
     block(text("twoStep", cx), Some(text("scanLead", cx)), actions, cx)
         .children(picture.map(|picture| row().child(picture)))
-        .child(copied("step-key", setup.secret.clone(), cx))
+        .child(copied_secret("step-key", setup.secret.clone(), cx))
         .into_any_element()
 }
 /// Asks for the first code the phone makes, which turns the step on, and shows the codes for the day it is lost.

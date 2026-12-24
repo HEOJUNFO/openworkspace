@@ -15,9 +15,6 @@ use ows_api::mail::{
 
 const MEGABYTE: i64 = 1024 * 1024;
 
-fn text(id: &str, cx: &App) -> SharedString {
-    cx.text(&format!("admin.mail.admin.{id}"))
-}
 fn on_or_off(on: bool, cx: &App) -> SharedString {
     cx.text(if on { "admin.on" } else { "admin.off" })
 }
@@ -35,11 +32,15 @@ pub fn list(window: &mut Window, cx: &mut Context<Page>) -> Entity<Records<Rule>
         });
     });
     let delete = on_one(cx, |board: &mut Page, rule: Rule, window, cx| {
-        let title = format!("{} \u{b7} {}", text("rules.delete", cx), rule.name);
+        let title = format!(
+            "{} \u{b7} {}",
+            cx.text("admin.mail.admin.rules.delete"),
+            rule.name
+        );
         let words = (
             title.into(),
             cx.text("admin.mailbox.ruleLead"),
-            text("rules.delete", cx),
+            cx.text("admin.mail.admin.rules.delete"),
         );
         let said = "admin.mail.admin.rules.deleted";
         board.sure(words, true, said, window, cx, move |api| {
@@ -58,14 +59,17 @@ pub fn list(window: &mut Window, cx: &mut Context<Page>) -> Entity<Records<Rule>
             rule.name.clone().into()
         })
         .drawn(|rule, cx| {
-            let way = text(&format!("rules.dir.{}", rule.direction), cx);
+            let way = cx.text(&format!("admin.mail.admin.rules.dir.{}", rule.direction));
             two(rule.name.clone(), way, cx)
         })
         .column("admin.mail.admin.rules.match", |rule, _| {
             matches(rule).into()
         })
         .column("admin.mail.admin.rules.action", |rule, cx| {
-            let does = text(&format!("rules.act.{}", rule.action.r#type), cx);
+            let does = cx.text(&format!(
+                "admin.mail.admin.rules.act.{}",
+                rule.action.r#type
+            ));
             let more = rule.action.tag.as_ref().or(rule.action.route_to.as_ref());
             more.map_or(does.clone(), |more| format!("{does} ({more})").into())
         })
@@ -113,7 +117,10 @@ pub fn draw(board: &Page, read: &Read, cx: &mut Context<Page>) -> Parts {
         parts.push(draw_security(security, cx));
     }
     let new = also("new-rule", "admin.mail.admin.rules.create", cx, create);
-    let (title, hint) = (text("rules.title", cx), text("rules.hint", cx));
+    let (title, hint) = (
+        cx.text("admin.mail.admin.rules.title"),
+        cx.text("admin.mail.admin.rules.hint"),
+    );
     let part = block(title, Some(hint), vec![new], cx);
     let part = part.child(super::within(&board.sheet.filters, 240.));
     parts.push(part.into_any_element());
@@ -150,16 +157,19 @@ fn draw_access(access: &Access, cx: &mut Context<Page>) -> AnyElement {
         ("smtpPort", access.smtp.port.into()),
     ];
     let ports = cx.text_with("admin.mail.admin.access.ports", &ports);
-    let (title, hint) = (text("access.title", cx), text("access.hint", cx));
+    let (title, hint) = (
+        cx.text("admin.mail.admin.access.title"),
+        cx.text("admin.mail.admin.access.hint"),
+    );
     block(title, Some(hint), vec![change], cx)
         .child(facts(
             vec![
                 (
-                    text("access.allowImap", cx),
+                    cx.text("admin.mail.admin.access.allowImap"),
                     on_or_off(access.imap_enabled, cx),
                 ),
                 (
-                    text("access.allowPop", cx),
+                    cx.text("admin.mail.admin.access.allowPop"),
                     on_or_off(access.pop_enabled, cx),
                 ),
             ],
@@ -180,40 +190,49 @@ fn draw_security(now: &Security, cx: &mut Context<Page>) -> AnyElement {
         },
     );
     let megabytes = |bytes: i64| SharedString::from(format!("{} MB", bytes / MEGABYTE));
-    let action = text(&format!("security.action.{}", now.spam_action), cx);
+    let action = cx.text(&format!(
+        "admin.mail.admin.security.action.{}",
+        now.spam_action
+    ));
     let signature = match now.legal_signature.trim() {
         "" => cx.text("admin.mail.routing.emptyValue"),
         signature => signature.to_owned().into(),
     };
     let rows = vec![
         (
-            text("security.spamFilter", cx),
+            cx.text("admin.mail.admin.security.spamFilter"),
             on_or_off(now.spam_filter_enabled, cx),
         ),
         (
-            text("security.spamThreshold", cx),
+            cx.text("admin.mail.admin.security.spamThreshold"),
             now.spam_threshold.to_string().into(),
         ),
-        (text("security.spamAction", cx), action),
+        (cx.text("admin.mail.admin.security.spamAction"), action),
         (
-            text("security.virusScan", cx),
+            cx.text("admin.mail.admin.security.virusScan"),
             on_or_off(now.virus_scan_enabled, cx),
         ),
         (
-            text("security.blockExecutables", cx),
+            cx.text("admin.mail.admin.security.blockExecutables"),
             on_or_off(now.block_executable_attachments, cx),
         ),
         (
-            text("security.maxOutboundMb", cx),
+            cx.text("admin.mail.admin.security.maxOutboundMb"),
             megabytes(now.max_outbound_attachment_bytes),
         ),
         (
-            text("security.maxInboundMb", cx),
+            cx.text("admin.mail.admin.security.maxInboundMb"),
             megabytes(now.max_inbound_attachment_bytes),
         ),
-        (text("security.legalSignature", cx), signature),
+        (
+            cx.text("admin.mail.admin.security.legalSignature"),
+            signature,
+        ),
     ];
-    let (title, hint) = (text("security.title", cx), text("security.hint", cx));
+    let (title, hint) = (
+        cx.text("admin.mail.admin.security.title"),
+        cx.text("admin.mail.admin.security.hint"),
+    );
     block(title, Some(hint), vec![change], cx)
         .child(facts(rows, cx))
         .into_any_element()
@@ -363,17 +382,17 @@ fn draw_gateway(now: &Gateway, cx: &mut Context<Page>) -> AnyElement {
         ));
     }
     let (id, tone) = match (now.ready, now.enabled) {
-        (true, _) => ("gateway.ready", Tone::Good),
-        (_, true) => ("gateway.incomplete", Tone::Look),
-        _ => ("gateway.off", Tone::Plain),
+        (true, _) => ("admin.mail.admin.gateway.ready", Tone::Good),
+        (_, true) => ("admin.mail.admin.gateway.incomplete", Tone::Look),
+        _ => ("admin.mail.admin.gateway.off", Tone::Plain),
     };
     let mut rows = vec![];
     if let Some(host) = &now.host {
         let security = now.security.to_uppercase();
         let said = format!("{host}:{} \u{b7} {security}", now.port);
-        rows.push((text("gateway.host", cx), said.into()));
+        rows.push((cx.text("admin.mail.admin.gateway.host"), said.into()));
         rows.push((
-            text("gateway.user", cx),
+            cx.text("admin.mail.admin.gateway.user"),
             now.user.clone().unwrap_or_default().into(),
         ));
         let secret = if now.has_secret {
@@ -381,14 +400,14 @@ fn draw_gateway(now: &Gateway, cx: &mut Context<Page>) -> AnyElement {
         } else {
             "admin.mail.routing.emptyValue"
         };
-        rows.push((text("gateway.secret", cx), cx.text(secret)));
+        rows.push((cx.text("admin.mail.admin.gateway.secret"), cx.text(secret)));
         let from = [now.from_name.clone(), now.from.clone()];
         let from = from
             .into_iter()
             .flatten()
             .collect::<Vec<_>>()
             .join(" \u{b7} ");
-        rows.push((text("gateway.from", cx), from.into()));
+        rows.push((cx.text("admin.mail.admin.gateway.from"), from.into()));
     }
     if let Some(domains) = now.relay_domains.as_ref().filter(|all| !all.is_empty()) {
         rows.push((
@@ -397,8 +416,11 @@ fn draw_gateway(now: &Gateway, cx: &mut Context<Page>) -> AnyElement {
         ));
     }
     let reason = now.reason.clone().map(|reason| quiet(reason, cx));
-    let (title, hint) = (text("gateway.title", cx), text("gateway.hint", cx));
-    let said = text(id, cx);
+    let (title, hint) = (
+        cx.text("admin.mail.admin.gateway.title"),
+        cx.text("admin.mail.admin.gateway.hint"),
+    );
+    let said = cx.text(id);
     block(title, Some(hint), actions, cx)
         .child(state(said, tone, cx))
         .children(reason)

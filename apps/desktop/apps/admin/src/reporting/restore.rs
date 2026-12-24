@@ -73,7 +73,8 @@ fn draw_report(board: &Board<Restore>, report: &Report, cx: &mut Context<Board<R
         })
     } else {
         let when = report.released_at.unwrap_or(report.restored_at);
-        let by = report.released_by.clone().unwrap_or_default();
+        let by = report.released_by.as_deref().unwrap_or_default();
+        let by = Known::person(by, cx).to_string();
         let given = [
             ("when", cx.long(when as i64).to_string().into()),
             ("who", by.into()),

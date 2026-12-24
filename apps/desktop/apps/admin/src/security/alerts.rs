@@ -144,7 +144,7 @@ fn open_incident(
 
 impl Sheet for Alerts {
     type Read = Now;
-    const FOLLOWS: &'static [&'static str] = &["admin.alert.", "admin.incident."];
+    const FOLLOWS: &'static [&'static str] = &[admin!("alert."), admin!("incident.")];
 
     fn read(&self, _: &Route, _: &App) -> Reading<Now> {
         reading(|api| {

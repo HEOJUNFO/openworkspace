@@ -212,12 +212,11 @@ fn change(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
         return;
     };
     let (scope, id) = board.sheet.target.clone();
-    let of = |prefix: &'static str, modes: &[&str], cx: &App| -> Vec<Choice> {
+    let of = |modes: &[&str], cx: &App| -> Vec<Choice> {
         let name = |mode: &&str| match *mode {
             "group" => text("groupReply", cx),
             mode => text(mode, cx),
         };
-        let _ = prefix;
         modes
             .iter()
             .map(|mode| Choice::from((*mode, name(mode))))
@@ -237,8 +236,8 @@ fn change(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
         .is_some_and(|it| it["selfJoin"] == Value::Bool(true));
     let first_time = rule.version == "0" && inbound.is_none();
     let form = Form::new(window, cx, |form| {
-        let modes = of("in", &MODES, form.app());
-        let outs = of("out", &["inherit", "allow", "deny"], form.app());
+        let modes = of(&MODES, form.app());
+        let outs = of(&["inherit", "allow", "deny"], form.app());
         form.note(&format!("admin.mail.routing.{scope}Hint"));
         if let Some(options) = &options {
             let active = options["active"] == Value::Bool(true);
@@ -260,12 +259,8 @@ fn change(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
             .help("admin.mail.routing.inheritHint");
         if let Some(options) = &options {
             let senders: &[&str] = if joins_alone { &SENDERS[..2] } else { &SENDERS };
-            let senders = of("send", senders, form.app());
-            let goes = of(
-                "reply",
-                &["sender", "group", "managers", "custom"],
-                form.app(),
-            );
+            let senders = of(senders, form.app());
+            let goes = of(&["sender", "group", "managers", "custom"], form.app());
             form.one(
                 "senders",
                 "admin.mail.routing.sendAs",

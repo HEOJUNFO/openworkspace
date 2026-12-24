@@ -27,7 +27,7 @@ use ows_api::{
 type Page = Board<Mail>;
 
 /// The most people a list of this page holds for a choice.
-const MANY: i64 = 200;
+const MANY: i64 = 100;
 
 pub struct Mail {
     settings: [Entity<Settings>; 5],

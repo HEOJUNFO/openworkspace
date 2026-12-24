@@ -15,7 +15,7 @@ impl Made for Operations {
 
 impl Sheet for Operations {
     type Read = Report;
-    const FOLLOWS: &'static [&'static str] = &["admin.deployment.setting", "region."];
+    const FOLLOWS: &'static [&'static str] = &[admin!("deployment.setting"), "region."];
 
     fn read(&self, _: &Route, _: &App) -> Reading<Report> {
         reading(|api| api.call::<OperationsGet>(&OperationsGetInput {}))

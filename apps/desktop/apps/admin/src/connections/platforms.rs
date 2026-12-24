@@ -222,7 +222,8 @@ impl Sheet for Platforms {
             (Some("targets"), Some(id)) if board.is_beside() != Some(id.as_str()) => {
                 targets::open_target(board, id, window, cx);
             }
-            (Some(id), None) if id != "targets" && board.is_beside() != Some(id) => {
+            (Some("installations" | "targets" | "platforms"), None) => {}
+            (Some(id), None) if board.is_beside() != Some(id) => {
                 open_installation(board, id.to_owned(), window, cx);
             }
             _ => {}
@@ -263,6 +264,7 @@ fn draw_platform(platform: &Platform, cx: &mut Context<Board<Platforms>>) -> Any
     );
     let one = platform.clone();
     let start = Button::new(SharedString::from(format!("set-up {}", platform.platform)))
+        .outline()
         .label(cx.text("admin.identity.platformSetup.setUp"))
         .on_click(cx.listener(move |board, _, window, cx| set_up(board, &one, window, cx)))
         .named(format!("set-up {}", platform.platform));

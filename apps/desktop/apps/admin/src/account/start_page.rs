@@ -108,7 +108,7 @@ fn change_group(
 
 impl Sheet for StartPage {
     type Read = View;
-    const FOLLOWS: &'static [&'static str] = &["admin.startpage"];
+    const FOLLOWS: &'static [&'static str] = &[admin!("startpage")];
 
     fn read(&self, _: &Route, _: &App) -> Reading<View> {
         reading(|api| api.call::<StartpageGet>(&StartpageGetInput {}))

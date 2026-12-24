@@ -20,7 +20,7 @@ impl Made for Posture {
 }
 impl Sheet for Posture {
     type Read = SecurityPostureGetOutput;
-    const FOLLOWS: &'static [&'static str] = &["admin.setting."];
+    const FOLLOWS: &'static [&'static str] = &[admin!("setting.")];
 
     fn read(&self, _: &Route, _: &App) -> Reading<Self::Read> {
         let some = |value: &String| Some(value.clone()).filter(|value| !value.is_empty());
@@ -141,6 +141,7 @@ fn draw_check(check: &Check, cx: &App) -> AnyElement {
     let link = check.remediation_href.clone();
     let fix = Button::new(SharedString::from(name.clone()))
         .small()
+        .outline()
         .label(label)
         .on_click(move |_, window, cx| open_link(&link, window, cx))
         .named(name);

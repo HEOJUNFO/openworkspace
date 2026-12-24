@@ -85,7 +85,7 @@ fn converting(machines: &[Machine]) -> &'static str {
 
 impl Sheet for License {
     type Read = Status;
-    const FOLLOWS: &'static [&'static str] = &["exchange.", "cluster.", "admin.setting"];
+    const FOLLOWS: &'static [&'static str] = &["exchange.", "cluster.", admin!("setting")];
 
     fn read(&self, _: &Route, _: &App) -> Reading<Status> {
         reading(|api| api.call::<LicenseStatus>(&LicenseStatusInput {}))

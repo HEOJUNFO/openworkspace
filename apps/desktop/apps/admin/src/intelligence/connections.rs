@@ -14,12 +14,8 @@ const SAVED: &str = "ui.saved";
 /// A preset in the reader's language where the texts have it, or the server's words.
 fn preset_text(preset: &Preset, part: &str, server: &str, cx: &App) -> SharedString {
     let key = format!("admin.models.preset.{}.{part}", preset.id);
-    let words = cx.text(&key);
-    if words == key {
-        server.to_owned().into()
-    } else {
-        words
-    }
+    let words = cx.language().text_if(&key);
+    words.unwrap_or_else(|| server.to_owned().into())
 }
 fn preset_name(preset: &Preset, cx: &App) -> SharedString {
     preset_text(preset, "name", &preset.name, cx)

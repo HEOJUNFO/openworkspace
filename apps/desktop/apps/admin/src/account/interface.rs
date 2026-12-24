@@ -101,7 +101,7 @@ fn change_palette(
 
 impl Sheet for Interface {
     type Read = View;
-    const FOLLOWS: &'static [&'static str] = &["admin.interface"];
+    const FOLLOWS: &'static [&'static str] = &[admin!("interface")];
 
     fn read(&self, _: &Route, _: &App) -> Reading<View> {
         reading(|api| api.call::<InterfaceGet>(&InterfaceGetInput {}))
@@ -180,6 +180,7 @@ fn draw_pack(
     } else {
         let (view, one) = (view.clone(), pack.clone());
         Button::new(SharedString::from(format!("wear {}", pack.id)))
+            .outline()
             .small()
             .disabled(board.busy)
             .label(cx.text("admin.interface.confirmApply"))

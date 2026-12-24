@@ -224,7 +224,7 @@ fn open_one(board: &mut Page, connector: Connector, window: &mut Window, cx: &mu
 
 impl Sheet for Connectors {
     type Read = Read;
-    const FOLLOWS: &'static [&'static str] = &["automation.", "admin.setting"];
+    const FOLLOWS: &'static [&'static str] = &["automation.", admin!("setting")];
 
     fn read(&self, _: &Route, _: &App) -> Reading<Read> {
         reading(|api| {
@@ -312,6 +312,7 @@ fn draw_waiting(board: &Page, all: &[Connector], cx: &mut Context<Page>) -> Part
         let id = SharedString::from(format!("allow {} {name}", connector.id));
         let allow = Button::new(id.clone())
             .small()
+            .outline()
             .label(cx.text(label))
             .disabled(board.busy)
             .on_click(cx.listener(move |board, _, window, cx| {
@@ -381,6 +382,7 @@ fn draw_presets(presets: &[Preset], cx: &mut Context<Page>) -> Parts {
         let id = SharedString::from(format!("preset {}", preset.id));
         let connect = Button::new(id.clone())
             .small()
+            .outline()
             .label(label)
             .disabled(!residency.allowed)
             .on_click(cx.listener(move |board, _, window, cx| {

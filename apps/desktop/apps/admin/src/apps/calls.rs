@@ -300,8 +300,7 @@ fn draw_checks(checks: &[Check], cx: &App) -> AnyElement {
     let rows = checks.iter().map(|check| {
         let said = |id: &str| {
             let key = format!("admin.calls.{id}.{}", check.id);
-            let words = cx.text(&key);
-            (words != key).then_some(words)
+            cx.language().text_if(&key)
         };
         let name = said("check").unwrap_or_else(|| check.id.clone().into());
         vec![

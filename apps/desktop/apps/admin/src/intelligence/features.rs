@@ -7,12 +7,12 @@ use super::{
     roles::role_name,
     sends, turning, usable,
 };
-use crate::common::*;
+use crate::{common::*, pages::SPECS};
 use gpui_component::switch::Switch;
 use ows_api::models::{
-    ConnectionList, ConnectionListInput, FeatureDisable, FeatureDisableInput, FeatureList,
-    FeatureListInput, ModelList, ModelListInput, SetupConfirm, SetupConfirmInput, UseUpdate,
-    UseUpdateInput,
+    ConnectionList, ConnectionListInput, FeatureAcknowledge, FeatureAcknowledgeInput,
+    FeatureDisable, FeatureDisableInput, FeatureList, FeatureListInput, ModelList, ModelListInput,
+    SetupConfirm, SetupConfirmInput, UseUpdate, UseUpdateInput,
     connection_list::Connection,
     feature_list::{Feature, Use},
     model_list::Model,
@@ -24,6 +24,7 @@ type Page = Board<Intelligence>;
 
 pub fn draw(board: &Page, read: &Read, cx: &mut Context<Page>) -> Parts {
     let mut parts = vec![lead("admin.models.features.lead", cx)];
+    parts.extend(draw_arrived(&read.features, cx));
     let recommended = read
         .features
         .iter()
@@ -58,13 +59,43 @@ pub fn draw(board: &Page, read: &Read, cx: &mut Context<Page>) -> Parts {
     }
     parts
 }
+/// What came with a module or an upgrade, told until one of the administrators has seen it.
+fn draw_arrived(features: &[Feature], cx: &mut Context<Page>) -> Option<AnyElement> {
+    let arrived = features.iter().filter(|feature| feature.new);
+    let names: Vec<_> = arrived
+        .map(|feature| feature_name(feature, cx).to_string())
+        .collect();
+    if names.is_empty() || !may_turn(cx) {
+        return None;
+    }
+    let given = [
+        ("count", names.len().into()),
+        ("names", names.join(", ").into()),
+    ];
+    let words = cx.text_with("admin.models.features.arrived", &given);
+    let seen = also(
+        "seen",
+        "admin.models.features.gotIt",
+        cx,
+        |board, window, cx| {
+            board.act("", window, cx, |api| {
+                api.call::<FeatureAcknowledge>(&FeatureAcknowledgeInput {})
+            });
+        },
+    );
+    let told = note("campaign", words, Tone::Plain, cx).child(seen);
+    Some(told.into_any_element())
+}
+/// The name of a module, as its settings say it. One without settings has the name of its page.
 fn module_name(module: &str, cx: &App) -> SharedString {
     let settings = Known::of(cx).settings.ready();
     let setting = settings.and_then(|all| all.iter().find(|one| one.module == module));
-    setting.map_or_else(
-        || module.to_owned().into(),
-        |one| crate::settings::module_name(one, cx),
-    )
+    if let Some(setting) = setting {
+        return crate::settings::module_name(setting, cx);
+    }
+    let mut pages = SPECS.iter();
+    let page = pages.find(|page| page.id.split('.').next() == Some(module));
+    page.map_or_else(|| module.to_owned().into(), |page| page.name(cx))
 }
 fn draw_recommended(features: &[&Feature], cx: &mut Context<Page>) -> AnyElement {
     let names = features.iter().map(|feature| feature_name(feature, cx));
@@ -392,6 +423,7 @@ fn draw_choices(one: &Use, read: &OneRead, cx: &mut Context<Board<One>>) -> Div 
     if !one.follows_role {
         let now = one.clone();
         let button = Button::new(SharedString::from(format!("follow {}", one.id)))
+            .outline()
             .small()
             .label(cx.text("admin.models.features.followRole"))
             .on_click(cx.listener(move |board, _, window, cx| {
@@ -414,6 +446,7 @@ fn draw_choices(one: &Use, read: &OneRead, cx: &mut Context<Board<One>>) -> Div 
     }
     let (now, all) = (one.clone(), models.clone());
     let own = Button::new(SharedString::from(format!("own {}", one.id)))
+        .outline()
         .small()
         .label(cx.text("admin.models.features.override"))
         .on_click(cx.listener(move |board, _, window, cx| {
@@ -428,6 +461,7 @@ fn draw_choices(one: &Use, read: &OneRead, cx: &mut Context<Board<One>>) -> Div 
     if !left.is_empty() {
         let now = one.clone();
         let add = Button::new(SharedString::from(format!("fallback {}", one.id)))
+            .outline()
             .small()
             .label(cx.text("admin.models.uses.add"))
             .on_click(cx.listener(move |board, _, window, cx| {

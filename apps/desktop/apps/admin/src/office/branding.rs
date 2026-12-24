@@ -37,7 +37,7 @@ fn or_inherited(value: &str, cx: &App) -> SharedString {
 
 impl Sheet for Branding {
     type Read = Read;
-    const FOLLOWS: &'static [&'static str] = &["office.branding", "admin.brand"];
+    const FOLLOWS: &'static [&'static str] = &["office.branding", admin!("brand")];
 
     fn read(&self, _: &Route, _: &App) -> Reading<Read> {
         reading(|api| api.call::<BrandingDefaultsGet>(&BrandingDefaultsGetInput {}))

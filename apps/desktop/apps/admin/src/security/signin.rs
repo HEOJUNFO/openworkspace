@@ -86,10 +86,15 @@ impl Sheet for Authentication {
             });
             let mut without = vec![];
             for person in administrators {
-                let passkeys = api.call::<MemberPasskeyList>(&MemberPasskeyListInput {
+                let keys = match api.call::<MemberPasskeyList>(&MemberPasskeyListInput {
                     user_id: person.user_id,
-                })?;
-                if !passkeys.passkeys.iter().any(|passkey| passkey.security_key) {
+                }) {
+                    Ok(answer) => answer.passkeys,
+                    // Someone whose keys the workspace does not keep is named with the others, to be safe.
+                    Err(CallError::Refused(_)) => vec![],
+                    Err(error) => return Err(error),
+                };
+                if !keys.iter().any(|key| key.security_key) {
                     without.push(person.name);
                 }
             }
@@ -113,21 +118,13 @@ impl Sheet for Authentication {
         cx: &mut Context<Board<Self>>,
     ) -> Body {
         match board.tab() {
-            "groups" => Body::Whole(
-                column()
-                    .size_full()
-                    .gap(px(10.))
-                    .child(quiet(cx.text("admin.identity.auth.groupsLead"), cx))
-                    .child(div().flex_1().min_h_0().child(board.sheet.groups.clone()))
-                    .into_any_element(),
+            "groups" => filling(
+                vec![lead("admin.identity.auth.groupsLead", cx)],
+                board.sheet.groups.clone(),
             ),
-            "help" => Body::Whole(
-                column()
-                    .size_full()
-                    .gap(px(10.))
-                    .child(quiet(cx.text("admin.identity.auth.helpLead"), cx))
-                    .child(div().flex_1().min_h_0().child(board.sheet.people.clone()))
-                    .into_any_element(),
+            "help" => filling(
+                vec![lead("admin.identity.auth.helpLead", cx)],
+                board.sheet.people.clone(),
             ),
             _ => {
                 let lost = (!without.is_empty()).then(|| {
@@ -351,13 +348,9 @@ impl Sheet for Sessions {
     }
     fn draw(board: &Board<Self>, (): &(), _: &mut Window, cx: &mut Context<Board<Self>>) -> Body {
         if board.tab() == "people" {
-            return Body::Whole(
-                column()
-                    .size_full()
-                    .gap(px(10.))
-                    .child(quiet(cx.text("admin.identity.sessions.members.lead"), cx))
-                    .child(div().flex_1().min_h_0().child(board.sheet.people.clone()))
-                    .into_any_element(),
+            return filling(
+                vec![lead("admin.identity.sessions.members.lead", cx)],
+                board.sheet.people.clone(),
             );
         }
         Body::Parts(vec![
@@ -381,7 +374,7 @@ impl Made for Transport {
 }
 impl Sheet for Transport {
     type Read = TransportGetOutput;
-    const FOLLOWS: &'static [&'static str] = &["admin.setting."];
+    const FOLLOWS: &'static [&'static str] = &[admin!("setting.")];
 
     fn read(&self, _: &Route, _: &App) -> Reading<TransportGetOutput> {
         reading(|api| api.call::<TransportGet>(&TransportGetInput::default()))
@@ -530,18 +523,11 @@ impl Sheet for Domains {
         ]
     }
     fn draw(board: &Board<Self>, (): &(), _: &mut Window, cx: &mut Context<Board<Self>>) -> Body {
-        Body::Whole(
-            column()
-                .size_full()
-                .gap(px(14.))
-                .child(quiet(
-                    cx.text("admin.organization.trustedDomains.policyLead"),
-                    cx,
-                ))
-                .child(board.sheet.settings.clone())
-                .child(div().flex_1().min_h_0().child(board.sheet.domains.clone()))
-                .into_any_element(),
-        )
+        let above = vec![
+            lead("admin.organization.trustedDomains.policyLead", cx),
+            board.sheet.settings.clone().into_any_element(),
+        ];
+        filling(above, board.sheet.domains.clone())
     }
     fn again(&mut self, cx: &mut Context<Board<Self>>) {
         self.domains.update(cx, |list, cx| list.again(cx));

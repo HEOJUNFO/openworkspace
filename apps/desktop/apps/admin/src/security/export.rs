@@ -134,7 +134,7 @@ impl Made for Exports {
             .act("delete", "delete", "admin.dataExport.delete", delete)
             .may(|export, _| !is_going(export))
             .says("download", "admin.dataExport.none", None)
-            .follows(&["admin.export.", "workspace.task."], cx)
+            .follows(&[admin!("export."), "workspace.task."], cx)
         });
         Self { list }
     }

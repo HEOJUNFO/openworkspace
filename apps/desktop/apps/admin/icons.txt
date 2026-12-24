@@ -57,3 +57,4 @@ rule
 stop
 waving_hand
 wand_stars
+shield-fill

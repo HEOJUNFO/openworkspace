@@ -111,7 +111,7 @@ pub struct Whole {
 }
 impl Sheet for Detail {
     type Read = Whole;
-    const FOLLOWS: &'static [&'static str] = &["admin.incident."];
+    const FOLLOWS: &'static [&'static str] = &[admin!("incident.")];
 
     fn read(&self, _: &Route, _: &App) -> Reading<Whole> {
         let id = self.id.clone();
@@ -308,6 +308,7 @@ fn draw_plan(plan: &[Step], stopped: bool, cx: &mut Context<Board<Detail>>) -> A
         let (one, name) = (step.clone(), format!("take {}", step.step_id));
         let take = Button::new(SharedString::from(name.clone()))
             .small()
+            .outline()
             .disabled(stopped)
             .label(cx.text("admin.aiops.remediate.confirmStep"))
             .on_click(cx.listener(move |board, _, window, cx| {

@@ -182,23 +182,17 @@ fn draw_steps(sender: &Sender, cx: &mut Context<Board<Outgoing>>) -> AnyElement 
     part.child(table(heads(&columns, cx), rows.collect(), cx))
         .into_any_element()
 }
-const NAMES: [&str; 6] = ["name-0", "name-1", "name-2", "name-3", "name-4", "name-5"];
-const VALUES: [&str; 6] = [
-    "value-0", "value-1", "value-2", "value-3", "value-4", "value-5",
-];
 fn draw_record(at: usize, record: &Record, cx: &App) -> Parts {
-    let shown = |ids: [&'static str; 6], value: String| match ids.get(at) {
-        Some(id) => copied(id, value, cx).into_any_element(),
-        None => words(value),
-    };
+    let shown =
+        |part: &str, value: String| copied(format!("{part}-{at}"), value, cx).into_any_element();
     let value = match &record.value {
-        Some(value) => shown(VALUES, value.clone()),
+        Some(value) => shown("value", value.clone()),
         None => words(cx.text(&format!("admin.mail.record.unknown.{}", record.purpose))),
     };
     vec![
         words(cx.text(&format!("admin.mail.record.{}", record.purpose))),
         words(record.r#type.clone()),
-        shown(NAMES, record.name.clone()),
+        shown("name", record.name.clone()),
         value,
     ]
 }

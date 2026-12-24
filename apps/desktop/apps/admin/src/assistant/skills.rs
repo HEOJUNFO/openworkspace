@@ -98,8 +98,12 @@ impl Made for Skills {
             .column("admin.copilot.skills.line", |skill, _| {
                 skill.description.clone().into()
             })
-            .column("admin.copilot.adminSkills.by", |skill, _| {
-                skill.owner.name.clone().into()
+            .column("admin.copilot.adminSkills.by", |skill, cx| {
+                // The skill keeps the name its owner had then, which may have been no more than an id.
+                match Known::of(cx).people.get(&skill.owner.id) {
+                    Some(person) => person.name.clone().into(),
+                    None => skill.owner.name.clone().into(),
+                }
             })
             .wide(150.)
             .column("admin.copilot.adminSkills.welcome", greets)
@@ -296,10 +300,10 @@ fn draw_role(role: &Role, cx: &mut Context<Page>) -> AnyElement {
             tell(
                 title.clone(),
                 640.,
-                move |_, cx| {
+                move |_, _| {
                     div()
                         .text_size(px(13.))
-                        .child(cards_words(&words, cx))
+                        .child(in_lines(&words))
                         .into_any_element()
                 },
                 window,
@@ -319,7 +323,8 @@ fn draw_role(role: &Role, cx: &mut Context<Page>) -> AnyElement {
     ];
     line(None, name, Some(under.into()), back, cx).into_any_element()
 }
-fn cards_words(words: &str, _: &App) -> Div {
+/// The instructions as they were written, line by line.
+fn in_lines(words: &str) -> Div {
     let lines = words.lines().map(|line| {
         let line = if line.is_empty() { " " } else { line };
         div().child(SharedString::from(line.to_owned()))

@@ -184,12 +184,13 @@ fn enroll(board: &mut Board<Https>, window: &mut Window, cx: &mut Context<Board<
         let until = with("admin.https.qrUntil", "when", until, cx);
         let draw = move |_: &mut Window, cx: &mut App| {
             let alt = cx.text("admin.https.qrAlt");
+            let address = covered(ticket.url.clone());
             column()
                 .items_center()
                 .gap(px(12.))
-                .children(code(&ticket.url, 200., alt, cx))
+                .children(code(&address, 200., alt, cx))
                 .child(quiet(until.clone(), cx))
-                .child(copied("enroll-address", ticket.url.clone(), cx))
+                .child(copied_secret("enroll-address", ticket.url.clone(), cx))
                 .child(quiet(format!("SHA-256 {}", ticket.fingerprint), cx))
                 .into_any_element()
         };
