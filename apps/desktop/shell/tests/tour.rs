@@ -39,7 +39,8 @@ fn walk(look: &str, language: Language) {
     // The keys reach it too.
     tour.click("me");
     tour.wait("account-settings");
-    tour.click("account-settings");
+    tour.keys("up");
+    tour.keys("enter");
     tour.wait("settings account");
     tour.shot("look");
     tour.click("settings language");
