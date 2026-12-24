@@ -1,6 +1,8 @@
 //! What a plan holds besides its tasks: milestones made on the way, connections drawn on the timeline, events made on
 //! a day of the month, and the people who take part.
 
+use ows_ui::Language;
+
 use crate::common::*;
 
 /// Makes a task in the section that is open. `day` is one of the buttons that choose a day.
@@ -72,6 +74,32 @@ fn draws_a_plan() {
         tour.click("dependencies");
         settle(&mut tour);
         tour.shot("dependencies");
+
+        // The same without the timeline: the first task is found by typing and Enter, the second with the mouse.
+        let (before, after) = match language {
+            Language::Chinese => ("find 前置任务", "find 后续任务"),
+            _ => ("find Predecessor", "find Successor"),
+        };
+        tour.click(before);
+        tour.write("sign");
+        settle(&mut tour);
+        tour.keys("enter");
+        tour.click(after);
+        tour.write("nobody");
+        settle(&mut tour);
+        tour.shot("none");
+        tour.keys("cmd-a");
+        tour.write("thank");
+        settle(&mut tour);
+        tour.click("take Thank everyone");
+        settle(&mut tour);
+        tour.shot("chosen");
+        tour.click("confirm");
+        tour.wait("unlink Sign the contract Thank everyone");
+        settle(&mut tour);
+        tour.shot("joined");
+        tour.click("unlink Sign the contract Thank everyone");
+        tour.wait_gone("unlink Sign the contract Thank everyone");
         tour.keys("escape");
         settle(&mut tour);
         tour.click("milestone Signed");
@@ -99,6 +127,35 @@ fn draws_a_plan() {
         act(&mut tour, "archive-project");
         agree(&mut tour);
         tour.wait_gone("confirm");
+    }
+}
+
+/// Needs the project "Long road", whose twelve tasks wait for one another in sixty ways.
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn searches_many_connections() {
+    for (look, language) in LOOKS {
+        let Some(mut tour) = begin("projects-waits", look, language) else {
+            return;
+        };
+        project(&mut tour, "Long road");
+        section(&mut tour, "progress");
+        tour.wait("item Mile 01");
+        if !tour.sees("dependencies") {
+            tour.click("plan-overview");
+            settle(&mut tour);
+        }
+        tour.click("dependencies");
+        opens(&mut tour, "find-link");
+        tour.shot("all");
+        tour.click("find-link");
+        tour.write("mile 12");
+        tour.wait("unlink Mile 01 Mile 12");
+        tour.wait_gone("unlink Mile 01 Mile 02");
+        settle(&mut tour);
+        tour.shot("found");
+        tour.keys("escape");
+        tour.wait_gone("find-link");
     }
 }
 
