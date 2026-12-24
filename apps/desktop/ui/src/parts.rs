@@ -113,7 +113,23 @@ pub fn side_button(
     label: impl Into<SharedString>,
     cx: &App,
 ) -> Button {
-    let on = cx.paint().on_chrome_container;
+    side_row_button(id, icon, label, false, cx)
+}
+
+/// The same in a row of that list, which has colors of its own while it is open.
+pub fn side_row_button(
+    id: impl Into<ElementId>,
+    icon: &str,
+    label: impl Into<SharedString>,
+    open: bool,
+    cx: &App,
+) -> Button {
+    let paint = cx.paint();
+    let on = if open {
+        paint.on_chrome_selected
+    } else {
+        paint.on_chrome_container
+    };
     icon_button(id, icon, label).custom(
         ButtonCustomVariant::new(cx)
             .foreground(on)
