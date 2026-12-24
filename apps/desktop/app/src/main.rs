@@ -76,6 +76,12 @@ fn texts() {
     );
 }
 
+/// What apps begin with the client, before a window opens.
+fn begin(cx: &mut App) {
+    ows_sync_folder::begin(cx);
+    ows_copilot::begin(cx);
+}
+
 fn device() -> String {
     let name = std::env::var(if cfg!(windows) {
         "COMPUTERNAME"
@@ -155,7 +161,7 @@ fn main() {
         let title = language.text("window.title");
         cx.on_action(|_: &Quit, cx| quit(cx));
         ows_ui::offer::before_leaving(ows_web::leave_all, cx);
-        apps::begin(cx);
+        begin(cx);
         cx.bind_keys([KeyBinding::new(QUIT, Quit, None)]);
         cx.set_menus([
             Menu::new(title.clone()).items([MenuItem::action(language.text("window.quit"), Quit)])
@@ -323,6 +329,29 @@ fn show(cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
+    use gpui::AssetSource;
+    use ows_ui::{Language, assets::Assets};
+    use std::collections::HashSet;
+
+    /// What the rail draws of an app is there, and no two apps answer to one address.
+    #[test]
+    fn every_app_is_whole() {
+        let (mut ids, mut routes) = (HashSet::new(), HashSet::new());
+        for app in crate::apps::all() {
+            assert!(ids.insert(app.id), "two apps are called {}", app.id);
+            for icon in [app.icon.to_owned(), format!("{}-fill", app.icon)] {
+                let drawn = Assets.load(&format!("symbols/{icon}.svg")).unwrap();
+                assert!(drawn.is_some(), "{} has no icon {icon}", app.id);
+            }
+            for route in app.routes {
+                assert!(routes.insert(*route), "two apps answer to {route}");
+            }
+            for language in [Language::English, Language::Chinese] {
+                assert_ne!(language.text(app.name), app.name, "{} has a name", app.id);
+            }
+        }
+    }
+
     #[test]
     fn the_first_runs_texts() {
         ows_ui::texts::check(

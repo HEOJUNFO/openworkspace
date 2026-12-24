@@ -49,7 +49,7 @@ fn open(
         (1180., 760.),
         |window, cx| {
             ows_shell::keys(cx);
-            crate::apps::begin(cx);
+            crate::begin(cx);
             let view = cx.new(|cx| Home::new(services, store, window, cx));
             home = Some(view.clone());
             view
