@@ -5,6 +5,7 @@
 
 mod after;
 mod details;
+mod narrow;
 mod places;
 mod routes;
 

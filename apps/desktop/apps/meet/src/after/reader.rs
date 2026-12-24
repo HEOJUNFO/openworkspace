@@ -11,11 +11,11 @@ use super::{
 use crate::page::{
     Go,
     names::Names,
-    parts::{note, trouble},
+    parts::{is_narrow, note, trouble},
 };
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, InteractiveElement,
-    IntoElement, ParentElement, Render, Styled, Subscription, Window, div, px,
+    IntoElement, ParentElement, Render, Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     button::{Button, ButtonVariants},
@@ -524,7 +524,7 @@ fn find_point(
 }
 
 impl Render for Reader {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let known = self.recording.ready().cloned().flatten();
         let head = self.draw_head(known.as_ref().filter(|_| self.gone.is_none()), cx);
         let body: AnyElement = match (&self.recording, self.gone) {
@@ -539,27 +539,33 @@ impl Render for Reader {
             }
             (Loaded::Ready(_), _) => {
                 let line = cx.paint().outline_variant;
+                // In a narrow window the minutes stand under what was said.
+                let under = is_narrow(window);
                 let minutes = self.minutes.clone().map(|minutes| {
                     div()
-                        .w(px(380.))
-                        .flex_none()
-                        .h_full()
-                        .border_l_1()
                         .border_color(line)
+                        .when(under, |pane| pane.flex_1().min_h_0().border_t_1())
+                        .when(!under, |pane| {
+                            pane.w(px(380.)).flex_none().h_full().border_l_1()
+                        })
                         .child(minutes)
                 });
+                let both = if under {
+                    column()
+                } else {
+                    row().items_stretch()
+                };
                 column()
                     .size_full()
                     .children(known.as_ref().map(|it| self.draw_facts(it, cx)))
                     .child(
-                        row()
-                            .flex_1()
+                        both.flex_1()
                             .min_h_0()
-                            .items_stretch()
                             .child(
                                 div()
                                     .flex_1()
                                     .min_w_0()
+                                    .min_h_0()
                                     .h_full()
                                     .children(self.speech.clone()),
                             )

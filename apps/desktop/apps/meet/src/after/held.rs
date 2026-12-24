@@ -18,7 +18,7 @@ use crate::{
         files::FileCards,
         meetings::{Meetings, title_of},
         names::Names,
-        parts::{note, section, trouble},
+        parts::{is_narrow, note, section, trouble},
     },
 };
 use gpui::{
@@ -374,7 +374,7 @@ fn draw_preview(preview: &Preview, cx: &gpui::App) -> Div {
 }
 
 impl Render for Held {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let meeting = self.meeting(cx);
         let title = match (&meeting, &self.session.meeting) {
             (Some(meeting), _) => title_of(meeting, cx),
@@ -415,6 +415,18 @@ impl Render for Held {
             || !self.files.read(cx).is_empty()
             || !self.sources.read(cx).is_empty();
         let beside = any.then(|| {
+            column()
+                .gap(px(20.))
+                .children(self.attendance.clone())
+                .child(self.files.clone())
+                .child(self.sources.clone())
+        });
+        let (below, beside) = if is_narrow(window) {
+            (beside, None)
+        } else {
+            (None, beside)
+        };
+        let beside = beside.map(|beside| {
             div()
                 .w(px(340.))
                 .flex_none()
@@ -425,11 +437,8 @@ impl Render for Held {
                     column()
                         .size_full()
                         .overflow_y_scrollbar()
-                        .gap(px(20.))
                         .p(px(16.))
-                        .children(self.attendance.clone())
-                        .child(self.files.clone())
-                        .child(self.sources.clone()),
+                        .child(beside),
                 )
         });
         column()
@@ -462,7 +471,8 @@ impl Render for Held {
                                 .children(left)
                                 .child(self.draw_recordings(cx))
                                 .children(posts)
-                                .children(self.agenda.clone()),
+                                .children(self.agenda.clone())
+                                .children(below),
                         ),
                     )
                     .children(beside),

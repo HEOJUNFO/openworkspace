@@ -15,6 +15,7 @@ use crate::{
         Go,
         meetings::{Meetings, start_of},
         names::Names,
+        parts::is_narrow,
     },
 };
 use code::code_of;
@@ -355,7 +356,7 @@ fn no_such(error: &CallError, cx: &App) -> SharedString {
 }
 
 impl Render for Home {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let off = (!Self::calls_on(cx)).then(|| banner("info", cx.text("meet.home.callsOff"), cx));
         let paint = cx.paint();
         let trouble = self.trouble.clone().map(|trouble| {
@@ -379,21 +380,23 @@ impl Render for Home {
         } else {
             self.draw_week(cx)
         };
+        // In a narrow window a meeting's details stand in place of the list, and closing them leads back to it.
+        let list = (self.open.is_none() || !is_narrow(window)).then(|| {
+            column()
+                .flex_1()
+                .min_w_0()
+                .child(self.draw_head(cx))
+                .children(off)
+                .children(trouble)
+                .child(over)
+                .child(div().flex_1().min_h_0().child(self.draw_list(cx)))
+        });
         row()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::press))
             .items_stretch()
             .size_full()
-            .child(
-                column()
-                    .flex_1()
-                    .min_w_0()
-                    .child(self.draw_head(cx))
-                    .children(off)
-                    .children(trouble)
-                    .child(over)
-                    .child(div().flex_1().min_h_0().child(self.draw_list(cx))),
-            )
+            .children(list)
             .children(self.open.as_ref().map(|(_, detail, _)| detail.clone()))
     }
 }

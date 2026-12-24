@@ -15,7 +15,7 @@ use crate::page::{
     files::FileCards,
     meetings::{hosts, title_of},
     names::Names,
-    parts::tab,
+    parts::{is_narrow, tab},
 };
 pub use agenda::AgendaPane;
 use agents::Agents;
@@ -272,10 +272,11 @@ impl Render for Detail {
             .ready()
             .map(|meeting| title_of(meeting, cx))
             .unwrap_or_default();
+        let whole = is_narrow(window);
         column()
             .relative()
-            .w(px(400.))
-            .flex_none()
+            .when(whole, |pane| pane.flex_1().min_w_0())
+            .when(!whole, |pane| pane.w(px(400.)).flex_none())
             .h_full()
             .border_l_1()
             .border_color(cx.paint().outline_variant)
