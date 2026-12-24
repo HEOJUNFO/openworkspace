@@ -74,7 +74,7 @@ fn write(look: &str, language: Language, mark: &str) {
     tour.shot("plus");
     tour.click("add-file");
     tour.wait("attached plan.svg");
-    tour.drop_files("composer", files[..2].to_vec());
+    tour.drop_files(files[..2].to_vec(), "composer", |_| {});
     tour.wait("attached notes.txt");
     tour.click("take-out plan.svg");
     tour.write("With files");

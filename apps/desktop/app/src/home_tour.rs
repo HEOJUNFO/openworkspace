@@ -49,6 +49,7 @@ fn open(
         (1180., 760.),
         |window, cx| {
             ows_shell::keys(cx);
+            crate::apps::begin(cx);
             let view = cx.new(|cx| Home::new(services, store, window, cx));
             home = Some(view.clone());
             view
@@ -100,6 +101,38 @@ fn from_the_address_to_the_workspace_and_out() {
         "the computer forgot the session"
     );
     drop(home);
+}
+
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn on_a_new_computer() {
+    let Some((address, cookie)) = Tour::at() else {
+        return;
+    };
+    for (language, name) in [(Language::Chinese, "new-zh"), (Language::English, "new-en")] {
+        let address = ows_client::Address::parse(&address).unwrap().unencrypted();
+        let session = ows_client::testing::session(address, &cookie);
+        let (vault, store) = (
+            Arc::new(Memory(Mutex::new(Some(session)))),
+            Store::in_memory(),
+        );
+        let (mut tour, home) = open(name, language, &vault, &store);
+        tour.wait("setup skip");
+        tour.wait("setup sync");
+        tour.shot("1-offered");
+        // The folder is chosen on the page itself, with a way back to the rest.
+        tour.click("setup sync");
+        tour.wait("begin");
+        tour.shot("2-sync-folder");
+        tour.click("setup back");
+        // The agent is set up in its app, and what was offered does not come back.
+        tour.click("setup agent");
+        tour.wait("online");
+        tour.wait("agent-head");
+        tour.shot("3-agent");
+        assert_eq!(store.choice("computerOffered"), Some(true));
+        drop(home);
+    }
 }
 
 #[test]

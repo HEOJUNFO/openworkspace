@@ -138,7 +138,7 @@ impl Walk {
         tour.answer([notes]);
         tour.click("attach");
         tour.wait("attached plan.txt");
-        tour.drop_files("body", [table]);
+        tour.drop_files(vec![table], "body", |_| {});
         tour.wait("attached numbers.csv");
         tour.pass(Duration::from_millis(2500));
         tour.wait("kept");

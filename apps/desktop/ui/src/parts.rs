@@ -527,10 +527,10 @@ pub struct Ask {
     /// What it does reaches others, such as a decision: it waits for a click, as what destroys does.
     pub careful: bool,
     /// Its only button closes it.
-    closes: bool,
-    unsaved: Option<Unsaved>,
+    pub closes: bool,
+    pub unsaved: Option<Unsaved>,
 }
-type Unsaved = Rc<dyn Fn(&App) -> bool>;
+pub type Unsaved = Rc<dyn Fn(&App) -> bool>;
 impl Ask {
     pub fn new(title: impl Into<SharedString>, action: impl Into<SharedString>) -> Self {
         Self {

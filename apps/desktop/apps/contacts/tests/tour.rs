@@ -320,7 +320,7 @@ impl Walk {
         tour.pass(Duration::from_millis(800));
         tour.click("import");
         tour.wait("import-place");
-        tour.drop_files("import-place", [csv]);
+        tour.drop_files(vec![csv], "import-place", |_| {});
         tour.wait("file google.csv");
         tour.click("confirm");
         tour.wait_gone("choose-file");

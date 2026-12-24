@@ -32,3 +32,9 @@ pub fn all() -> Vec<Entry> {
         ows_admin::security(),
     ]
 }
+
+/// What apps begin when the client starts, before a window opens.
+pub fn begin(cx: &mut gpui::App) {
+    ows_sync_folder::begin(cx);
+    ows_copilot::begin(cx);
+}
