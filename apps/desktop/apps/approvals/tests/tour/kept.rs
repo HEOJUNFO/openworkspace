@@ -73,6 +73,39 @@ fn keeps_a_draft_and_what_is_linked() {
         reach(&mut tour, "paper", "linked Visit Initech");
         settle(&mut tour);
         tour.shot("materials");
+        // More requests than a page holds, and one taken away again.
+        press(&mut tour, "paper", "link-requests");
+        opens(&mut tour, "find-request");
+        for page in 0..2 {
+            for _ in 0..30 {
+                if tour.sees("load-more") {
+                    break;
+                }
+                let names = tour.names();
+                let line = names.iter().find(|name| name.starts_with("link "));
+                tour.scroll(line.expect("a request to link"), 200.);
+                settle(&mut tour);
+            }
+            tour.shot(["first-page", "second-page"][page]);
+            tour.click("load-more");
+            settle(&mut tour);
+        }
+        tour.shot("more");
+        tour.keys("escape");
+        tour.wait_gone("find-request");
+        press(&mut tour, "paper", "take-away Visit Initech");
+        tour.wait_gone("linked Visit Initech");
+        settle(&mut tour);
+        tour.shot("taken-away");
+        press(&mut tour, "paper", "link-requests");
+        opens(&mut tour, "find-request");
+        tour.click("find-request");
+        tour.write("Visit Initech");
+        tour.wait("link Visit Initech");
+        settle(&mut tour);
+        tour.click("link Visit Initech");
+        tour.click("confirm");
+        tour.wait_gone("confirm");
         // Gone and come back: everything is as it was left.
         tour.click("awaiting_me");
         settle(&mut tour);
@@ -146,6 +179,7 @@ fn says_who_decides_meanwhile() {
         tour.click("found Grace Hopper");
         settle(&mut tour);
         reach(&mut tour, "paper", "cover-limit");
+        press(&mut tour, "paper", "cover-pending");
         settle(&mut tour);
         tour.shot("cover");
         tour.click("preview");
@@ -160,6 +194,16 @@ fn says_who_decides_meanwhile() {
         press(&mut tour, "paper", "discard");
         agree(&mut tour);
         settle(&mut tour);
+        // Both ways out lead back to where it began.
+        for out in ["cancel-paper", "leave-paper"] {
+            if !tour.sees("paper") {
+                template(&mut tour, "days away", "Days away");
+            }
+            tour.click(out);
+            tour.wait_gone("paper");
+            settle(&mut tour);
+            tour.shot(out);
+        }
     }
 }
 

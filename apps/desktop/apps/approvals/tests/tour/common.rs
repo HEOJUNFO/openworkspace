@@ -1,7 +1,9 @@
 //! What every walk needs: opening the app, scrolling to a control, and answering a dialog.
 
+use ows_client::{Address, Api, Client};
 use ows_shell::testing::tour;
 use ows_ui::{Language, tour::Tour};
+use serde_json::{Value, json};
 use std::time::Duration;
 
 pub const LOOKS: [(&str, Language); 2] = [
@@ -85,4 +87,33 @@ pub fn pick(tour: &mut Tour, pane: &str, name: &str, label: &str) {
         settle(tour);
     }
     tour.click(&wanted);
+}
+/// Whether the workspace has a model to ask.
+pub fn has_model() -> bool {
+    let (address, cookie) = Tour::at().expect("a workspace that runs");
+    let address = Address::parse(&address).expect("OWS_TOUR is an address");
+    let api = Api::with_cookie(&Client::default(), address.unencrypted(), &cookie, "en-US");
+    let session = api.get::<Value>("/workspace-api/session");
+    session.expect("the workspace answers")["modelsConfigured"] == true
+}
+/// Tells the stand-in for a model, `tests/support/model-stub.mjs` at `OWS_TOUR_MODEL`, what to answer the questions
+/// that say `mark`, in this order. False where there is none.
+pub fn answers(mark: &str, responses: impl IntoIterator<Item = Value>) -> bool {
+    let Ok(model) = std::env::var("OWS_TOUR_MODEL") else {
+        return false;
+    };
+    let responses = responses.into_iter().map(|mut response| {
+        response["promptIncludes"] = mark.into();
+        response
+    });
+    let script = json!({ "model": "gpt-4.1", "responses": responses.collect::<Vec<_>>() });
+    let address = Address::parse(&model).expect("OWS_TOUR_MODEL is an address");
+    let stub = Api::with_cookie(&Client::default(), address.unencrypted(), "", "en-US");
+    stub.post::<Value>("/stub/script", &script)
+        .expect("the stand-in takes a script");
+    true
+}
+/// A provider that asks for two seconds. The workspace waits and asks again, which leaves time to look at the wait.
+pub fn busy() -> Value {
+    json!({ "status": 429, "retryAfter": 2 })
 }

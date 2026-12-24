@@ -204,3 +204,34 @@ fn decides_several() {
         tour.keys("escape");
     }
 }
+
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn sums_up_a_request() {
+    for (look, language) in LOOKS {
+        let Some(mut tour) = begin("approvals-summary", look, language) else {
+            return;
+        };
+        let title = act("sum", language);
+        show(&mut tour, &title);
+        choose(&mut tour, "summarize");
+        tour.wait("summary");
+        settle(&mut tour);
+        tour.shot("summary");
+        tour.click("use-comment");
+        settle(&mut tour);
+        tour.shot("used");
+        // The decision begins with the words that were taken over.
+        tour.click("approve");
+        opens(&mut tour, "decision-note");
+        tour.shot("decision");
+        tour.keys("escape");
+        tour.wait_gone("decision-note");
+        tour.click("close-summary");
+        tour.wait_gone("summary");
+        tour.click("close-request");
+        tour.wait_gone("request-menu");
+        settle(&mut tour);
+        tour.shot("closed");
+    }
+}

@@ -65,6 +65,13 @@ fn writes_a_request() {
         press(&mut tour, "paper", "What they need: Taxi");
         settle(&mut tour);
         tour.shot("travel");
+        // Going back keeps what was said.
+        press(&mut tour, "paper", "section-before");
+        settle(&mut tour);
+        reach(&mut tour, "paper", "field Event");
+        tour.shot("before");
+        press(&mut tour, "paper", "section-after");
+        settle(&mut tour);
         press(&mut tour, "paper", "section-after");
         press(&mut tour, "paper", "field Host");
         tour.write("grace");

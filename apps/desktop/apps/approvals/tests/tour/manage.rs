@@ -43,6 +43,14 @@ fn hands_over_while_away() {
             "agent-template",
             "Time with a customer",
         );
+        press(&mut tour, "delegations-page", "agent-most");
+        tour.keys("cmd-a");
+        tour.write("500");
+        tour.click("agent-currency");
+        tour.keys("cmd-a");
+        tour.write("EUR");
+        settle(&mut tour);
+        tour.shot("limit");
         press(&mut tour, "delegations-page", "grant");
         opens(&mut tour, "confirm");
         tour.shot("grant");
@@ -56,6 +64,27 @@ fn hands_over_while_away() {
             tour.click("confirm");
         }
         tour.wait_gone("revoke Time with a customer");
+    }
+}
+
+/// The delegation comes out of a leave request that was approved: `Act leave <run>`, with the run in `OWS_ACTS`. It is
+/// walked before the delegation is cleared.
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn follows_a_delegation_to_its_leave() {
+    for (look, language) in LOOKS {
+        let Some(mut tour) = begin("approvals-leave", look, language) else {
+            return;
+        };
+        let run = std::env::var("OWS_ACTS").expect("the run of the requests that were made");
+        tour.click("delegations");
+        tour.wait("leave-request");
+        settle(&mut tour);
+        tour.shot("away");
+        tour.click("leave-request");
+        tour.wait(&format!("open Act leave {run}"));
+        settle(&mut tour);
+        tour.shot("leave");
     }
 }
 

@@ -8,5 +8,6 @@ mod design;
 mod kept;
 mod lists;
 mod manage;
+mod model;
 mod paper;
 mod project;
