@@ -205,7 +205,7 @@ impl Shell {
             .iter()
             .filter(|module| module.on != Some(false));
         let modules = modules.map(|module| module.id.clone()).collect();
-        let shell = cx.weak_entity();
+        let (shell, own) = (cx.weak_entity(), window.window_handle());
         let telling = Rc::new(Cell::new(false));
         let told = telling.clone();
         Workspace::begin(
@@ -220,13 +220,23 @@ impl Shell {
             move |route, window, cx| {
                 let shell = shell.clone();
                 let leads_on = told.get();
-                // An app may open a place from inside its own update.
-                window.defer(cx, move |window, cx| {
+                let go = move |window: &mut Window, cx: &mut App| {
                     let _ = shell.update(cx, |shell, cx| {
                         if leads_on {
                             shell.forget(&route);
                         }
                         shell.go(route, window, cx);
+                    });
+                };
+                // An app may open a place from inside its own update.
+                if window.window_handle() == own {
+                    return window.defer(cx, go);
+                }
+                // A window of its own, such as that of a call, leads to a place in this one.
+                cx.defer(move |cx| {
+                    let _ = own.update(cx, |_, window, cx| {
+                        window.activate_window();
+                        go(window, cx);
                     });
                 });
             },
