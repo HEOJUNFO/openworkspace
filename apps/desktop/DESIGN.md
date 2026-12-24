@@ -109,11 +109,13 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 
 `ows-sync` keeps folders of Drive that the person chose as ordinary files in one folder of the computer. It compares three states of every entry: what Drive has, what the computer has, and what both last agreed on. The rules are one pure function with a table of all combinations (`decide.rs`).
 
-- **Nothing is lost.** Changed on both sides, a file is kept twice, with the person's name in that of the second. What Drive removes goes to the system's trash. Many deletions at once, more than 200 files or more than half of everything, wait for the person's yes, on either side.
+- **Nothing is lost.** Changed on both sides, a file is kept twice: Drive's version keeps the name, and the computer's becomes a copy beside it whose name says whose it is. An upload compares versions before its last part. The server does not take the expected version with the upload yet, so a save in the moment after that is replaced, and the person is told.
+- **Removals** go to the other side's trash. Syncing stops and asks when more than 200 files are gone, or more than 10 that are over half of all, or when a chosen folder, the synced folder or its disk is not there.
 - **Every step can break.** What is about to happen is written down before it happens, and a file takes its place in one move. After a break the engine finds out from the bytes themselves what is left to do. Its tests stop it at each step, over a Drive and a file system in memory, in random orders.
-- **Documents without bytes**, such as a sheet or a form, stand in the folder as a small file that opens them in the client.
-- **Names a system cannot have** are written in a form that reads back to the same name. What cannot be kept here is listed with its reason.
-- **Told by both sides.** The system's notices of changed files and the workspace's live channel are hints. Both sides are also compared from time to time, so a missed hint costs time and no change.
+- **Documents without bytes**, such as a sheet or a form, stand in the folder as a small `.owlink` file that opens them in the client. A file the person may only view is read-only, and a protected one is listed and never written.
+- **Names a system cannot have** are written in a form that reads back to the same name. What cannot be kept here is listed with its reason. Links are never followed, and temporary files are passed over.
+- **Told by both sides.** The system's notices of changed files and the workspace's live channel are hints. Both sides are compared whole at the start, after a break and every hour, so a missed hint costs time and no change.
+- **Files that are fetched when they are opened** need the system's own way, File Provider on macOS and Cloud Files on Windows, both with signed packages. What touches the disk is behind the trait `Files` for that.
 
 ## Calls and meetings
 
@@ -166,16 +168,16 @@ Light or dark follows the system until the person chooses. The choice is the com
 | DAT-04 | From the page, at a domain or an IP address with a port, "Open in the desktop app" opens the same place after one click. Before the click nothing is sent to the address the link names |
 | DAT-05 | The client builds, starts and shows its first window on macOS, Windows and Linux, in English and in Chinese, in a light and a dark palette |
 | DAT-09 | The client calls the capabilities of its list with types made from the description, says a refusal in the person's language, and shows a change made elsewhere without being asked to |
-| DAT-10 | With the workspace out of reach, the client opens with what it last read and says that it is not connected; when it is back, what is shown is read again. Signing out leaves nothing on the computer |
+| DAT-10 | With the workspace out of reach, the client opens with what it last read and says that it is not connected; when it is back, what is shown is read again. Signing out leaves nothing on the computer but the sync folder and what the client knows about it, so that no unsent work is lost |
 | DAT-11 | The person goes from a notice, a search result and a link to its place and back, by mouse and by keyboard, in English and in Chinese, in light and in dark, and finds the look and language they chose at the next start |
 | DAT-12 | Two people write to each other in Chat, one in the client and one on the page: messages, threads, reactions, files, edits and unread counts agree on both sides, and what was typed without a connection is sent when it is back |
 | DAT-13 | A person reads, writes, answers and files mail, with drafts, attachments and an undone sending. A mail made of a complex layout runs no script and fetches no picture before they allow it |
 | DAT-14 | A person makes, moves and answers an event, in their own time zone and in another, sees when others are free, and finds people in the address book. To-dos of the calendar and of the list are the same |
 | DAT-15 | A person finds, uploads, moves, shares and brings back files in Drive. A document, a sheet, a slide, a base and a board open in the client, and what was typed right before closing is in the workspace |
 | DAT-16 | Sites, Forms and the company home open in the client. The page inside reaches neither the client nor another address, and a link out of it opens the browser |
-| DAT-17 | Files changed on either side are the same on both after a while, over breaks of the connection, of the client and of the computer, at every step |
-| DAT-18 | Changed on both sides, a file is kept twice and the person is told. Many deletions at once are asked about before they are carried out |
-| DAT-19 | Names that one of the systems cannot have, links, and files that are open are told to the person and never lost or carried half |
+| DAT-17 | A person chooses folders of Drive and finds them as ordinary files; nothing else is fetched. What is added, changed, moved or renamed on either side is so on the other, and a moved file keeps its id, its history and its sharing. A transfer that broke off goes on where it ended |
+| DAT-18 | When a file changes on both sides, both versions stay: Drive's under its name, the computer's as a copy whose name says so in the person's language, and the person is told. An upload does not finish when Drive has a version this computer has not seen |
+| DAT-19 | Nothing is deleted silently. A removal goes to the other side's trash; many at once, or a synced folder that is not there, are asked about first. After a crash at any step, a lost right or signing out, every byte that was written still exists |
 | DAT-20 | The Workspace Agent answers in the client and shows what it does, and what needs a yes waits for the person's |
 | DAT-21 | A person answers an approval, follows a project, and draws, tries and publishes a flow, by the rules of the page |
 | DAT-22 | An administrator finds and changes the settings of the organization. Who is none is not offered them, and the server refuses them |
