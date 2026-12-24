@@ -1,0 +1,4 @@
+# The library for calls is built with Microsoft's C runtime inside, and one program holds one runtime. The client then
+# also starts on a computer that never had it installed.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
