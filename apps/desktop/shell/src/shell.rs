@@ -15,7 +15,13 @@ use gpui::{
 use gpui_component::{
     ActiveTheme, Disableable, Sizable, TitleBar, popover::Popover, scroll::ScrollableElement,
 };
-use ows_api::{Capability, localization::PreferencesGet, workspace::ModuleList};
+use ows_api::{
+    Capability,
+    admin::{RoleAssignmentList, RoleAssignmentListInput},
+    localization::PreferencesGet,
+    organization::{AdminscopeList, AdminscopeListInput},
+    workspace::ModuleList,
+};
 use ows_client::{Api, CallError, Store};
 use ows_ui::{
     Entry, Look, Named, News, Paints, Route, Words, Workspace,
@@ -51,6 +57,26 @@ pub struct Begin {
     preferences: ows_api::localization::PreferencesGetOutput,
     /// Whether the apps that are only for some are for this person.
     offers: HashMap<&'static str, Offer>,
+    /// Whether they were given a part of the administration, a department or a role, without being an administrator.
+    delegated: bool,
+}
+
+/// Whether the person was given any part of the administration. What it is, Admin asks itself. Without an answer
+/// Admin is not offered, as it is in the browser.
+fn is_delegated(api: &Api) -> bool {
+    let mine = Some(true);
+    let scopes = api.call::<AdminscopeList>(&AdminscopeListInput {
+        mine,
+        ..Default::default()
+    });
+    let roles = || {
+        api.call::<RoleAssignmentList>(&RoleAssignmentListInput {
+            mine,
+            ..Default::default()
+        })
+    };
+    scopes.is_ok_and(|given| !given.scopes.is_empty())
+        || roles().is_ok_and(|given| !given.assignments.is_empty())
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -85,8 +111,11 @@ impl Begin {
                 (one.app, answer.map(one.read).unwrap_or_default())
             })
             .collect();
+        let me = here.principal;
+        let role = me.workspace.as_ref().map(|here| here.role.as_str());
         Ok(Self {
-            me: here.principal,
+            delegated: !me.administers() && role != Some("guest") && is_delegated(api),
+            me,
             portraits: here.default_avatar_style.as_deref() != Some("initials"),
             modules: read(kept("modules", call(ModuleList::ID))?)?,
             preferences: read(kept("preferences", call(PreferencesGet::ID))?)?,
@@ -192,7 +221,7 @@ impl Shell {
             cx,
         );
         let workspace = Workspace::of(cx);
-        let administers = workspace.me.administers();
+        let administers = workspace.me.administers() || begin.delegated;
         let entries: Rc<Vec<Entry>> = Rc::new(
             entries
                 .into_iter()
