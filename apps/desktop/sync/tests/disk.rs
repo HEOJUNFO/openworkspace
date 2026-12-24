@@ -2,7 +2,7 @@
 
 use ows_sync::{
     disk::Disk,
-    files::{Files, Kind},
+    files::Files,
     folder::Unfit,
     names::System,
     remote::MINE,
@@ -308,7 +308,10 @@ fn the_disk_does_what_the_engine_counts_on() {
         use std::os::unix::fs::{MetadataExt, symlink};
         // A link is a link, wherever it leads, and only the person reads what comes.
         symlink("/etc", place.at("link")).unwrap();
-        assert_eq!(disk.look(&place.at("link")).unwrap().kind, Kind::Link);
+        assert_eq!(
+            disk.look(&place.at("link")).unwrap().kind,
+            ows_sync::files::Kind::Link
+        );
         assert_eq!(fs::metadata(place.at("old")).unwrap().mode() & 0o777, 0o600);
         disk.make_folder(&place.at("folder")).unwrap();
         assert_eq!(
