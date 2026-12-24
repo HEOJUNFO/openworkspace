@@ -167,16 +167,14 @@ impl Language {
         }
     }
 
-    fn write(self, message: &str, given: &[(&str, Given)], count: Option<i64>, out: &mut String) {
+    /// Writes a message with what is given. `number` is what `#` stands for: the number of the plural around it.
+    fn write(self, message: &str, given: &[(&str, Given)], number: Option<&str>, out: &mut String) {
         let mut rest = message;
         while let Some(at) = rest.find(['{', '#']) {
             out.push_str(&rest[..at]);
             rest = &rest[at..];
             if let Some(after) = rest.strip_prefix('#') {
-                match count {
-                    Some(count) => out.push_str(&grouped(count)),
-                    None => out.push('#'),
-                }
+                out.push_str(number.unwrap_or("#"));
                 rest = after;
                 continue;
             }
@@ -192,11 +190,18 @@ impl Language {
                 .find_map(|(given, value)| (*given == name).then_some(value));
             match (value, parts.next(), parts.next()) {
                 (Some(value), Some(kind), Some(cases)) => {
-                    let (key, exact, count) = match value {
-                        Given::Count(count) if kind == "plural" => {
-                            (self.plural(*count), format!("={count}"), Some(*count))
+                    let (key, exact, number) = match value {
+                        Given::Count(count) if kind == "plural" => (
+                            self.plural(*count),
+                            format!("={count}"),
+                            Some(grouped(*count)),
+                        ),
+                        // A number that comes as words, such as one with a fraction.
+                        Given::Words(words) if kind == "plural" => {
+                            let whole = words.parse().map_or("other", |count| self.plural(count));
+                            (whole, format!("={words}"), Some(words.clone()))
                         }
-                        Given::Count(count) => ("other", count.to_string(), Some(*count)),
+                        Given::Count(count) => ("other", count.to_string(), Some(grouped(*count))),
                         Given::Words(words) => (words.as_str(), String::new(), None),
                     };
                     let cases = cases_of(cases);
@@ -204,7 +209,7 @@ impl Language {
                         .into_iter()
                         .find_map(|key| cases.iter().find(|(name, _)| *name == key));
                     if let Some((_, case)) = case {
-                        self.write(case, given, count, out);
+                        self.write(case, given, number.as_deref(), out);
                     }
                 }
                 (Some(Given::Words(words)), ..) => out.push_str(words),
@@ -376,6 +381,11 @@ mod tests {
             say(Language::Chinese, files, &[("n", 1usize.into()), who]),
             "1 files by Ada {x} #1"
         );
+        let minutes = "{n, plural, one {# minute} other {# minutes}}";
+        for (count, expected) in [("1", "1 minute"), ("2.5", "2.5 minutes")] {
+            let given = [("n", Given::from(count))];
+            assert_eq!(say(Language::English, minutes, &given), expected);
+        }
         let kind = "{kind, select, a {first} other {rest}}";
         assert_eq!(
             say(Language::English, kind, &[("kind", "a".into())]),

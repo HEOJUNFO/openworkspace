@@ -446,20 +446,19 @@ impl<S: Sheet> Board<S> {
                 .children(lead.map(|lead| lead.flex_none().px(px(16.)).pt(px(10.))))
                 .child(div().flex_1().min_h_0().child(whole))
                 .into_any_element(),
-            Body::Parts(parts) => div()
-                .size_full()
-                .overflow_y_scrollbar()
-                .child(
-                    column()
-                        .w_full()
-                        .max_w(px(self.sheet.width()))
-                        .p(px(16.))
-                        .pb(px(40.))
-                        .gap(px(14.))
-                        .children(lead)
-                        .children(parts),
-                )
-                .into_any_element(),
+            Body::Parts(parts) => {
+                let parts = column()
+                    .w_full()
+                    .max_w(px(self.sheet.width()))
+                    .p(px(16.))
+                    .pb(px(40.))
+                    .gap(px(14.))
+                    .children(lead)
+                    .children(parts);
+                let parts = div().size_full().overflow_y_scrollbar().child(parts);
+                let parts = div().relative().size_full().child(parts);
+                parts.named("parts").into_any_element()
+            }
         }
     }
 }

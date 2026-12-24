@@ -136,13 +136,19 @@ pub fn table(titles: Vec<(SharedString, Option<f32>)>, rows: Vec<Parts>, cx: &Ap
             column()
                 .id(here)
                 .w_full()
-                .children(rows.into_iter().enumerate().map(|(at, parts)| {
-                    let cells = parts.into_iter().zip(&widths);
+                .children(rows.into_iter().enumerate().map(|(row, parts)| {
+                    // A row with less to say gives its last words the room that is left.
+                    let last = parts.len().saturating_sub(1);
+                    let whole = parts.len() == widths.len();
+                    let cells = parts.into_iter().zip(&widths).enumerate();
                     line()
-                        .id(at)
+                        .id(row)
                         .border_t_1()
                         .border_color(paint.outline_variant)
-                        .children(cells.map(|(part, width)| cell(*width).child(part)))
+                        .children(cells.map(|(at, (part, width))| {
+                            let width = width.filter(|_| whole || at < last);
+                            cell(width).child(part)
+                        }))
                 })),
         )
 }
