@@ -12,7 +12,22 @@ pub fn console(name: &str, look: &str, language: Language) -> Option<Tour> {
     tour.wait("card admin");
     tour.click("card admin");
     tour.wait("page home");
+    // Away from the side, where what is under the pointer would look chosen in every picture.
+    tour.hover("title");
     Some(tour)
+}
+/// What a walk writes is told apart by its language and by when it ran: each leaves what it made.
+#[allow(dead_code)]
+pub fn own(language: Language) -> String {
+    let language = match language {
+        Language::Chinese => "zh",
+        _ => "en",
+    };
+    let since = std::time::SystemTime::UNIX_EPOCH.elapsed();
+    format!(
+        "{language}{}",
+        since.map_or(0, |since| since.as_secs() % 100_000)
+    )
 }
 /// What the walks do again and again.
 #[allow(dead_code)]

@@ -1,8 +1,12 @@
 //! Groups, walked through as an owner of the workspace who makes a group, writes in it, looks after its members and
-//! settings, and deals with what waits for a manager.
+//! settings, and deals with what waits for a manager. `OWS_TOUR_OTHER_COOKIE` is someone else's, for the walks that need
+//! two people; the last one is of someone who administers nothing.
 
+use gpui_component::WindowExt;
+use ows_client::{Address, Api, Client};
 use ows_shell::testing::tour;
-use ows_ui::{Language, tour::Tour};
+use ows_ui::{Language, Route, Workspace, tour::Tour};
+use serde_json::{Value, json};
 use std::time::Duration;
 
 type Look<'a> = (&'a str, Language);
@@ -37,24 +41,54 @@ fn step(tour: &mut Tour, click: &str, there: &str, picture: &str) {
     tour.wait(there);
     later(tour, picture);
 }
+/// A picture once what is under way has come in. What said that something is done is taken away: it lies over the page.
 fn later(tour: &mut Tour, picture: &str) {
     tour.pass(Duration::from_millis(600));
     tour.shot(picture);
+    tour.update(|window, cx| window.clear_notifications(cx));
+    tour.pass(Duration::from_millis(100));
 }
 fn agree(tour: &mut Tour) {
     tour.click("confirm");
     tour.wait_gone("confirm");
     tour.pass(Duration::from_millis(500));
 }
-/// The group that everyone of a department is in. Its name comes from the server, in the language of the tour.
-fn of_department(tour: &mut Tour) -> String {
-    tour.click("view all");
-    tour.wait("choose-all");
-    let names = tour.names();
-    let mut rest = names
-        .iter()
-        .filter_map(|name| name.strip_prefix("record Engineering"));
-    rest.next().expect("a group of the department").to_owned()
+/// Someone else of the workspace, whose cookie is in `OWS_TOUR_OTHER_COOKIE`: what a walk needs a second person for.
+fn other() -> Option<Api> {
+    let cookie = std::env::var("OWS_TOUR_OTHER_COOKIE").ok()?;
+    let cookie = std::fs::read_to_string(cookie).expect("OWS_TOUR_OTHER_COOKIE names a file");
+    let (address, _) = Tour::at()?;
+    let address = Address::parse(&address).expect("OWS_TOUR is an address");
+    let client = Client::default();
+    Some(Api::with_cookie(
+        &client,
+        address.unencrypted(),
+        cookie.trim(),
+        "en-US",
+    ))
+}
+fn call(api: &Api, id: &str, input: &Value) -> Value {
+    api.call_value(id, input)
+        .unwrap_or_else(|error| panic!("{id}: {error:?}"))
+}
+/// A group that is joined by asking, and in which a manager looks at what others write.
+fn gated(api: &Api, name: &str) -> String {
+    let settings = json!({
+        "joinPolicy": "ask",
+        "postPolicy": "organization",
+        "archiveVisibility": "organization",
+        "moderationPolicy": "all_messages",
+        "discoverable": true,
+    });
+    let group = call(
+        api,
+        "organization.group.create",
+        &json!({ "name": name, "settings": settings }),
+    );
+    group["id"]
+        .as_str()
+        .expect("the id of the group")
+        .to_owned()
 }
 /// Makes a group with Grace in it, and ends on its page.
 fn make(tour: &mut Tour, name: &str, asks: bool) {
@@ -96,26 +130,27 @@ fn views(look: Look) {
         later(&mut tour, view);
         assert!(!tour.sees("retry"), "{view} was not read");
     }
-    let rest = of_department(&mut tour);
+    let name = format!("Harbor {}", own(look.1));
+    make(&mut tour, &name, false);
+    tour.click("view my_groups");
+    step(&mut tour, &format!("menu {name}"), "favorite", "menu");
+    tour.keys("escape");
     step(
         &mut tour,
-        &format!("menu Engineering{rest}"),
-        "favorite",
-        "menu",
+        &format!("choose {name}"),
+        "choose-none",
+        "chosen",
     );
-    tour.keys("escape");
-    let choose = format!("choose Engineering{rest}");
-    step(&mut tour, &choose, "choose-none", "chosen");
 }
 
 fn conversations(look: Look) {
     let Some(mut tour) = groups("groups-talk", look) else {
         return;
     };
-    let name = format!("Release {}", own(look.1));
-    make(&mut tour, &name, true);
+    let own = own(look.1);
+    make(&mut tour, &format!("Release {own}"), true);
     later(&mut tour, "empty");
-    let subject = "Ready for review";
+    let subject = &format!("Ready for review {own}");
     write(&mut tour, subject);
     later(&mut tour, "write");
     agree(&mut tour);
@@ -193,19 +228,55 @@ fn members(look: Look) {
     step(&mut tour, "leave", "confirm", "leave");
 }
 
-/// A group that belongs to a department, which its members and settings come from.
-fn department(look: Look) {
-    let Some(mut tour) = groups("groups-department", look) else {
+/// What waits for a manager: who asks to join, and what was written by someone who may not write unseen.
+fn gate(look: Look) {
+    let (Some(mut tour), Some(other)) = (groups("groups-gate", look), other()) else {
         return;
     };
-    let rest = of_department(&mut tour);
-    tour.click(&format!("record Engineering{rest}"));
-    tour.wait("tab members");
-    later(&mut tour, "talk");
+    let api = tour.update(|_, cx| Workspace::of(cx).api.clone());
+    let id = gated(&api, &format!("Harbor {}", own(look.1)));
+    let ask = json!({ "id": id, "message": "I look after the harbor plans." });
+    call(&other, "organization.group.join", &ask);
+    for subject in ["Berths for May", "Cheap watches"] {
+        let topic = json!({ "groupId": id, "subject": subject, "body": "Please have a look." });
+        call(&other, "organization.group.topic.create", &topic);
+    }
+    let route = Route::of(["groups", &id]);
+    tour.update(|window, cx| ows_ui::open(route, window, cx));
     tour.click("tab members");
-    later(&mut tour, "members");
-    tour.click("tab settings");
-    later(&mut tour, "settings");
+    tour.wait("approve Grace Hopper");
+    later(&mut tour, "asked");
+    tour.click("approve Grace Hopper");
+    tour.wait("record Grace Hopper");
+    later(&mut tour, "joined");
+    tour.click("tab moderation");
+    tour.wait("approve Grace Hopper");
+    later(&mut tour, "waiting");
+    step(&mut tour, "reject Grace Hopper", "confirm", "reject");
+    agree(&mut tour);
+    tour.click("approve Grace Hopper");
+    tour.wait_gone("approve Grace Hopper");
+    later(&mut tour, "none-left");
+    tour.click("tab conversations");
+    later(&mut tour, "conversations");
+}
+
+/// The same group for someone who is not in it, and may not join without being let in.
+fn asks(look: Look) {
+    let (Some(mut tour), Some(manager)) = (groups("groups-asks", look), other()) else {
+        return;
+    };
+    let name = format!("Lighthouse {}", own(look.1));
+    gated(&manager, &name);
+    tour.click("view all");
+    tour.wait(&format!("record {name}"));
+    later(&mut tour, "all");
+    tour.click(&format!("record {name}"));
+    tour.wait("join");
+    later(&mut tour, "group");
+    tour.click("join");
+    tour.wait_gone("join");
+    later(&mut tour, "waits");
 }
 
 macro_rules! walks {
@@ -229,5 +300,6 @@ walks!(
     all_views views
     inbox conversations
     people members
-    of_a_department department
+    waiting_for_a_manager gate
+    of_someone_who_asks asks
 );

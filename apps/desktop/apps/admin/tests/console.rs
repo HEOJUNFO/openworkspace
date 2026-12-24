@@ -13,6 +13,7 @@ fn walk((look, language): (&str, Language)) {
     tour.wait("incidents");
     tour.wait("card organization.users");
     tour.shot("home");
+    tour.scroll("setup", 700.);
     tour.click("all apps");
     tour.click("fold security");
     tour.shot("home-all");

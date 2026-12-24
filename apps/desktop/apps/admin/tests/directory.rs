@@ -3,20 +3,7 @@
 mod support;
 
 use ows_ui::Language;
-use support::{Walk, console};
-
-/// What a walk writes is told apart by its language and by when it ran: each leaves what it made.
-fn own(language: Language) -> String {
-    let language = match language {
-        Language::Chinese => "zh",
-        _ => "en",
-    };
-    let since = std::time::SystemTime::UNIX_EPOCH.elapsed();
-    format!(
-        "{language}{}",
-        since.map_or(0, |since| since.as_secs() % 100_000)
-    )
-}
+use support::{Walk, console, own};
 
 fn people((look, language): (&str, Language)) {
     let Some(mut tour) = console("admin-people", look, language) else {
