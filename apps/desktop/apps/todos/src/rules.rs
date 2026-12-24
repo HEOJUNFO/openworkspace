@@ -93,6 +93,8 @@ impl Rules {
         let may = !self.busy && (allowed || on);
         let label = cx.text(&format!("todos.rule.{rule}"));
         let ink = paint.on_chrome_container;
+        // The rule fades where it cannot be chosen, and not the reason why.
+        let shade = if may { 1. } else { 0.6 };
         row()
             .id(rule)
             .role(Role::CheckBox)
@@ -116,6 +118,7 @@ impl Rules {
                     .rounded(px(4.))
                     .border_2()
                     .border_color(ink)
+                    .opacity(shade)
                     .when(on, |tick| {
                         let mark = symbol("check").size(px(13.));
                         tick.bg(ink).child(mark.text_color(paint.chrome_container))
@@ -125,22 +128,16 @@ impl Rules {
                 column()
                     .flex_1()
                     .min_w_0()
-                    .child(label)
-                    .children((!allowed).then(|| {
-                        div()
-                            .text_size(px(12.))
-                            .opacity(0.8)
-                            .child(cx.text("todos.ruleLimited"))
-                    })),
+                    .child(div().opacity(shade).child(label))
+                    .children(
+                        (!allowed)
+                            .then(|| div().text_size(px(12.)).child(cx.text("todos.ruleLimited"))),
+                    ),
             )
-            .map(|line| {
-                if may {
-                    line.cursor_pointer()
-                        .hover(|line| line.bg(paint.chrome_hover))
-                        .on_click(cx.listener(move |this, _, _, cx| this.turn(rule, cx)))
-                } else {
-                    line.opacity(0.6)
-                }
+            .when(may, |line| {
+                line.cursor_pointer()
+                    .hover(|line| line.bg(paint.chrome_hover))
+                    .on_click(cx.listener(move |this, _, _, cx| this.turn(rule, cx)))
             })
             .named(format!("rule {rule} {}", if on { "on" } else { "off" }))
     }
