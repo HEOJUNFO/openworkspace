@@ -111,3 +111,17 @@ jobs:
           path: ${{ runner.temp }}/pictures
           if-no-files-found: error
           retention-days: 7
+      - name: Show a page and a letter in the system's web view
+        if: ${{ !cancelled() && runner.os != 'macOS' }}
+        timeout-minutes: 15
+        env:
+          OWS_WEB_TRIAL: "1"
+          OWS_PICTURES: ${{ runner.temp }}/web
+        run: ${{ matrix.screen }} cargo test --workspace --locked --test elsewhere
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && runner.os != 'macOS' }}
+        with:
+          name: desktop-web-${{ matrix.system }}
+          path: ${{ runner.temp }}/web
+          if-no-files-found: warn
+          retention-days: 7

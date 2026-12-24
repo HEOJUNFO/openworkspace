@@ -48,3 +48,7 @@ webview2-com = "0.39"
 name = "pages"
 harness = false
 required-features = ["testing"]
+[[test]]
+name = "elsewhere"
+harness = false
+required-features = ["testing"]
