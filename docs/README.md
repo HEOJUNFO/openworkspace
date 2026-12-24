@@ -44,6 +44,7 @@ Every document of the project, what it answers, and the rules for keeping them. 
 | How do decisions and workflows work across ERP, CRM and external automation systems | [guides/across-systems.md](guides/across-systems.md) | Three driver patterns, declared handovers, `traceparent` tracing, graded outcomes, stewards and circuit breakers (extends `external-automation.md`) |
 | What does the default client look like and why | [ui/](ui/README.md) (including [accessibility](ui/accessibility.md)) | Behavior of the default suite, WCAG 2.2 AA compliance and Univer canvas limits, and the measures taken from Google's products |
 | How do I work in this repository | [AGENTS.md](../AGENTS.md) | Rules for people and agents. `CLAUDE.md` points to it |
+| How do I review changes and pull requests | [CODE_REVIEW.md](../CODE_REVIEW.md) | Review guide for people and agents: verification, UI and database checks, priorities, and GitHub submission |
 | How do I run it | [README.md](../README.md) | Set-up, commands, settings |
 
 ## Decision records
