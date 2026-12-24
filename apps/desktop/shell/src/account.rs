@@ -27,13 +27,13 @@ pub fn account_button(cx: &mut App) -> impl IntoElement + use<> {
         row()
             .justify_center()
             .absolute()
-            .right(px(-4.))
-            .bottom(px(-4.))
-            .size(px(15.))
+            .right(px(-2.))
+            .bottom(px(-2.))
+            .size(px(14.))
             .rounded_full()
             .bg(paint.chrome)
             .text_color(paint.on_chrome)
-            .child(symbol("bedtime").size(px(12.)))
+            .child(symbol("bedtime").size(px(11.)))
             .named("quiet-moon")
     });
     let on = paint.on_chrome;
