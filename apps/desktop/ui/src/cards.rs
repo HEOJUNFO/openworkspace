@@ -307,9 +307,31 @@ pub fn bars(
 }
 
 /// A value to take along, such as an address or an id, with a button that copies it.
-pub fn copied(id: &'static str, value: impl Into<SharedString>, cx: &App) -> Div {
-    let (value, paint) = (value.into(), cx.paint());
-    let taken = value.clone();
+pub fn copied(id: impl Into<SharedString>, value: impl Into<SharedString>, cx: &App) -> Div {
+    let value = value.into();
+    draw_copied(id, value.clone(), value, cx)
+}
+/// The same for a secret, which the pictures of a tour do not show.
+pub fn copied_secret(id: impl Into<SharedString>, value: impl Into<SharedString>, cx: &App) -> Div {
+    let value = value.into();
+    draw_copied(id, covered(value.clone()), value, cx)
+}
+/// A secret as the screen shows it: itself, and something else in the pictures of a tour, which are kept and passed on.
+pub fn covered(secret: impl Into<SharedString>) -> SharedString {
+    if cfg!(feature = "testing") {
+        "covered in pictures".into()
+    } else {
+        secret.into()
+    }
+}
+fn draw_copied(
+    id: impl Into<SharedString>,
+    value: SharedString,
+    taken: SharedString,
+    cx: &App,
+) -> Div {
+    let id = id.into();
+    let paint = cx.paint();
     row()
         .relative()
         .w_full()
@@ -328,12 +350,12 @@ pub fn copied(id: &'static str, value: impl Into<SharedString>, cx: &App) -> Div
                 .child(value),
         )
         .child(
-            icon_button(id, "content_copy", cx.text("ui.copy"))
+            icon_button(id.clone(), "content_copy", cx.text("ui.copy"))
                 .on_click(move |_, window, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(taken.to_string()));
                     toast(cx.text("ui.copied"), window, cx);
                 })
-                .named(id),
+                .named(id.to_string()),
         )
 }
 
@@ -375,5 +397,5 @@ pub fn shown_once(lead: impl Into<SharedString>, secret: impl Into<SharedString>
         .w_full()
         .gap(px(10.))
         .child(note("lock", lead, Tone::Look, cx))
-        .child(copied("copy-secret", secret, cx))
+        .child(copied_secret("copy-secret", secret, cx))
 }
