@@ -29,6 +29,7 @@ impl Walk {
         self.look("The numbers for November", "table");
         self.look("Photos from the site visit", "pictures");
         self.look("This week at Northwind: five stories", "complex");
+        self.layout();
         self.invitation();
         self.remote();
         self.look("A page inside a mail", "hostile");
@@ -75,6 +76,15 @@ impl Walk {
         self.back();
     }
 
+    /// The layout opens over the conversation. What a web view draws in it is for `pages`: this window has none.
+    fn layout(&mut self) {
+        self.open("This week at Northwind: five stories");
+        self.tour.click("show-layout");
+        self.tour.wait("layout");
+        self.tour.keys("escape");
+        self.tour.wait_gone("layout");
+        self.back();
+    }
     fn remote(&mut self) {
         self.open("Your parcel is on its way");
         self.tour.shot("remote");

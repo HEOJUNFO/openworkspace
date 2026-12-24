@@ -7,15 +7,15 @@ use crate::body::{
 };
 use crate::known::{Attachment, Message};
 use gpui::{
-    Context, Div, EventEmitter, IntoElement, Render, SharedString, Window, div, prelude::*, px,
+    App, Context, Div, EventEmitter, IntoElement, Render, SharedString, Window, div, prelude::*, px,
 };
-use gpui_component::{Disableable, Sizable, button::Button};
+use gpui_component::{Disableable, Sizable, WindowExt, button::Button};
 use ows_api::mail::{AttachmentGet, AttachmentGetInput, RemoteGet, RemoteGetInput};
 use ows_ui::{
-    Calls, Named, Paints, Route, Words,
-    parts::{banner, column, quiet, symbol, toast_problem},
-    workspace::open_in_browser,
+    Calls, Named, Paints, Words,
+    parts::{banner, column, quiet, toast_problem},
 };
+use ows_web::WebText;
 use std::rc::Rc;
 
 /// Which message a letter is of, or which one attached to it.
@@ -214,18 +214,14 @@ impl Letter {
         )
     }
 
-    /// A letter whose layout is more than text: its words, links and pictures one under the other, and the way to the
-    /// original in the browser. This is the one place to change once the client shows such a letter in a locked web
-    /// view of its own; `self.html` is what the server made harmless, and `self.pictures` what may be put into it.
+    /// A letter whose layout is more than text: its words, links and pictures one under the other, and the way to it as
+    /// its sender laid it out.
     fn draw_complex(&self, shown: &Shown, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let address = Route::of(["mail", "message", self.source.message.as_str()])
-            .with("mailbox", self.source.mailbox.clone());
-        let open = Button::new("open-original")
+        let open = Button::new("show-layout")
             .small()
-            .icon(symbol("open_in_new").size(px(16.)))
-            .label(cx.text("mail.body.openOriginal"))
-            .on_click(move |_, _, cx| open_in_browser(&address, cx))
-            .named("open-original");
+            .label(cx.text("mail.body.showLayout"))
+            .on_click(cx.listener(|this, _, window, cx| this.show_layout(window, cx)))
+            .named("show-layout");
         column()
             .gap(px(12.))
             .child(
@@ -235,6 +231,37 @@ impl Letter {
             )
             .child(draw::body(&self.plain, shown, window, cx))
     }
+
+    /// Shows the letter as its sender laid it out, over the window: a web view in the midst of the conversation would
+    /// keep the wheel to itself. What it shows is what the server made harmless, with the pictures that are here.
+    fn show_layout(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let html = body::with_pictures(self.html.as_deref().unwrap_or_default(), &self.pictures);
+        let text = cx.new(|cx| {
+            let held = ows_web::Pictures::Blocked;
+            WebText::new(html, held, follow, window, cx)
+        });
+        window.open_dialog(cx, move |dialog, window, cx| {
+            let height = f32::from(window.viewport_size().height) - 160.;
+            let text = div().relative().size_full().child(text.clone());
+            dialog.w(px(860.)).title(cx.text("mail.body.layout")).child(
+                div()
+                    .relative()
+                    .h(px(height.max(240.)))
+                    .rounded(px(8.))
+                    .overflow_hidden()
+                    .child(text)
+                    .named("layout"),
+            )
+        });
+    }
+}
+
+/// What a link in a letter's layout does. A place of the client lies under the dialog that shows it, which goes.
+fn follow(link: &str, window: &mut Window, cx: &mut App) {
+    if draw::leads_here(link, cx) {
+        window.close_dialog(cx);
+    }
+    draw::follow(link, window, cx);
 }
 
 impl Render for Letter {
@@ -277,7 +304,7 @@ impl Render for Letter {
 }
 
 /// Where a link leads, at the foot of what shows it, as in a browser: it is read before it is clicked.
-pub fn draw_over(link: &SharedString, cx: &gpui::App) -> Div {
+pub fn draw_over(link: &SharedString, cx: &App) -> Div {
     let paint = cx.paint();
     div()
         .absolute()

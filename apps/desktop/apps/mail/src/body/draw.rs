@@ -7,7 +7,7 @@ use gpui::{
 };
 use gpui_component::ActiveTheme;
 use ows_ui::{
-    Named, Paints, Route, Words, open, open_link,
+    Named, Paints, Route, Words, Workspace, open, open_link,
     parts::{column, row, symbol},
     picture::picture,
     prose::Prose,
@@ -56,6 +56,13 @@ pub fn address(kind: &str, content: &str) -> Option<SharedString> {
     known
         .contains(&kind.as_str())
         .then(|| format!("data:{kind};base64,{content}").into())
+}
+
+/// Whether a link leads to a place of the client.
+pub fn leads_here(link: &str, cx: &App) -> bool {
+    let mail = link.get(..7);
+    mail.is_some_and(|scheme| scheme.eq_ignore_ascii_case("mailto:"))
+        || Route::parse(link, &Workspace::of(cx).api.address().to_string()).is_some()
 }
 
 /// Opens what a mail links to: an address is written to here, and all else goes to the workspace or the browser.

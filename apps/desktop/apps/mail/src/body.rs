@@ -291,5 +291,42 @@ fn used(node: &Handle) -> std::collections::HashSet<String> {
     out
 }
 
+/// The letter's own HTML with the pictures that are here in the places the server left for them.
+pub fn with_pictures(html: &str, pictures: &draw::Pictures) -> String {
+    let (mut rest, mut said) = (html, String::with_capacity(html.len()));
+    while let Some(at) = rest.find("data-") {
+        said.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let carried = value_of(rest, "data-cid=\"")
+            .and_then(|cid| Some((cid, pictures.carried.get(&unescaped(cid))?)));
+        let remote = value_of(rest, "data-remote=\"")
+            .and_then(|at| Some((at, pictures.remote.get(&at.parse::<i64>().ok()?)?)));
+        let named = if carried.is_some() {
+            "data-cid"
+        } else {
+            "data-remote"
+        };
+        match carried.or(remote) {
+            Some((value, address)) => {
+                said.push_str(&format!("src=\"{address}\""));
+                rest = &rest[named.len() + 2 + value.len() + 1..];
+            }
+            None => {
+                said.push_str("data-");
+                rest = &rest[5..];
+            }
+        }
+    }
+    said + rest
+}
+fn value_of<'a>(html: &'a str, named: &str) -> Option<&'a str> {
+    let value = html.strip_prefix(named)?;
+    Some(&value[..value.find('"')?])
+}
+fn unescaped(value: &str) -> String {
+    let value = value.replace("&quot;", "\"").replace("&lt;", "<");
+    value.replace("&gt;", ">").replace("&amp;", "&")
+}
+
 #[cfg(test)]
 mod tests;

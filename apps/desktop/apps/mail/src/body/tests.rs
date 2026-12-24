@@ -236,3 +236,18 @@ fn a_page_can_still_be_read() {
             .any(|block| matches!(block, Block::Pictures(_)))
     );
 }
+
+#[test]
+fn a_layout_gets_the_pictures_that_are_here() {
+    let mut pictures = draw::Pictures::default();
+    pictures
+        .carried
+        .insert("a&b".into(), "data:image/png;base64,AA".into());
+    pictures.remote.insert(1, "data:image/gif;base64,BB".into());
+    let html = "<img data-cid=\"a&amp;b\"><img data-remote=\"0\"><img width=1 data-remote=\"1\" alt=\"data-remote\">";
+    assert_eq!(
+        with_pictures(html, &pictures),
+        "<img src=\"data:image/png;base64,AA\"><img data-remote=\"0\">\
+         <img width=1 src=\"data:image/gif;base64,BB\" alt=\"data-remote\">"
+    );
+}

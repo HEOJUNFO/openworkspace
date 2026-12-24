@@ -17,9 +17,16 @@ markup5ever_rcdom = "0.3"
 ows-api.workspace = true
 ows-client.workspace = true
 ows-ui.workspace = true
+ows-web.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]
 ows-shell = { workspace = true, features = ["testing"] }
+ows-web = { workspace = true, features = ["testing"] }
+
+# A real window on the main thread, for what the web view draws.
+[[test]]
+name = "pages"
+harness = false

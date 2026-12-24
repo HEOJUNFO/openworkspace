@@ -6583,6 +6583,7 @@ dependencies = [
  "ows-client",
  "ows-shell",
  "ows-ui",
+ "ows-web",
  "serde",
  "serde_json",
  "tempfile",
