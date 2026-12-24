@@ -361,7 +361,13 @@ impl<S: Sheet> Board<S> {
                 .named("close-details")
         });
         main_head(cx)
-            .child(div().flex_1().min_w_0().child(heading(title)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(heading(title))
+                    .named("title"),
+            )
             .children(actions)
             .children(close)
             .into_any_element()
@@ -549,10 +555,18 @@ pub fn press_first(id: &'static str, name: &str, cx: &App) -> gpui_component::bu
 
 /// A list that takes the room under what stands above it.
 pub fn filling(above: Parts, list: impl IntoElement) -> Body {
+    // The list has its own distance from the edges.
+    let above = (!above.is_empty()).then(|| {
+        let above = column()
+            .px(px(16.))
+            .pt(px(10.))
+            .gap(px(12.))
+            .children(above);
+        above.flex_none()
+    });
     Body::Whole(
         column()
             .size_full()
-            .gap(px(12.))
             .children(above)
             .child(div().flex_1().min_h_0().child(list))
             .into_any_element(),

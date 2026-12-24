@@ -536,7 +536,8 @@ impl<R: Send + Clone + 'static> Records<R> {
         }
         for filter in &self.filters {
             let (this, name) = (cx.entity(), filter.name);
-            let value = self.query.filters.get(name).cloned().unwrap_or_default();
+            let first = || filter.choices.first().map(|(value, _)| value.clone());
+            let value = self.query.get(name).or_else(first).unwrap_or_default();
             let choice =
                 choice_button(name, &value, filter.choices.clone(), move |value, _, cx| {
                     this.update(cx, |this, cx| this.filter(name, value, cx));
