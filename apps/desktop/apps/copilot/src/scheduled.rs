@@ -280,7 +280,8 @@ fn planned(
                 };
                 api.call::<FlowTurnon>(&input).map(drop)
             });
-        }));
+        }))
+        .named(format!("toggle {}", action.name));
     let (id, name) = (action.id.clone(), action.name.clone());
     let delete = press("delete-schedule", "copilot.scheduled.delete", cx)
         .disabled(board.busy)
@@ -294,7 +295,8 @@ fn planned(
             board.sure(words, true, "", window, cx, move |api| {
                 api.call::<FlowDelete>(&FlowDeleteInput { id: id.clone() })
             });
-        }));
+        }))
+        .named(format!("delete {}", action.name));
     let flow = Route::of(["flows", "f", &action.id]);
     let flow = press("open-flow", "copilot.scheduled.openFlow", cx)
         .ghost()
