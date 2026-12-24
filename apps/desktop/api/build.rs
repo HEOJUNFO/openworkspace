@@ -32,7 +32,7 @@ fn main() {
         }
         writeln!(
             out,
-            "#[allow(unused_imports)]\npub mod {module} {{\nuse super::{{Capability, Value}};\nuse serde::{{Deserialize, Serialize}};\nuse std::collections::BTreeMap;\n{}}}",
+            "#[allow(unused_imports)]\npub mod {module} {{\nuse super::{{Capability, Value}};\nuse std::collections::BTreeMap;\n{}}}",
             types.out
         )
         .unwrap();
@@ -81,17 +81,9 @@ impl Types {
         self.own.clear();
         self.named.clear();
         // Names the types themselves are written with are no types' names.
-        self.taken = [
-            "BTreeMap",
-            "Deserialize",
-            "Option",
-            "Serialize",
-            "String",
-            "Value",
-            "Vec",
-        ]
-        .map(|name| (name.to_owned(), 1))
-        .into();
+        self.taken = ["BTreeMap", "Option", "String", "Value", "Vec"]
+            .map(|name| (name.to_owned(), 1))
+            .into();
         self.sending = true;
         let input = self.named(&capability["input"], &format!("{name}Input"));
         self.sending = false;
@@ -114,7 +106,7 @@ impl Types {
         if !self.own.is_empty() {
             writeln!(
                 self.out,
-                "/// What `{id}` takes and answers.\npub mod {} {{\nuse super::{{BTreeMap, Deserialize, Serialize, Value}};\n{}}}",
+                "/// What `{id}` takes and answers.\npub mod {} {{\nuse super::{{BTreeMap, Value}};\n{}}}",
                 self.inside, self.own
             )
             .unwrap();
@@ -213,15 +205,11 @@ impl Types {
         } else {
             place(&name)
         };
-        let mut body = String::new();
+        let (mut body, mut read, mut write) = (String::new(), String::new(), String::new());
         for (field, schema) in &object.fields {
             let rust = field_name(field);
             let mut kind = self.of(schema, &pascal(field));
             // A shape may hold itself only through a list or a box, and schemas are finite: no box is needed.
-            let mut attributes = String::new();
-            if rust.trim_start_matches("r#") != field {
-                write!(attributes, "rename = {field:?}").unwrap();
-            }
             let optional = !object.required.contains(field);
             if optional && self.sending && nullable(schema) {
                 kind = format!("Option<{kind}>");
@@ -230,15 +218,13 @@ impl Types {
                 kind = format!("Option<{kind}>");
             }
             // What an input needs is sent as `null` too: left out, it would be refused.
-            if optional || nullable(schema) && !self.sending {
-                if !attributes.is_empty() {
-                    attributes.push_str(", ");
-                }
-                attributes.push_str("skip_serializing_if = \"Option::is_none\"");
-            }
-            if !attributes.is_empty() {
-                writeln!(body, "    #[serde({attributes})]").unwrap();
-            }
+            let put = if optional || nullable(schema) && !self.sending {
+                "put_some"
+            } else {
+                "put"
+            };
+            writeln!(read, "            {rust}: from.get({field:?}),").unwrap();
+            writeln!(write, "        to.{put}({field:?}, &self.{rust});").unwrap();
             writeln!(body, "    pub {rust}: {kind},").unwrap();
         }
         if !whole && let Some(known) = self.known.get(&shape) {
@@ -251,9 +237,26 @@ impl Types {
             self.known.insert(shape, place.clone());
             &mut self.own
         };
+        // Everything but the few names above is said in full: a capability may answer a `Reader` or a `Result` of its own.
+        let mutable = if body.is_empty() { "" } else { "mut " };
         writeln!(
             out,
-            "#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]\n#[serde(default)]\npub struct {name} {{\n{body}}}"
+            "#[derive(Clone, Debug, Default, PartialEq)]
+pub struct {name} {{
+{body}}}
+impl crate::wire::Wire for {name} {{
+    fn read(value: Value) -> core::result::Result<Self, serde_json::Error> {{
+        let {mutable}from = crate::wire::Reader::of(value);
+        let read = Self {{
+{read}        }};
+        from.end(read)
+    }}
+    fn write(&self) -> Value {{
+        let {mutable}to = crate::wire::Writer::default();
+{write}        to.end()
+    }}
+}}
+crate::wire::wired!({name});"
         )
         .unwrap();
         place

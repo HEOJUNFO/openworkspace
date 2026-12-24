@@ -7,6 +7,8 @@
 
 pub use serde_json::Value;
 
+mod wire;
+
 /// A capability of the workspace: `POST /workspace-api/capabilities/<ID>`.
 pub trait Capability {
     const ID: &'static str;
@@ -20,6 +22,20 @@ pub trait Capability {
 pub enum OrId<T> {
     Id(String),
     Whole(T),
+}
+impl<T: wire::Wire> wire::Wire for OrId<T> {
+    fn read(value: Value) -> Result<Self, serde_json::Error> {
+        match value {
+            Value::String(id) => Ok(Self::Id(id)),
+            whole => T::read(whole).map(Self::Whole),
+        }
+    }
+    fn write(&self) -> Value {
+        match self {
+            Self::Id(id) => Value::String(id.clone()),
+            Self::Whole(whole) => whole.write(),
+        }
+    }
 }
 impl<T> OrId<T> {
     pub fn whole(self) -> Option<T> {
