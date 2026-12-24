@@ -77,7 +77,7 @@ const SECURITY: Forms = &[
     ("security.apps/accounts", &["create"]),
     ("identity.scim", &["create"]),
     ("organization.trustedDomains", &["add"]),
-    ("console.retention", &["add", "check"]),
+    ("console.retention", &["add"]),
     ("console.retention/holds", &["add"]),
     ("console.dataExport", &["start"]),
     ("console.storage", &["change"]),

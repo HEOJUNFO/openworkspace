@@ -1930,6 +1930,7 @@
   "admin.groupPoliciesLead": "保存策略例外后，只有管理员能更改群组成员。",
   "admin.groups.add": "添加",
   "admin.groups.added": "已添加成员",
+  "admin.groups.all": "所有群组",
   "admin.groups.deleted": "已删除群组",
   "admin.groups.noMembers": "还没有成员",
   "admin.groups.recomputed": "已按规则更新成员",

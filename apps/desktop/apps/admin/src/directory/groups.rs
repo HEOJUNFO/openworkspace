@@ -258,7 +258,10 @@ impl Sheet for Groups {
     }
     fn actions(board: &Board<Self>, _: &(), cx: &mut Context<Board<Self>>) -> Parts {
         if board.sheet.open.is_some() {
-            return vec![];
+            let label = "admin.groups.all";
+            return vec![also("all-groups", label, cx, |_, window, cx| {
+                go(PAGE, window, cx);
+            })];
         }
         vec![
             also(

@@ -749,23 +749,23 @@ impl Form {
                     }
                     cx.notify();
                 });
-                // A round mark says that choosing one gives up the other.
+                // All of the row takes the press, also its second line. A round mark says that choosing one gives up
+                // the other.
+                let lead = choice.lead.clone().map(|lead| quiet(lead, cx));
                 let mark = if ticks.one {
-                    let mark = Radio::new(id.clone()).checked(chosen);
+                    let mark = Radio::new(id.clone()).checked(chosen).w_full();
                     let mark = mark.label(choice.name.clone()).on_change(change);
-                    mark.into_any_element()
+                    mark.children(lead).into_any_element()
                 } else {
-                    let mark = Checkbox::new(id.clone()).checked(chosen);
+                    let mark = Checkbox::new(id.clone()).checked(chosen).w_full();
                     let mark = mark.label(choice.name.clone()).on_change(change);
-                    mark.into_any_element()
+                    mark.children(lead).into_any_element()
                 };
                 column()
                     .relative()
                     .flex_none()
                     .py(px(5.))
-                    .gap(px(2.))
                     .child(mark)
-                    .children(choice.lead.clone().map(|lead| quiet(lead, cx).pl(px(24.))))
                     .named(id)
             })
             .collect();

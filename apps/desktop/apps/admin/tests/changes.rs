@@ -67,11 +67,16 @@ fn retention((look, language): (&str, Language)) {
     tour.wait(&format!("record {name}"));
     tour.shot("created");
     tour.click(&format!("menu {name}"));
-    tour.step("turn", "record", "turned");
+    tour.step("turn", &format!("record {name}"), "turned");
     tour.click(&format!("menu {name}"));
     tour.step("delete", "confirm", "delete");
     tour.agree();
     tour.wait_gone(&format!("record {name}"));
+    tour.click("tab check");
+    tour.wait("resource");
+    tour.fill("resource", "a-message");
+    tour.click("check");
+    tour.later("checked");
 }
 walks!(a_retention_rule, retention);
 
@@ -150,6 +155,10 @@ fn programs((look, language): (&str, Language)) {
     tour.wait("name");
     tour.fill("name", &name);
     tour.fill("purpose", "Collects the figures of the day.");
+    let person = tour
+        .first("responsible ")
+        .expect("someone to answer for it");
+    tour.click(&person);
     tour.shot("account");
     tour.click("confirm");
     tour.wait("done");
@@ -176,8 +185,12 @@ fn groups((look, language): (&str, Language)) {
     tour.wait("name");
     tour.fill("name", &name);
     tour.agree();
-    tour.wait(&format!("record {name}"));
+    // Who makes a group goes on in it.
+    tour.wait("add-members");
     tour.shot("created");
+    tour.click("all-groups");
+    tour.wait(&format!("record {name}"));
+    tour.later("list");
     tour.click(&format!("record {name}"));
     tour.wait("add-members");
     tour.step("add-members", "confirm", "add");

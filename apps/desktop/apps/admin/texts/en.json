@@ -1930,6 +1930,7 @@
   "admin.groupPoliciesLead": "After you save an exception, only administrators can change this group’s membership.",
   "admin.groups.add": "Add",
   "admin.groups.added": "Members added",
+  "admin.groups.all": "All groups",
   "admin.groups.deleted": "Group deleted",
   "admin.groups.noMembers": "No members yet",
   "admin.groups.recomputed": "Members updated from the rule",
