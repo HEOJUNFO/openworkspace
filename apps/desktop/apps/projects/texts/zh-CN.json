@@ -379,6 +379,7 @@
   "projects.plan.expand": "展开排期",
   "projects.plan.fewerMeetings": "收起",
   "projects.plan.find": "搜索前置任务",
+  "projects.plan.findLink": "搜索依赖任务",
   "projects.plan.fit": "适配项目日期",
   "projects.plan.focus": "未完成任务",
   "projects.plan.from": "开始",

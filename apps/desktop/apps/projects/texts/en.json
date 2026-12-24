@@ -379,6 +379,7 @@
   "projects.plan.expand": "Expand schedule",
   "projects.plan.fewerMeetings": "Show less",
   "projects.plan.find": "Find a predecessor",
+  "projects.plan.findLink": "Search dependencies",
   "projects.plan.fit": "Fit project dates",
   "projects.plan.focus": "Open tasks",
   "projects.plan.from": "Start",

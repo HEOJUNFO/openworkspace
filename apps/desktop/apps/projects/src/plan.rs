@@ -423,8 +423,12 @@ pub fn turns_back(links: &[Dependency], before: &str, after: &str) -> bool {
     reached.contains(before)
 }
 
+/// From how many connections on they can be searched.
+const MANY: usize = 50;
+
 struct Links {
     goal: Entity<Goal>,
+    find: Entity<InputState>,
     before: Entity<PickTask>,
     after: Entity<PickTask>,
     _heard: Vec<Subscription>,
@@ -441,19 +445,27 @@ fn dependencies(goal: &Entity<Goal>, window: &mut Window, cx: &mut App) {
             pick("projects.plan.before", cx),
             pick("projects.plan.after", cx),
         );
+        let hint = cx.text("projects.plan.findLink");
+        let find = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let heard = vec![
             cx.observe(goal, |_, _, cx| cx.notify()),
+            cx.subscribe(&find, |_, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            }),
             cx.subscribe(&before, |_, _, _: &Picked, cx| cx.notify()),
             cx.subscribe(&after, |_, _, _: &Picked, cx| cx.notify()),
         ];
         Links {
             goal: goal.clone(),
+            find,
             before,
             after,
             _heard: heard,
         }
     });
-    let shown = links.clone();
+    let (shown, asked) = (links.clone(), links.clone());
     let action = if editable {
         "projects.plan.add"
     } else {
@@ -461,6 +473,7 @@ fn dependencies(goal: &Entity<Goal>, window: &mut Window, cx: &mut App) {
     };
     Ask::new(cx.text("projects.plan.links"), cx.text(action))
         .width(620.)
+        .ready(move |cx| !editable || asked.read(cx).chosen(cx).is_some())
         .open(
             move |_, _| shown.clone().into_any_element(),
             move |window, cx| !editable || links.update(cx, |links, cx| links.add(window, cx)),
@@ -469,10 +482,13 @@ fn dependencies(goal: &Entity<Goal>, window: &mut Window, cx: &mut App) {
         );
 }
 impl Links {
-    fn add(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    /// The two tasks to connect, once both are chosen.
+    fn chosen(&self, cx: &App) -> Option<(Item, Item)> {
         let before = self.before.read(cx).chosen.clone();
-        let after = self.after.read(cx).chosen.clone();
-        let (Some(before), Some(after)) = (before, after) else {
+        before.zip(self.after.read(cx).chosen.clone())
+    }
+    fn add(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some((before, after)) = self.chosen(cx) else {
             return false;
         };
         let Some(goal) = self.goal.read(cx).ready() else {
@@ -511,11 +527,8 @@ impl Links {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let title = |id: &str| {
-            let task = tasks.iter().find(|task| task.id == id);
-            task.map_or_else(
-                || cx.text("projects.panel.unavailable"),
-                |task| SharedString::from(task.title.clone()),
-            )
+            let title = title_of(tasks, id).map(|title| SharedString::from(title.to_owned()));
+            title.unwrap_or_else(|| cx.text("projects.panel.unavailable"))
         };
         let (before, after) = (title(&link.before), title(&link.after));
         let name = format!("unlink {before} {after}");
@@ -557,8 +570,16 @@ impl Render for Links {
         };
         let tasks = self.goal.read(cx).tasks(cx);
         let (links, edits) = (goal.plan().dependencies, goal.editable());
+        let wanted = self.find.read(cx).value().trim().to_lowercase();
+        let find = (links.len() > MANY).then(|| {
+            div()
+                .relative()
+                .child(Input::new(&self.find))
+                .named("find-link")
+        });
         let lines = links
             .iter()
+            .filter(|link| mentions(link, &tasks, &wanted))
             .map(|link| self.draw_link(link, &tasks, edits, cx))
             .collect::<Vec<_>>();
         let fields = (edits && tasks.len() > 1).then(|| {
@@ -585,6 +606,7 @@ impl Render for Links {
         let needs = (tasks.len() < 2).then(|| quiet(cx.text("projects.plan.need"), cx));
         column()
             .gap(px(14.))
+            .children(find)
             .child(
                 column()
                     .id("links")
@@ -595,6 +617,16 @@ impl Render for Links {
             .children(fields)
             .children(needs)
     }
+}
+
+fn title_of<'a>(tasks: &'a [Item], id: &str) -> Option<&'a str> {
+    let task = tasks.iter().find(|task| task.id == id);
+    task.map(|task| task.title.as_str())
+}
+/// Whether one of the two tasks is called what is looked for.
+fn mentions(link: &Dependency, tasks: &[Item], wanted: &str) -> bool {
+    let named = |id| title_of(tasks, id).is_some_and(|it| it.to_lowercase().contains(wanted));
+    wanted.is_empty() || named(&link.before) || named(&link.after)
 }
 
 #[cfg(test)]
