@@ -236,7 +236,7 @@ pub fn draw(board: &Page, read: &Read, cx: &mut Context<Page>) -> Parts {
             .child(lines(rows, cx))
             .into_any_element(),
     );
-    if read.connections.iter().any(|one| works(one)) {
+    if read.connections.iter().any(works) {
         parts.push(quiet(cx.text("admin.models.setup.offer"), cx).into_any_element());
     }
     parts

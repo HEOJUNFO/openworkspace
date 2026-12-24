@@ -110,7 +110,7 @@ fn expected(preview: &Preview, cx: &App) -> Vec<(SharedString, SharedString)> {
         ),
         (
             text("wakesPerMonth"),
-            grouped(preview.total_wakes_per_month as i64).into(),
+            grouped(preview.total_wakes_per_month).into(),
         ),
         (
             text("estimatedSpend"),

@@ -47,6 +47,7 @@ impl Settings {
         }
     }
 
+    #[allow(clippy::too_many_arguments)] // A switch of the settings, with all that is said and done with it.
     fn line(
         &self,
         name: &'static str,

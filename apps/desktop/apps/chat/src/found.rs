@@ -357,8 +357,10 @@ impl Found {
     ) -> (Option<Next>, Vec<Line>) {
         let next = found.cursor.map(Next::Cursor);
         let line = |one: chat::starred_list::Message| {
-            let mut post = Post::default();
-            post.message = one.message;
+            let post = Post {
+                message: one.message,
+                ..Default::default()
+            };
             Line::Post(Box::new(post), Some(one.conversation_name))
         };
         let mut lines: Vec<Line> = found.messages.into_iter().map(line).collect();

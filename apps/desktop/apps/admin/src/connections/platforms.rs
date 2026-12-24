@@ -489,7 +489,7 @@ fn draw_credentials(read: &Whole, cx: &mut Context<Board<One>>) -> AnyElement {
         name,
         cx,
     );
-    let words = Some(words).filter(|_| identifies);
+    let words = identifies.then_some(words);
     block(
         cx.text("admin.identity.platformSetup.credentials"),
         words,

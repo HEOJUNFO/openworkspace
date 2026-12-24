@@ -53,7 +53,10 @@ mod voice;
 mod copilot;
 mod own;
 
-use ows_ui::{Entry, page};
+use ows_ui::{
+    Entry, Route, page,
+    setup::{Place, SetupPart, Stands},
+};
 
 fn texts() {
     // The page's own words, and those only this client says.
@@ -79,6 +82,24 @@ pub fn copilot() -> Entry {
         admins: false,
         page: page!(copilot::Copilot),
     }
+}
+
+/// Offers the person's own agent on a new computer. The client calls it once, when it starts.
+pub fn begin(cx: &mut gpui::App) {
+    SetupPart {
+        id: "agent",
+        name: "copilot.own.name",
+        lead: "copilot.own.setup.lead",
+        icon: "psychology",
+        module: "copilot",
+        // Everyone but a guest has one, and what it may do can always be said again.
+        stands: |cx| match frame::is_member(cx) {
+            true => Stands::Waiting,
+            false => Stands::Away,
+        },
+        place: Place::App(|| Route::of(["agent", "profile"])),
+    }
+    .add(cx);
 }
 
 /// The person's own agent. Guests have none: the page says so.

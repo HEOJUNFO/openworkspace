@@ -404,11 +404,10 @@ impl Timeline {
         let mut before: Option<&Post> = None;
         let mut marked = self.thread.is_some();
         for post in self.root.iter().chain(&self.posts) {
-            let day: SharedString = cx.clock().day(post.sent_at).into();
-            let new_day = before
-                .is_none_or(|before| SharedString::from(cx.clock().day(before.sent_at)) != day);
+            let day = cx.clock().day(post.sent_at);
+            let new_day = before.is_none_or(|before| cx.clock().day(before.sent_at) != day);
             if new_day {
-                rows.push(Row::Day(day));
+                rows.push(Row::Day(day.into()));
             }
             let is_new = self.came_at.is_some_and(|came_at| post.position > came_at);
             let begins = !marked && is_new && post.notice.is_none() && !post.is_mine(&me);

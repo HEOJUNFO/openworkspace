@@ -347,7 +347,7 @@ fn draw_fields(fields: &[CustomAttribute], cx: &mut Context<Board<Sharing>>) -> 
         "add-field",
         "admin.organization.dirAdmin.attributes.add",
         cx,
-        |board, window, cx| add_field(board, window, cx),
+        add_field,
     );
     let rows = fields.iter().map(|field| {
         let kind = format!("admin.organization.dirAdmin.attrType.{}", field.value_type);

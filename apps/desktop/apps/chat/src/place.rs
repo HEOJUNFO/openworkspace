@@ -60,7 +60,9 @@ impl Place {
             (Some("c"), Some(room)) => {
                 let after = |sign: &str| {
                     let rest = route.path.get(3..).unwrap_or_default();
-                    let pair = rest.chunks_exact(2).find(|pair| pair[0] == sign);
+                    let pair = rest
+                        .chunks(2)
+                        .find(|pair| pair.len() == 2 && pair[0] == sign);
                     pair.map(|pair| pair[1].clone())
                 };
                 Self::Room(RoomPlace {

@@ -246,7 +246,7 @@ fn draw_stages(stages: &Stages, cx: &App) -> AnyElement {
         let class = cx.text(&format!("admin.flows.stages.failure.{}", one.failure_class));
         format!("{class}: {}", one.count).into()
     }));
-    let told = told.into_iter().map(|said| words(said));
+    let told = told.into_iter().map(words);
     part.children(told).into_any_element()
 }
 fn draw_outcomes(outcomes: &Outcomes, cx: &App) -> AnyElement {

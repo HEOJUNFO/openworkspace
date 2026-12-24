@@ -323,10 +323,13 @@ pub fn of(at: &Route) -> AuditListInput {
     }
 }
 
+/// What takes a filter away.
+type Off = fn(&mut AuditListInput);
+
 /// Each filter that is on, in words, with what takes it away.
-pub fn chips(now: &AuditListInput, cx: &App) -> Vec<(SharedString, fn(&mut AuditListInput))> {
-    let mut chips: Vec<(SharedString, fn(&mut AuditListInput))> = vec![];
-    let mut named = |label: &str, value: Option<SharedString>, off: fn(&mut AuditListInput)| {
+pub fn chips(now: &AuditListInput, cx: &App) -> Vec<(SharedString, Off)> {
+    let mut chips: Vec<(SharedString, Off)> = vec![];
+    let mut named = |label: &str, value: Option<SharedString>, off: Off| {
         if let Some(value) = value {
             chips.push((format!("{}: {value}", cx.text(label)).into(), off));
         }

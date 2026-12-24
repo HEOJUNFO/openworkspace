@@ -220,7 +220,7 @@ impl Talk {
         cx.notify();
     }
     /// What stands ahead of the turns is looked for: the conversation shows its beginning.
-    pub fn to_start(&mut self, cx: &mut Context<Self>) {
+    pub fn show_start(&mut self, cx: &mut Context<Self>) {
         self.list.set_follow_mode(FollowMode::Normal);
         self.list.scroll_to(ListOffset::default());
         cx.notify();

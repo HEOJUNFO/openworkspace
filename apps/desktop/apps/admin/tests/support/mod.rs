@@ -6,6 +6,7 @@ use ows_ui::{Language, Route, Words, tour::Tour};
 use std::time::Duration;
 
 /// The console, open in a window. None where no workspace is given to walk through.
+#[allow(dead_code)] // `gallery` opens the console by itself.
 pub fn console(name: &str, look: &str, language: Language) -> Option<Tour> {
     let entries = vec![ows_admin::entry()];
     let mut tour = tour(name, look, language, (1360., 860.), entries)?;

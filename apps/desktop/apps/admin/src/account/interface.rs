@@ -161,11 +161,9 @@ fn draw_pack(
     let name = words_of(pack, "name", &pack.name, cx);
     // A small drawing of where the apps stand: in the bar above, or down the side.
     let bar = color(
-        &pack
-            .palettes
+        pack.palettes
             .first()
-            .map_or("#0b57d0", |palette| &palette.swatch)
-            .to_owned(),
+            .map_or("#0b57d0", |palette| &palette.swatch),
     );
     let page = div().flex_1().h_full().bg(paint.surface);
     let picture = if pack.id == "slack" {

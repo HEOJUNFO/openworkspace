@@ -583,7 +583,7 @@ impl Sheet for One {
             (label("docMgmt.templateDescription"), entry.detail(cx)),
         ];
         if let Some(shared) = entry.shared() {
-            let changed = cx.long(shared.updated_at as i64).into();
+            let changed = cx.long(shared.updated_at as i64);
             told.push((cx.text("admin.library.changed"), changed));
         }
         parts.push(facts(told, cx).into_any_element());

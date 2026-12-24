@@ -518,7 +518,7 @@ fn draw_services(
     .child(note("notifications", cx.text(words_of), tone, cx))
     .child(lines(rows.into(), cx))
     .child(quiet(cx.text(calls), cx))
-    .children(gateway.map(|words_of| words(words_of)))
+    .children(gateway.map(words))
     .into_any_element()
 }
 fn draw_test(

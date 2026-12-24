@@ -188,7 +188,7 @@ impl Page for Private {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
         let asked = route.get("notice").map(str::to_owned);
         if asked.is_some() {
-            self.talk.update(cx, |talk, cx| talk.to_start(cx));
+            self.talk.update(cx, |talk, cx| talk.show_start(cx));
             // It may have come since the conversation was read.
             self.read(window, cx);
         }

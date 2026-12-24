@@ -87,7 +87,7 @@ pub fn list(window: &mut Window, cx: &mut Context<Page>) -> Entity<Records<Term>
         )
         .column("admin.ontology.term", |term, _| term.id.clone().into())
         .drawn(|term, cx| two(term.id.clone(), term.description.clone(), cx))
-        .column("admin.knowledge.kind", |term, cx| kind(term, cx))
+        .column("admin.knowledge.kind", kind)
         .wide(120.)
         .column("admin.knowledge.declaredBy", |term, _| {
             term.module_name.clone().into()
@@ -225,7 +225,7 @@ impl Sheet for One {
                 said.push(with(id, "names", names.join(", "), cx));
             }
         }
-        let said = said.into_iter().map(|said| words(said));
+        let said = said.into_iter().map(words);
         let mut top = column().px(px(16.)).pt(px(8.)).gap(px(6.)).children(said);
         if let Some(related) = related {
             top = top.child(draw_related(related, cx));

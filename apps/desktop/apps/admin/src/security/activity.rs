@@ -71,7 +71,7 @@ impl Activity {
             })
             .drawn(|task, cx| outcome(&task.state, cx))
             .wide(90.)
-            .opens(|task, window, cx| show(task, window, cx))
+            .opens(show)
             .says("history", "admin.identity.agents.sa.none", None)
         });
         Self { name, tasks }
