@@ -242,6 +242,7 @@ Host commands such as `ows service install` require `openworkspace.io`. Use `ows
 | **Projects & Approvals** | [Projects](modules/projects/README.md) with milestones, Gantt schedules, linked chats and files, relationship graphs, [Approvals](modules/approvals/README.md), and progress reports or retrospectives (with or without AI). |
 | **Chat** | DMs, group chats, spaces, threads, Drive-backed files, voice messages, screen capture and recording, auto-translation, space agents, and bridges for Slack, Feishu/Lark, DingTalk, WeCom, Discord, Teams, Google Chat, and webhooks. |
 | **Meet** | Video calls, screen sharing, picture-in-picture, live captions, multi-track recording, speech transcription, cited AI minutes, and optional agent hosting. |
+| **Phone** | Call internal extensions and make or receive business calls directly in Meet. Connect your existing PBX or SIP trunk.<br /><sub>Optional · Source build</sub> |
 | **Mail** | Unified webmail with conversations, labels, and search over four backends: the native Apache-2.0 Rust mail engine (`open-workspace-mail`), Gmail, Microsoft 365, or IMAP/SMTP (plus IMAP migration). |
 | **Calendar, Tasks & Contacts** | Shared calendars, availability, invitations, and coexistence with Google Calendar, Microsoft 365, and CalDAV; Tasks linked across meetings, chat, and flows; Contacts with vCard import and CardDAV. |
 | **Sites & Forms** | Team sites with drafts, previews, releases, and Sheets bindings; Forms mapped 1:1 to Smart Tables with four-tier audience isolation. |
@@ -495,6 +496,7 @@ Use these [single-machine sizing estimates](docs/guides/performance.md) as a sta
 `pnpm start` manages local Meet media, call voice, file covers, and the recorder when its tools are installed. Only a deployment administrator can enable recording across organizations. For other deployments, [run these services separately](docs/decisions/0016-heavy-work-optional-and-queued.md) and connect them by URL.
 
 - **Meet** uses [mediasoup](services/media/README.md) for audio and video, [call voice](services/call-voice/README.md) for captions and agents, [FFmpeg](services/recorder/README.md) for multi-track capture, and [TURN](services/turn/README.md) for network relay.
+- **[Phone](services/phone/README.md)** is a Rust service that connects WebRTC and SIP. Internal extensions work without a carrier.<br /><sub>Optional · Source build</sub>
 - **File covers** use a [headless browser](services/covers/README.md). Run `pnpm covers` to start it separately.
 - **Local AI** can use [sherpa-onnx](services/speech/README.md) for speech recognition and [node-llama-cpp](services/llm/README.md) for language models on your own hardware.
 - **Mail** can use the [native Rust mail engine](services/mail/README.md) and [IMAP import](services/mail-import/README.md).
