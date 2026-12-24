@@ -134,6 +134,10 @@ export default {
       description: "default 保留介面原有的邊角，soft 讓每個角稍微變圓，square 使用直角。人物相片保持圓形。",
       options: { "default": "介面預設值", "soft": "小圓角", "square": "直角" },
     },
+    "workspace.desktopPackages": {
+      label: "電腦版應用程式",
+      description: "工作區自行發布電腦版應用程式時，存放 desktop.json、其簽章和安裝套件的資料夾。未設定時，會從專案的發布位置取得與此版本對應的應用程式。",
+    },
     "workspace.interface.pack": {
       label: "介面套件",
       description: "組織全體成員使用的版面配置及外觀（例如 google 或 slack）。為讓協作者使用一致的版面，群組或個人無法覆寫此設定。",
@@ -612,6 +616,10 @@ export default {
       label: "邊角形狀",
       description: "default 保留介面原有的邊角，soft 讓每個角稍微變圓，square 使用直角。人物相片保持圓形。",
       options: { "default": "介面預設值", "soft": "小圓角", "square": "直角" },
+    },
+    "workspace.desktopPackages": {
+      label: "桌面應用程式",
+      description: "工作區自行分發桌面應用程式時，存放 desktop.json、其簽署和安裝套件的資料夾。未設定時，會從項目的發佈位置取得與此版本對應的應用程式。",
     },
     "workspace.interface.pack": {
       label: "介面套件",
@@ -1092,6 +1100,10 @@ export default {
       description: "default は元の角の形、soft はすべての角を少し丸く、square は直角にします。人物写真は円形のままです。",
       options: { "default": "画面の既定値", "soft": "少し丸める", "square": "直角" },
     },
+    "workspace.desktopPackages": {
+      label: "デスクトップ アプリ",
+      description: "ワークスペースがデスクトップ アプリを自ら配布する場合に、desktop.json とその署名、インストール パッケージを置くフォルダです。未指定の場合は、このリリースに対応するアプリをプロジェクトの公開元から入手します。",
+    },
     "workspace.interface.pack": {
       label: "インターフェースパック",
       description: "組織全体で使うレイアウトと外観（例 google、slack）です。共同作業者が同じレイアウトを使えるよう、グループや個人では変更できません。",
@@ -1570,6 +1582,10 @@ export default {
       label: "모서리 모양",
       description: "default는 원래 모양을 유지하고 soft는 모서리를 약간 둥글게, square는 직각으로 만듭니다. 인물 사진은 원형으로 유지됩니다.",
       options: { "default": "인터페이스 기본값", "soft": "약간 둥글게", "square": "직각" },
+    },
+    "workspace.desktopPackages": {
+      label: "데스크톱 앱",
+      description: "워크스페이스에서 데스크톱 앱을 직접 배포할 때 desktop.json과 서명, 설치 패키지를 두는 폴더입니다. 설정하지 않으면 이 릴리스에 맞는 앱을 프로젝트가 게시한 위치에서 받습니다.",
     },
     "workspace.interface.pack": {
       label: "인터페이스 팩",
@@ -2050,6 +2066,10 @@ export default {
       description: "default conserve les angles de l’interface, soft les arrondit légèrement et square les rend droits. Les portraits restent ronds.",
       options: { "default": "Valeur par défaut de l’interface", "soft": "Légèrement arrondis", "square": "Droits" },
     },
+    "workspace.desktopPackages": {
+      label: "Application de bureau",
+      description: "Dossier contenant desktop.json, sa signature et les paquets d’installation de l’application de bureau, si l’espace les distribue lui-même. Sans ce dossier, l’application correspondant à cette version est récupérée là où le projet la publie.",
+    },
     "workspace.interface.pack": {
       label: "Pack d’interface",
       description: "Mise en page et habillage communs à l’organisation (par exemple google ou slack). Les groupes et les membres ne peuvent pas les remplacer afin de conserver une disposition commune.",
@@ -2528,6 +2548,10 @@ export default {
       label: "Eckenform",
       description: "default behält die Ecken der Oberfläche, soft rundet alle leicht ab und square lässt sie eckig. Personenbilder bleiben rund.",
       options: { "default": "Standard der Oberfläche", "soft": "Leicht abgerundet", "square": "Rechtwinklig" },
+    },
+    "workspace.desktopPackages": {
+      label: "Desktop-App",
+      description: "Ordner mit desktop.json, der zugehörigen Signatur und den Installationspaketen der Desktop-App, wenn der Arbeitsbereich sie selbst bereitstellt. Ohne ihn wird die zu dieser Version passende App dort bezogen, wo das Projekt sie veröffentlicht.",
     },
     "workspace.interface.pack": {
       label: "Oberflächenpaket",
@@ -3008,6 +3032,10 @@ export default {
       description: "default conserva las esquinas de la interfaz, soft las redondea ligeramente y square las deja rectas. Los retratos siguen siendo circulares.",
       options: { "default": "Predeterminado de la interfaz", "soft": "Ligeramente redondeadas", "square": "Rectas" },
     },
+    "workspace.desktopPackages": {
+      label: "Aplicación de escritorio",
+      description: "Carpeta con desktop.json, su firma y los paquetes de instalación de la aplicación de escritorio, si el espacio los distribuye por su cuenta. Sin ella, la aplicación correspondiente a esta versión se obtiene de donde la publica el proyecto.",
+    },
     "workspace.interface.pack": {
       label: "Paquete de interfaz",
       description: "Diseño y apariencia de toda la organización (por ejemplo, google o slack). Grupos y personas no pueden cambiarlos para que todos compartan el mismo diseño.",
@@ -3486,6 +3514,10 @@ export default {
       label: "Forma de les cantonades",
       description: "default conserva les cantonades de la interfície, soft les arrodoneix lleugerament i square les deixa rectes. Els retrats continuen sent circulars.",
       options: { "default": "Per defecte de la interfície", "soft": "Lleugerament arrodonides", "square": "Rectes" },
+    },
+    "workspace.desktopPackages": {
+      label: "Aplicació d’escriptori",
+      description: "Carpeta amb desktop.json, la seva signatura i els paquets d’instal·lació de l’aplicació d’escriptori, si l’espai els distribueix pel seu compte. Sense aquesta carpeta, l’aplicació corresponent a aquesta versió s’obté d’on la publica el projecte.",
     },
     "workspace.interface.pack": {
       label: "Paquet d’interfície",
@@ -3966,6 +3998,10 @@ export default {
       description: "default mantiene gli angoli dell’interfaccia, soft li arrotonda leggermente e square li rende retti. I ritratti restano circolari.",
       options: { "default": "Predefinito dell’interfaccia", "soft": "Leggermente arrotondati", "square": "Retti" },
     },
+    "workspace.desktopPackages": {
+      label: "App desktop",
+      description: "Cartella con desktop.json, la relativa firma e i pacchetti di installazione dell’app desktop, se è l’area a distribuirli. Senza di essa, l’app corrispondente a questa versione viene scaricata da dove la pubblica il progetto.",
+    },
     "workspace.interface.pack": {
       label: "Pacchetto dell’interfaccia",
       description: "Layout e aspetto comuni all’organizzazione (ad esempio google o slack). Gruppi e persone non possono modificarli per garantire un layout condiviso.",
@@ -4444,6 +4480,10 @@ export default {
       label: "Forma dos cantos",
       description: "default mantém os cantos da interface, soft arredonda todos levemente e square mantém ângulos retos. Os retratos continuam circulares.",
       options: { "default": "Padrão da interface", "soft": "Levemente arredondados", "square": "Retos" },
+    },
+    "workspace.desktopPackages": {
+      label: "App para computador",
+      description: "Pasta com desktop.json, a assinatura dele e os pacotes de instalação do app para computador, quando o próprio espaço faz a distribuição. Sem ela, o app correspondente a esta versão é baixado de onde o projeto o publica.",
     },
     "workspace.interface.pack": {
       label: "Pacote de interface",
@@ -4924,6 +4964,10 @@ export default {
       description: "default сохраняет исходные углы, soft слегка скругляет все углы, square делает их прямыми. Фотографии людей остаются круглыми.",
       options: { "default": "Как в интерфейсе", "soft": "Слегка скруглённые", "square": "Прямые" },
     },
+    "workspace.desktopPackages": {
+      label: "Приложение для компьютера",
+      description: "Папка с файлом desktop.json, его подписью и установочными пакетами приложения для компьютера, если рабочая область распространяет их сама. Без неё приложение, соответствующее этому выпуску, загружается оттуда, где его публикует проект.",
+    },
     "workspace.interface.pack": {
       label: "Пакет интерфейса",
       description: "Макет и оформление для всей организации (например, google или slack). Группы и пользователи не могут менять их, чтобы все работали в одном макете.",
@@ -5402,6 +5446,10 @@ export default {
       label: "Kształt rogów",
       description: "default zachowuje rogi interfejsu, soft lekko zaokrągla wszystkie rogi, a square zostawia kąty proste. Zdjęcia osób pozostają okrągłe.",
       options: { "default": "Domyślne dla interfejsu", "soft": "Lekko zaokrąglone", "square": "Proste" },
+    },
+    "workspace.desktopPackages": {
+      label: "Aplikacja na komputer",
+      description: "Folder z plikiem desktop.json, jego podpisem i pakietami instalacyjnymi aplikacji na komputer, jeśli obszar udostępnia je samodzielnie. Bez niego aplikacja zgodna z tym wydaniem jest pobierana z miejsca, w którym publikuje ją projekt.",
     },
     "workspace.interface.pack": {
       label: "Pakiet interfejsu",
@@ -5882,6 +5930,10 @@ export default {
       description: "default zachová rohy rozhrania, soft ich mierne zaoblí a square ponechá pravé uhly. Fotky ľudí ostávajú okrúhle.",
       options: { "default": "Predvolené pre rozhranie", "soft": "Mierne zaoblené", "square": "Pravouhlé" },
     },
+    "workspace.desktopPackages": {
+      label: "Aplikácia pre počítač",
+      description: "Priečinok so súborom desktop.json, jeho podpisom a inštalačnými balíkmi aplikácie pre počítač, ak ich priestor poskytuje sám. Bez neho sa aplikácia zodpovedajúca tomuto vydaniu získava z miesta, kde ju zverejňuje projekt.",
+    },
     "workspace.interface.pack": {
       label: "Balík rozhrania",
       description: "Rozloženie a vzhľad pre celú organizáciu (napríklad google alebo slack). Skupiny ani používatelia ich nemôžu zmeniť, aby všetci používali rovnaké rozloženie.",
@@ -6360,6 +6412,10 @@ export default {
       label: "Bentuk sudut",
       description: "default mempertahankan sudut antarmuka, soft sedikit membulatkan semua sudut, dan square membuatnya siku-siku. Foto orang tetap bulat.",
       options: { "default": "Default antarmuka", "soft": "Sedikit membulat", "square": "Siku-siku" },
+    },
+    "workspace.desktopPackages": {
+      label: "Aplikasi desktop",
+      description: "Folder berisi desktop.json, tanda tangannya, dan paket instalasi aplikasi desktop, jika ruang kerja membagikannya sendiri. Tanpanya, aplikasi yang sesuai dengan rilis ini diambil dari tempat proyek memublikasikannya.",
     },
     "workspace.interface.pack": {
       label: "Paket antarmuka",
@@ -6840,6 +6896,10 @@ export default {
       description: "default giữ góc của giao diện, soft bo nhẹ mọi góc và square tạo góc vuông. Ảnh chân dung vẫn tròn.",
       options: { "default": "Mặc định của giao diện", "soft": "Bo tròn nhẹ", "square": "Vuông" },
     },
+    "workspace.desktopPackages": {
+      label: "Ứng dụng máy tính",
+      description: "Thư mục chứa desktop.json, chữ ký của tệp này và các gói cài đặt ứng dụng máy tính, dành cho không gian làm việc tự phân phối. Nếu không đặt, ứng dụng tương ứng với bản phát hành này được tải từ nơi dự án phát hành.",
+    },
     "workspace.interface.pack": {
       label: "Gói giao diện",
       description: "Bố cục và giao diện chung cho tổ chức (ví dụ google hoặc slack). Nhóm và cá nhân không thể thay đổi để mọi người cùng dùng một bố cục.",
@@ -7319,6 +7379,10 @@ export default {
       description: "يبقي default زوايا الواجهة كما هي، ويدوّرها soft قليلًا، ويجعلها square قائمة. تظل صور الأشخاص دائرية.",
       options: { "default": "الإعداد التلقائي للواجهة", "soft": "مستديرة قليلًا", "square": "قائمة" },
     },
+    "workspace.desktopPackages": {
+      label: "تطبيق الكمبيوتر",
+      description: "المجلد الذي يضم desktop.json وتوقيعه وحِزم تثبيت تطبيق الكمبيوتر، عندما توزّعها مساحة العمل بنفسها. بدونه، يتم الحصول على التطبيق الموافق لهذا الإصدار من موقع نشر المشروع.",
+    },
     "workspace.interface.pack": {
       label: "حزمة الواجهة",
       description: "تخطيط المؤسسة ومظهرها للجميع (مثل google أو slack). لا يمكن للمجموعات أو الأفراد تجاوز الإعداد ليستخدم المتعاونون التخطيط نفسه.",
@@ -7797,6 +7861,10 @@ export default {
       label: "شکل گوشه‌ها",
       description: "گزینهٔ default گوشه‌های رابط را نگه می‌دارد، soft آن‌ها را کمی گرد و square آن‌ها را قائم می‌کند. عکس افراد گرد می‌ماند.",
       options: { "default": "پیش‌فرض رابط کاربری", "soft": "کمی گرد", "square": "قائمه" },
+    },
+    "workspace.desktopPackages": {
+      label: "برنامهٔ دسکتاپ",
+      description: "پوشهٔ حاوی desktop.json، امضای آن و بسته‌های نصب برنامهٔ دسکتاپ، وقتی فضای کاری خودش آن‌ها را توزیع می‌کند. بدون آن، برنامهٔ متناظر با این نسخه از محل انتشار پروژه دریافت می‌شود.",
     },
     "workspace.interface.pack": {
       label: "بستهٔ رابط کاربری",
