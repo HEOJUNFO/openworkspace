@@ -8,7 +8,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Icon, Sizable, WindowExt,
+    Disableable, Icon, Sizable, WindowExt,
     button::{Button, ButtonCustomVariant, ButtonVariants},
     input::{Input, Textarea},
     menu::PopupMenuItem,
@@ -518,6 +518,7 @@ pub fn confirm(
         careful: false,
         closes: false,
         unsaved: None,
+        ready: None,
     };
     ask.open(
         move |_, _| div().child(lead.clone()).into_any_element(),
@@ -546,8 +547,11 @@ pub struct Ask {
     pub closes: bool,
     /// Whether something written would be lost if it closed now.
     pub unsaved: Option<Unsaved>,
+    /// Whether there is something to do yet. Until then the button waits.
+    pub ready: Option<Ready>,
 }
 pub type Unsaved = Rc<dyn Fn(&App) -> bool>;
+pub type Ready = Rc<dyn Fn(&App) -> bool>;
 impl Ask {
     pub fn new(title: impl Into<SharedString>, action: impl Into<SharedString>) -> Self {
         Self {
@@ -558,6 +562,7 @@ impl Ask {
             careful: false,
             closes: false,
             unsaved: None,
+            ready: None,
         }
     }
     pub fn width(mut self, width: f32) -> Self {
@@ -579,6 +584,11 @@ impl Ask {
     /// For a longer form: closing it asks first where `unsaved` says that something written would be lost.
     pub fn guard(mut self, unsaved: impl Fn(&App) -> bool + 'static) -> Self {
         self.unsaved = Some(Rc::new(unsaved));
+        self
+    }
+    /// For what has to be found out or written first: until `ready` says so, the button cannot be pressed.
+    pub fn ready(mut self, ready: impl Fn(&App) -> bool + 'static) -> Self {
+        self.ready = Some(Rc::new(ready));
         self
     }
     /// Whether the dialog may close now. Where something would be lost it stays, and the question lies over it.
@@ -611,7 +621,10 @@ impl Ask {
         window.open_dialog(cx, move |dialog, window, cx| {
             let (entered, clicked) = (then.clone(), then.clone());
             let (left, escaped) = (self.unsaved.clone(), self.unsaved.clone());
-            let agree = Button::new("confirm").label(self.action.clone());
+            let ready = self.ready.as_ref().is_none_or(|ready| ready(cx));
+            let agree = Button::new("confirm")
+                .label(self.action.clone())
+                .disabled(!ready);
             let agree = if self.danger {
                 agree.danger()
             } else {
@@ -647,7 +660,7 @@ impl Ask {
                         })),
                 )
                 .on_cancel(move |_, window, cx| Self::leave(escaped.as_ref(), window, cx))
-                .on_ok(move |_, window, cx| !waits && entered(window, cx))
+                .on_ok(move |_, window, cx| ready && !waits && entered(window, cx))
         });
     }
 }
