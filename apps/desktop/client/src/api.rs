@@ -219,6 +219,21 @@ impl Api {
         )
     }
 
+    /// Sends what is no JSON to a plain route, as a recording that is to become text.
+    pub fn send_bytes<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        media_type: &str,
+        bytes: Vec<u8>,
+    ) -> Answer<T> {
+        let request = self.request("POST", path);
+        let request = request.header("Content-Type", media_type);
+        json(
+            path,
+            self.send(request, SendBody::from_owned_reader(io_of(bytes)))?,
+        )
+    }
+
     fn plain<T: DeserializeOwned>(
         &self,
         method: &str,
@@ -419,6 +434,25 @@ mod tests {
         assert_eq!(ask(), CallError::SignedOut);
         assert!(ask().passes());
         assert_eq!(ask(), CallError::Offline);
+    }
+
+    #[test]
+    fn bytes_are_sent_as_what_they_are() {
+        let (api, asked) = api(vec![answer("200 OK", "", r#"{"text":"hello"}"#)]);
+        let path = "/workspace-api/models/voice/transcriptions?use=a";
+        let text: Value = api
+            .send_bytes(path, "audio/L16;rate=16000", vec![1, 2, 3, 4])
+            .unwrap();
+        assert_eq!(text["text"], "hello");
+        let asked = asked.recv().unwrap().to_ascii_lowercase();
+        assert!(
+            asked.contains("content-type: audio/l16;rate=16000"),
+            "{asked}"
+        );
+        assert!(
+            asked.contains("content-length: 4") || asked.contains("chunked"),
+            "{asked}"
+        );
     }
 
     #[test]
