@@ -54,7 +54,8 @@ impl Inner {
         let whole = {
             let known = self.known.borrow();
             let own = |id: &str| snapshot.own.transports.iter().any(|it| it.id == id);
-            kept && snapshot.media_epoch == epoch
+            kept && !known.unfinished
+                && snapshot.media_epoch == epoch
                 && known.recv.as_ref().is_some_and(|recv| own(&recv.id))
                 && known.send.as_ref().is_none_or(|send| own(&send.id))
         };
@@ -94,6 +95,7 @@ impl Inner {
         for id in broken {
             self.renew(&id);
         }
+        self.convert().await;
         Ok(())
     }
 
@@ -341,6 +343,16 @@ impl Handlers for Watching {
         let (session, transport) = (self.session.clone(), self.transport.clone());
         Box::pin(async move {
             let session = session.upgrade().ok_or_else(lost)?;
+            let replaced = session.known.borrow_mut().replaced.remove(&source);
+            if let Some(replaced) = replaced {
+                let payload = json!({ "producer": replaced });
+                session.known.borrow_mut().given_up.insert(replaced);
+                let _ = session.ask(Method::CloseProducer, payload).await;
+                // A host may have stopped it meanwhile: then it does not come back by itself.
+                if !session.known.borrow().published.contains_key(&source) {
+                    return Err(unavailable());
+                }
+            }
             let mut payload =
                 json!({ "transport": transport, "source": source, "rtpParameters": sent });
             if session.known.borrow().start_paused.contains(&source) {

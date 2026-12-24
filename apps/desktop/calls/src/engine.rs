@@ -67,6 +67,12 @@ pub trait Engine: Send + Sync {
         told: Tell<State>,
     ) -> Result<Arc<dyn Connection>, Failure>;
 
+    /// Formats the library names although this computer's system does not have them, as `video/h264`. They are neither
+    /// sent nor received.
+    fn without(&self) -> &[&str] {
+        &[]
+    }
+
     /// The cameras, microphones and speakers there are now, the system's choice first.
     fn devices(&self) -> Vec<Device>;
     /// Hears that a device came or went, until what is answered is dropped.

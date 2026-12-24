@@ -159,6 +159,14 @@ pub struct OwnTransport {
     pub id: String,
 }
 
+/// The formats every device that receives in the call can use, as `video/vp8`. A server that does not say names none.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Formats {
+    pub audio: Vec<String>,
+    pub video: Vec<String>,
+}
+
 /// The call's media as the server has it: what a device sets itself up from, and catches up with.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -169,6 +177,7 @@ pub struct Snapshot {
     pub media_epoch: u64,
     pub media_version: u64,
     pub router_rtp_capabilities: Capabilities,
+    pub codecs: Formats,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -184,6 +193,8 @@ pub enum Change {
     ConsumerClosed { consumer: String, producer: String },
     #[serde(rename = "media.epoch", rename_all = "camelCase")]
     Epoch { media_epoch: u64 },
+    #[serde(rename = "codecs.changed")]
+    Formats { codecs: Formats },
     #[serde(rename = "call.changed")]
     Call,
     #[serde(other)]

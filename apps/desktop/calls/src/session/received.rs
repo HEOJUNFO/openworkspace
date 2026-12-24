@@ -141,6 +141,7 @@ impl Inner {
                 Change::TransportClosed { transport, reason } => {
                     self.transport_closed(&transport, &reason);
                 }
+                Change::Formats { codecs } => self.share(codecs),
                 Change::Call => (self.options.tell)(Told::Call),
                 Change::Later => {}
             }
@@ -176,13 +177,15 @@ impl Inner {
     }
 
     pub(super) fn removed(self: &Rc<Self>, producer: &str, reason: String) {
-        let (gone, freed) = {
+        let (gone, freed, given_up) = {
             let mut known = self.known.borrow_mut();
             let place = known.producers.iter().position(|it| it.id == producer);
             let gone = place.map(|at| known.producers.remove(at));
             let entry = known.received.get(producer);
             let received = entry.is_some_and(|entry| entry.consumer.is_some());
-            (gone, received)
+            // This device closed it and sends the same track in another format. Whoever else stops it stops the track.
+            let given_up = known.given_up.remove(producer) && reason == "closed";
+            (gone, received, given_up)
         };
         self.forget(producer);
         let Some(gone) = gone else { return };
@@ -209,7 +212,7 @@ impl Inner {
         }
         let local = self
             .local(gone.source)
-            .filter(|_| gone.endpoint == self.options.place.endpoint)
+            .filter(|_| !given_up && gone.endpoint == self.options.place.endpoint)
             .filter(|local| {
                 let producer = local.producer.borrow();
                 *producer == gone.id || producer.is_empty()
@@ -269,6 +272,7 @@ impl Inner {
             known.producers = snapshot.producers.clone();
             known.actions = snapshot.you.actions.clone();
             known.version = snapshot.media_version;
+            known.formats = snapshot.codecs.video.clone();
             known.channel.clone()
         };
         if let Some(channel) = channel {

@@ -1,7 +1,7 @@
 //! In which sizes a meeting sends its pictures, and what goes first when the network is narrow. The numbers are the
 //! page's (`modules/meet/client/call/camera-layers.ts`).
 
-use crate::rtp::{Codec, Encoding, Parameter, Priority};
+use crate::rtp::{Codec, Encoding, Kind, Parameter, Priority};
 
 /// How a track is sent. Left empty, the library decides.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -22,6 +22,22 @@ pub fn first() -> Profile {
             ..Encoding::default()
         }],
         ..Profile::default()
+    }
+}
+
+/// The formats a picture may go out in: of those this device sends, the ones the call shares. That is all of them
+/// where the server names none, or none that this device has.
+pub fn shared(codecs: &[Codec], formats: &[String]) -> Vec<Codec> {
+    let named = |codec: &&Codec| {
+        let mut formats = formats.iter();
+        codec.kind == Kind::Video
+            && formats.any(|format| format.eq_ignore_ascii_case(&codec.mime_type))
+    };
+    let shared: Vec<_> = codecs.iter().filter(named).cloned().collect();
+    if shared.is_empty() {
+        codecs.to_vec()
+    } else {
+        shared
     }
 }
 
@@ -73,6 +89,7 @@ mod tests {
     #[test]
     fn only_a_sharp_camera_on_a_strong_computer_goes_out_in_two_sizes() {
         let codec = |name: &str, parameters: &str| Codec {
+            kind: Kind::Video,
             mime_type: name.into(),
             parameters: Parameters::read(parameters),
             ..Codec::default()
@@ -94,8 +111,21 @@ mod tests {
         let plain = camera(std::slice::from_ref(&vp8), hd, 8).unwrap();
         assert_eq!(
             (plain.codec, plain.encodings[1].max_bitrate),
-            (Some(vp8), Some(2_500_000))
+            (Some(vp8.clone()), Some(2_500_000))
         );
+        // The strong computer sends what the weakest of the others can show.
+        let own = [vp8.clone(), h264.clone()];
+        let formats = |names: &[&str]| -> Vec<String> {
+            names.iter().map(|name| (*name).to_owned()).collect()
+        };
+        let both = shared(&own, &formats(&["video/vp8", "video/h264"]));
+        assert_eq!(both, own);
+        let one = shared(&own, &formats(&["video/vp8"]));
+        assert_eq!(one, std::slice::from_ref(&vp8));
+        assert_eq!(camera(&one, hd, 8).unwrap().codec, Some(vp8.clone()));
+        for none in [&[][..], &["video/av1"]] {
+            assert_eq!(shared(&own, &formats(none)), own);
+        }
         for (codecs, size, cores) in [
             (&[other][..], hd, 8),
             (std::slice::from_ref(&h264), hd, 4),

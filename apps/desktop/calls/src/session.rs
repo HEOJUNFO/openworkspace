@@ -15,12 +15,13 @@
 //! - Nothing is captured here, and no track is stopped here: both are the person's own acts.
 
 mod connections;
+mod formats;
 mod received;
 
 use crate::{
     contract::{
-        Change, Consumer, Dtls, Ice, IceServer, LiveMessage, Producer, Refused, Snapshot, Source,
-        Transport, VIDEOS, carries,
+        Change, Consumer, Dtls, Formats, Ice, IceServer, LiveMessage, Producer, Refused, Snapshot,
+        Source, Transport, VIDEOS, carries,
     },
     device::{Handlers, Trouble},
     engine::{State as Link, Track},
@@ -42,6 +43,8 @@ pub trait Device {
     /// Takes what the call's router speaks, and answers what this device can receive.
     fn load(&self, router: &Capabilities) -> Soon<Result<Capabilities, Trouble>>;
     fn can_send(&self, kind: Kind) -> bool;
+    /// Whether it can send in a format, as `video/vp8`.
+    fn sends(&self, format: &str) -> bool;
     /// Goes through a relay from now on. Answers whether that is new.
     fn relay(&self) -> bool;
     fn sending(
@@ -68,6 +71,7 @@ pub trait Sends: Connects {
         &self,
         track: Arc<dyn Track>,
         source: Source,
+        formats: Vec<String>,
     ) -> Soon<Result<Rc<dyn Produces>, Trouble>>;
 }
 pub trait Receives: Connects {
@@ -75,6 +79,8 @@ pub trait Receives: Connects {
 }
 /// A track that is sent.
 pub trait Produces {
+    /// The format it goes out in.
+    fn format(&self) -> String;
     fn pause(&self);
     fn resume(&self);
     fn replace(&self, track: Arc<dyn Track>) -> Soon<Result<(), Trouble>>;
@@ -249,6 +255,14 @@ struct Known {
     stopped: BTreeMap<Source, String>,
     /// The producer the server made for a source, while the device's transport was producing.
     made: HashMap<Source, String>,
+    /// The formats of pictures that every device of the call can show, as the server last said.
+    formats: Vec<String>,
+    /// By source: the producer that is closed right before another one of the same track takes its place.
+    replaced: HashMap<Source, String>,
+    /// Producers this device closed to put another one in their place.
+    given_up: HashSet<String>,
+    /// A track is kept that the server has no producer of: the next connection sets everything up again.
+    unfinished: bool,
     /// Sources that are published muted: the server is told with the producer, so that not one packet is forwarded.
     start_paused: HashSet<Source>,
     renewals: Vec<Duration>,
@@ -365,6 +379,12 @@ impl Session {
             stopped: known.stopped.clone(),
             actions: known.actions.clone(),
         }
+    }
+
+    #[cfg(feature = "testing")]
+    pub(crate) fn hear(&self, changes: Vec<Change>) {
+        let version = self.0.known.borrow().version;
+        self.0.apply(version, changes);
     }
 
     /// Publishes a track the person captured. Refused where the call does not let them.
@@ -538,6 +558,8 @@ impl Inner {
             known.links.clear();
             known.received.clear();
             known.playing.clear();
+            known.given_up.clear();
+            known.unfinished = false;
             (known.recv.take(), known.send.take())
         };
         if let Some(recv) = recv {
@@ -582,7 +604,9 @@ impl Inner {
             }
         }
         let send = self.sending().await?;
-        let device = send.transport.produce(track.clone(), source).await?;
+        let formats = self.known.borrow().formats.clone();
+        let made = send.transport.produce(track.clone(), source, formats);
+        let device = made.await?;
         if paused {
             device.pause();
         }

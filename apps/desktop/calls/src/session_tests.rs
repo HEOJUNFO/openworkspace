@@ -99,6 +99,14 @@ struct World {
     rejoins: Cell<u32>,
     gone: Cell<bool>,
     formats: RefCell<Capabilities>,
+    /// What the server says every device of the call can use.
+    shared: RefCell<Vec<&'static str>>,
+    /// The connection is lost when a producer is asked for.
+    cuts: Cell<bool>,
+    /// The formats of what is no longer sent.
+    closed: RefCell<Vec<&'static str>>,
+    /// What happens on the server right before a producer is closed there.
+    before_close: RefCell<Vec<Change>>,
 }
 
 struct Server(Rc<World>, Cell<u64>);
@@ -122,7 +130,20 @@ impl Line for Server {
             epoch => format!("{what} @{epoch}"),
         });
         let refuse = world.refuse.borrow();
-        let refused = refuse.get(&what).or(refuse.get(method.name())).cloned();
+        let mut refused = refuse.get(&what).or(refuse.get(method.name())).cloned();
+        if method == Method::CreateProducer && world.cuts.take() {
+            refused = Some(lost());
+            let tell = world.tell.borrow().clone().unwrap();
+            tell(Said::Closed(None));
+        }
+        if method == Method::CloseProducer && !world.before_close.borrow().is_empty() {
+            world.version.set(world.version.get() + 1);
+            let tell = world.tell.borrow().clone().unwrap();
+            tell(Said::Changes {
+                version: world.version.get(),
+                changes: world.before_close.take(),
+            });
+        }
         let answer = match (refused, method) {
             (Some(refused), _) => Err(refused),
             (None, Method::Open) => {
@@ -178,6 +199,7 @@ impl World {
         json!({
             "you": { "actions": ["media.publishAudio"] }, "producers": *self.producers.borrow(),
             "own": { "transports": own }, "mediaEpoch": self.epoch.get(), "mediaVersion": self.version.get(),
+            "codecs": { "audio": ["audio/opus"], "video": *self.shared.borrow() },
         })
     }
     fn did(&self, what: impl Into<String>) {
@@ -193,7 +215,7 @@ struct Way {
     handlers: Rc<dyn Handlers>,
     connected: Rc<Cell<bool>>,
 }
-struct Sending(Rc<World>, Source);
+struct Sending(Rc<World>, Source, &'static str);
 struct Receiving(Rc<World>, String, Source);
 
 impl Device for Pretended {
@@ -203,6 +225,11 @@ impl Device for Pretended {
     }
     fn can_send(&self, kind: Kind) -> bool {
         carries(&self.0.formats.borrow(), kind)
+    }
+    fn sends(&self, format: &str) -> bool {
+        let own = self.0.formats.borrow();
+        let mut own = own.codecs.iter();
+        own.any(|codec| codec.mime_type.eq_ignore_ascii_case(format))
     }
     fn relay(&self) -> bool {
         false
@@ -268,14 +295,18 @@ impl Sends for Way {
         &self,
         track: Arc<dyn Track>,
         source: Source,
+        formats: Vec<String>,
     ) -> Soon<Result<Rc<dyn Produces>, Trouble>> {
         let (world, handlers, connect) =
             (self.world.clone(), self.handlers.clone(), self.connect());
         Box::pin(async move {
             connect.await?;
             handlers.produce(source, Sent::default()).await?;
+            // The best one there is, as a strong computer does.
+            let sharp = formats.is_empty() || formats.contains(&"video/h264".to_owned());
+            let format = if sharp { "video/H264" } else { "video/VP8" };
             world.did(format!("send {} {}", source.name(), track.id()));
-            Ok(Rc::new(Sending(world, source)) as Rc<dyn Produces>)
+            Ok(Rc::new(Sending(world, source, format)) as Rc<dyn Produces>)
         })
     }
 }
@@ -294,6 +325,9 @@ impl Receives for Way {
     }
 }
 impl Produces for Sending {
+    fn format(&self) -> String {
+        self.2.to_owned()
+    }
     fn pause(&self) {
         self.0.did(format!("pause {}", self.1.name()));
     }
@@ -307,6 +341,7 @@ impl Produces for Sending {
     }
     fn close(&self) {
         self.0.did(format!("stop {}", self.1.name()));
+        self.0.closed.borrow_mut().push(self.2);
     }
 }
 impl Consumes for Receiving {
@@ -935,3 +970,6 @@ fn a_picture_on_hold_comes_back_without_asking_the_server() {
         (asked, told + 2)
     );
 }
+
+#[path = "session/formats_tests.rs"]
+mod formats;

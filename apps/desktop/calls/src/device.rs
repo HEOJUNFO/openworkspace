@@ -144,9 +144,21 @@ impl MediaDevice {
         };
         let offer = offer.await;
         connection.close();
-        Ok(Description::read(&offer?).capabilities()?)
+        let mut own = Description::read(&offer?).capabilities()?;
+        let without = self.0.engine.without();
+        own.codecs.retain(|codec| {
+            let mut without = without.iter();
+            !without.any(|name| name.eq_ignore_ascii_case(&codec.mime_type))
+        });
+        Ok(own)
     }
 
+    /// Whether this device can send in a format, as `video/vp8`.
+    pub fn sends(&self, format: &str) -> bool {
+        let loaded = self.0.loaded.borrow();
+        let mut codecs = loaded.iter().flat_map(|loaded| &loaded.sends.codecs);
+        codecs.any(|codec| codec.mime_type.eq_ignore_ascii_case(format))
+    }
     pub fn can_send(&self, kind: Kind) -> bool {
         let loaded = self.0.loaded.borrow();
         loaded
@@ -359,10 +371,12 @@ impl MediaTransport {
     }
 
     /// Sends a track. The server is asked to connect the transport when it is first used, and for the producer.
+    /// A picture goes out in one of `formats`, which every device of the call can show.
     pub async fn produce(
         self: &Rc<Self>,
         track: Arc<dyn Track>,
         source: Source,
+        formats: &[String],
     ) -> Result<Rc<Produced>, Trouble> {
         self.open()?;
         let kind = track.kind();
@@ -377,19 +391,24 @@ impl MediaTransport {
             let codecs = loaded
                 .as_ref()
                 .map_or(&[][..], |loaded| &loaded.sends.codecs);
+            let codecs = layers::shared(codecs, formats);
             let size = track.size().unwrap_or_default();
-            match source {
+            let profile = match source {
                 _ if !self.device.0.meeting => None,
-                Source::Camera => layers::camera(codecs, size, self.device.0.cores),
+                Source::Camera => layers::camera(&codecs, size, self.device.0.cores),
                 _ => Some(layers::first()),
+            };
+            let mut profile = profile.unwrap_or_default();
+            if profile.codec.is_none() && kind == Kind::Video {
+                profile.codec = codecs.into_iter().find(|codec| codec.kind == kind);
             }
+            profile
         };
         let this = self.clone();
         self.steps
             .step(async move {
                 this.open()?;
-                let (mid, transceiver, sent) =
-                    this.send(&track, profile.unwrap_or_default()).await?;
+                let (mid, transceiver, sent) = this.send(&track, profile).await?;
                 match this.handlers.produce(source, sent.clone()).await {
                     Ok(id) => Ok(Rc::new(Produced {
                         id,
@@ -722,6 +741,11 @@ impl Produced {
     }
     pub fn closed(&self) -> bool {
         self.closed.get() || self.transport.closed.get()
+    }
+    /// The format it goes out in, as `video/VP8`.
+    pub fn format(&self) -> &str {
+        let codec = self.sent.codecs.first();
+        codec.map_or("", |codec| &codec.mime_type)
     }
     pub fn mid(&self) -> &str {
         &self.mid

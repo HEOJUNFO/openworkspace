@@ -100,6 +100,9 @@ impl Device for MediaDevice {
     fn can_send(&self, kind: Kind) -> bool {
         MediaDevice::can_send(self, kind)
     }
+    fn sends(&self, format: &str) -> bool {
+        MediaDevice::sends(self, format)
+    }
     fn relay(&self) -> bool {
         MediaDevice::relay(self)
     }
@@ -147,10 +150,11 @@ impl Sends for Out {
         &self,
         track: Arc<dyn Track>,
         source: Source,
+        formats: Vec<String>,
     ) -> Soon<Result<Rc<dyn Produces>, Trouble>> {
         let (transport, device) = (self.0.clone(), self.1.clone());
         Box::pin(async move {
-            let produced = transport.produce(track, source).await?;
+            let produced = transport.produce(track, source, &formats).await?;
             if source == Source::Camera && device.meeting() {
                 uplink::watch(device.turns(), &produced, random);
             }
@@ -160,6 +164,9 @@ impl Sends for Out {
 }
 struct Going(Rc<Produced>);
 impl Produces for Going {
+    fn format(&self) -> String {
+        self.0.format().to_owned()
+    }
     fn pause(&self) {
         self.0.pause();
     }

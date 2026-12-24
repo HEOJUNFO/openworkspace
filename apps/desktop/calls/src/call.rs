@@ -57,7 +57,7 @@ pub struct Start {
     pub choice: Choice,
 }
 
-type Command = Box<dyn FnOnce(&Local) + Send>;
+type Command = Box<dyn FnOnce(&Local, &Session) + Send>;
 
 #[derive(Default)]
 struct Shown {
@@ -97,9 +97,16 @@ impl Call {
     }
 
     fn act<F: Future<Output = ()> + 'static>(&self, act: impl FnOnce(Local) -> F + Send + 'static) {
-        let _ = self.commands.unbounded_send(Box::new(move |local| {
+        let _ = self.commands.unbounded_send(Box::new(move |local, _| {
             local.beside(act(local.clone()));
         }));
+    }
+
+    /// Takes changes as if the server had told them.
+    #[cfg(feature = "testing")]
+    pub fn hear(&self, changes: Vec<crate::contract::Change>) {
+        let hear = move |_: &Local, session: &Session| session.hear(changes);
+        let _ = self.commands.unbounded_send(Box::new(hear));
     }
 
     pub fn toggle(&self, control: Control) {
@@ -197,7 +204,7 @@ async fn follow(
     let _ = held.set((session.clone(), local.clone()));
     local.join(&start.on, start.choice);
     while let Some(command) = wishes.next().await {
-        command(&local);
+        command(&local, &session);
     }
     local.stop();
     session.leave().await;
