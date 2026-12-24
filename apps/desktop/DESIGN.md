@@ -91,6 +91,7 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 
 - **Files** open in tabs. Four stay awake; one that was not looked at longest saves and is put to sleep, and comes back where it was.
 - **Beneath the client on macOS.** Elsewhere the view covers the client and is hidden while a menu, a dialog or the search lies over it.
+- **Mail** draws most letters itself. One with a layout of its own shows its words first, and "Show the layout" opens it over the conversation: in the midst of what scrolls, a web view would keep the wheel to itself. It gets the pictures that are here as data and fetches nothing.
 - **Before the client goes**, `offer::leave` in `ows-ui` asks everything that was registered with `before_leaving`. Closing the window, quitting, taking an update and signing out go through it.
 - **Offers.** An app that is there for some people alone, as the company home, names the capability that answers it (`offer::asks`). The shell asks before it lists the app, and starts on it where the answer says so.
 
@@ -112,7 +113,7 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 - **Nothing is lost.** Changed on both sides, a file is kept twice: Drive's version keeps the name, and the computer's becomes a copy beside it whose name says whose it is. An upload compares versions before its last part. The server does not take the expected version with the upload yet, so a save in the moment after that is replaced, and the person is told.
 - **Removals** go to the other side's trash. Syncing stops and asks when more than 200 files are gone, or more than 10 that are over half of all, or when a chosen folder, the synced folder or its disk is not there.
 - **Every step can break.** What is about to happen is written down before it happens, and a file takes its place in one move. After a break the engine finds out from the bytes themselves what is left to do. Its tests stop it at each step, over a Drive and a file system in memory, in random orders.
-- **Documents without bytes**, such as a sheet or a form, stand in the folder as a small `.owlink` file that opens them in the client. A file the person may only view is read-only, and a protected one is listed and never written.
+- **Documents without bytes**, such as a sheet or a form, stand in the folder as a small `.owlink` file that opens them in the client. The package registers that type on each system, and a file of another workspace says which one it belongs to. A file the person may only view is read-only, and a protected one is listed and never written.
 - **Names a system cannot have** are written in a form that reads back to the same name. What cannot be kept here is listed with its reason. Links are never followed, and temporary files are passed over.
 - **Told by both sides.** The system's notices of changed files and the workspace's live channel are hints. Both sides are compared whole at the start, after a break and every hour, so a missed hint costs time and no change.
 - **Files that are fetched when they are opened** need the system's own way, File Provider on macOS and Cloud Files on Windows, both with signed packages. What touches the disk is behind the trait `Files` for that.
