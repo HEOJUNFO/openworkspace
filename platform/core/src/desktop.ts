@@ -7,13 +7,16 @@ import { SESSION_RESOURCE } from "./session-control.ts";
 
 /*
  * What the desktop client, the page and the server say to each other before the desktop is signed in (DT1, decision
- * 0137): what an address answers, and the hand-over of a session by a one-time code. Once it holds its session, the
+ * 0138): what an address answers, and the hand-over of a session by a one-time code. Once it holds its session, the
  * desktop calls what every client calls. The rules are in apps/desktop/DESIGN.md.
  */
 
 /** The version of what a desktop client relies on. A client that does not speak it says which side is older. */
 export const DESKTOP_PROTOCOL = 1;
-/** The address scheme the installed client registers: `open-workspace://connect?server=…&code=…&open=…`. */
+/**
+ * The address scheme the installed client registers: `open-workspace://connect?server=…&account=…&code=…&open=…`. The
+ * client shows the address and the account before it connects, and connects no other account than the one it showed.
+ */
 export const DESKTOP_SCHEME = "open-workspace";
 /** How the client begins its `User-Agent`, followed by `/` and its version. */
 export const DESKTOP_AGENT = "OpenWorkspaceDesktop";

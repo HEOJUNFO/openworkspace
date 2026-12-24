@@ -75,6 +75,9 @@ pub struct FirstRun {
     /// The workspace that stays open while a link asks to connect to another.
     before: Option<Box<Connected>>,
     problem: Option<Problem>,
+    /// A link that came while the session of the last start is still looked at, which would be lost to it.
+    early: Option<Link>,
+    resuming: bool,
     /// Raised by whatever the person does. An answer to an earlier turn is dropped.
     turn: usize,
     stop: Option<Stop>,
@@ -91,6 +94,7 @@ fn problem_of(failure: Failure, address: &Address) -> Problem {
         Failure::Elsewhere(to) => ("error.elsewhere", to, None),
         Failure::WorkspaceTooOld => ("error.workspaceTooOld", address.name(), None),
         Failure::ClientTooOld => ("error.clientTooOld", address.name(), None),
+        Failure::AnotherAccount => ("error.anotherAccount", address.name(), None),
         Failure::Refused(refusal) => {
             let text = match refusal {
                 Refusal::Code | Refusal::Session => "error.code",
@@ -134,6 +138,8 @@ impl FirstRun {
             step: Step::Address,
             before: None,
             problem: None,
+            early: None,
+            resuming: true,
             turn: 0,
             stop: None,
             _subscriptions: vec![entered],
@@ -190,19 +196,25 @@ impl FirstRun {
                 }
                 Some((session, stands))
             },
-            |this, kept, cx| match kept {
-                None => this.go(Step::Address, cx),
-                Some((session, Ok(false))) => {
-                    let problem = Problem {
-                        text: "error.expired",
-                        address: session.address().name(),
-                        plain: None,
-                    };
-                    this.fail(problem, cx);
+            |this, kept, cx| {
+                this.resuming = false;
+                match kept {
+                    None => this.go(Step::Address, cx),
+                    Some((session, Ok(false))) => {
+                        let problem = Problem {
+                            text: "error.expired",
+                            address: session.address().name(),
+                            plain: None,
+                        };
+                        this.fail(problem, cx);
+                    }
+                    Some((session, stands)) => {
+                        let notice = stands.is_err().then_some("connected.offline");
+                        this.connected(session.address().clone(), Some(session), notice, cx);
+                    }
                 }
-                Some((session, stands)) => {
-                    let notice = stands.is_err().then_some("connected.offline");
-                    this.connected(session.address().clone(), Some(session), notice, cx);
+                if let Some(link) = this.early.take() {
+                    this.open_link(link, cx);
                 }
             },
             cx,
@@ -287,7 +299,10 @@ impl FirstRun {
                 cx.activate(true);
                 match answer {
                     Answer::Approved { code, verifier } => {
-                        this.exchange(address, code, Some(verifier), cx)
+                        let to = address.clone();
+                        let connect =
+                            move |client: &Client| client.connect(&to, &code, Some(&verifier));
+                        this.exchange(address, connect, cx)
                     }
                     Answer::Declined => this.fail(
                         Problem {
@@ -307,15 +322,13 @@ impl FirstRun {
     fn exchange(
         &mut self,
         address: Address,
-        code: String,
-        verifier: Option<String>,
+        connect: impl FnOnce(&Client) -> Result<Session, Failure> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
         self.go(Step::Waiting { text: "working" }, cx);
-        let to = address.clone();
         self.aside(
             move |services| {
-                let session = services.client.connect(&to, &code, verifier.as_deref())?;
+                let session = connect(&services.client)?;
                 let kept = services.vault.keep(&session).is_ok();
                 Ok((session, kept))
             },
@@ -344,7 +357,12 @@ impl FirstRun {
             session,
             notice,
         };
-        self.before = None;
+        // Nobody stays signed in at a workspace this computer has left.
+        if let Some(left) = self.before.take().and_then(|before| before.session) {
+            let client = self.services.client.clone();
+            cx.background_spawn(async move { client.sign_out(&left) })
+                .detach();
+        }
         cx.emit(connected.clone());
         self.go(Step::Connected(Box::new(connected)), cx);
     }
@@ -407,15 +425,15 @@ impl FirstRun {
     }
 
     /// A link of the page. It is shown and asked about, unless the client is at that address already: then its code
-    /// is dropped, unused, and the place opens.
+    /// is dropped, unused, and the window opens the place.
     pub fn open_link(&mut self, link: Link, cx: &mut Context<Self>) {
         cx.activate(true);
+        if self.resuming {
+            self.early = Some(link);
+            return;
+        }
         match &self.step {
-            Step::Connected(connected) if connected.address == link.address => {
-                if let Some(place) = &link.open {
-                    cx.open_url(&connected.address.at(&format!("/{place}")));
-                }
-            }
+            Step::Connected(connected) if connected.address == link.address => {}
             Step::Connected(connected) => {
                 self.before = Some(connected.clone());
                 self.go(Step::Link(link), cx)
@@ -434,8 +452,8 @@ impl FirstRun {
 
     fn follow_link(&mut self, cx: &mut Context<Self>) {
         let Step::Link(link) = &self.step else { return };
-        let (address, code) = (link.address.clone(), link.code.clone());
-        self.exchange(address, code, None, cx);
+        let link = link.clone();
+        self.exchange(link.address.clone(), move |client| client.follow(&link), cx);
     }
 
     pub fn sign_out(&mut self, cx: &mut Context<Self>) {
@@ -545,6 +563,20 @@ impl FirstRun {
             .child(value)
     }
 
+    fn notice(&self, text: SharedString, cx: &App) -> Stateful<Div> {
+        let colors = cx.global::<Look>().colors();
+        div()
+            .id("notice")
+            .debug_selector(|| "notice".to_owned())
+            .role(Role::Status)
+            .aria_label(text.clone())
+            .p_3()
+            .rounded(px(8.))
+            .bg(hsla(colors.primary_container))
+            .text_color(hsla(colors.on_primary_container))
+            .child(text)
+    }
+
     fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         let column = div().flex().flex_col().gap_6();
         match &self.step {
@@ -625,24 +657,34 @@ impl FirstRun {
                     )
                     .into_any_element()
             }
-            Step::Link(link) => column
-                .child(self.head(
-                    "link.title",
-                    Some(self.text_at("link.lead", &link.address.to_string())),
-                    cx,
-                ))
-                .child(
-                    self.actions(true, cx).child(
-                        button("follow")
-                            .primary()
-                            .label(self.text("link.connect"))
-                            .on_click(cx.listener(|this, _, _, cx| this.follow_link(cx))),
-                    ),
-                )
-                .into_any_element(),
+            Step::Link(link) => {
+                // Said here and not on a page of its own: a workspace in the office has an address like this every day.
+                let plain = !link.address.is_private();
+                column
+                    .child(self.head("link.title", Some(self.text("link.lead")), cx))
+                    .child(self.field("connected.account", link.account.clone().into(), cx))
+                    .child(self.field("connected.address", link.address.to_string().into(), cx))
+                    .when(plain, |this| {
+                        this.child(
+                            self.notice(self.text_at("plain.lead", &link.address.name()), cx),
+                        )
+                    })
+                    .child(
+                        self.actions(true, cx).child(
+                            button("follow")
+                                .primary()
+                                .label(self.text(if plain {
+                                    "plain.connect"
+                                } else {
+                                    "link.connect"
+                                }))
+                                .on_click(cx.listener(|this, _, _, cx| this.follow_link(cx))),
+                        ),
+                    )
+                    .into_any_element()
+            }
             Step::Connected(connected) => {
                 let person = connected.session.as_ref().map(Session::person);
-                let colors = cx.global::<Look>().colors();
                 let lead = person.is_none().then(|| self.text("connected.everyone"));
                 column
                     .child(self.head(
@@ -661,18 +703,11 @@ impl FirstRun {
                         self.field("connected.organization", name.to_owned().into(), cx)
                     }))
                     .child(self.field("connected.address", connected.address.name().into(), cx))
-                    .children(connected.notice.map(|notice| {
-                        div()
-                            .id("notice")
-                            .debug_selector(|| "notice".to_owned())
-                            .role(Role::Status)
-                            .aria_label(self.text(notice))
-                            .p_3()
-                            .rounded(px(8.))
-                            .bg(hsla(colors.primary_container))
-                            .text_color(hsla(colors.on_primary_container))
-                            .child(self.text(notice))
-                    }))
+                    .children(
+                        connected
+                            .notice
+                            .map(|notice| self.notice(self.text(notice), cx)),
+                    )
                     .child(
                         self.actions(false, cx)
                             .child(

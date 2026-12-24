@@ -107,6 +107,7 @@ test("The account menu opens the place on the screen in the desktop, and says wh
   const link = new URL((await (await open()).json() as { address: string }).address);
   expect(`${link.protocol}//${link.host}`).toBe("open-workspace://connect");
   expect(link.searchParams.get("server")).toBe(PAGE);
+  expect(link.searchParams.get("account")).toBe("grace@example.com");
   expect(link.searchParams.get("open")).toMatch(/^#\/files/);
   await expect(grace.getByRole("status").filter({ hasText: "Opening the desktop app." })).toBeVisible();
   expect((await exchange(link.searchParams.get("code")!)).status).toBe(200);

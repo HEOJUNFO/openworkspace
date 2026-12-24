@@ -1,7 +1,7 @@
 //! Calls to a workspace before and around signing in. A call goes to the address it was made for and nowhere else:
 //! no redirect is followed, and the session's cookie is sent to its own origin alone.
 
-use crate::{AGENT, Address, PROTOCOL, SYSTEM, Session, VERSION, session::Person};
+use crate::{AGENT, Address, Link, PROTOCOL, SYSTEM, Session, VERSION, session::Person};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{io, sync::Once, time::Duration};
 use ureq::{
@@ -43,6 +43,8 @@ pub enum Failure {
     WorkspaceTooOld,
     /// The workspace speaks a newer version than this client.
     ClientTooOld,
+    /// A link's code leads to another account than the link says.
+    AnotherAccount,
     Refused(Refusal),
 }
 
@@ -120,6 +122,10 @@ impl Client {
 
     /// Asks what is at an address. The answer's address is another only where the same host moved to HTTPS.
     pub fn find(&self, address: &Address) -> Result<(Address, Found), Failure> {
+        self.find_within(address, 3)
+    }
+
+    fn find_within(&self, address: &Address, steps: u8) -> Result<(Address, Found), Failure> {
         let response = self.agent.get(address.at(INFO)).call().map_err(failure)?;
         if response.status().is_redirection() {
             let to = response
@@ -130,8 +136,8 @@ impl Client {
             let moved = to.host() == address.host()
                 && to.to_string().starts_with("https://")
                 && to != *address;
-            return if moved {
-                self.find(&to)
+            return if moved && steps > 0 {
+                self.find_within(&to, steps - 1)
             } else {
                 Err(Failure::Elsewhere(to.to_string()))
             };
@@ -177,6 +183,17 @@ impl Client {
         let cookie = session_cookie(&response).ok_or(Failure::NotAWorkspace)?;
         let person: Person = read(response).ok_or(Failure::NotAWorkspace)?;
         Ok(Session::new(address.clone(), cookie, person))
+    }
+
+    /// Exchanges a link's code. A link names the account it is for, the person agreed to that one, and the session of
+    /// another is ended again.
+    pub fn follow(&self, link: &Link) -> Result<Session, Failure> {
+        let session = self.connect(&link.address, &link.code, None)?;
+        if session.person().account() == link.account {
+            return Ok(session);
+        }
+        let _ = self.sign_out(&session);
+        Err(Failure::AnotherAccount)
     }
 
     /// Whether the session still stands. An address that cannot be asked says nothing about it.
@@ -256,6 +273,50 @@ mod tests {
     use super::*;
     use crate::testing::{CODE, INFO as INFO_BODY, PERSON, answer, workspace};
     use std::net::TcpListener;
+
+    #[test]
+    fn an_address_that_moves_on_and_on_is_none() {
+        let found = Client::default().find_within(
+            &workspace(vec![answer(
+                "302 Found",
+                "Location: https://127.0.0.1:1/\r\n",
+                "",
+            )])
+            .0,
+            0,
+        );
+        assert_eq!(found, Err(Failure::Elsewhere("https://127.0.0.1:1".into())));
+    }
+
+    #[test]
+    fn a_link_connects_the_account_it_names_and_no_other() {
+        let signed_in = || {
+            answer(
+                "200 OK",
+                "Set-Cookie: ow_session=secret; HttpOnly; Path=/\r\n",
+                PERSON,
+            )
+        };
+        let (address, asked) =
+            workspace(vec![signed_in(), signed_in(), answer("200 OK", "", "{}")]);
+        let link = |account: &str| Link {
+            address: address.clone(),
+            account: account.into(),
+            code: CODE.into(),
+            open: None,
+        };
+        let client = Client::default();
+        assert!(client.follow(&link("grace@example.com")).is_ok());
+        assert_eq!(
+            client.follow(&link("ada@example.com")).err(),
+            Some(Failure::AnotherAccount)
+        );
+        let asked: Vec<_> = asked.iter().take(3).collect();
+        assert!(
+            asked[2].starts_with("POST /workspace-api/sign-out ")
+                && asked[2].contains("ow_session=secret")
+        );
+    }
 
     #[test]
     fn an_address_says_what_it_is() {

@@ -26,8 +26,8 @@ pub struct Home {
     setup: Option<(Entity<Setup>, Subscription)>,
     /// What the last run wrote down when it ended unexpectedly, until the person was asked about it.
     report: Option<Report>,
-    /// Where a link leads, once the workspace is open.
-    open: Option<String>,
+    /// A link whose place opens once its workspace has.
+    open: Option<Link>,
     /// A document that was opened before the workspace was.
     document: Option<DocumentLink>,
     _connected: Subscription,
@@ -78,6 +78,7 @@ impl Home {
 
     /// Opens the workspace the person is connected to.
     fn enter(&mut self, connected: &Connected, window: &mut Window, cx: &mut Context<Self>) {
+        self.close(window, cx);
         let api = Api::new(
             &self.services.client,
             connected.address.clone(),
@@ -119,7 +120,10 @@ impl Home {
                         let text = cx.text(notice);
                         window.push_notification(Notification::warning(text), cx);
                     }
-                    if let Some(place) = this.open.take() {
+                    let here = Workspace::of(cx).api.address().clone();
+                    if let Some(link) = this.open.take_if(|link| link.address == here)
+                        && let Some(place) = link.open
+                    {
                         this.go(&place, window, cx);
                     }
                     if let Some(document) = this.document.take() {
@@ -135,9 +139,10 @@ impl Home {
         .detach();
     }
 
-    fn leave(&mut self, ended: Ended, window: &mut Window, cx: &mut Context<Self>) {
+    /// Ends what is open, and what of it this computer has. Says whether anything was.
+    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.shell.take().is_none() {
-            return;
+            return false;
         }
         let workspace = Workspace::of(cx);
         self.store.forget(&workspace.account());
@@ -145,6 +150,13 @@ impl Home {
         window.close_all_dialogs(cx);
         // The shell's views may still be on their way out: the workspace ends after them.
         window.defer(cx, |_, cx| Workspace::end(cx));
+        true
+    }
+
+    fn leave(&mut self, ended: Ended, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.close(window, cx) {
+            return;
+        }
         self.first_run.update(cx, |first_run, cx| match ended {
             Ended::SignOut => first_run.sign_out(cx),
             Ended::SignedOut => first_run.expired(cx),
@@ -199,7 +211,7 @@ impl Home {
             }
             return;
         }
-        self.open = link.open.clone();
+        self.open = Some(link.clone());
         self.first_run
             .update(cx, |first_run, cx| first_run.open_link(link, cx));
         // Another workspace asks: the question is shown over the one that is open, which stays connected until it is

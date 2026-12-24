@@ -130,6 +130,14 @@ fn session_answer() -> String {
         PERSON,
     )
 }
+fn link(address: &Address, account: &str) -> Link {
+    Link {
+        address: address.clone(),
+        account: account.into(),
+        code: CODE.into(),
+        open: Some("#/drive".into()),
+    }
+}
 fn is_connected(view: &FirstRun) -> bool {
     matches!(view.step, Step::Connected(_))
 }
@@ -236,11 +244,8 @@ fn a_link_sends_nothing_before_the_person_agrees(cx: &mut TestAppContext) {
         }),
         Language::English,
     );
-    let link = Link {
-        address: address.clone(),
-        code: CODE.into(),
-        open: Some("#/drive".into()),
-    };
+    let link = link(&address, "grace@example.com");
+    until(&view, cx, |view| !view.resuming);
     view.update(cx, |view, cx| view.open_link(link.clone(), cx));
     cx.run_until_parked();
     view.read_with(cx, |view, _| assert!(matches!(view.step, Step::Link(_))));
@@ -254,11 +259,69 @@ fn a_link_sends_nothing_before_the_person_agrees(cx: &mut TestAppContext) {
         "it says that the computer could not keep the session"
     );
 
-    // At the same address again, the place opens and the new code is not used.
+    // At the same address again, nothing is asked and the new code is not used.
     view.update(cx, |view, cx| view.open_link(link, cx));
     cx.run_until_parked();
-    assert_eq!(cx.opened_url().unwrap(), address.at("/#/drive"));
+    assert!(view.read_with(cx, |view, _| is_connected(view)));
     assert!(asked.try_recv().is_err());
+}
+
+#[gpui::test]
+fn a_link_for_another_account_than_it_says_connects_nothing(cx: &mut TestAppContext) {
+    let (address, asked) = workspace(vec![session_answer(), answer("200 OK", "", "{}")]);
+    let vault = Arc::new(Memory::default());
+    let (view, cx) = open(cx, vault.clone(), Language::Chinese);
+    let link = link(&address, "ada@example.com");
+    until(&view, cx, |view| !view.resuming);
+    view.update(cx, |view, cx| view.open_link(link, cx));
+    click(cx, "follow");
+    until(&view, cx, |view| matches!(view.step, Step::Address));
+    assert_eq!(problem(&view, cx), Some("error.anotherAccount"));
+    assert!(vault.kept.lock().unwrap().is_none());
+    assert!(asked.recv().unwrap().contains(CODE));
+    assert!(
+        asked.recv().unwrap().contains("/sign-out"),
+        "its session is ended again"
+    );
+}
+
+#[gpui::test]
+fn a_link_that_starts_the_client_waits_for_the_last_session(cx: &mut TestAppContext) {
+    let (address, asked) = workspace(vec![
+        session_answer(),
+        answer("200 OK", "", r#"{"principal":{"user":{"id":"grace"}}}"#),
+        answer("200 OK", "", "{}"),
+    ]);
+    let (other, other_asked) = workspace(vec![session_answer()]);
+    let session = Client::default()
+        .connect(&address, CODE, None)
+        .ok()
+        .unwrap();
+    let vault = Arc::new(Memory {
+        kept: Mutex::new(Some(session)),
+        broken: false,
+    });
+    let (view, cx) = open(cx, vault.clone(), Language::English);
+    let to = link(&other, "grace@example.com");
+    view.update(cx, |view, cx| {
+        assert!(view.resuming);
+        view.open_link(to, cx);
+    });
+    until(&view, cx, |view| matches!(view.step, Step::Link(_)));
+    assert!(
+        view.read_with(cx, |view, _| view.before.is_some()),
+        "the workspace of the last start is still there to go back to"
+    );
+
+    // Going on leaves that workspace, and its session is not left behind.
+    click(cx, "follow");
+    until(&view, cx, is_connected);
+    assert!(other_asked.recv().unwrap().contains(CODE));
+    let kept = vault.kept.lock().unwrap().clone().unwrap();
+    assert_eq!(*kept.address(), other);
+    until(&view, cx, |_| true);
+    let left = asked.iter().take(3).last().unwrap();
+    assert!(left.starts_with("POST /workspace-api/sign-out "), "{left}");
 }
 
 #[gpui::test]
@@ -305,7 +368,7 @@ fn pictures() {
         .ok()
         .unwrap();
     type Drawn<'a> = &'a dyn Fn() -> (Step, Option<Problem>);
-    let steps: [(&str, Drawn); 6] = [
+    let steps: [(&str, Drawn); 7] = [
         ("address", &|| (Step::Address, None)),
         ("problem", &|| {
             (Step::Address, Some(problem_of(Failure::Untrusted, &https)))
@@ -321,14 +384,10 @@ fn pictures() {
             )
         }),
         ("link", &|| {
-            (
-                Step::Link(Link {
-                    address: https.clone(),
-                    code: CODE.into(),
-                    open: None,
-                }),
-                None,
-            )
+            (Step::Link(link(&https, "grace@example.com")), None)
+        }),
+        ("link-plain", &|| {
+            (Step::Link(link(&plain, "grace@example.com")), None)
         }),
         ("connected", &|| {
             (

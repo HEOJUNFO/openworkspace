@@ -161,7 +161,7 @@ export function desktopSessions(options: DesktopOptions) {
         await repository.putAttempt({ state: digest(code), method: METHOD, memo: JSON.stringify(memo), returnTo: "", createdAt: Date.now() });
         if (asked) return reply.send({ address: back({ code }) });
         const open = options.inside(request.body.open);
-        return reply.send({ address: `${DESKTOP_SCHEME}://connect?${new URLSearchParams({ server: origin, code, ...(open ? { open } : {}) })}` });
+        return reply.send({ address: `${DESKTOP_SCHEME}://connect?${new URLSearchParams({ server: origin, account: holder.user.email ?? holder.user.name, code, ...(open ? { open } : {}) })}` });
       });
 
       app.post<{ Body: DesktopExchange }>(desktopRoutes.session, {
