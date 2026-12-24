@@ -1,8 +1,8 @@
 //! What a host decides for everyone in the meeting. Each switch says what the server has, and is moved by its answer.
 
-use super::Room;
+use super::super::Room;
 use gpui::{Context, Div, Entity, FontWeight, Render, SharedString, Window, div, prelude::*, px};
-use gpui_component::{Disableable, scroll::ScrollableElement, switch::Switch};
+use gpui_component::{Disableable, switch::Switch};
 use ows_api::{
     meet::{MeetingUpdate, MeetingUpdateInput},
     rtc::{CallUpdate, CallUpdateInput, call_update::Publish},
@@ -202,22 +202,18 @@ impl Render for Host {
                 .child(guests)
                 .child(agents)
         });
-        div().size_full().overflow_y_scrollbar().child(
-            column()
-                .px(px(20.))
-                .pb(px(20.))
-                .gap(px(20.))
-                .child(quiet(cx.text("meet.host.intro"), cx))
-                .child(lock)
-                .child(
-                    column()
-                        .child(title(cx.text("meet.host.everyone")))
-                        .child(screen)
-                        .child(reactions)
-                        .child(audio)
-                        .child(video),
-                )
-                .children(about),
-        )
+        column()
+            .gap(px(20.))
+            .child(quiet(cx.text("meet.host.intro"), cx))
+            .child(lock)
+            .child(
+                column()
+                    .child(title(cx.text("meet.host.everyone")))
+                    .child(screen)
+                    .child(reactions)
+                    .child(audio)
+                    .child(video),
+            )
+            .children(about)
     }
 }

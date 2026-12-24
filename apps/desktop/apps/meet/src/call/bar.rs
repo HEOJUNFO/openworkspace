@@ -3,8 +3,9 @@
 use super::{
     CallView, Room, bring_back, devices,
     look::{Tone, dark, round},
-    open_apart, share,
-    view::Panel,
+    open_apart,
+    panels::Panel,
+    share,
 };
 use gpui::{Anchor, App, Context, Div, FontWeight, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
@@ -228,6 +229,8 @@ impl CallView {
     fn more(&self, width: f32, cx: &mut Context<Self>) -> Div {
         let (view, room) = (cx.entity(), self.room.clone());
         let (speaker, apart) = (self.stage.read(cx).speaker, self.apart);
+        let panels = self.panels.as_ref().map(|panels| panels.offered(cx));
+        let panels = panels.unwrap_or_default();
         let menu = move |menu: PopupMenu, _: &mut Window, cx: &mut Context<PopupMenu>| {
             let now = room.read(cx);
             let mut items = vec![];
@@ -250,12 +253,7 @@ impl CallView {
                 } else {
                     ("hand", "back_hand", "meet.control.raiseHand")
                 });
-                items.push(("info", "info", "meet.info.title"));
-                items.push(("people", "group", "meet.people.title"));
-                items.push(("chat", "chat", "meet.chat.title"));
-                if now.hosts() && now.is_meeting() {
-                    items.push(("host", "security", "meet.host.title"));
-                }
+                items.extend(panels.iter().map(|panel| panel.named()));
             }
             items.push(if speaker {
                 ("layout", "grid_view", "meet.layout.grid")
@@ -300,15 +298,17 @@ impl CallView {
             "emojis-shown" => self.reacts = !self.reacts,
             "captions" => room.update(cx, Room::toggle_captions),
             "hand" => room.update(cx, Room::hand),
-            "info" => self.show(Panel::Info, window, cx),
-            "people" => self.show(Panel::People, window, cx),
-            "chat" => self.show(Panel::Chat, window, cx),
-            "host" => self.show(Panel::Host, window, cx),
             "layout" => self.toggle_layout(cx),
             "window" if self.apart => bring_back(cx),
             "window" => open_apart(cx),
             "end" => room.update(cx, |room, cx| room.leave(true, cx)),
-            _ => {}
+            _ => {
+                let offered = self.panels.as_ref().map(|panels| panels.offered(cx));
+                let mut offered = offered.into_iter().flatten();
+                if let Some(panel) = offered.find(|panel| panel.named().0 == id) {
+                    self.show(panel, window, cx);
+                }
+            }
         }
         cx.notify();
     }
@@ -328,83 +328,56 @@ impl CallView {
 
     /// The buttons for the panels, at the right of the bar.
     fn panels(&self, cx: &mut Context<Self>) -> Div {
-        let room = self.room.read(cx);
+        let Some(panels) = &self.panels else {
+            return row();
+        };
         let paint = dark(cx);
-        let (people, waiting) = (room.people().count(), room.waiting().count());
-        let people = super::tiles::count(people, room.complete);
-        let host = room.hosts() && room.is_meeting();
-        let unread = self.unread(cx);
-        let button = |id, icon, text: &str, panel, mark: Option<String>, cx: &mut Context<Self>| {
-            let tone = if self.panel == Some(panel) {
+        let room = self.room.read(cx);
+        let waiting = room.waiting().count();
+        let people = match waiting {
+            0 => super::tiles::count(room.people().count(), room.complete),
+            _ => format!("+{waiting}"),
+        };
+        let unread = panels.chat.read(cx).unread();
+        let unread = (unread > 0).then(|| unread.min(99).to_string());
+        let buttons = panels.offered(cx).into_iter().map(|panel| {
+            let (id, icon, text) = panel.named();
+            let tone = if panels.open() == Some(panel) {
                 Tone::Plain
             } else {
                 Tone::Bare
             };
+            let mark = match panel {
+                Panel::People => Some(people.clone()),
+                Panel::Chat => unread.clone(),
+                _ => None,
+            };
+            let mark = mark.map(|mark| {
+                row()
+                    .absolute()
+                    .top(px(2.))
+                    .right(px(0.))
+                    .h(px(18.))
+                    .min_w(px(18.))
+                    .px(px(5.))
+                    .justify_center()
+                    .rounded_full()
+                    .bg(paint.primary)
+                    .text_color(paint.on_primary)
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(mark)
+            });
             div()
                 .relative()
                 .child(
                     self.command_button(id, icon, cx.text(text), tone, cx)
                         .named(id),
                 )
-                .children(mark.map(|mark| {
-                    row()
-                        .absolute()
-                        .top(px(2.))
-                        .right(px(0.))
-                        .h(px(18.))
-                        .min_w(px(18.))
-                        .px(px(5.))
-                        .justify_center()
-                        .rounded_full()
-                        .bg(paint.primary)
-                        .text_color(paint.on_primary)
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(mark)
-                }))
-        };
-        let count = if waiting > 0 {
-            format!("+{waiting}")
-        } else {
-            people
-        };
-        let unread = (unread > 0).then(|| unread.min(99).to_string());
-        let mut buttons = row()
-            .child(button(
-                "info",
-                "info",
-                "meet.info.title",
-                Panel::Info,
-                None,
-                cx,
-            ))
-            .child(button(
-                "people",
-                "group",
-                "meet.people.title",
-                Panel::People,
-                Some(count),
-                cx,
-            ))
-            .child(button(
-                "chat",
-                "chat",
-                "meet.chat.title",
-                Panel::Chat,
-                unread,
-                cx,
-            ));
-        if host {
-            buttons = buttons.child(button(
-                "host",
-                "security",
-                "meet.host.title",
-                Panel::Host,
-                None,
-                cx,
-            ));
-        }
-        buttons
+                .children(mark)
+        });
+        let buttons: Vec<_> = buttons.collect();
+        row().children(buttons)
     }
 
     pub(super) fn bar(&self, width: f32, cx: &mut Context<Self>) -> Div {

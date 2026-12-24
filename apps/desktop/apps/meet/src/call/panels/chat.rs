@@ -1,6 +1,6 @@
 //! What people in the call write to each other. It stays with the call.
 
-use super::Room;
+use super::super::Room;
 use gpui::{
     AppContext, Context, Entity, FontWeight, ListAlignment, ListState, Render, Subscription,
     Window, div, list, prelude::*, px,

@@ -8,18 +8,17 @@
 //! - `ringing` is what shows incoming calls and the strip, over every app.
 
 mod bar;
-mod chat;
 mod devices;
-mod host;
 mod joining;
 mod lobby;
 mod look;
 mod over;
-mod people;
+mod panels;
 mod picture;
 mod room;
 mod share;
 mod stage;
+mod strips;
 mod tiles;
 mod view;
 mod window;

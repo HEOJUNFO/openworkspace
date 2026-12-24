@@ -1,6 +1,6 @@
 //! Who is in the call, who waits to be let in, whose hand is up, and what a host may do about each of them.
 
-use super::Room;
+use super::super::Room;
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FontWeight, Render, SharedString, Window,
     div, prelude::*, px,
@@ -396,7 +396,7 @@ impl Render for People {
             .iter()
             .filter(|it| it.user.name.to_lowercase().contains(&wanted))
             .collect();
-        let count = super::tiles::count(all.len(), room.complete);
+        let count = super::super::tiles::count(all.len(), room.complete);
         let title = cx.text_with("meet.people.inCall", &[("count", count.into())]);
         let nobody = found.is_empty();
         let lines: Vec<_> = found.into_iter().map(|it| self.person(it, cx)).collect();
