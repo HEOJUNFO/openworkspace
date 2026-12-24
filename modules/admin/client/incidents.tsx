@@ -216,7 +216,7 @@ export function IncidentsSection({ onOpenIncident }: { onOpenIncident?: (inciden
     setFailure("");
     setNotice("");
     try {
-      const next = await capability<EmergencyStopState>(aiopsCapabilities.emergencyStopLift.id, { note: "Lifted from Admin Alert Center" });
+      const next = await capability<EmergencyStopState>(aiopsCapabilities.emergencyStopLift.id, {});
       setStopState(next);
       setNotice(t("admin.aiops.emergencyStop.liftedNotice"));
       notifyEmergencyStopChanged();

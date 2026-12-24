@@ -2180,7 +2180,8 @@ export function startDataSync(options: DataSyncOptions) {
       const enabled = input.enabled ?? false;
       const turnedOff = current.enabled && !enabled;
       const at = now();
-      const reason = (input.reason ?? "Disabled by organization administrator.").trim();
+      // Store only authored text. The viewer can distinguish the owner from an administrator by id.
+      const reason = input.reason?.trim() || undefined;
       const updated: StoredDataConnection = {
         ...current,
         enabled,
@@ -2203,7 +2204,7 @@ export function startDataSync(options: DataSyncOptions) {
             connectionId: updated.id,
             layer: updated.layer,
             ...(updated.ownerUserId ? { ownerUserId: updated.ownerUserId } : {}),
-            reason,
+            reason: reason ?? "Disabled by organization administrator.",
           }, { subject: updated.id });
         }
       });
@@ -2572,7 +2573,7 @@ export function startDataSync(options: DataSyncOptions) {
         ...(allowedRunWindow ? { allowedRunWindow } : { allowedRunWindow: undefined }),
         enabled,
         ...(turnedOff
-          ? { disabledReason: (input.disabledReason ?? "Disabled by owner.").trim(), disabledBy: context.actor.id, disabledAt: at }
+          ? { disabledReason: input.disabledReason?.trim() || undefined, disabledBy: context.actor.id, disabledAt: at }
           : enabled
             ? { disabledReason: undefined, disabledBy: undefined, disabledAt: undefined }
             : input.disabledReason !== undefined
@@ -2743,7 +2744,7 @@ export function startDataSync(options: DataSyncOptions) {
         ...(allowedRunWindow ? { allowedRunWindow } : { allowedRunWindow: undefined }),
         enabled,
         ...(turnedOff
-          ? { disabledReason: (input.disabledReason ?? "Disabled by administrator.").trim(), disabledBy: context.actor.id, disabledAt: at }
+          ? { disabledReason: input.disabledReason?.trim() || undefined, disabledBy: context.actor.id, disabledAt: at }
           : enabled
             ? { disabledReason: undefined, disabledBy: undefined, disabledAt: undefined }
             : input.disabledReason !== undefined

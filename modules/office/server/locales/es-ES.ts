@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name} (IA)",
+  "office.starter.pending": "Un editor debe terminar de crear este archivo a partir de la plantilla. Inténtalo de nuevo en unos instantes.",
   "office.author.app": "{name} (aplicación)",
   "office.author.delegated": "{person} mediante {app} (IA)",
   "office.covers.browser": "El servicio de portadas necesita un navegador Chromium (`pnpm covers`).",

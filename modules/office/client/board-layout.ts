@@ -5,20 +5,25 @@ import {
 } from "@univerjs-pro/boards";
 import { BooleanNumber, HorizontalAlign, ImageSourceType, VerticalAlign } from "@univerjs/core";
 import { applyShapeTextStyle, applyTextToShapeText, ShapeFillEnum, ShapeLineTypeEnum } from "@univerjs-pro/engine-shape";
+import { formatMessage } from "@open-workspace/intl/messages";
 import { printedPhoto, type Photograph } from "./starter-photos";
+import { directionOf } from "./locale";
+import { ink } from "./board-surface.ts";
 
-export type Surface = ReturnType<typeof surface>;
 type Side = keyof typeof BoardConnectorSiteBySide;
 
-export const ink = "#16213a";
-export const paper = "#ffffff";
-export const notes = ["#fff190", "#a6eccd", "#ffd0c4", "#c8ccff", "#ffbe6c", "#a8e0ff"];
-
-export function surface(data: IBoardData, name: string, background: string) {
+export function surface(data: IBoardData, name: string, background: string, locale: string) {
   const page = data.pages[data.pageOrder[0]];
   page.name = name;
   page.background = { type: BoardBackgroundType.Solid, color: background };
   const context = document.createElement("canvas").getContext("2d")!;
+
+  const rtl = directionOf(locale) === "rtl";
+  context.direction = rtl ? "rtl" : "ltr";
+
+  function week(pattern: string, week: number) {
+    return formatMessage(locale, pattern, { week });
+  }
 
   let parentId: string | undefined;
 
@@ -52,6 +57,13 @@ export function surface(data: IBoardData, name: string, background: string) {
       : createBoardShapeElement({ ...bounds, shapeType: type, fillColor: fill, strokeWidth: 0 });
     shape.shapeData.stroke = { lineStrokeType: ShapeLineTypeEnum.NoLine };
     if (text) {
+      // Keep long translations inside their original node so the connector sites stay fixed.
+      context.font = `${bold ? "bold " : ""}${size}pt Arial`;
+      const available = width * (type === "diamond" ? 0.5 : type === "ellipse" ? 0.7 : 1) - 16;
+      const lines = Math.max(1, Math.floor((height - 10) / (size * 1.7)));
+      const longest = Math.max(...text.split(/\s+/).map(word => context.measureText(word).width));
+      const needed = Math.max(longest, context.measureText(text).width / lines);
+      size = Math.max(8, Math.min(size, Math.floor(size * available / needed)));
       shape.name = text;
       shape.shapeData.shapeText = applyShapeTextStyle(applyTextToShapeText(shape.shapeData.shapeText, text),
         { fs: size, ff: "Arial", cl: { rgb: color }, bl: bold ? BooleanNumber.TRUE : BooleanNumber.FALSE });
@@ -64,7 +76,7 @@ export function surface(data: IBoardData, name: string, background: string) {
     size = Math.min(size, Math.floor(size * (width - 8) / context.measureText(text).width));
     const shape = createBoardTextBoxShapeElement({
       left, top, width, height: Math.ceil(size * 1.65) + 6, text,
-      horizontalAlign: HorizontalAlign.LEFT, verticalAlign: VerticalAlign.MIDDLE,
+      horizontalAlign: rtl ? HorizontalAlign.RIGHT : HorizontalAlign.LEFT, verticalAlign: VerticalAlign.MIDDLE,
       textStyle: { fs: size, ff: face, cl: { rgb: color }, bl: bold ? BooleanNumber.TRUE : BooleanNumber.FALSE },
     });
     shape.name = text;
@@ -98,5 +110,5 @@ export function surface(data: IBoardData, name: string, background: string) {
     }));
   }
 
-  return { box, label, note, connect, rule, photo, group };
+  return { week, box, label, note, connect, rule, photo, group };
 }

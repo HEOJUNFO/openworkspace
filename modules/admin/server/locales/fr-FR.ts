@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0 : arrêt d’urgence de l’organisation activé",
   "admin.notify.emergencyStop.activatedBody": "Arrêt activé par {actor} pour le motif suivant : {reason}. Les déclenchements proactifs de l’agent de l’espace de travail et les corrections automatiques AIOps sont suspendus.",
   "admin.notify.emergencyStop.lifted": "Arrêt d’urgence de l’organisation levé",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "Arrêt levé par {actor}{note}. Les déclenchements proactifs de l’agent de l’espace de travail et les contrôles AIOps peuvent reprendre.",
   "admin.notify.incident.opened": "Incident d’exploitation ({severity}) : {title}",
   "admin.notify.incident.openedBody": "Le problème du composant {component} a été transmis aux titulaires du droit {privilege}. Ouvrez le centre d’alertes de la console d’administration pour le diagnostiquer.",

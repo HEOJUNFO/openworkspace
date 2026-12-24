@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: Aturada d’emergència de l’organització activada",
   "admin.notify.emergencyStop.activatedBody": "{actor} ha activat l’aturada pel motiu següent: {reason}. S’han aturat l’inici proactiu de l’agent de l’espai de treball i les correccions automàtiques d’AIOps.",
   "admin.notify.emergencyStop.lifted": "Aturada d’emergència de l’organització desactivada",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "{actor} ha desactivat l’aturada{note}. Es poden reprendre l’inici proactiu de l’agent de l’espai de treball i les inspeccions d’AIOps.",
   "admin.notify.incident.opened": "Incidència operativa ({severity}): {title}",
   "admin.notify.incident.openedBody": "La incidència del component {component} s’ha enviat a les persones amb el privilegi {privilege}. Obre el centre d’alertes de la consola d’administració per diagnosticar-la.",

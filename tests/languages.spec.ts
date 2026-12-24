@@ -44,6 +44,30 @@ test("the Admin palette picker translates colors and keeps the Slack name", asyn
   }
 });
 
+test("an unreadable Sites logo shows the local error and leaves the form editable", async ({ page, request }) => {
+  await setLanguage(request, "zh-CN");
+  await page.route("**/capabilities/sites.home.settings.get", route => route.fulfill({ json: {
+    site: "home", siteName: "Home", available: true, drive: null, name: "Workspace", logo: null,
+    theme: { primary: "#1a73e8" }, navigation: [], audience: [], publishers: [], landing: false,
+    logoBytes: 100000, release: null, version: 1, designatedAt: 1, designatedBy: { id: "local", name: "Ada" },
+  } }));
+  await page.goto("/#/admin/p/sites.settings");
+  const look = page.getByRole("region", { name: "名称、徽标和颜色" });
+  await look.getByRole("button", { name: "更改" }).click();
+  await page.evaluate(() => {
+    FileReader.prototype.readAsDataURL = function () {
+      this.onerror?.call(this, {} as ProgressEvent<FileReader>);
+    };
+  });
+  await look.getByLabel("徽标", { exact: true }).setInputFiles({
+    name: "unreadable.png", mimeType: "image/png", buffer: Buffer.from("unreadable"),
+  });
+  const save = look.getByRole("button", { name: "保存" });
+  await save.click();
+  await expect(look.getByRole("alert")).toHaveText("无法读取徽标文件。");
+  await expect(save).toBeEnabled();
+});
+
 test("administrator reports use the current language for server findings", async ({ page, request }) => {
   await setLanguage(request, "zh-CN");
   await page.goto("/#/admin/p/console.posture");

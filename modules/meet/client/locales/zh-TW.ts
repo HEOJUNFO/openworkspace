@@ -683,6 +683,7 @@ export default {
   "meet.hosting.skillChoose": "技能版本",
   "meet.hosting.skillDefault": "機構預設值",
   "meet.hosting.skillDefaultTag": "預設",
+  "meet.hosting.skillName": "主持會議",
   "meet.hosting.skillShipped": "內建",
   "meet.hosting.skillOrg": "機構版本",
   "meet.hosting.instructionsLabel": "這場會議的額外指示",

@@ -78,6 +78,7 @@ export default {
   "sites.admin.release": "版本 {number}，發佈於 {when}",
   "sites.admin.remove": "移除",
   "sites.admin.removeItem": "移除第 {number} 個項目",
+  "sites.admin.cannotReadLogo": "無法讀取標誌檔案。",
   "sites.admin.removeLogo": "移除標誌",
   "sites.admin.removeNamed": "移除「{name}」",
   "sites.admin.save": "儲存",

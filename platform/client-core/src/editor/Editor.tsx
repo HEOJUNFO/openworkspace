@@ -857,9 +857,8 @@ function Editor({ file, kind, back, closing, returnTo, reviewOnPhone, form, setD
       if (!convert) return false;
       await flushRef.current();
       await requireFileAccess("canExport");
-      const result = await convert();
-      // Each export counts against the server's monthly quota, so the next check reads it again.
-      void serverStatus(true);
+      // Refresh the export quota even when the editor reports a format-specific error.
+      const result = await convert().finally(() => { void serverStatus(true); });
       if (!result) throw new Error(t("workspace.theFileCouldNotBeExported"));
       download(result, `${file.name}.${extension}`);
     }),

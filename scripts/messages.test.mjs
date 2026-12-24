@@ -446,3 +446,21 @@ test("Meet telephone outcomes and Admin line options have messages in every inte
     }
   }
 });
+
+test("agent calls, meeting actions, draft actions and alert severity keep their context", async () => {
+  const high = { "fr-FR": "Élevée", "es-ES": "Alta", "ca-ES": "Alta", "it-IT": "Alta", "pt-BR": "Alta", "pl-PL": "Wysoka", "ar-SA": "مرتفعة" };
+  for (const { tag } of interfaceLanguages) {
+    const path = tag === "en-US" ? "messages" : tag === "zh-CN" ? "messages.zh-CN" : `locales/${tag}`;
+    const catalog = async module => (await import(`../modules/${module}/client/${path}.ts`)).default;
+    const flows = await catalog("automation");
+    const meet = await catalog("meet");
+    const skills = await catalog("copilot");
+    assert.notEqual(flows["flows.health.callsCol"], meet["meet.home.calls"], tag);
+    assert.notEqual(skills["copilot.skills.draft"], flows["flows.versions.draft"], tag);
+    if (tag === "ja-JP" || tag === "de-DE" || tag === "ko-KR" || tag === "id-ID") {
+      const office = await catalog("office");
+      assert.notEqual(meet["meet.agenda.record"], office["office.parts.kind.base.record"], tag);
+    }
+    if (high[tag]) assert.equal((await catalog("admin"))["admin.alerts.severity.high"], high[tag], tag);
+  }
+});

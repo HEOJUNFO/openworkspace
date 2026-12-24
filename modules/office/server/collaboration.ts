@@ -37,6 +37,7 @@ import { mergeBaseRecordLocks, type BaseRecordLocks } from "@open-workspace/serv
 import type { Memberships } from "@open-workspace/server-core/memberships";
 import { collectJson1Leaves, type Json1Leaf } from "./base-operations.ts";
 import { collaborationAuthorId, parseDelegatedAuthorId, peopleOf } from "./people.ts";
+import { texts } from "./texts.ts";
 import { officeParts, paramsOf, REVERT, type OfficeParts } from "./parts.ts";
 import type { Authorization } from "@open-workspace/server-core/authorization";
 import type { ServiceAccounts } from "@open-workspace/server-core/service-accounts";
@@ -976,6 +977,11 @@ export function setUpCollaboration(options: CollaborationOptions) {
       }
       const file = await fileFor(caller, id);
       if (file.protected) await protectedFor(caller, id, "open");
+      // Only an editor with initial content can start an empty template. A reader can join
+      // that work, but its own refusal must never become the shared opening promise.
+      const starter = file.templateId && !file.savedAt && !file.importName;
+      const canEdit = starter ? await documents!.allowed(caller, id, "edit") : undefined;
+      const prior = starter && (!canEdit || initial == null) ? await documents!.read(caller, id) : undefined;
       const found = await unitOf(id);
       if (found) {
         if (!found.file || found.file.workspace !== caller.workspace) throw new WorkspaceError("conflict", "This document's collaboration data belongs elsewhere.");
@@ -983,10 +989,16 @@ export function setUpCollaboration(options: CollaborationOptions) {
       }
       // Two browsers opening a new document at once make it once.
       const key = `${caller.workspace}\u0000${id}`;
-      const pending = opening.get(key) ?? (async () => {
+      const underway = opening.get(key);
+      if (underway) return underway;
+      if (prior && prior.snapshot === undefined) {
+        const t = await texts(caller.context ?? {});
+        throw new WorkspaceError("precondition_failed", t("office.starter.pending"));
+      }
+      const pending = (async () => {
         // An upload opened with an editor is kept as it came until the page converts it and hands the result here.
-        const stored = file.importName ? { snapshot: undefined } : await documents!.read(caller, id);
-        const mayEdit = await documents!.allowed(caller, id, "edit");
+        const stored = file.importName ? { snapshot: undefined } : prior ?? await documents!.read(caller, id);
+        const mayEdit = canEdit ?? await documents!.allowed(caller, id, "edit");
         const lock = await documents?.lockState?.(caller.workspace, id);
         if (initial !== undefined && lock?.locked) {
           throw new WorkspaceError("conflict", fileLockRefusalMessage(lock), {

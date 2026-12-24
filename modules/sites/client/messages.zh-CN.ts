@@ -120,6 +120,7 @@ export default {
   "sites.admin.release": "第 {number} 版，发布于 {when}",
   "sites.admin.remove": "移除",
   "sites.admin.removeItem": "移除第 {number} 项",
+  "sites.admin.cannotReadLogo": "无法读取徽标文件。",
   "sites.admin.removeLogo": "移除徽标",
   "sites.admin.removeNamed": "移除“{name}”",
   "sites.admin.save": "保存",

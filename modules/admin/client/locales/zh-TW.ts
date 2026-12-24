@@ -1227,6 +1227,7 @@ export default {
   "admin.interface.confirmReloadNote": "已開啟的瀏覽器分頁會顯示提示橫幅，成員方便時再重新載入即可，不會中斷操作。",
   "admin.interface.confirmTitle": "要切換機構的版面配置嗎？",
   "admin.interface.lead": "為機構選擇版面配置和預設配色。",
+  "admin.interface.defaultPalettePolicy": "機構預設配色政策",
   "admin.interface.lockPalette": "為所有成員鎖定調色盤",
   "admin.interface.lockPaletteHint": "啟用後，成員仍可切換淺色和深色模式，但無法變更機構的調色盤。",
   "admin.interface.packHeading": "介面套件",

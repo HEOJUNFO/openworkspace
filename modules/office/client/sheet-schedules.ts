@@ -1,30 +1,31 @@
-import { percent, sheetLayout } from "./sheet-layout";
+import type { SheetTexts } from "./sheet-texts.ts";
+import { percent, sheetLayout } from "./sheet-layout.ts";
 
-export function project() {
+export function project(t: SheetTexts["timeline"]) {
   const ink = "#103d43", dark = "#00716b", mint = "#b8e4d4", coral = "#ffe3cc";
-  const grid = sheetLayout("W01 — W12", dark, [16, 188, 88, 74, 84, ...Array<number>(12).fill(49), 92, 16]);
+  const grid = sheetLayout(t.tab, dark, [16, 188, 88, 74, 84, ...Array<number>(12).fill(49), 92, 16]);
   const { put, band, heading, rowHeight } = grid;
-  const owner = "Owner";
-  const status = "Progress";
+  const owner = t.owner;
+  const status = t.progress;
   rowHeight(1, 16);
   rowHeight(2, 48);
-  band(2, 2, 4, "Launch schedule", ink, "#ffffff", 20);
-  band(2, 6, 13, "Enter the first week and duration. The timeline follows the plan.", mint, ink);
+  band(2, 2, 4, t.title, ink, "#ffffff", 20);
+  band(2, 6, 13, t.hint, mint, ink);
   rowHeight(3, 12);
   const tasks = [
-    "Discovery", "Scope", "User flows",
-    "Prototype", "Usability study", "Visual design",
-    "Interface", "Services", "Integration tests",
-    "Pilot", "Rollout", "Review",
+    t.discovery, t.scope, t.userFlows,
+    t.prototype, t.study, t.design,
+    t.ui, t.services, t.integration,
+    t.pilot, t.rollout, t.review,
   ];
   const starts = [1, 2, 2, 3, 4, 5, 6, 5, 8, 9, 11, 12];
   const lengths = [2, 1, 2, 2, 2, 2, 3, 4, 2, 2, 1, 1];
   const progress = [1, 1, 1, 1, 0.9, 0.7, 0.35, 0.55, 0.15, 0, 0, 0];
-  const phases = ["01    /    Define", "02    /    Build", "03    /    Release"];
+  const phases = [t.define, t.build, t.release];
   const tones = [mint, coral, "#d7e5ff"];
   const pens = [dark, "#c25b23", "#385fbb"];
   const owners = ["Lin", "Noa", "Emi", "Kai", "Noa", "Emi", "Mia", "Alex", "Mia", "Kai", "Lin", "Alex"];
-  heading(4, ["Task", owner, "Start", "Weeks"], ink);
+  heading(4, [t.task, owner, t.start, t.weeks], ink);
   for (let week = 1; week <= 12; week++) {
     put(4, 5 + week, week, { fill: dark, color: "#ffffff", bold: true, format: "00" });
   }
@@ -48,27 +49,27 @@ export function project() {
     const start = 6 + i * 5;
     grid.rules.push({ range: `F${start}:Q${start + 3}`, condition: `=F${start}="━━"`, fill: pens[i], color: pens[i] });
   });
-  band(20, 2, 4, "Tasks completed", ink);
+  band(20, 2, 4, t.completed, ink);
   put(20, 6, '=COUNTIF(R6:R19,1)', { fill: mint, color: ink, bold: true }, 3);
-  band(20, 9, 7, "Average progress", ink);
+  band(20, 9, 7, t.average, ink);
   put(20, 16, "=AVERAGE(R6:R19)", { fill: mint, color: ink, bold: true, format: percent }, 3);
   return grid;
 }
 
-export function shifts() {
+export function shifts(t: SheetTexts["shifts"]) {
   const ink = "#193f61", light = "#e9f6ff", blue = "#276fa4";
-  const grid = sheetLayout("7D", blue, [18, 157, ...Array<number>(7).fill(112), 102, 18]);
+  const grid = sheetLayout(t.tab, blue, [18, 157, ...Array<number>(7).fill(112), 102, 18]);
   const { put, band, rowHeight } = grid;
   const fills = ["#f0f2f6", "#bce7db", "#ccdefe", "#ffe7c4"];
   const colors = ["#435365", "#105842", "#21487e", "#874b0c"];
-  const labels = ["Rest", "Early", "Midday", "Late"];
+  const labels = [t.rest, t.early, t.midday, t.late];
   rowHeight(1, 16);
   rowHeight(2, 46);
-  band(2, 2, 5, "Team shift planner", ink, "#ffffff", 20);
-  band(2, 7, 2, "Week starting", light, ink);
+  band(2, 2, 5, t.title, ink, "#ffffff", 20);
+  band(2, 7, 2, t.week, light, ink);
   put(2, 9, "=DATE(2026,6,1)", { fill: blue, color: "#ffffff", bold: true, format: "yyyy-mm-dd" }, 2);
   rowHeight(3, 10);
-  band(4, 2, 1, "Shift codes", ink);
+  band(4, 2, 1, t.codes, ink);
   labels.forEach((label, i) => {
     put(4, 3 + 2 * i, i, { fill: fills[i], color: colors[i], bold: true });
     put(4, 4 + 2 * i, label, { fill: fills[i], color: colors[i], bold: true });
@@ -76,10 +77,10 @@ export function shifts() {
   labels.forEach((_, i) => grid.rules.push({
     range: "C8:I17", condition: `=AND(ISNUMBER(C25),C25=${i})`, fill: fills[i], color: colors[i],
   }));
-  band(5, 2, 9, "Use the codes above in the editable roster below. Each shift counts as eight hours.", light, ink, 10);
+  band(5, 2, 9, t.hint, light, ink, 10);
   rowHeight(6, 10);
-  band(7, 2, 1, "Team member", ink);
-  put(7, 10, "Hours", { fill: ink, color: "#ffffff", bold: true });
+  band(7, 2, 1, t.member, ink);
+  put(7, 10, t.hours, { fill: ink, color: "#ffffff", bold: true });
   for (let i = 0; i < 7; i++) put(7, 3 + i, `=$I$2+${i}`, { fill: i < 5 ? blue : ink, color: "#ffffff", format: "mm-dd", bold: true });
   const crew = ["Yun", "Kim", "Alex", "Rio", "Jan", "Max", "Chen", "Viv", "Sora", "Lou"];
   const rotations = ["1112200", "0222330", "3310011", "2003223", "0033311", "1230012", "2111200", "3022210", "3300112", "0112023"];
@@ -102,7 +103,7 @@ export function shifts() {
     }
     put(18 + i, 10, `=SUM(C${18 + i}:I${18 + i})*8`, { fill: fills[i], color: colors[i], bold: true });
   }
-  band(23, 2, 9, "Edit shifts here    /    0 rest    1 early    2 midday    3 late", ink);
+  band(23, 2, 9, t.roster, ink);
   for (let i = 0; i < 7; i++) put(24, 3 + i, `=$I$2+${i}`, { fill: light, color: ink, format: "mm-dd", bold: true });
   rotations.forEach((codes, i) => {
     put(25 + i, 2, `=B${8 + i}`, { color: ink, bold: true, align: "left" });

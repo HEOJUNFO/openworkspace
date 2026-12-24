@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
+import { resetPreferences, setLanguage } from "./support/localization";
 import { cell, saved, madeSheet, openProduct, startEmpty, openDriveDocument, tool } from "./support/workspace";
 
 // The covers the server draws of files. Use the explicit Drive route because a pack can land on Chat.
@@ -89,6 +90,56 @@ test("draws a file's cover on the server once the file is left, not when it is o
   await expect(cover).toBeVisible();
   await page.waitForTimeout(2500);
   expect(drawn).toHaveLength(requests);
+});
+
+test("Drive and Sheets follow the saved Japanese headline across an interface language change", async ({ page, request }) => {
+  test.setTimeout(150_000);
+  const status = await request.get("/workspace-api/server").then(response => response.json());
+  if (process.env.WORKSPACE_TEST_EXPECT_COVERS === "ready") expect(status.modules.covers?.ready).toBe(true);
+  test.skip(!status.modules.covers?.ready, "Requires the optional cover renderer.");
+  await setLanguage(request, "ja-JP");
+  try {
+    await page.goto("/#/sheet");
+    await page.getByRole("button", { name: "テンプレート ギャラリー" }).click();
+    await page.locator(".ph-template").filter({ has: page.getByText("売上目標", { exact: true }) }).click();
+    await expect(page.locator(".save-status")).toContainText("ドライブに保存しました", { timeout: 45_000 });
+    const id = page.url().split("#/file/")[1].split("?")[0];
+    const name = page.getByLabel("ファイル名", { exact: true });
+    await name.fill("営業実績の確認");
+    await name.press("Enter");
+    await expect(page).toHaveTitle(/営業実績の確認/);
+    await expect(page.locator(".save-status")).toContainText("ドライブに保存しました");
+    await page.goto("/#/");
+    const drive = cell(page, "営業実績の確認").locator("img.file-cover");
+    const sheets = page.locator(".ph-card").filter({ hasText: "営業実績の確認" }).locator("img.file-cover");
+    const pixels = (image: Locator) => image.evaluate((img: HTMLImageElement) => {
+      if (!img.complete || img.naturalWidth !== 960) return "";
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = 120;
+      canvas.getContext("2d")!.drawImage(img, 0, 0);
+      return canvas.toDataURL();
+    });
+    await expect(drive).toBeVisible({ timeout: 60_000 });
+    await expect.poll(async () => Boolean(await pixels(drive))).toBe(true);
+    const original = await pixels(drive);
+    await setLanguage(request, "en-US");
+    await page.reload();
+    await page.goto("/#/sheet");
+    await expect.poll(async () => await pixels(sheets) === original).toBe(true);
+
+    await tool(request, "office_sheet_write", { id, cell: "B2", rows: [["上半期の売上実績"]] });
+    await page.goto("/#/");
+    await expect.poll(async () => {
+      const updated = await pixels(drive);
+      return Boolean(updated && updated !== original);
+    }, { timeout: 35_000 }).toBe(true);
+    const changed = await pixels(drive);
+    await page.goto("/#/sheet");
+    await expect.poll(async () => await pixels(sheets) === changed).toBe(true);
+  } finally {
+    await resetPreferences({ request });
+  }
 });
 
 test("a visible Drive card acquires its cover when the provider returns after two failed health checks", async ({ page, request }) => {

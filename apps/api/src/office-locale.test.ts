@@ -69,6 +69,40 @@ async function finished(server: Server, id: string, who: Headers) {
   }
 }
 
+scenario("an editor initializes a shared starter in its owner's language after a viewer reads first", async (context, variables) => {
+  const server = await accountsServer(context, variables);
+  const { ada, grace, ok, tool, prefer } = await people(server);
+  const created = await server.call("POST", "/workspace-api/files", { kind: "sheet", name: "销售目标", templateId: "target", parentId: null }, ada);
+  assert.equal(created.status, 201);
+  const id = created.body.id;
+  const unit = `/workspace-api/files/${id}/unit`;
+  const content = `/workspace-api/files/${id}/content`;
+  const share = (role: string) => ok("drive.access.grant", { id, subject: { kind: "user", id: "grace" }, role }, ada);
+
+  await share("viewer");
+  const first = await tool("office.document.locale.get", { id });
+  assert.equal(first.refused, false);
+  assert.equal(first.output.contentLanguage, "zh-CN");
+  assert.equal(first.output.calculationLocale, "de-DE");
+  assert.equal(first.output.dateSystem, "1900");
+  assert.equal((await server.call("POST", unit, {}, grace)).status, 409);
+  assert.equal((await server.call("POST", unit, {}, ada)).status, 409);
+
+  await share("editor");
+  await prefer(ada, "ja-JP", "ja-JP", "Asia/Tokyo");
+  const settings = await ok("office.document.locale.get", { id }, grace);
+  assert.equal(settings.contentLanguage, "zh-CN");
+  const sample = await ok("office.document.create", { kind: "sheet", name: "Source", rows: [["销售业绩"]] }, ada);
+  const initial = (await server.call("GET", `/workspace-api/files/${sample.id}/content`, undefined, ada)).body;
+  const opened = await server.call("POST", unit, { initial }, grace);
+  assert.equal(opened.status, 200, JSON.stringify(opened.body));
+  const reopened = await server.call("POST", unit, { initial: { ...initial, name: "Replacement" } }, ada);
+  assert.equal(reopened.status, 200);
+  const snapshot = (await server.call("GET", content, undefined, grace)).body;
+  assert.notEqual(snapshot.name, "Replacement");
+  assert.equal(snapshot.sheets[snapshot.sheetOrder[0]].cellData[0][0].v, "销售业绩");
+});
+
 scenario("one workbook keeps one calculation context for readers of every language, over HTTP and MCP (GAT-19, GAT-21)", async (context, variables) => {
   const server = await accountsServer(context, variables);
   const { ada, grace, ok, tool, prefer } = await people(server);

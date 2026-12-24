@@ -5,6 +5,7 @@ import { callCapability } from "@open-workspace/client-core/capabilities";
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { passkeysHere } from "@open-workspace/client-core/own-account";
 import { Monitor } from "@open-workspace/client-core/ui/icons";
+import { BrowserActionError } from "./browser-error";
 
 /**
  * Browsers for protected files (EN2, ENT-021, ENT-023, ENT-026), after Google Account › Security › Your devices: each
@@ -42,7 +43,7 @@ export function BrowsersSection() {
       setDone(success);
       await load();
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : String(error));
+      setFailure(error instanceof BrowserActionError ? error.message : t("identity.browsers.failed"));
     } finally {
       setBusy(false);
     }

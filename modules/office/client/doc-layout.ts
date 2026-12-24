@@ -1,6 +1,6 @@
 import {
   BlockType, BooleanNumber, createParagraphId, createSectionId, DashStyleType, DataStreamTreeTokenType as Token,
-  DrawingTypeEnum, generateRandomId, HorizontalAlign, ImageSourceType, NamedStyleType, PositionedObjectLayoutType, PresetListType, TableLayoutType, TableSizeType, TabStopAlignment, WrapTextType,
+  DrawingTypeEnum, generateRandomId, HorizontalAlign, ImageSourceType, NamedStyleType, PositionedObjectLayoutType, PresetListType, TableLayoutType, TableSizeType, TabStopAlignment, TextDirection, WrapTextType,
   type IDocDrawingBase, type IDocumentData, type IParagraphStyle, type ITextStyle,
 } from "@univerjs/core";
 import { buildDocTransform, docDrawingPositionToTransform } from "@univerjs/docs";
@@ -44,10 +44,11 @@ interface Grid {
 export type DocLayout = ReturnType<typeof docLayout>;
 
 /** Compose the editor's native stream and index its paragraphs, inline objects and table cells as we write. */
-export function docLayout(doc: IDocumentData, smart: boolean) {
+export function docLayout(doc: IDocumentData, smart: boolean, rtl: boolean) {
   const body = doc.body!;
   const style = doc.documentStyle!;
   const width = smart ? 824 : 666;
+  const start = rtl ? HorizontalAlign.RIGHT : HorizontalAlign.LEFT;
   style.autoHyphenation = BooleanNumber.FALSE;
   if (!smart) {
     style.marginLeft = style.marginRight = 64;
@@ -81,8 +82,9 @@ export function docLayout(doc: IDocumentData, smart: boolean) {
     if (end > st) body.textRuns!.push({ st, ed: end, ts });
     const paragraphStyle: IParagraphStyle = {
       textStyle: ts, spaceAbove: { v: line.before ?? 0 }, spaceBelow: { v: line.after ?? 8 },
-      lineSpacing: line.spacing ?? 1.18, horizontalAlign: line.align ?? HorizontalAlign.LEFT,
+      lineSpacing: line.spacing ?? 1.18, horizontalAlign: line.align ?? start,
     };
+    if (rtl) paragraphStyle.direction = TextDirection.RIGHT_TO_LEFT;
     if (value.includes(Token.TAB)) paragraphStyle.tabStops = [{ alignment: TabStopAlignment.END, offset: width - 4 }];
     if (line.heading) {
       paragraphStyle.namedStyleType = line.heading;
@@ -163,7 +165,7 @@ export function docLayout(doc: IDocumentData, smart: boolean) {
         if (typeof value === "function") value();
         else paragraph(value, {
           size: size ?? 11, color: head ? options.headerInk ?? "#ffffff" : color, bold: head || c === 0 && options.emphasizeFirst,
-          align: right?.includes(c) ? HorizontalAlign.RIGHT : HorizontalAlign.LEFT, spacing: 1.13, before: 2, after: 2,
+          align: right?.includes(c) ? HorizontalAlign.RIGHT : start, spacing: 1.13, before: 2, after: 2,
         });
         section();
         body.dataStream += Token.TABLE_CELL_END;

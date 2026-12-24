@@ -1170,6 +1170,7 @@ export default {
   "admin.interface.active": "当前使用",
   "admin.interface.paletteHeading": "默认配色方案",
   "admin.interface.paletteHint": "除非下方锁定，成员可在个人外观设置中自由切换该界面包内置的配色方案。",
+  "admin.interface.defaultPalettePolicy": "组织默认配色方案政策",
   "admin.interface.lockPalette": "为所有成员锁定配色方案",
   "admin.interface.lockPaletteHint": "开启后，成员仍可切换深色或浅色模式，但不能覆盖组织的配色方案。",
   "admin.interface.saved": "界面设置已保存。",

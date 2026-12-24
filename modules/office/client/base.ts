@@ -45,6 +45,9 @@ import type { MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
 import { basePeopleProvider } from "./base-people";
 import { phoneFor } from "./phone";
+import { prepareStarter, starterLocale } from "./starter-locale";
+import { loadBaseTexts } from "./base-texts";
+import { templateById } from "./templates";
 import { rebindSnapshotUnitId } from "./snapshot-unit";
 
 const localePacks = {
@@ -299,8 +302,13 @@ export const mount: MountEditor<BaseSession> = async (container, file, data, opt
         });
       }
     }
-    if (!together && !data && file.templateId) {
-      await (await import("./base-starters")).populateBase(base, file.templateId);
+    const template = !together && !data ? templateById(file.templateId) : undefined;
+    if (template?.kind === "base") {
+      await prepareStarter(locale, async () => {
+        const { uiLocale } = await starterLocale(file.id, locale);
+        const [starters, text] = await Promise.all([import("./base-starters"), loadBaseTexts(uiLocale)]);
+        await starters.populateBase(base, template.id, text);
+      });
     }
     const linkedForms = await linkedFormPromise;
     return {

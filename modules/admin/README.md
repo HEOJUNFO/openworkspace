@@ -26,6 +26,8 @@ The AI & knowledge section puts organization defaults, employee assistants, proa
 - The admin contribution point; `admin.*` capabilities, not offered to MCP by default
 - The two that are not administration and are offered to everyone on every channel, `admin.brand.get` and `admin.brand.color.check`, and the event `admin.brand.changed`
 
+The Alert Center lifts an Emergency Stop without adding a note. Recipients see the notification in their language. An explicit note from `admin.emergencystop.lift` stays in its original language, including a note that happens to match a previous default. See the [notification tests](../../apps/api/src/aiops-bp63.test.ts).
+
 ## Plan
 
 | Step | Delivers | State |

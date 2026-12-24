@@ -1104,6 +1104,7 @@ export default {
   "admin.interface.active": "Active",
   "admin.interface.paletteHeading": "Default color palette",
   "admin.interface.paletteHint": "Members can personalize their palette unless you lock the organization default below.",
+  "admin.interface.defaultPalettePolicy": "Organization default palette policy",
   "admin.interface.lockPalette": "Lock color palette for all members",
   "admin.interface.lockPaletteHint": "When enabled, members can still switch between Light and Dark mode, but cannot override the organization's color palette.",
   "admin.interface.saved": "Interface settings saved.",

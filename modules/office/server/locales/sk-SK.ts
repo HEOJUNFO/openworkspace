@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name} (AI)",
+  "office.starter.pending": "Editor musí najprv dokončiť vytváranie súboru zo šablóny. Skúste to znova o chvíľu.",
   "office.author.app": "{name} (aplikácia)",
   "office.author.delegated": "{person} cez {app} (AI)",
   "office.covers.browser": "Služba obálok vyžaduje prehliadač Chromium (`pnpm covers`).",

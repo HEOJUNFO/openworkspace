@@ -1227,6 +1227,7 @@ export default {
   "admin.interface.confirmReloadNote": "Otvorené karty zobrazia nerušivú výzvu na opätovné načítanie stránky vo vhodnej chvíli.",
   "admin.interface.confirmTitle": "Zmeniť rozloženie organizácie?",
   "admin.interface.lead": "Vyberte rozloženie a predvolené farby organizácie.",
+  "admin.interface.defaultPalettePolicy": "Pravidlá organizácie pre predvolenú paletu farieb",
   "admin.interface.lockPalette": "Uzamknúť paletu všetkým členom",
   "admin.interface.lockPaletteHint": "Členovia môžu naďalej prepínať svetlý a tmavý režim, ale nemôžu meniť paletu organizácie.",
   "admin.interface.packHeading": "Balík rozhrania",

@@ -1,4 +1,7 @@
 import { translate } from "@open-workspace/client-core/i18n";
+import { templateById } from "./templates";
+import { prepareStarter, starterLocale } from "./starter-locale";
+import { loadPdfTexts } from "./pdf-texts";
 import { createElement } from "react";
 import { UniverPdfsExchangeClientPlugin } from "@univerjs-pro/pdfs-exchange-client";
 import "@univerjs-pro/pdfs-exchange-client/facade";
@@ -390,8 +393,13 @@ export const mount: MountEditor<PdfSession> = async (container, file, data, opti
     const loaded = together && await together.loadUnit(univer, "pdf", file.id, !options.view) ? api.getPdf(file.id) : null;
     if (together && !loaded) throw new Error(translate("office.loadFailure.pdf", locale));
     const initial = getPdfsEmptySnapshot(file.id, file.name);
-    if (!together && !data && file.templateId) {
-      await (await import("./pdf-starters")).preparePdf(initial, file.templateId);
+    const template = !together && !data ? templateById(file.templateId) : undefined;
+    if (template?.kind === "pdf") {
+      await prepareStarter(locale, async () => {
+        const { uiLocale } = await starterLocale(file.id, locale);
+        const [starters, text] = await Promise.all([import("./pdf-starters"), loadPdfTexts(uiLocale)]);
+        await starters.preparePdf(initial, template.id, text, uiLocale);
+      });
     }
     const pdf = loaded || api.createPdf({ ...(data ? rebindSnapshotUnitId(data as Data, file.id) : initial), id: file.id, name: file.name });
     const injector = univer.__getInjector();
@@ -540,11 +548,13 @@ export const mount: MountEditor<PdfSession> = async (container, file, data, opti
         exports: {
           pdf: async () => {
             await runtime?.commitCanvasEdit(file.id);
-            if (together) {
-              await collaboration?.flush();
-              return api.exportPdfByUnitIdAsync(file.id);
-            }
-            return api.exportPdfBySnapshotAsync(pdf.save());
+            if (together) await collaboration?.flush();
+            const result = together
+              ? await api.exportPdfByUnitIdAsync(file.id)
+              : await api.exportPdfBySnapshotAsync(pdf.save());
+            // The print dialog uses the browser's fonts when Exchange cannot render the text.
+            if (!result && can(file, "canPrint")) throw new Error(translate("office.pdf.exportFailedPrint", locale));
+            return result;
           },
         },
       },

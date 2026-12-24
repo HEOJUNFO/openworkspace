@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name} (AI)",
+  "office.starter.pending": "Edytor musi najpierw dokończyć tworzenie pliku z szablonu. Spróbuj ponownie za chwilę.",
   "office.author.app": "{name} (aplikacja)",
   "office.author.delegated": "{person} przez {app} (AI)",
   "office.covers.browser": "Usługa okładek wymaga przeglądarki Chromium (`pnpm covers`).",

@@ -83,6 +83,33 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_SIGNAL_PAYLOAD_BYTES = 8 * 1024;
 const MAX_PROJECTION_DAYS = 3650;
 
+const incidentTitles = {
+  mail: "admin.incidentText.mail",
+  multiple: "admin.incidentText.multiple",
+  provider: "admin.incidentText.provider",
+  task: "admin.incidentText.task",
+  flow: "admin.incidentText.flow",
+  drift: "admin.incidentText.drift",
+  restore: "admin.patrol.restore",
+  overdue: "admin.patrol.overdue",
+  expiry: "admin.patrol.expiry",
+  days: "admin.patrol.days",
+  backlog: "admin.patrol.backlog",
+  failures: "admin.patrol.failures",
+  budgetAlert: "admin.patrol.budgetAlert",
+  providerWarning: "admin.patrol.providerWarning",
+} as const;
+type GeneratedTitle = { kind: keyof typeof incidentTitles; params?: Record<string, string | number> };
+
+function displayIncident(t: Text, incident: Incident): Incident {
+  // Only the server writes the opening entry. Signal source, kind and evidence details can all come from callers.
+  const opened = incident.timeline[0];
+  if (opened?.kind !== "opened") return incident;
+  const title = opened.detail?.generatedTitle as GeneratedTitle | undefined;
+  if (!title || !Object.hasOwn(incidentTitles, title.kind)) return incident;
+  return { ...incident, title: t(incidentTitles[title.kind], title.params) };
+}
+
 function assertBoundedSignalPayload(signal: IncidentSignalInput): void {
   if (signal.metrics !== undefined) {
     const bytes = Buffer.byteLength(JSON.stringify(signal.metrics), "utf8");
@@ -301,18 +328,18 @@ export function aiopsService(options: AiopsServiceOptions): {
    * Merges related signals arriving within `windowMs` sharing a component/root cause into ONE unified incident,
    * routed strictly to holders of the required privilege (`whoCan`), publishing events inside `atomically(...)`.
    */
-  // Only internally generated signals supply a title formatter. A caller's title is always literal.
-  type GeneratedSignal = Omit<IncidentSignalInput, "title"> & { title: (t: Text) => string; originalTitle?: string };
+  type GeneratedSignal = Omit<IncidentSignalInput, "title"> & { title: GeneratedTitle };
   function ingestGenerated(context: ExecutionContext, t: Text, signal: GeneratedSignal, systemBypass: boolean) {
-    const { title, originalTitle, ...fields } = signal;
-    return ingestAndCorrelateSignals(context, [{ ...fields, title: originalTitle ?? title(t) }], undefined, { systemBypass, notificationTitle: title });
+    const { title, ...fields } = signal;
+    const input = { ...fields, title: t(incidentTitles[title.kind], title.params) };
+    return ingestAndCorrelateSignals(context, [input], undefined, { systemBypass, generatedTitle: title });
   }
 
   async function ingestAndCorrelateSignals(
     context: ExecutionContext,
     signals: readonly IncidentSignalInput[],
     windowMinutes = 30,
-    options?: { systemBypass?: boolean; notificationTitle?: (t: Text) => string },
+    options?: { systemBypass?: boolean; generatedTitle?: GeneratedTitle; notificationTitle?: (t: Text) => string },
   ): Promise<CorrelateSignalsResult> {
     const repo = requireRepo();
     const at = now();
@@ -405,11 +432,14 @@ export function aiopsService(options: AiopsServiceOptions): {
     const effectiveOwner = routing.ownerUserId ?? stewardUserIds[0];
 
     const t = await texts(context);
-    const incidentTitle = (t: Text) => signals.length === 1
-      ? signals[0].title.trim()
+    const generatedTitle: GeneratedTitle | undefined = signals.length === 1
+      ? options?.generatedTitle
       : unified.component === "mail.delivery"
-        ? t("admin.incidentText.mail", { count: signals.length })
-        : t("admin.incidentText.multiple", { component: unified.component, count: signals.length });
+        ? { kind: "mail", params: { count: signals.length } }
+        : { kind: "multiple", params: { component: unified.component, count: signals.length } };
+    const incidentTitle = (t: Text) => generatedTitle
+      ? t(incidentTitles[generatedTitle.kind], generatedTitle.params)
+      : first.title.trim();
     const result = await repo.atomically(async (store) => {
       const existing = await store.findCorrelatableIncident(context.workspace, unified.correlationKey, sinceMs);
       if (existing) {
@@ -473,7 +503,11 @@ export function aiopsService(options: AiopsServiceOptions): {
         summary: t(stewardUserIds.length ? "admin.incidentText.stewards" : "admin.incidentText.opened", {
           severity: batchSeverity.toUpperCase(), count: signals.length, privilege: routing.privilege, stewards: stewardUserIds.length,
         }),
-        detail: { signalKinds: signals.map((s) => s.kind), routedUserIds: routedIds },
+        detail: {
+          signalKinds: signals.map((s) => s.kind),
+          routedUserIds: routedIds,
+          ...(generatedTitle ? { generatedTitle } : {}),
+        },
       };
       const title = incidentTitle(t);
       const createdIncident: Incident = {
@@ -639,18 +673,17 @@ export function aiopsService(options: AiopsServiceOptions): {
               default: return data.title!;
             }
           };
-          await ingestGenerated(ctx, t, {
+          await ingestAndCorrelateSignals(ctx, [{
             kind: `security.${data.kind ?? "alert"}`,
             component: "identity.signin",
             // The stored alert can carry details (such as the granted role) missing from the event fields.
-            originalTitle: data.title,
-            title: securityTitle,
+            title: data.title,
             summary: t("admin.incidentText.security", { kind: securityTitle(t), count: data.eventCount ?? 1 }),
             severity,
             alertId: data.id,
             source: "alert_center",
             occurredAt,
-          }, true);
+          }], undefined, { systemBypass: true, notificationTitle: securityTitle });
           return;
         }
         if (event.type === "models.provider.degraded") {
@@ -659,7 +692,7 @@ export function aiopsService(options: AiopsServiceOptions): {
           await ingestGenerated(ctx, t, {
             kind: "models.provider_degraded",
             component: "models",
-            title: t => t("admin.incidentText.provider", { use: useId }),
+            title: { kind: "provider", params: { use: useId } },
             summary: data.reason || t("admin.incidentText.fallback", { use: useId }),
             severity: "p1",
             source: "models",
@@ -680,7 +713,7 @@ export function aiopsService(options: AiopsServiceOptions): {
           await ingestGenerated(ctx, t, {
             kind: "queue.task_failed",
             component: "queues",
-            title: t => t("admin.incidentText.task", { label }),
+            title: { kind: "task", params: { label } },
             summary: data.error?.message || t("admin.incidentText.retries", { id: data.id, label }),
             severity: "p1",
             source: "queues",
@@ -700,7 +733,7 @@ export function aiopsService(options: AiopsServiceOptions): {
           await ingestGenerated(ctx, t, {
             kind: "flow.failing",
             component: "data.sync",
-            title: t => t("admin.incidentText.flow", { id: data.id! }),
+            title: { kind: "flow", params: { id: data.id } },
             summary: data.message || t("admin.incidentText.failure", { id: data.id, code: data.code ?? "error" }),
             severity: "p1",
             source: "automation",
@@ -725,7 +758,7 @@ export function aiopsService(options: AiopsServiceOptions): {
           await ingestGenerated(ctx, t, {
             kind: "data_sync.schema_drift",
             component: "data.sync",
-            title: t => t("admin.incidentText.drift", { id: data.flowId! }),
+            title: { kind: "drift", params: { id: data.flowId } },
             summary: t("admin.incidentText.paused", { id: data.flowId, missing: data.missing?.length ?? 0, added: data.added?.length ?? 0 }),
             severity: "p1",
             source: "automation",
@@ -865,9 +898,9 @@ export function aiopsService(options: AiopsServiceOptions): {
           signal: {
             kind: "backup.stale",
             component: "backups",
-            title: t => backupHeld
-              ? t("admin.patrol.restore")
-              : t("admin.patrol.overdue", { hours: backupAge! }),
+            title: backupHeld
+              ? { kind: "restore" }
+              : { kind: "overdue", params: { hours: backupAge! } },
             summary: backupHeld
               ? t("admin.patrol.verify")
               : t("admin.patrol.age", { hours: backupAge! }),
@@ -920,7 +953,7 @@ export function aiopsService(options: AiopsServiceOptions): {
           signal: {
             kind: "certificate.expiring",
             component: "certificates",
-            title: t => t("admin.patrol.expiry", { days }),
+            title: { kind: "expiry", params: { days } },
             summary: t("admin.patrol.date", { date: Date.parse(projectedAt) }),
             severity: certStatus === "critical" ? "p0" : "p1",
             source: "patrol",
@@ -1028,7 +1061,7 @@ export function aiopsService(options: AiopsServiceOptions): {
           signal: {
             kind: "disk.exhaustion_predicted",
             component: "storage",
-            title: t => t("admin.patrol.days", { days: diskDaysRemaining! }),
+            title: { kind: "days", params: { days: diskDaysRemaining } },
             summary: predSummary,
             severity: predSeverity,
             source: "patrol",
@@ -1058,7 +1091,7 @@ export function aiopsService(options: AiopsServiceOptions): {
           signal: {
             kind: "queue.depth_high",
             component: "queues",
-            title: t => t("admin.patrol.backlog", { queued: queuedTasks, failed: failedTasks }),
+            title: { kind: "backlog", params: { queued: queuedTasks, failed: failedTasks } },
             severity: queueStatus === "critical" ? "p0" : "p1",
             source: "patrol",
           },
@@ -1096,7 +1129,7 @@ export function aiopsService(options: AiopsServiceOptions): {
           signal: {
             kind: "data_sync.error",
             component: "data.sync",
-            title: t => t("admin.patrol.failures", { flows: failedFlows, errors: syncErrors }),
+            title: { kind: "failures", params: { flows: failedFlows, errors: syncErrors } },
             severity: flowStatus === "critical" || syncStatus === "critical" ? "p0" : "p1",
             source: "patrol",
           },
@@ -1150,7 +1183,7 @@ export function aiopsService(options: AiopsServiceOptions): {
           signal: {
             kind: "model.budget_threshold",
             component: "models",
-            title: t => t("admin.patrol.budgetAlert", { percent: Math.round(budgetRatio * 100) }),
+            title: { kind: "budgetAlert", params: { percent: Math.round(budgetRatio * 100) } },
             severity: budgetRatio >= 1 ? "p0" : "p1",
             source: "patrol",
           },
@@ -1161,7 +1194,7 @@ export function aiopsService(options: AiopsServiceOptions): {
           signal: {
             kind: "model.provider_degraded",
             component: "models",
-            title: t => t("admin.patrol.providerWarning", { count: degradedProviders }),
+            title: { kind: "providerWarning", params: { count: degradedProviders } },
             severity: "p1",
             source: "patrol",
           },
@@ -1279,13 +1312,16 @@ export function aiopsService(options: AiopsServiceOptions): {
       async (input, context) => {
         await requireAnyAdminStanding(context);
         const repo = requireRepo();
+        const t = await texts(context);
         if (await isCallerUnrestricted(context)) {
-          return repo.listIncidents(context.workspace, input);
+          const incidents = await repo.listIncidents(context.workspace, input);
+          return incidents.map(incident => displayIncident(t, incident));
         }
         const standing = adminPrivileges ? await adminPrivileges.myStanding(context) : undefined;
         const orgWidePrivileges = standing?.orgWidePrivileges ?? [];
         if (orgWidePrivileges.length === 0) return [];
-        return repo.listIncidents(context.workspace, { ...input, requiredPrivileges: orgWidePrivileges });
+        const incidents = await repo.listIncidents(context.workspace, { ...input, requiredPrivileges: orgWidePrivileges });
+        return incidents.map(incident => displayIncident(t, incident));
       },
     ),
 
@@ -1298,7 +1334,7 @@ export function aiopsService(options: AiopsServiceOptions): {
         if (!incident) throw new WorkspaceError("not_found", "There is no such operational incident in this organization.");
         await assertCanAccessIncident(context, incident);
         const runbookStats = await repo.getRunbookStat(context.workspace, incident.runbookSkill);
-        return { incident, ...(runbookStats ? { runbookStats } : {}) };
+        return { incident: displayIncident(await texts(context), incident), ...(runbookStats ? { runbookStats } : {}) };
       },
     ),
 
@@ -2261,7 +2297,7 @@ export function aiopsService(options: AiopsServiceOptions): {
                 id: "admin.notify.emergencyStop.liftedBody",
                 params: {
                   actor: context.actor.name || context.actor.id,
-                  note: note?.trim() ? ` (${note.trim()})` : "",
+                  note: note?.trim() ? t("admin.notify.emergencyStop.liftNote", { note: note.trim() }) : "",
                 },
               },
               attention: {

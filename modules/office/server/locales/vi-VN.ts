@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name} (AI)",
+  "office.starter.pending": "Người chỉnh sửa cần tạo xong tệp này từ mẫu. Hãy thử lại sau ít phút.",
   "office.author.app": "{name} (ứng dụng)",
   "office.author.delegated": "{person} qua {app} (AI)",
   "office.covers.browser": "Dịch vụ ảnh bìa cần trình duyệt Chromium (`pnpm covers`).",

@@ -78,6 +78,7 @@ export default {
   "sites.admin.release": "Verzia {number}, zverejnená {when}",
   "sites.admin.remove": "Odstrániť",
   "sites.admin.removeItem": "Odstrániť položku {number}",
+  "sites.admin.cannotReadLogo": "Súbor s logom sa nepodarilo prečítať.",
   "sites.admin.removeLogo": "Odstrániť logo",
   "sites.admin.removeNamed": "Odstrániť {name}",
   "sites.admin.save": "Uložiť",

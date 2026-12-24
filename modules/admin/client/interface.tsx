@@ -114,7 +114,7 @@ export default function InterfacePage(_props: AdminPageProps) {
           : (activePackMeta?.defaultPalette ?? "default");
         payload.palette = {
           value: validPalette,
-          lock: paletteLocked ? "Organization default palette policy" : null,
+          lock: paletteLocked ? view.parts.palette.locked ?? t("admin.interface.defaultPalettePolicy") : null,
           expectedVersion: view.parts.palette.version,
         };
       }

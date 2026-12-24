@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name} (AI)",
+  "office.starter.pending": "Editor harus menyelesaikan pembuatan file dari template terlebih dahulu. Coba lagi sebentar lagi.",
   "office.author.app": "{name} (aplikasi)",
   "office.author.delegated": "{person} melalui {app} (AI)",
   "office.covers.browser": "Layanan sampul memerlukan browser Chromium (`pnpm covers`).",

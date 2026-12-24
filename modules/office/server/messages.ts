@@ -1,4 +1,5 @@
 export default {
+  "office.starter.pending": "An editor must finish creating this file from its template first. Try again shortly.",
   "office.author.app": "{name} (app)",
   "office.author.agent": "{name} (AI)",
   "office.author.delegated": "{person} via {app} (AI)",

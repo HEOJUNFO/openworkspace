@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: Organisationsweiter Notstopp aktiviert",
   "admin.notify.emergencyStop.activatedBody": "Aktiviert von {actor}. Grund: {reason}. Proaktive Starts des Arbeitsbereichsagenten und automatische AIOps-Korrekturen sind pausiert.",
   "admin.notify.emergencyStop.lifted": "Organisationsweiter Notstopp aufgehoben",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "Aufgehoben von {actor}{note}. Proaktive Starts des Arbeitsbereichsagenten und AIOps-Prüfläufe sind wieder möglich.",
   "admin.notify.incident.opened": "Betriebsstörung ({severity}): {title}",
   "admin.notify.incident.openedBody": "Die Störung der Komponente {component} wurde an Personen mit der Berechtigung {privilege} weitergeleitet. Öffnen Sie zur Diagnose die Benachrichtigungszentrale der Admin-Konsole.",

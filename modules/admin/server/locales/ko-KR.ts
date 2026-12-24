@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: 조직 긴급 중지 활성화",
   "admin.notify.emergencyStop.activatedBody": "{actor}님이 긴급 중지를 활성화했습니다. 사유: {reason}. 워크스페이스 에이전트의 선제적 실행과 AIOps 자동 복구가 일시중지됩니다.",
   "admin.notify.emergencyStop.lifted": "조직 긴급 중지 해제",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "{actor}님이 긴급 중지를 해제했습니다{note}. 워크스페이스 에이전트의 선제적 실행과 AIOps 점검을 재개할 수 있습니다.",
   "admin.notify.incident.opened": "운영 인시던트({severity}): {title}",
   "admin.notify.incident.openedBody": "구성요소 {component}의 문제를 {privilege} 권한 보유자에게 전달했습니다. 관리 콘솔의 알림 센터에서 진단하세요.",

@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0：已啟動全機構緊急停止",
   "admin.notify.emergencyStop.activatedBody": "{actor} 已啟動緊急停止，原因為「{reason}」。已暫停主動喚醒工作區代理程式和 AIOps 自動修復。",
   "admin.notify.emergencyStop.lifted": "已解除全機構緊急停止",
+  "admin.notify.emergencyStop.liftNote": "（{note}）",
   "admin.notify.emergencyStop.liftedBody": "{actor} 已解除緊急停止{note}。可恢復主動喚醒工作區代理程式和 AIOps 巡檢。",
   "admin.notify.incident.opened": "維運事件（{severity}）：{title}",
   "admin.notify.incident.openedBody": "已將元件 {component} 的事件轉交給具有 {privilege} 權限的人員。請開啟管理控制台的警報中心進行診斷。",

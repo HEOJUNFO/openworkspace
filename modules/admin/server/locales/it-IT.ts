@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: arresto di emergenza dell’organizzazione attivato",
   "admin.notify.emergencyStop.activatedBody": "Arresto attivato da {actor}. Motivo: {reason}. Gli avvii proattivi dell’agente dell’area di lavoro e le correzioni automatiche di AIOps sono sospesi.",
   "admin.notify.emergencyStop.lifted": "Arresto di emergenza dell’organizzazione revocato",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "Arresto revocato da {actor}{note}. Possono riprendere gli avvii proattivi dell’agente dell’area di lavoro e i controlli AIOps.",
   "admin.notify.incident.opened": "Incidente operativo ({severity}): {title}",
   "admin.notify.incident.openedBody": "L’incidente del componente {component} è stato inoltrato a chi dispone del privilegio {privilege}. Apri il Centro avvisi della Console di amministrazione per la diagnosi.",

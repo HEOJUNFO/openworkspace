@@ -684,6 +684,7 @@ export default {
   "meet.hosting.skillChoose": "Skill version",
   "meet.hosting.skillDefault": "Organization default",
   "meet.hosting.skillDefaultTag": "default",
+  "meet.hosting.skillName": "Host a meeting",
   "meet.hosting.skillShipped": "Shipped",
   "meet.hosting.skillOrg": "Organization version",
   "meet.hosting.instructionsLabel": "Extra instructions for this meeting",

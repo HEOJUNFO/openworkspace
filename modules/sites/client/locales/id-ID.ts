@@ -78,6 +78,7 @@ export default {
   "sites.admin.release": "Versi {number}, dipublikasikan {when}",
   "sites.admin.remove": "Hapus",
   "sites.admin.removeItem": "Hapus item {number}",
+  "sites.admin.cannotReadLogo": "File logo tidak dapat dibaca.",
   "sites.admin.removeLogo": "Hapus logo",
   "sites.admin.removeNamed": "Hapus {name}",
   "sites.admin.save": "Simpan",

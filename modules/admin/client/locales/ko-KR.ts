@@ -1227,6 +1227,7 @@ export default {
   "admin.interface.confirmReloadNote": "열려 있는 브라우저 탭에 작업을 방해하지 않고 편할 때 새로고침하도록 안내하는 배너가 표시됩니다.",
   "admin.interface.confirmTitle": "조직 레이아웃을 전환할까요?",
   "admin.interface.lead": "조직의 레이아웃과 기본 색상을 선택하세요.",
+  "admin.interface.defaultPalettePolicy": "조직 기본 색상 팔레트 정책",
   "admin.interface.lockPalette": "모든 멤버의 색상 팔레트 잠금",
   "admin.interface.lockPaletteHint": "사용 설정하면 멤버가 밝은 모드와 어두운 모드를 전환할 수 있지만 조직의 색상 팔레트는 변경할 수 없습니다.",
   "admin.interface.packHeading": "인터페이스 팩",

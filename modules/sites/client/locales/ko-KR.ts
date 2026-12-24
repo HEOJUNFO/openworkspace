@@ -78,6 +78,7 @@ export default {
   "sites.admin.release": "버전 {number}, {when} 게시됨",
   "sites.admin.remove": "삭제",
   "sites.admin.removeItem": "항목 {number} 삭제",
+  "sites.admin.cannotReadLogo": "로고 파일을 읽을 수 없습니다.",
   "sites.admin.removeLogo": "로고 삭제",
   "sites.admin.removeNamed": "{name} 삭제",
   "sites.admin.save": "저장",

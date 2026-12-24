@@ -1227,6 +1227,7 @@ export default {
   "admin.interface.confirmReloadNote": "開いているタブには、作業を中断せず都合のよいときに再読み込みできる案内が表示されます。",
   "admin.interface.confirmTitle": "組織のレイアウトを切り替えますか？",
   "admin.interface.lead": "組織のレイアウトと既定の配色を選択します。",
+  "admin.interface.defaultPalettePolicy": "組織の既定のカラーパレット ポリシー",
   "admin.interface.lockPalette": "全メンバーのカラーパレットを固定",
   "admin.interface.lockPaletteHint": "有効にすると、メンバーはライトモードとダークモードを切り替えられますが、組織の配色は変更できません。",
   "admin.interface.packHeading": "インターフェースパック",

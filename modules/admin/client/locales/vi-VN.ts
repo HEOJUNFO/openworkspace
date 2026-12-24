@@ -1227,6 +1227,7 @@ export default {
   "admin.interface.confirmReloadNote": "Các thẻ đang mở sẽ hiện biểu ngữ nhắc thành viên tải lại khi thuận tiện mà không làm gián đoạn công việc.",
   "admin.interface.confirmTitle": "Thay đổi bố cục của tổ chức?",
   "admin.interface.lead": "Chọn bố cục và màu mặc định cho tổ chức.",
+  "admin.interface.defaultPalettePolicy": "Chính sách về bảng màu mặc định của tổ chức",
   "admin.interface.lockPalette": "Khóa bảng màu cho tất cả thành viên",
   "admin.interface.lockPaletteHint": "Thành viên vẫn có thể chuyển giữa chế độ sáng và tối nhưng không thể thay bảng màu của tổ chức.",
   "admin.interface.packHeading": "Gói giao diện",

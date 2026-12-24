@@ -1,3 +1,4 @@
+import type { SlideTexts } from "./slide-texts";
 import { ridgeview, courtyard, fieldwork, nightshift } from "./slide-reviews";
 import { glow, boldstudio, swot, perspective } from "./slide-proposals";
 import { sprout, tailwind, medialab, introduce } from "./slide-companies";
@@ -12,6 +13,6 @@ const designs = {
   evergreen, silverprint, millinery, plotline,
 };
 
-export async function starterSlides(id: string) {
-  if (Object.hasOwn(designs, id)) return designs[id as keyof typeof designs]();
+export async function starterSlides(id: string, text: SlideTexts) {
+  if (Object.hasOwn(designs, id)) return designs[id as keyof typeof designs](text);
 }

@@ -354,5 +354,6 @@ export default {
   "admin.notify.emergencyStop.activated": "P0：组织级紧急停止已启动",
   "admin.notify.emergencyStop.activatedBody": "由 {actor} 启动：{reason}。主动工作区助手唤醒与自动运维修复已暂停。",
   "admin.notify.emergencyStop.lifted": "组织级紧急停止已解除",
+  "admin.notify.emergencyStop.liftNote": "（{note}）",
   "admin.notify.emergencyStop.liftedBody": "由 {actor} 解除{note}。主动工作区助手唤醒与每日巡检可恢复运行。",
 };

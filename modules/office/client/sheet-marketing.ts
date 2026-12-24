@@ -1,37 +1,38 @@
-import { integer, percent, sheetLayout } from "./sheet-layout";
+import type { SheetTexts } from "./sheet-texts.ts";
+import { integer, percent, sheetLayout } from "./sheet-layout.ts";
 
 const widths = [18, 159, 123, 123, 123, 123, 123, 123, 123, 18];
 
-export function campaigns() {
+export function campaigns(t: SheetTexts["ads"]) {
   const blue = "#113f69", teal = "#006551", pool = "#dbf6ee", sky = "#e2f2ff";
   const grid = sheetLayout("ROAS", teal, widths);
   const { stat, band, table, heading, rowHeight, charts } = grid;
-  const plan = "Budget";
-  const spend = "Spend";
-  const orders = "Orders";
-  const revenue = "Revenue";
+  const plan = t.budget;
+  const spend = t.spend;
+  const orders = t.orders;
+  const revenue = t.revenue;
   rowHeight(1, 14);
   rowHeight(2, 49);
-  band(2, 2, 6, "Campaign performance", blue, "#ffffff", 20);
-  band(2, 8, 2, "Q3    /    USD", teal, "#ffffff", 13);
+  band(2, 2, 6, t.title, blue, "#ffffff", 20);
+  band(2, 8, 2, t.quarter, teal, "#ffffff", 13);
   rowHeight(3, 10);
   stat(4, 2, plan, "=SUM(C17:C24)", pool, teal);
   stat(4, 4, spend, "=SUM(D17:D24)", teal, "#ffffff");
   stat(4, 6, revenue, "=SUM(G17:G24)", blue, "#ffffff");
-  stat(4, 8, "Return on ad spend", '=IFERROR(F5/D5,"")', sky, blue, '0.00"×"');
+  stat(4, 8, t.roas, '=IFERROR(F5/D5,"")', sky, blue, '0.00"×"');
   rowHeight(6, 12);
-  band(7, 2, 4, "01    /    Budget and spend", pool, teal);
-  band(7, 6, 4, "02    /    Orders by channel", sky, blue);
+  band(7, 2, 4, t.costs, pool, teal);
+  band(7, 6, 4, t.byChannel, sky, blue);
   for (let row = 8; row <= 14; row++) rowHeight(row, 35);
   charts.push(
     { type: "Column", range: "B16:D24", position: "B8", width: 525, height: 243, fields: [1, 2], colors: ["#91ca45", "#00ab88"], legend: true },
     { type: "Bar", range: "B16:F24", position: "F8", width: 489, height: 243, fields: [4], colors: ["#3383c9"] },
   );
   rowHeight(15, 12);
-  heading(16, ["Channel", plan, spend, "Clicks", orders, revenue, "Cost / order", "ROAS"], blue);
+  heading(16, [t.channel, plan, spend, t.clicks, orders, revenue, t.perOrder, "ROAS"], blue);
   const channels = [
-    "Search", "Social", "Display", "Video",
-    "Creators", "Email", "Referrals", "Events",
+    t.search, t.social, t.display, t.video,
+    t.creators, t.email, t.referrals, t.events,
   ];
   const data = [
     [24000, 21800, 30400, 1240, 109800], [31600, 28900, 47600, 1680, 143500], [15000, 13400, 18600, 460, 33000],
@@ -48,40 +49,40 @@ export function campaigns() {
   return grid;
 }
 
-export function conversion() {
+export function conversion(t: SheetTexts["funnel"]) {
   const ink = "#102b49", lake = "#04549b", mint = "#cbf5f0";
   const grid = sheetLayout("USD", lake, widths);
   const { band, put, stat, table, rowHeight, heading, charts } = grid;
-  const stages = ["Visits", "Added to cart", "Checkout", "Orders"];
-  const rate = "Conversion";
-  const sales = "Revenue";
+  const stages = [t.visits, t.cart, t.checkout, t.orders];
+  const rate = t.rate;
+  const sales = t.revenue;
   rowHeight(1, 14);
   rowHeight(2, 46);
-  band(2, 2, 6, "Store conversion", ink, "#ffffff", 20);
-  band(2, 8, 2, "14 DAYS    /    USD", mint, ink);
+  band(2, 2, 6, t.title, ink, "#ffffff", 20);
+  band(2, 8, 2, t.period, mint, ink);
   rowHeight(3, 12);
   const fills = ["#3e4dba", lake, "#007794", "#006a69"];
   stages.forEach((stage, i) => {
     const col = ["C", "D", "E", "F"][i];
     stat(4 + 2 * i, 2, stage, `=SUM(${col}16:${col}29)`, fills[i], "#ffffff");
   });
-  band(4, 4, 3, "Daily revenue", "#e6edff", ink);
-  band(4, 7, 3, "Conversion by day", mint, ink);
+  band(4, 4, 3, t.dailyRevenue, "#e6edff", ink);
+  band(4, 7, 3, t.dailyRate, mint, ink);
   charts.push(
     { type: "Column", range: "B15:G29", position: "D5", width: 367, height: 250, fields: [5], colors: ["#495bc5"] },
     { type: "Line", range: "B15:H29", position: "G5", width: 367, height: 250, fields: [6], axisFormat: "0%", colors: ["#008a83"] },
   );
   rowHeight(12, 10);
   rowHeight(13, 39);
-  const basket = "Avg. order";
+  const basket = t.basket;
   [rate, sales, basket].forEach((label, i) => {
     put(13, 2 + i * 2, label, { fill: ink, color: "#ffffff", bold: true });
     const value = ['=IFERROR(B11/B5,"")', "=SUM(G16:G29)", '=IFERROR(E13/B11,"")'][i];
     put(13, 3 + i * 2, value, { fill: mint, color: ink, bold: true, size: 13, format: [percent, integer, "#,##0.00"][i] });
   });
-  band(13, 8, 2, "Conversion = orders / visits", "#e6edff", ink, 10);
+  band(13, 8, 2, t.calculation, "#e6edff", ink, 10);
   rowHeight(14, 10);
-  heading(15, ["Day", ...stages, sales, rate, basket], ink);
+  heading(15, [t.day, ...stages, sales, rate, basket], ink);
   const days = [
     [1840, 342, 205, 95, 9400], [2120, 452, 255, 130, 12700], [1680, 378, 230, 96, 7400], [2580, 622, 314, 167, 16100],
     [3250, 648, 426, 221, 21300], [3090, 625, 445, 205, 22800], [2920, 562, 390, 188, 17920], [1830, 314, 184, 94, 8430],

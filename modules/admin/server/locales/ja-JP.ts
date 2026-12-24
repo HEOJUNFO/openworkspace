@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0：組織全体の緊急停止が有効になりました",
   "admin.notify.emergencyStop.activatedBody": "{actor} が緊急停止を有効にしました。理由：{reason}。ワークスペース エージェントの自動起動と AIOps の自動修復を一時停止しました。",
   "admin.notify.emergencyStop.lifted": "組織全体の緊急停止が解除されました",
+  "admin.notify.emergencyStop.liftNote": "（{note}）",
   "admin.notify.emergencyStop.liftedBody": "{actor} が緊急停止を解除しました{note}。ワークスペース エージェントの自動起動と AIOps の巡回チェックを再開できます。",
   "admin.notify.incident.opened": "運用インシデント（{severity}）：{title}",
   "admin.notify.incident.openedBody": "コンポーネント {component} の問題を権限 {privilege} の所有者に通知しました。管理コンソールのアラート センターで診断してください。",

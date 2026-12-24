@@ -78,6 +78,7 @@ export default {
   "sites.admin.release": "نسخه {number}، منتشرشده در {when}",
   "sites.admin.remove": "حذف",
   "sites.admin.removeItem": "حذف مورد {number}",
+  "sites.admin.cannotReadLogo": "خواندن فایل نشان‌واره ممکن نیست.",
   "sites.admin.removeLogo": "حذف نشان",
   "sites.admin.removeNamed": "حذف {name}",
   "sites.admin.save": "ذخیره",

@@ -77,7 +77,7 @@ test("WAT-29: Ada describes a skill, reads the draft, names it and turns it on; 
   await page.getByRole("button", { name: "Describe it to your agent" }).click();
   await page.getByRole("textbox", { name: "What should the skill do?" }).fill("Summarize a weekly status update in three bullets.");
   await script([{ text: WEEKLY }]);
-  await page.getByRole("button", { name: "Draft" }).click();
+  await page.getByRole("button", { name: "Generate draft" }).click();
 
   // The draft is there to read and change: a name, a line and instructions; nothing is kept until Create.
   const draft = page.getByRole("form", { name: "New skill" });
@@ -342,6 +342,23 @@ test("Studio localizes all six sections and the skill flow picker in both packs 
   } finally {
     await resetPreferences({ request });
     await capability(request, "automation.flow.delete", { id: flow.id });
+  }
+});
+
+test("the agent profile and shipped role summaries follow the interface language", async ({ page, request }) => {
+  try {
+    await setLanguage(request, "ja-JP");
+    await page.goto("/#/agent/profile");
+    await expect(page.getByRole("heading", { name: /ローカル ユーザー のエージェント/ })).toBeVisible();
+    await page.goto("/#/admin/p/copilot.skills");
+    const host = page.getByRole("article", { name: "会議を進行" });
+    await expect(host).toContainText("議題に沿って会議を進行");
+    await expect(page.getByRole("article", { name: "スペースを管理" })).toContainText("新しいメンバーを歓迎");
+    // The preview is translated. Publishing starts with the actual skill text.
+    await host.getByRole("button", { name: "「会議を進行」の組織版を公開" }).click();
+    await expect(page.locator("#cp-role-name")).toHaveValue("Host a meeting");
+  } finally {
+    await resetPreferences({ request });
   }
 });
 

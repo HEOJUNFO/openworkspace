@@ -1227,6 +1227,7 @@ export default {
   "admin.interface.confirmReloadNote": "Tab terbuka menampilkan banner tanpa mengganggu pekerjaan agar anggota memuat ulang saat siap.",
   "admin.interface.confirmTitle": "Ubah tata letak organisasi?",
   "admin.interface.lead": "Pilih tata letak dan warna default organisasi.",
+  "admin.interface.defaultPalettePolicy": "Kebijakan palet warna default organisasi",
   "admin.interface.lockPalette": "Kunci palet untuk semua anggota",
   "admin.interface.lockPaletteHint": "Anggota tetap dapat beralih antara mode terang dan gelap, tetapi tidak dapat mengganti palet organisasi.",
   "admin.interface.packHeading": "Paket antarmuka",

@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import type { IBaseSnapshot } from "@univerjs/core";
 import { downloadSnapshot, openProduct, saved, startEmpty } from "./support/workspace";
+import { resetPreferences, setLanguage } from "./support/localization";
 
 test.beforeEach(startEmpty);
+test.afterEach(resetPreferences);
 
 test("two catalog copies own independent records, attachment references and a working restock filter", async ({ page }) => {
   test.setTimeout(100_000);
@@ -52,4 +54,26 @@ test("a receipt changes the total and outstanding amount on the contract dashboa
   await expect(page.getByText("$72,450", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("$110,130", { exact: true })).toBeVisible();
   await saved(page, 80_000);
+});
+
+test("Chinese contract records still drive the dashboard after reopening in English", async ({ page, request }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1520, height: 946 });
+  await setLanguage(request, "zh-CN");
+  await page.goto("/#/base");
+  await page.getByRole("button", { name: /^合同跟踪/ }).click();
+  await expect(page.locator(".save-status")).toContainText("已保存到云端硬盘", { timeout: 60_000 });
+  await page.getByText("回款情况", { exact: true }).click();
+  await expect(page.getByText("$71,450", { exact: true })).toBeVisible();
+  await setLanguage(request, "en-US");
+  await page.reload();
+  await saved(page, 60_000);
+  const data: IBaseSnapshot = (await downloadSnapshot(page)).data;
+  const table = data.tables[data.tableOrder[0]];
+  expect(table.name).toBe("应收账款");
+  expect(table.records[table.recordOrder![0]].values[table.primaryFieldId]).toBe("Oriel / 装修");
+  const filter = Object.values(table.views).find(view => view.name === "逾期款项")!.filter!.conditions[0];
+  expect(Object.values(table.records).filter(record => record.values[filter.fieldId] === filter.operand)).toHaveLength(2);
+  await page.getByText("回款情况", { exact: true }).click();
+  await expect(page.getByText("$71,450", { exact: true })).toBeVisible();
 });

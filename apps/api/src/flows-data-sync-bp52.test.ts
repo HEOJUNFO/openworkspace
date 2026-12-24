@@ -703,6 +703,22 @@ for (const engine of ["sqlite", "postgres"] as const) {
     await fail("automation.dataconnection.personal.disable", { id: eastPersonalHttp.id }, 403, eastUser);
     await fail("automation.dataconnection.delete", { id: eastPersonalHttp.id }, 403, ada);
 
+    const byOwner = await ok<DataConnectionView>("automation.dataconnection.update", {
+      id: eastPersonalHttp.id, enabled: false,
+    }, eastUser);
+    assert.equal(byOwner.disabledBy, byOwner.ownerUserId);
+    assert.equal(byOwner.disabledReason, undefined);
+    await ok("automation.dataconnection.update", { id: eastPersonalHttp.id, enabled: true }, eastUser);
+    const byAdmin = await ok<DataConnectionView>("automation.dataconnection.personal.disable", {
+      id: eastPersonalHttp.id,
+    }, ada);
+    assert.equal(byAdmin.disabledBy, "ada");
+    assert.equal(byAdmin.disabledReason, undefined);
+    const oldDefault = "Disabled by organization administrator.";
+    const annotated = await ok<DataConnectionView>("automation.dataconnection.personal.disable", {
+      id: eastPersonalHttp.id, reason: oldDefault,
+    }, ada);
+    assert.equal(annotated.disabledReason, oldDefault);
     await ok("automation.dataconnection.personal.disable", {
       id: eastPersonalHttp.id,
       enabled: false,

@@ -1227,6 +1227,7 @@ export default {
   "admin.interface.confirmReloadNote": "در زبانه‌های باز، نواری بدون وقفه در کار به اعضا یادآوری می‌کند هر زمان آماده بودند صفحه را دوباره بارگذاری کنند.",
   "admin.interface.confirmTitle": "چیدمان سازمان تغییر کند؟",
   "admin.interface.lead": "چیدمان و رنگ‌های پیش‌فرض سازمان را انتخاب کنید.",
+  "admin.interface.defaultPalettePolicy": "خط‌مشی پالت رنگ پیش‌فرض سازمان",
   "admin.interface.lockPalette": "قفل کردن پالت رنگ برای همهٔ اعضا",
   "admin.interface.lockPaletteHint": "اعضا همچنان می‌توانند بین حالت روشن و تیره جابه‌جا شوند، ولی نمی‌توانند پالت رنگ سازمان را تغییر دهند.",
   "admin.interface.packHeading": "بستهٔ رابط کاربری",

@@ -1227,6 +1227,7 @@ export default {
   "admin.interface.confirmReloadNote": "Offene Tabs zeigen einen Hinweis zum Neuladen an, ohne die Arbeit zu unterbrechen. Mitglieder wählen den Zeitpunkt selbst.",
   "admin.interface.confirmTitle": "Layout der Organisation wechseln?",
   "admin.interface.lead": "Wählen Sie Layout und Standardfarben für Ihre Organisation.",
+  "admin.interface.defaultPalettePolicy": "Organisationsrichtlinie zur Standardfarbpalette",
   "admin.interface.lockPalette": "Farbpalette für alle Mitglieder sperren",
   "admin.interface.lockPaletteHint": "Mitglieder können weiterhin zwischen hellem und dunklem Modus wechseln, aber die Farbpalette der Organisation nicht ändern.",
   "admin.interface.packHeading": "Oberflächenpaket",

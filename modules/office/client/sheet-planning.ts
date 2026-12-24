@@ -1,6 +1,8 @@
-import { sheetLayout } from "./sheet-layout";
+import type { Formatters } from "@open-workspace/intl/format";
+import type { SheetTexts } from "./sheet-texts.ts";
+import { sheetLayout } from "./sheet-layout.ts";
 
-export function priorities() {
+export function priorities(t: SheetTexts["matrix"]) {
   const ink = "#383045", shell = "#f7f5f8";
   const grid = sheetLayout("2 × 2", ink, [16, 231, 112, 105, 80, 140, 140, 140, 140, 16]);
   const { band, put, rowHeight, heading } = grid;
@@ -8,20 +10,20 @@ export function priorities() {
     ["#f8cfc8", "#fff2ee", "#7f302e"], ["#f6db8f", "#fff7df", "#71520e"],
     ["#c5dcc0", "#ecf6e9", "#2e5436"], ["#bcdbe8", "#eef6fc", "#294c63"],
   ];
-  const names = ["Do now", "Schedule", "Delegate", "Reconsider"];
+  const names = [t.now, t.schedule, t.delegate, t.reconsider];
   rowHeight(1, 16);
   rowHeight(2, 48);
-  band(2, 2, 4, "Task priorities", ink, "#ffffff", 20);
-  band(2, 6, 4, "Set importance and urgency to 1 for yes or 0 for no.", shell, ink);
+  band(2, 2, 4, t.title, ink, "#ffffff", 20);
+  band(2, 6, 4, t.hint, shell, ink);
   rowHeight(3, 12);
-  heading(4, ["Task", "Important", "Urgent", "Key"], ink);
+  heading(4, [t.task, t.important, t.urgent, t.key], ink);
   const tasks = [
-    "Repair payment flow", "Prepare summer brief",
-    "Reserve meeting space", "Test new color themes",
-    "Confirm supplier quote", "Plan mentoring sessions",
-    "Update guest list", "Rearrange office plants",
-    "Approve launch copy", "Review quarterly goals",
-    "Check event name tags", "Plan the next survey",
+    t.payment, t.summer,
+    t.meeting, t.themes,
+    t.quote, t.mentoring,
+    t.guests, t.plants,
+    t.launch, t.goals,
+    t.badges, t.survey,
   ];
   const flags = [[1, 1], [1, 0], [0, 1], [0, 0], [1, 1], [1, 0], [0, 1], [0, 0], [1, 1], [1, 0], [0, 1], [1, 0]];
   // The key combines a quadrant and an ordinal within it. Changing either input reflows both lists.
@@ -45,23 +47,22 @@ export function priorities() {
     grid.rules.push({ range: "E5:E20", condition: `=AND(E5>${base},E5<${base + 100})`, color, fill: top });
   });
   rowHeight(21, 12);
-  band(22, 2, 8, "Each quadrant shows the first seven matching tasks. The count includes all tasks in the list.", shell, ink, 10);
+  band(22, 2, 8, t.summary, shell, ink, 10);
   return grid;
 }
 
-export function editorial() {
+export function editorial(t: SheetTexts["editorial"], dates: Formatters) {
   const ink = "#1b3156", peach = "#ffddbc", pale = "#eef3fd", brown = "#7d3816";
   const grid = sheetLayout("2026", ink, [18, ...Array<number>(7).fill(113), 122, 122, 18]);
   const { band, put, rowHeight, stat } = grid;
   rowHeight(1, 14);
   rowHeight(2, 49);
-  band(2, 2, 5, "Editorial calendar", ink, "#ffffff", 20);
+  band(2, 2, 5, t.title, ink, "#ffffff", 20);
   put(2, 7, "=DATE(2026,6,1)", { fill: "#33547e", color: "#ffffff", size: 16, format: "yyyy-mm", bold: true }, 2);
-  band(2, 9, 2, "Posts by channel", peach, brown);
+  band(2, 9, 2, t.byChannel, peach, brown);
   rowHeight(3, 10);
-  const formatter = Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
   for (let day = 0; day < 7; day++) {
-    put(4, 2 + day, formatter.format(Date.UTC(2026, 5, 1 + day)), { fill: day < 5 ? ink : peach, color: day < 5 ? "#ffffff" : brown, bold: true });
+    put(4, 2 + day, dates.plainDate(`2026-06-0${day + 1}`, { weekday: "short" }), { fill: day < 5 ? ink : peach, color: day < 5 ? "#ffffff" : brown, bold: true });
   }
   const first = "DATE(YEAR($G$2),MONTH($G$2),1)";
   for (let week = 0; week < 6; week++) {
@@ -77,24 +78,24 @@ export function editorial() {
     }
     grid.rules.push({ range: `B${r + 1}:H${r + 1}`, condition: `=ISNUMBER(B${r + 1})`, fill: peach, color: brown });
   }
-  const channels = ["Blog", "Social", "Video", "Email"];
+  const channels = [t.blog, t.social, t.video, t.email];
   channels.forEach((name, i) => {
     const r = 4 + 2 * i;
     const value = `=COUNTIFS(C20:C35,I${r},B20:B35,">="&${first},B20:B35,"<"&DATE(YEAR(G2),MONTH(G2)+1,1))`;
     stat(r, 9, name, value, i % 2 ? pale : "#dae9ff", ink);
   });
-  stat(12, 9, "Scheduled", "=SUM(I5,I7,I9,I11)", ink, "#ffffff");
+  stat(12, 9, t.scheduled, "=SUM(I5,I7,I9,I11)", ink, "#ffffff");
   rowHeight(17, 10);
-  band(18, 2, 9, "Set the month in G2. Numbers under dates count scheduled pieces. Use the channel names from the right.", pale, ink, 10);
-  const headings = ["Day", "Channel", "Story", "Owner",
-    "Format", "Stage"];
+  band(18, 2, 9, t.hint, pale, ink, 10);
+  const headings = [t.day, t.channel, t.story, t.owner,
+    t.format, t.stage];
   [2, 3, 4, 8, 9, 10].forEach((col, i) => band(19, col, col === 4 ? 4 : 1, headings[i], ink));
-  const titles = ["A week inside our studio", "Studio tour in sixty seconds",
-    "Choosing local materials", "A letter from the team",
-    "From sketch to shelf", "Three ways to reuse a box",
-    "Meet the makers", "A guide to our new collection"];
-  const formats = ["Article", "Gallery", "Clip", "Letter"];
-  const stages = ["Published", "Review", "Draft"];
+  const titles = [t.studio, t.tour,
+    t.materials, t.team,
+    t.sketch, t.reuse,
+    t.makers, t.collection];
+  const formats = [t.article, t.gallery, t.clip, t.letter];
+  const stages = [t.published, t.review, t.draft];
   const days = [2, 4, 4, 8, 10, 12, 16, 19];
   const channelIds = [0, 2, 1, 3, 0, 1, 2, 0];
   for (let i = 0; i < 16; i++) {

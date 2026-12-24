@@ -7,6 +7,10 @@ import { ExchangeFormat } from "@univerjs-pro/exchange-client";
 import { createUniver } from "@univerjs/presets";
 import { dressComments } from "./comment-look";
 import { localTemplate, templateStyles } from "./templates";
+import { loadSheetTexts } from "./sheet-texts";
+import { prepareStarter, starterLocale } from "./starter-locale";
+import { deriveContext } from "@open-workspace/intl/context";
+import { formatters } from "@open-workspace/intl/format";
 import { commandBridge, packLanguage, univerLocale, watermarkControl } from "./commands";
 import { watchPermissionAlerts } from "./permission-alerts";
 import { editorLocale, markContentLanguage } from "./locale";
@@ -55,8 +59,21 @@ export interface SheetSession extends EditorSession {
 export const phone = true;
 export const prepareLocale = (locale: string) => sheetLocales[packLanguage(locale)]();
 
+async function starterFor(id: string, template: string, locale: string) {
+  return prepareStarter(locale, async () => {
+    const { uiLocale, formatLocale } = await starterLocale(id, locale);
+    const [starters, text] = await Promise.all([import("./sheet-starters"), loadSheetTexts(uiLocale)]);
+    // Template periods and DATE formulas refer to the same Gregorian year in every region.
+    const { context } = deriveContext({ uiLocale, formatLocale, calendar: "gregory", timeZone: "UTC" });
+    return starters.sheetStarter(template, text, formatters(context));
+  });
+}
+
 export const mount: MountEditor<SheetSession> = async (container, file, data, options) => {
   const { locale, formFactor } = options;
+  const template = !options.collaboration && !data ? localTemplate(file.templateId, locale) : undefined;
+  const starter = template?.kind === "sheet" && !template.rows
+    ? await starterFor(file.id, template.id, locale) : undefined;
   const placed = editorLocale(locale);
   const resolvedLicense = resolveLicense(Boolean(options.collaboration));
   // The content's language is the document's own, set on it, not the reader's (GLB-035).
@@ -88,9 +105,6 @@ export const mount: MountEditor<SheetSession> = async (container, file, data, op
     if (together) await together.prepare(univer, univerAPI, "sheet", options, file, container);
     const loaded = together && await together.loadUnit(univer, "sheet", file.id, !options.view) ? univerAPI.getWorkbook(file.id) : null;
     if (together && !loaded) throw new Error(translate("office.loadFailure.sheet", locale));
-    const template = !together && !data ? localTemplate(file.templateId, locale) : undefined;
-    const starter = template?.kind === "sheet" && !template.rows
-      ? (await import("./sheet-starters")).sheetStarter(template.id) : undefined;
     const initial = data ? rebindSnapshotUnitId(data as IWorkbookData, file.id) : starter?.initial;
     const workbook = loaded || univerAPI.createWorkbook({ ...initial, id: file.id, name: file.name });
     const model = univer.__getInjector().get(IUniverInstanceService).getUnit<WorkbookModel>(file.id);
@@ -99,9 +113,9 @@ export const mount: MountEditor<SheetSession> = async (container, file, data, op
       "AI",
       (prompt: unknown) => {
         const text = typeof prompt === "string" ? prompt.trim() : "";
-        return text ? `AI: ${text.slice(0, 60)}` : "AI: enter a prompt";
+        return text ? `AI: ${text.slice(0, 60)}` : translate("office.sheetAi.emptyPrompt", locale);
       },
-      "Call the workspace AI model from a cell. Evaluate via the Sheets assistant.",
+      translate("office.sheetAi.functionHelp", locale),
     );
     // A mention is off inside a formula (MN2, decision 0094 point 4): the panel does not open there, and a cell whose
     // text was made a formula while it holds a mention is kept open with the reason; the server refuses it anyway.

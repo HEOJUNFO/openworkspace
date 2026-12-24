@@ -59,9 +59,6 @@ export function TaskOverview({ work, files }: { work: Work; files: AppPageProps[
     await load();
   });
   const time = (at: number) => displayDateTime(at);
-  const agentLabel = agent?.owner?.name
-    ? t("workspace.agentAvatar.ownerOf", { agent: agent.name, person: agent.owner.name })
-    : status?.agent.label ?? agent?.name ?? "";
   const heldByMonthlyBudget = status?.state === "idle" && status.failures.some(failure => failure.budgetPeriod === "month");
   const running = Boolean(status?.current.length) && status?.state !== "stopped";
   const canCheck = status?.proactive.on && !running && !heldByMonthlyBudget && (status.state === "idle" || status.state === "outsideHours");
@@ -76,7 +73,7 @@ export function TaskOverview({ work, files }: { work: Work; files: AppPageProps[
     {status === null && <p className={modelsConfigured ? "cp-error" : "ag-empty"} role={modelsConfigured ? "alert" : "status"}>{error || t("copilot.work.noAgent")}</p>}
     {status && <>
       <header className="ag-head">
-        {agent && <AgentFaceView face={agent.face} seed={agent.id} size={56} state={faceOf[status.state] ?? "idle"} label={agentLabel} still={status.state === "stopped" || status.state === "suspended"}/>}
+        {agent && <AgentFaceView face={agent.face} seed={agent.id} size={56} state={faceOf[status.state] ?? "idle"} label={agent.label} still={status.state === "stopped" || status.state === "suspended"}/>}
         <div className="ag-who">
           <h1 className="ag-name">{status.agent.name}</h1>
           <p className="ag-state" data-state={status.state}>

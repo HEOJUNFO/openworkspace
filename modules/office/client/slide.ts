@@ -57,6 +57,8 @@ import { UniverSlidesExchangeClientPlugin } from "@univerjs-pro/slides-exchange-
 import "@univerjs-pro/slides-exchange-client/facade";
 import { dressComments } from "./comment-look";
 import { localTemplate, templateStyles } from "./templates";
+import { prepareStarter, starterLocale } from "./starter-locale";
+import { loadSlideTexts } from "./slide-texts";
 import { resolveLicense } from "./license";
 import { registerExchangeClient } from "./pro";
 import { commandBridge, packLanguage, univerLocale } from "./commands";
@@ -399,7 +401,11 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
     const template = localTemplate(file.templateId, locale);
     const templatePages = !together && !data && template?.kind === "slide"
       ? template.slides?.map(({ title }) => createSlideByLayout({ layoutType: SlidePageLayoutTypeEnum.Blank, name: title }))
-        ?? await (await import("./slide-starters")).starterSlides(template.id)
+        ?? await prepareStarter(locale, async () => {
+          const { uiLocale } = await starterLocale(file.id, locale);
+          const [starters, text] = await Promise.all([import("./slide-starters"), loadSlideTexts(uiLocale)]);
+          return starters.starterSlides(template.id, text);
+        })
       : undefined;
     const initial = data ? rebindSnapshotUnitId(data as ISlideData, file.id) : undefined;
     const deck = loaded || api.createPresentation({

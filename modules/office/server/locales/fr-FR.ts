@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name} (IA)",
+  "office.starter.pending": "Une personne ayant accès en écriture doit terminer la création du fichier à partir du modèle. Réessayez dans un instant.",
   "office.author.app": "{name} (application)",
   "office.author.delegated": "{person} via {app} (IA)",
   "office.covers.browser": "Le service de couvertures nécessite un navigateur Chromium (`pnpm covers`).",

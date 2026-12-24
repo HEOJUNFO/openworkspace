@@ -1227,6 +1227,7 @@ export default {
   "admin.interface.confirmReloadNote": "В открытых вкладках появится ненавязчивое предложение перезагрузить страницу в удобный момент.",
   "admin.interface.confirmTitle": "Изменить макет организации?",
   "admin.interface.lead": "Выберите макет и цвета по умолчанию для организации.",
+  "admin.interface.defaultPalettePolicy": "Политика организации для палитры по умолчанию",
   "admin.interface.lockPalette": "Зафиксировать палитру для всех участников",
   "admin.interface.lockPaletteHint": "Участники по-прежнему смогут переключаться между светлым и тёмным режимами, но не смогут менять палитру организации.",
   "admin.interface.packHeading": "Пакет интерфейса",

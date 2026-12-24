@@ -78,6 +78,7 @@ export default {
   "sites.admin.release": "Versione {number}, pubblicata il {when}",
   "sites.admin.remove": "Rimuovi",
   "sites.admin.removeItem": "Rimuovi l’elemento {number}",
+  "sites.admin.cannotReadLogo": "Impossibile leggere il file del logo.",
   "sites.admin.removeLogo": "Rimuovi il logo",
   "sites.admin.removeNamed": "Rimuovi {name}",
   "sites.admin.save": "Salva",

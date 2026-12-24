@@ -59,6 +59,9 @@ import { capability, providerId } from "@open-workspace/client-core/surface";
 import type { MenuGroup } from "@open-workspace/client-core/ui/menu";
 import { phoneFor } from "./phone";
 import { boardResourceRegistrations } from "./board-resources";
+import { prepareStarter, starterLocale } from "./starter-locale";
+import { loadBoardTexts } from "./board-texts";
+import { templateById } from "./templates";
 import { rebindSnapshotUnitId } from "./snapshot-unit";
 
 // Boards uses the same internal document for shapes, standalone text and connector labels.
@@ -348,8 +351,15 @@ export const mount: MountEditor<BoardSession> = async (container, file, data, op
     const loaded = together && await together.loadUnit(univer, "board", file.id, !options.view) ? api.getBoard(file.id) : null;
     if (together && !loaded) throw new Error(translate("office.loadFailure.board", locale));
     const initial = getBoardsEmptySnapshot(file.id, file.name);
-    if (!together && !data && file.templateId) {
-      await (await import("./board-starters")).populateBoard(initial, file.templateId);
+    const template = !together && !data ? templateById(file.templateId) : undefined;
+    if (template?.kind === "board") {
+      await prepareStarter(locale, async () => {
+        const { uiLocale } = await starterLocale(file.id, locale);
+        const [starters, { surface }, text] = await Promise.all([
+          import("./board-starters"), import("./board-layout"), loadBoardTexts(uiLocale),
+        ]);
+        await starters.populateBoard(template.id, text, (name, color) => surface(initial, name, color, uiLocale));
+      });
     }
     const board = loaded || api.createBoard({ ...(data ? rebindSnapshotUnitId(data as Data, file.id) : initial), id: file.id, name: file.name });
     return {

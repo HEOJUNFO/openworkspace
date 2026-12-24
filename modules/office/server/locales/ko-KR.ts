@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name}(AI)",
+  "office.starter.pending": "편집자가 템플릿으로 파일 만들기를 완료해야 합니다. 잠시 후 다시 시도하세요.",
   "office.author.app": "{name}(앱)",
   "office.author.delegated": "{person}({app}을 통해, AI)",
   "office.covers.browser": "표지 서비스에는 Chromium 브라우저가 필요합니다(`pnpm covers`).",

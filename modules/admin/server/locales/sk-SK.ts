@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: Aktivované núdzové zastavenie organizácie",
   "admin.notify.emergencyStop.activatedBody": "Zastavenie aktivoval používateľ {actor}. Dôvod: {reason}. Proaktívne spúšťanie agenta pracovného priestoru a automatické opravy AIOps sú pozastavené.",
   "admin.notify.emergencyStop.lifted": "Núdzové zastavenie organizácie zrušené",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "Zastavenie zrušil používateľ {actor}{note}. Proaktívne spúšťanie agenta pracovného priestoru a kontroly AIOps sa môžu obnoviť.",
   "admin.notify.incident.opened": "Prevádzkový incident ({severity}): {title}",
   "admin.notify.incident.openedBody": "Incident komponentu {component} bol postúpený držiteľom oprávnenia {privilege}. Na diagnostiku otvorte centrum upozornení v správe.",
