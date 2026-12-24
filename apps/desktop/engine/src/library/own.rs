@@ -155,6 +155,7 @@ pub fn tone(hertz: f32, loud: f32, start: u32) -> AudioFrame<'static> {
         samples_per_channel: long,
     }
 }
+#[cfg(any(test, feature = "testing"))]
 pub fn source() -> NativeAudioSource {
     NativeAudioSource::new(AudioSourceOptions::default(), RATE, 1, 0)
 }
@@ -260,7 +261,9 @@ mod tests {
             let began = Instant::now();
             let (told, over) = channel();
             let factory = library.factory.clone();
-            let tell = Box::new(move |()| drop(told.send(())));
+            let tell = Box::new(move |()| {
+                let _ = told.send(());
+            });
             let watch = say(factory, library.hold(), sound, tell);
             assert_eq!(over.recv_timeout(Duration::from_secs(10)), Ok(()), "{rate}");
             assert!(began.elapsed() >= Duration::from_millis(850), "{rate}");
@@ -302,7 +305,9 @@ mod tests {
             samples: vec![0; RATE as usize],
         };
         let (told, over) = channel();
-        let tell = Box::new(move |()| drop(told.send(())));
+        let tell = Box::new(move |()| {
+            let _ = told.send(());
+        });
         drop(say(library.factory.clone(), library.hold(), sound, tell));
         // What it was given to goes with it.
         assert_ne!(over.recv_timeout(Duration::from_secs(3)), Err(Timeout));
