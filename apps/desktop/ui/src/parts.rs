@@ -528,6 +528,7 @@ pub struct Ask {
     pub careful: bool,
     /// Its only button closes it.
     pub closes: bool,
+    /// Whether something written would be lost if it closed now.
     pub unsaved: Option<Unsaved>,
 }
 pub type Unsaved = Rc<dyn Fn(&App) -> bool>;
