@@ -187,9 +187,9 @@ fn designs_a_template() {
         let step = word("组织业务负责人", "Organization business head");
         tour.click(&format!("choose {step}"));
         settle(&mut tour);
-        let last = tour.names();
-        let last = last.iter().filter(|name| name.starts_with("up "));
-        let last = last.last().expect("a step that can move").clone();
+        let names = tour.names();
+        let mut steps = names.iter().filter(|name| name.starts_with("up "));
+        let last = steps.next_back().expect("a step that can move").clone();
         press(&mut tour, DESIGN, &last);
         settle(&mut tour);
         press(&mut tour, DESIGN, &last.replacen("up", "down", 1));
