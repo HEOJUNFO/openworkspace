@@ -572,6 +572,7 @@ async fn letters(stages: &Stages) {
          <table border='1' cellpadding='8'><tr><td>Left</td><td>Right</td></tr></table>\
          <p><a id='link' href='https://elsewhere.example/letter'>Read on</a></p>\
          <img src='http://{from}/open.png' width='80' height='40'>\
+         <img id='carried' src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='>\
          <script>document.getElementById('said').textContent = 'A script ran';</script>\
          <img src='x' onerror=\"document.getElementById('said').textContent = 'A script ran'\">\
          <meta http-equiv='refresh' content='0;url=https://elsewhere.example/led'>"
@@ -609,6 +610,8 @@ async fn letters(stages: &Stages) {
         .run("return document.getElementById('said').textContent")
         .await;
     assert_eq!(said, "Forty people came.");
+    let carried = "return String(document.getElementById('carried').naturalWidth)";
+    assert_eq!(page.run(carried).await, "1");
     // The place the stage began at is no app of this shell's.
     browsed();
     page.click("document.getElementById('link')").await;
