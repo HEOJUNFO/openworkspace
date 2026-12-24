@@ -31,7 +31,7 @@ pub fn agents() -> Entry {
     texts();
     Entry {
         id: "agents",
-        name: "agents.title",
+        name: "agents.own.name",
         icon: "verified_user",
         module: "identity",
         routes: &["agents"],
