@@ -27,8 +27,9 @@ fn routes(style: Style) {
     tour.wait("lobby");
     moment(&mut tour);
     tour.shot("lobby-link");
+    // The lobby is left to where the person came from.
     tour.click("back");
-    tour.wait("new-meeting");
+    tour.wait("people");
     open(&mut tour, &format!("m/{code}"));
     tour.wait("lobby");
     open(&mut tour, &format!("join/{running}"));
