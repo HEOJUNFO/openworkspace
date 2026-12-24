@@ -571,7 +571,6 @@ impl Render for Timeline {
         };
         let back = self.is_away().then(|| {
             let latest = icon_button("latest", "arrow_downward", cx.text("chat.latest"))
-                .outline()
                 .on_click(cx.listener(|this, _, window, cx| this.latest(window, cx)));
             let paint = cx.paint();
             div()

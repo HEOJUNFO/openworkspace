@@ -368,7 +368,6 @@ impl Timeline {
         let complete = (reminder.can_complete && !done).then(|| {
             let (id, item) = (post.id.clone(), reminder.todo.clone());
             Button::new(SharedString::from(format!("complete {id}")))
-                .outline()
                 .small()
                 .label(cx.text("chat.tasks.markDone"))
                 .on_click(cx.listener(move |_, _, window, cx| {
@@ -414,11 +413,7 @@ impl Timeline {
             let button = Button::new(SharedString::from(format!("{decision} {id}")))
                 .small()
                 .label(cx.text(label));
-            let button = if yes {
-                button.primary()
-            } else {
-                button.outline()
-            };
+            let button = if yes { button.primary() } else { button };
             button
                 .disabled(busy)
                 .on_click(cx.listener(move |this, _, window, cx| {
