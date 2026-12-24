@@ -336,6 +336,7 @@ mod tests {
                 include_str!("../call/panels/host.rs"),
                 include_str!("../call/panels/info.rs"),
                 include_str!("../call/panels/people.rs"),
+                include_str!("../call/panels/recording.rs"),
                 include_str!("../call/room.rs"),
                 include_str!("../call/share.rs"),
                 include_str!("../call/stage.rs"),

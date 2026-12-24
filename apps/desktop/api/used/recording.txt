@@ -1,5 +1,8 @@
+recording.call.get
 recording.recording.delete
 recording.recording.export
 recording.recording.get
 recording.recording.list
 recording.recording.share
+recording.recording.start
+recording.recording.stop

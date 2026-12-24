@@ -7,20 +7,24 @@ mod files;
 mod host;
 mod info;
 mod people;
+mod recording;
 
 pub use people::admit;
+pub use recording::Recording;
 
 use self::{chat::Chat, host::Host, info::Info, people::People};
 use super::Room;
 use gpui::{
-    AnyElement, AnyView, App, AppContext, Div, Entity, IntoElement, ParentElement, Styled, Window,
-    div, px,
+    AnyElement, AnyView, App, AppContext, Context, Div, Entity, IntoElement, ParentElement,
+    SharedString, Styled, Subscription, Task, Window, div, px,
 };
 use gpui_component::scroll::ScrollableElement;
+use ows_api::Capability;
 use ows_ui::{
-    Paints, Words,
+    Calls, Paints, Words,
     parts::{chip, column},
 };
+use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Panel {
@@ -28,16 +32,20 @@ pub enum Panel {
     People,
     Chat,
     Host,
+    Recording,
 }
 
 impl Panel {
     /// Its name in menus and for a tour, its icon, and its title.
-    pub fn named(self) -> (&'static str, &'static str, &'static str) {
+    pub fn named(self, meeting: bool) -> (&'static str, &'static str, &'static str) {
         match self {
             Self::Info => ("info", "info", "meet.info.title"),
             Self::People => ("people", "group", "meet.people.title"),
             Self::Chat => ("chat", "chat", "meet.chat.title"),
             Self::Host => ("host", "security", "meet.host.title"),
+            // What is recorded of a meeting becomes its notes.
+            Self::Recording if meeting => ("recording", "edit_note", "meet.recording.notesTitle"),
+            Self::Recording => ("recording", "radio_button_checked", "meet.recording.title"),
         }
     }
 }
@@ -47,6 +55,7 @@ pub struct Panels {
     room: Entity<Room>,
     open: Option<(Panel, AnyView)>,
     pub chat: Entity<Chat>,
+    pub recording: Entity<Recording>,
 }
 
 impl Panels {
@@ -54,6 +63,7 @@ impl Panels {
         Self {
             open: None,
             chat: cx.new(|cx| Chat::new(room.clone(), window, cx)),
+            recording: cx.new(|cx| Recording::new(room.clone(), cx)),
             room: room.clone(),
         }
     }
@@ -70,6 +80,7 @@ impl Panels {
             (Panel::People, true),
             (Panel::Chat, true),
             (Panel::Host, room.hosts() && room.is_meeting()),
+            (Panel::Recording, self.recording.read(cx).is_there()),
         ];
         let there = all.into_iter().filter(|(_, there)| *there);
         there.map(|(panel, _)| panel).collect()
@@ -84,6 +95,7 @@ impl Panels {
                 Panel::People => cx.new(|cx| People::new(room, window, cx)).into(),
                 Panel::Chat => self.chat.clone().into(),
                 Panel::Host => cx.new(|cx| Host::new(room, cx)).into(),
+                Panel::Recording => self.recording.clone().into(),
             };
             (panel, view)
         });
@@ -107,6 +119,56 @@ impl Panels {
                 .into_any_element(),
         })
     }
+}
+
+/// What a panel does when something is pressed: the workspace is asked, what went wrong is said in the panel, and what
+/// the panel shows is read again.
+#[derive(Default)]
+pub struct Doing {
+    pub busy: bool,
+    pub problem: Option<SharedString>,
+}
+pub trait Does: Sized + 'static {
+    fn doing(&mut self) -> &mut Doing;
+    fn read(&mut self, cx: &mut Context<Self>);
+
+    fn act<C: Capability>(
+        &mut self,
+        input: C::Input,
+        window: &Window,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+    ) {
+        *self.doing() = Doing {
+            busy: true,
+            problem: None,
+        };
+        cx.call_in::<C>(window, input, |this, answer, window, cx| {
+            this.doing().busy = false;
+            match answer {
+                Ok(_) => then(this, window, cx),
+                Err(error) => this.doing().problem = Some(cx.problem(&error)),
+            }
+            this.read(cx);
+        });
+        cx.notify();
+    }
+}
+
+/// Reads something now, again when the workspace tells of it, and this many seconds after the last time.
+pub fn beat<V: 'static>(
+    kinds: &'static [&'static str],
+    seconds: u64,
+    cx: &mut Context<V>,
+    read: fn(&mut V, &mut Context<V>),
+) -> (Subscription, Task<()>) {
+    let beats = cx.spawn(async move |view, cx| {
+        while view.update(cx, &read).is_ok() {
+            let timer = cx.background_executor().timer(Duration::from_secs(seconds));
+            timer.await;
+        }
+    });
+    (cx.follow(kinds, read), beats)
 }
 
 /// The mark of what an agent does or says: whoever sees it knows that it is no person.

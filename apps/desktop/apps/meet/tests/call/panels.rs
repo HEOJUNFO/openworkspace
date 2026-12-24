@@ -1,4 +1,4 @@
-//! What the people in a call do beside talking: files in their messages.
+//! What the people in a call do beside talking: files in their messages, and recording it.
 
 use super::*;
 use ows_client::transfer::{self, Destination, media_type};
@@ -160,4 +160,119 @@ fn files_in_the_light() {
 #[ignore = "needs a workspace with a media service"]
 fn files_in_the_dark() {
     files("slack:dark", Language::Chinese);
+}
+
+/// Ada starts recording and stops it, and Grace's side and hers say so while it lasts.
+fn recorded(look: &str, language: Language) {
+    let Some(place) = Workspace::known() else {
+        return;
+    };
+    let ada = place.api("ada");
+    let (code, link) = meeting(&ada, "Quarterly planning", "open");
+    let on = [Control::Microphone, Control::Camera];
+    let grace = Other::joins(place.api("grace"), &code, &on, false);
+    let mut tour = place.tour("records", look, language, SIZE);
+    enter(&mut tour, &link);
+    tour.wait("join");
+    tour.click("microphone");
+    tour.click("join");
+    tour.wait(&format!("seen {}", grace.participant));
+    tour.click("recording");
+    tour.wait("start-recording");
+    tour.pass(Duration::from_millis(600));
+    tour.shot("before");
+    tour.click("start-recording");
+    tour.wait("include-video");
+    tour.pass(Duration::from_millis(500));
+    tour.shot("asks");
+    tour.click("confirm");
+    tour.wait("recorded");
+    let state = |who: &Api| {
+        let read = who.call_value("recording.call.get", &json!({ "call": grace.id }));
+        read.unwrap()["recording"].clone()
+    };
+    let until = |tour: &mut Tour, wanted: &str| {
+        let began = Instant::now();
+        while state(&grace.api)["state"] != wanted {
+            let now = state(&grace.api);
+            assert!(began.elapsed() < Duration::from_secs(40), "{wanted}: {now}");
+            tour.pass(Duration::from_millis(200));
+        }
+    };
+    until(&mut tour, "recording");
+    assert_eq!(state(&grace.api)["mode"], "audio");
+    tour.wait("add-video");
+    tour.pass(Duration::from_millis(600));
+    tour.shot("runs");
+    // From now on with pictures, in the same recording.
+    tour.click("add-video");
+    tour.wait("recording-quality");
+    tour.pass(Duration::from_millis(500));
+    tour.shot("adds-video");
+    tour.click("confirm");
+    tour.wait_gone("add-video");
+    assert_eq!(state(&grace.api)["mode"], "tracks");
+    tour.pass(Duration::from_millis(3000));
+    tour.shot("with-video");
+    tour.click("close-panel");
+    tour.pass(Duration::from_millis(500));
+    tour.shot("told");
+    tour.click("recording");
+    tour.click("stop-recording");
+    tour.wait("confirm");
+    tour.pass(Duration::from_millis(500));
+    tour.shot("stops");
+    tour.click("confirm");
+    tour.wait("start-recording");
+    tour.wait_gone("recorded");
+    tour.pass(Duration::from_millis(600));
+    tour.shot("after");
+    let now = state(&ada);
+    let states = ["finalizing", "ready", "partial"];
+    assert!(states.contains(&now["state"].as_str().unwrap()), "{now}");
+    end_for_all(&mut tour);
+    tour.wait("over meet.ended.ended");
+}
+
+#[test]
+#[ignore = "needs a workspace with a media service and a recorder"]
+fn a_recorded_meeting_in_the_light() {
+    recorded("google:light", Language::English);
+}
+#[test]
+#[ignore = "needs a workspace with a media service and a recorder"]
+fn a_recorded_meeting_in_the_dark() {
+    recorded("slack:dark", Language::Chinese);
+}
+
+/// The workspace has a recorder, and it does not answer.
+#[test]
+#[ignore = "needs a workspace whose recorder is not running"]
+fn a_recorder_that_is_not_there() {
+    let Some(place) = Workspace::known() else {
+        return;
+    };
+    let (code, link) = meeting(&place.api("ada"), "Quarterly planning", "open");
+    let grace = Other::joins(place.api("grace"), &code, &[Control::Camera], false);
+    let mut tour = place.tour("lost", "google:dark", Language::English, SIZE);
+    enter(&mut tour, &link);
+    tour.click("join");
+    tour.wait(&format!("seen {}", grace.participant));
+    tour.click("recording");
+    tour.click("start-recording");
+    tour.wait("include-video");
+    tour.pass(Duration::from_millis(500));
+    tour.click("confirm");
+    tour.wait("recorded");
+    let began = Instant::now();
+    while !tour.sees("recording-lost") {
+        assert!(began.elapsed() < Duration::from_secs(100), "nobody is told");
+        tour.pass(Duration::from_millis(500));
+    }
+    tour.pass(Duration::from_millis(600));
+    tour.shot("told");
+    tour.click("forgive-recording");
+    tour.wait_gone("recording-lost");
+    end_for_all(&mut tour);
+    tour.wait("over meet.ended.ended");
 }

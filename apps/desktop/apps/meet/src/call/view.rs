@@ -95,6 +95,8 @@ impl CallView {
             let panels = Panels::new(&self.room, window, cx);
             // What is counted or told of them stands on the bar and over the stage.
             cx.observe(&panels.chat, |_, _, cx| cx.notify()).detach();
+            cx.observe(&panels.recording, |_, _, cx| cx.notify())
+                .detach();
             self.panels = Some(panels);
             window.focus(&self.focus, cx);
         }
@@ -124,7 +126,7 @@ impl CallView {
         let panels = self.panels.as_ref()?;
         let (panel, body) = (panels.open()?, panels.body()?);
         let paint = cx.paint();
-        let (_, _, title) = panel.named();
+        let (_, _, title) = panel.named(self.room.read(cx).is_meeting());
         Some(
             column()
                 .flex_none()

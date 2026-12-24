@@ -253,7 +253,7 @@ impl CallView {
                 } else {
                     ("hand", "back_hand", "meet.control.raiseHand")
                 });
-                items.extend(panels.iter().map(|panel| panel.named()));
+                items.extend(panels.iter().map(|panel| panel.named(now.is_meeting())));
             }
             items.push(if speaker {
                 ("layout", "grid_view", "meet.layout.grid")
@@ -305,7 +305,7 @@ impl CallView {
             _ => {
                 let offered = self.panels.as_ref().map(|panels| panels.offered(cx));
                 let mut offered = offered.into_iter().flatten();
-                if let Some(panel) = offered.find(|panel| panel.named().0 == id) {
+                if let Some(panel) = offered.find(|panel| panel.named(true).0 == id) {
                     self.show(panel, window, cx);
                 }
             }
@@ -333,6 +333,7 @@ impl CallView {
         };
         let paint = dark(cx);
         let room = self.room.read(cx);
+        let meeting = room.is_meeting();
         let waiting = room.waiting().count();
         let people = match waiting {
             0 => super::tiles::count(room.people().count(), room.complete),
@@ -341,7 +342,7 @@ impl CallView {
         let unread = panels.chat.read(cx).unread();
         let unread = (unread > 0).then(|| unread.min(99).to_string());
         let buttons = panels.offered(cx).into_iter().map(|panel| {
-            let (id, icon, text) = panel.named();
+            let (id, icon, text) = panel.named(meeting);
             let tone = if panels.open() == Some(panel) {
                 Tone::Plain
             } else {

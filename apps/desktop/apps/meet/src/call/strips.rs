@@ -3,7 +3,7 @@
 use super::{
     CallView, Room,
     look::{self, dark, filled},
-    panels::{Panel, admit},
+    panels::{Panel, Recording, admit},
 };
 use gpui::{
     AnyElement, App, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div,
@@ -79,6 +79,9 @@ impl CallView {
     pub(super) fn strips(&self, cx: &mut Context<Self>) -> Vec<Div> {
         let room = self.room.read(cx);
         let mut strips = vec![];
+        let panels = self.panels.as_ref().map(|it| it.recording.read(cx));
+        let lost = panels.and_then(|recording| recording.trouble(cx));
+        let told = panels.and_then(|recording| recording.told());
         let notice = room.notice();
         let elsewhere = room.elsewhere();
         let stopped = room.stopped_by_host() && elsewhere.is_none();
@@ -114,6 +117,42 @@ impl CallView {
             strips.push(
                 self.strip(icon, text, vec![], cx)
                     .named(format!("notice {notice}")),
+            );
+        }
+        // Everyone sees that they are recorded, for as long as they are.
+        if let Some(told) = told {
+            let paint = dark(cx);
+            let dot = symbol("radio_button_checked")
+                .size(px(18.))
+                .text_color(paint.error);
+            strips.push(
+                self.strip_of(dot, cx.text(told), vec![], cx)
+                    .named("recorded"),
+            );
+        }
+        if let Some(lost) = lost {
+            let mut actions = vec![];
+            if lost == "meet.call.recordingLost" {
+                actions.push(
+                    self.action("forgive-recording", "meet.close", cx, |view, _, cx| {
+                        if let Some(panels) = &view.panels {
+                            panels.recording.update(cx, Recording::forgive);
+                        }
+                    }),
+                );
+            } else if self.opened() != Some(Panel::Recording) {
+                actions.push(self.action(
+                    "see-recording",
+                    "meet.call.view",
+                    cx,
+                    |view, window, cx| {
+                        view.show(Panel::Recording, window, cx);
+                    },
+                ));
+            }
+            strips.push(
+                self.strip("error", cx.text(lost), actions, cx)
+                    .named("recording-lost"),
             );
         }
         if let Some((elsewhere, offer)) = elsewhere {
