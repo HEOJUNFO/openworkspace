@@ -122,3 +122,11 @@ chat.unread.get
 chat.unread.mark
 chat.upload.prepare
 chat.voice.get
+chat.agent.appoint
+chat.agent.ask
+chat.agent.mode.set
+chat.agent.sources
+chat.agent.stop
+chat.agent.update
+chat.call.start
+chat.voice.send

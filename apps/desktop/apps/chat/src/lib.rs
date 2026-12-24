@@ -577,13 +577,46 @@ impl Render for Chat {
 
 #[cfg(test)]
 mod tests {
+    /// What begins like the id of a text and is none, apart from the capabilities the client calls: names the server
+    /// gives, and names under which something is kept.
+    const NO_TEXTS: [&str; 10] = [
+        "chat.agent.decision",
+        "chat.agent.welcome",
+        "chat.externalMessaging",
+        "chat.externalSpaces",
+        "chat.groups",
+        "chat.join.admit",
+        "chat.message",
+        "chat.secretary.prepare",
+        "chat.section.places",
+        "chat.split",
+    ];
+
+    /// The code of a folder and of those in it.
+    fn read(folder: &std::path::Path, code: &mut Vec<String>) {
+        for file in std::fs::read_dir(folder).unwrap() {
+            let path = file.unwrap().path();
+            if path.is_dir() {
+                read(&path, code);
+            } else {
+                code.push(std::fs::read_to_string(path).unwrap());
+            }
+        }
+    }
+
     #[test]
     fn every_text_is_there_in_both_languages() {
-        let files = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap();
-        let read = |file: std::io::Result<std::fs::DirEntry>| {
-            std::fs::read_to_string(file.unwrap().path()).unwrap()
-        };
-        let code: Vec<String> = files.map(read).collect();
+        let mut code = vec![];
+        read(
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")),
+            &mut code,
+        );
+        let called = include_str!("../../../api/used/chat.txt").lines();
+        for word in called.chain(NO_TEXTS) {
+            for code in &mut code {
+                *code = code.replace(&format!("\"{word}\""), "\"\"");
+            }
+        }
         let code: Vec<&str> = code.iter().map(String::as_str).collect();
         ows_ui::texts::check(
             include_str!("../texts/en.json"),
