@@ -255,7 +255,10 @@ impl Tour {
     pub fn wait_gone(&mut self, name: &str) {
         let until = Instant::now() + PATIENCE;
         while self.sees(name) {
-            assert!(Instant::now() < until, "{name} is still on the screen");
+            if Instant::now() > until {
+                self.picture("lost");
+                panic!("{name} is still on the screen");
+            }
             self.pass(Duration::from_millis(60));
         }
     }

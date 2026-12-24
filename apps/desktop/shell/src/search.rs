@@ -58,7 +58,8 @@ pub struct Search {
     entries: Rc<Vec<Entry>>,
     input: Entity<InputState>,
     here: Vec<Found>,
-    there: Vec<Found>,
+    /// The answer of each part of the workspace, in the order they are shown.
+    there: Vec<Option<Vec<Found>>>,
     chosen: usize,
     asking: usize,
     turn: usize,
@@ -202,7 +203,8 @@ impl Search {
         }
     }
 
-    /// What the workspace finds. Each part answers for itself, so a slow one holds up no other.
+    /// What the workspace finds. Every part is asked at once. An answer is shown after those that stand above it, so that
+    /// nothing moves away from under the pointer.
     fn ask(&mut self, typed: String, cx: &mut Context<Self>) {
         let workspace = Workspace::of(cx);
         let has = |module: &str| workspace.has(module);
@@ -226,26 +228,20 @@ impl Search {
         }
         let turn = self.turn;
         self.asking = asks.len();
-        for ask in asks {
+        self.there = asks.iter().map(|_| None).collect();
+        for (part, ask) in asks.into_iter().enumerate() {
             cx.work(ask, move |this, found, _| {
                 if this.turn == turn {
                     this.asking -= 1;
-                    this.there.extend(found);
-                    let order = [
-                        "shell.find.people",
-                        "shell.find.messages",
-                        "shell.find.files",
-                        "shell.find.mail",
-                    ];
-                    this.there
-                        .sort_by_key(|found| order.iter().position(|group| *group == found.group));
+                    this.there[part] = Some(found);
                 }
             });
         }
     }
 
     fn found(&self) -> impl Iterator<Item = &Found> {
-        self.here.iter().chain(&self.there)
+        let there = self.there.iter().map_while(Option::as_ref);
+        self.here.iter().chain(there.flatten())
     }
 
     fn walk(&mut self, by: isize, cx: &mut Context<Self>) {
