@@ -135,6 +135,10 @@ impl Language {
     pub fn text(self, id: &str) -> SharedString {
         self.message_or_id(id).into()
     }
+    /// Whether there is a text of this id.
+    pub fn has(self, id: &str) -> bool {
+        self.message(id).is_some()
+    }
     fn message_or_id(self, id: &str) -> String {
         self.message(id).unwrap_or_else(|| {
             #[cfg(feature = "testing")]

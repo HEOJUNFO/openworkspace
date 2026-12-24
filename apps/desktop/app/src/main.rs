@@ -332,7 +332,10 @@ fn show(cx: &mut App) {
 mod tests {
     use gpui::AssetSource;
     use ows_ui::{Language, assets::Assets};
-    use std::collections::HashSet;
+    use std::{
+        collections::{BTreeSet, HashSet},
+        path::{Path, PathBuf},
+    };
 
     /// What the rail draws of an app is there, and no two apps answer to one address.
     #[test]
@@ -351,6 +354,59 @@ mod tests {
                 assert_ne!(language.text(app.name), app.name, "{} has a name", app.id);
             }
         }
+    }
+
+    /// Every text the code of any crate asks for by its id is there. A crate's own test knows the ids of that crate
+    /// alone, and a button named by an id that nobody has shows the id.
+    #[test]
+    fn every_text_is_there() {
+        fn sources(folder: &Path, all: &mut Vec<PathBuf>) {
+            for entry in std::fs::read_dir(folder).unwrap().flatten() {
+                let path = entry.path();
+                let name = entry.file_name();
+                if path.is_dir() {
+                    if name != "target" && name != "tests" {
+                        sources(&path, all);
+                    }
+                } else if path.extension().is_some_and(|kind| kind == "rs") {
+                    all.push(path);
+                }
+            }
+        }
+        super::texts();
+        crate::apps::all();
+        ows_shell::init();
+        ows_ui::texts::add(
+            include_str!("../../web/texts/en.json"),
+            include_str!("../../web/texts/zh-CN.json"),
+        );
+        let mut all = vec![];
+        sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join(".."), &mut all);
+        assert!(all.len() > 200, "the code is where it was");
+        let mut lost = BTreeSet::new();
+        for path in all {
+            let code = std::fs::read_to_string(&path).unwrap();
+            let mut before = "";
+            for (at, word) in code.split('"').enumerate() {
+                let asked = [".text(", ".text_with("]
+                    .iter()
+                    .any(|ask| before.trim_end().ends_with(ask));
+                let id = word.contains('.')
+                    && word
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || b".-_".contains(&byte))
+                    && !word.ends_with('.');
+                if at % 2 == 1
+                    && id
+                    && (asked || word.starts_with("ui."))
+                    && !Language::English.has(word)
+                {
+                    lost.insert(format!("{word} in {}", path.display()));
+                }
+                before = word;
+            }
+        }
+        assert!(lost.is_empty(), "these ids have no text: {lost:#?}");
     }
 
     #[test]
