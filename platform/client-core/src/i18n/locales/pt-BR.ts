@@ -1,4 +1,5 @@
 export default {
+  "workspace.capability.organization.starterpack.share": "Compartilhar espaço de demonstração",
   "workspace.capability.rtc.phone.configure": "Configurar a telefonia empresarial",
   "workspace.capability.rtc.phone.control": "Controlar chamada telefônica",
   "workspace.capability.rtc.phone.history": "Ver histórico de chamadas telefônicas",

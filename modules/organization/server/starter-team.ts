@@ -9,8 +9,10 @@ import type { Authorization } from "@open-workspace/server-core/authorization";
 import type { CapabilityRegistry } from "@open-workspace/server-core/capabilities";
 import type { AccountProvisioning } from "@open-workspace/server-core/scim";
 import type { OrganizationRepository } from "./repository.ts";
+import type { SeatManagement } from "./seats.ts";
 
 interface TeamOptions {
+  seats: SeatManagement;
   repository: OrganizationRepository;
   provisioning: () => AccountProvisioning | undefined;
   localChat: (workspace: string) => Promise<boolean>;
@@ -37,7 +39,7 @@ async function onlyMember(store: OrganizationRepository, context: ExecutionConte
 
 // The administrator chooses the pack and language. All participants, messages and recipients
 // come from the built-in case. No address, user id or conversation id is accepted from the client.
-export function starterTeams({ repository, provisioning, localChat, registry, authorization }: TeamOptions) {
+export function starterTeams({ repository, provisioning, localChat, registry, authorization, seats }: TeamOptions) {
   async function ready(context: ExecutionContext, ids: string[]) {
     const catalog = await registry()?.catalog(context, ids) ?? [];
     return new Set(catalog.filter(entry => entry.availability.state === "ready").map(entry => entry.id));
@@ -85,6 +87,7 @@ export function starterTeams({ repository, provisioning, localChat, registry, au
     await check();
     await repository.atomically(async store => {
       if (!await onlyMember(store, context)) throw new WorkspaceError("conflict", "The team has changed.");
+      await seats.assertSeatAvailable(store, workspace, profiles.length);
       for (const person of profiles) {
         await store.putMember(workspace, person.id, "member", "active", source, now);
         await store.updateMemberProfile(workspace, person.id, { title: person.title });
@@ -93,6 +96,7 @@ export function starterTeams({ repository, provisioning, localChat, registry, au
       await save(store);
     });
 
+    await seats.notifyThresholdIfNeeded(context, workspace);
     const speakers = people.map(person => sampleContext(context, person));
     const file = (kind: "sheet" | "doc" | "slide") => resources.sampleFileIds[pack.samples.findIndex(sample => sample.kind === kind)];
     // Only grant access to the three files created in this invocation, never to a previous application.
@@ -103,11 +107,8 @@ export function starterTeams({ repository, provisioning, localChat, registry, au
     const access = authorization();
     if (access) {
       for (const id of resources.sampleFileIds) {
-        for (const [index, person] of people.entries()) {
-          const comments = capabilities.has("office.comment.add")
-            && story.comments.some(note => note.speaker === index && file(note.kind) === id);
-          await access.grant(context, { workspace, type: "drive.file", id }, { kind: "user", id: person.id },
-            comments ? "commenter" : "viewer");
+        for (const person of people) {
+          await access.grant(context, { workspace, type: "drive.file", id }, { kind: "user", id: person.id }, "editor");
         }
       }
     }
@@ -165,7 +166,7 @@ export function starterTeams({ repository, provisioning, localChat, registry, au
         const start = nextHour + i * 24 * hour;
         const event = await call<{ id: string }>("calendar.event.create", {
           title: title + " · " + meeting.title + " (" + marker + ")",
-          description: meeting.description,
+          description: meeting.description, attendees: team.memberIds,
           attachments: resources.sampleFileIds.map(id => ({ type: "drive.file", id })),
           time: { kind: "instant", start: new Date(start).toISOString(), end: new Date(start + hour / 2).toISOString() },
           visibility: "private", busy: false, writeToExternal: false,
@@ -232,6 +233,8 @@ export function starterTeams({ repository, provisioning, localChat, registry, au
     if (team.flowId) await run("automation.flow.delete", { id: team.flowId });
     for (const event of team.eventIds) await run("calendar.event.delete", { event });
     const { pending, undo } = mentionHoldCapabilities;
+    const unclaimed = new Set((await repository.members(context.workspace, team.memberIds))
+      .filter(isStarterTeamMember).map(member => member.userId));
     const notices = await ready(context, ["notifications.notification.list", "notifications.notification.remove", pending, undo]);
     // The administrator may remove the pack while Office mentions are still in their undo window.
     // Cancel those first, then clean up any that were already delivered.
@@ -259,7 +262,7 @@ export function starterTeams({ repository, provisioning, localChat, registry, au
           limit: 100, since: appliedAt, ...(before ? { before } : {}),
         }) as { next?: string; notifications: { id: string; actor?: { id: string }; resource?: { type: string; id: string } }[] } | undefined;
         for (const notice of page?.notifications ?? []) {
-          if (!notice.actor || !team.memberIds.includes(notice.actor.id)) continue;
+          if (!notice.actor || !unclaimed.has(notice.actor.id)) continue;
           const ref = notice.resource;
           if (ref?.type === "chat.conversation" && rooms.includes(ref.id)) ids.push(notice.id);
           if (ref?.type === "drive.file" && fileIds.includes(ref.id)) ids.push(notice.id);
@@ -268,14 +271,19 @@ export function starterTeams({ repository, provisioning, localChat, registry, au
       } while (before);
       if (ids.length) await run("notifications.notification.remove", { ids });
     }
-    for (const conversation of team.directIds) await run("chat.conversation.clear", { conversation, hide: true });
+    for (const conversation of team.directIds) {
+      const people = await run("chat.member.list", { conversation }) as { id: string }[] | undefined;
+      if (people?.some(person => person.id !== context.actor.id && !unclaimed.has(person.id))) continue;
+      await run("chat.conversation.clear", { conversation, hide: true });
+    }
     if (team.groupId) await run("chat.conversation.leave", { conversation: team.groupId });
     if (team.spaceId) await run("chat.conversation.leave", { conversation: team.spaceId });
-    for (const userId of team.memberIds) {
-      const member = await repository.member(context.workspace, userId);
-      if (member && isStarterTeamMember(member)) await run("organization.member.remove", { userId });
-    }
+    for (const userId of unclaimed) await run("organization.member.remove", { userId, onlyIfUnclaimed: true });
   }
 
-  return { available, start, remove };
+  async function checkCapacity(workspace: string, pack: StarterPackDefinition, locale: StarterPackLanguage) {
+    await seats.assertSeatAvailable(repository, workspace, starterTeamScenario(pack, locale).people.length);
+  }
+
+  return { available, checkCapacity, start, remove };
 }

@@ -1,5 +1,10 @@
 export default {
   "meet.phone.target": "Ramal de destino",
+  "meet.phone.inactiveExtension": "{number} · Inativo",
+  "meet.phone.inactiveReason": "Um administrador precisa liberar o acesso deste membro antes que você possa ligar.",
+  "meet.phone.cardExtension": "Ramal: {number}",
+  "meet.phone.callExtension": "Ligar para o ramal {number} a partir de {from}",
+  "meet.phone.extensionUnavailable": "Este ramal não está mais disponível. Confira o cartão da pessoa e tente novamente.",
   "meet.phone.refused": "A chamada falhou. Confira o número e informe ao administrador o horário da chamada e o código de erro, se houver.",
   "meet.phone.hold": "Colocar em espera",
   "meet.phone.resume": "Retomar chamada",

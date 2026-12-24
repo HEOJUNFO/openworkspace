@@ -23,6 +23,8 @@ Deployment administrators can configure the installation's STUN and TURN URLs, c
 
 ### Business phone
 
+For PHONE-010, administrators [manage extensions by employee](../../docs/guides/trial-and-demo.md#set-up-a-members-phone). `rtc.phone.settings` and `rtc.phone.configure` use the same list of user IDs and numbers for all active employees. Installing a team initializes available numbers once. The server checks sign-in grants when preparing, starting, transferring and continuing calls. Status marks temporary access with `internalOnly` and unavailable sign-in with `inactive`. A temporary login allows internal calls throughout the organization. Revocation or expiry ends the call. The server stores no history for temporary participants. Activation preserves the employee’s current extension through template cleanup. A carrier line requires a separate grant.
+
 [OWS Phone](../../services/phone/README.md) adds optional audio extensions and company lines to Meet and Admin. The RTC module owns telephone permissions, routing, call leases and history. Its private Rust child owns WebRTC, SIP and RTP. Use `rtc.phone.status` and `rtc.phone.history` to inspect one's own service and calls. Live media control is restricted to interactive sessions. See [PHONE-001 to PHONE-018](../../docs/requirements-phone.md) and [the design](../../docs/design/phone.md).
 
 ### Running Meet on OWS media machines

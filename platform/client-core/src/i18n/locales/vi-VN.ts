@@ -1,4 +1,5 @@
 export default {
+  "workspace.capability.organization.starterpack.share": "Chia sẻ không gian làm việc mẫu",
   "workspace.capability.rtc.phone.configure": "Định cấu hình điện thoại doanh nghiệp",
   "workspace.capability.rtc.phone.control": "Điều khiển cuộc gọi điện thoại",
   "workspace.capability.rtc.phone.history": "Xem lịch sử cuộc gọi điện thoại",

@@ -1,4 +1,5 @@
 export default {
+  "workspace.capability.organization.starterpack.share": "分享示範工作區",
   "workspace.capability.rtc.phone.configure": "設定企業電話",
   "workspace.capability.rtc.phone.control": "控制電話通話",
   "workspace.capability.rtc.phone.history": "查看電話記錄",

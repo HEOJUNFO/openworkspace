@@ -1,3 +1,4 @@
+import type { StarterPackId } from "@open-workspace/core/starter-packs";
 import type { User } from "@open-workspace/core/api";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import type { ExpandedGroupMember, GroupModerationPolicy } from "@open-workspace/core/groups";
@@ -30,6 +31,10 @@ export interface MemberDuties {
 }
 
 export interface Memberships {
+  /** Only members of this exact, still-installed sample team, for administrator-issued sign-in. */
+  starterMemberIds?(workspace: string, packId: StarterPackId, spaceId: string): Promise<string[] | undefined>;
+  /** Active members of the installed starter team, in their original positions. Only live logins have a grant time. */
+  starterRoster?(workspace: string, now: number): Promise<{ userId: string; position: number; since?: number }[]>;
   registerDuties?(provider: MemberDuties): void;
   /** Reads membership inside the database transaction that is already active. */
   withTransactionReads?<T>(work: () => Promise<T>): Promise<T>;

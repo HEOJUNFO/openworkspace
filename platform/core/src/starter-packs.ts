@@ -183,6 +183,18 @@ export interface AppliedStarterPack {
   removedAt?: number;
 }
 
+/** Only the requesting administrator's prompt choice is visible outside storage. */
+export interface DemoShareStatus {
+  prompt: "first" | "minimized" | "hidden";
+}
+
+export type DemoShareAction = "minimize" | "hide";
+export type DemoShareInput = {
+  packId: StarterPackId;
+  spaceId: string;
+  action: DemoShareAction;
+};
+
 export interface StarterPackPreview {
   packId: StarterPackId;
   components: StarterPackComponent[];
@@ -2398,6 +2410,12 @@ const starterPackSummarySchema: JsonSchema = {
     simulatedCompanyId: { type: "string" },
     counts: starterPackPreviewSchema.properties && (starterPackPreviewSchema.properties as Record<string, JsonSchema>).counts,
     applied: appliedStarterPackSchema,
+    sharing: {
+      type: "object", required: ["prompt"], additionalProperties: false,
+      properties: {
+        prompt: { enum: ["first", "minimized", "hidden"] },
+      },
+    },
   },
 };
 
@@ -2482,7 +2500,7 @@ export const starterPackCapabilities = {
       additionalProperties: false,
       properties: {
         packId: { enum: [...starterPackIds], description: "Starter pack identifier to apply." },
-        withTeam: { type: "boolean", description: "Add the selected industry’s non-login sample team and conversations via HTTP to a single-member organization without consuming licensed seats. Requires a new pack, sample files and built-in Chat." },
+        withTeam: { type: "boolean", description: "Add the selected industry’s sample team and conversations via HTTP to a single-member organization. Each employee counts as an active member. Requires a new pack, sample files and built-in Chat." },
         components: {
           type: "array",
           uniqueItems: true,
@@ -2493,6 +2511,26 @@ export const starterPackCapabilities = {
       },
     },
     output: appliedStarterPackSchema,
+  },
+  share: {
+    ...starterPackAdminBase,
+    id: "organization.starterpack.share",
+    kind: "command",
+    effect: "write",
+    audited: true,
+    idempotent: false,
+    requires: { scopes: ["write"] },
+    acts: [{ act: "edit", resource: "organization.organization" }],
+    description: "Minimize or hide the requesting administrator's sample account prompt. Passwords are issued only on the signed-in account page.",
+    input: {
+      type: "object", required: ["packId", "spaceId", "action"], additionalProperties: false,
+      properties: {
+        packId: { enum: [...starterPackIds] },
+        spaceId: { type: "string", minLength: 1, maxLength: 256, description: "Installed sample team space." },
+        action: { enum: ["minimize", "hide"] },
+      },
+    },
+    output: { type: "object", additionalProperties: false, properties: {} },
   },
   remove: {
     ...starterPackAdminBase,
@@ -2518,6 +2556,20 @@ export const starterPackCapabilities = {
 
 /** Events published when a starter pack is applied to or removed from an organization. */
 export const starterPackEvents = {
+  sharing: {
+    type: "organization.starterpack.sharing",
+    version: 1,
+    resource: "organization.organization",
+    description: "An administrator issued or revoked temporary sample member access or dismissed the prompt.",
+    data: {
+      type: "object", required: ["packId", "action"], additionalProperties: false,
+      properties: {
+        packId: { enum: [...starterPackIds] },
+        memberId: { type: "string" },
+        action: { enum: ["create", "revoke", "minimize", "hide"] },
+      },
+    },
+  },
   applied: {
     type: "organization.starterpack.applied",
     version: 1,

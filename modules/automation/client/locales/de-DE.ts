@@ -1,4 +1,5 @@
 export default {
+  "flows.event.organization.starterpack.sharing": "Einstellungen für Demofreigabe geändert",
   "flows.event.rtc.phone.configured": "Einstellungen für Geschäftstelefonie geändert",
   "flows.event.rtc.phone.ended": "Geschäftlicher Anruf beendet",
   "flows.event.copilot.pendingchange.referencechanged": "Prüfverweis geändert",

@@ -1,5 +1,10 @@
 export default {
   "meet.phone.target": "Interno di destinazione",
+  "meet.phone.inactiveExtension": "{number} · Inattivo",
+  "meet.phone.inactiveReason": "Prima di poter chiamare questo membro, un amministratore deve abilitarne l’accesso.",
+  "meet.phone.cardExtension": "Interno: {number}",
+  "meet.phone.callExtension": "Chiama l’interno {number} da {from}",
+  "meet.phone.extensionUnavailable": "Questo interno non è più disponibile. Controlla la scheda della persona e riprova.",
   "meet.phone.refused": "Chiamata non riuscita. Controlla il numero e comunica all’amministratore l’ora della chiamata e l’eventuale codice di errore visualizzato.",
   "meet.phone.hold": "Metti in attesa",
   "meet.phone.resume": "Riprendi chiamata",

@@ -1,5 +1,10 @@
 export default {
   "meet.phone.target": "目標分機",
+  "meet.phone.inactiveExtension": "{number} · 未開通",
+  "meet.phone.inactiveReason": "管理員為此成員開通登入後即可撥打分機。",
+  "meet.phone.cardExtension": "分機號碼：{number}",
+  "meet.phone.callExtension": "從 {from} 致電分機 {number}",
+  "meet.phone.extensionUnavailable": "此分機已無法使用，請核對個人資料卡上的分機號碼後再試。",
   "meet.phone.refused": "未能接通。請核對號碼，並向管理員提供撥號時間及畫面上顯示的錯誤代碼。",
   "meet.phone.hold": "保留通話",
   "meet.phone.resume": "繼續通話",

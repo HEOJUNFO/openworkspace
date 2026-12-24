@@ -1,12 +1,20 @@
 import { lazy } from "react";
 import type { AppManifest } from "@open-workspace/client-core/apps";
 import { registerMessages } from "@open-workspace/client-core/i18n";
+import { registerPersonSection } from "@open-workspace/client-core/people/actions";
 import { FileVideo, Video } from "@open-workspace/client-core/ui/icons";
 
 import { registerResourceCardBody } from "@open-workspace/client-core/resource-card-slot";
 import { ScheduleCard } from "./ScheduleCard";
 
 registerResourceCardBody("meeting", ScheduleCard);
+registerPersonSection({
+  id: "phone-extension",
+  service: "meet",
+  applies: entry => entry.kind === "person" && !entry.guest && (!entry.memberState || entry.memberState === "active"),
+  Fact: lazy(() => import("./PhoneCard").then(module => ({ default: module.ExtensionFact }))),
+  Action: lazy(() => import("./PhoneCard").then(module => ({ default: module.ExtensionAction }))),
+});
 registerMessages("meet", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
   locale => import(`./locales/${locale}.ts`));
 

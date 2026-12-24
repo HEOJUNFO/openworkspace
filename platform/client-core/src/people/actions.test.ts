@@ -48,3 +48,15 @@ test("personActions and personSections hide active-only entries for departed and
   assert.deepEqual(personSections(departed).map((s) => s.id), ["test.section.departed"]);
   assert.deepEqual(personSections(erased).map((s) => s.id), ["test.section.departed"]);
 });
+
+test("a directory field and its control follow the same service and lifecycle rules (PEO-002)", () => {
+  const id = "test.directory.field";
+  registerPersonSection({ id, service: "example", Fact: () => null, Action: () => null });
+  const person: DirectoryCard = { kind: "person", id: "ada", name: "Ada Lovelace" };
+  const offered = (card: DirectoryCard, off?: string[]) => personSections(card, off).some(section => section.id === id);
+  assert.ok(offered(person));
+  assert.ok(!offered(person, ["example"]));
+  assert.ok(!offered({ ...person, memberState: "departed" }));
+  assert.ok(!offered({ ...person, memberState: "erased" }));
+  assert.ok(!offered({ ...person, kind: "group" }));
+});

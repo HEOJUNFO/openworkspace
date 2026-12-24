@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Avatar } from "@open-workspace/client-core/AccountMenu";
 import { useT } from "@open-workspace/client-core/i18n";
+import { Checkbox } from "@open-workspace/client-core/ui/Checkbox";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import {
   MAX_SEAT_LIMIT, MAX_SEAT_WARNING_PERCENT, MIN_SEAT_LIMIT, MIN_SEAT_WARNING_PERCENT,
@@ -27,7 +28,8 @@ export default function Account() {
   const [groupMembers, setGroupMembers] = useState<GroupMembersVisibility>("organization");
   const [failure, setFailure] = useState("");
   const [saved, setSaved] = useState(false);
-  const [seatLimit, setSeatLimit] = useState(300);
+  const [limited, setLimited] = useState(false);
+  const [seatLimit, setSeatLimit] = useState(MAX_SEAT_LIMIT);
   const [seatEnforcement, setSeatEnforcement] = useState<SeatEnforcement>("hard");
   const [seatWarning, setSeatWarning] = useState(80);
   const [seatBusy, setSeatBusy] = useState(false);
@@ -41,11 +43,12 @@ export default function Account() {
   }, [organization.answer]);
   useEffect(() => {
     if (!seats.answer) return;
-    setSeatLimit(seats.answer.limit);
+    setLimited(seats.answer.limit > 0);
+    setSeatLimit(seats.answer.limit || MAX_SEAT_LIMIT);
     setSeatEnforcement(seats.answer.enforcement);
     setSeatWarning(seats.answer.warningPercent);
   }, [seats.answer]);
-  const seatChanged = seats.answer && (seatLimit !== seats.answer.limit || seatEnforcement !== seats.answer.enforcement || seatWarning !== seats.answer.warningPercent);
+  const seatChanged = seats.answer && ((limited ? seatLimit : 0) !== seats.answer.limit || seatEnforcement !== seats.answer.enforcement || seatWarning !== seats.answer.warningPercent);
   const changed = organization.answer && (name.trim() !== organization.answer.name || policy !== organization.answer.joinPolicy
     || groupMembers !== (organization.answer.groupMembers ?? "organization"));
 
@@ -107,6 +110,7 @@ export default function Account() {
       <h2 id="og-seats-heading">{t("organization.seats.title")}</h2>
       <p className="ad-hint">{t("organization.seats.lead")}</p>
       <div className="og-card og-seat-summary">
+        {seats.answer.limit === 0 ? <strong>{t("organization.seats.unlimited", { active: seats.answer.activeSeats })}</strong> : <>
         <div className="og-seat-bar-head">
           <strong>{t("organization.seats.usage", { active: seats.answer.activeSeats, limit: seats.answer.limit, percent: seats.answer.utilizationPercent })}</strong>
           <span className={`ad-status og-seat-${seats.answer.status}`}>{t(`organization.seats.status.${seats.answer.status}`)}</span>
@@ -114,8 +118,9 @@ export default function Account() {
         <div className="og-seat-meter" role="progressbar" aria-valuenow={seats.answer.utilizationPercent} aria-valuemin={0} aria-valuemax={100}>
           <div className={`og-seat-fill og-seat-${seats.answer.status}`} style={{ width: `${Math.min(100, seats.answer.utilizationPercent)}%` }}/>
         </div>
+        </>}
         <div className="og-seat-stats">
-          <span>{t("organization.seats.available", { count: seats.answer.availableSeats })}</span>
+          {seats.answer.availableSeats !== null && <span>{t("organization.seats.available", { count: seats.answer.availableSeats })}</span>}
           <span>{t("organization.seats.suspended", { count: seats.answer.suspendedMembers })}</span>
           <span>{t("organization.seats.guests", { count: seats.answer.guests })}</span>
           <span>{t("organization.seats.pending", { count: seats.answer.pendingSeatInvitations })}</span>
@@ -128,7 +133,7 @@ export default function Account() {
         setSeatFailure("");
         setSeatSaved(false);
         capability<SeatOverview>("organization.seats.update", {
-          limit: seatLimit,
+          limit: limited ? seatLimit : 0,
           enforcement: seatEnforcement,
           warningPercent: seatWarning,
         }).then(() => {
@@ -137,6 +142,11 @@ export default function Account() {
         }).catch((error: unknown) => setSeatFailure(refusal(error))).finally(() => setSeatBusy(false));
       }}>
         <div className="ad-settings-group">
+        <label className="og-choice">
+          <Checkbox checked={limited} disabled={!reader.administers || seatBusy} onChange={event => setLimited(event.target.checked)}/>
+          <strong>{t("organization.seats.enable")}</strong>
+        </label>
+        {limited && <>
         <div className="ad-setting">
           <div className="ad-setting-head">
             <h3>{t("organization.seats.limitLabel")}</h3>
@@ -177,6 +187,7 @@ export default function Account() {
               onChange={(event) => setSeatWarning(Number(event.target.value))} required/>
           </div>
         </div>
+        </>}
         </div>
         {reader.administers && <div className="og-form-actions">
           <Failure text={seatFailure}/>

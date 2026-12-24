@@ -1,4 +1,5 @@
 export default {
+  "flows.event.organization.starterpack.sharing": "Zdieľanie ukážky sa zmenilo",
   "flows.event.rtc.phone.configured": "Nastavenia firemnej telefónie sa zmenili",
   "flows.event.rtc.phone.ended": "Firemný hovor sa skončil",
   "flows.event.copilot.pendingchange.referencechanged": "Odkaz na kontrolu sa zmenil",

@@ -114,6 +114,14 @@ A ceremony in progress (a passkey's challenge, a password that waits for its cod
 - **Binding to a provider.** When a company's provider is offered beside the own accounts, an organization's administrators confirm the rule `identity.providerBinding`: `address` binds an identity the provider vouches for, with a verified address, to the account of the workspace's own with that address when that account is an active member of the organization, at its first sign-in through the provider. Without the rule nothing is bound, and the provider's person is a new account, as before (ID-04). `identity.ownSignIn` off then refuses a password or a passkey for a bound account that is a member, with the reason, once the password or passkey was right. Binding keeps the account's id, so its files, memberships and agent stay where they were.
 - **The second step is not required yet by an organization** (Open).
 
+### Temporary sample member access (BP70, SET-015, discuss)
+
+The same-origin account route verifies the administrator’s session, workspace, installed roster and ordinary sample membership. A fresh, random temporary password is returned once and stored using the standard password hash. The username is an alias for the sample ID. It adds no mailbox, recovery identity or provider binding. The Chat link contains only the room and username. Credential issuance stays outside capability inputs and outputs. Events and audit records carry identifiers only.
+
+The normal password route checks the alias, password, sign-in requirements, transport policy and rate limits. Sessions are pinned to the original organization and expire within 24 hours of issuance. A stronger sign-in requirement blocks temporary password access. The session cannot authorize apps or enroll trusted browsers. Revocation removes the password and signs out existing sessions. Ending membership closes access.
+
+An organization administrator can issue an ordinary activation link to an employee’s work email. On completion, Identity rechecks membership and email ownership, creates the workspace login under the original user ID, revokes outstanding links, clears temporary credentials and sessions and saves the chosen password or passkey in the same transaction. A temporary password cannot be reused for activation. A failed activation leaves access unchanged.
+
 ## The workspace as a sign-in service for other tools (K8)
 
 [Decision 0059](../../docs/decisions/0059-accounts-of-the-workspaces-own.md), point 5; [requirements-accounts.md](../../docs/requirements-accounts.md) ACC-009 and ACT-06. The company's other tools sign people in with their workspace account over OpenID Connect, on the authorization server the workspace already is for its apps ([decision 0023](../../docs/decisions/0023-apps-sign-in-with-oauth.md)). Built after OpenID Connect Core 1.0, Discovery 1.0 and RP-Initiated Logout 1.0.

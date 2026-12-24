@@ -1,4 +1,5 @@
 export default {
+  "workspace.capability.organization.starterpack.share": "Condividi area di lavoro demo",
   "workspace.capability.rtc.phone.configure": "Configura la telefonia aziendale",
   "workspace.capability.rtc.phone.control": "Gestisci una telefonata",
   "workspace.capability.rtc.phone.history": "Mostra cronologia delle telefonate",

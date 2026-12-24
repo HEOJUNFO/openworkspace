@@ -1,4 +1,5 @@
 export default {
+  "workspace.capability.organization.starterpack.share": "Demo-Arbeitsbereich teilen",
   "workspace.capability.rtc.phone.configure": "Unternehmenstelefonie konfigurieren",
   "workspace.capability.rtc.phone.control": "Telefonanruf steuern",
   "workspace.capability.rtc.phone.history": "Telefonanrufliste anzeigen",

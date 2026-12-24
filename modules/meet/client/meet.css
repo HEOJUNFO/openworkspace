@@ -106,16 +106,86 @@
 .mh-calls-input:focus-within { border-color: var(--ow-color-primary); }
 .mh-calls-input input { flex: 1; min-width: 0; height: auto; padding: 0; border: 0; outline: 0; box-shadow: none; background: transparent; font: var(--ow-font-size-16)/var(--ow-font-line-24) var(--ow-font-family-body); color: var(--ow-color-on-surface); }
 .mh-calls-input input:focus { border: 0; box-shadow: none; }
+.mh-calls-search:has(.mh-recipients) {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "search call" "people clear";
+  gap: 14px 12px;
+}
+.mh-calls-search > .mh-calls-input { grid-area: search; }
+.mh-calls-search > .mh-pill { grid-area: call; }
+.mh-recipients {
+  grid-area: people; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 2px;
+  list-style: none; max-height: 128px; overflow: auto;
+}
+.mh-recipients > li {
+  display: inline-flex; align-items: center; min-width: 0; max-width: 100%; gap: 2px; padding: 2px;
+  background: var(--ow-color-surface-container-lowest); color: var(--ow-color-on-surface);
+  border: 1px solid var(--ow-color-outline-variant); border-radius: var(--ow-radius-pill);
+}
+.mh-recipients .pc-chip { min-width: 0; }
+.mh-recipients .pc-chip > .pc-trigger { padding-inline-end: 0; }
+.mh-recipients > li > button, .mh-clear {
+  display: inline-grid; place-items: center; border: 0; border-radius: var(--ow-radius-pill);
+  background: transparent; color: var(--ow-color-on-surface-variant);
+}
+.mh-recipients > li > button { flex: none; width: 24px; height: 24px; padding: 0; }
+.mh-clear {
+  grid-area: clear; align-self: start; justify-self: center; min-height: 38px; padding: 4px 12px;
+  font-weight: var(--ow-font-weight-medium); color: var(--ow-color-primary);
+}
+.mh-recipients > li > button:hover, .mh-clear:hover { background: var(--ow-color-state-hover); }
 .mh-calls-hero { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding-top: clamp(28px, 7vh, 84px); padding-inline: 16px; text-align: center; }
 .mh-calls-illustration { width: min(400px, 100%); line-height: 0; }
 .mh-calls-hero h2 { font: var(--ow-font-weight-regular) 45px/52px var(--ow-font-family-display); color: var(--ow-color-on-surface); letter-spacing: -0.01em; }
 .mh-calls-hero p { max-width: 640px; text-wrap: balance; font: var(--ow-font-weight-regular) var(--ow-font-size-22)/var(--ow-font-line-28) var(--ow-font-family-display); color: var(--ow-color-on-surface-variant); }
 .mh-calls-section { margin-top: 24px; padding: 16px 20px; border-radius: var(--ow-radius-16); background: var(--ow-color-surface-container-low); }
 .mh-calls-heading { display: flex; align-items: center; gap: 8px; margin: 0 0 8px !important; font: var(--ow-font-weight-medium) var(--ow-font-size-14)/var(--ow-font-line-20) var(--ow-font-family-body); color: var(--ow-color-on-surface-variant); }
-.mh-people li + li { border-top: 1px solid var(--ow-color-divider-soft); }
-.mh-people label { display: flex; align-items: center; gap: 14px; min-height: var(--ow-control-height-56); padding: 8px; border-radius: var(--ow-radius-12); cursor: pointer; transition: background-color var(--ow-motion-duration-short) var(--ow-motion-easing); }
-.mh-people label:hover { background: var(--ow-color-state-hover); }
-.mh-people span, .mh-history span { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.mh-people > li {
+  display: flex; align-items: center; gap: 8px; padding-inline-end: 8px; border-radius: var(--ow-radius-12);
+  transition: background-color var(--ow-motion-duration-short) var(--ow-motion-easing);
+}
+.mh-people > li + li { margin-top: 2px; }
+.mh-people > li:has(> label:hover) { background: var(--ow-color-state-hover); }
+.mh-people > li[data-selected="true"] {
+  background: color-mix(in srgb, var(--ow-color-secondary-container) 64%, var(--ow-color-surface-container-low));
+  color: var(--ow-color-on-secondary-container);
+}
+.mh-people > li[data-selected="true"]:has(> label:hover) {
+  background: var(--ow-color-secondary-container);
+}
+.mh-people > li > label {
+  display: flex; align-items: center; flex: 1; min-width: 0; gap: 12px;
+  min-height: var(--ow-control-height-56); padding: 8px; cursor: pointer;
+}
+.mh-identity, .mh-history span { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.mh-identity { gap: 2px; }
+.mh-identity > strong { font-weight: var(--ow-font-weight-medium); }
+.mh-identity > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.mh-people [data-selected="true"] .mh-identity small { color: inherit; }
+.mh-extension {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-height: 36px;
+  padding: 0 12px; font-variant-numeric: tabular-nums; font-weight: var(--ow-font-weight-medium);
+  border: 0; border-radius: var(--ow-radius-pill); background: var(--ow-color-surface); color: var(--ow-color-primary);
+}
+.mh-extension:hover:not(:disabled) { background: var(--ow-color-secondary-container); color: var(--ow-color-on-secondary-container); }
+.meet .mh-extension:disabled { background: transparent; color: inherit; opacity: 1; }
+.mh-people [data-selected="false"] .mh-extension[data-inactive="true"] { color: var(--ow-color-on-surface-variant); }
+@media (min-height: 720px) {
+  .mh-calls-card:has(.mh-recipients) { position: sticky; top: 0; z-index: 1; }
+  .mh-main:has(.mh-recipients) { scroll-padding-block-start: 284px; }
+}
+@media (max-width: 650px) {
+  .mh-calls-search:has(.mh-recipients) {
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "search search" "people people" "clear call"; gap: 12px 8px;
+  }
+  .mh-clear { align-self: center; justify-self: start; padding-inline: 8px; }
+  .mh-calls-search > .mh-pill { padding-inline: 12px; max-width: 46vw; height: auto; min-height: 44px; white-space: normal; }
+  .mh-recipients { max-height: 134px; }
+  .mh-recipients > li > button { width: 32px; height: 32px; }
+  .mh-calls-section:has(> .mh-people) { padding-inline: 10px; }
+  .mh-people > li { padding-inline-end: 4px; gap: 0; }
+  .mh-people > li > label { gap: 8px; }
+  .mh-extension { padding-inline: 6px; gap: 4px; }
+}
 .mh-history li:last-child { border-bottom: 0; }
 .mh-history-icon { display: inline-grid; place-items: center; flex: none; width: 40px; height: var(--ow-control-height-40); border-radius: var(--ow-radius-circle); background: var(--ow-color-surface-container-high); color: var(--ow-color-on-surface-variant); }
 .mh-quiet { color: var(--ow-color-on-surface-variant); }

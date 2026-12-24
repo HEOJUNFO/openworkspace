@@ -83,6 +83,8 @@ Proves: ACT-01 to ACT-05 (`apps/api/src/own-accounts.test.ts`, `tests/own-accoun
 
 Left: an organization requiring the second step, sessions listed and ended with a new-device notice, open registration and joining by domain for own accounts; a script `account:recover` in the root package.json for the recovery command.
 
+- [x] BP70, discuss. Issue a time-limited password for an existing sample member, verify it through ordinary sign-in and support individual revocation. Test in-place activation, a rejected password, old sessions and outstanding links.
+
 ## K8: The workspace as a sign-in service for other tools
 
 Needs: K1, K7. [Decision 0059](../../docs/decisions/0059-accounts-of-the-workspaces-own.md), [requirements-accounts.md](../../docs/requirements-accounts.md) ACC-009.

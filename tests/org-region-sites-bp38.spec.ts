@@ -38,17 +38,18 @@ test("BP38 ORG-BP-AT-01: 1-300 licensed seat capacity, enforcement controls, des
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/#/admin/p/organization.users");
     await expect(page.getByRole("heading", { name: "Users", exact: true, level: 1 })).toBeVisible();
-    await expect(page.getByText(/of 300 licensed seats used/)).toBeVisible();
+    await expect(page.getByText(/active members · No limit/)).toBeVisible();
     await assertNoHorizontalOverflow(page, "Users desktop");
 
     await page.getByRole("link", { name: "Seat settings", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Licensed seat capacity (1–300 seats)" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Member capacity" })).toBeVisible();
     await assertNoHorizontalOverflow(page, "Account settings desktop");
 
+    await page.getByRole("checkbox", { name: "Set a member limit" }).check();
     await page.getByLabel("Licensed seat limit (1–300)").fill("250");
     await page.getByLabel("Warning threshold (%)").fill("75");
     await page.getByRole("radio", { name: /Soft limit/ }).check();
-    await page.locator("section").filter({ hasText: "Licensed seat capacity (1–300 seats)" }).getByRole("button", { name: "Update seat settings", exact: true }).click();
+    await page.locator("section").filter({ hasText: "Member capacity" }).getByRole("button", { name: "Update seat settings", exact: true }).click();
     await expect(page.getByText(/of 250 licensed seats used/)).toBeVisible();
 
     // Reload to verify persisted seat configuration.
@@ -67,9 +68,9 @@ test("BP38 ORG-BP-AT-01: 1-300 licensed seat capacity, enforcement controls, des
     await setLanguage(request, "zh-CN");
     await page.goto("/#/admin/p/organization.account");
     await page.reload();
-    await expect(page.getByRole("heading", { name: "授权席位容量（1–300 席）" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "成员人数" })).toBeVisible();
   } finally {
-    await call(request, "organization.seats.update", { limit: 300, enforcement: "hard", warningPercent: 80 }).catch(() => undefined);
+    await call(request, "organization.seats.update", { limit: 0, enforcement: "hard", warningPercent: 80 }).catch(() => undefined);
     await resetPreferences({ request });
   }
 });

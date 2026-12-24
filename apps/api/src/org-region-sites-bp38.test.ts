@@ -127,13 +127,13 @@ for (const engine of engines) {
     assert.equal((await cap("organization.seats.get", {}, guest)).status, 403);
     assert.equal((await cap("organization.seats.update", { limit: 10 }, bob)).status, 403);
 
-    // 2. Default organization starts at 1-300 seat parity (default 300, hard enforcement, guest excluded from activeSeats).
+    // 2. Organizations start without a cap. Guests do not count.
     const initialRes = await cap("organization.seats.get", {}, ada);
     assert.equal(initialRes.status, 200);
     const initial = initialRes.body as SeatOverview;
     assert.equal(initial.minSeats, 1);
     assert.equal(initial.maxSeats, 300);
-    assert.equal(initial.limit, 300);
+    assert.equal(initial.limit, 0);
     assert.equal(initial.enforcement, "hard");
     assert.equal(initial.activeSeats, 2);
     assert.equal(initial.guests, 1);
@@ -194,7 +194,7 @@ for (const engine of engines) {
 
     // 8. Cross-org isolation: org-b is completely unaffected by default's seat settings & usage.
     const orgBSeats = (await cap("organization.seats.get", {}, carol)).body as SeatOverview;
-    assert.equal(orgBSeats.limit, 300);
+    assert.equal(orgBSeats.limit, 0);
     assert.equal(orgBSeats.activeSeats, 1);
     assert.equal(orgBSeats.status, "ok");
 
@@ -228,6 +228,19 @@ for (const engine of engines) {
     assert.equal(csv301Result.created, 0);
     assert.equal(csv301Result.errors, 1);
     assert.match(csv301Result.rows[0].error ?? "", /seat limit/i);
+
+    // Turn the optional cap off and verify both entry points above 300 members.
+    assert.equal((await cap("organization.seats.update", { limit: 0 }, ada)).status, 200);
+    assert.equal((await cap("organization.invitation.create", { email: "seat302@example.com", role: "member" }, ada)).status, 200);
+    const unrestricted = await cap(memberCsvImportCapability.id, {
+      dryRun: false, csv: "email,name,role\nseat301-csv@example.com,Seat 301,member\n",
+    }, ada);
+    assert.equal((unrestricted.body as MemberCsvImportResult).created, 1);
+    const counts = (await cap("organization.seats.get", {}, ada)).body as SeatOverview;
+    assert.equal(counts.activeSeats, 301);
+    assert.equal(counts.availableSeats, null);
+    assert.equal(counts.overLimitBy, 0);
+    assert.equal(counts.status, "ok");
   });
 
   test(`BP38 ORG-BP-AT-02: Employee directory admin (sharing, field visibility, editability, custom attributes & external rules) on ${label}`, { skip: needsPostgres(engine) }, async (context) => {

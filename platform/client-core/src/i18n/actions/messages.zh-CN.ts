@@ -1515,6 +1515,7 @@ export default {
   "workspace.capability.organization.starterpack.list": "列出启动包",
   "workspace.capability.organization.starterpack.preview": "预览启动包",
   "workspace.capability.organization.starterpack.remove": "移除启动包",
+  "workspace.capability.organization.starterpack.share": "分享示例工作区",
   "workspace.capability.organization.trusteddomain.add": "添加可信域名",
   "workspace.capability.organization.trusteddomain.list": "列出可信域名",
   "workspace.capability.organization.trusteddomain.remove": "移除可信域名",

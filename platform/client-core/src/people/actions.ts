@@ -41,6 +41,8 @@ export type PersonCardSection = {
   applies?(entry: DirectoryCard): boolean;
 } & (
   | { detail?: undefined; Component: ComponentType<{ card: DirectoryCard }> }
+  /** A live directory field and its companion control share the app's own state. */
+  | { detail?: undefined; Fact: ComponentType<{ card: DirectoryCard }>; Action: ComponentType<{ card: DirectoryCard }> }
   /** Load the detail only when the reader opens it on another person's directory card. */
   | { detail: { title: string; action: string; load: () => Promise<ComponentType<{ card: DirectoryCard }>> } }
 );

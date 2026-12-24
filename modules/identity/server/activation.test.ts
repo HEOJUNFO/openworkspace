@@ -7,6 +7,7 @@ import {
   accountProfileSettings,
   accountRoutes,
   ACTIVATION_CODE_LENGTH,
+  passwordPolicyKeys,
   type AccountStep,
   type ActivationSummary,
   type IssueActivationBatchOutput,
@@ -29,6 +30,7 @@ import {
 } from "./activation.ts";
 import type { AppsRepository } from "./apps-repository.ts";
 import { softwareAuthenticator } from "./authenticator.ts";
+import { sampleAccess } from "./sample-access.ts";
 import { ownAccounts } from "./own-accounts.ts";
 import type {
   AccountsRepository,
@@ -108,6 +110,11 @@ function makeActivationHarness(options: ActivationHarnessOptions = {}) {
     async isAdministrator(userId: string) {
       return deploymentAdmins.has(userId);
     },
+    async setSessionWorkspace(id: string, workspace: string) {
+      const session = sessions.get(id);
+      if (session) session.workspace = workspace;
+    },
+    async verifiedAccounts() { return new Map<string, string[]>(); },
     async identitiesOf() {
       return [];
     },
@@ -129,12 +136,25 @@ function makeActivationHarness(options: ActivationHarnessOptions = {}) {
       ownLogins.set(userId, { userId, email: lower, createdAt: now });
       return true;
     },
+    async temporaryPasswordTimes(ids: string[], after: number) {
+      const times = new Map<string, number>();
+      for (const id of ids) {
+        const stored = passwords.get(id);
+        if (stored && stored.changedAt > after && !ownLogins.has(id)) times.set(id, stored.changedAt);
+      }
+      return times;
+    },
     async password(userId: string) {
       return passwords.get(userId);
     },
     async putPassword(userId: string, hash: string, now: number, length?: number) {
       passwords.set(userId, { hash, changedAt: now, length });
     },
+    async removePassword(userId: string) { passwords.delete(userId); },
+    async removeSessionsOf(userId: string) {
+      for (const [id, session] of sessions) if (session.userId === userId) sessions.delete(id);
+    },
+    async signOut() {},
     async passwordHistory() {
       return [];
     },
@@ -323,6 +343,8 @@ function makeActivationHarness(options: ActivationHarnessOptions = {}) {
     published,
     sentMail,
     ownSvc,
+    memberships,
+    samples: sampleAccess({ repository, memberships, configuration, events }),
     call,
     advance: (ms: number) => { clock += ms; },
   };
@@ -684,4 +706,81 @@ test("activation HTTP routes verify email+code, employeeId, password policy, nam
   assert.equal(throttled.statusCode, 429);
   assert.equal(throttled.json().reason, "slow-down");
   assert.ok(Number(throttled.headers["retry-after"]) > 0);
+});
+
+test("BP70: a temporary sample login is bound to the installed member and never returned on a second read", async () => {
+  const memberId = "sample-2bed3878-c72d-46fb-8e0a-b122d88f14dc";
+  const { samples, memberships, repository, published } = makeActivationHarness({
+    memberships: { [memberId]: [{ id: "org-a", name: "Acme", role: "member" }] },
+  });
+  const input = { workspace: "org-a", packId: "small-team", spaceId: "discussion", action: "issue", memberId } as const;
+  const context = adminContext(input.workspace);
+  memberships.starterMemberIds = async (_, pack, space) => pack === input.packId && space === input.spaceId ? [memberId] : undefined;
+  memberships.membership = async () => ({ state: "active", role: "member", sample: true });
+  await assert.rejects(() => samples.manage(adminContext("org-a", "member"), input, NOW), { code: "forbidden" });
+  await assert.rejects(() => samples.manage(adminContext("org-b"), input, NOW), { code: "forbidden" });
+  await assert.rejects(() => samples.manage(context, { ...input, spaceId: "old" }, NOW), { code: "not_found" });
+  await assert.rejects(() => samples.manage(context, { ...input, memberId: context.actor.id }, NOW), { code: "forbidden" });
+  const { issued, active } = await samples.manage(context, input, NOW);
+  assert.ok(issued && issued.password.length >= 16);
+  assert.equal(issued.expiresAt, NOW + 24 * HOUR);
+  assert.equal(JSON.stringify(published).includes(issued.password), false);
+  assert.deepEqual(await samples.manage(context, { ...input, action: "list" }, NOW), { memberIds: [memberId], active });
+  await assert.rejects(() => samples.manage(context, input, NOW + HOUR), { code: "conflict" });
+  const stored = await repository.password(memberId);
+  assert.ok(stored?.hash.startsWith("scrypt:"));
+  assert.equal(await repository.ownAccountOf(memberId), undefined);
+  assert.equal((await samples.signIn(memberId, stored!.hash, NOW + HOUR))?.remaining, 23 * HOUR);
+  assert.equal(await samples.signIn(memberId, stored!.hash, issued.expiresAt), undefined);
+  memberships.membership = async () => ({ state: "suspended", role: "member", sample: true });
+  assert.equal(await samples.signIn(memberId, stored!.hash, NOW + HOUR), undefined);
+  memberships.membership = async () => ({ state: "active", role: "member", sample: true });
+  await samples.manage(context, { ...input, action: "revoke" }, NOW + HOUR);
+  assert.equal(await samples.signIn(memberId, stored!.hash, NOW + HOUR), undefined);
+  assert.equal(await repository.password(memberId), undefined);
+});
+
+test("BP70: activation replaces shared credentials in place and invalidates outstanding links", async t => {
+  const memberId = "sample-5bea5f89-a295-47fc-89a2-a7c89576d667";
+  const { repository, ownSvc, call, sessions, memberships, samples } = makeActivationHarness({
+    settings: { "org-a": { [passwordPolicyKeys.reuse]: true } },
+    memberships: { [memberId]: [{ id: "org-a", name: "Acme", role: "member" }] },
+  });
+  const admin = adminContext("org-a");
+  const email = "devon@example.com";
+  const input = { workspace: "org-a", packId: "small-team", spaceId: "team", action: "issue", memberId } as const;
+  await repository.putUser({ id: memberId, name: "Devon" }, NOW);
+  memberships.starterMemberIds = async () => [memberId];
+  memberships.membership = async () => ({ state: "active", role: "member", sample: !await repository.ownAccountOf(memberId) });
+  const issue = async (address: string) => (await call<IssueActivationBatchOutput>(accountCapabilities.issueActivationBatch.id, {
+    items: [{ userId: memberId, email: address }],
+  }, admin)).issued[0];
+  const temporary = (await samples.manage(admin, input, NOW)).issued!;
+  await assert.rejects(issue(temporary.username), { code: "invalid_input" });
+  const first = await issue("previous@example.com");
+  const current = await issue(email);
+  assert.equal(await repository.ownAccountOf(memberId), undefined);
+  const app = fastify();
+  t.after(() => app.close());
+  ownSvc.serve(app);
+  const post = (url: string, payload: object) => app.inject({ method: "POST", url, headers: { origin: ORIGIN }, payload });
+  const signIn = { email: temporary.username, password: temporary.password };
+  assert.equal((await post(accountRoutes.password, signIn)).statusCode, 200);
+  sessions.set("previous", { userId: memberId });
+  const grant = { email, code: current.code };
+  const oldHash = (await repository.password(memberId))!.hash;
+  assert.equal((await post(accountRoutes.activateLookup, grant)).json().hasCredentials, false);
+  assert.equal((await post(accountRoutes.activateComplete, { ...grant, password: "too" })).statusCode, 400);
+  assert.equal((await post(accountRoutes.activateComplete, { ...grant, password: temporary.password })).statusCode, 400);
+  assert.equal((await repository.password(memberId))!.hash, oldHash);
+  assert.equal((await post(accountRoutes.activateComplete, { ...grant, password: "petal linen forest river" })).statusCode, 200);
+  assert.equal(sessions.has("previous"), false);
+  assert.equal(await repository.ownAccountOf(memberId), email);
+  assert.equal((await repository.userProfile(memberId))?.email, email);
+  assert.equal((await post(accountRoutes.activateLookup, { email: first.email, code: first.code })).statusCode, 404);
+  assert.equal((await post(accountRoutes.password, signIn)).statusCode, 401);
+  assert.equal(await samples.signIn(memberId, oldHash, NOW), undefined);
+  await assert.rejects(samples.manage(admin, input, NOW), { code: "forbidden" });
+  await assert.rejects(samples.manage(admin, { ...input, action: "revoke" }, NOW), { code: "forbidden" });
+  assert.ok(await repository.password(memberId));
 });

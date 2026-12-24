@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { AdminPageProps } from "@open-workspace/client-core/admin";
 import { useSession } from "@open-workspace/client-core/account";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import BusinessPhone from "./BusinessPhone";
@@ -31,7 +32,17 @@ function CheckName({ id }: { id: string }) {
 }
 
 /** Apps › Calls. */
-export default function Calls() {
+export default function Calls({ route, settings }: AdminPageProps) {
+  const t = useT();
+  return <>
+    <h1>{t("admin.calls.title")}</h1>
+    <BusinessPhone key={route} network={route === "network"}>
+      <MeetingSettings settings={settings}/>
+    </BusinessPhone>
+  </>;
+}
+
+function MeetingSettings({ settings }: Pick<AdminPageProps, "settings">) {
   const t = useT();
   const locale = useLocale();
   const deployment = useSession()?.principal?.scopes.includes("admin");
@@ -47,9 +58,7 @@ export default function Calls() {
   useEffect(() => void load(), [load]);
 
   return <>
-    <h1>{t("admin.calls.title")}</h1>
     <p className="ad-lead">{t("admin.calls.lead")}</p>
-    <BusinessPhone/>
     {failure && <p className="ad-error" role="alert">{failure}</p>}
     {!report && !failure && <LoadingBar label={t("admin.loading")}/>}
     {deployment && <RelaySettings onSaved={() => void load()}/>}
@@ -82,5 +91,6 @@ export default function Calls() {
         <p><button type="button" className="ad-button" disabled={busy} onClick={() => void load()}>{t("admin.calls.again")}</button></p>
       </section>
     </>}
+    {settings}
   </>;
 }

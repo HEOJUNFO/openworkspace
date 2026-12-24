@@ -242,6 +242,8 @@ export interface AccountsRepository {
   removeSessionsOf(userId: string, except?: string): Promise<void>;
 
   password(userId: string): Promise<StoredPassword | undefined>;
+  /** Read grant times for unclaimed identities without loading password hashes. */
+  temporaryPasswordTimes(userIds: string[], after: number): Promise<Map<string, number>>;
   /**
    * Keeps a password's hash, set at `now`, with its length when known. A password that replaces another of a different
    * time sends the one before into the history; a rehash of the same password, given its own time, does not.

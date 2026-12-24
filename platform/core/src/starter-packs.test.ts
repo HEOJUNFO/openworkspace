@@ -362,9 +362,11 @@ test("each non-empty starter pack previews the same people and opening messages 
   }
 });
 
-test("only starter team identities without email are exempt from the member seat count", () => {
+test("template members count like other employees, independent of how they sign in", () => {
   const sample = { userId: "sample-example", source: "starter-team" };
-  assert.equal(consumesSeat("member", "active", sample), false);
+  assert.equal(consumesSeat("member", "active", sample), true);
+  assert.equal(consumesSeat("member", "suspended", sample), false);
+  assert.equal(consumesSeat("guest", "active", sample), false);
   assert.equal(consumesSeat("member", "active", { ...sample, source: "invite" }), true);
   assert.equal(consumesSeat("member", "active", { ...sample, userId: "regular-user" }), true);
   assert.equal(consumesSeat("member", "active", { ...sample, email: "member@example.com" }), true);

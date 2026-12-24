@@ -89,6 +89,8 @@ export interface ProvisionedAccount {
 export interface AccountProvisioning {
   /** New fictional directory identities only. No email, sign-in method, password, invite or session. */
   createSamplePeople?(profiles: { name: string; portraitKey: string }[], now: number): Promise<{ id: string; name: string }[]>;
+  /** Issued-at times of live temporary sign-ins, for members of an installed sample team only. */
+  sampleAccessTimes?(ids: string[], now: number): Promise<Map<string, number>>;
   /** Looks up an existing user account by email without creating one. */
   findAccountByEmail(email: string): Promise<{ userId: string; email: string; name: string } | undefined>;
   /**

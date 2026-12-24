@@ -2,7 +2,7 @@ import { resetPreferences, setLanguage } from "./support/localization";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { openAdminPage } from "./support/admin";
 import { STUB_KEY, startModelStub } from "./support/model-stub.mjs";
-import { SERVER } from "./support/workspace";
+import { clearAttention, SERVER } from "./support/workspace";
 
 /*
  * Admin › Apps › AI models (A1, A6), on the server that runs for the tests and so has the fixture module that declares
@@ -15,6 +15,8 @@ test.beforeAll(async () => { stub = await startModelStub(); });
 test.afterAll(async ({ request }) => { await clean(request); await stub.close(); });
 test.beforeEach(async ({ request }) => {
   await clean(request);
+  // A failed provider call in the fallback case can leave an incident over the next connection test.
+  await clearAttention(request);
   await fetch(`http://127.0.0.1:${stub.port}/stub/reset`, { method: "POST" });
 });
 

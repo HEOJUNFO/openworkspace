@@ -249,6 +249,10 @@ export function rtcModule(authority?: CallAuthority): ServerModule {
       };
       // Whatever changed a call, its media is made to match once the change is committed: ended, left, removed, stopped.
       const unlisten = bus.listen((event) => {
+        if (event.type === "organization.starterpack.applied" || event.type === "organization.starterpack.removed") {
+          void phone.syncExtensions(event.workspace).catch(err => app.log.error(err, "Updating employee extensions failed"));
+          return;
+        }
         if (!event.type.startsWith("rtc.") || event.type === "rtc.call.media" || typeof event.subject !== "string") return;
         // An admission cannot invalidate an existing track. Let the room watcher report the new revision
         // on its next pass instead of rescanning every device and subscription for each arrival.

@@ -46,6 +46,8 @@ On outside chat platforms, shared-room updates identify the installed Workspace 
 - Agents' appointments to one place (agent delegations), with the runs and requests bound to each
 - My agents: the page and the capabilities that say what a person's agents may do and what they did. It keeps no log of its own: activity is read from the audit record and the tasks
 
+- Temporary password sign-in for an installed sample member (BP70, discuss). Only a signed-in administrator can issue or revoke access. Employee activation replaces temporary sign-in on the same ID and signs out existing sessions.
+
 ## Offers to others
 
 - `identify(request)` and the execution context's actor

@@ -420,6 +420,10 @@ test("list returns all 16 starter packs and refuses non-administrator callers", 
     (error: unknown) => error instanceof WorkspaceError && error.code === "forbidden",
   );
   await assert.rejects(
+    () => registry.execute(starterPackCapabilities.share.id, { packId: "small-team", spaceId: "sample", action: "hide" }, ctx("u-member", "member")),
+    (error: unknown) => error instanceof WorkspaceError && error.code === "forbidden",
+  );
+  await assert.rejects(
     () => registry.execute(starterPackCapabilities.apply.id, { packId: "blank" }, ctx("u-member", "member")),
     (error: unknown) => error instanceof WorkspaceError && error.code === "forbidden",
   );

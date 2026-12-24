@@ -1,5 +1,10 @@
 export default {
   "meet.phone.target": "Docelowy numer wewnętrzny",
+  "meet.phone.inactiveExtension": "{number} · Nieaktywny",
+  "meet.phone.inactiveReason": "Administrator musi włączyć logowanie dla tej osoby, aby można było do niej zadzwonić.",
+  "meet.phone.cardExtension": "Numer wewnętrzny: {number}",
+  "meet.phone.callExtension": "Zadzwoń na numer wewnętrzny {number} z numeru {from}",
+  "meet.phone.extensionUnavailable": "Ten numer wewnętrzny nie jest już dostępny. Sprawdź kartę osoby i spróbuj ponownie.",
   "meet.phone.refused": "Nie udało się nawiązać połączenia. Sprawdź numer i podaj administratorowi godzinę połączenia oraz ewentualny kod błędu.",
   "meet.phone.hold": "Zawieś połączenie",
   "meet.phone.resume": "Wznów połączenie",

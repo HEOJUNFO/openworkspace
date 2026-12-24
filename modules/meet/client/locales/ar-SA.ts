@@ -1,5 +1,10 @@
 export default {
   "meet.phone.target": "الرقم الداخلي للوجهة",
+  "meet.phone.inactiveExtension": "{number} · غير مفعّل",
+  "meet.phone.inactiveReason": "يجب أن يفعّل المشرف تسجيل الدخول لهذا العضو قبل الاتصال به.",
+  "meet.phone.cardExtension": "الرقم الداخلي: {number}",
+  "meet.phone.callExtension": "الاتصال بالرقم الداخلي {number} من {from}",
+  "meet.phone.extensionUnavailable": "لم يعد هذا الرقم الداخلي متاحًا. راجع بطاقة الشخص وحاول مرة أخرى.",
   "meet.phone.refused": "تعذّر إجراء المكالمة. تحقّق من الرقم وأبلغ المشرف بوقت الاتصال ورمز الخطأ إن ظهر.",
   "meet.phone.hold": "تعليق المكالمة",
   "meet.phone.resume": "استئناف المكالمة",

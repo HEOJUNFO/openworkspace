@@ -1,4 +1,5 @@
 export default {
+  "workspace.capability.organization.starterpack.share": "Поделиться демопространством",
   "workspace.capability.rtc.phone.configure": "Настроить корпоративную телефонию",
   "workspace.capability.rtc.phone.control": "Управлять телефонным звонком",
   "workspace.capability.rtc.phone.history": "Посмотреть историю телефонных звонков",

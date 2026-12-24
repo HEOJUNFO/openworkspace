@@ -288,6 +288,8 @@ In a people or recipient picker, hover or tap the picture to inspect a result. W
 
 The project invitation editor was checked in Chrome at 1440 × 1060 and 390 × 844. Its card measured 320 × 288 px in both layouts. Every corner remained inside the viewport and above the dialog. Compact bylines use 20 px avatars, selected people use 24 px and directory rows use 32–36 px. Both skins use their existing card, spacing, elevation and theme tokens.
 
+An assigned extension uses a 20 px high badge aligned with the directory values. Its handset uses the same 20 px icon size and focus treatment as the other actions. In Chrome at 1440 and 390 px, the 320 px cards used 36 px buttons in Google and 32 px buttons in Slack. Google uses 40 px targets on touch devices. The [phone scenarios](../../tests/phone.spec.ts) check hover contrast and verify that inspecting a card never starts a call. See [OWS Phone](../design/phone.md) for the permission and routing checks.
+
 The shared people picker, the @ menu, the mention pill, the person card (PE1) and the group card (PE2) of `platform/client-core/src/people/` ( [requirements-people-and-mentions.md](../requirements-people-and-mentions.md)). They were built on 2026-11-24 from measures already recorded; nothing new was measured, and the comparison side by side with Google's is still to be made.
 
 | Part | Built after | Measures |

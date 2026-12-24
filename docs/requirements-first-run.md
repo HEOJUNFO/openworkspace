@@ -1,7 +1,7 @@
 # Open Workspace supplementary requirements: installing, the first run and the first day
 
-Version: 1.4
-Date: 2026-12-08
+Version: 1.6
+Date: 2026-12-24
 Main document: [Open Workspace architecture requirements](requirements.md) v1.2
 For: product, the installer and the command line, identity, the models module, organization, Copilot and the Workspace Agent, Admin, Mail, every module that has a step here, testing
 
@@ -55,7 +55,7 @@ With a model configured, the administrator can open their own agent explicitly f
 From the moment a model works, a second tab beside the steps offers to do them in conversation (hidden completely when no model is configured per BP70). The agent has the settings of Admin as context, each with its name, what it does, its value and where the value comes from, and proposes changes one at a time; nothing changes until the administrator confirms, each change is the capability Admin's own page calls, and each is in the audit. Three prompts are built in: setting up the company home as a Site; making the organization's groups and inviting its people from a list; and settings that fit a company of this size and country. The tab is optional, and the same help stays in Admin afterwards.
 
 **SET-015 P0 Into the workspace**
-A sample team opens its discussion in Chat. Each industry supplies its own roster, messages, meeting titles, tasks and workflow. Setup shows the number of sample members before installation. Simulated members cannot sign in, consume licensed seats or increase pooled storage capacity. Clean Slate leads to workspace entry. A person can use either path without configuring a model or a personal assistant.
+A sample team opens its discussion in Chat. Each industry supplies its own roster, messages, meeting titles, tasks and workflow. Setup shows the number of sample members before installation. On an installation with workspace accounts, an administrator can copy a link, username and temporary password for each simulated member. The recipient signs into that organization and joins the existing discussion without registration. The link alone grants no access. On loopback addresses the administrator opens sharing manually in Workbench or Admin. Calls can open the dialog for a specific employee. When available, the copied details include the employee’s extension and a link to Calls. Each template employee counts as an active member from installation, including in pooled storage. Sharing login details keeps the same identity. The organization directory shows internal extensions before sign-in is available. With valid temporary access, employees can call other extensions in the same organization. Temporary accounts cannot use outside lines, including through transfer. Completing employee activation ends temporary access and keeps the member and their current extension when the case is removed. Issuing an activation link alone does not preserve membership. Clean Slate leads to workspace entry. A person can use either path without configuring a model or a personal assistant.
 
 #### Track B: Personal onboarding (`#/onboarding` & `#/welcome/:id`)
 

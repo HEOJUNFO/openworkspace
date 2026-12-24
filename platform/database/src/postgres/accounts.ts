@@ -77,6 +77,14 @@ export function postgresAccounts(database: PostgresDatabase): AccountsRepository
       "SELECT issuer, subject FROM user_identities WHERE user_id = $1 ORDER BY issuer, subject", [userId])).rows.map((row) => ({ issuer: row.issuer, subject: row.subject })),
     async removeUser(on, id) { await on.query("DELETE FROM users WHERE id = $1", [id]); },
     async removeSessionsOf(on, userId, except = "") { await on.query("DELETE FROM sessions WHERE user_id = $1 AND id <> $2", [userId, except]); },
+    async temporaryPasswordTimes(on, userIds, after) {
+      const { rows } = await on.query<{ user_id: string; changed_at: number | string }>(`
+        SELECT p.user_id, p.changed_at FROM account_passwords p
+        WHERE p.user_id = ANY($1::text[]) AND p.changed_at > $2
+        AND NOT EXISTS (SELECT 1 FROM account_logins a WHERE a.user_id = p.user_id)
+      `, [userIds, after]);
+      return new Map(rows.map(row => [row.user_id, Number(row.changed_at)]));
+    },
     async password(on, userId) {
       const [row] = (await on.query<{ hash: string; changed_at: number | string; length: number | null }>("SELECT hash, changed_at, length FROM account_passwords WHERE user_id = $1", [userId])).rows;
       return row && { hash: row.hash, changedAt: Number(row.changed_at), ...(row.length === null ? {} : { length: Number(row.length) }) };
@@ -375,5 +383,5 @@ export function postgresAccounts(database: PostgresDatabase): AccountsRepository
       await on.query("DELETE FROM sign_in_attempts WHERE created_at < $1", [attemptsBefore]);
       await on.query("DELETE FROM account_links WHERE expires_at <= $1", [now]);
     },
-  }, { lock: "identity", joinMethods: ["putAgentAccount"], readJoins: ["hasAdministratorSignIn", "isAdministrator", "verifiedAccounts", "signedOutAt", "userProfile", "userAvatar", "personalOnboarding", "activationCodeById", "activationCodes"] });
+  }, { lock: "identity", joinMethods: ["putAgentAccount", "removePassword", "removeSessionsOf"], readJoins: ["ownAccountOf", "identitiesOf", "hasAdministratorSignIn", "isAdministrator", "verifiedAccounts", "signedOutAt", "userProfile", "userAvatar", "personalOnboarding", "activationCodeById", "activationCodes"] });
 }

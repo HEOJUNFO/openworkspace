@@ -1,4 +1,5 @@
 export default {
+  "flows.event.organization.starterpack.sharing": "تنظیمات اشتراک نسخه نمایشی تغییر کرد",
   "flows.event.rtc.phone.configured": "تنظیمات تلفن سازمانی تغییر کرد",
   "flows.event.rtc.phone.ended": "تماس سازمانی پایان یافت",
   "flows.event.copilot.pendingchange.referencechanged": "مرجع بازبینی تغییر کرد",

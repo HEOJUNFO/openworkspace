@@ -22,6 +22,8 @@ import {
   starterPackEvents,
   starterPackTag,
   type AppliedStarterPack,
+  type DemoShareInput,
+  type DemoShareStatus,
   type StarterPackAppliedResources,
   type StarterPackComponent,
   type StarterPackDefinition,
@@ -37,6 +39,7 @@ import type { ConfigurationService } from "@open-workspace/server-core/config/se
 import type { Events } from "@open-workspace/server-core/events";
 import type { Setup } from "@open-workspace/server-core/setup";
 import type { OrganizationSkillSnapshot, Skills } from "@open-workspace/server-core/skills";
+import { activeStarterMembers, preserveSharing, shareStatus, type demoSharing } from "./demo-sharing.ts";
 import type { starterTeams } from "./starter-team.ts";
 import type { OrganizationRepository } from "./repository.ts";
 
@@ -176,6 +179,7 @@ export interface StarterPackSummary {
   simulatedCompanyId?: string;
   counts: StarterPackPreview["counts"];
   applied?: AppliedStarterPack;
+  sharing?: DemoShareStatus;
 }
 
 export function createStarterPacks(options: {
@@ -183,6 +187,7 @@ export function createStarterPacks(options: {
   leases?: SharedLeases;
   organizationLanguage?: (workspace: string) => Promise<string>;
   teams?: ReturnType<typeof starterTeams>;
+  demos?: ReturnType<typeof demoSharing>;
   registry?: () => CapabilityRegistry | undefined;
   configuration?: ConfigurationService;
   events?: Events;
@@ -233,10 +238,11 @@ export function createStarterPacks(options: {
     return async (entry: AppliedStarterPack, transaction?: OrganizationRepository) => {
       const write = async (store: OrganizationRepository) => {
         const current = await store.starterPack(entry.workspace, entry.packId);
-        if (!isDeepStrictEqual(current, expected)) {
+        // A prompt dismissal between cleanup steps must neither block removal nor be overwritten by an additive install.
+        if (!isDeepStrictEqual(current && cleanApplied(current), expected && cleanApplied(expected))) {
           throw new WorkspaceError("conflict", "This starter pack changed during setup. Reload its current status.");
         }
-        await store.putStarterPack(entry);
+        await store.putStarterPack(preserveSharing(entry, current));
       };
       if (transaction) await write(transaction);
       else await repository.atomically(write);
@@ -808,10 +814,14 @@ export function createStarterPacks(options: {
             ? field
             : { ...field, [locale.tag]: locale.text(field) };
         const stored = await repository.starterPacks(context.workspace);
-        const byPackId = new Map(stored.map((entry) => [entry.packId, cleanApplied(entry)]));
+        const eligible = options.demos ? await activeStarterMembers(repository, context.workspace, stored) : [];
+        const shareable = new Set(eligible.map(m => m.userId));
+        const byPackId = new Map(stored.map((entry) => [entry.packId, entry]));
         const packs: StarterPackSummary[] = STARTER_PACKS.map((pack) => {
           const preview = previewStarterPack(pack, pack.defaultComponents, locale);
-          const applied = byPackId.get(pack.id);
+          const record = byPackId.get(pack.id);
+          const applied = record && cleanApplied(record);
+          const sharing = record?.resources.team?.memberIds.some(id => shareable.has(id)) ? shareStatus(record, context.actor.id) : undefined;
           return {
             id: pack.id,
             name: summary(pack.name),
@@ -822,9 +832,25 @@ export function createStarterPacks(options: {
             ...(pack.simulatedCompanyId ? { simulatedCompanyId: pack.simulatedCompanyId } : {}),
             counts: preview.counts,
             ...(applied ? { applied } : {}),
+            ...(sharing ? { sharing } : {}),
           };
         });
         return { packs, defaultLocale: organizationLocale, canStartTeam: hasCapability("office.document.create") && Boolean(await options.teams?.available(context)) };
+      },
+    },
+    {
+      definition: starterPackCapabilities.share,
+      run: async (rawInput, context) => {
+        requireAdmin(context, "share a demo");
+        if (!options.demos) throw new WorkspaceError("not_enabled", "Demo sharing is unavailable.");
+        const { packId, spaceId, action } = rawInput as DemoShareInput;
+        const result = await options.demos.manage(context.workspace, context.actor.id, packId, spaceId, action);
+        noteAudit(context, {
+          service: "organization",
+          resource: { workspace: context.workspace, type: "organization.organization", id: context.workspace },
+        });
+        await events?.publish(context, starterPackEvents.sharing.type, { packId, action }, { subject: context.workspace });
+        return result;
       },
     },
     {
@@ -862,6 +888,8 @@ export function createStarterPacks(options: {
         )) {
           throw new WorkspaceError("forbidden", "Start the sample team in a private organization with sample files and built-in Chat.");
         }
+        // Reject an explicit cap before writing any files or marking the template installed.
+        if (input.withTeam && !resources.team) await options.teams?.checkCapacity(context.workspace, pack, locale);
         const appliedComponents = new Set<StarterPackComponent>(alreadyApplied ? existing.components : []);
         const missingComponents = requested.filter((component) => !appliedComponents.has(component));
 

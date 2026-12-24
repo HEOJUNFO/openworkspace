@@ -313,9 +313,8 @@ export function postgresOrganization(database: PostgresDatabase): OrganizationRe
       return result.rows.map(memberSnapshotRow) as MemberSnapshotRecord[];
     },
     licensedSeats: async (on, workspace) => (await on.query<{ seats: number }>(
-      `SELECT COUNT(*)::integer AS seats FROM memberships JOIN users ON users.id = memberships.user_id
-        WHERE memberships.workspace_id = $1 AND memberships.state = 'active' AND memberships.role <> 'guest'
-          AND NOT (memberships.source = 'starter-team' AND memberships.user_id LIKE 'sample-%' AND COALESCE(users.email, '') = '')`, [workspace])).rows[0].seats,
+      `SELECT COUNT(*)::integer AS seats FROM memberships
+        WHERE workspace_id = $1 AND state = 'active' AND role <> 'guest'`, [workspace])).rows[0].seats,
     owners: async (on, workspace) => (await on.query<{ owners: number }>(
       "SELECT COUNT(*)::integer AS owners FROM memberships WHERE workspace_id = $1 AND role = 'owner' AND state = 'active'", [workspace])).rows[0].owners,
     invitations: async (on, workspace) => (await on.query<InvitationRow>("SELECT * FROM invitations WHERE workspace_id = $1 ORDER BY created_at, email", [workspace])).rows.map(invitationRow),

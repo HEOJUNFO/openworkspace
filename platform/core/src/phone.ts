@@ -1,3 +1,6 @@
+// Positions belong to one installed team. Removing a colleague never renumbers the others.
+export const starterExtension = (position: number) => String(8001 + position);
+
 export const phoneCodecs = ["auto", "pcmu", "pcma", "g722", "opus"] as const;
 export type PhoneCodec = typeof phoneCodecs[number];
 

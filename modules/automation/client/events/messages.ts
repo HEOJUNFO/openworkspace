@@ -563,6 +563,7 @@ export default {
   "flows.event.organization.seats.changed": "Seats changed",
   "flows.event.organization.seats.threshold": "Seats threshold reached",
   "flows.event.organization.starterpack.applied": "Starter pack applied",
+  "flows.event.organization.starterpack.sharing": "Demo sharing settings changed",
   "flows.event.organization.starterpack.removed": "Starter pack removed",
   "flows.event.organization.trusteddomain.changed": "Trusted domain changed",
   "flows.event.outbound.message.failed": "Outbound message failed",

@@ -1512,6 +1512,7 @@ export default {
   "workspace.capability.organization.seats.get": "View seats",
   "workspace.capability.organization.seats.update": "Update seats",
   "workspace.capability.organization.starterpack.apply": "Apply starter pack",
+  "workspace.capability.organization.starterpack.share": "Share a demo workspace",
   "workspace.capability.organization.starterpack.list": "List starter packs",
   "workspace.capability.organization.starterpack.preview": "Preview starter pack",
   "workspace.capability.organization.starterpack.remove": "Remove starter pack",

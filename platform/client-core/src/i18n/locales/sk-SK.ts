@@ -1,4 +1,5 @@
 export default {
+  "workspace.capability.organization.starterpack.share": "Zdieľať ukážkový priestor",
   "workspace.capability.rtc.phone.configure": "Nastaviť firemnú telefóniu",
   "workspace.capability.rtc.phone.control": "Ovládať telefonický hovor",
   "workspace.capability.rtc.phone.history": "Zobraziť históriu telefonických hovorov",

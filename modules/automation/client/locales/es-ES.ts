@@ -1,4 +1,5 @@
 export default {
+  "flows.event.organization.starterpack.sharing": "Se modificó el uso compartido de la demo",
   "flows.event.rtc.phone.configured": "Se modificó la configuración de telefonía empresarial",
   "flows.event.rtc.phone.ended": "Finalizó la llamada empresarial",
   "flows.event.copilot.pendingchange.referencechanged": "Referencia de revisión modificada",

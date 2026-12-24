@@ -1,4 +1,5 @@
 export default {
+  "workspace.capability.organization.starterpack.share": "اشتراک فضای کاری نمایشی",
   "workspace.capability.rtc.phone.configure": "پیکربندی تلفن سازمانی",
   "workspace.capability.rtc.phone.control": "کنترل تماس تلفنی",
   "workspace.capability.rtc.phone.history": "مشاهدهٔ سابقهٔ تماس‌های تلفنی",

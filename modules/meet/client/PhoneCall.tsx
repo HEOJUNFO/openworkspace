@@ -9,7 +9,7 @@ import { Select } from "@open-workspace/client-core/ui/Select";
 import { Avatar } from "./common";
 import { Keypad } from "./PhoneKeypad";
 import { listDevices, type Devices } from "./call/devices";
-import { changePhone, connectPhone, hangUp, minimizePhone, phoneDevices, selectMicrophone, selectSpeaker, toggleMute, tone, usePhone, type PhoneCall } from "./call/phone";
+import { changePhone, connectPhone, hangUp, minimizePhone, phoneDevices, selectMicrophone, selectSpeaker, toggleMute, tone, usePhone, type DirectoryExtension, type PhoneCall } from "./call/phone";
 import "./mini-call.css";
 import "./phone.css";
 
@@ -124,17 +124,21 @@ function Details({ call }: { call: PhoneCall }) {
   </dl>;
 }
 
+function canTransfer(entry: DirectoryExtension, number: string | undefined, call: PhoneCall) {
+  return !entry.inactive && !(call.line && entry.internalOnly) && entry.number !== number && entry.user !== call.peer;
+}
+
 function Transfer({ members, call, close }: { members: Member[]; call: PhoneCall; close(): void }) {
   const t = useT();
   const { extensions, number, busy } = usePhone();
   const [target, setTarget] = useState("");
-  const choices = (extensions ?? []).filter(e => e.number !== number && e.user !== call.peer)
+  const choices = (extensions ?? []).filter(e => canTransfer(e, number, call))
     .map(e => ({ value: e.user, label: [members.find(m => m.userId === e.user)?.name, e.number].filter(Boolean).join(" · ") }));
   return <div className="mp-audio">
     <p className="mp-transfer-hint">{t("meet.phone.transferHint")}</p>
     <Select label={t("meet.phone.target")} value={target} options={[{ value: "", label: t("meet.phone.choose") }, ...choices]}
       onChange={e => setTarget(e.target.value)}/>
-    <Button variant="filled" icon={ArrowOutward} disabled={busy || !target} onClick={() => { close(); void changePhone("transfer", target); }}>
+    <Button variant="filled" icon={ArrowOutward} disabled={busy || !choices.some(option => option.value === target)} onClick={() => { close(); void changePhone("transfer", target); }}>
       {t("meet.phone.transfer")}
     </Button>
   </div>;
@@ -145,7 +149,7 @@ export function ActiveCall({ call, member, members }: PartyProps & { members: Me
   const [panel, setPanel] = useState<"keys" | "audio" | "details" | "transfer" | "">("");
   const [time, setTime] = useState(Date.now);
   const { busy, extensions, number } = usePhone();
-  const transferable = extensions?.some(e => e.number !== number && e.user !== call.peer);
+  const transferable = extensions?.some(e => canTransfer(e, number, call));
   const keys = panel === "keys" && !call.held;
   const keypad = useRef<HTMLButtonElement>(null);
   const hideKeys = () => {

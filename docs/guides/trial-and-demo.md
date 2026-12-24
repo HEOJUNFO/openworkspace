@@ -10,7 +10,21 @@ Create the administrator account. If the model page appears, choose **Skip AI se
 
 Choose an **Industry example** or keep Northstar. Read the first two messages and check the attached file names. **Pack language** starts with the organization’s language. You can choose any of the 19 interface languages before creating anything.
 
-Choose **Open sample workspace** to add the selected team and open its discussion. The preview shows the number of simulated colleagues. They cannot sign in or reply to messages. They use no licensed seats and add no storage allowance. The files and messages count toward actual storage usage. Choose **Continue with Clean Slate** to skip all sample data.
+Choose **Open sample workspace** to add the selected team and open its discussion. Setup shows the number of simulated colleagues. They start without passwords and count as ordinary members, including for pooled storage. A 20-person case with one owner has 21 active members. There is no default limit. Administrators can set or remove a limit in **Admin › Account › Account settings**. Files and messages count toward actual storage. Choose **Continue with Clean Slate** to skip the sample data.
+
+With workspace accounts enabled, open **Share demo** in Workbench or **Admin › Account › Starter packs**. On localhost the dialog stays closed until you open it. A local link works in a separate browser profile on that computer. For two devices, open the workspace at an HTTPS address both colleagues can reach before copying their details. Find a colleague by name, role, department or assigned extension and select **Copy login details**. Send the copied message privately to one trusted person per account. They can open the link and enter the temporary password. The link fills in the username and leads to the team's original Chat space. No invitation or registration is needed.
+
+**This gives ordinary member access to your organization.** Recipients can see everything shared with that account, including new messages and files. Newly installed teams can edit the case files and attend the two meetings. Existing file permissions and invitations stay as configured. Each password expires 24 hours after issue. You can copy the latest password again while the dialog is open. To replace one, choose **Revoke access** for that member, confirm, then copy fresh details. Revocation signs that member out and preserves their work. It does not remove them from the directory. To remove an individual, use **Directory › Users**. The person who installed the pack can remove the team and tracked materials together from **Starter packs**.
+
+To keep an employee, open **Admin › Directory › Users** and choose **Set up permanent access**. Enter their work email and send them the activation link privately. The employee opens it in a signed-out browser and sets a new password or passkey. They keep the same member ID, conversations and permissions. This ends all temporary sessions for that employee. They can now sign in with their own account. Until they complete activation, removing the case can still remove their membership.
+
+Activation keeps the employee’s current extension, even when the administrator later removes the template. Outside calls require a configured carrier line and an explicit grant. No carrier is configured by default.
+
+For a first call with [OWS Phone](../../services/phone/README.md) installed, open **Admin › Apps › Calls › Internal call setup**. Select yourself and a colleague, check the suggested extensions and choose **Save changes**. Employees with an extension are already selected. Under **Extensions**, choose **Set up temporary sign-in** beneath a colleague’s name. The sharing dialog opens with that person selected by name. Copy their login details and close the dialog to return to Calls. Repeat for a second colleague. You can do this without an extension of your own or a carrier account.
+
+With business phone enabled, open **Meet › Calls** from an account with an extension. When a template creates employees it suggests numbers starting at 8001. An administrator can change or remove any of them. Existing extensions and office routes take priority. A crossed-out handset means sign-in is inactive. To try a call, have each person use their own browser profile. Sign in with the first link in the copied message, then open the Calls link. Each message includes that person’s own extension. Select the other person’s extension, press **Call** and allow microphone access. On the second device, answer and allow microphone access. Check audio in both directions, hang up and call back.
+
+Temporary logins can call extensions throughout the organization. They cannot use outside lines, even through a transfer. Revoking access or letting it expire ends the call and makes the extension inactive. The next person using a temporary login cannot read the previous caller's phone history.
 
 | Simulated colleagues | Example |
 | --- | --- |
@@ -40,6 +54,16 @@ With Covers running, setup prepares the file previews before opening Chat. You c
 - **Studio** has a disabled, manually started workflow that reads the memo, spreadsheet totals and slides. Open the installed pack in Admin for shortcuts to the available apps and files.
 
 Use a fresh pack in an organization where you are the sole active member, with account provisioning, built-in Chat, Drive and Office available and directory sync off. Calendar, projects, tasks and automation are added when enabled. Use **Start in a new organization** to keep your existing work separate. The selected language is stored once per installation. Other languages stay in the catalog.
+
+### Set up a member’s phone
+
+Open **Admin › Apps › Calls › Business phone › Extensions**. This list includes every active employee, however they joined. Search by name or extension. Select a member, edit the suggested extension and choose **Save changes**. To give a group numbers, filter the list and choose **Assign missing extensions**. Check the suggestions before saving. Existing numbers stay in place.
+
+An employee marked **Internal only** can use their extension with a valid temporary password. **Sign-in needed** means they cannot answer yet. Save or cancel outstanding edits to see **Set up temporary sign-in** on installations with workspace accounts. Complete account activation under **Directory › Users** before granting outside access.
+
+Choose **Set up line** in the member’s row. If SIP is disabled, select a provider to see its instructions. Ask the operator to complete [server setup](../../services/phone/README.md), then refresh the line status. When adding the first line from a member’s row, the setup selects that member for incoming calls. Outbound access starts off.
+
+For an existing line, select the number. **Direct line** routes incoming calls to one person. **Ring together** identifies a shared number. **Outbound access** allows the member to place calls within the line’s destination limits. Choose **Next**, review recipients, callers and destination prefixes, then check and save the line. Reassign any remaining calls before removing the last person from a line.
 
 ### Rehearse without installing
 
@@ -80,7 +104,7 @@ For the first 14 cases change **F3** to the value in **C3** and compare **G8** w
 
 ### Clean up a trial
 
-- The administrator who started the sample team can remove it under **Admin › Account › Starter packs**. This clears the sample team’s chat and file mention notifications, removes the sample memberships, hides the direct chats, leaves the group and discussion, archives the project with its schedule and deletes the sample meetings and workflow. Save anything you want to keep first. History, archived projects, audit records and files in Trash can still take up space. You can then choose another industry or language. If setup was interrupted, use the same cleanup action before retrying.
+- The administrator who started the sample team can remove it under **Admin › Account › Starter packs**. This clears the sample team’s chat and file mention notifications, removes only unclaimed team memberships, hides their direct chats, leaves the group and discussion, archives the project with its schedule and deletes the sample meetings and workflow. Activated employees stay in the directory. Save independent copies of any case files you need before cleanup. History, archived projects, audit records and files in Trash can still take up space. You can then choose another industry or language. If setup was interrupted, use the same cleanup action before retrying.
 - **Applied starter packs › Remove starter pack** shows the tracked item count. Save copies of edited sample and policy files first. Confirm to move tracked files to Trash, retire the pack’s skills and approval templates and remove unused roles and empty departments. Departments with members, assigned roles and drives with other files remain. You can apply a pack again. **Clean Slate** only skips adding a pack.
 - **Samples in My Drive** on the setup completion screen manages the optional personal guide and checklist. Choose **Move samples to Trash** there.
 - A browser’s initial file catalog can also bring two folders and nine Office examples into an empty Drive. Manage those files directly in Drive. Check folders for your own work before moving them to Trash.

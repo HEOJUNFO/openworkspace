@@ -564,6 +564,7 @@ export default {
   "flows.event.organization.seats.threshold": "席位已达到阈值",
   "flows.event.organization.starterpack.applied": "启动包已应用",
   "flows.event.organization.starterpack.removed": "启动包已移除",
+  "flows.event.organization.starterpack.sharing": "示例工作区分享设置已更改",
   "flows.event.organization.trusteddomain.changed": "可信域名已更改",
   "flows.event.outbound.message.failed": "外发消息失败",
   "flows.event.outbound.message.sent": "外发消息已发送",

@@ -27,6 +27,8 @@ Header panels and contextual actions that watch availability events also recheck
 
 ## Offers to others
 
+For PEO-002, an app can register a `Fact` and `Action` together through `registerPersonSection`. They appear in the details list and action bar of a resolved directory card. The app owns availability and keeps both in sync with the viewer's permissions.
+
 Use `ui/DateRangeField` for calendar-day selection (G3, G5, prepare). `DateRangeField` keeps each native input and its label together with the shared calendar. Use `DateRangeFields` for paired filters. The picker returns ordered civil dates and tracks a draft locally until selection is complete. A host supplies bounds, the initial mode and, for appointments, a duration summary. See [date selection](../../docs/ui/calendar.md#date-selection).
 
 An app can register a lazy `AvailabilityCard` for time selection (L1, prepare). Hosts resolve `availabilityCard(session?.servicesOff)` from the apps entry point. The provider handles availability permissions and returns the proposed slot to the host.

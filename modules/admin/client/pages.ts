@@ -35,7 +35,7 @@ export const reportPages: AdminPage[] = [
   { id: "console.startPage", section: "account", name: "Start page", messages: "admin", order: 16, privileges: { organization: [ids.adminSettingsManage] }, Page: lazy(() => import("./start-page")) },
   { id: "region.settings", section: "account", name: "Data regions", messages: "admin", order: 40, privileges: { organization: [ids.regionResidencyManage] }, Page: lazy(() => import("./regions")) },
   // The RTC module's page (R8), which has no client side either: how calls are set up, above its settings.
-  { id: "rtc.settings", section: "apps", name: "Calls", messages: "admin", order: 34, Page: lazy(() => import("./calls")) },
+  { id: "rtc.settings", settingsInPage: true, section: "apps", name: "Calls", messages: "admin", order: 34, Page: lazy(() => import("./calls")) },
   // The notifications package's pages (K3), kept here beside its other administration: how the organization's own mail
   // leaves, above the outbound module's settings, and the notices administrators send.
   { id: "outbound.settings", section: "apps", name: "Workspace mail", messages: "admin", order: 36, privileges: { organization: [ids.outboundMailManage] }, Page: lazy(() => import("./mail-sending")) },

@@ -1,5 +1,10 @@
 export default {
   "meet.phone.target": "شماره داخلی مقصد",
+  "meet.phone.inactiveExtension": "{number} · غیرفعال",
+  "meet.phone.inactiveReason": "برای تماس با این عضو، مدیر باید امکان ورود او را فعال کند.",
+  "meet.phone.cardExtension": "شماره داخلی: {number}",
+  "meet.phone.callExtension": "تماس با داخلی {number} از {from}",
+  "meet.phone.extensionUnavailable": "این شماره داخلی دیگر در دسترس نیست. کارت شخص را بررسی و دوباره امتحان کنید.",
   "meet.phone.refused": "تماس برقرار نشد. شماره را بررسی کنید و زمان تماس و کد خطا را در صورت نمایش به مدیر اطلاع دهید.",
   "meet.phone.hold": "در انتظار گذاشتن",
   "meet.phone.resume": "ازسرگیری تماس",
