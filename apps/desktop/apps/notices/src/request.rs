@@ -27,7 +27,7 @@ use ows_api::{
     },
 };
 use ows_ui::{
-    CallError, Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open, open_link,
+    CallError, Calls, Loaded, Named, Off, Paints, Route, When, Words, Workspace, open, open_link,
     parts::{
         Ask, card, column, empty, failed, icon_button, main_head, quiet, row, symbol, toast_with,
         waiting_rows,
@@ -386,7 +386,7 @@ impl One {
                 .child(
                     div()
                         .relative()
-                        .child(Textarea::new(&self.reason).disabled(self.busy))
+                        .child(Textarea::new(&self.reason).off(self.busy, cx))
                         .named("reason"),
                 )
         });
@@ -429,7 +429,6 @@ impl One {
                     .child(div().flex_1())
                     .child(
                         Button::new("decline")
-                            .outline()
                             .label(cx.text("notices.request.decline"))
                             .disabled(blocked)
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -527,7 +526,6 @@ impl One {
                 (!request.may_decide && request.state == "waiting").then(|| {
                     row().child(
                         Button::new("take-back")
-                            .outline()
                             .label(cx.text("notices.request.cancel"))
                             .disabled(self.busy)
                             .on_click(cx.listener(|this, _, window, cx| this.take_back(window, cx)))

@@ -12,7 +12,7 @@ use gpui_component::{
     scroll::ScrollableElement,
 };
 use ows_ui::{
-    Loaded, Named, Paints, Words,
+    Loaded, Named, Off, Paints, Words,
     parts::{
         chip, column, failed, field, heading, icon_button, main_head, quiet, row, waiting_rows,
     },
@@ -162,7 +162,7 @@ impl Render for Paper {
         });
         let title = div()
             .relative()
-            .child(Input::new(&self.title).disabled(self.busy))
+            .child(Input::new(&self.title).off(self.busy, cx))
             .named("request-title");
         let copy = (!again).then(|| {
             let people = div()
@@ -243,7 +243,6 @@ impl Render for Paper {
                                 )
                                 .child(
                                     Button::new("cancel-paper")
-                                        .outline()
                                         .label(cx.text("approvals.action.cancel"))
                                         .disabled(self.busy)
                                         .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Left)))

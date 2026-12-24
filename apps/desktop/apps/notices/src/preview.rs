@@ -171,7 +171,6 @@ fn plain(request: &Request, shown: &Shown, cx: &App) -> Div {
     let link = link.map(|resource| {
         let id = resource.id.clone();
         Button::new("open-file")
-            .outline()
             .small()
             .icon(symbol("open_in_new"))
             .label(cx.text("notices.request.openFile"))
@@ -320,7 +319,6 @@ fn materials(request: &Request, shown: &Shown, cx: &App) -> Option<Div> {
     let files = files.map(|(at, file)| {
         let id = file.id.clone();
         Button::new(("material", at))
-            .outline()
             .small()
             .icon(symbol("attach_file"))
             .label(attachment(file, cx))
@@ -334,7 +332,6 @@ fn materials(request: &Request, shown: &Shown, cx: &App) -> Option<Div> {
         .map(|(at, id)| {
             let route = id.clone();
             Button::new(("related", at))
-                .outline()
                 .small()
                 .icon(symbol("approval"))
                 .label(cx.text("notices.request.related"))

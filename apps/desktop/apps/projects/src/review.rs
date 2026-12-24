@@ -13,7 +13,7 @@ use ows_api::projects::{
     self as api, project_report_generate::Report, project_report_list::Report as Report2,
 };
 use ows_ui::{
-    Calls, Loaded, Named, Route, Words, open, open_link,
+    Calls, Loaded, Named, Off, Route, Words, open, open_link,
     parts::{Ask, card, column, failed, field, quiet, row, symbol, toast_problem, waiting_rows},
 };
 use serde_json::json;
@@ -118,7 +118,6 @@ fn share(report: &Report2, window: &mut Window, cx: &mut App) {
                 .child(
                     row().child(
                         Button::new("read-review")
-                            .outline()
                             .icon(symbol("description").size(px(16.)))
                             .label(title.clone())
                             .on_click(move |_, window, cx| {
@@ -191,7 +190,7 @@ impl Render for Review {
             };
             let notes = div()
                 .relative()
-                .child(Textarea::new(&self.notes).disabled(self.busy))
+                .child(Textarea::new(&self.notes).off(self.busy, cx))
                 .named("review-notes");
             let label = if self.busy {
                 "projects.retro.generating"
@@ -234,7 +233,6 @@ impl Render for Review {
                 .child(div().min_w_0().child(cx.text(words)))
                 .child(
                     Button::new("open-draft")
-                        .outline()
                         .small()
                         .label(cx.text("projects.panel.openDraft"))
                         .on_click(move |_, window, cx| open_link(&link, window, cx)),
