@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { made, shareTestTab, watchCapture, type Recorded, type Signaled } from "./support/meet-capture";
+import { fastMachine, filmed, made, shareTestTab, watchCapture, withoutH264, type Recorded, type Signaled } from "./support/meet-capture";
 import { call, closeAccounts, PAGE, prepareAccounts, visit } from "./support/accounts";
 
 /*
@@ -216,6 +216,82 @@ test("two people see and hear each other, share a screen, and devices open only 
     await control(host, "Leave call").click();
     await expect(host.getByRole("heading", { name: "You left the meeting" })).toBeVisible();
     await expect.poll(() => open(host)).toEqual(["audio ended", "audio ended", "video ended", "video ended"]);
+  } finally { await closeAccounts(pages); }
+});
+
+/** Joins from the lobby with the camera on, and waits until the call's media is set up. */
+async function joinFilming(page: Page, code: string) {
+  await visit(page, `#/meet/${code}`);
+  await page.getByRole("button", { name: "Turn on camera" }).click();
+  await expect(page.locator("video.mg-self")).toBeVisible();
+  await page.getByRole("button", { name: "Join now" }).click();
+  await live(page);
+  await expect(control(page, "Turn off camera")).toBeEnabled();
+}
+
+test("someone whose browser has no H.264 sees the others and is seen: video is sent in a codec the whole call has (RTC-031)", { tag: "@RAT-14" }, async ({ browser }) => {
+  const pages = await prepareAccounts(browser, "Ada Lovelace");
+  const [host, member] = pages;
+  try {
+    for (const page of pages) { await watchCapture(page, PAGE); await fastMachine(page); }
+    await withoutH264(member);
+    await shareTestTab(host);
+    const { meeting } = await call<{ meeting: { code: string } }>(host, "meet.meeting.create", {});
+    // Alone, the host's camera takes the better codec. The member cannot receive it, so it is published again.
+    await joinFilming(host, meeting.code);
+    await expect.poll(() => filmed(host)).toEqual(["camera H264"]);
+    await joinFilming(member, meeting.code);
+    await plays(tile(member, "Hedy Lamarr").locator("video"));
+    await plays(tile(host, "Ada Lovelace").locator("video"));
+    await expect(tile(member, "Hedy Lamarr")).not.toContainText("This browser cannot show this video's format");
+    expect(await filmed(host)).toEqual(["camera H264", "camera VP8"]);
+    expect(await filmed(member)).toEqual(["camera VP8"]);
+    // A screen shared now is in a codec both have from the start.
+    await control(host, "Share screen or present a file").click();
+    await host.getByRole("menuitem", { name: "Share screen", exact: true }).click();
+    await plays(member.getByTestId("screen").locator("video"));
+    expect(await filmed(host)).toEqual(["camera H264", "camera VP8", "screen VP8"]);
+  } finally { await closeAccounts(pages); }
+});
+
+test("a third person without H.264 joins late: both cameras go on in another codec, once, and stay as they are when that person leaves (RTC-031)", async ({ browser }) => {
+  const pages = await prepareAccounts(browser, "Ada Lovelace", "Grace Hopper");
+  const [host, member, late] = pages;
+  try {
+    for (const page of pages) { await watchCapture(page, PAGE); await fastMachine(page); }
+    await withoutH264(late);
+    const { meeting } = await call<{ meeting: { code: string } }>(host, "meet.meeting.create", {});
+    await joinFilming(host, meeting.code);
+    await joinFilming(member, meeting.code);
+    await plays(tile(host, "Ada Lovelace").locator("video"));
+    await plays(tile(member, "Hedy Lamarr").locator("video"));
+    for (const page of [host, member]) expect(await filmed(page)).toEqual(["camera H264"]);
+    const opened = await open(host);
+
+    await joinFilming(late, meeting.code);
+    for (const [page, others] of [[late, ["Hedy Lamarr", "Ada Lovelace"]], [host, ["Ada Lovelace", "Grace Hopper"]], [member, ["Hedy Lamarr", "Grace Hopper"]]] as const) {
+      for (const name of others) await plays(tile(page, name).locator("video"));
+    }
+    for (const page of [host, member]) {
+      expect(await filmed(page)).toEqual(["camera H264", "camera VP8"]);
+      // The camera itself was never closed: the browser was asked for nothing, and its control still says it is on.
+      expect(await open(page)).toEqual(opened);
+      await expect(control(page, "Turn off camera")).toBeEnabled();
+      await expect(page.getByText("A host turned off your microphone or camera.")).toHaveCount(0);
+    }
+
+    // The late one leaves. H.264 is possible again, and the running cameras are left alone.
+    await control(late, "Leave call").click();
+    await expect(host.getByTestId("tile")).toHaveCount(2);
+    await plays(tile(host, "Ada Lovelace").locator("video"));
+    await plays(tile(member, "Hedy Lamarr").locator("video"));
+    for (const page of [host, member]) expect(await filmed(page)).toEqual(["camera H264", "camera VP8"]);
+    // A camera turned on after that uses it.
+    await control(member, "Turn off camera").click();
+    await expect(tile(host, "Ada Lovelace").locator("video")).toHaveCount(0);
+    await control(member, "Turn on camera").click();
+    await plays(tile(host, "Ada Lovelace").locator("video"));
+    expect(await filmed(member)).toEqual(["camera H264", "camera VP8", "camera H264"]);
   } finally { await closeAccounts(pages); }
 });
 

@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 export type Recorded = { constraints: MediaStreamConstraints; tracks: MediaStreamTrack[] }[];
 
-export type Signaled = { sent?: { requestId: string; method: string; payload: { source?: string; producer?: string } }; got?: { requestId?: string; result?: { producer?: string } } }[];
+export type Signaled = { sent?: { requestId: string; method: string; payload: { source?: string; producer?: string; rtpParameters?: { codecs?: { mimeType: string }[] } } }; got?: { requestId?: string; result?: { producer?: string } } }[];
 
 /**
  * Lets the page use the stand-in devices, and records two things a test cannot see otherwise: what the page asks the
@@ -46,6 +46,29 @@ export const made = (page: Page): Promise<{ source: string; id: string }[]> => p
     const answer = signaled.find((other) => other.got?.requestId === entry.sent!.requestId)?.got?.result?.producer;
     return answer ? [{ source: entry.sent.payload.source ?? "", id: answer }] : [];
   });
+});
+
+/** The video this page's client published, in order: the source, and the codec it was sent in. */
+export const filmed = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { signaled: Signaled }).signaled.flatMap(({ sent }) => {
+  const codec = sent?.method === "producer.create" ? sent.payload.rtpParameters?.codecs?.[0]?.mimeType : undefined;
+  return codec?.startsWith("video/") ? [`${sent!.payload.source} ${codec.slice(6)}`] : [];
+}));
+
+/** A machine fast enough for a camera in HD with a thumbnail beside it (camera-layers.ts), whatever runs the test. */
+export const fastMachine = (page: Page) => page.addInitScript(() => {
+  Object.defineProperty(Navigator.prototype, "hardwareConcurrency", { configurable: true, get: () => 8 });
+});
+
+/** A browser that has no H.264, as one built without it: no connection it makes offers the codec, to send or to receive. */
+export const withoutH264 = (page: Page) => page.addInitScript(() => {
+  const add = RTCPeerConnection.prototype.addTransceiver;
+  RTCPeerConnection.prototype.addTransceiver = function (of, init) {
+    const transceiver = add.call(this, of, init);
+    if ((typeof of === "string" ? of : of.kind) === "video") {
+      transceiver.setCodecPreferences(RTCRtpReceiver.getCapabilities("video")!.codecs.filter((codec) => codec.mimeType !== "video/H264"));
+    }
+    return transceiver;
+  };
 });
 
 /** A changing tab selected by the test; the meeting still publishes its real video track. */
