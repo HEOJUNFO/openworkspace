@@ -365,7 +365,7 @@ impl Render for Home {
                 .py(px(8.))
                 .bg(paint.error_container)
                 .text_color(paint.on_error_container)
-                .child(trouble)
+                .child(div().flex_1().min_w_0().child(trouble))
                 .named("trouble")
         });
         let over = if self.all {
