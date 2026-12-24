@@ -108,7 +108,7 @@ impl Chat {
                 parts
             }
         };
-        let settings = side_button("chat-settings", "settings", cx.text("chat.settings"), cx)
+        let settings = side_button("chat-settings", "settings", cx.text("chat.settings.title"), cx)
             .on_click(cx.listener(|this, _, window, cx| this.settings(window, cx)))
             .named("chat-settings");
         let plus = side_button("new-chat", "add", cx.text("chat.newChat"), cx)

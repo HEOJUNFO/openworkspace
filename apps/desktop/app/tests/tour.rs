@@ -21,23 +21,36 @@ fn read(tour: &mut Tour) {
     tour.pass(Duration::from_millis(200));
 }
 
-fn every_app(look: &str, language: Language) {
+/// Opens every app of "All apps". They are many, so each of the `of` tests takes its part of them.
+fn every_app(look: &str, language: Language, part: usize, of: usize) {
     let Some(mut tour) = all(look, language, (1320., 860.)) else {
         return;
     };
     tour.click("app all");
-    tour.shot("all");
+    if part == 0 {
+        tour.shot("all");
+    }
     let ids: Vec<_> = tour
         .names()
         .iter()
         .filter_map(|name| Some(name.strip_prefix("card ")?.to_owned()))
         .collect();
-    for id in ids {
+    for id in ids.into_iter().skip(part).step_by(of) {
         tour.click("app all");
         tour.click(&format!("card {id}"));
         read(&mut tour);
         tour.shot(&id);
     }
+}
+
+/// The ways from one app to another.
+fn ways(look: &str, language: Language) {
+    let Some(mut tour) = all(look, language, (1320., 860.)) else {
+        return;
+    };
+    tour.click("app all");
+    tour.click("card tasks");
+    read(&mut tour);
     tour.click("back");
     read(&mut tour);
     tour.shot("back");
@@ -80,14 +93,25 @@ fn first(tour: &mut Tour, begin: &str, word: &str) -> String {
     panic!("no {begin}… is on the screen; there are {names:?}");
 }
 
-#[test]
-#[ignore = "needs a workspace that runs"]
-fn every_app_light() {
-    every_app("slack:light", Language::Chinese);
-}
+const LIGHT: (&str, Language) = ("slack:light", Language::Chinese);
+const DARK: (&str, Language) = ("slack.emerald:dark", Language::English);
 
-#[test]
-#[ignore = "needs a workspace that runs"]
-fn every_app_dark() {
-    every_app("slack.emerald:dark", Language::English);
+macro_rules! tours {
+    ($($name:ident: $act:expr;)*) => {$(
+        #[test]
+        #[ignore = "needs a workspace that runs"]
+        fn $name() {
+            $act
+        }
+    )*};
+}
+tours! {
+    apps_light_1: every_app(LIGHT.0, LIGHT.1, 0, 3);
+    apps_light_2: every_app(LIGHT.0, LIGHT.1, 1, 3);
+    apps_light_3: every_app(LIGHT.0, LIGHT.1, 2, 3);
+    apps_dark_1: every_app(DARK.0, DARK.1, 0, 3);
+    apps_dark_2: every_app(DARK.0, DARK.1, 1, 3);
+    apps_dark_3: every_app(DARK.0, DARK.1, 2, 3);
+    ways_light: ways(LIGHT.0, LIGHT.1);
+    ways_dark: ways(DARK.0, DARK.1);
 }
