@@ -40,6 +40,7 @@ use gpui::{
     AnyView, AppContext, Context, Entity, KeyDownEvent, SharedString, Subscription, Task, Window,
 };
 use gpui_component::input::{InputEvent, InputState};
+use ows_api::Capability;
 use ows_api::automation::{
     DatasyncSchemaAcknowledge, FlowDelete, FlowGet, FlowTurnoff, FlowTurnon, FlowUpdate, FlowVerify,
 };
@@ -351,7 +352,7 @@ impl Editor {
         if self.edit != self.saved && !self.sending && self.status != Status::Failed {
             let (api, draft) = (Workspace::of(cx).api.clone(), self.draft());
             drop(ows_ui::work::aside(move || {
-                api.call_value("automation.flow.update", &draft)
+                api.call_value(ows_api::automation::FlowUpdate::ID, &draft)
             }));
         }
     }
@@ -519,7 +520,7 @@ impl Editor {
         // The name is the file's, and Drive keeps it.
         cx.work_in(
             window,
-            move |api| api.call_value("drive.file.update", &input),
+            move |api| api.call_value(ows_api::drive::FileUpdate::ID, &input),
             move |this, answer, window, cx| {
                 if let Err(error) = answer {
                     toast_problem(&error, window, cx);

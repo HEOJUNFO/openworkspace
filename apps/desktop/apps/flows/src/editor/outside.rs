@@ -7,6 +7,7 @@ use super::{
     form::{hint, labeled, link, wrong},
 };
 use gpui::{Context, Div, SharedString, Window, prelude::*, px};
+use ows_api::Capability;
 use ows_ui::{
     Calls, Named, Paints, Words, open,
     parts::{chip, column, row},
@@ -19,10 +20,10 @@ pub const QUERY: &str = "automation.datasync.adhoc";
 pub const READ: &str = "automation.datanode.read";
 pub const WRITE: &str = "automation.datanode.write";
 pub const SYNC: &str = "automation.datasync.sync";
-const CONNECTORS: &str = "automation.connector.list";
-const OPERATIONS: &str = "automation.connection.operations";
-pub const PERSONAL: &str = "automation.dataconnection.list";
-pub const NODES: &str = "automation.datanode.list";
+const CONNECTORS: &str = ows_api::automation::ConnectorList::ID;
+const OPERATIONS: &str = ows_api::automation::ConnectionOperations::ID;
+pub const PERSONAL: &str = ows_api::automation::DataconnectionList::ID;
+pub const NODES: &str = ows_api::automation::DatanodeList::ID;
 
 /// An operation of a connector the person signed in to.
 pub fn is_connector(action: &str) -> bool {
@@ -139,7 +140,7 @@ impl Editor {
 
     /// A step that calls a service of the organization: the connection, and one of its operations.
     pub(super) fn service(&mut self, base: &str, cx: &mut Context<Self>) -> Div {
-        const USABLE: &str = "automation.connection.list";
+        const USABLE: &str = ows_api::automation::ConnectionList::ID;
         let known = self.fact(USABLE, json!({}), cx).ready();
         let connections = list(&known, "");
         let input = self.at(base);
@@ -363,7 +364,7 @@ impl Editor {
                     "connector": one["connector"],
                     "connection": one["connection"],
                 });
-                let check = "automation.connector.check";
+                let check = ows_api::automation::ConnectorCheck::ID;
                 return self.trial(Trial::Service, check, input, |_| true, cx);
             }
             let one = one.clone();

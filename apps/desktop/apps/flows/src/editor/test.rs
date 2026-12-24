@@ -19,6 +19,7 @@ use gpui_component::{
     Disableable,
     button::{Button, ButtonVariants},
 };
+use ows_api::Capability;
 use ows_api::automation::FlowRun;
 use ows_ui::{
     Calls, Named, Paints, When, Words,
@@ -133,7 +134,7 @@ impl Test {
         let Some((kind, _)) = &self.event else { return };
         let ask = json!({ "types": [kind], "newestFirst": true, "limit": 20 });
         cx.work(
-            move |api| api.call_value("workspace.event.list", &ask),
+            move |api| api.call_value(ows_api::workspace::EventList::ID, &ask),
             |this, answer, cx| {
                 let answer = answer.unwrap_or_default();
                 this.recent = answer["events"].as_array().cloned().unwrap_or_default();

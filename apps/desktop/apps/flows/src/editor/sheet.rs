@@ -12,6 +12,7 @@ use crate::model::{
     put,
 };
 use gpui::{Context, Div, SharedString, Window, div, prelude::*, px};
+use ows_api::Capability;
 use ows_ui::{
     Named, Words,
     parts::{column, quiet},
@@ -66,7 +67,7 @@ pub fn sheets(workbook: &Value) -> Vec<(String, SharedString)> {
 impl Editor {
     /// The worksheets, tables and named ranges of a spreadsheet.
     pub(super) fn workbook(&mut self, file: &str, cx: &mut Context<Self>) -> Fact {
-        self.fact("office.range.list", json!({ "id": file }), cx)
+        self.fact(ows_api::office::RangeList::ID, json!({ "id": file }), cx)
     }
 
     /// Takes some inputs of a step out and puts others in, as one change.
@@ -114,7 +115,9 @@ impl Editor {
         // Such a step may name a document or slides too, which have no worksheets.
         let is_sheet = match &file {
             Some(file) if sheet.mixed => {
-                let known = self.fact("drive.file.list", json!({}), cx).ready();
+                let known = self
+                    .fact(ows_api::drive::FileList::ID, json!({}), cx)
+                    .ready();
                 let known = known.as_ref().and_then(|known| known.as_array());
                 known.is_some_and(|files| {
                     let mut files = files.iter();

@@ -59,6 +59,8 @@ automation.datasync.schema.list
 automation.datasync.sync
 automation.decision.answer
 automation.decision.list
+automation.externalRef.refreshStatus
+automation.externalRef.resolveAnchor
 automation.flow.create
 automation.flow.delete
 automation.flow.draft

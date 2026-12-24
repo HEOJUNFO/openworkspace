@@ -41,6 +41,7 @@ chat.file.grant
 chat.file.list
 chat.flag.list
 chat.flag.resolve
+chat.flowmessage.preview
 chat.forward.preview
 chat.forwardrule.create
 chat.forwardrule.customize

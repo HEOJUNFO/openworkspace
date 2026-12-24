@@ -17,6 +17,7 @@ use crate::{
     words,
 };
 use gpui::{Context, Div, SharedString, Window, prelude::*, px};
+use ows_api::Capability;
 use ows_ui::{Words, Workspace, parts::column};
 use serde_json::{Map, Value, json};
 
@@ -27,7 +28,7 @@ const MESSAGE: &str = "/document/metadata/chatMessage";
 const MENTION: &str = "/document/metadata/ownMention";
 const RANGE: &str = "/document/metadata/sheetRange";
 const OFFSET: &str = "/document/metadata/calendarOffset";
-const ROOMS: &str = "chat.conversation.list";
+const ROOMS: &str = ows_api::chat::ConversationList::ID;
 
 type Options = Vec<(String, SharedString)>;
 
@@ -226,20 +227,24 @@ impl Editor {
             return form;
         }
         let ask = json!({ "conversation": room });
-        let known = self.fact("chat.conversation.get", ask.clone(), cx).ready();
+        let known = self
+            .fact(ows_api::chat::ConversationGet::ID, ask.clone(), cx)
+            .ready();
         let known = known.as_deref().unwrap_or(&Value::Null).clone();
         let mut people = known["people"].as_array().cloned().unwrap_or_default();
         if known["memberCount"]
             .as_u64()
             .is_some_and(|all| all > people.len() as u64)
         {
-            people = items(self.fact("chat.member.list", ask, cx));
+            people = items(self.fact(ows_api::chat::MemberList::ID, ask, cx));
         }
         // What a paired channel of another platform brings in comes from the pairing and not from a person.
         let mut channels: Options = vec![];
         if known["kind"] == "space" && known["encrypted"] != true {
             let ask = json!({ "conversation": room, "incomingOnly": true, "limit": 100 });
-            let rules = self.fact("chat.forwardrule.list", ask, cx).ready();
+            let rules = self
+                .fact(ows_api::chat::ForwardruleList::ID, ask, cx)
+                .ready();
             let rules = rules.as_ref().and_then(|rules| rules["rules"].as_array());
             channels = rules
                 .into_iter()
@@ -306,7 +311,11 @@ impl Editor {
     pub(super) fn on_mention(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let kept = self.at(MENTION);
         let target = text(&kept, "target");
-        let sources = items(self.fact("identity.platform.ownmention.list", json!({}), cx));
+        let sources = items(self.fact(
+            ows_api::identity::PlatformMentionsourceList::ID,
+            json!({}),
+            cx,
+        ));
         let mut options = vec![(String::new(), cx.text("flows.chat.chooseLinked"))];
         options.extend(
             sources
@@ -533,7 +542,7 @@ impl Editor {
                 },
             )
         };
-        let calendars = self.fact("calendar.calendar.list", json!({}), cx);
+        let calendars = self.fact(ows_api::calendar::CalendarList::ID, json!({}), cx);
         let failed = matches!(calendars, Fact::Failed);
         let calendars = items(calendars);
         let mut options = vec![(String::new(), cx.text("flows.panel.choose"))];

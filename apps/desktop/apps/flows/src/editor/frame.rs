@@ -15,6 +15,7 @@ use gpui_component::{
     button::{Button, ButtonVariants},
     menu::{DropdownMenu, PopupMenuItem},
 };
+use ows_api::Capability;
 use ows_ui::{
     Loaded, Named, Paints, Route, Words, Workspace, open,
     parts::{
@@ -93,7 +94,7 @@ impl Editor {
     fn drifted(&mut self, reason: String, cx: &mut Context<Self>) -> Vec<Div> {
         let ask = json!({ "flowId": self.id });
         let known = self
-            .fact("automation.datasync.schema.list", ask, cx)
+            .fact(ows_api::automation::DatasyncSchemaList::ID, ask, cx)
             .ready();
         let known = known.as_ref().and_then(|known| known["schemas"].as_array());
         let title = cx.text("flows.datasync.schemaDriftTitle");

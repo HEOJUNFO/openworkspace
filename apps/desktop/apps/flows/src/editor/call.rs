@@ -18,6 +18,7 @@ use crate::{
     words,
 };
 use gpui::{Context, Div, SharedString, Window, div, prelude::*, px};
+use ows_api::Capability;
 use ows_api::automation::function_list::Function;
 use ows_ui::{
     Paints, Words,
@@ -288,7 +289,7 @@ impl Editor {
 
     /// One of the organization's templates.
     fn template(&mut self, at: &str, cx: &mut Context<Self>) -> Div {
-        let known = self.fact("office.template.org.list", json!({}), cx);
+        let known = self.fact(ows_api::office::TemplateOrgList::ID, json!({}), cx);
         let failed = matches!(known, super::Fact::Failed);
         let known = known.ready();
         let list = known.as_ref().and_then(|known| known.as_array());

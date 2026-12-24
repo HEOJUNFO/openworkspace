@@ -9,6 +9,7 @@ use super::{
 };
 use crate::{connections::data, model::expression::is_expression};
 use gpui::{Context, Div, SharedString, Window, div, prelude::*, px};
+use ows_api::Capability;
 use ows_ui::{
     Calls, Named, Paints, Words,
     parts::{column, row},
@@ -24,7 +25,7 @@ impl Editor {
         write: bool,
         cx: &mut Context<Self>,
     ) -> (Vec<Value>, bool) {
-        const POLICY: &str = "automation.dataconnection.personal.policy";
+        const POLICY: &str = ows_api::automation::DataconnectionPersonalPolicy::ID;
         let policy = self.fact(POLICY, json!({}), cx).ready();
         let policy = policy.as_deref().unwrap_or(&Value::Null).clone();
         let asks = policy["outboundWritePolicy"] == "ask_first";
@@ -86,10 +87,9 @@ impl Editor {
 
     fn try_source(&mut self, one: &Value, cx: &mut Context<Self>) -> Div {
         let input = json!({ "id": one["id"] });
-        let test = "automation.dataconnection.test";
         self.trial(
             Trial::Service,
-            test,
+            ows_api::automation::DataconnectionTest::ID,
             input,
             |answer| answer["ok"] == true,
             cx,

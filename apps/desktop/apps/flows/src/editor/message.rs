@@ -18,6 +18,7 @@ use gpui_component::{
     Disableable,
     button::{Button, ButtonVariants},
 };
+use ows_api::Capability;
 use ows_ui::{
     Calls, Named, Paints, Words,
     parts::{avatar, column, icon_button, row, symbol},
@@ -25,8 +26,8 @@ use ows_ui::{
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
-const PREVIEW: &str = "chat.flowmessage.preview";
-const SEARCH: &str = "chat.recipient.search";
+const PREVIEW: &str = ows_api::chat::FlowmessagePreview::ID;
+const SEARCH: &str = ows_api::chat::RecipientSearch::ID;
 /// The search field's text, which the definition has no place for.
 const QUERY: &str = "recipient";
 

@@ -17,6 +17,7 @@ use gpui_component::{
     button::{Button, ButtonVariants},
     input::{Enter, InputEvent, InputState, Textarea, TextareaState},
 };
+use ows_api::Capability;
 use ows_api::automation::{FlowDraft, TemplateList};
 use ows_ui::{
     CallError, Calls, Loaded, Named, Off, Paints, Words, Workspace,
@@ -95,7 +96,7 @@ impl Discover {
         });
         if Workspace::of(cx).has("approvals") {
             cx.work(
-                |api| api.call_value("approvals.template.starters", &json!({})),
+                |api| api.call_value(ows_api::approvals::TemplateStarters::ID, &json!({})),
                 |this, answer, cx| {
                     let answer = answer.unwrap_or_default();
                     let starters = answer["starters"].as_array().into_iter().flatten();

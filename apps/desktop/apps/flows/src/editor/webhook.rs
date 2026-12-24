@@ -16,6 +16,7 @@ use gpui_component::{
     checkbox::Checkbox,
     input::{InputEvent, InputState, Textarea, TextareaState},
 };
+use ows_api::Capability;
 use ows_api::automation::{
     WebhookCreate, WebhookDelete, WebhookList, WebhookRotatesecret, WebhookUpdate,
 };
@@ -160,7 +161,7 @@ impl Webhook {
         this.read(window, cx);
         if Workspace::of(cx).me.administers() {
             cx.work(
-                |api| api.call_value("identity.serviceaccount.list", &json!({})),
+                |api| api.call_value(ows_api::identity::ServiceaccountList::ID, &json!({})),
                 |this, answer, cx| {
                     let Ok(answer) = answer else { return };
                     let known = answer["accounts"].as_array().into_iter().flatten();

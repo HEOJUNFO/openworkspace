@@ -11,6 +11,7 @@ use crate::{
     words,
 };
 use gpui::{App, Context, Div, FontWeight, SharedString, Window, div, prelude::*, px};
+use ows_api::Capability;
 use ows_ui::{
     Paints, When, Words,
     parts::{chip, column, row},
@@ -268,7 +269,9 @@ impl Editor {
     }
 
     fn zones(&mut self, zone: &str, cx: &mut Context<Self>) -> Div {
-        let known = self.fact("calendar.timezone.list", json!({}), cx).ready();
+        let known = self
+            .fact(ows_api::calendar::TimezoneList::ID, json!({}), cx)
+            .ready();
         let known = known.as_ref().and_then(|known| known["zones"].as_array());
         let mut names: Vec<String> = known
             .into_iter()
@@ -306,7 +309,7 @@ impl Editor {
         if !zone.is_empty() {
             ask["timeZone"] = zone.into();
         }
-        let answer = match self.fact("automation.schedule.preview", ask, cx) {
+        let answer = match self.fact(ows_api::automation::SchedulePreview::ID, ask, cx) {
             Fact::Waiting => return div(),
             Fact::Failed => return wrong(cx.text("flows.schedule.cronHint"), cx),
             Fact::Ready(answer) => answer,

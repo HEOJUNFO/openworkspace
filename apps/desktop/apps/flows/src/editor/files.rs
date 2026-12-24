@@ -15,6 +15,7 @@ use crate::{
     },
 };
 use gpui::{App, Context, Div, SharedString, Window, div, prelude::*, px};
+use ows_api::Capability;
 use ows_ui::{
     Named, Paints, When, Words, Workspace,
     parts::{column, icon_button, row, symbol},
@@ -52,7 +53,7 @@ type Add = Rc<dyn Fn(&mut Editor, Value, &mut Context<Editor>)>;
 
 impl Editor {
     fn files(&mut self, cx: &mut Context<Self>) -> Fact {
-        self.fact("drive.file.list", json!({}), cx)
+        self.fact(ows_api::drive::FileList::ID, json!({}), cx)
     }
     pub(super) fn file_name(&mut self, id: &str, cx: &mut Context<Self>) -> Option<SharedString> {
         let files = self.files(cx).ready()?;

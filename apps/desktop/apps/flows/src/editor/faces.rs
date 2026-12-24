@@ -13,6 +13,7 @@ use crate::{
     words,
 };
 use gpui::{Context, SharedString};
+use ows_api::Capability;
 use ows_ui::{Language, Words};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -317,7 +318,7 @@ impl Editor {
         match key {
             "connector" | "connection" if is_connector(action) => {
                 let offered = self
-                    .fact("automation.connector.list", json!({}), cx)
+                    .fact(ows_api::automation::ConnectorList::ID, json!({}), cx)
                     .ready()?;
                 let connectors = offered["connectors"].as_array()?;
                 let linked = connectors
@@ -327,20 +328,20 @@ impl Editor {
             }
             "connection" if is_service(action) => {
                 let list = self
-                    .fact("automation.connection.list", json!({}), cx)
+                    .fact(ows_api::automation::ConnectionList::ID, json!({}), cx)
                     .ready()?;
                 named(&list, id)
             }
             "nodeId" => {
                 let list = self
-                    .fact("automation.datanode.list", json!({}), cx)
+                    .fact(ows_api::automation::DatanodeList::ID, json!({}), cx)
                     .ready()?;
                 named(&list["nodes"], id)
             }
             "connectionId" => {
                 let input = json!({ "layer": "personal" });
                 let list = self
-                    .fact("automation.dataconnection.list", input, cx)
+                    .fact(ows_api::automation::DataconnectionList::ID, input, cx)
                     .ready()?;
                 named(&list["connections"], id)
             }

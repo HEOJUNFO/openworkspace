@@ -55,6 +55,7 @@ calendar.resource.delete
 calendar.resource.list
 calendar.resource.update
 calendar.scheduling.suggest
+calendar.timezone.list
 calendar.worklocation.clear
 calendar.worklocation.list
 calendar.worklocation.set

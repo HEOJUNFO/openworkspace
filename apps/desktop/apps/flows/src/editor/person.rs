@@ -9,6 +9,7 @@ use gpui::{
     AppContext, Context, Div, Entity, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{Disableable, checkbox::Checkbox};
+use ows_api::Capability;
 use ows_ui::{
     Named, Words,
     parts::{column, row},
@@ -26,7 +27,9 @@ pub struct Chosen {
 impl Editor {
     pub(super) fn person_name(&mut self, id: &str, cx: &mut Context<Self>) -> Option<SharedString> {
         let input = json!({ "ids": [id] });
-        let found = self.fact("organization.member.list", input, cx).ready()?;
+        let found = self
+            .fact(ows_api::organization::MemberList::ID, input, cx)
+            .ready()?;
         let member = found.as_array()?.iter().find(|one| one["userId"] == id)?;
         member["name"].as_str().map(|name| name.to_owned().into())
     }
@@ -185,7 +188,7 @@ impl Editor {
     /// The skills an AI step applies, by name among those its owner turned on. One the step names that cannot be used
     /// any more stays here to be taken out.
     pub(super) fn skills(&mut self, at: &str, cx: &mut Context<Self>) -> Div {
-        let list = self.fact("copilot.skill.list", json!({}), cx);
+        let list = self.fact(ows_api::copilot::SkillList::ID, json!({}), cx);
         let failed = matches!(list, super::Fact::Failed);
         let known = list.ready();
         let known = known.as_ref().and_then(|known| known.as_array());
