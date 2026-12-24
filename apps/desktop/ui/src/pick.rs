@@ -67,6 +67,8 @@ pub struct Someone {
     pub source: String,
     /// The members a label of contacts stands for.
     pub members: Vec<String>,
+    /// A guest of the organization. They are found in its directory like its members.
+    pub guest: bool,
 }
 impl Someone {
     pub fn person(id: impl Into<String>, name: impl Into<String>) -> Self {
@@ -128,6 +130,7 @@ impl From<Found> for Someone {
             title: found.title,
             source: found.source,
             members: found.member_user_ids.unwrap_or_default(),
+            guest: found.guest.unwrap_or(false),
         }
     }
 }
@@ -198,6 +201,8 @@ pub struct People {
     /// Whether it waits for something to be typed before it offers anyone.
     patient: bool,
     inline: bool,
+    /// Whether guests are left out.
+    members_only: bool,
     without: Vec<String>,
     _heard: Subscription,
 }
@@ -254,6 +259,7 @@ impl People {
             addresses: false,
             patient: false,
             inline: false,
+            members_only: false,
             without: vec![],
             _heard: heard,
         }
@@ -284,6 +290,11 @@ impl People {
     /// Offers nobody before something is typed: for a field that has the focus when its dialog opens.
     pub fn patient(mut self) -> Self {
         self.patient = true;
+        self
+    }
+    /// Leaves guests out, for what only members of the organization may be part of.
+    pub fn members_only(mut self) -> Self {
+        self.members_only = true;
         self
     }
     pub fn without(mut self, ids: impl IntoIterator<Item = String>) -> Self {
@@ -411,7 +422,8 @@ impl People {
                         && this.turn == turn
                     {
                         let known = |one: &Someone| {
-                            this.without.contains(&one.id)
+                            (this.members_only && one.guest)
+                                || this.without.contains(&one.id)
                                 || this.chosen.iter().any(|chosen| chosen.id == one.id)
                         };
                         let deliverable = |one: &Found| {
