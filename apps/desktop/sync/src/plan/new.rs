@@ -116,8 +116,10 @@ impl Planner<'_, '_> {
             }
             let add = match facts.view.find(parent) {
                 Where::In(folder, _) | Where::Away(folder) => folder.rights.add,
-                // It is about to be a new folder itself, or stays as it is.
-                Where::Gone => continue,
+                Where::Gone => {
+                    self.plan.held.push(node.path.clone());
+                    continue;
+                }
             };
             if !add {
                 self.trouble(node.path.clone(), None, Why::NoRightToAdd);

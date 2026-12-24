@@ -517,6 +517,7 @@ impl Engine {
             asked,
             wake_ms,
             waiting,
+            held,
         } = plan;
         for path in self.tree.unread() {
             troubles.push(Trouble {
@@ -565,9 +566,24 @@ impl Engine {
             State::Working
         } else {
             self.tidy_coming()?;
+            self.tell_of(held);
             State::Even
         };
         Ok(Step { again, wake_ms })
+    }
+
+    /// Nothing moves any more, and these did not go. Where their folder is told of, that says it.
+    fn tell_of(&mut self, held: Vec<Inner>) {
+        for path in held {
+            let is_told = |told: &Trouble| Path::new(&path).starts_with(&told.path);
+            if !self.troubles.iter().any(is_told) {
+                self.troubles.push(Trouble {
+                    path,
+                    id: None,
+                    why: crate::report::Why::PlaceGone,
+                });
+            }
+        }
     }
 
     /// Removes the beginnings of files that nobody waits for any more.

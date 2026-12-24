@@ -116,6 +116,9 @@ pub struct Plan {
     pub wake_ms: Option<i64>,
     /// Files that have to go one way or the other, those that rest or wait included.
     pub waiting: usize,
+    /// What is new here in a folder that is gone from Drive. It goes once the folder is a new one, and is told of where
+    /// something keeps that from happening.
+    pub held: Vec<Inner>,
 }
 
 /// Since when things are as they are: what is new or missing has to stay so for a while.
@@ -418,10 +421,12 @@ impl<'a> Planner<'a, '_> {
         {
             if here == Here::Same {
                 self.plan.acts.push(Act::RemoveProtected { id: id.into() });
-            } else {
-                self.trouble(node.path.clone(), Some(id), Why::ChangedAndProtected);
+                return None;
             }
-            return None;
+            // It stays here until the person puts it somewhere else. The folder it is in stays with it, as a new one
+            // where it is gone from Drive.
+            self.trouble(node.path.clone(), Some(id), Why::ChangedAndProtected);
+            return Some(Do::Release);
         }
         if let (Some(now), Some(parent)) = (remote, parent) {
             let here_in = self.folder_of(node)?;

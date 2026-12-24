@@ -159,6 +159,28 @@ fn a_name_given_in_drive_while_the_file_moves_comes_here() {
 }
 
 #[test]
+fn a_file_that_became_protected_holds_up_no_new_folder() {
+    let mut desk = with(&[("Plan.txt", "plan"), ("Team/Old/b.txt", "b")]);
+    let (plan, team) = (desk.there("Plan.txt").unwrap(), desk.there("Team").unwrap());
+    // Moved and changed here, while Grace protects it and removes the folder it went into.
+    desk.rename("My files/Plan.txt", "My files/Team/Old/Plan.txt");
+    desk.save("My files/Team/Old/Plan.txt", "changed");
+    desk.save("My files/Team/New.txt", "new");
+    desk.cloud
+        .change(&plan, |item| item.kept_there = Some(Kept::Protected));
+    desk.cloud.change(&team, |item| item.trashed = true);
+    even_but_for(
+        &mut desk,
+        &[("My files/Team/Old/Plan.txt", Why::ChangedAndProtected)],
+    );
+    assert_eq!(drive(&desk, "Team/New.txt").unwrap(), "new");
+    assert_eq!(
+        desk.text("My files/Team/Old/Plan.txt").as_deref(),
+        Some("changed")
+    );
+}
+
+#[test]
 fn a_newer_version_than_was_asked_for_is_fetched_once() {
     let mut desk = with(&[("Plan.txt", "plan")]);
     let id = desk.there("Plan.txt").unwrap();
