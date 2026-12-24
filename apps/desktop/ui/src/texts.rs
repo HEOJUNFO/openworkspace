@@ -280,7 +280,8 @@ fn arguments(message: &str) -> BTreeSet<String> {
 }
 
 /// What a crate's test asks of its texts: the same ids and arguments in every language, and a text for every id its
-/// code names. `prefixes` are the beginnings of the crate's ids; a string in the code that begins with one is an id.
+/// code names, its own or a shared one. `prefixes` are the beginnings of the crate's ids; a string in the code that
+/// begins with one, or with `ui.`, is an id.
 pub fn check(english: &str, chinese: &str, code: &[&str], prefixes: &[&str]) {
     let (english, chinese) = (parse(english), parse(chinese));
     let ids = |texts: &Texts| texts.keys().cloned().collect::<BTreeSet<_>>();
@@ -304,17 +305,16 @@ pub fn check(english: &str, chinese: &str, code: &[&str], prefixes: &[&str]) {
         }
         assert_eq!(arguments(text), arguments(&chinese[id]), "{id}");
     }
+    let shared = parse(include_str!("../texts/en.json"));
     for code in code {
         for word in code.split('"').skip(1).step_by(2) {
             let plain = word
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.');
-            if plain
-                && !word.ends_with('.')
-                && prefixes.iter().any(|prefix| word.starts_with(prefix))
-            {
+            let ours = prefixes.iter().any(|prefix| word.starts_with(prefix));
+            if plain && !word.ends_with('.') && (ours || word.starts_with("ui.")) {
                 assert!(
-                    english.contains_key(word),
+                    english.contains_key(word) || shared.contains_key(word),
                     "the code names {word}, which has no text"
                 );
             }
