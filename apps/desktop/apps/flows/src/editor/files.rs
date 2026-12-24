@@ -3,7 +3,7 @@
 
 use super::{
     Editor, Fact,
-    fields::{hint, labeled, link, listed, of_reference, reference, wrong},
+    form::{hint, labeled, link, listed, of_reference, reference, wrong},
     text::{Kind, Line},
 };
 use crate::{

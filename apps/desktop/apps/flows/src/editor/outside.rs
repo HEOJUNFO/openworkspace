@@ -4,7 +4,7 @@
 use super::{
     Editor, Fact,
     call::Action,
-    fields::{hint, labeled, link, wrong},
+    form::{hint, labeled, link, wrong},
 };
 use gpui::{Context, Div, SharedString, Window, prelude::*, px};
 use ows_ui::{

@@ -3,7 +3,8 @@
 use super::{
     Editor, Fact,
     call::Action,
-    fields::{Field, hint, labeled, link, wrong},
+    fields::Field,
+    form::{hint, labeled, link, wrong},
     outside::{NODES, PERSONAL, READ, SYNC, Trial, WRITE, badge, list, text},
 };
 use crate::{connections::data, model::expression::is_expression};

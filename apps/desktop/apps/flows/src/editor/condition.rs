@@ -3,7 +3,7 @@
 
 use super::{
     Editor,
-    fields::link,
+    form::link,
     text::{Kind, Line},
 };
 use crate::model::{
@@ -343,7 +343,7 @@ impl Editor {
     ) -> Div {
         use super::{
             faces::NO_LIST,
-            fields::{labeled, reference},
+            form::{labeled, reference},
         };
         let write = {
             let pointer = pointer.to_owned();

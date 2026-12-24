@@ -1,6 +1,6 @@
 //! What the fields inside a value mean, for one who writes the value by hand.
 
-use super::{Editor, fields::hint};
+use super::{Editor, form::hint};
 use crate::words;
 use gpui::{Context, Div, div, prelude::*, px};
 use ows_ui::{

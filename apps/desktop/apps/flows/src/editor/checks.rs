@@ -2,7 +2,7 @@
 
 use super::{
     Editor,
-    fields::{hint, link},
+    form::{hint, link},
 };
 use crate::model::tree::{STARTER, walk};
 use gpui::{Context, Div, div, prelude::*, px};

@@ -4,7 +4,7 @@
 use super::{
     Editor, Fact,
     call::Action,
-    fields::{hint, labeled, link, of_reference, wrong},
+    form::{hint, labeled, link, of_reference, wrong},
 };
 use crate::model::{
     expression::is_expression,

@@ -2,7 +2,7 @@
 
 use super::{
     Editor,
-    fields::{hint, labeled, listed, of_reference, reference},
+    form::{hint, labeled, listed, of_reference, reference},
 };
 use crate::model::expression::is_expression;
 use gpui::{

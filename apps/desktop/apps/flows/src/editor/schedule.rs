@@ -2,7 +2,7 @@
 
 use super::{
     Editor, Fact,
-    fields::{hint, labeled, wrong},
+    form::{hint, labeled, wrong},
     text::{Kind, Line},
 };
 use crate::{

@@ -3,8 +3,9 @@
 
 use super::{
     Editor,
-    fields::{Field, hint, labeled, of_reference, reference},
+    fields::Field,
     files::Files,
+    form::{hint, labeled, of_reference, reference},
     outside,
     text::{Kind, Line},
 };

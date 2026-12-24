@@ -3,7 +3,7 @@
 
 use super::{
     Editor,
-    fields::{hint, labeled, link, of_reference, reference},
+    form::{hint, labeled, link, of_reference, reference},
     text::{Kind as Written, Line},
 };
 use crate::{
@@ -92,9 +92,8 @@ impl Editor {
             .iter()
             .flatten()
             .find(|finding| finding.error && finding.pointer == node.pointer);
-        let problem = problem.map(|finding| {
-            super::fields::wrong(format!("{} {}", finding.message, finding.fix), cx)
-        });
+        let problem = problem
+            .map(|finding| super::form::wrong(format!("{} {}", finding.message, finding.fix), cx));
         let head = column().w_full().gap(px(8.)).child(head).children(problem);
         if !self.is_editable() {
             return head;

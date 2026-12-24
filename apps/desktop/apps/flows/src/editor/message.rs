@@ -3,7 +3,7 @@
 
 use super::{
     Editor, Fact,
-    fields::{hint, labeled, of_reference, wrong},
+    form::{hint, labeled, of_reference, wrong},
     text::{Kind, Line},
 };
 use crate::{
@@ -284,6 +284,7 @@ impl Editor {
             labeled(cx.text("flows.chatMessage.example"), typed, cx)
         });
         let ask = Button::new("preview-message")
+            .outline()
             .loading(busy)
             .disabled(busy || none)
             .label(cx.text("flows.chatMessage.preview"))

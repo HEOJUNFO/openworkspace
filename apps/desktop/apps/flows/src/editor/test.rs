@@ -336,7 +336,7 @@ impl Render for Test {
             .children(
                 self.problem
                     .clone()
-                    .map(|problem| super::fields::wrong(problem, cx)),
+                    .map(|problem| super::form::wrong(problem, cx)),
             )
             .children(run)
     }

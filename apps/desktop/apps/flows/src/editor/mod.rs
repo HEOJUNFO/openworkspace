@@ -10,6 +10,7 @@ mod event;
 mod faces;
 mod fields;
 mod files;
+mod form;
 mod frame;
 mod guide;
 mod message;

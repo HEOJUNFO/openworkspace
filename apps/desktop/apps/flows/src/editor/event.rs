@@ -3,8 +3,8 @@
 
 use super::{
     Editor, Fact,
-    fields::{hint, labeled, wrong},
     files::Files,
+    form::{hint, labeled, wrong},
     sheet::sheets,
     text::{Kind, Line},
 };
