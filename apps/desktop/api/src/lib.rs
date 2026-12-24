@@ -37,6 +37,12 @@ impl<T: wire::Wire> wire::Wire for OrId<T> {
         }
     }
 }
+/// Absent, it reads as an empty id, as every other field reads as empty.
+impl<T> Default for OrId<T> {
+    fn default() -> Self {
+        Self::Id(String::new())
+    }
+}
 impl<T> OrId<T> {
     pub fn whole(self) -> Option<T> {
         match self {
