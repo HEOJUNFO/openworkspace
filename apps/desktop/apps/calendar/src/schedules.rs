@@ -18,9 +18,9 @@ use gpui_component::{
 };
 use jiff::civil::Date;
 use ows_api::calendar::{
-    AppointmentList, AppointmentListInput, AppointmentPublish, AppointmentPublishInput,
-    AppointmentWithdraw, AppointmentWithdrawInput, appointment_list::Appointment,
-    calendar_list::Calendar as Shared,
+    AppointmentGet, AppointmentGetInput, AppointmentList, AppointmentListInput, AppointmentPublish,
+    AppointmentPublishInput, AppointmentWithdraw, AppointmentWithdrawInput,
+    appointment_list::Appointment, calendar_list::Calendar as Shared,
 };
 use ows_client::{Api, CallError};
 use ows_ui::{
@@ -104,6 +104,30 @@ impl Schedules {
             cx.notify();
         });
         self.editor = Some((view, heard));
+        cx.notify();
+    }
+    /// Opens one as it is now: somebody else may have changed it since the list was read.
+    fn read_one(&mut self, one: &Appointment, window: &mut Window, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        window.focus(&self.focus, cx);
+        (self.busy, self.problem) = (true, None);
+        let input = AppointmentGetInput {
+            calendar: one.calendar.clone(),
+            id: one.id.clone(),
+        };
+        cx.call_in::<AppointmentGet>(window, input, |this, answer, window, cx| {
+            this.busy = false;
+            match answer {
+                Ok(one) => this.edit(Some(one), window, cx),
+                Err(error) => {
+                    this.problem = Some(cx.problem(&error));
+                    this.read(cx);
+                }
+            }
+            cx.notify();
+        });
         cx.notify();
     }
     /// Leaves the editor for the list, if it is open.
@@ -208,7 +232,7 @@ impl Schedules {
         let edit = button("edit", "calendar.schedule.edit");
         let mut actions = row().flex_wrap().gap(px(8.)).child(
             edit.on_click(cx.listener(move |this, _, window, cx| {
-                this.edit(Some(edited.clone()), window, cx);
+                this.read_one(&edited, window, cx);
             }))
             .named(format!("edit {title}")),
         );

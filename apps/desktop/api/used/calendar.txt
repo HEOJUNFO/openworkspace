@@ -3,6 +3,7 @@ calendar.access.remove
 calendar.access.share
 calendar.ai.schedule
 calendar.appointment.create
+calendar.appointment.get
 calendar.appointment.list
 calendar.appointment.publish
 calendar.appointment.update
