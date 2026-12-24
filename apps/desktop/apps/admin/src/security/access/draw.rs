@@ -82,7 +82,6 @@ pub(super) fn draw_person(
             ],
         );
         Button::new("more")
-            .outline()
             .label(words)
             .on_click(cx.listener(|board, _, _, cx| {
                 board.sheet.limit += 100;

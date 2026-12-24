@@ -141,7 +141,6 @@ fn draw_check(check: &Check, cx: &App) -> AnyElement {
     let link = check.remediation_href.clone();
     let fix = Button::new(SharedString::from(name.clone()))
         .small()
-        .outline()
         .label(label)
         .on_click(move |_, window, cx| open_link(&link, window, cx))
         .named(name);

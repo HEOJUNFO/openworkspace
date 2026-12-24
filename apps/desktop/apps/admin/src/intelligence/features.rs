@@ -423,7 +423,6 @@ fn draw_choices(one: &Use, read: &OneRead, cx: &mut Context<Board<One>>) -> Div 
     if !one.follows_role {
         let now = one.clone();
         let button = Button::new(SharedString::from(format!("follow {}", one.id)))
-            .outline()
             .small()
             .label(cx.text("admin.models.features.followRole"))
             .on_click(cx.listener(move |board, _, window, cx| {
@@ -446,7 +445,6 @@ fn draw_choices(one: &Use, read: &OneRead, cx: &mut Context<Board<One>>) -> Div 
     }
     let (now, all) = (one.clone(), models.clone());
     let own = Button::new(SharedString::from(format!("own {}", one.id)))
-        .outline()
         .small()
         .label(cx.text("admin.models.features.override"))
         .on_click(cx.listener(move |board, _, window, cx| {
@@ -461,7 +459,6 @@ fn draw_choices(one: &Use, read: &OneRead, cx: &mut Context<Board<One>>) -> Div 
     if !left.is_empty() {
         let now = one.clone();
         let add = Button::new(SharedString::from(format!("fallback {}", one.id)))
-            .outline()
             .small()
             .label(cx.text("admin.models.uses.add"))
             .on_click(cx.listener(move |board, _, window, cx| {

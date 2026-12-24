@@ -89,7 +89,6 @@ pub fn draw_ways_in(read: &Whole, mine: bool, cx: &mut Context<Board<Person>>) -
             cx,
         );
         let revoke = Button::new(SharedString::from(format!("revoke {id}")))
-            .outline()
             .small()
             .label(cx.text("admin.organization.invitations.revoke"))
             .on_click(cx.listener(move |board, _, window, cx| {
@@ -422,7 +421,6 @@ fn draw_session(user: &str, session: &Session, cx: &mut Context<Board<Person>>) 
         all: None,
     };
     let end = Button::new(SharedString::from(format!("end {}", session.id)))
-        .outline()
         .small()
         .label(cx.text("admin.identity.sessions.members.signOut"))
         .on_click(cx.listener(move |board, _, window, cx| {

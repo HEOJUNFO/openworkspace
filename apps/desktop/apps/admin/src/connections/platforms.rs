@@ -264,7 +264,6 @@ fn draw_platform(platform: &Platform, cx: &mut Context<Board<Platforms>>) -> Any
     );
     let one = platform.clone();
     let start = Button::new(SharedString::from(format!("set-up {}", platform.platform)))
-        .outline()
         .label(cx.text("admin.identity.platformSetup.setUp"))
         .on_click(cx.listener(move |board, _, window, cx| set_up(board, &one, window, cx)))
         .named(format!("set-up {}", platform.platform));

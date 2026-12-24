@@ -391,7 +391,6 @@ fn draw_groups(read: &Whole, cx: &mut Context<Board<Unit>>) -> AnyElement {
     for (id, name) in kinds {
         let Some(id) = id.clone() else { continue };
         let show = Button::new(SharedString::from(format!("group {id}")))
-            .outline()
             .small()
             .label(cx.text("admin.open"))
             .on_click(move |_, window, cx| {
