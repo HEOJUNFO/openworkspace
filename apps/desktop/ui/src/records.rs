@@ -85,11 +85,13 @@ struct Act<R> {
     id: &'static str,
     icon: &'static str,
     label: &'static str,
-    may: Rc<dyn Fn(&R, &App) -> bool>,
+    may: May<R>,
     many: bool,
     run: Run<R>,
 }
+type May<R> = Rc<dyn Fn(&R, &App) -> bool>;
 type Run<R> = Rc<dyn Fn(Vec<R>, &mut Window, &mut App)>;
+type Open<R> = Rc<dyn Fn(&R, &mut Window, &mut App)>;
 
 struct Filter {
     name: &'static str,
@@ -108,7 +110,7 @@ pub struct Records<R: 'static> {
     acts: Vec<Act<R>>,
     filters: Vec<Filter>,
     tools: Option<Tools>,
-    open: Option<Rc<dyn Fn(&R, &mut Window, &mut App)>>,
+    open: Option<Open<R>>,
     saves: Option<&'static str>,
     empty: (&'static str, &'static str, Option<&'static str>),
     search: Option<Entity<InputState>>,

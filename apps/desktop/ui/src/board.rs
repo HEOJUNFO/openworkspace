@@ -81,6 +81,7 @@ pub trait Sheet: Sized + 'static {
 }
 
 type Closed = Rc<dyn Fn(&mut Window, &mut App)>;
+type Changed = Rc<dyn Fn(&mut App)>;
 
 pub struct Board<S: Sheet> {
     pub sheet: S,
@@ -92,7 +93,7 @@ pub struct Board<S: Sheet> {
     focus: FocusHandle,
     /// Set where it stands beside another page: what closes it, and who hears that something changed.
     closed: Option<Closed>,
-    changed: Option<Rc<dyn Fn(&mut App)>>,
+    changed: Option<Changed>,
     turn: usize,
     _heard: Subscription,
 }

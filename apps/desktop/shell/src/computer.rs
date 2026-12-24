@@ -3,8 +3,8 @@
 
 use crate::updates::{State, Updates};
 use gpui::{
-    AnyElement, ClipboardItem, Context, Div, Entity, EventEmitter, FontWeight, Render,
-    SharedString, Subscription, Window, div, prelude::*, px,
+    AnyElement, ClipboardItem, Context, Div, Entity, Render, SharedString, Subscription, Window,
+    div, prelude::*, px,
 };
 use gpui_component::{
     Disableable, Sizable, WindowExt,
