@@ -1,4 +1,5 @@
 export default {
+  "flows.event.identity.desktop.connected": "تم ربط تطبيق الكمبيوتر",
   "flows.event.rtc.phone.configured": "تم تغيير إعدادات هاتف العمل",
   "flows.event.rtc.phone.ended": "انتهت مكالمة العمل",
   "flows.event.copilot.pendingchange.referencechanged": "تم تغيير مرجع المراجعة",

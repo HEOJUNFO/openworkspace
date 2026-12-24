@@ -1,4 +1,5 @@
 export default {
+  "flows.event.identity.desktop.connected": "Aplicación de escritorio conectada",
   "flows.event.rtc.phone.configured": "Se modificó la configuración de telefonía empresarial",
   "flows.event.rtc.phone.ended": "Finalizó la llamada empresarial",
   "flows.event.copilot.pendingchange.referencechanged": "Referencia de revisión modificada",

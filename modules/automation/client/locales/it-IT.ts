@@ -1,4 +1,5 @@
 export default {
+  "flows.event.identity.desktop.connected": "App desktop collegata",
   "flows.event.rtc.phone.configured": "Impostazioni della telefonia aziendale modificate",
   "flows.event.rtc.phone.ended": "Chiamata aziendale terminata",
   "flows.event.copilot.pendingchange.referencechanged": "Riferimento di revisione modificato",

@@ -1,4 +1,5 @@
 export default {
+  "flows.event.identity.desktop.connected": "桌面應用程式已連接",
   "flows.event.rtc.phone.configured": "商務電話設定已變更",
   "flows.event.rtc.phone.ended": "商務通話已結束",
   "flows.event.copilot.pendingchange.referencechanged": "審核參照已變更",

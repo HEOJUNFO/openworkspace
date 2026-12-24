@@ -1,4 +1,5 @@
 export default {
+  "flows.event.identity.desktop.connected": "S’ha connectat l’aplicació d’escriptori",
   "flows.event.rtc.phone.configured": "S’ha canviat la configuració de telefonia empresarial",
   "flows.event.rtc.phone.ended": "S’ha acabat la trucada d’empresa",
   "flows.event.copilot.pendingchange.referencechanged": "S’ha modificat la referència de revisió",

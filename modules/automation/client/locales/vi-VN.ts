@@ -1,4 +1,5 @@
 export default {
+  "flows.event.identity.desktop.connected": "Đã kết nối ứng dụng máy tính",
   "flows.event.rtc.phone.configured": "Đã thay đổi cài đặt điện thoại doanh nghiệp",
   "flows.event.rtc.phone.ended": "Đã kết thúc cuộc gọi công việc",
   "flows.event.copilot.pendingchange.referencechanged": "Đã thay đổi tài liệu tham chiếu để xét duyệt",

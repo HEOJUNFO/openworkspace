@@ -1,4 +1,5 @@
 export default {
+  "flows.event.identity.desktop.connected": "Aplikácia pre počítač sa pripojila",
   "flows.event.rtc.phone.configured": "Nastavenia firemnej telefónie sa zmenili",
   "flows.event.rtc.phone.ended": "Firemný hovor sa skončil",
   "flows.event.copilot.pendingchange.referencechanged": "Odkaz na kontrolu sa zmenil",

@@ -1,4 +1,5 @@
 export default {
+  "flows.event.identity.desktop.connected": "Aplikasi desktop terhubung",
   "flows.event.rtc.phone.configured": "Setelan telepon bisnis diubah",
   "flows.event.rtc.phone.ended": "Panggilan bisnis berakhir",
   "flows.event.copilot.pendingchange.referencechanged": "Referensi peninjauan berubah",

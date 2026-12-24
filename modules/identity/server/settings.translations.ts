@@ -24,6 +24,10 @@ export default {
       label: "服務帳戶憑證輪替的重疊時間",
       description: "服務帳戶取得新憑證後，舊憑證最多還能使用幾小時。每次輪替只能縮短此期限。設為 0 會立即失效。",
     },
+    "identity.desktopAccess": {
+      label: "允許成員使用電腦版應用程式",
+      description: "開啟後，已在網頁登入的成員可連結自己電腦上的電腦版應用程式，應用程式會取得其本人的工作階段。關閉後無法再連結電腦，已連結的應用程式會在下次提出要求時停止運作。",
+    },
     "identity.memberCanEditAvatar": {
       label: "允許成員變更自己的個人相片",
       description: "成員可選擇內建頭像、上傳相片（PNG、JPEG、GIF 或 WebP），或還原組織預設值。",
@@ -199,6 +203,10 @@ export default {
     "identity.credentialOverlapHours": {
       label: "服務帳戶憑證輪換的重疊時間",
       description: "服務帳戶取得新憑證後，舊憑證最多仍可使用多少小時。每次輪換只可縮短此期限。設為 0 即時失效。",
+    },
+    "identity.desktopAccess": {
+      label: "允許成員使用桌面應用程式",
+      description: "開啟後，已在網頁登入的成員可連接自己電腦上的桌面應用程式，應用程式會取得其本人的工作階段。關閉後無法再連接電腦，已連接的應用程式會在下次提出要求時停止運作。",
     },
     "identity.memberCanEditAvatar": {
       label: "允許成員更改自己的個人相片",
@@ -376,6 +384,10 @@ export default {
       label: "サービスアカウントの認証情報の切り替え猶予期間",
       description: "新しい認証情報の発行後に古い認証情報を使える最長時間です。切り替え時に短縮のみ可能です。0 で即時失効します。",
     },
+    "identity.desktopAccess": {
+      label: "メンバーによるデスクトップ アプリの使用を許可",
+      description: "オンにすると、ウェブでログイン中のメンバーが自分のパソコンのデスクトップ アプリを接続でき、アプリはそのメンバーのセッションを取得します。オフにすると、パソコンを接続できなくなり、接続済みのアプリも次のリクエストから利用できなくなります。",
+    },
     "identity.memberCanEditAvatar": {
       label: "メンバーによる自分のプロフィール写真の変更を許可",
       description: "用意された画像の選択、写真（PNG、JPEG、GIF、WebP）のアップロード、組織の既定画像への復元を許可します。",
@@ -551,6 +563,10 @@ export default {
     "identity.credentialOverlapHours": {
       label: "서비스 계정 인증 정보 교체 시 중복 유효 기간",
       description: "서비스 계정에 새 인증 정보를 발급한 뒤 기존 정보를 쓸 수 있는 최대 시간입니다. 교체 시 더 짧게만 설정할 수 있습니다. 0이면 즉시 만료됩니다.",
+    },
+    "identity.desktopAccess": {
+      label: "구성원이 데스크톱 앱을 사용하도록 허용",
+      description: "켜면 웹에 로그인한 구성원이 자신의 컴퓨터에 있는 데스크톱 앱을 연결할 수 있고, 앱은 해당 구성원의 세션을 받습니다. 끄면 컴퓨터를 연결할 수 없으며 이미 연결된 앱은 다음 요청부터 작동하지 않습니다.",
     },
     "identity.memberCanEditAvatar": {
       label: "구성원이 자신의 프로필 사진을 변경하도록 허용",
@@ -728,6 +744,10 @@ export default {
       label: "Chevauchement des identifiants d’un compte de service",
       description: "Nombre maximal d’heures de validité des anciens identifiants après émission des nouveaux. Chaque rotation peut réduire ce délai. 0 les invalide immédiatement.",
     },
+    "identity.desktopAccess": {
+      label: "Autoriser les membres à utiliser l’application de bureau",
+      description: "Si activé, un membre connecté sur le Web peut connecter l’application de bureau de son ordinateur, qui obtient alors une session à son nom. Si désactivé, aucun ordinateur ne peut être connecté et les applications déjà connectées cessent de fonctionner à leur prochaine requête.",
+    },
     "identity.memberCanEditAvatar": {
       label: "Autoriser les membres à modifier leur photo de profil",
       description: "Les membres peuvent choisir un portrait intégré, importer une photo (PNG, JPEG, GIF ou WebP) ou rétablir l’image par défaut de l’organisation.",
@@ -903,6 +923,10 @@ export default {
     "identity.credentialOverlapHours": {
       label: "Übergangszeit beim Wechsel der Dienstkonto-Zugangsdaten",
       description: "Wie viele Stunden alte Zugangsdaten nach Ausgabe neuer Daten höchstens gelten. Beim Wechsel lässt sich die Frist nur verkürzen. 0 macht sie sofort ungültig.",
+    },
+    "identity.desktopAccess": {
+      label: "Mitgliedern erlauben, die Desktop-App zu nutzen",
+      description: "Ist die Option aktiv, können im Web angemeldete Mitglieder die Desktop-App auf ihrem Computer verbinden, die dann eine Sitzung in ihrem Namen erhält. Ist sie aus, kann kein Computer verbunden werden und bereits verbundene Apps funktionieren ab der nächsten Anfrage nicht mehr.",
     },
     "identity.memberCanEditAvatar": {
       label: "Mitgliedern erlauben, ihr Profilbild zu ändern",
@@ -1080,6 +1104,10 @@ export default {
       label: "Solapamiento al rotar las credenciales de una cuenta de servicio",
       description: "Horas máximas de validez de las credenciales anteriores tras emitir las nuevas. Cada rotación solo puede acortar el plazo. Con 0 caducan de inmediato.",
     },
+    "identity.desktopAccess": {
+      label: "Permitir a los miembros usar la aplicación de escritorio",
+      description: "Si se activa, quien haya iniciado sesión en la web puede conectar la aplicación de su ordenador, que obtiene una sesión de esa persona. Si se desactiva, no se puede conectar ningún ordenador y las aplicaciones ya conectadas dejan de funcionar en su siguiente solicitud.",
+    },
     "identity.memberCanEditAvatar": {
       label: "Permitir a los miembros cambiar su foto de perfil",
       description: "Los miembros pueden elegir un retrato integrado, subir una foto (PNG, JPEG, GIF o WebP) o restaurar la imagen predeterminada de la organización.",
@@ -1255,6 +1283,10 @@ export default {
     "identity.credentialOverlapHours": {
       label: "Solapament en renovar les credencials d’un compte de servei",
       description: "Hores màximes de validesa de les credencials anteriors un cop emeses les noves. Cada renovació només pot reduir el termini. Amb 0 caduquen de seguida.",
+    },
+    "identity.desktopAccess": {
+      label: "Permet als membres utilitzar l’aplicació d’escriptori",
+      description: "Si s’activa, qui hagi iniciat la sessió al web pot connectar l’aplicació del seu ordinador, que obté una sessió d’aquesta persona. Si es desactiva, no es pot connectar cap ordinador i les aplicacions ja connectades deixen de funcionar a la sol·licitud següent.",
     },
     "identity.memberCanEditAvatar": {
       label: "Permet als membres canviar la foto de perfil",
@@ -1432,6 +1464,10 @@ export default {
       label: "Sovrapposizione delle credenziali dell’account di servizio",
       description: "Ore massime di validità delle vecchie credenziali dopo il rilascio delle nuove. A ogni rotazione si può solo ridurre il periodo. Con 0 scadono subito.",
     },
+    "identity.desktopAccess": {
+      label: "Consenti ai membri di usare l’app desktop",
+      description: "Se attivata, chi ha effettuato l’accesso sul Web può collegare l’app desktop del proprio computer, che ottiene una sessione a suo nome. Se disattivata, non è possibile collegare computer e le app già collegate smettono di funzionare alla richiesta successiva.",
+    },
     "identity.memberCanEditAvatar": {
       label: "Consenti ai membri di cambiare la foto del profilo",
       description: "I membri possono scegliere un ritratto integrato, caricare una foto (PNG, JPEG, GIF o WebP) o ripristinare l’immagine predefinita dell’organizzazione.",
@@ -1607,6 +1643,10 @@ export default {
     "identity.credentialOverlapHours": {
       label: "Sobreposição na rotação de credenciais da conta de serviço",
       description: "Máximo de horas de validade das credenciais antigas após a emissão das novas. A rotação só pode reduzir esse prazo. Com 0, expiram na hora.",
+    },
+    "identity.desktopAccess": {
+      label: "Permitir que os membros usem o app para computador",
+      description: "Se ativada, quem fez login na Web pode conectar o app do próprio computador, que recebe uma sessão dessa pessoa. Se desativada, nenhum computador pode ser conectado, e os apps já conectados param de funcionar na próxima solicitação.",
     },
     "identity.memberCanEditAvatar": {
       label: "Permitir que os membros mudem a foto do perfil",
@@ -1784,6 +1824,10 @@ export default {
       label: "Период перекрытия при смене учётных данных сервисного аккаунта",
       description: "Сколько часов после выдачи новых данных ещё действуют прежние. При смене срок можно только сократить. 0 сразу отменяет их действие.",
     },
+    "identity.desktopAccess": {
+      label: "Разрешить участникам использовать приложение для компьютера",
+      description: "Если включено, участник, вошедший в веб-версии, может подключить приложение на своём компьютере, и оно получит сеанс от его имени. Если отключено, подключить компьютер нельзя, а уже подключённые приложения перестанут работать при следующем запросе.",
+    },
     "identity.memberCanEditAvatar": {
       label: "Разрешить участникам менять фото профиля",
       description: "Участники могут выбрать готовый портрет, загрузить фото (PNG, JPEG, GIF или WebP) или вернуть стандартное изображение организации.",
@@ -1959,6 +2003,10 @@ export default {
     "identity.credentialOverlapHours": {
       label: "Okres przejściowy przy zmianie danych logowania konta usługi",
       description: "Maksymalna liczba godzin ważności poprzednich danych po wydaniu nowych. Przy zmianie można tylko skrócić ten okres. 0 unieważnia je od razu.",
+    },
+    "identity.desktopAccess": {
+      label: "Zezwól członkom na korzystanie z aplikacji na komputer",
+      description: "Po włączeniu osoba zalogowana w przeglądarce może połączyć aplikację na swoim komputerze, która otrzyma sesję tej osoby. Po wyłączeniu nie można połączyć żadnego komputera, a połączone aplikacje przestaną działać przy następnym żądaniu.",
     },
     "identity.memberCanEditAvatar": {
       label: "Zezwól członkom na zmianę zdjęcia profilowego",
@@ -2136,6 +2184,10 @@ export default {
       label: "Prekrytie pri výmene poverení účtu služby",
       description: "Koľko hodín najviac platia staré poverenia po vydaní nových. Pri výmene sa dá lehota len skrátiť. Pri 0 stratia platnosť hneď.",
     },
+    "identity.desktopAccess": {
+      label: "Povoliť členom používať aplikáciu pre počítač",
+      description: "Po zapnutí môžu členovia prihlásení na webe pripojiť aplikáciu vo svojom počítači, ktorá získa reláciu v ich mene. Po vypnutí nemožno pripojiť žiadny počítač a pripojené aplikácie prestanú fungovať pri ďalšej požiadavke.",
+    },
     "identity.memberCanEditAvatar": {
       label: "Povoliť členom zmeniť si profilovú fotku",
       description: "Členovia si môžu vybrať pripravený portrét, nahrať fotku (PNG, JPEG, GIF alebo WebP) alebo obnoviť predvolený obrázok organizácie.",
@@ -2311,6 +2363,10 @@ export default {
     "identity.credentialOverlapHours": {
       label: "Masa tumpang tindih saat rotasi kredensial akun layanan",
       description: "Batas jam berlakunya kredensial lama setelah yang baru diterbitkan. Rotasi hanya boleh memperpendek masa ini. Nilai 0 langsung membatalkannya.",
+    },
+    "identity.desktopAccess": {
+      label: "Izinkan anggota menggunakan aplikasi desktop",
+      description: "Jika aktif, anggota yang login di web dapat menghubungkan aplikasi desktop di komputernya, yang kemudian mendapat sesi atas nama anggota tersebut. Jika nonaktif, komputer tidak dapat dihubungkan dan aplikasi yang sudah terhubung berhenti berfungsi pada permintaan berikutnya.",
     },
     "identity.memberCanEditAvatar": {
       label: "Izinkan anggota mengubah foto profil sendiri",
@@ -2488,6 +2544,10 @@ export default {
       label: "Thời gian hiệu lực song song khi thay thông tin xác thực tài khoản dịch vụ",
       description: "Số giờ tối đa thông tin cũ còn hiệu lực sau khi cấp thông tin mới. Mỗi lần thay chỉ có thể rút ngắn thời gian này. Đặt 0 để vô hiệu hóa ngay.",
     },
+    "identity.desktopAccess": {
+      label: "Cho phép thành viên dùng ứng dụng máy tính",
+      description: "Khi bật, thành viên đã đăng nhập trên web có thể kết nối ứng dụng trên máy tính của mình và ứng dụng sẽ nhận phiên đăng nhập của chính họ. Khi tắt, không thể kết nối máy tính nào và các ứng dụng đã kết nối sẽ ngừng hoạt động ở yêu cầu tiếp theo.",
+    },
     "identity.memberCanEditAvatar": {
       label: "Cho phép thành viên thay ảnh hồ sơ của mình",
       description: "Thành viên có thể chọn chân dung có sẵn, tải ảnh lên (PNG, JPEG, GIF hoặc WebP) hoặc khôi phục ảnh mặc định của tổ chức.",
@@ -2664,6 +2724,10 @@ export default {
       label: "مدة تداخل بيانات اعتماد حساب الخدمة عند التدوير",
       description: "أقصى عدد للساعات التي تبقى فيها البيانات السابقة صالحة بعد إصدار الجديدة. يمكن تقصير المهلة فقط عند التدوير. تنتهي فورًا عند ضبطها على 0.",
     },
+    "identity.desktopAccess": {
+      label: "السماح للأعضاء باستخدام تطبيق الكمبيوتر",
+      description: "عند التفعيل، يمكن للأعضاء الذين سجّلوا الدخول على الويب ربط التطبيق على أجهزة الكمبيوتر الخاصة بهم، فيحصل على جلسة باسمهم. عند الإيقاف، لا يمكن ربط أي كمبيوتر، وتتوقف التطبيقات المرتبطة عند طلبها التالي.",
+    },
     "identity.memberCanEditAvatar": {
       label: "السماح للأعضاء بتغيير صورة ملفهم الشخصي",
       description: "يمكن للأعضاء اختيار صورة مضمّنة أو رفع صورة (PNG أو JPEG أو GIF أو WebP) أو استعادة صورة المؤسسة التلقائية.",
@@ -2839,6 +2903,10 @@ export default {
     "identity.credentialOverlapHours": {
       label: "مدت هم‌پوشانی هنگام تعویض اطلاعات ورود حساب سرویس",
       description: "حداکثر ساعت اعتبار اطلاعات قبلی پس از صدور اطلاعات جدید. هنگام تعویض فقط می‌توان این زمان را کوتاه‌تر کرد. 0 آن‌ها را بلافاصله باطل می‌کند.",
+    },
+    "identity.desktopAccess": {
+      label: "اجازه به اعضا برای استفاده از برنامهٔ دسکتاپ",
+      description: "اگر روشن باشد، عضوی که در وب وارد شده است می‌تواند برنامهٔ دسکتاپ رایانهٔ خود را متصل کند و برنامه نشستی به نام او می‌گیرد. اگر خاموش باشد، هیچ رایانه‌ای متصل نمی‌شود و برنامه‌های متصل از درخواست بعدی کار نمی‌کنند.",
     },
     "identity.memberCanEditAvatar": {
       label: "اجازه به اعضا برای تغییر عکس نمایهٔ خود",

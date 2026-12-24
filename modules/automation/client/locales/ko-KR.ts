@@ -1,4 +1,5 @@
 export default {
+  "flows.event.identity.desktop.connected": "데스크톱 앱 연결됨",
   "flows.event.rtc.phone.configured": "업무용 전화 설정이 변경됨",
   "flows.event.rtc.phone.ended": "업무용 전화 통화 종료됨",
   "flows.event.copilot.pendingchange.referencechanged": "검토 참조가 변경됨",

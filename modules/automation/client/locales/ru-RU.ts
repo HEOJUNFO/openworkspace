@@ -1,4 +1,5 @@
 export default {
+  "flows.event.identity.desktop.connected": "Подключено приложение для компьютера",
   "flows.event.rtc.phone.configured": "Настройки корпоративной телефонии изменены",
   "flows.event.rtc.phone.ended": "Рабочий звонок завершён",
   "flows.event.copilot.pendingchange.referencechanged": "Ссылка для проверки изменена",

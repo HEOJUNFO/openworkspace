@@ -1,4 +1,5 @@
 export default {
+  "flows.event.identity.desktop.connected": "デスクトップ アプリが接続された",
   "flows.event.rtc.phone.configured": "ビジネス電話の設定が変更されました",
   "flows.event.rtc.phone.ended": "ビジネス電話の通話が終了しました",
   "flows.event.copilot.pendingchange.referencechanged": "レビューの参照先が変更されました",
