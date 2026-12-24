@@ -2,7 +2,9 @@
 //! in, and what they look after. Everything an administrator does for one person is done here.
 
 use super::{
+    mail_rules,
     people::{ROLES, role, standing},
+    place::draw_place,
     ways_in::{draw_sessions, draw_ways_in},
 };
 use crate::common::*;
@@ -13,11 +15,12 @@ use ows_api::{
         MemberPasskeyListInput, PasswordReport, PasswordReportInput, SessionList, SessionListInput,
         SessionListOutput, account_activation_list::Activation, member_passkey_list::Passkey,
     },
+    mail::ExternalGetOutput,
     organization::{
         DirectoryAttributeList, DirectoryAttributeListInput, DirectoryProfileUpdate,
-        DirectoryProfileUpdateInput, MemberDepartmentsSet, MemberDepartmentsSetInput, MemberList,
-        MemberListInput, MemberOffboard, MemberOffboardInput, MemberProfileUpdate,
-        MemberProfileUpdateInput, MemberRemove, MemberRemoveInput, MemberUpdate, MemberUpdateInput,
+        DirectoryProfileUpdateInput, MemberList, MemberListInput, MemberOffboard,
+        MemberOffboardInput, MemberProfileUpdate, MemberProfileUpdateInput, MemberRemove,
+        MemberRemoveInput, MemberUpdate, MemberUpdateInput,
         directory_settings_get::CustomAttribute, member_list::Member,
     },
 };
@@ -39,6 +42,8 @@ pub struct Whole {
     /// How their account of the workspace's own stands. None where a sign-in service keeps it.
     pub account: Option<ows_api::identity::password_report::Account>,
     pub activations: Vec<Activation>,
+    /// What mail from and to the outside they may have. None where Mail is not there.
+    pub mail: Option<ExternalGetOutput>,
 }
 
 impl Sheet for Person {
@@ -65,6 +70,7 @@ impl Sheet for Person {
             let accounts = report.map(|report| report.accounts).unwrap_or_default();
             Ok(Whole {
                 person,
+                mail: mail_rules::read(api, &id),
                 attributes: api
                     .call::<DirectoryAttributeList>(&DirectoryAttributeListInput::default())
                     .unwrap_or_default(),
@@ -108,6 +114,7 @@ impl Sheet for Person {
         if person.role != "guest" {
             parts.push(draw_place(person, cx));
         }
+        parts.extend(read.mail.as_ref().map(|mail| mail_rules::draw(mail, cx)));
         parts.push(draw_ways_in(read, mine, cx));
         parts.extend(draw_sessions(read, cx));
         parts.extend(draw_duties(person, cx));
@@ -389,104 +396,6 @@ const ATTRIBUTES: [&str; 12] = [
     "own1", "own2", "own3", "own4", "own5", "own6", "own7", "own8", "own9", "own10", "own11",
     "own12",
 ];
-
-/// Where someone stands in the organization: their manager and their departments.
-fn draw_place(person: &Member, cx: &mut Context<Board<Person>>) -> AnyElement {
-    let shared = person.clone();
-    let edit = press("place", "admin.settings.change", cx)
-        .small()
-        .on_click(cx.listener(move |board, _, window, cx| {
-            edit_place(board, &shared, window, cx);
-        }));
-    let none = cx.text("admin.organization.departments.noManager");
-    let manager = person.manager_id.as_ref();
-    let manager = manager.map_or(none, |id| Known::person(id, cx));
-    let primary = person.primary_department_id.as_ref();
-    let primary = primary
-        .map(|id| Known::department(id, cx))
-        .unwrap_or_default();
-    let others = person.secondary_department_ids.iter().flatten();
-    let others: Vec<_> = others
-        .map(|id| Known::department(id, cx).to_string())
-        .collect();
-    block(
-        cx.text("admin.people.place"),
-        None,
-        vec![edit.into_any_element()],
-        cx,
-    )
-    .child(facts(
-        vec![
-            (cx.text("admin.organization.departments.manager"), manager),
-            (
-                cx.text("admin.organization.departments.primaryDepartment"),
-                primary,
-            ),
-            (
-                cx.text("admin.people.otherDepartments"),
-                others.join(", ").into(),
-            ),
-        ],
-        cx,
-    ))
-    .into_any_element()
-}
-
-fn edit_place(
-    board: &mut Board<Person>,
-    person: &Member,
-    window: &mut Window,
-    cx: &mut Context<Board<Person>>,
-) {
-    let people = Known::colleagues(&person.user_id, cx);
-    let departments = Known::of(cx).departments.clone();
-    let has_departments = !departments.is_empty();
-    let form = Form::new(window, cx, |form| {
-        let manager = person.manager_id.clone().unwrap_or_default();
-        form.pick(
-            "manager",
-            "admin.organization.departments.manager",
-            &manager,
-            people,
-        );
-        if has_departments {
-            let primary = person.primary_department_id.clone().unwrap_or_default();
-            let others = person.secondary_department_ids.clone().unwrap_or_default();
-            form.pick(
-                "primary",
-                "admin.organization.departments.primaryDepartment",
-                &primary,
-                departments.clone(),
-            )
-            .ticks(
-                "others",
-                "admin.people.otherDepartments",
-                others,
-                departments,
-            );
-        }
-    });
-    let ask = Ask::new(person.name.clone(), cx.text("admin.save")).width(520.);
-    let user = person.user_id.clone();
-    board.ask(ask, form, "ui.saved", window, cx, move |api, given| {
-        api.call::<MemberProfileUpdate>(&MemberProfileUpdateInput {
-            user_id: user.clone(),
-            manager_id: Some(given.some("manager")),
-            ..Default::default()
-        })?;
-        if has_departments {
-            let primary = given.some("primary");
-            let mut others = given.many("others");
-            others.retain(|id| Some(id) != primary.as_ref());
-            api.call::<MemberDepartmentsSet>(&MemberDepartmentsSetInput {
-                user_id: user.clone(),
-                primary_department_id: primary,
-                secondary_department_ids: Some(others),
-            })?;
-        }
-        Ok(())
-    });
-}
 
 /// What they look after, that someone else has to take before they go.
 fn draw_duties(person: &Member, cx: &mut Context<Board<Person>>) -> Option<AnyElement> {

@@ -30,6 +30,12 @@ fn value_of(key: &str, value: &Value, cx: &App) -> SharedString {
         None => value.map(Value::to_string).unwrap_or_default().into(),
     }
 }
+/// A setting's name and what a value of it says, where the value stands alone.
+pub fn plain(key: &str, value: &Value, cx: &App) -> (SharedString, SharedString) {
+    let setting = Known::setting(key, cx);
+    let name = setting.map_or_else(|| key.to_owned().into(), |setting| label(setting, cx));
+    (name, value_of(key, value, cx))
+}
 /// Who said it: a department or groups by their names, or the layer.
 fn from(names: &Value, said: &Value, layer_field: &str, cx: &App) -> SharedString {
     let name = |id: &str| names[id].as_str().unwrap_or(id).to_owned();

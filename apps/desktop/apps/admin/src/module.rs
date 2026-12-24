@@ -6,8 +6,10 @@ use crate::{
 };
 use gpui::{App, Context, Entity, IntoElement, SharedString, Window};
 use ows_ui::{
-    Route,
-    board::{Board, Body, Reading, Sheet, nothing},
+    Route, Words,
+    board::{Board, Body, Reading, Sheet, also, nothing},
+    open,
+    parts::Parts,
 };
 
 pub struct ModuleSettings {
@@ -41,6 +43,24 @@ impl Sheet for ModuleSettings {
             || self.module.clone().into(),
             |setting| settings::module_name(setting, cx),
         )
+    }
+    fn lead(&self, cx: &App) -> Option<SharedString> {
+        let lead = match self.module.as_str() {
+            "nextcloud" => "admin.nextcloudHelp",
+            "workspace" => "admin.serverLead",
+            _ => return None,
+        };
+        Some(cx.text(lead))
+    }
+    fn actions(board: &Board<Self>, (): &(), cx: &mut Context<Board<Self>>) -> Parts {
+        // What the agent left to be confirmed has its rules with the agent.
+        let policy = (board.sheet.module == "features").then(|| {
+            also("pending", "admin.pendingPolicy", cx, |_, window, cx| {
+                let path = ["admin", "p", "copilot.agents", "pending"];
+                open(Route::of(path), window, cx);
+            })
+        });
+        policy.into_iter().collect()
     }
     fn draw(board: &Board<Self>, (): &(), _: &mut Window, _: &mut Context<Board<Self>>) -> Body {
         Body::Parts(vec![board.sheet.settings.clone().into_any_element()])

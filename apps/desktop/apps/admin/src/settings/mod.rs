@@ -8,7 +8,7 @@ mod order;
 pub mod value;
 
 pub use edit::{find, set, unset};
-pub use member::member_policies;
+pub use member::{member_policies, plain};
 pub use value::{label, module_name};
 
 use crate::known::Known;
@@ -84,7 +84,7 @@ impl Settings {
             let heard = vec![
                 cx.observe(&filter, |_, _, cx| cx.notify()),
                 cx.observe(&known, |_, _, cx| cx.notify()),
-                cx.follow(&["admin.setting."], Self::again),
+                cx.follow(&[admin!("setting.")], Self::again),
             ];
             let all = matches!(scope, Scope::Organization | Scope::Deployment);
             let mut settings = Self {
@@ -234,6 +234,7 @@ impl Settings {
             let (scope, shared, then) = (scope.clone(), shared.clone(), then.clone());
             back.push(
                 Button::new(SharedString::from(format!("change {}", setting.key)))
+                    .outline()
                     .small()
                     .label(cx.text("admin.change"))
                     .on_click(move |_, window, cx| {

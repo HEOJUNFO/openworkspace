@@ -3,6 +3,7 @@
 
 use super::rule;
 use crate::common::*;
+use crate::settings::{Scope, Settings};
 use ows_api::organization::{
     GroupAdd, GroupAddInput, GroupDelete, GroupDeleteInput, GroupDynamicGet, GroupDynamicGetInput,
     GroupDynamicRecompute, GroupDynamicRecomputeInput, GroupList, GroupListInput, GroupMembers,
@@ -312,6 +313,8 @@ struct One {
     direct: Entity<Records<Member>>,
     reached: Entity<Records<Reached>>,
     all: bool,
+    /// What holds for its members, for those who may set it.
+    policies: Option<Entity<Settings>>,
 }
 impl One {
     fn new(id: String, window: &mut Window, cx: &mut Context<Board<Self>>) -> Self {
@@ -440,11 +443,18 @@ impl One {
             .searched("admin.organization.groups.searchMembers", window, cx)
             .says("group", "admin.groups.noMembers", None)
         });
+        let may = [admin!("settings.manage"), "settings.department"];
+        let policies = may.iter().any(|may| Known::may(may, cx));
+        let policies = policies.then(|| {
+            let scope = Scope::Group(id.clone());
+            Settings::new(scope, |_| true, window, cx)
+        });
         Self {
             id,
             direct,
             reached,
             all: false,
+            policies,
         }
     }
 }
@@ -464,6 +474,13 @@ impl Sheet for One {
     fn title(&self, read: Option<&Group>, _: &App) -> SharedString {
         read.map(|group| group.name.clone().into())
             .unwrap_or_default()
+    }
+    fn tabs(&self, _: &Group) -> Vec<(&'static str, &'static str)> {
+        let mut tabs = vec![("members", "admin.organization.groups.members")];
+        if self.policies.is_some() {
+            tabs.push(("policies", "admin.groupPolicies"));
+        }
+        tabs
     }
     fn actions(_: &Board<Self>, group: &Group, cx: &mut Context<Board<Self>>) -> Parts {
         let mut parts = vec![];
@@ -546,6 +563,12 @@ impl Sheet for One {
         _: &mut Window,
         cx: &mut Context<Board<Self>>,
     ) -> Body {
+        if let ("policies", Some(policies)) = (board.tab(), &board.sheet.policies) {
+            return Body::Parts(vec![
+                quiet(cx.text("admin.groupPoliciesLead"), cx).into_any_element(),
+                policies.clone().into_any_element(),
+            ]);
+        }
         let words = [&group.email, &group.description];
         let words: Vec<_> = words.into_iter().flatten().cloned().collect();
         let mut above: Parts = vec![
