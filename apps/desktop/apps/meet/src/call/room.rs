@@ -50,6 +50,8 @@ pub enum Ending {
     Denied,
     NoAccess,
     Failed,
+    /// The call a link names is over or not the person's: asking again would answer the same.
+    Refused,
 }
 impl Ending {
     pub fn text(self) -> &'static str {
@@ -59,7 +61,7 @@ impl Ending {
             Self::Removed => "meet.ended.removed",
             Self::Denied => "meet.ended.denied",
             Self::NoAccess => "meet.ended.accessChanged",
-            Self::Failed => "meet.ended.failed",
+            Self::Failed | Self::Refused => "meet.ended.failed",
         }
     }
 }
@@ -382,7 +384,8 @@ impl Room {
                 // The lobby is still there to try again from.
                 self.stand = match self.at {
                     At::Meeting(_) => Stand::Lobby,
-                    At::Call(_) => Stand::Over(Ending::Failed),
+                    At::Call(_) if error.passes() => Stand::Over(Ending::Failed),
+                    At::Call(_) => Stand::Over(Ending::Refused),
                 };
                 return;
             }

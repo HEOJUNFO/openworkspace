@@ -15,7 +15,7 @@ use ows_calls::{
 };
 use ows_client::{Address, Api, Client, testing::Relay};
 use ows_shell::testing::tour;
-use ows_ui::{Language, tour::Tour};
+use ows_ui::{Language, Route, tour::Tour};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -328,6 +328,8 @@ fn meet(look: &str, language: Language) {
     tour.click("confirm");
     tour.wait("over meet.ended.left");
     tour.shot("left");
+    // The dialog is still on its way out, and would take the press.
+    tour.pass(Duration::from_millis(500));
     tour.click("rejoin");
     tour.wait("join");
     tour.click("join");
@@ -488,6 +490,14 @@ fn an_incoming_call() {
     let _ = grace.call_value("rtc.call.end", &json!({ "call": second }));
     tour.pass(Duration::from_millis(600));
     tour.shot("answered-over");
+    // A link to a call that is over leads to these words, and offers no way in that there is not.
+    let route = Route::of(["meet", "call", &second]);
+    tour.update(|window, cx| ows_ui::open(route, window, cx));
+    tour.wait("over meet.ended.failed");
+    assert!(!tour.sees("rejoin"));
+    tour.shot("gone");
+    tour.click("home");
+    tour.wait("new-meeting");
 }
 
 /// In a window as narrow as a phone everything is still in reach.
