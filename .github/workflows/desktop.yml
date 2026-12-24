@@ -64,7 +64,7 @@ jobs:
             libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev \
             libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libwebkit2gtk-4.1-dev \
             libclang-dev libdrm-dev libgbm-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxrandr-dev \
-            mesa-vulkan-drivers xvfb fonts-noto-core fonts-noto-cjk
+            mesa-vulkan-drivers xvfb imagemagick fonts-noto-core fonts-noto-cjk
       - uses: actions/setup-node@v4
         with:
           node-version: 24
