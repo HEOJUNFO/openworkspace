@@ -9,7 +9,7 @@ Technical design: [DESIGN.md](DESIGN.md). Implementation plan: [PLAN.md](PLAN.md
 | Work packages | DT1 to DT9, in the [roadmap](../../docs/roadmap.md#the-desktop-client) |
 | Read first | [Decision 0138](../../docs/decisions/0138-native-desktop-client.md), [Clients](../../docs/design/clients.md) |
 | Depends on | The server's published protocols at run time; the token files of `interfaces/` when it is built. No package of the page or the server |
-| Today | DT1 is done, and DT3 and DT9 are in progress. The client finds a workspace, signs the person in through their browser and keeps the session in the system's keychain. It has the shell with search, notices and settings, and the first app, To-dos. Packages can be built, installed and updated; the project publishes none before it has its signing keys |
+| Today | DT1 is done, and DT3 to DT9 are in progress. The client finds a workspace, signs the person in through their browser and keeps the session in the system's keychain. It has the shell with search, notices and settings, and every app of the workspace: Workbench, Chat, Mail, Meet, Calendar, To-dos, Drive, Knowledge, Contacts, Groups, Copilot and the Workspace Agent, Approvals, Projects, Flows, Forms, Sites, Notifications and Admin. The editors, sites and forms are shown in web views. Drive's folders can be kept as files on the computer, and calls carry sound, cameras and a shared screen. What an app cannot do here opens in the browser. Web views and calls have run on macOS alone so far. Packages can be built, installed and updated; the project publishes none before it has its signing keys |
 
 ## Run it
 

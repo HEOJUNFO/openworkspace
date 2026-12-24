@@ -12,11 +12,14 @@ The choices and their reasons are in [decision 0138](../../docs/decisions/0138-n
 | `ows-computer` | What the client does to the computer it is installed on: one client at a time, starting with the computer, the command line, reports of an unexpected end, and updates. No interface | `ows-client` |
 | `ows-command` in `command/` | The command line `ows`, a program of its own beside the client | `ows-client` |
 | `ows-web` in `web/` | What is made of web content: a place of the workspace's page, and given text with a layout of its own | `ows-client`, `ows-ui`; the shell only in its tests |
+| `ows-sync` in `sync/` | The sync folder: what both sides have, what follows from it, and carrying it out without losing anything. No interface | `ows-api`, `ows-client` |
+| `ows-calls` in `calls/` | A call without a window: signaling, the negotiation of formats and connections, and this device's part. What captures, encodes and plays is a trait | `ows-client` |
+| `ows-engine` in `engine/` | That trait on Google's WebRTC library, as the crate `libwebrtc` brings it. Nothing of the library is known outside | `ows-calls` |
 | `ows-shell` | The window around the apps: the bar, the rail, search, notices, settings, and the way from place to place | `ows-api`, `ows-client`, `ows-ui`, `ows-computer` |
 | `ows-<app>` in `apps/` | One app each | `ows-ui`, `ows-api`, `ows-client`; the shell only in its tests |
 | `ows-desktop` | The program: the first run, the window, the system's integration, the list of apps | all of them |
 
-DT6 adds the sync engine and DT8 the calls, each as a crate that knows no window, so that its tests run without a screen. [AGENTS.md](AGENTS.md) says how an app is written.
+The sync folder and the calls know no window, so that their tests run without a screen, a camera or a network. [AGENTS.md](AGENTS.md) says how an app is written.
 
 ## Finding a workspace
 
@@ -78,6 +81,8 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 - **Places are the page's addresses.** `#/chat/c/<id>` means the same in a notification, a search result, a message and a link from the browser. The shell gives it to the app that takes its first part, and to the browser where none does.
 - **Search** (Command or Control with K) finds apps and commands on the computer at once, and people, chat, files and mail in the workspace as the person may read them.
 - **Notices** are the workspace's own list: who is told what, and when it is quiet, is the server's decision. In front, a new one shows in the window; behind, as the system's own notification. Which apps notify is the same setting as on the page.
+- **A new computer.** After the first sign-in one page offers what is worth setting up here: starting with the computer, the command line where it can be installed, and what the apps add with `SetupPart` in `ows-ui`, which today are the sync folder and the Workspace Agent. Skip is as large as Done. Everything on it can be found again in Settings or in the app, and it is shown once.
+- **An app in reach.** What goes on while another app is open, such as a call, is drawn by its app over every page (`workspace::over`).
 - **Settings** hold the palette, light or dark or the system's, the language, notifications, and the account with signing out.
 
 ## Pages in the client
@@ -99,6 +104,26 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
   - The tests of `apps/cli` hold it: `OWS_COMMAND=<program>` runs `apps/cli/src/cli.test.ts` and `tests/cli.spec.ts` against it.
   - What runs a server (`install`, `backup`, `upgrade` and their like) is not in it, and it says which package has it.
 - **An unexpected end** writes a report on the computer: the version, the system, the thread and the functions that were running, with the person's folder taken out, at most 16,000 characters. It holds nothing the client showed. The next start shows the whole of it and asks: send it to the workspace, report it to the project, or drop it. `identity.desktop.report` takes it to the server's log and the event `identity.desktop.ended`.
+
+## The sync folder
+
+`ows-sync` keeps folders of Drive that the person chose as ordinary files in one folder of the computer. It compares three states of every entry: what Drive has, what the computer has, and what both last agreed on. The rules are one pure function with a table of all combinations (`decide.rs`).
+
+- **Nothing is lost.** Changed on both sides, a file is kept twice, with the person's name in that of the second. What Drive removes goes to the system's trash. Many deletions at once, more than 200 files or more than half of everything, wait for the person's yes, on either side.
+- **Every step can break.** What is about to happen is written down before it happens, and a file takes its place in one move. After a break the engine finds out from the bytes themselves what is left to do. Its tests stop it at each step, over a Drive and a file system in memory, in random orders.
+- **Documents without bytes**, such as a sheet or a form, stand in the folder as a small file that opens them in the client.
+- **Names a system cannot have** are written in a form that reads back to the same name. What cannot be kept here is listed with its reason.
+- **Told by both sides.** The system's notices of changed files and the workspace's live channel are hints. Both sides are also compared from time to time, so a missed hint costs time and no change.
+
+## Calls and meetings
+
+`ows-calls` is the page's side of a call (`modules/meet/client/call`), rule by rule, against the same media server and the same signaling. `ows-engine` gives it devices, encoders and connections. The call goes on while the person works in other apps.
+
+- **The library** is Google's WebRTC, prebuilt by LiveKit and used through its crate `libwebrtc` ([decision 0138](../../docs/decisions/0138-native-desktop-client.md)). `scripts/desktop-webrtc.ts` fetches it and compares its checksum. It adds about 24 MB to the program and 6 to 9 MB to a package.
+- **What the program leaves out of it**: FFmpeg, whose license the project does not take, and OpenH264, whose patent fees are paid only for the build its maker hands out. The program defines the functions the library calls them by, so the linker takes neither, and a test looks through the program for both.
+- **H.264 where the system has it**, as on a Mac. Nothing on the way converts a picture, so everyone sends a format that each receiving device of the call can show. The server says which those are, and says it again when someone comes or goes.
+- **Sharing** goes through the system's own picker on macOS 14 and Wayland, which hands over what the person chose there and nothing else.
+- **Without the feature `webrtc`** the client builds without the library. It follows a call then, without sound and pictures.
 
 ## Packages and updates
 
