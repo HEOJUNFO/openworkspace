@@ -1,7 +1,7 @@
 //! Which to-dos a view shows, as the page has them, and when one is due.
 
 use gpui::App;
-use jiff::civil::Date;
+use jiff::{Timestamp, ZonedDateTime, civil::Date};
 use ows_api::todos::item_list::Item;
 use ows_ui::{When, Words, Workspace};
 
@@ -47,29 +47,37 @@ pub fn is_shown(item: &Item, view: &str, cx: &App) -> bool {
     }
 }
 
+fn day_word(date: Date, cx: &App) -> String {
+    let clock = cx.clock();
+    match (date - clock.now().date()).get_days() {
+        0 => cx.text("todos.today").into(),
+        1 => cx.text("todos.tomorrow").into(),
+        -1 => cx.text("todos.yesterday").into(),
+        _ => clock.date_of(date),
+    }
+}
+/// A moment as the clock here shows it, wherever the time was chosen.
+pub fn here(at: &str, cx: &App) -> Option<ZonedDateTime> {
+    let at: Timestamp = at.parse().ok()?;
+    Some(cx.clock().at(at.as_millisecond()))
+}
+
 /// `Today`, `Dec 24, 5:00 PM`.
 pub fn due_text(item: &Item, cx: &App) -> Option<String> {
     let due = item.due.as_ref()?;
-    let date: Date = due.date.parse().ok()?;
-    let clock = cx.clock();
-    let today = clock.now().date();
-    let day = match (date - today).get_days() {
-        0 => cx.text("todos.today").to_string(),
-        1 => cx.text("todos.tomorrow").to_string(),
-        -1 => cx.text("todos.yesterday").to_string(),
-        _ => clock.date_of(date),
-    };
-    let time = due
-        .time
-        .as_deref()
-        .and_then(|time| time.parse::<jiff::civil::Time>().ok())
-        .and_then(|time| {
-            date.to_datetime(time)
-                .to_zoned_datetime(clock.zone.clone())
-                .ok()
-        });
-    Some(match time {
-        Some(time) => format!("{day} {}", clock.time_of(&time)),
-        None => day,
-    })
+    if let Some(at) = due.at.as_deref().and_then(|at| here(at, cx)) {
+        return Some(format!(
+            "{} {}",
+            day_word(at.date(), cx),
+            cx.clock().time_of(&at)
+        ));
+    }
+    Some(day_word(due.date.parse().ok()?, cx))
+}
+/// `Today 9:00 \u{2013} 9:30 AM`: when it is to be done.
+pub fn plan_text(item: &Item, cx: &App) -> Option<String> {
+    let planned = item.planned.as_ref()?;
+    let (start, end) = (here(&planned.start_at, cx)?, here(&planned.end_at, cx)?);
+    let times = cx.clock().times(start.time(), end.time());
+    Some(format!("{} {times}", day_word(start.date(), cx)))
 }

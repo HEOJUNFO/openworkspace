@@ -61,6 +61,7 @@
   "todos.options": "任务选项",
   "todos.people": "相关人员",
   "todos.planned": "排期",
+  "todos.plannedAt": "排期 {when}",
   "todos.renameList": "重命名列表",
   "todos.reopened": "任务已标记为未完成",
   "todos.repeat.daily": "每天",

@@ -6,7 +6,7 @@ mod filter;
 mod rules;
 
 use detail::{Changed, Detail};
-use filter::{VIEWS, day_of, due_text, is_shown};
+use filter::{VIEWS, day_of, due_text, is_shown, plan_text};
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, Role,
     SharedString, Subscription, Window, div, prelude::*, px,
@@ -573,6 +573,27 @@ impl Todos {
                             .is_some()
                             .then(|| symbol("repeat").size(px(13.))),
                     )
+                    .into_any_element(),
+            );
+        }
+        if let Some(text) = plan_text(item, cx) {
+            let late = item.planned.as_ref().is_some_and(|plan| plan.after_due);
+            let color = if late && !done {
+                paint.error
+            } else {
+                paint.on_surface_variant
+            };
+            below.push(
+                row()
+                    .id("plan")
+                    .aria_label(cx.text_with("todos.plannedAt", &[("when", text.clone().into())]))
+                    .relative()
+                    .gap(px(4.))
+                    .text_size(px(12.))
+                    .text_color(color)
+                    .child(symbol("schedule").size(px(14.)))
+                    .child(text)
+                    .named(format!("plan {}", item.title))
                     .into_any_element(),
             );
         }

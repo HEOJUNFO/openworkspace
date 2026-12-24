@@ -2,7 +2,7 @@
 
 mod assistant;
 
-use crate::filter::due_text;
+use crate::filter::{due_text, here};
 use assistant::Offer;
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, EventEmitter, IntoElement, Render,
@@ -69,9 +69,6 @@ impl EventEmitter<Changed> for Detail {}
 
 fn day(text: &str) -> Option<Date> {
     text.get(..10)?.parse().ok()
-}
-fn moment(text: &str) -> Option<DateTime> {
-    text.parse().ok()
 }
 
 impl Detail {
@@ -144,7 +141,7 @@ impl Detail {
             cx.subscribe_in(&planned, window, |this, _, event, window, cx| {
                 let DatePickerEvent::Change(value) = event;
                 let date = value.start().map(|start| start.date());
-                if date != this.block().map(|(start, _)| start.date()) {
+                if date != this.block(cx).map(|(start, _)| start.date()) {
                     this.plan_day(date, window, cx);
                 }
             }),
@@ -205,13 +202,15 @@ impl Detail {
     fn due_time(&self) -> Option<Time> {
         self.item.due.as_ref()?.time.as_ref()?.parse().ok()
     }
-    fn block(&self) -> Option<(DateTime, DateTime)> {
+    /// The time that is planned for it, as the clock here shows it.
+    fn block(&self, cx: &App) -> Option<(DateTime, DateTime)> {
         let planned = self.item.planned.as_ref()?;
-        Some((moment(&planned.start)?, moment(&planned.end)?))
+        let at = |text: &str| Some(here(text, cx)?.datetime());
+        Some((at(&planned.start_at)?, at(&planned.end_at)?))
     }
     fn show_dates(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let due = Picked::Single(self.due_date());
-        let planned = Picked::Single(self.block().map(|(start, _)| start.date()));
+        let planned = Picked::Single(self.block(cx).map(|(start, _)| start.date()));
         for (field, date) in [(&self.due, due), (&self.planned, planned)] {
             // Setting a date closes the calendar, which the person may have open.
             if field.read(cx).date() != date {
@@ -295,11 +294,12 @@ impl Detail {
             Some(time) => format!("{date}T{}", time.strftime("%H:%M")),
             None => date.to_string(),
         });
+        // The fields show the time as it was chosen, so it stays in the zone it was chosen in.
+        let kept = self.item.due.as_ref();
+        let kept = kept.and_then(|due| due.time_zone.clone());
+        let timed = date.is_some() && time.is_some();
         let changes = ItemUpdateInput {
-            due_time_zone: due
-                .is_some()
-                .then(|| time.and_then(|_| self.zone(cx)))
-                .flatten(),
+            due_time_zone: timed.then(|| kept.or_else(|| self.zone(cx))).flatten(),
             // What repeats counts from its due date.
             repeat: (due.is_none() && self.item.repeat.is_some()).then_some(None),
             due: Some(due),
@@ -319,7 +319,7 @@ impl Detail {
             });
         };
         let (start, end) = self
-            .block()
+            .block(cx)
             .map(|(start, end)| (start.time(), end.time()))
             .unwrap_or((Time::constant(9, 0, 0, 0), Time::constant(10, 0, 0, 0)));
         self.plan(date.to_datetime(start), date.to_datetime(end), window, cx);
@@ -521,7 +521,7 @@ impl Detail {
     }
 
     fn draw_plan(&self, cx: &mut Context<Self>) -> Div {
-        let block = self.block();
+        let block = self.block(cx);
         if !self.may_edit() {
             let text = block.map(|(start, end)| {
                 let day = cx.clock().date_of(start.date());

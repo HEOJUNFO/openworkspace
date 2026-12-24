@@ -61,6 +61,7 @@
   "todos.options": "Task options",
   "todos.people": "People",
   "todos.planned": "Schedule",
+  "todos.plannedAt": "Scheduled {when}",
   "todos.renameList": "Rename list",
   "todos.reopened": "Task marked uncompleted",
   "todos.repeat.daily": "Daily",

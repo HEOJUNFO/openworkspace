@@ -178,6 +178,7 @@ fn rules(look: &str, language: Language) {
     let planned = read(&mut tour);
     assert!(planned["planned"]["start"].is_string(), "{planned}");
     assert_eq!(planned["ruleChanges"][0]["rule"], "weeklyPlan");
+    tour.wait(&format!("plan {soon}"));
     tour.shot("planned");
     tour.click("undo weeklyPlan");
     tour.wait_gone("by weeklyPlan");
