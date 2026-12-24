@@ -140,9 +140,13 @@ fn draw_design(review: &Review, names: &Names, cx: &App) -> Div {
         .child(quiet(cx.text(away), cx))
 }
 fn problem(error: &Option<SharedString>, cx: &App) -> Option<Div> {
-    error
-        .clone()
-        .map(|words| div().text_color(cx.paint().error).child(words))
+    error.clone().map(|words| {
+        div()
+            .relative()
+            .text_color(cx.paint().error)
+            .child(words)
+            .named("problem")
+    })
 }
 /// The body of one of these dialogs, which scrolls when it is long.
 fn body(id: &'static str, view: impl IntoElement) -> AnyElement {
@@ -210,13 +214,19 @@ pub fn review(
             error: None,
         }
     });
-    let shown = look.clone();
+    let (shown, found) = (look.clone(), look.clone());
     Ask::new(
         cx.text("approvals.author.review"),
         cx.text("approvals.author.publish"),
     )
     .width(640.)
     .careful()
+    .ready(move |cx| {
+        let review = &found.read(cx).review;
+        review
+            .as_ref()
+            .is_some_and(|review| !is_blocked(review, false))
+    })
     .open(
         move |_, _| body("review", shown.clone()),
         move |window, cx| {
@@ -308,12 +318,12 @@ impl Trial {
         }
         cx.notify();
     }
+    fn is_ready(&self) -> bool {
+        let checked = self.checked.as_ref();
+        !self.busy && checked.is_some_and(|review| !is_blocked(review, true))
+    }
     fn run(&mut self, cx: &mut Context<Self>) {
-        let blocked = self
-            .checked
-            .as_ref()
-            .is_none_or(|review| is_blocked(review, true));
-        if self.busy || blocked {
+        if !self.is_ready() {
             return;
         }
         let mut input = self.input.clone();
@@ -422,12 +432,13 @@ impl Render for Trial {
 pub fn simulate(designer: &Designer, window: &mut Window, cx: &mut Context<Designer>) {
     let (input, slug, names) = (designer.input(), designer.slug.clone(), designer.names(cx));
     let trial = cx.new(|cx| Trial::new(input, &slug, names, window, cx));
-    let shown = trial.clone();
+    let (shown, asked) = (trial.clone(), trial.clone());
     Ask::new(
         cx.text("approvals.author.simulation"),
         cx.text("approvals.author.run"),
     )
     .width(680.)
+    .ready(move |cx| asked.read(cx).is_ready())
     .open(
         move |_, _| body("trial", shown.clone()),
         move |_, cx| {
@@ -491,10 +502,12 @@ impl Render for Assistant {
                 .is_empty()
                 .then(|| draw_design(review, &self.names, cx));
             column()
+                .relative()
                 .gap(px(12.))
                 .child(draw_findings(review, cx))
                 .children(same)
                 .children(design)
+                .named("proposal")
         });
         let goal = div()
             .relative()
@@ -536,7 +549,7 @@ pub fn assist(designer: &Designer, window: &mut Window, cx: &mut Context<Designe
             _heard: heard,
         }
     });
-    let (view, shown) = (cx.entity(), assistant.clone());
+    let (view, shown, asked) = (cx.entity(), assistant.clone(), assistant.clone());
     let take = Rc::new(move |cx: &mut App| {
         let design = assistant.read(cx).design()?;
         view.update(cx, |designer, cx| designer.take(&design, cx));
@@ -547,6 +560,7 @@ pub fn assist(designer: &Designer, window: &mut Window, cx: &mut Context<Designe
         cx.text("approvals.author.apply"),
     )
     .width(640.)
+    .ready(move |cx| asked.read(cx).design().is_some())
     .open(
         move |_, _| body("assist", shown.clone()),
         move |_, cx| take(cx).is_some(),
