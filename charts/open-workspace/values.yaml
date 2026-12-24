@@ -1,0 +1,537 @@
+# Default values for open-workspace.
+#
+# The chart mirrors the deployment in the open-workspace repository's compose.yaml:
+# the workspace server, PostgreSQL, and the optional covers, media, recorder,
+# call-voice, chat and TURN services. The optional services are off by default.
+#
+# Required before a public deployment:
+#   - publicHost
+#   - an image tag other than latest
+
+replicaCount: 1
+
+image:
+  registry: ghcr.io
+  repository: dream-num/open-workspace
+  pullPolicy: IfNotPresent
+  # Pin an immutable tag in every environment; latest moves under a running
+  # release.
+  tag: "e2535fc"
+
+imagePullSecrets: []
+
+secrets:
+  # Use an existing Secret instead of the one the chart creates. It must hold
+  # WORKSPACE_SECRET_KEY, WORKSPACE_DATABASE_URL and the credentials of every
+  # enabled component: POSTGRES_PASSWORD (postgresql.enabled),
+  # WORKSPACE_RTC_MEDIA_SECRET and WORKSPACE_RTC_GRANT_KEY (media),
+  # WORKSPACE_RECORDING_SECRET (recorder), WORKSPACE_RTC_TURN_SECRET (turn),
+  # WORKSPACE_RTC_CALL_VOICE_SECRET (callVoice),
+  # WORKSPACE_CHAT_MATRIX_JWT_KEY (chat).
+  existingSecret: ""
+
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+# The public address of the workspace. It is the Gateway host, the Certificate's
+# DNS name and, unless workspace.url overrides it, WORKSPACE_URL.
+publicHost: open-workspace.example.com
+
+workspace:
+  # How people sign in: accounts, oidc or local (docs/guides/accounts.md).
+  # accounts is the default, as `pnpm start` defaults to it: people sign in
+  # with the workspace's own accounts and the first administrator is named
+  # through the set-up link the server logs. local is compose's default for a
+  # workspace of one's own, where whoever reaches the address is its owner.
+  auth: accounts
+  # The address people open. Empty means https://<publicHost>.
+  url: ""
+
+  # An OpenID Connect provider, offered beside the workspace's own accounts
+  # with auth=accounts, and the only way in with auth=oidc.
+  oidc:
+    issuer: ""
+    clientId: ""
+    clientSecret: ""
+    # The name on the sign-in button.
+    name: ""
+    # Comma-separated email domains admitted.
+    domains: ""
+
+  # The modules this server loads, by id (files, office, covers, exchange,
+  # admin). Empty loads all of them; "none" starts the host alone.
+  modules: ""
+  # The connections each process keeps at most. Empty keeps the server's 10.
+  databasePool: ""
+  # The bus a cluster shares: memory (default) or a redis:// / rediss:// address.
+  bus: ""
+  # text or json, and error, warn, info or debug.
+  log: json
+  logLevel: info
+  # The 32 random bytes, base64, the server seals its secrets with
+  # (openssl rand -base64 32). Generated once and kept when empty.
+  secretKey: ""
+
+  # Recording settings the deployment sets for every organization. Empty
+  # leaves them to Admin.
+  recording:
+    # WORKSPACE_RECORDING_ALLOWED: "" lets Admin decide, "true" allows it
+    # subject to organization settings, "false" prohibits it.
+    allowed: ""
+    # WORKSPACE_RECORDING_OUTPUT_FORMAT: mp4 (the default) or webm.
+    outputFormat: ""
+
+  # Extra environment for the workspace container, appended after the chart's
+  # own variables; a duplicate name takes the last value.
+  extraEnv: []
+  # extraEnv:
+  #   - name: WORKSPACE_FILES_MAX_UPLOAD_MEGABYTES
+  #     value: "1024"
+  extraEnvFrom: []
+
+# The deployment's own Univer license. Set license and licenseKey together or
+# leave both empty; the development license applies otherwise.
+license:
+  license: ""
+  licenseKey: ""
+  # The browser license the covers render page receives (VITE_UNIVER_LICENSE).
+  browserLicense: ""
+
+service:
+  type: ClusterIP
+  port: 3010
+  annotations: {}
+
+# The data directory, /data: uploaded and converted files, and the generated
+# secret key when workspace.secretKey is empty.
+persistence:
+  enabled: true
+  accessMode: ReadWriteOnce
+  size: 20Gi
+  storageClass: ""
+  # Use an existing claim instead of creating one.
+  existingClaim: ""
+  annotations: {}
+
+strategy:
+  type: Recreate
+
+# The server finishes requests in hand and exits on SIGTERM (WORKSPACE_DRAIN_SECONDS,
+# 30 seconds by default), so the grace period leaves room for the drain.
+terminationGracePeriodSeconds: 60
+
+startupProbe:
+  httpGet:
+    path: /workspace-api/health/ready
+    port: http
+  failureThreshold: 60
+  periodSeconds: 5
+  timeoutSeconds: 5
+
+readinessProbe:
+  httpGet:
+    path: /workspace-api/health/ready
+    port: http
+  failureThreshold: 3
+  periodSeconds: 10
+  timeoutSeconds: 5
+
+livenessProbe:
+  httpGet:
+    path: /workspace-api/health/live
+    port: http
+  failureThreshold: 3
+  periodSeconds: 30
+  timeoutSeconds: 5
+
+resources:
+  limits:
+    cpu: 2000m
+    memory: 4Gi
+  requests:
+    cpu: 100m
+    memory: 512Mi
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+postgresql:
+  # Serve PostgreSQL in this release. Set false and fill database.external to use
+  # a database the cluster does not run.
+  enabled: true
+  image:
+    # The official image compose runs. Point the registry and repository at a
+    # mirror when the cluster cannot pull from Docker Hub.
+    registry: docker.io
+    repository: library/postgres
+    pullPolicy: IfNotPresent
+    # The workspace needs PostgreSQL 15 or later.
+    tag: "17"
+  auth:
+    username: workspace
+    database: workspace
+    # Generated once and kept when empty.
+    password: ""
+  service:
+    port: 5432
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClass: ""
+    annotations: {}
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Used when postgresql.enabled is false.
+database:
+  external:
+    # A full libpq URL, taken as it is. Takes precedence over the fields below.
+    url: ""
+    # Read the full URL from an existing Secret instead. The chart then creates
+    # no WORKSPACE_DATABASE_URL of its own.
+    existingSecret: ""
+    urlKey: WORKSPACE_DATABASE_URL
+    # Set when url and existingSecret are empty.
+    host: ""
+    port: 5432
+    name: ""
+    username: ""
+    # Empty leaves the password out of the URL.
+    password: ""
+    # Appended as ?sslmode=<value>.
+    sslmode: disable
+    # Appended as ?options=<value>, the startup parameters PostgreSQL reads.
+    # node-postgres ignores an unknown query parameter such as TimeZone, so a
+    # session time zone goes here: "-c timezone=Asia/Shanghai".
+    options: ""
+
+covers:
+  # The optional cover renderer (services/covers). File cards show rendered
+  # covers instead of product icons.
+  enabled: false
+  image:
+    registry: ghcr.io
+    repository: dream-num/open-workspace-covers
+    pullPolicy: IfNotPresent
+    tag: "e2535fc"
+  replicaCount: 1
+  service:
+    port: 3020
+  # Deny the renderer every network egress, as compose's internal render network
+  # does. Needs a CNI that enforces NetworkPolicy.
+  networkPolicy:
+    enabled: true
+  # The limits of one picture the renderer draws (services/covers/README.md).
+  # Empty keeps the service's own defaults: maxSide 16384, maxMegapixels
+  # 134.2, maxMegabytes 100, timeoutSeconds 120, maxMemoryMegabytes 2048,
+  # concurrency 2. heicDecoder names a reader you added to the image; ours
+  # contains none.
+  pictures:
+    maxSide: ""
+    maxMegapixels: ""
+    maxMegabytes: ""
+    timeoutSeconds: ""
+    maxMemoryMegabytes: ""
+    concurrency: ""
+    heicDecoder: ""
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+media:
+  # The optional media service (services/media), mediasoup for calls.
+  # media.rtc.announcedAddress must be the address participants reach the
+  # media ports at.
+  enabled: false
+  image:
+    registry: ghcr.io
+    repository: dream-num/open-workspace-media
+    pullPolicy: IfNotPresent
+    tag: "e2535fc"
+  replicaCount: 1
+  # The control endpoint, for the workspace alone.
+  service:
+    port: 3030
+  rtc:
+    # Required when media is enabled: the IP or hostname browsers reach. It
+    # must be an IP: call-voice and the recorder are checked against address
+    # lists that accept only IP addresses and IPv4 networks.
+    announcedAddress: ""
+    listenIp: ""
+    workers: "1"
+    ports: "44000"
+    consumersPerWorker: ""
+    # WORKSPACE_RTC_SHARED_UDP_RECEIVE_BYTES: the UDP receive queue of a shared
+    # worker port. Empty or 0 keeps the OS default.
+    sharedUdpReceiveBytes: ""
+    singleRouterReceivers: ""
+    # Where a recorder may receive tracks. The recorder runs in this pod, so the
+    # default loopback pair is right.
+    exitAddresses: "127.0.0.1,::1"
+    node: ""
+  # The participants' media ports. Add a pair per port when rtc.ports grows.
+  # With type ClusterIP, route the ports from your own load balancer to the
+  # <fullname>-media-rtc Service; announcedAddress above is its public address.
+  rtcService:
+    enabled: true
+    type: ClusterIP
+    annotations: {}
+    externalTrafficPolicy: ""
+  ports:
+    - name: rtc-udp
+      port: 44000
+      protocol: UDP
+    - name: rtc-tcp
+      port: 44000
+      protocol: TCP
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+callVoice:
+  # The optional call voice service (services/call-voice): captions and an
+  # appointed agent hear a call through it. It runs as a second container in the
+  # workspace pod, so the workspace reaches its control endpoint on loopback;
+  # the endpoint serves plain HTTP and the workspace refuses a non-loopback HTTP
+  # address. The media service sends each microphone to the workspace pod's IP,
+  # so media.rtc.exitAddresses must allow the workspace pod network (usually the
+  # cluster's pod CIDR, beside 127.0.0.1,::1 when the recorder is enabled).
+  # Requires media.enabled.
+  enabled: false
+  image:
+    registry: ghcr.io
+    repository: dream-num/open-workspace-call-voice
+    pullPolicy: IfNotPresent
+    tag: "e2535fc"
+  # The control endpoint inside the pod.
+  port: 3070
+  # The UDP ports tracks are received on, one a track, RTCP on the same.
+  ports: "53000-53199"
+  # The most sessions and tracks at once; past them a request is answered
+  # capacity. Empty keeps the service's own limits (64 and 512).
+  sessions: ""
+  tracks: ""
+  # The audio level, in -dBov, at which a packet counts as voice: 0 is the
+  # loudest, 127 silence.
+  level: ""
+  # How long after its last voiced packet a track still counts as speaking.
+  hangoverMs: ""
+  # After how long without a stream and without a request a session closes.
+  sessionIdleSeconds: ""
+  # none runs without the Opus decoder; empty uses the image's addon.
+  codec: ""
+  # The node's name in the workspace's records; empty keeps the host name.
+  node: ""
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 50m
+      memory: 128Mi
+
+recorder:
+  # The optional recorder (services/recorder). It runs as a second container in
+  # the media pod, as compose's network_mode: service:media does, so recording
+  # RTP stays on loopback. Requires media.enabled.
+  enabled: false
+  image:
+    registry: ghcr.io
+    repository: dream-num/open-workspace-recorder
+    pullPolicy: IfNotPresent
+    tag: "e2535fc"
+  # UDP ports tracks are received on, two a track.
+  ports: "52000-52199"
+  directory: /var/lib/recorder
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClass: ""
+    existingClaim: ""
+    annotations: {}
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 50m
+      memory: 128Mi
+
+chat:
+  # The optional Chat homeserver (Tuwunel). Without it the workspace uses its
+  # built-in Chat backend.
+  enabled: false
+  image:
+    registry: ghcr.io
+    repository: matrix-construct/tuwunel
+    pullPolicy: IfNotPresent
+    tag: "v2.0.0"
+  # The homeserver's name. Participants never reach it directly.
+  serverName: chat.internal
+  service:
+    port: 6167
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""
+    annotations: {}
+  # Tuwunel's image runs as its own user; leave the runtime identity to it.
+  podSecurityContext: {}
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 50m
+      memory: 128Mi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+turn:
+  # The optional TURN relay (coturn) for calls through restrictive networks.
+  # It needs a dedicated address: the TLS listener wants TCP 443 on the node,
+  # which the ingress gateway may already hold.
+  enabled: false
+  image:
+    registry: docker.io
+    repository: coturn/coturn
+    pullPolicy: IfNotPresent
+    tag: "4.6.3"
+  # The hostname participants use, such as turn.example.com.
+  host: ""
+  # The STUN/TURN addresses the workspace gives devices. Empty builds them from
+  # host and ports. URL-encode any credentials yourself.
+  urls: ""
+  # The TCP port behind turns:. The ingress LB's TCP 443 belongs to Istio HTTPS,
+  # so TURN TLS uses 5349; 443-only networks cannot use it.
+  publicTLSPort: 5349
+  realm: turn.workspace.local
+  # The public IP the relay announces: the ingress LB's address.
+  externalIP: ""
+  # The media service's address, so allocations reach only it.
+  allowedPeerIP: ""
+  # The ingress LB routes the TURN ports to this ClusterIP Service (EnvoyFilter
+  # for UDP, Istio/Envoy for TCP), so TURN does not need hostNetwork.
+  service:
+    enabled: true
+    type: ClusterIP
+    annotations: {}
+    # Add one ServicePort per relay UDP port. A Kubernetes Service has no
+    # port-range syntax, so every port needs its own LB/Envoy listener. The
+    # default range below exposes ten ports; each one supports roughly one
+    # concurrent TURN allocation.
+    relayPorts: true
+  # A TLS certificate for the TURN hostname, mounted at /etc/coturn/certs.
+  # Without it TURN starts without its TLS listener.
+  tls:
+    secretName: open-workspace-turn-tls
+    certFile: fullchain.pem
+    keyFile: privkey.pem
+    # Issue the certificate for turn.host in the release namespace.
+    certManager:
+      enabled: true
+      renewBefore: 240h
+      issuerRef:
+        name: letsencrypt-prod
+        kind: ClusterIssuer
+  ports:
+    # STUN and the plain relay.
+    listening: 3478
+    # The TLS listener inside the container. Map 443 to it on the host, or set
+    # it to 443 when the node's 443 is free.
+    tls: 5349
+    # The relay UDP ports. 49152-49161 is ten ports, about ten concurrent TURN
+    # allocations; every port is exposed on the TURN Service and needs an
+    # LB/Envoy listener.
+    relayMin: 49152
+    relayMax: 49172
+  # TURN is reached through the ingress LB, so it stays on the pod network.
+  hostNetwork: false
+  # TURN binds ports below 1024, so it keeps the image's identity.
+  securityContext: {}
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 512Mi
+    requests:
+      cpu: 50m
+      memory: 64Mi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+certificate:
+  # A cert-manager Certificate for publicHost, in the ingress gateway namespace.
+  enabled: false
+  namespace: istio-ingress
+  secretName: open-workspace-host-credential
+  renewBefore: 240h
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+
+istio:
+  enabled: false
+  gateway:
+    enabled: true
+    name: open-workspace-gateway
+    # Empty means the release namespace.
+    namespace: ""
+    ingressSelector:
+      istio: ingress
+    httpsRedirect: true
+  virtualService:
+    # Large uploads and live collaboration need a long request timeout. Some
+    # Istio validations reject 0s, so the route gets 24h.
+    timeout: 24h
+  destinationRule:
+    enabled: true
+    # Hash by client IP so a person's WebSocket and HTTP calls reach the same
+    # pod. Worth it only with several replicas behind one gateway.
+    sticky: false

@@ -1,0 +1,24 @@
+{{- if and .Values.istio.enabled .Values.istio.gateway.enabled }}
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: {{ include "open-workspace.fullname" . }}-vs
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+spec:
+  hosts:
+    - {{ required "publicHost is required" .Values.publicHost | quote }}
+  gateways:
+    - {{ required "istio.gateway.name is required" .Values.istio.gateway.name }}
+  http:
+    - name: open-workspace
+      {{- with .Values.istio.virtualService.timeout }}
+      timeout: {{ . }}
+      {{- end }}
+      route:
+        - destination:
+            host: {{ include "open-workspace.fullname" . }}
+            port:
+              number: {{ .Values.service.port }}
+            subset: default
+{{- end }}

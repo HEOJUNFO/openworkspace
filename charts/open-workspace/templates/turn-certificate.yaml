@@ -1,0 +1,18 @@
+{{- if and .Values.turn.enabled .Values.turn.tls.certManager.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ required "turn.tls.secretName is required when turn.tls.certManager.enabled" .Values.turn.tls.secretName }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: turn
+spec:
+  secretName: {{ required "turn.tls.secretName is required when turn.tls.certManager.enabled" .Values.turn.tls.secretName }}
+  renewBefore: {{ .Values.turn.tls.certManager.renewBefore }}
+  issuerRef:
+    name: {{ required "turn.tls.certManager.issuerRef.name is required" .Values.turn.tls.certManager.issuerRef.name }}
+    kind: {{ .Values.turn.tls.certManager.issuerRef.kind }}
+  dnsNames:
+    - {{ required "turn.host is required when turn.tls.certManager.enabled" .Values.turn.host | quote }}
+{{- end }}

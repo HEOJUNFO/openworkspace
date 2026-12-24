@@ -332,17 +332,17 @@ The image holds every feature; `docker build --build-arg WORKSPACE_FEATURES=offi
 
 Both examples open the port on the machine itself only. A workspace without accounts (`WORKSPACE_AUTH=local`) lets whoever reaches it in as its owner, so a server for other people sets up accounts first ([accounts.md](accounts.md)), sits behind a proxy with TLS, and uses the [workspace address](#workspace-address) its recipients can reach.
 
-### Publishing images to Aliyun Container Registry
+### Publishing images to a container registry
 
-The manual workflow [`.github/workflows/acr-images.yml`](../../.github/workflows/acr-images.yml) builds and pushes chosen images to Alibaba Cloud Container Registry (ACR). In **Actions › Build and push images to Aliyun ACR › Run workflow**, tick the images to build and enter the tag, or leave it empty for the first seven characters of the commit; each chosen image builds and pushes in a job of its own, so they run in parallel. The images are `open-workspace` from the root `Dockerfile`, and the optional `open-workspace-covers`, `open-workspace-media`, `open-workspace-recorder`, `open-workspace-llm` and `open-workspace-call-voice` from their Dockerfiles under `services/`. Images are built for `linux/amd64` and pushed to `<ACR_REGISTRY>/<ACR_NAMESPACE>/<image>:<tag>`. The run's summary page lists each chosen image, whether it was pushed or its build failed, and the digest of each pushed image. PostgreSQL, Tuwunel and coturn are pulled from upstream and are not built there.
+The manual workflow [`.github/workflows/acr-images.yml`](../../.github/workflows/acr-images.yml) builds and pushes chosen images to a registry. In **Actions › Build and push images › Run workflow**, choose **acr** or **github**, tick the images to build and enter the tag, or leave it empty for the first seven characters of the commit; each chosen image builds and pushes in a job of its own, so they run in parallel. The images are `open-workspace` from the root `Dockerfile`, and the optional `open-workspace-covers`, `open-workspace-media`, `open-workspace-recorder`, `open-workspace-llm` and `open-workspace-call-voice` from their Dockerfiles under `services/`. Images are built for `linux/amd64`. The **acr** target pushes to `<ACR_REGISTRY>/<ACR_NAMESPACE>/<image>:<tag>` and then dispatches the deployment; it needs the ACR settings below. The **github** target pushes to `ghcr.io/<repository owner>/<image>:<tag>` with the workflow's built-in token and does not deploy. The run's summary page lists each chosen image, whether it was pushed or its build failed, and the digest of each pushed image. PostgreSQL, Tuwunel and coturn are pulled from upstream and are not built there.
 
-Set these repository secrets and variables before the first run:
+Set these repository secrets and variables before the first ACR run:
 
 | Name | Kind | Value |
 | --- | --- | --- |
-| `ACR_USERNAME`, `ACR_PASSWORD` | Secret | The ACR credentials |
-| `ACR_REGISTRY` | Variable | The registry host, such as `registry.cn-hangzhou.aliyuncs.com`, without a scheme |
-| `ACR_NAMESPACE` | Variable | The ACR namespace that holds the image repositories |
+| `ACR_USERNAME`, `ACR_PASSWORD` | Secret | The ACR credentials, for the ACR target |
+| `ACR_REGISTRY` | Variable | The registry host, such as `registry.cn-hangzhou.aliyuncs.com`, without a scheme, for the ACR target |
+| `ACR_NAMESPACE` | Variable | The ACR namespace that holds the image repositories, for the ACR target |
 | `FFMPEG_URL`, `FFMPEG_SHA256` | Variable | The LGPL FFmpeg archive and its SHA-256, needed only by the recorder image. Its build also fetches Cisco's OpenH264 module and license from Cisco, with pinned digests. |
 | `VITE_UNIVER_LICENSE` | Secret, optional | Browser license included in the client bundle. Omit it to use the bundled development license. |
 

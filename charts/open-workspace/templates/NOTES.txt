@@ -1,0 +1,75 @@
+{{- $url := include "open-workspace.url" . -}}
+Open Workspace {{ .Chart.AppVersion }} is installed as {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+
+  {{ $url }}
+
+{{- if eq .Values.workspace.auth "local" }}
+
+WARNING: workspace.auth is "local". The workspace has no accounts, so whoever
+reaches {{ .Values.publicHost }} is its owner. Set workspace.auth to "accounts"
+or "oidc" (with workspace.oidc.*) before exposing it to other people.
+{{- end }}
+
+{{- if and (ne .Values.workspace.auth "local") .Values.publicHost }}
+
+The workspace prints a set-up link for its first administrator in its logs:
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "open-workspace.fullname" . }} | grep -i "Set up the workspace"
+{{- end }}
+
+{{- if .Values.certificate.enabled }}
+
+cert-manager issues {{ .Values.certificate.secretName }} for {{ .Values.publicHost }}
+with the {{ .Values.certificate.issuerRef.name }} {{ .Values.certificate.issuerRef.kind }}.
+The DNS record for {{ .Values.publicHost }} must already point at the ingress gateway.
+{{- end }}
+
+{{- if not .Values.secrets.existingSecret }}
+
+Credentials the chart generated are kept in the Secret
+{{ include "open-workspace.secretName" . }}:
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "open-workspace.secretName" . }} -o yaml
+
+Keep it: WORKSPACE_SECRET_KEY decrypts every secret the workspace stores, and
+the PostgreSQL and call secrets must match across restarts and every replica.
+{{- end }}
+
+{{- if .Values.media.enabled }}
+
+Calls: participants reach the media ports at {{ .Values.media.rtc.announcedAddress }}.
+The {{ include "open-workspace.media.fullname" . }}-rtc Service is of type {{ .Values.media.rtcService.type }}.
+{{- if eq .Values.media.rtcService.type "NodePort" }}
+Expose these NodePorts on the load balancer at {{ .Values.media.rtc.announcedAddress }}:
+{{- range .Values.media.ports }}
+  {{ $.Values.media.rtc.announcedAddress }}:{{ .port }}/{{ .protocol | default "UDP" }} -> <node>:{{ .nodePort }}
+{{- end }}
+{{- else }}
+Route {{ .Values.media.rtc.announcedAddress }}:{{ .Values.media.rtc.ports }}/UDP and TCP
+to the {{ include "open-workspace.media.fullname" . }}-rtc Service.
+{{- end }}
+{{- end }}
+
+{{- if .Values.callVoice.enabled }}
+
+Call voice: the call voice service runs in the workspace pod and the media
+service sends each microphone to the workspace pod IP. The workspace's
+rtc.callVoiceAddresses is each pod's IP; the media service's
+WORKSPACE_RTC_EXIT_ADDRESSES is:
+  {{ .Values.media.rtc.exitAddresses }}
+UDP {{ .Values.callVoice.ports }} must be reachable from the media pods.
+{{- end }}
+
+{{- if .Values.turn.enabled }}
+
+TURN: the {{ include "open-workspace.turn.fullname" . }} Service carries TCP/UDP
+{{ .Values.turn.ports.listening }}, TCP {{ .Values.turn.ports.tls }} (TLS) and UDP
+{{ .Values.turn.ports.relayMin }}-{{ .Values.turn.ports.relayMax }}. Route those
+ports from the load balancer to it. The workspace hands devices
+{{ include "open-workspace.turnUrls" . }}
+{{- end }}
+
+{{- if .Values.postgresql.enabled }}
+
+PostgreSQL runs in this release as StatefulSet
+{{ include "open-workspace.postgresql.fullname" . }} with its own volume. Its data
+survives `helm uninstall`; delete the claim to remove it.
+{{- end }}

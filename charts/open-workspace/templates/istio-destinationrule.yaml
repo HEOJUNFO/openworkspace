@@ -1,0 +1,20 @@
+{{- if and .Values.istio.enabled .Values.istio.destinationRule.enabled }}
+apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: {{ include "open-workspace.fullname" . }}-dr
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+spec:
+  host: {{ include "open-workspace.fullname" . }}
+  {{- if .Values.istio.destinationRule.sticky }}
+  trafficPolicy:
+    loadBalancer:
+      consistentHash:
+        useSourceIp: true
+  {{- end }}
+  subsets:
+    - name: default
+      labels:
+        version: default
+{{- end }}

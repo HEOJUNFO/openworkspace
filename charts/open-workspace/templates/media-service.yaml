@@ -1,0 +1,24 @@
+{{- if .Values.media.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "open-workspace.media.fullname" . }}
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: media
+spec:
+  type: ClusterIP
+  ports:
+    - name: control
+      port: {{ .Values.media.service.port }}
+      targetPort: control
+      protocol: TCP
+    {{- if .Values.recorder.enabled }}
+    - name: recorder
+      port: 3040
+      targetPort: recorder
+      protocol: TCP
+    {{- end }}
+  selector:
+    {{- include "open-workspace.componentSelector" (dict "root" . "component" "media") | nindent 4 }}
+{{- end }}
