@@ -180,9 +180,15 @@ impl Details {
                     .children(repeats.map(|text| {
                         row()
                             .relative()
+                            .items_start()
                             .gap(px(4.))
-                            .child(symbol("repeat").size(px(14.)))
-                            .child(quiet(text, cx))
+                            .child(
+                                row()
+                                    .h(px(20.))
+                                    .flex_none()
+                                    .child(symbol("repeat").size(px(14.))),
+                            )
+                            .child(quiet(text, cx).flex_1().min_w_0())
                             .named("details-repeats")
                     }))
                     .children(
@@ -213,9 +219,10 @@ impl Details {
                 row()
                     .justify_between()
                     .gap(px(8.))
-                    .child(div().flex_1().child(text))
+                    .child(div().flex_1().min_w_0().child(text))
                     .child(
                         Button::new(name)
+                            .outline()
                             .small()
                             .label(cx.text(id))
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -268,8 +275,8 @@ impl Details {
             });
         }
         let body = match &self.code {
-            None => row().child(quiet(cx.text("calendar.meetingLoading"), cx)),
-            Some(Err(())) => row().child(quiet(cx.text("calendar.meetingUnavailable"), cx)),
+            None => quiet(cx.text("calendar.meetingLoading"), cx),
+            Some(Err(())) => quiet(cx.text("calendar.meetingUnavailable"), cx),
             Some(Ok(code)) => row()
                 .gap(px(10.))
                 .child(
@@ -334,10 +341,13 @@ impl Details {
             .as_ref()
             .filter(|prep| prep.allowed && self.may_prepare())?;
         let body = if prep.enabled {
-            row().child(quiet(cx.text("calendar.prep.enabled"), cx))
+            quiet(cx.text("calendar.prep.enabled"), cx)
+                .relative()
+                .named("prepared")
         } else {
             row().child(
                 Button::new("prepare")
+                    .outline()
                     .small()
                     .label(cx.text("calendar.prep.enable"))
                     .on_click(cx.listener(|this, _, window, cx| this.prepare(window, cx)))
@@ -375,6 +385,7 @@ impl Details {
         });
         let conference = it.conference_url.clone().map(|address| {
             let link = Button::new("conference")
+                .outline()
                 .small()
                 .label(cx.text("calendar.coex.joinGoogle"))
                 .on_click(move |_, window, cx| open_link(&address, window, cx))

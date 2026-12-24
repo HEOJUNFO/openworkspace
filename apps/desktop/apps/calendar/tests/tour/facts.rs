@@ -336,3 +336,46 @@ fn whole_light_in_chinese() {
 fn whole_dark_in_english() {
     whole(DARK);
 }
+
+/// Long texts stay inside the card of the event: the server takes them, and people write them.
+fn long(how: (&str, Language), hour: i8) {
+    let Some(mut tour) = open("calendar-long", how) else {
+        return;
+    };
+    let tour = &mut tour;
+    let title = format!("{} and everything that is still open about it", own("long"));
+    let place =
+        "The large meeting room beside the reception on the second floor of the north building";
+    // One word that is wider than the card.
+    let words = format!(
+        "https://example.com/{}",
+        "a-plan-without-a-space-".repeat(6)
+    );
+    let day = within(tour, 1);
+    let time = hours(tour, day, hour, hour + 1);
+    let input = EventCreateInput {
+        title: Some(title.clone()),
+        time,
+        location: Some(place.into()),
+        description: Some(words),
+        recurrence: Some("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TU,WE,TH,FR;COUNT=2".into()),
+        ..Default::default()
+    };
+    let event = make(tour, input).id;
+    go(tour, &format!("#/calendar/event/{event}"));
+    tour.wait("details-place");
+    tour.wait("details-words");
+    tour.shot("card");
+    drop_event(tour, &event);
+}
+
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn long_light_in_chinese() {
+    long(LIGHT, 7);
+}
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn long_dark_in_english() {
+    long(DARK, 8);
+}

@@ -249,6 +249,7 @@ impl Form {
             .flatten();
         let find = (!self.full).then(|| {
             Button::new("find-time")
+                .outline()
                 .small()
                 .selected(self.finding)
                 .label(cx.text("calendar.findTime"))
@@ -481,8 +482,8 @@ impl Form {
             .child(
                 row()
                     .gap(px(8.))
-                    .child(name)
-                    .child(div().size(px(12.)).rounded_full().bg(ground)),
+                    .child(div().min_w_0().truncate().child(name))
+                    .child(div().flex_none().size(px(12.)).rounded_full().bg(ground)),
             )
             .child(quiet(said.join(" · "), cx))
             .on_click(cx.listener(|this, _, _, cx| {

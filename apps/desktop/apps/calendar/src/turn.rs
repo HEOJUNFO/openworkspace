@@ -77,6 +77,7 @@ impl Calendar {
         main_head(cx)
             .child(
                 Button::new("today")
+                    .outline()
                     .small()
                     .label(cx.text("calendar.today"))
                     .on_click(cx.listener(|this, _, window, cx| this.today(window, cx)))
@@ -202,6 +203,7 @@ impl Calendar {
         let label = cx.text(&format!("calendar.view.{}", view.name()));
         div().relative().named("views").child(
             Button::new("views")
+                .outline()
                 .small()
                 .label(label)
                 .dropdown_caret(true)
@@ -328,8 +330,8 @@ impl Calendar {
                 .py(px(8.))
                 .bg(paint.warning_container)
                 .text_color(paint.on_warning_container)
-                .child(symbol("info").size(px(18.)))
-                .child(text)
+                .child(symbol("info").flex_none().size(px(18.)))
+                .child(div().flex_1().min_w_0().child(text))
                 .named("trouble"),
         )
     }

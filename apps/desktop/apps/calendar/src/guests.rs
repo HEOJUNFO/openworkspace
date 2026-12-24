@@ -203,6 +203,7 @@ impl Details {
                     )
                     .child(
                         column()
+                            .flex_1()
                             .min_w_0()
                             .child(div().truncate().child(name.clone()))
                             .child(
@@ -215,7 +216,7 @@ impl Details {
                                             paint.on_surface,
                                         )
                                     }))
-                                    .child(quiet(said, cx)),
+                                    .child(quiet(said, cx).flex_1().min_w_0()),
                             )
                             .children(note.map(|note| quiet(note, cx))),
                     )
@@ -224,10 +225,12 @@ impl Details {
             .collect();
         let addresses = outside.into_iter().map(|address| {
             row()
+                .relative()
                 .gap(px(10.))
                 .py(px(3.))
-                .child(symbol("mail").size(px(20.)))
-                .child(address)
+                .child(symbol("mail").flex_none().size(px(20.)))
+                .child(div().flex_1().min_w_0().child(address.clone()))
+                .named(format!("outside {address}"))
         });
         let count = cx.text_with("calendar.guestCount", &[("count", count.into())]);
         let body = column()
@@ -255,8 +258,14 @@ impl Details {
                 let status = cx.text(&format!("calendar.resource.status.{}", room.status));
                 row()
                     .gap(px(8.))
-                    .child(name.join(" · "))
-                    .child(div().text_size(px(12.)).text_color(ink).child(status))
+                    .child(div().min_w_0().child(name.join(" · ")))
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(px(12.))
+                            .text_color(ink)
+                            .child(status),
+                    )
             })
             .collect();
         Some(line("apartment", column().gap(px(4.)).children(rooms), cx))

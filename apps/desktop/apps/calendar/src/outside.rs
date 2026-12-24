@@ -28,7 +28,7 @@ use ows_api::calendar::{
 };
 use ows_client::{Api, CallError};
 use ows_ui::{
-    Calls, Loaded, Named, Off, Paints, When, Words, open_link,
+    Calls, Loaded, Named, Paints, When, Words, open_link,
     parts::{banner, chip, column, confirm, failed, field, icon_button, quiet, row, waiting_rows},
 };
 use std::collections::HashMap;
@@ -421,6 +421,7 @@ impl Outside {
                     )
                     .child(
                         Button::new(SharedString::from(format!("again {}", one.id)))
+                            .outline()
                             .small()
                             .disabled(self.busy)
                             .label(cx.text("calendar.coex.reconnectButton"))
@@ -502,7 +503,7 @@ impl Outside {
                             .font_weight(FontWeight::MEDIUM)
                             .child(label.clone()),
                     )
-                    .child(quiet(one.connection_name.clone(), cx))
+                    .child(quiet(one.connection_name.clone(), cx).min_w_0().truncate())
                     .child(chip(status, ground, ink))
                     .child(div().flex_1())
                     .child(
@@ -569,7 +570,7 @@ impl Outside {
         );
         let oauth = connection.google_oauth == Some(true);
         let input = |name: &'static str, id: &str, input: &Entity<InputState>, masked: bool| {
-            let input = Input::new(input).off(self.busy, cx);
+            let input = Input::new(input).disabled(self.busy);
             let input = if masked { input.mask_toggle() } else { input };
             field(cx.text(id), div().relative().child(input).named(name), cx).flex_1()
         };
@@ -627,6 +628,7 @@ impl Outside {
             .child(
                 row().child(
                     Button::new("connect-outside")
+                        .outline()
                         .loading(self.busy)
                         .label(cx.text(if oauth {
                             "calendar.coex.oauth.connect"
