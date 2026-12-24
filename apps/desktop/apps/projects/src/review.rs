@@ -82,7 +82,7 @@ impl Review {
             match answer {
                 Ok(report) => {
                     // The notes stay where no model could use them, so that they can be tried again.
-                    if !report.model_fallback.unwrap_or(false) {
+                    if !fell_back(&report) {
                         this.notes
                             .update(cx, |notes, cx| notes.set_value("", window, cx));
                     }
@@ -96,6 +96,11 @@ impl Review {
         });
         cx.notify();
     }
+}
+
+/// Whether the model gave nothing and the project's records alone made it.
+fn fell_back(report: &Report) -> bool {
+    report.model_fallback.unwrap_or(false)
 }
 
 /// Sharing a review shares its document alone. Who reads it is chosen in Drive.
@@ -192,8 +197,11 @@ impl Render for Review {
                 .relative()
                 .child(Textarea::new(&self.notes).off(self.busy, cx))
                 .named("review-notes");
+            let refused = self.made.as_ref().is_some_and(fell_back);
             let label = if self.busy {
                 "projects.retro.generating"
+            } else if self.models && refused {
+                "projects.head.retry"
             } else {
                 "projects.panel.generate"
             };
@@ -218,12 +226,12 @@ impl Render for Review {
                 )
         });
         let made = self.made.as_ref().map(|report| {
-            let words = if report.model_fallback.unwrap_or(false) {
-                "projects.head.fallback"
+            let (name, words) = if fell_back(report) {
+                ("review-fallback", "projects.head.fallback")
             } else if report.generated_by_kind == "model" {
-                "projects.head.aiResult"
+                ("review-made", "projects.head.aiResult")
             } else {
-                "projects.head.templateResult"
+                ("review-made", "projects.head.templateResult")
             };
             let link = report.href.clone();
             row()
@@ -237,7 +245,7 @@ impl Render for Review {
                         .label(cx.text("projects.panel.openDraft"))
                         .on_click(move |_, window, cx| open_link(&link, window, cx)),
                 )
-                .named("review-made")
+                .named(name)
         });
         let edits = goal.editable();
         let reports = match &self.reports {
