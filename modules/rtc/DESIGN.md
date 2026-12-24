@@ -92,6 +92,22 @@ For [Meet visitors](../meet/DESIGN.md#visitors-without-an-account), the guest co
 
 Requests of one connection run one after another. What changes reaches the sessions from the database: a watcher per call reads the call's media version and tells each session what changed since the version it has, at once for a change this process made and within a second for another's. The same look ends the session of an endpoint that left, was removed or was superseded. A connection that drops closes no media; the device joins again with its endpoint and opens with `resume`, and a page that was loaded again opens without it and has its earlier objects closed (RTC-034).
 
+### A call's codecs (RTC-031)
+
+Nothing on the way converts a track, so what is sent has to be what everyone can receive. A receiving transport is stored with the capabilities its device stated. The call's codecs are `CALL_CODECS` without what one of them lacks (`sharedCodecs`), read with one statement from the receiving transports that are open in the call's media epoch. Nothing else is stored, so there is nothing to keep in step.
+
+| Case | What follows |
+| --- | --- |
+| A device joins and begins to receive | It counts from the confirmation of its receiving transport |
+| It leaves, is removed, or its lease or its grace runs out | Its transport is closed, and it counts no longer |
+| Its connection is lost and comes back within the grace | Its transport stayed open: it counted all the while |
+| The call is handed over to another device | The new device counts by its own transport, a listening one as well |
+| The media is placed in a new epoch | No transport is open yet, so all codecs are possible, until devices set themselves up again |
+| A recorder, a transcription, a hosting agent, a telephone | They have no receiving transport and do not count. A device that receives audio alone has no say about video |
+| Two devices with no video codec in common | VP8, which every browser has: the set is never empty |
+
+The snapshot carries the set as `codecs`, and the change `codecs.changed` carries the whole new one. A device that lacks a codec raises the call's media version when it begins to receive, as every device does when it ends, so the watcher of every API process looks again and tells the sessions for which the set is news. Devices that lack nothing raise nothing. The server does not refuse a producer outside the set: a client that does not know the change goes on as before, and those who cannot receive its track are answered `unsupported_codec`.
+
 ### What a host stopped
 
 `rtc.participant.restrict` marks the source stopped, and `reconcile` closes its producer: the track is gone, not paused, so no handle can resume it. Turning it on again is the participant's own `producer.create` from their own device. It clears the stop only where the call's rules let their role publish that kind, and is refused with `stopped` otherwise. There is no act by which anyone else turns a microphone on (RTC-012).
