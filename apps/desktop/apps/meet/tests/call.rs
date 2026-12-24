@@ -23,6 +23,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "call/panels.rs"]
+mod panels;
+
 const SIZE: (f32, f32) = (1280., 800.);
 
 /// The workspace the calls are in, and a way to it that can be cut.

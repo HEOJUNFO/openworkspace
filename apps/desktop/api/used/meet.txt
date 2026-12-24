@@ -40,3 +40,4 @@ meet.session.create
 meet.session.join
 meet.session.list
 meet.sources.list
+meet.upload.prepare

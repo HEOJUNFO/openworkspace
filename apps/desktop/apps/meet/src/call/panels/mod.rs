@@ -1,7 +1,9 @@
 //! What stands beside the stage: who is there, what is written, and what the people do together. One panel is open at a
 //! time. What has to go on while it is closed, such as the messages that are counted, is kept as long as the call.
 
+mod attached;
 mod chat;
+mod files;
 mod host;
 mod info;
 mod people;
@@ -11,11 +13,14 @@ pub use people::admit;
 use self::{chat::Chat, host::Host, info::Info, people::People};
 use super::Room;
 use gpui::{
-    AnyElement, AnyView, App, AppContext, Entity, IntoElement, ParentElement, Styled, Window, div,
-    px,
+    AnyElement, AnyView, App, AppContext, Div, Entity, IntoElement, ParentElement, Styled, Window,
+    div, px,
 };
 use gpui_component::scroll::ScrollableElement;
-use ows_ui::parts::column;
+use ows_ui::{
+    Paints, Words,
+    parts::{chip, column},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Panel {
@@ -102,4 +107,14 @@ impl Panels {
                 .into_any_element(),
         })
     }
+}
+
+/// The mark of what an agent does or says: whoever sees it knows that it is no person.
+pub fn mark(cx: &App) -> Div {
+    let paint = cx.paint();
+    chip(
+        cx.text("meet.hosting.mark"),
+        paint.tertiary_container,
+        paint.on_surface,
+    )
 }
