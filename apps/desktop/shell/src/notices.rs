@@ -18,7 +18,7 @@ use ows_api::notifications::{
     notification_list::Notification,
 };
 use ows_ui::{
-    Calls, Loaded, Named, News, Paints, When, Words, Workspace, open_link,
+    Calls, Loaded, Named, News, Paints, Route, When, Words, Workspace, open, open_link,
     parts::{avatar, column, empty, failed, icon_button, quiet, row, toast_problem, waiting_rows},
     people::person,
     workspace::overs,
@@ -417,6 +417,24 @@ impl Render for Notices {
                     ),
             )
             .child(div().flex_1().min_h_0().child(body))
+            .child(
+                row()
+                    .flex_none()
+                    .justify_center()
+                    .p(px(8.))
+                    .border_t_1()
+                    .border_color(paint.outline_variant)
+                    .child(
+                        Button::new("notices-page")
+                            .ghost()
+                            .small()
+                            .label(cx.text("shell.notices.page"))
+                            .on_click(|_, window, cx| {
+                                open(Route::of(["notifications"]), window, cx);
+                            })
+                            .named("notices-page"),
+                    ),
+            )
             .named("notices")
     }
 }

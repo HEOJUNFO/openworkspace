@@ -48,6 +48,7 @@
   "shell.notices.more": "显示更多",
   "shell.notices.none": "没有新通知",
   "shell.notices.onlyUnread": "未读",
+  "shell.notices.page": "查看全部通知",
   "shell.notices.read": "标为已读",
   "shell.notices.readAll": "全部标为已读",
   "shell.notices.remove": "移除",

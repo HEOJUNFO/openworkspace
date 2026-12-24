@@ -14,7 +14,14 @@ fn walk(look: &str, language: Language) {
     tour.click("bell");
     tour.wait("notices");
     tour.shot("notices");
-    tour.keys("escape");
+    // It leaves for the page, which this shell has no app for: the list closes, and the address is the browser's.
+    tour.click("notices-page");
+    tour.wait_gone("notices");
+    let gone = tour.opened();
+    assert!(
+        gone.iter().any(|at| at.ends_with("/notifications")),
+        "{gone:?}"
+    );
     tour.click("find");
     tour.wait("search");
     tour.write("globex");

@@ -48,6 +48,7 @@
   "shell.notices.more": "Show more",
   "shell.notices.none": "You're all caught up",
   "shell.notices.onlyUnread": "Unread",
+  "shell.notices.page": "See all notifications",
   "shell.notices.read": "Mark as read",
   "shell.notices.readAll": "Mark all as read",
   "shell.notices.remove": "Remove",
