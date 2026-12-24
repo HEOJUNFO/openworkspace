@@ -183,6 +183,13 @@ impl Sheet for Skills {
     fn lead(&self, cx: &App) -> Option<SharedString> {
         Some(cx.text("copilot.skills.intro"))
     }
+    fn went(board: &mut Board<Self>, window: &mut Window, cx: &mut Context<Board<Self>>) {
+        if board.at.part(0) == Some("new") {
+            let flows = board.read.ready().map(|read| read.flows.clone());
+            let flows = flows.unwrap_or_default();
+            create(Begun::default(), None, flows, window, cx, board);
+        }
+    }
     fn actions(board: &Board<Self>, read: &Listed, cx: &mut Context<Board<Self>>) -> Parts {
         let flows = read.flows.clone();
         let write = press_first("write-skill", "copilot.skills.write", cx)

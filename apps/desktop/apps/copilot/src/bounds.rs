@@ -14,11 +14,82 @@ use gpui_component::{
     button::{Button, ButtonVariants},
 };
 use ows_ui::{
-    Calls, Named, Paints, Words, Workspace,
-    parts::{column, icon_button, quiet, row, symbol, toast_note},
+    Answer, Calls, Named, Paints, Words, Workspace,
+    parts::{column, icon_button, quiet, row, symbol, toast_note, toast_problem},
 };
 
 impl Composer {
+    /// Takes what an address brings from another app: words to begin with, and the projects they are about.
+    pub fn begin(
+        &mut self,
+        projects: Vec<String>,
+        words: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if projects.is_empty() {
+            // What the person has written already stays, and is not written twice.
+            if !self.text(cx).contains(&words) {
+                self.add(&words, window, cx);
+            }
+            return;
+        }
+        // A question about a project is asked of it alone: what was chosen for another is left out.
+        self.files.clear();
+        self.sources.clear();
+        let session = self.session.clone();
+        cx.work_in(
+            window,
+            move |api| {
+                let found = projects.iter().take(sources::MOST);
+                found.map(|id| sources::project(&api, id)).collect()
+            },
+            move |this, answer: Answer<Vec<Source>>, window, cx| {
+                // The person has gone on to another conversation.
+                if this.session != session {
+                    return;
+                }
+                match answer {
+                    Ok(projects) => this.ask_about(projects, &words, window, cx),
+                    // The words are worth asking without the project, which the person can choose with `@`.
+                    Err(error) => {
+                        this.add(&words, window, cx);
+                        toast_problem(&error, window, cx);
+                    }
+                }
+            },
+        );
+    }
+
+    /// Writes a question about projects, for the person to look over before they ask it. What they have written stays.
+    pub fn ask_about(
+        &mut self,
+        projects: Vec<Source>,
+        question: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Projects take the place of those before them. Files and other sources do not go with them.
+        let other = !self.sources.iter().all(Source::is_project);
+        if other || !self.files.is_empty() || self.busy {
+            let why = if self.busy {
+                "copilot.steerPlaceholder"
+            } else {
+                "copilot.project.conflict"
+            };
+            return toast_note(cx.text(why), window, cx);
+        }
+        let names: Vec<_> = projects.iter().map(Source::mention).collect();
+        self.sources = projects;
+        self.add(&format!("{} {question}", names.join(" ")), window, cx);
+    }
+
+    /// Takes the sources back of a question that could not be asked. What the conversation stays with is known.
+    pub fn give_back(&mut self, sources: Vec<Source>, prompt: &str) {
+        let named = |one: &Source| !one.is_project() || prompt.contains(&one.mention());
+        self.sources = sources.into_iter().filter(named).collect();
+    }
+
     pub fn choose_source(&mut self, source: Source, window: &mut Window, cx: &mut Context<Self>) {
         if self.sources.len() >= sources::MOST {
             let most = [("count", sources::MOST.into())];

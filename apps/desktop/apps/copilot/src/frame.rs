@@ -109,6 +109,9 @@ impl Frame {
         page.go(&inner, window, cx);
         true
     }
+    pub fn is_open(&self) -> bool {
+        self.open.is_some()
+    }
     /// The part that is open. None where the app shows something of its own.
     pub fn view(&self, cx: &App) -> Option<AnyElement> {
         let part = self.open?;

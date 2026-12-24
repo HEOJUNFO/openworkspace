@@ -100,7 +100,24 @@ pub struct Copilot {
     status: Option<AgentStatusOutput>,
     waiting: usize,
     counted: bool,
+    /// The address that brought the words in the field.
+    brought: Option<Route>,
     _subscriptions: Vec<Subscription>,
+}
+
+/// The settings that were a part of this page before the agent had one, for the links people have kept.
+fn moved(route: &Route) -> Option<Route> {
+    let to = match route.part(1)? {
+        "agent" => "profile",
+        "profile" => "instructions",
+        "connectors" => "apps",
+        "skills" => "skills",
+        _ => return None,
+    };
+    let mut path = vec!["agent".to_owned(), to.to_owned()];
+    path.extend(route.path.iter().skip(2).cloned());
+    let query = route.query.clone();
+    Some(Route { path, query })
 }
 
 impl Copilot {
@@ -120,6 +137,7 @@ impl Copilot {
             status: None,
             waiting: 0,
             counted: false,
+            brought: None,
             _subscriptions: vec![told, changed, counts],
         };
         this.read(cx);
@@ -146,6 +164,36 @@ impl Copilot {
                 }
             },
         );
+    }
+
+    /// Opens the conversation an address is about, with what it brings: `conversation=<id>` or `new=1`, and what
+    /// another app asks about: `prompt=<words>`, `project=<id>`, more than once for several, and `file=<id>`. Nothing
+    /// is sent: the person changes the words, and asks.
+    fn converse(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
+        let composer = self.talk.read(cx).composer.clone();
+        let projects = route.query.iter().filter(|(name, _)| name == "project");
+        let projects: Vec<_> = projects.map(|(_, id)| id.clone()).collect();
+        let words = route.get("prompt").unwrap_or_default().to_owned();
+        let brings = !words.is_empty() || !projects.is_empty();
+        // Back at an address whose words are still in the field: the person may have changed them.
+        if brings && self.brought.as_ref() == Some(route) && !composer.read(cx).text(cx).is_empty()
+        {
+            return composer.update(cx, |composer, cx| composer.focus(window, cx));
+        }
+        self.brought = brings.then(|| route.clone());
+        if let Some(session) = route.get("conversation") {
+            let session = Some(session.to_owned());
+            self.talk
+                .update(cx, |talk, cx| talk.show(session, window, cx));
+        } else if route.get("new").is_some() || !projects.is_empty() {
+            self.talk.update(cx, |talk, cx| talk.show(None, window, cx));
+        }
+        composer.update(cx, |composer, cx| {
+            composer.begin(projects, words, window, cx);
+            if let Some(file) = route.get("file") {
+                composer.take_file(file, window, cx);
+            }
+        });
     }
 
     fn read(&mut self, cx: &mut Context<Self>) {
@@ -276,20 +324,12 @@ impl Copilot {
 
 impl Page for Copilot {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(to) = moved(route) {
+            return open(to, window, cx);
+        }
         self.talks = !self.frame.go(route, window, cx);
         if self.talks {
-            if let Some(session) = route.get("conversation") {
-                let session = Some(session.to_owned());
-                self.talk
-                    .update(cx, |talk, cx| talk.show(session, window, cx));
-            } else if route.get("new").is_some() {
-                self.talk.update(cx, |talk, cx| talk.show(None, window, cx));
-            }
-            // `#/copilot?new=1&file=<id>`: another app asks about what it shows.
-            if let Some(file) = route.get("file") {
-                let composer = self.talk.read(cx).composer.clone();
-                composer.update(cx, |composer, cx| composer.take_file(file, window, cx));
-            }
+            self.converse(route, window, cx);
         }
         cx.notify();
     }

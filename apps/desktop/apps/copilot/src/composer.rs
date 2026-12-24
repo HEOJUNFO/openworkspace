@@ -22,7 +22,7 @@ use ows_api::copilot::{
 };
 use ows_ui::{
     Calls, Named, Paints, Route, Words, Workspace,
-    parts::{column, icon_button, menu_item, quiet, row, symbol, toast, toast_note},
+    parts::{column, icon_button, menu_item, quiet, row, symbol, toast},
     workspace::open_in_browser,
 };
 use std::{
@@ -221,35 +221,6 @@ impl Composer {
         self.kept = None;
         self.left = None;
         self.write("", window, cx);
-    }
-
-    /// Writes a question about projects, for the person to look over before they ask it. What they have written stays.
-    pub fn ask_about(
-        &mut self,
-        projects: Vec<Source>,
-        question: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        // Projects take the place of those before them. Files and other sources do not go with them.
-        let other = !self.sources.iter().all(Source::is_project);
-        if other || !self.files.is_empty() || self.busy {
-            let why = if self.busy {
-                "copilot.steerPlaceholder"
-            } else {
-                "copilot.project.conflict"
-            };
-            return toast_note(cx.text(why), window, cx);
-        }
-        let names: Vec<_> = projects.iter().map(Source::mention).collect();
-        self.sources = projects;
-        self.add(&format!("{} {question}", names.join(" ")), window, cx);
-    }
-
-    /// Takes the sources back of a question that could not be asked. What the conversation stays with is known.
-    pub fn give_back(&mut self, sources: Vec<Source>, prompt: &str) {
-        let named = |one: &Source| !one.is_project() || prompt.contains(&one.mention());
-        self.sources = sources.into_iter().filter(named).collect();
     }
 
     /// The projects the next question is about without naming one.

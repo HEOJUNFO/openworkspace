@@ -20,7 +20,7 @@ use ows_api::copilot::{
     AgentGet, AgentGetInput, AgentStatus, AgentStatusInput, AgentStatusOutput, agent_get::Agent,
 };
 use ows_ui::{
-    Answer, Calls, Named, Page, Route, Words, page,
+    Answer, Calls, Named, Page, Route, Words, open, page,
     parts::{column, row, side, side_section},
 };
 
@@ -89,6 +89,9 @@ const SETTINGS: &[Part] = &[
     Part::new("models", "tune", "copilot.keys.title", board!(Models)).for_members(),
 ];
 
+/// How high the agent stands over the parts.
+const HEAD: f32 = 64.;
+
 pub struct Own {
     work: Frame,
     settings: Frame,
@@ -138,6 +141,16 @@ impl Own {
     }
 }
 
+/// Search and notebooks are an app of their own in this client, with the same places in it.
+fn elsewhere(route: &Route) -> Option<Route> {
+    let moved = matches!(route.part(1), Some("search" | "notebooks"));
+    moved.then(|| {
+        let mut to = route.clone();
+        to.path[0] = "knowledge".into();
+        to
+    })
+}
+
 /// The address a page had before the settings were parts of one app.
 fn renamed(name: &str) -> &str {
     match name {
@@ -150,6 +163,13 @@ fn renamed(name: &str) -> &str {
 
 impl Page for Own {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(to) = elsewhere(route) {
+            open(to, window, cx);
+            // What was open stays for when the person comes back.
+            if self.work.is_open() || self.settings.is_open() {
+                return;
+            }
+        }
         let mut route = route.clone();
         let name = renamed(route.part(1).unwrap_or_default()).to_owned();
         match route.path.get_mut(1) {
@@ -176,8 +196,8 @@ impl Render for Own {
             let said = cx.text(&format!("copilot.work.state.{state}"));
             row()
                 .relative()
+                .size_full()
                 .px(px(12.))
-                .py(px(12.))
                 .gap(px(10.))
                 .child(face(agent, state, 40.))
                 .child(
@@ -206,7 +226,8 @@ impl Render for Own {
             .items_stretch()
             .child(
                 side(cx)
-                    .children(head)
+                    // Its place is kept while it is read, or the parts would move from under the pointer.
+                    .child(div().flex_none().w_full().h(px(HEAD)).children(head))
                     .child(column().flex_none().children(work))
                     .child(side_section(cx.text("copilot.own.settings")))
                     .child(column().flex_none().children(settings)),

@@ -272,6 +272,21 @@ pub fn projects(api: &Api, query: &str) -> Answer<Vec<Source>> {
     Ok(projects.collect())
 }
 
+/// A project by its id, for a question that begins in another app.
+pub fn project(api: &Api, id: &str) -> Answer<Source> {
+    let found = api.call_value("projects.project.get", &json!({ "projectId": id }))?;
+    let name = found["title"].as_str().unwrap_or_default().to_owned();
+    Ok(Source {
+        kind: Kind::Project {
+            id: id.to_owned(),
+            linked_since: None,
+        },
+        name,
+        detail: String::new(),
+        icon: "assignment",
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
