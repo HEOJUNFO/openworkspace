@@ -492,7 +492,6 @@ fn draw_picture(
         "admin.brand.upload"
     };
     let send = Button::new(SharedString::from(format!("send {slot}")))
-        .outline()
         .small()
         .disabled(board.busy)
         .label(cx.text(label))

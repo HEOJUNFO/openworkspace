@@ -40,8 +40,8 @@ ows-notices = { path = "../apps/notices" }
 ows-projects = { path = "../apps/projects" }
 ows-shell = { path = "../shell" }
 ows-sites = { path = "../apps/sites" }
-ows-sync.workspace = true
 ows-sync-folder = { path = "../apps/sync" }
+ows-sync.workspace = true
 ows-todos = { path = "../apps/todos" }
 ows-ui = { path = "../ui" }
 ows-web = { path = "../web" }
