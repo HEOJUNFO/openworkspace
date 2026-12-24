@@ -18,7 +18,7 @@ use ows_calls::{
         Shared, State, Statistics, Tell, Track, Watch,
     },
     local::{Choice, Control, Held},
-    session::Phase,
+    session::{Phase, Problem},
     signaling::Place,
 };
 use ows_client::{Address, Api, Client, testing::Relay};
@@ -32,6 +32,8 @@ use std::{
 /// An engine whose connections a test may ask how they are.
 struct Asked {
     engine: Arc<dyn Engine>,
+    /// What this computer does not have, although the library names it.
+    without: &'static [&'static str],
     lines: Mutex<Vec<Arc<dyn Connection>>>,
 }
 impl Asked {
@@ -58,6 +60,12 @@ impl Engine for Asked {
         let line = self.engine.connection(servers, relay_only, told)?;
         self.lines.lock().unwrap().push(line.clone());
         Ok(line)
+    }
+    fn without(&self) -> &[&str] {
+        match self.without {
+            [] => self.engine.without(),
+            without => without,
+        }
     }
     fn devices(&self) -> Vec<Device> {
         self.engine.devices()
@@ -127,7 +135,15 @@ fn join(api: &Api, code: &str, endpoint: Option<&str>) -> Value {
     answer.unwrap()["join"].take()
 }
 
-fn enter(name: &'static str, at: &Address, code: &str, wall: [u8; 3], hertz: f32) -> Person {
+const ADA: (&str, [u8; 3], f32) = ("ada", [138, 180, 248], 440.);
+const GRACE: (&str, [u8; 3], f32) = ("grace", [129, 201, 149], 660.);
+
+fn enter(
+    (name, wall, hertz): (&'static str, [u8; 3], f32),
+    at: &Address,
+    code: &str,
+    without: &'static [&'static str],
+) -> Person {
     let folder = PathBuf::from(std::env::var_os("OWS_CALLS_COOKIES").unwrap());
     let cookie = std::fs::read_to_string(folder.join(format!("{name}.cookie"))).unwrap();
     let api = Api::with_cookie(&Client::default(), at.clone(), cookie.trim(), "en-US");
@@ -136,6 +152,7 @@ fn enter(name: &'static str, at: &Address, code: &str, wall: [u8; 3], hertz: f32
     let endpoint = joined["endpoint"].as_str().unwrap().to_owned();
     let engine = Arc::new(Asked {
         engine: ows_engine::pretended(wall, hertz),
+        without,
         lines: Mutex::default(),
     });
     let news = Arc::<Mutex<Vec<News>>>::default();
@@ -240,12 +257,10 @@ impl Person {
     }
 }
 
-#[test]
-#[ignore = "needs a workspace with a media service"]
-fn two_people_see_and_hear_each_other() {
+/// The workspace, whoever made a meeting in it, and the meeting's code.
+fn meeting() -> (String, Address, Api, String) {
     let to = std::env::var("OWS_CALLS").expect("OWS_CALLS names a workspace");
     let direct = Address::parse(&to).unwrap().unencrypted();
-    let relay = Relay::to(to.trim_start_matches("http://"));
     let folder = PathBuf::from(std::env::var_os("OWS_CALLS_COOKIES").unwrap());
     let cookie = std::fs::read_to_string(folder.join("ada.cookie")).unwrap();
     let host = Api::with_cookie(&Client::default(), direct.clone(), cookie.trim(), "en-US");
@@ -254,10 +269,11 @@ fn two_people_see_and_hear_each_other() {
         .as_str()
         .unwrap()
         .to_owned();
+    (to, direct, host, code)
+}
 
-    let ada = enter("ada", &direct, &code, [138, 180, 248], 440.);
-    let grace = enter("grace", &relay.address, &code, [129, 201, 149], 660.);
-    for person in [&ada, &grace] {
+fn both_are_there(ada: &Person, grace: &Person) {
+    for person in [ada, grace] {
         until(&format!("{} is live", person.name), 20, || {
             person.call.media().phase == Phase::Live
         });
@@ -265,6 +281,85 @@ fn two_people_see_and_hear_each_other() {
             person.call.media().local.len() == 2
         });
     }
+}
+
+/// Nothing on the way converts a picture. One of the two has no H.264, as our client on Windows and Linux.
+#[test]
+#[ignore = "needs a workspace with a media service"]
+fn who_has_no_h264_sees_the_others_once_the_call_shares_vp8() {
+    let (_, at, host, code) = meeting();
+    let ada = enter(ADA, &at, &code, &[]);
+    let producer = |source| {
+        let local = ada.call.media().local;
+        local.get(&source).map(|local| local.producer.clone())
+    };
+    until("ada sends her camera, alone in H.264", 30, || {
+        producer(Source::Camera).is_some_and(|producer| !producer.is_empty())
+    });
+    let (before, own) = (
+        producer(Source::Camera),
+        ada.call.own().tracks[&Source::Camera].clone(),
+    );
+    ada.news.lock().unwrap().clear();
+    let grace = enter(GRACE, &at, &code, &["video/h264"]);
+    both_are_there(&ada, &grace);
+    // The server's word, written by hand: what every device that receives can use.
+    let shares = |video: &[&str]| {
+        let change = json!({ "type": "codecs.changed", "codecs": { "audio": ["audio/opus"], "video": video } });
+        for person in [&ada, &grace] {
+            let change = serde_json::from_value(change.clone()).unwrap();
+            person.call.hear(vec![change]);
+        }
+    };
+    let grace_cannot = |source| {
+        let remote = grace.call.media().remote.into_iter();
+        let mut of = remote.filter(|it| it.producer.source == source);
+        of.any(|it| it.track.is_none() && it.problem == Some(Problem::UnsupportedCodec))
+    };
+    ada.sees(&grace, Source::Camera, "the camera of grace in vp8");
+    if producer(Source::Camera) == before {
+        until("grace has no picture of ada, who sends H.264", 10, || {
+            grace_cannot(Source::Camera)
+        });
+        println!("the call shares VP8 from now on");
+        shares(&["video/vp8"]);
+    } else {
+        println!("the server said itself that the call shares VP8 from now on");
+    }
+    grace.sees(&ada, Source::Camera, "the camera of ada in vp8");
+    assert_ne!(producer(Source::Camera), before);
+    assert!(!grace_cannot(Source::Camera));
+    // For ada nothing happened: the camera is the same one, on, and nothing is said to have stopped.
+    let media = ada.call.media();
+    assert!(!own.ended() && media.stopped.is_empty() && media.local.len() == 2);
+    assert_eq!(ada.call.own().camera, Held::On);
+    assert_eq!(ada.call.own().tracks[&Source::Camera].id(), own.id());
+    assert!(ada.call.own().problem.is_none());
+    grace.hears_a_tone(&ada);
+
+    println!("a screen is shared, and H.264 comes back");
+    ada.call.share(Some("screen:1".into()));
+    grace.sees(&ada, Source::Screen, "the screen of ada");
+    let running = (producer(Source::Camera), producer(Source::Screen));
+    shares(&["video/vp8", "video/h264"]);
+    std::thread::sleep(Duration::from_secs(1));
+    let still = (producer(Source::Camera), producer(Source::Screen));
+    assert_eq!(running, still, "what runs is left as it is");
+    grace.sees(&ada, Source::Camera, "the camera of ada, still in vp8");
+    let input = json!({ "code": code });
+    let made = host.call_value("meet.meeting.get", &input).unwrap();
+    let call = json!({ "call": made["meeting"]["call"]["id"] });
+    host.call_value("rtc.call.end", &call).unwrap();
+}
+
+#[test]
+#[ignore = "needs a workspace with a media service"]
+fn two_people_see_and_hear_each_other() {
+    let (to, direct, host, code) = meeting();
+    let relay = Relay::to(to.trim_start_matches("http://"));
+    let ada = enter(ADA, &direct, &code, &[]);
+    let grace = enter(GRACE, &relay.address, &code, &[]);
+    both_are_there(&ada, &grace);
     for (one, other) in [(&ada, &grace), (&grace, &ada)] {
         one.sees(
             other,
