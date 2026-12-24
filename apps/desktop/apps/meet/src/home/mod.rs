@@ -258,6 +258,7 @@ impl Home {
     }
 
     pub fn tell_no_such_code(&mut self, cx: &mut Context<Self>) {
+        self.open = None;
         self.trouble = Some(cx.text("meet.home.noSuchCode"));
         cx.notify();
     }
