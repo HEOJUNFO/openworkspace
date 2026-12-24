@@ -92,5 +92,6 @@
   "ui.voice.sending": "正在发送语音消息…",
   "ui.voice.starting": "正在启动麦克风…",
   "ui.voice.stop": "停止录音",
+  "ui.window.back": "在主窗口中显示",
   "ui.yesterday": "昨天"
 }

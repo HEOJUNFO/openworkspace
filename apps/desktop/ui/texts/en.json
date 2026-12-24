@@ -92,5 +92,6 @@
   "ui.voice.sending": "Sending voice message…",
   "ui.voice.starting": "Starting the microphone…",
   "ui.voice.stop": "Stop recording",
+  "ui.window.back": "Show in the main window",
   "ui.yesterday": "Yesterday"
 }

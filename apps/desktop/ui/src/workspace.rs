@@ -128,6 +128,7 @@ impl Workspace {
             modules,
             portraits,
         } = here;
+        crate::apart::close_all(cx);
         let (tell, mut heard) = mpsc::unbounded();
         let channel = live::listen(api.clone(), move |live| tell.unbounded_send(live).is_ok());
         let hub = cx.new(|cx: &mut Context<Hub>| {
@@ -188,6 +189,7 @@ impl Workspace {
 
     /// Leaves the workspace: the live channel ends with it.
     pub fn end(cx: &mut App) {
+        crate::apart::close_all(cx);
         if cx.has_global::<Self>() {
             cx.remove_global::<Self>();
         }
@@ -223,6 +225,9 @@ impl Workspace {
 
 /// Opens a place of the workspace: in the client where it has that place, and in the browser otherwise.
 pub fn open(route: Route, window: &mut Window, cx: &mut App) {
+    if crate::apart::takes(&route, window, cx) {
+        return;
+    }
     if let Some(open) = Workspace::try_of(cx).map(|workspace| workspace.open.clone()) {
         open(route, window, cx);
     }
@@ -313,6 +318,10 @@ pub trait Page: gpui::Render + 'static {
     fn waiting(&self, _cx: &App) -> usize {
         0
     }
+    /// What it shows now, for the title of a window that shows nothing else.
+    fn title(&self, _cx: &App) -> Option<SharedString> {
+        None
+    }
     /// The person came to the app, or went elsewhere in the workspace. The page is kept either way.
     fn shown(&mut self, _shown: bool, _window: &mut Window, _cx: &mut Context<Self>) {}
 }
@@ -321,6 +330,7 @@ pub trait Opened {
     fn view(&self) -> AnyView;
     fn go(&self, route: &Route, window: &mut Window, cx: &mut App);
     fn waiting(&self, cx: &App) -> usize;
+    fn title(&self, cx: &App) -> Option<SharedString>;
     fn shown(&self, shown: bool, window: &mut Window, cx: &mut App);
 }
 impl<P: Page> Opened for Entity<P> {
@@ -332,6 +342,9 @@ impl<P: Page> Opened for Entity<P> {
     }
     fn waiting(&self, cx: &App) -> usize {
         self.read(cx).waiting(cx)
+    }
+    fn title(&self, cx: &App) -> Option<SharedString> {
+        self.read(cx).title(cx)
     }
     fn shown(&self, shown: bool, window: &mut Window, cx: &mut App) {
         self.update(cx, |page, cx| page.shown(shown, window, cx));

@@ -1,6 +1,7 @@
 //! What every app of the desktop client is drawn with and works through: colors, texts, times, parts, and the
 //! workspace itself. An app is a crate that depends on this one and on no other app.
 
+pub mod apart;
 pub mod assets;
 pub mod board;
 pub mod cards;

@@ -94,6 +94,7 @@ pause
 pending_actions
 person
 person_add
+pip_exit
 play_arrow
 progress_activity
 radio_button_unchecked
