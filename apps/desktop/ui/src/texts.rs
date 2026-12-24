@@ -25,6 +25,17 @@ static TEXTS: LazyLock<RwLock<HashMap<Language, Texts>>> = LazyLock::new(|| {
     RwLock::new(own.map(|(language, file)| (language, parse(file))).into())
 });
 
+#[cfg(feature = "testing")]
+thread_local! {
+    /// The ids that were asked for on this thread and have no text: a tour fails by them, for it cannot read its pictures.
+    static LOST: std::cell::RefCell<BTreeSet<String>> = const { std::cell::RefCell::new(BTreeSet::new()) };
+}
+/// Takes the ids that stood on the screen instead of a text.
+#[cfg(feature = "testing")]
+pub fn lost() -> BTreeSet<String> {
+    LOST.take()
+}
+
 fn parse(file: &str) -> Texts {
     serde_json::from_str(file).expect("texts are JSON")
 }
@@ -122,7 +133,14 @@ impl Language {
 
     /// The text of an id. An id without a text is a mistake the tests find; it shows itself instead of nothing.
     pub fn text(self, id: &str) -> SharedString {
-        self.message(id).unwrap_or_else(|| id.to_owned()).into()
+        self.message_or_id(id).into()
+    }
+    fn message_or_id(self, id: &str) -> String {
+        self.message(id).unwrap_or_else(|| {
+            #[cfg(feature = "testing")]
+            LOST.with_borrow_mut(|lost| lost.insert(id.to_owned()));
+            id.to_owned()
+        })
     }
 
     /// A text by an id that may have none, such as one made from what the server names.
@@ -131,7 +149,7 @@ impl Language {
     }
 
     pub fn text_with(self, id: &str, given: &[(&str, Given)]) -> SharedString {
-        let message = self.message(id).unwrap_or_else(|| id.to_owned());
+        let message = self.message_or_id(id);
         let mut out = String::new();
         self.write(&message, given, None, &mut out);
         out.into()

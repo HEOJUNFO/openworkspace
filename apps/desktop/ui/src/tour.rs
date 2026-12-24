@@ -88,6 +88,16 @@ pub struct Tour {
     held: Option<Point<Pixels>>,
 }
 
+/// A walk that saw an id in place of a text has failed, and says which at its end.
+impl Drop for Tour {
+    fn drop(&mut self) {
+        let lost = crate::texts::lost();
+        if !std::thread::panicking() {
+            assert!(lost.is_empty(), "these ids have no text: {lost:#?}");
+        }
+    }
+}
+
 impl Tour {
     /// The workspace to tour, and the cookie to tour it with. None where the test is not asked to.
     pub fn at() -> Option<(String, String)> {
