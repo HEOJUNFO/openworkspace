@@ -1,8 +1,8 @@
 // Writes as_the_page.json: what the page's own editor makes of a definition, for the client's tests to make the same.
-// `node --experimental-strip-types apps/desktop/apps/flows/tests/as_the_page.ts` after a change of the page's model.
+// `node --experimental-strip-types scripts/desktop-flows.ts` after a change of the page's model.
 import { writeFileSync } from "node:fs";
-import * as tree from "../../../../../modules/automation/contracts/tree.ts";
-import { readCondition, readRules, writeCondition } from "../../../../../modules/automation/client/conditions.ts";
+import * as tree from "../modules/automation/contracts/tree.ts";
+import { readCondition, readRules, writeCondition } from "../modules/automation/client/conditions.ts";
 
 const labels = { yes: "Yes", no: "Otherwise" };
 let document: any = { document: { dsl: "1.0.0", namespace: "default", name: "flow", version: "1.0.0", title: "A flow" }, input: { schema: { format: "json", document: { type: "object", properties: { amount: { type: "number" }, list: { type: "array", items: { type: "object", properties: { name: { type: "string" } } } } }, required: ["amount"] } } }, do: [] };
@@ -46,4 +46,4 @@ const rules = [
   "${ $a.b > 1 and $a.c == \"x and y\" }", "${ $a.b > 1 or ($a.c == 2 and ($a.d == 3 or ())) }", "${ $a.b > 1 and $a.c == 2 or $a.d == 3 }", "${ ($a.b | contains(\"x\")) and $a.c == 1 }",
   "${ $a.b | contains(\"x\") }", "${ true }", "${ (() and ()) }", "${ $a | length > 3 }",
 ].map((when) => ({ when, reads: shape(readRules(when)) ?? null }));
-writeFileSync(new URL("as_the_page.json", import.meta.url), JSON.stringify({ steps, variables, conditions, items, rules }, null, 1) + "\n");
+writeFileSync(new URL("../apps/desktop/apps/flows/tests/as_the_page.json", import.meta.url), JSON.stringify({ steps, variables, conditions, items, rules }, null, 1) + "\n");
