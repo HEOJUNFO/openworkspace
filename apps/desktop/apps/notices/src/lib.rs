@@ -10,7 +10,6 @@ mod inbox;
 mod notice;
 mod pacing;
 mod preview;
-mod quiet;
 mod request;
 mod requests;
 mod settings;
@@ -25,8 +24,8 @@ use inbox::{Inbox, STATES};
 use ows_ui::{
     Entry, Named, Page, Route, When, Words, Workspace, open, page,
     parts::{column, count, row, side, side_button, side_head, side_row, side_section, symbol},
+    quiet::{self, Quiet},
 };
-use quiet::Quiet;
 use request::One;
 use requests::{ROLES, Requests};
 pub use settings::part as settings;
@@ -124,7 +123,7 @@ impl Notices {
         let actions = row().children(told.then(|| {
             row()
                 .child(
-                    side_button("quiet", "bedtime", cx.text("notices.doNotDisturb"), cx)
+                    side_button("quiet", "bedtime", cx.text("ui.quiet"), cx)
                         .on_click(|_, window, cx| quiet::ask(window, cx))
                         .named("quiet-button"),
                 )
@@ -145,7 +144,7 @@ impl Notices {
                         .flex_1()
                         .min_w_0()
                         .py(px(4.))
-                        .child(cx.text("notices.doNotDisturbOn"))
+                        .child(cx.text("ui.quiet.on"))
                         .child(
                             div()
                                 .text_size(px(12.))
@@ -243,7 +242,6 @@ mod tests {
                 include_str!("lib.rs"),
                 include_str!("notice.rs"),
                 include_str!("preview.rs"),
-                include_str!("quiet.rs"),
                 include_str!("request.rs"),
                 include_str!("requests.rs"),
                 include_str!("settings.rs"),

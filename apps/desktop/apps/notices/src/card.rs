@@ -7,7 +7,6 @@ use crate::{
     detail::{Closed, Detail, warning},
     notice,
     pacing::Resume,
-    quiet::{self, Quiet},
     words::{comparison, facts, safe, sentence, source, text, title},
 };
 use gpui::{
@@ -32,6 +31,7 @@ use ows_api::{
 use ows_ui::{
     Calls, Language, Named, Paints, When, Words, Workspace, open_link,
     parts::{column, icon_button, quiet as small, row, symbol, toast, toast_problem},
+    quiet::{self, Quiet},
 };
 use std::{collections::HashSet, time::Duration};
 
@@ -514,7 +514,7 @@ impl Card {
                 .ghost()
                 .small()
                 .icon(symbol("bedtime"))
-                .label(cx.text("notices.doNotDisturb"))
+                .label(cx.text("ui.quiet"))
                 .on_click(|_, window, cx| quiet::ask(window, cx))
                 .named("card-quiet"),
         )

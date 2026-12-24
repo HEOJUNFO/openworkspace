@@ -1,7 +1,13 @@
 //! Do not disturb: nothing pops up until a time the person chooses, and nothing is lost. A focus time of the calendar
-//! does the same by itself. The page's are `modules/notifications/client/WorkspacePause.tsx` and
+//! does the same by itself. The menu of the person's account and the notifications app both offer it. The page's are `modules/notifications/client/WorkspacePause.tsx` and
 //! `platform/client-core/src/ui/DoNotDisturb.tsx`.
 
+use crate::{
+    Calls, Named, Paints, When, Words, Workspace,
+    parts::{Ask, column, quiet, row},
+    pick::{date_field, time_button},
+    when::Clock,
+};
 use gpui::{
     App, Context, Entity, EntityId, Global, Render, SharedString, Window, div, prelude::*, px,
 };
@@ -15,12 +21,6 @@ use jiff::civil::{Date, Time};
 use ows_api::notifications::{
     AttentionPreferencesGet, AttentionPreferencesGetInput, AttentionPreferencesUpdate,
     AttentionPreferencesUpdateInput,
-};
-use ows_ui::{
-    Calls, Named, Paints, When, Words, Workspace,
-    parts::{Ask, column, quiet, row},
-    pick::{date_field, time_button},
-    when::Clock,
 };
 
 const MINUTE: i64 = 60_000;
@@ -56,7 +56,8 @@ impl Quiet {
         cx.set_global(Kept(hub, quiet.clone()));
         quiet
     }
-    fn read(&mut self, cx: &mut Context<Self>) {
+    /// Asks the workspace again, such as before it is shown.
+    pub fn read(&mut self, cx: &mut Context<Self>) {
         if !Workspace::of(cx).has("notifications") {
             return;
         }
@@ -92,12 +93,12 @@ pub fn ask(window: &mut Window, cx: &mut App) {
     let view = cx.new(|cx| Asking::new(kept.clone(), window, cx));
     let on = kept.read(cx).manual.is_some_and(|at| at > now(cx.clock()));
     let action = if on {
-        "notices.quiet.update"
+        "ui.quiet.update"
     } else {
-        "notices.quiet.start"
+        "ui.quiet.start"
     };
     let shown = view.clone();
-    Ask::new(cx.text("notices.doNotDisturb"), cx.text(action))
+    Ask::new(cx.text("ui.quiet"), cx.text(action))
         .width(460.)
         .open(
             move |_, _| shown.clone().into_any_element(),
@@ -170,7 +171,7 @@ impl Asking {
         match until.filter(|until| *until > now) {
             Some(until) => self.save(Some(until), window, cx),
             None => {
-                self.problem = Some(cx.text("notices.quiet.invalid"));
+                self.problem = Some(cx.text("ui.quiet.invalid"));
                 cx.notify();
             }
         }
@@ -213,17 +214,17 @@ impl Render for Asking {
             cx.text_with(id, &[("time", moment_text(&clock, at).into())])
         };
         let lead = match (manual, focus) {
-            (Some(until), Some(_)) => Some(say("notices.quiet.manual", until, cx)),
-            (Some(until), None) => Some(say("notices.quiet.active", until, cx)),
-            (None, None) => Some(cx.text("notices.quiet.hint")),
+            (Some(until), Some(_)) => Some(say("ui.quiet.manual", until, cx)),
+            (Some(until), None) => Some(say("ui.quiet.active", until, cx)),
+            (None, None) => Some(cx.text("ui.quiet.hint")),
             (None, Some(_)) => None,
         };
-        let focus = focus.map(|until| say("notices.quiet.focus", until, cx));
+        let focus = focus.map(|until| say("ui.quiet.focus", until, cx));
         let resume = manual.map(|_| {
             let label = if focus.is_some() {
-                "notices.quiet.endManual"
+                "ui.quiet.endManual"
             } else {
-                "notices.resumeNotifications"
+                "ui.quiet.resume"
             };
             Button::new("resume")
                 .small()
@@ -234,11 +235,11 @@ impl Render for Asking {
         });
         let radios = lengths.iter().map(|minutes| {
             let (id, count) = match minutes % 60 {
-                0 => ("notices.pauseDurationHours", minutes / 60),
-                _ => ("notices.pauseMinutes", *minutes),
+                0 => ("ui.quiet.hours", minutes / 60),
+                _ => ("ui.quiet.minutes", *minutes),
             };
             let label = cx.text_with(id, &[("count", count.into())]);
-            let until = say("notices.quiet.until", now + minutes * MINUTE, cx);
+            let until = say("ui.quiet.until", now + minutes * MINUTE, cx);
             Radio::new(SharedString::from(format!("length {minutes}")))
                 .accessibility_label(format!("{label}, {until}"))
                 .child(
@@ -254,7 +255,7 @@ impl Render for Asking {
         let own = Radio::new("length custom").child(
             div()
                 .relative()
-                .child(cx.text("notices.quiet.custom"))
+                .child(cx.text("ui.quiet.custom"))
                 .named("length custom"),
         );
         let custom = self.chosen == Some(lengths.len());
@@ -289,7 +290,7 @@ impl Render for Asking {
                         .gap(px(6.))
                         .pl(px(24.))
                         .child(quiet(
-                            cx.text_with("notices.quiet.end", &[("zone", zone.into())]),
+                            cx.text_with("ui.quiet.end", &[("zone", zone.into())]),
                             cx,
                         ))
                         .child(
@@ -333,9 +334,9 @@ pub fn left(cx: &App, until: i64) -> SharedString {
     let given = [("hours", hours.into()), ("minutes", rest.into())];
     cx.text_with(
         match (hours, rest) {
-            (0, _) => "notices.quiet.minutesLeft",
-            (_, 0) => "notices.quiet.hoursLeft",
-            _ => "notices.quiet.hoursMinutesLeft",
+            (0, _) => "ui.quiet.minutesLeft",
+            (_, 0) => "ui.quiet.hoursLeft",
+            _ => "ui.quiet.hoursMinutesLeft",
         },
         &given,
     )
@@ -344,7 +345,7 @@ pub fn left(cx: &App, until: i64) -> SharedString {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ows_ui::Language;
+    use crate::Language;
 
     #[test]
     fn a_time_the_clocks_skip_is_no_end() {

@@ -23,6 +23,7 @@ pub mod people;
 pub mod pick;
 pub mod picture;
 pub mod prose;
+pub mod quiet;
 pub mod records;
 pub mod report;
 pub mod route;
