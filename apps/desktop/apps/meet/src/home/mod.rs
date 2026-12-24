@@ -305,12 +305,12 @@ impl Home {
         )
     }
 
-    fn draw_head(&self, cx: &mut Context<Self>) -> Div {
+    /// `tight` says that there is no room for the weekday, which the week under it says as well.
+    fn draw_head(&self, tight: bool, cx: &mut Context<Self>) -> Div {
         let empty = self.code.read(cx).value().trim().is_empty();
         let title = if self.all {
             cx.text("meet.home.all")
-        } else if self.open.is_some() {
-            // Beside the details there is no room for the weekday, which the week under it says.
+        } else if tight {
             cx.clock().date_of(self.day).into()
         } else {
             cx.clock().day_of(self.day).into()
@@ -320,7 +320,7 @@ impl Home {
             .child(
                 div()
                     .relative()
-                    .w(px(if self.open.is_some() { 150. } else { 220. }))
+                    .w(px(if tight { 150. } else { 220. }))
                     .child(Input::new(&self.code))
                     .named("code"),
             )
@@ -381,11 +381,12 @@ impl Render for Home {
             self.draw_week(cx)
         };
         // In a narrow window a meeting's details stand in place of the list, and closing them leads back to it.
-        let list = (self.open.is_none() || !is_narrow(window)).then(|| {
+        let (details, narrow) = (self.open.is_some(), is_narrow(window));
+        let list = (!details || !narrow).then(|| {
             column()
                 .flex_1()
                 .min_w_0()
-                .child(self.draw_head(cx))
+                .child(self.draw_head(details || narrow, cx))
                 .children(off)
                 .children(trouble)
                 .child(over)
