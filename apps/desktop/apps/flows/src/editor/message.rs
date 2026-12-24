@@ -284,7 +284,6 @@ impl Editor {
             labeled(cx.text("flows.chatMessage.example"), typed, cx)
         });
         let ask = Button::new("preview-message")
-            .outline()
             .loading(busy)
             .disabled(busy || none)
             .label(cx.text("flows.chatMessage.preview"))

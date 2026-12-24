@@ -116,7 +116,7 @@ impl Editor {
             }
             // Nothing to choose from: there is nothing, or it is still being read.
             if options.len() < 2 && label == cx.text("flows.panel.choose") {
-                let empty = Button::new(name).outline().disabled(true).label(label);
+                let empty = Button::new(name).disabled(true).label(label);
                 return div().child(empty.dropdown_caret(true));
             }
             return div().child(choice_button(name, &current.to_owned(), options, chosen));
@@ -127,7 +127,6 @@ impl Editor {
             .max_w_full()
             .child(
                 Button::new(name.clone())
-                    .outline()
                     .max_w_full()
                     .label(label)
                     .dropdown_caret(true)
