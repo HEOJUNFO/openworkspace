@@ -86,15 +86,30 @@ fn asked(look: &str, language: Language, mark: &str) {
     tour.keys("enter");
     tour.wait("message @Poll question about lunch");
 
-    // The app wants to know more, which only the one who asked can tell it.
+    // It answers in a thread. The app wants to know more, which only the one who asked can tell it.
+    tour.wait("replies 1");
+    tour.click("replies 1");
     tour.wait("open-task");
+    tour.pass(Duration::from_millis(400));
+    tour.shot("app-asks");
     tour.click("open-task");
+    // First it needs permission, which the workspace's own page asks for. Here the workspace answers that by itself.
+    tour.wait("review-access");
+    tour.pass(Duration::from_millis(400));
+    tour.shot("task-access");
     tour.wait("task-reply");
     tour.pass(Duration::from_millis(400));
     tour.click("task-reply");
     tour.write("Tuesday");
     tour.shot("task");
     tour.click("answer-task");
+    // The workspace takes the answer to the app when it looks at the task again, which may be a quarter of a minute.
+    for _ in 0..40 {
+        if tour.sees("task-answer") {
+            break;
+        }
+        tour.pass(Duration::from_secs(1));
+    }
     tour.wait("task-answer");
     tour.shot("task-done");
     tour.keys("escape");
@@ -108,6 +123,8 @@ fn asked(look: &str, language: Language, mark: &str) {
     tour.keys("enter");
     tour.write("take your time");
     tour.keys("enter");
+    tour.wait("replies 1");
+    tour.click("replies 1");
     tour.wait("stop-task");
     tour.shot("task-runs");
     tour.click("stop-task");

@@ -14,10 +14,8 @@ fn secretary(look: &str, language: Language, mark: &str) {
         return;
     };
     let own = sample.me.call_value("copilot.agent.get", &json!({}));
-    let Some(name) = own
-        .ok()
-        .and_then(|own| own["name"].as_str().map(str::to_owned))
-    else {
+    let own = own.unwrap_or_default();
+    let (Some(name), Some(own_id)) = (own["name"].as_str(), own["id"].as_str()) else {
         return;
     };
     let allow = json!({ "conversation": sample.room, "settings": { "personalSecretaries": true } });
@@ -47,7 +45,8 @@ fn secretary(look: &str, language: Language, mark: &str) {
     tour.click("draft-send");
     tour.wait("message We sail on Thursday at 14:00.");
     tour.wait_gone("draft-review");
-    assert_eq!(sample.last()["sender"]["id"], sample.ada.as_str());
+    // It goes out in the name of the secretary, who says whose it is.
+    assert_eq!(sample.last()["sender"]["id"], own_id);
     tour.shot("sent");
 
     // A poll that was prepared waits, wherever one goes meanwhile.
