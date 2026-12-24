@@ -80,6 +80,9 @@ impl Engine for Pretended {
     ) -> Result<Arc<dyn Connection>, Failure> {
         self.library.connection(servers, relay_only, told)
     }
+    fn without(&self) -> &[&str] {
+        self.library.without()
+    }
     fn devices(&self) -> Vec<Device> {
         self.devices.devices()
     }

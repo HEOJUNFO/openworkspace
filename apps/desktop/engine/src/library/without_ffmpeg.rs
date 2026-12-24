@@ -3,7 +3,7 @@
 //! functions below. Because the program has its own of these names, the linker takes none of FFmpeg from the library.
 //!
 //! They say that there is no decoder for H.264. The library asks once, hears it, and offers what is left: H.264 where
-//! the system decodes it, as a Mac does, and VP8, VP9 and AV1 everywhere.
+//! the system decodes it, as a Mac does, and VP8, VP9 and AV1 everywhere. The encoder is `without_openh264`.
 
 use std::ffi::c_void;
 

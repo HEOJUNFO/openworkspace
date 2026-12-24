@@ -13,6 +13,7 @@ pub use pretended::pretended;
 mod screen;
 mod track;
 mod without_ffmpeg;
+mod without_openh264;
 
 use audio::{Audio, Hold};
 use libwebrtc::{
@@ -74,6 +75,15 @@ impl Engine for Library {
     ) -> Result<Arc<dyn Connection>, Failure> {
         let line = connection::Line::new(&self.factory, self.hold(), servers, relay_only, told)?;
         Ok(Arc::new(line))
+    }
+
+    /// A Mac sends and shows H.264 by itself. The library would name it elsewhere too, for an encoder that is not here.
+    fn without(&self) -> &[&str] {
+        if cfg!(target_os = "macos") {
+            &[]
+        } else {
+            &["video/h264"]
+        }
     }
 
     fn devices(&self) -> Vec<Device> {
