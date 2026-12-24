@@ -427,8 +427,8 @@ export async function checkCapabilities(extra = [], removeDirectory = removeTest
     const tag = compat.mode === "frozen" ? `frozen release ${compat.release}` : "pre-release mode";
     console.log(`Contracts verified (${tag}): ${Object.keys(compat.snapshot.capabilities).length} capabilities, ${Object.keys(compat.snapshot.events).length} events, ${Object.keys(compat.snapshot.httpRoutes).length} HTTP routes, fingerprint ${compat.fingerprint.slice(0, 12)}.`);
     // The desktop client's types are made from this description, so a change here is a change there.
-    const { desktopApi } = await import("./desktop-api.ts");
-    const outdated = await desktopApi(catalog.described, true);
+    const { description, desktopApi } = await import("./desktop-api.ts");
+    const outdated = await desktopApi(await description(), true);
     if (outdated.length) {
       console.error(outdated.join("\n"));
       return 1;

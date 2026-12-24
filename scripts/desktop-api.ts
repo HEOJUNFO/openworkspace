@@ -15,7 +15,8 @@ type Schema = { [key: string]: unknown };
 interface Described { paths: Record<string, { post?: { requestBody?: Content; responses?: Record<string, Content> } }> }
 interface Content { content?: Record<string, { schema?: Schema }> }
 
-async function description(): Promise<Described> {
+/** The description of a server that keeps the accounts itself: one that signs people in elsewhere has no capabilities for passwords. */
+export async function description(): Promise<Described> {
   const { compose } = await import("../apps/api/src/server.ts");
   const { readConfig } = await import("../platform/server-core/src/config.ts");
   const data = await mkdtemp(join(tmpdir(), "workspace-desktop-api-"));
@@ -52,7 +53,7 @@ function shape(schema: Schema | undefined): Schema {
 
 /**
  * What the client's list of capabilities asks for and this server has not, and with `check` each file that is out of
- * date; without it the files are written. `pnpm check` asks this of the server it has started anyway.
+ * date; without it the files are written.
  */
 export async function desktopApi(described: Described, check: boolean): Promise<string[]> {
   const problems: string[] = [];
