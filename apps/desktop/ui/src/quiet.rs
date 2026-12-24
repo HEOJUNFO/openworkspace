@@ -9,7 +9,7 @@ use crate::{
     when::Clock,
 };
 use gpui::{
-    App, Context, Entity, EntityId, Global, Render, SharedString, Window, div, prelude::*, px,
+    App, Context, Entity, EntityId, Global, Render, SharedString, Task, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable, Sizable, WindowExt,
@@ -22,6 +22,7 @@ use ows_api::notifications::{
     AttentionPreferencesGet, AttentionPreferencesGetInput, AttentionPreferencesUpdate,
     AttentionPreferencesUpdateInput,
 };
+use std::time::Duration;
 
 const MINUTE: i64 = 60_000;
 /// What is offered where the server names no lengths: half an hour, one, two, four and eight hours, and a day.
@@ -32,6 +33,8 @@ pub struct Quiet {
     pub manual: Option<i64>,
     pub focus: Option<i64>,
     lengths: Vec<i64>,
+    /// Waits for the end, so that whoever shows it hears of it.
+    ends: Option<Task<()>>,
 }
 /// The one of the workspace that is open; another workspace has another one.
 struct Kept(EntityId, Entity<Quiet>);
@@ -49,6 +52,7 @@ impl Quiet {
                 manual: None,
                 focus: None,
                 lengths: LENGTHS.into(),
+                ends: None,
             };
             this.read(cx);
             this
@@ -74,6 +78,15 @@ impl Quiet {
         let (manual, focus) = (manual.map(|at| at as i64), focus.map(|at| at as i64));
         if (manual, focus) != (self.manual, self.focus) {
             (self.manual, self.focus) = (manual, focus);
+            let clock = cx.clock();
+            let left = self.until(clock).map(|until| until - now(clock));
+            self.ends = left.map(|left| {
+                let left = Duration::from_millis(left.unsigned_abs() + 1);
+                cx.spawn(async move |this, cx| {
+                    cx.background_executor().timer(left).await;
+                    let _ = this.update(cx, |_, cx| cx.notify());
+                })
+            });
             cx.notify();
         }
     }
