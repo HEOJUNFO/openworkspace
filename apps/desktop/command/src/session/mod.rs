@@ -155,12 +155,10 @@ pub fn login(terminal: &Terminal, mut args: Arguments) -> Outcome<u8> {
     };
 
     // Registered as an app of its own on each server, the way any program registers (RFC 7591).
-    let previous = terminal
-        .read::<Stored>(SIGNED_IN)
-        .filter(|stored| stored.server == server);
-    let client = match previous {
-        Some(stored) => stored.client_id,
-        None => {
+    let previous = terminal.read::<Stored>(SIGNED_IN);
+    let (client, elsewhere) = match previous {
+        Some(stored) if stored.server == server => (stored.client_id, None),
+        elsewhere => {
             let app = json!({ "client_name": "Open Workspace CLI", "grant_types": [DEVICE, "refresh_token"], "token_endpoint_auth_method": "none" });
             let to = Url::parse(value::text(&metadata["registration_endpoint"]))
                 .map_err(|_| Trouble::failed(format!("{server} did not say how to sign in.")))?;
@@ -180,7 +178,7 @@ pub fn login(terminal: &Terminal, mut args: Arguments) -> Outcome<u8> {
                     reason(&registered)
                 )));
             }
-            value::shown(&registered.body["client_id"])
+            (value::shown(&registered.body["client_id"]), elsewhere)
         }
     };
     let mut fields = vec![("client_id", client.as_str()), ("scope", &scope)];
@@ -233,7 +231,12 @@ pub fn login(terminal: &Terminal, mut args: Arguments) -> Outcome<u8> {
                 scope: granted["scope"].as_str().unwrap_or(&scope).to_owned(),
                 organization: None,
             };
-            return welcome(terminal, stored);
+            let welcomed = welcome(terminal, stored);
+            // One sign-in is kept, so one at another server would go on with nobody left to end it.
+            if let Some(left) = elsewhere {
+                revoke(terminal, &left);
+            }
+            return welcomed;
         }
         match polled.body["error"].as_str() {
             Some("authorization_pending") => {}
@@ -339,6 +342,19 @@ fn refresh(terminal: &Terminal, stored: &mut Stored) -> Outcome {
     terminal.keep(SIGNED_IN, stored)
 }
 
+/// Gives a sign-in back to its server. Revoking the refresh token ends the grant's tokens with it (RFC 7009).
+fn revoke(terminal: &Terminal, stored: &Stored) {
+    let metadata = metadata(terminal, &stored.server).unwrap_or_default();
+    if let Ok(to) = Url::parse(value::text(&metadata["revocation_endpoint"])) {
+        let fields = [
+            ("client_id", stored.client_id.as_str()),
+            ("token", &stored.refresh_token),
+            ("token_type_hint", "refresh_token"),
+        ];
+        let _ = terminal.ask("POST", &to, &send::FORM, Body::Text(&form(&fields)));
+    }
+}
+
 pub fn logout(terminal: &Terminal, args: Arguments) -> Outcome<u8> {
     args.nothing_else("Run ows logout --help for usage.")?;
     let set_up = terminal.read::<SetUp>(SET_UP);
@@ -364,16 +380,7 @@ pub fn logout(terminal: &Terminal, args: Arguments) -> Outcome<u8> {
         ));
         return Ok(code::OK);
     };
-    // Revoking the refresh token ends the grant's tokens with it (RFC 7009).
-    let metadata = metadata(terminal, &stored.server).unwrap_or_default();
-    if let Ok(to) = Url::parse(value::text(&metadata["revocation_endpoint"])) {
-        let fields = [
-            ("client_id", stored.client_id.as_str()),
-            ("token", &stored.refresh_token),
-            ("token_type_hint", "refresh_token"),
-        ];
-        let _ = terminal.ask("POST", &to, &send::FORM, Body::Text(&form(&fields)));
-    }
+    revoke(terminal, &stored);
     terminal.forget(SIGNED_IN);
     terminal.out(&format!("Signed out of {}.", stored.server));
     Ok(code::OK)

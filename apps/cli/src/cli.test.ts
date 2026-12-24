@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -251,6 +251,27 @@ test("login signs in with a device code, keeps the tokens for its owner alone, a
   assert.match(err.pop()!, /Not signed in/);
 });
 
+test("signing in at another server gives the first sign-in back, once the second stands", async (context) => {
+  const first = fakeServer(), second = fakeServer();
+  const elsewhere = "http://elsewhere.test";
+  let declines = true;
+  const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    if (!String(input).startsWith(elsewhere)) return first.fetch(input, init);
+    if (declines && String(input).endsWith("/oauth/token")) return new Response(JSON.stringify({ error: "access_denied" }), { status: 400 });
+    const answer = await second.fetch(input, init);
+    return new Response((await answer.text()).replaceAll(SERVER, elsewhere), { status: answer.status, headers: answer.headers });
+  }) as typeof globalThis.fetch;
+  const { used } = terminal(context, fetch);
+  const login = (server: string) => main(["login", "--server", server, "--authorization-details", grantDetails], used);
+  assert.equal(await login(SERVER), 0);
+  assert.equal(await login(elsewhere), exitCodes.forbidden);
+  assert.equal(first.isRevoked(), false, "one that failed takes nothing away");
+  declines = false;
+  assert.equal(await login(elsewhere), 0);
+  assert.equal(first.isRevoked(), true);
+  assert.equal(second.isRevoked(), false);
+});
+
 test("a declined sign-in, an unknown scope and an unknown command end with the reason", async (context) => {
   const server = fakeServer();
   const declining = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -342,6 +363,7 @@ test("every HTTP capability offered to the CLI is a command, its flags read by i
 function localServer() {
   const headers: (string | null)[] = [];
   const stored = new Map<string, Uint8Array>();
+  const served = { name: "report.csv" };
   const events = [
     { id: "e3", type: "files.file.created", time: "2026-11-21T10:03:00Z" },
     { id: "e2", type: "files.file.saved", time: "2026-11-21T10:02:00Z" },
@@ -366,16 +388,16 @@ function localServer() {
       stored.set("u1", new Uint8Array(init.body as Uint8Array));
       return answer(200, { id: "u1", name: "report.csv", kind: "upload", size: stored.get("u1")!.byteLength });
     }
-    if (url.pathname === "/workspace-api/files/u1") return answer(200, { id: "u1", name: "report.csv", kind: "upload" });
+    if (url.pathname === "/workspace-api/files/u1") return answer(200, { id: "u1", name: served.name, kind: "upload" });
     if (url.pathname === "/workspace-api/files/u1/content") return new Response(stored.get("u1"), { status: 200, headers: { "X-Content-Kind": "bytes" } });
     return answer(404, { code: "not_found", message: "No such thing." });
   }) as typeof globalThis.fetch;
-  return { fetch, headers, events };
+  return Object.assign(served, { fetch, headers, events });
 }
 
 test("without a sign-in the commands work as the local person of a workspace of one's own, and files go up and come down", async (context) => {
   const server = localServer();
-  const { used, out } = terminal(context, server.fetch);
+  const { used, out, err } = terminal(context, server.fetch);
   const run = (...argv: string[]) => main(argv, used, { WORKSPACE_SERVER: SERVER });
   assert.equal(await run("files"), 0);
   assert.equal(out.pop(), "local-1  doc      Notes");
@@ -392,6 +414,18 @@ test("without a sign-in the commands work as the local person of a workspace of 
   assert.equal(await run("files", "download", "u1", "--to", target), 0);
   assert.equal(readFileSync(target, "utf8"), "a,b\n1,2\n");
   assert.equal(await run("files", "upload", join(folder, "missing.csv")), exitCodes.not_found);
+
+  // Without --to it gets its own name beside the person, which leads nowhere else, and replaces nothing.
+  used.cwd = realpathSync(folder);
+  server.name = "../.report\u001b[2J.csv";
+  assert.equal(await run("files", "download", "u1"), 0);
+  assert.equal(out.pop(), `Saved ../.report\ufffd[2J.csv to ${join(used.cwd, "_._.report_[2J.csv")}.`);
+  assert.equal(readFileSync(join(folder, "_._.report_[2J.csv"), "utf8"), "a,b\n1,2\n");
+  writeFileSync(join(folder, "_._.report_[2J.csv"), "mine");
+  assert.equal(await run("files", "download", "u1"), exitCodes.conflict);
+  assert.match(err.pop()!, /is there already\. Name a file with --to to replace it\.$/);
+  assert.equal(readFileSync(join(folder, "_._.report_[2J.csv"), "utf8"), "mine");
+  assert.equal(await run("files", "download", "u1", "--to", target), 0, "a file that was named is replaced");
 });
 
 test("events tail prints the organization's events oldest first, then each new one once (AGF-006)", async (context) => {

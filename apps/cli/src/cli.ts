@@ -514,6 +514,8 @@ async function login(terminal: Terminal, args: string[], defaultServer: string) 
       terminal.out(`Signed in to ${server}${stored.organization ? `, in ${stored.organization}` : ""}, to ${stored.scope.split(" ").join(", ")}.`);
       const connection = await connectionOf(terminal, { server, stored });
       if (connection?.trustedUntil) terminal.out(trustLine(connection.trustedUntil));
+      // One sign-in is kept, so one at another server would go on with nobody left to end it.
+      if (previous && previous.server !== server) await revoke(terminal, previous);
       return exitCodes.ok;
     }
     if (answer.error === "authorization_pending") continue;
@@ -526,6 +528,13 @@ async function login(terminal: Terminal, args: string[], defaultServer: string) 
     throw new CliError(`Signing in failed: ${String(answer.error_description ?? answer.error ?? polled.status)}`);
   }
   throw new CliError("The code ran out before it was confirmed. Run login again.", exitCodes.unauthenticated);
+}
+
+/** Gives a sign-in back to its server. Revoking the refresh token ends the grant's tokens with it (RFC 7009). */
+async function revoke(terminal: Terminal, stored: Stored) {
+  const metadata = await metadataOf(terminal, stored.server).catch(() => undefined);
+  if (!metadata?.revocation_endpoint) return;
+  await terminal.fetch(metadata.revocation_endpoint, form({ client_id: stored.clientId, token: stored.refreshToken, token_type_hint: "refresh_token" })).catch(() => undefined);
 }
 
 /** Trades the refresh token for new tokens; the old refresh token is spent (OAuth 2.1, section 4.3.1). */
@@ -870,7 +879,8 @@ async function catalogOf(terminal: Terminal, session: Session, selection?: { ids
 
 const offeredToCli = (entry: CatalogEntry) => entry.channels.includes("cli");
 
-const print = (terminal: Terminal, value: unknown) => terminal.out(JSON.stringify(value, null, 2));
+const print = (terminal: Terminal, value: unknown) => terminal.out(JSON.stringify(value, null, 2)
+  .replace(/[\u007f-\u009f]/g, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, "0")}`));
 
 const scalar = (value: unknown) => value === null || ["string", "number", "boolean"].includes(typeof value);
 
@@ -1158,13 +1168,29 @@ async function files(terminal: Terminal, session: Session, args: string[], asJso
     if (!content.ok) throw refused(`Downloading ${name}`, content.status, await json(content));
     // An upload comes back as its bytes; an editor's file as its snapshot, the JSON the editor saves.
     const snapshot = content.headers.get(CONTENT_KIND) === "snapshot";
-    const target = to ?? join(terminal.cwd ?? process.cwd(), snapshot && !name.endsWith(".json") ? `${name}.json` : name);
-    await writeFile(target, new Uint8Array(await content.arrayBuffer()));
+    const here = calledHere(name);
+    const target = to ?? join(terminal.cwd ?? process.cwd(), snapshot && !here.endsWith(".json") ? `${here}.json` : here);
+    // Only a file the person named is replaced.
+    await writeFile(target, new Uint8Array(await content.arrayBuffer()), { flag: to === undefined ? "wx" : "w" }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "EEXIST") throw error;
+      throw new CliError(`${target} is there already. Name a file with --to to replace it.`, exitCodes.conflict);
+    });
     terminal.out(`Saved ${name} to ${target}.`);
     return exitCodes.ok;
   }
   throw usageError(`files ${sub} is not a command: files, files upload or files download.`);
 }
+
+/**
+ * What a file of the workspace is called on this computer. Its name is whatever somebody typed: it says nothing about
+ * where, hides no file and is one the system can write.
+ */
+function calledHere(name: string) {
+  return name.replace(process.platform === "win32" ? /[\p{Cc}/\\:*?"<>|]/gu : /[\p{Cc}/\\]/gu, "_").replace(/^\./, "_");
+}
+
+/** What others wrote, such as a file's name, is text to the terminal and never an order to it. */
+const plain = (text: string) => text.replace(/\r\n/g, "\n").replace(/[^\P{Cc}\n\t]/gu, "\ufffd");
 
 /** What `sites push` keeps in a folder it sent: the Site and the draft version it made, the base of the next push. */
 const SITE_RECORD = ".open-workspace-site.json";
@@ -1326,7 +1352,8 @@ async function events(terminal: Terminal, session: Session, args: string[]) {
   return exitCodes.ok;
 }
 
-export async function main(argv: string[], terminal: Terminal, env: Record<string, string | undefined> = {}): Promise<number> {
+export async function main(argv: string[], reached: Terminal, env: Record<string, string | undefined> = {}): Promise<number> {
+  const terminal: Terminal = { ...reached, out: (line) => reached.out(plain(line)), err: (line) => reached.err(plain(line)) };
   const args = [...argv];
   // Support `--json` in any position (including before the command) and deduplicate repeated `--json` flags.
   let leadingJson = false;
@@ -1390,11 +1417,7 @@ export async function main(argv: string[], terminal: Terminal, env: Record<strin
           terminal.out(kept ? `Signed out of ${kept.server}.` : "Not signed in.");
           return exitCodes.ok;
         }
-        // Revoking the refresh token ends the grant's tokens with it (RFC 7009).
-        const metadata = await metadataOf(terminal, stored.server).catch(() => undefined);
-        if (metadata?.revocation_endpoint) {
-          await terminal.fetch(metadata.revocation_endpoint, form({ client_id: stored.clientId, token: stored.refreshToken, token_type_hint: "refresh_token" })).catch(() => undefined);
-        }
+        await revoke(terminal, stored);
         await rm(where(terminal), { force: true });
         terminal.out(`Signed out of ${stored.server}.`);
         return exitCodes.ok;

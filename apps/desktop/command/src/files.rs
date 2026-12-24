@@ -178,9 +178,9 @@ fn download(
         .headers()
         .get("x-content-kind")
         .is_some_and(|kind| kind == "snapshot");
+    let named = to.is_some();
     let target = to.unwrap_or_else(|| {
-        // Its name says what to call it here, and nothing about where: it is whatever somebody typed.
-        let name = name.replace(['/', '\\'], "_");
+        let name = called_here(name);
         let ending = if snapshot && !name.ends_with(".json") {
             ".json"
         } else {
@@ -192,9 +192,112 @@ fn download(
             .to_string_lossy()
             .into_owned()
     });
-    let saved = fs::File::create(&target)
-        .and_then(|mut file| io::copy(&mut content.body_mut().as_reader(), &mut file));
-    saved.map_err(|error| Trouble::failed(format!("{target} cannot be written: {error}")))?;
+    save(
+        &mut content.body_mut().as_reader(),
+        Path::new(&target),
+        named,
+    )
+    .map_err(|error| {
+        if error.kind() == io::ErrorKind::AlreadyExists {
+            let said = format!("{target} is there already. Name a file with --to to replace it.");
+            return Trouble::new(&said, code::CONFLICT);
+        }
+        Trouble::failed(format!("{target} cannot be written: {error}"))
+    })?;
     terminal.out(&format!("Saved {name} to {target}."));
     Ok(code::OK)
+}
+
+/// What a file of the workspace is called on this computer. Its name is whatever somebody typed: it says nothing about
+/// where, hides no file and is one the system can write.
+fn called_here(name: &str) -> String {
+    let barred = |mark: char| {
+        mark.is_control()
+            || matches!(mark, '/' | '\\')
+            || cfg!(windows) && matches!(mark, ':' | '*' | '?' | '"' | '<' | '>' | '|')
+    };
+    let name = name.replace(barred, "_");
+    match name.strip_prefix('.') {
+        Some(rest) => format!("_{rest}"),
+        None => name,
+    }
+}
+
+/// Writes what arrives beside `target` and puts it there once it is whole. Only a file the person named is replaced.
+fn save(from: &mut impl io::Read, target: &Path, replace: bool) -> io::Result<()> {
+    let there = fs::metadata(target).ok();
+    match &there {
+        Some(_) if !replace => return Err(io::ErrorKind::AlreadyExists.into()),
+        // A device, such as /dev/stdout, is written to.
+        Some(there) if !there.is_file() => {
+            return io::copy(from, &mut fs::File::create(target)?).map(drop);
+        }
+        _ => {}
+    }
+    // What a link leads to is replaced, and not the link.
+    let target = match there {
+        Some(_) => target.canonicalize()?,
+        None => target.to_owned(),
+    };
+    let mut name = target.file_name().unwrap_or_default().to_owned();
+    name.push(format!(".{}", crate::terminal::uuid()));
+    let beside = target.with_file_name(name);
+    let written = fs::File::create_new(&beside)
+        .and_then(|mut file| io::copy(from, &mut file))
+        .and_then(|_| match &there {
+            Some(there) => fs::set_permissions(&beside, there.permissions())
+                .and_then(|()| fs::rename(&beside, &target)),
+            // Unlike a rename, a link never takes the place of a file that came in between.
+            None => fs::hard_link(&beside, &target).or_else(|error| {
+                if error.kind() == io::ErrorKind::AlreadyExists || target.exists() {
+                    return Err(io::ErrorKind::AlreadyExists.into());
+                }
+                fs::rename(&beside, &target)
+            }),
+        });
+    let _ = fs::remove_file(&beside);
+    written
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_is_a_name_and_no_place() {
+        assert_eq!(called_here("Plan 2027.pdf"), "Plan 2027.pdf");
+        assert_eq!(called_here("../../.zshenv"), "_._.._.zshenv");
+        assert_eq!(called_here(".profile"), "_profile");
+        assert_eq!(called_here("a\u{1b}]0;b"), "a_]0;b");
+    }
+
+    #[test]
+    fn a_file_is_saved_whole_and_replaces_only_what_was_named() {
+        let folder = std::env::temp_dir().join(format!("ows-save-{}", crate::terminal::uuid()));
+        fs::create_dir(&folder).unwrap();
+        let target = folder.join("plan.txt");
+        let read = || fs::read_to_string(&target).unwrap();
+        save(&mut &b"one"[..], &target, false).unwrap();
+        let again = save(&mut &b"two"[..], &target, false).unwrap_err();
+        assert_eq!(
+            (again.kind(), read().as_str()),
+            (io::ErrorKind::AlreadyExists, "one")
+        );
+        struct Cut;
+        impl io::Read for Cut {
+            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+                Err(io::ErrorKind::ConnectionReset.into())
+            }
+        }
+        assert!(save(&mut Cut, &target, true).is_err());
+        assert_eq!(
+            read(),
+            "one",
+            "a transfer that breaks leaves what was there"
+        );
+        save(&mut &b"two"[..], &target, true).unwrap();
+        assert_eq!(read(), "two");
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+        fs::remove_dir_all(&folder).unwrap();
+    }
 }

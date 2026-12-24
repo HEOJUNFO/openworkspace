@@ -63,11 +63,25 @@ impl Terminal {
         self.say(io::stderr().lock(), text);
     }
     pub fn print(&self, value: &Value) {
-        self.out(&serde_json::to_string_pretty(value).expect("JSON"));
+        let text = serde_json::to_string_pretty(value).expect("JSON");
+        // JSON leaves these as they are, and they are orders to a terminal too.
+        let orders = |mark: char| matches!(mark, '\u{7f}'..='\u{9f}');
+        if !text.contains(orders) {
+            return self.out(&text);
+        }
+        let mut shown = String::with_capacity(text.len());
+        for mark in text.chars() {
+            if orders(mark) {
+                shown += &format!("\\u{:04x}", mark as u32);
+            } else {
+                shown.push(mark);
+            }
+        }
+        self.out(&shown);
     }
     fn say(&self, mut to: impl Write, text: &str) {
         // Whoever reads has gone, as `head` does once it has enough.
-        if writeln!(to, "{text}{}", self.mark())
+        if writeln!(to, "{}{}", plain(text), self.mark())
             .and_then(|()| to.flush())
             .is_err()
         {
@@ -209,6 +223,14 @@ impl Terminal {
             .parse()
             .expect("a time")
     }
+}
+
+/// What others wrote, such as a file's name, is text to the terminal and never an order to it.
+pub fn plain(text: &str) -> String {
+    text.replace("\r\n", "\n").replace(
+        |mark: char| mark.is_control() && !matches!(mark, '\n' | '\t'),
+        "\u{fffd}",
+    )
 }
 
 fn clock() -> i64 {
