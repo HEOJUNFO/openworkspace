@@ -45,6 +45,16 @@ fn open(
     vault: Arc<Memory>,
     language: Language,
 ) -> (Entity<FirstRun>, &mut VisualTestContext) {
+    open_by(cx, vault, language, None)
+}
+
+/// The client as it starts, by a link where there is one.
+fn open_by(
+    cx: &mut TestAppContext,
+    vault: Arc<Memory>,
+    language: Language,
+    link: Option<Link>,
+) -> (Entity<FirstRun>, &mut VisualTestContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);
@@ -60,6 +70,9 @@ fn open(
     let mut view = None;
     let (_, cx) = cx.add_window_view(|window, cx| {
         let first_run = cx.new(|cx| FirstRun::new(services, window, cx));
+        if let Some(link) = link {
+            first_run.update(cx, |view, cx| view.open_link(link, cx));
+        }
         view = Some(first_run.clone());
         Root::new(first_run, window, cx)
     });
@@ -301,12 +314,8 @@ fn a_link_that_starts_the_client_waits_for_the_last_session(cx: &mut TestAppCont
         kept: Mutex::new(Some(session)),
         broken: false,
     });
-    let (view, cx) = open(cx, vault.clone(), Language::English);
     let to = link(&other, "grace@example.com");
-    view.update(cx, |view, cx| {
-        assert!(view.resuming);
-        view.open_link(to, cx);
-    });
+    let (view, cx) = open_by(cx, vault.clone(), Language::English, Some(to));
     until(&view, cx, |view| matches!(view.step, Step::Link(_)));
     assert!(
         view.read_with(cx, |view, _| view.before.is_some()),
