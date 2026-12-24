@@ -49,13 +49,9 @@ fn draw_checks(checks: &[Check], cx: &App) -> AnyElement {
         ("admin.operations.says", None),
     ];
     let rows = checks.iter().map(|check| {
-        let key = format!("admin.operations.check.{}", check.id);
-        let name = cx.text(&key);
-        let name = if name == key {
-            check.id.clone().into()
-        } else {
-            name
-        };
+        let name = format!("admin.operations.check.{}", check.id);
+        let name = cx.language().text_if(&name);
+        let name = name.unwrap_or_else(|| check.id.clone().into());
         let tone = match check.state.as_str() {
             "ok" => Tone::Good,
             "degraded" => Tone::Look,

@@ -57,7 +57,7 @@ pub fn draw_setup(read: &Read, cx: &mut Context<Page>) -> Parts {
         actions.push(also("test", "admin.mail.admin.test", cx, test));
     }
     let state = block(title, Some(hint), actions, cx)
-        .child(state(words, tone, cx))
+        .child(row().child(state(words, tone, cx)))
         .child(facts(now, cx))
         .children(under.into_iter().map(|words| quiet(words, cx)));
 
@@ -221,7 +221,7 @@ pub fn draw_connection(read: &Read, cx: &mut Context<Page>) -> Parts {
     if overview.mode != "off" || !overview.self_hosted {
         let (words, tone) = standing(read, cx);
         let title = cx.text("admin.mail.admin.server");
-        let part = block(title, None, vec![], cx).child(state(words, tone, cx));
+        let part = block(title, None, vec![], cx).child(row().child(state(words, tone, cx)));
         return vec![part.into_any_element()];
     }
     let text = |id: &str| cx.text(&format!("admin.mail.admin.{id}"));

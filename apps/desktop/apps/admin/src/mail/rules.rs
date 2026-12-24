@@ -422,7 +422,7 @@ fn draw_gateway(now: &Gateway, cx: &mut Context<Page>) -> AnyElement {
     );
     let said = cx.text(id);
     block(title, Some(hint), actions, cx)
-        .child(state(said, tone, cx))
+        .child(row().child(state(said, tone, cx)))
         .children(reason)
         .child(facts(rows, cx))
         .into_any_element()

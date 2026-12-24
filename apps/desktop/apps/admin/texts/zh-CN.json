@@ -2668,6 +2668,7 @@
   "admin.kind.sheet": "表格",
   "admin.kind.site": "站点",
   "admin.kind.slide": "演示文稿",
+  "admin.kind.smartdoc": "智能文档",
   "admin.knowledge.acceptLead": "此后所有人的回答都将使用此值。其他取值仍保留在历史记录中。",
   "admin.knowledge.acceptTitle": "要采纳“{value}”吗？",
   "admin.knowledge.allTerms": "全部术语",

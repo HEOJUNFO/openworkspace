@@ -27,11 +27,8 @@ const SAVED: &str = "ui.saved";
 const MOST: i64 = 100;
 
 pub fn kind_name(kind: &str, cx: &App) -> SharedString {
-    if KINDS.contains(&kind) {
-        cx.text(&format!("admin.kind.{kind}"))
-    } else {
-        kind.to_owned().into()
-    }
+    let known = cx.language().text_if(&format!("admin.kind.{kind}"));
+    known.unwrap_or_else(|| kind.to_owned().into())
 }
 fn place_of(file: &File, cx: &App) -> SharedString {
     let path = file.path.iter().filter_map(|folder| folder.name.clone());

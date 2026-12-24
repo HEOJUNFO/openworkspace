@@ -6,6 +6,7 @@ use ows_api::{
     admin::{SettingChange, SettingChangeInput, setting_list::Setting},
     copilot::{WakePreview, WakePreviewInput, WakePreviewOutput as Preview},
 };
+use ows_ui::texts::grouped;
 use serde_json::json;
 
 const MINUTES: &str = "copilot.agentWakeMinutes";
@@ -63,7 +64,7 @@ fn minutes_of(rule: &str) -> Option<i64> {
 
 pub fn draw(read: &Read, cx: &mut Context<Page>) -> Parts {
     let now = Cadence::of(&read.cadence);
-    let minutes = |count: i64| with("admin.assistant.minutes", "count", count.to_string(), cx);
+    let minutes = |count: i64| cx.text_with("admin.assistant.minutes", &[("count", count.into())]);
     let text = |id: &str| cx.text(&format!("admin.copilot.adminControls.cadence.{id}"));
     let set = facts(
         vec![
@@ -109,7 +110,7 @@ fn expected(preview: &Preview, cx: &App) -> Vec<(SharedString, SharedString)> {
         ),
         (
             text("wakesPerMonth"),
-            number(preview.total_wakes_per_month as f64),
+            grouped(preview.total_wakes_per_month as i64).into(),
         ),
         (
             text("estimatedSpend"),

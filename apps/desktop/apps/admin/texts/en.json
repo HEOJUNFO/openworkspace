@@ -2668,6 +2668,7 @@
   "admin.kind.sheet": "Spreadsheet",
   "admin.kind.site": "Site",
   "admin.kind.slide": "Presentation",
+  "admin.kind.smartdoc": "Smart doc",
   "admin.knowledge.acceptLead": "Answers use this value for everyone from now on. The other values stay in the history.",
   "admin.knowledge.acceptTitle": "Accept “{value}”?",
   "admin.knowledge.allTerms": "All terms",

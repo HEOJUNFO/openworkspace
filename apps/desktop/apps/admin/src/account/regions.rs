@@ -411,6 +411,7 @@ fn draw_departments(
             let id = department.department_id.clone();
             let name = SharedString::from(format!("inherit {}", department.name));
             let clear = Button::new(name.clone())
+                .outline()
                 .small()
                 .disabled(board.busy)
                 .label(cx.text("admin.regions.departments.clear"))
@@ -563,13 +564,9 @@ fn draw_one_move(board: &Board<Regions>, last: &Move, cx: &mut Context<Board<Reg
         ("admin.regions.found", None),
     ];
     let findings = last.findings.iter().map(|finding| {
-        let key = format!("admin.regions.check.{}", finding.check);
-        let name = cx.text(&key);
-        let name = if name == key {
-            finding.check.clone().into()
-        } else {
-            name
-        };
+        let name = format!("admin.regions.check.{}", finding.check);
+        let name = cx.language().text_if(&name);
+        let name = name.unwrap_or_else(|| finding.check.clone().into());
         let tone = match finding.state.as_str() {
             "passed" => Tone::Good,
             "warning" => Tone::Look,

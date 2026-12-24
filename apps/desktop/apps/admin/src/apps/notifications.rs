@@ -436,20 +436,23 @@ fn draw_answers(answers: &Answers, cx: &App) -> AnyElement {
     }
     let columns = [
         ("admin.notifications.admin.colDepartment", None),
-        ("admin.notifications.admin.colPeople", Some(80.)),
-        ("admin.notifications.admin.colItems", Some(70.)),
-        ("admin.notifications.admin.colAvgDecision", Some(100.)),
-        ("admin.notifications.admin.colCardShare", Some(90.)),
-        ("admin.notifications.admin.colOpenedShare", Some(90.)),
-        ("admin.notifications.admin.colIgnoredShare", Some(100.)),
-        ("admin.notifications.admin.colP0Rate", Some(90.)),
-        ("admin.notifications.admin.colEscalationRate", Some(90.)),
+        ("admin.notifications.admin.colPeople", Some(56.)),
+        ("admin.notifications.admin.colItems", Some(56.)),
+        ("admin.notifications.admin.colAvgDecision", Some(76.)),
+        ("admin.notifications.admin.colCardShare", Some(64.)),
+        ("admin.notifications.admin.colOpenedShare", Some(64.)),
+        ("admin.notifications.admin.colIgnoredShare", Some(72.)),
+        ("admin.notifications.admin.colP0Rate", Some(68.)),
+        ("admin.notifications.admin.colEscalationRate", Some(68.)),
     ];
     let share = |value: f64| words(format!("{:.0}%", value * 100.));
     let rows = answers.groups.iter().map(|group| {
         let name = group.department_name.clone().map(SharedString::from);
         let name = name.unwrap_or_else(|| cx.text("admin.notifications.admin.orgUnassigned"));
-        let first = two(name, group.kind.clone().unwrap_or_default(), cx);
+        let kind = group.kind.clone().unwrap_or_default();
+        let known = format!("admin.workspace.attention.kindName.{kind}");
+        let kind = cx.language().text_if(&known).unwrap_or(kind.into());
+        let first = two(name, kind, cx);
         let Some(metrics) = group.metrics.as_ref().filter(|_| !group.suppressed) else {
             let given = [("count", (least as i64).into())];
             let few = cx.text_with("admin.notifications.admin.suppressedCohort", &given);
