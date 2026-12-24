@@ -124,7 +124,7 @@ pub fn draw(
         return hidden(post, cx);
     }
     if let Some(notice) = &post.notice {
-        let words = crate::notice::said(notice, &timeline.room, cx);
+        let words = crate::notice::said(notice, timeline, cx);
         return quiet(words, cx)
             .relative()
             .w_full()

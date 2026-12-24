@@ -2,27 +2,34 @@
 
 use crate::{
     new::span,
-    wire::{Notice, NoticeAgent, Room},
+    timeline::Timeline,
+    wire::{Notice, NoticeAgent},
 };
 use gpui::{App, SharedString};
 use ows_ui::Words;
 
-/// The name of someone in the conversation, or a word for someone who is not known there any more.
-fn name_of(id: &str, room: &Room, cx: &App) -> String {
-    let known = room.people().iter().find(|person| person.id == id);
-    known.map_or_else(
-        || cx.text("chat.someone").to_string(),
-        |person| person.name.clone(),
-    )
+/// The name of someone who is in the conversation, or who wrote in it before they left.
+fn name_of(id: &str, timeline: &Timeline, cx: &App) -> String {
+    let mut people = timeline.room.people().iter();
+    let here = people.find(|person| person.id == id);
+    let here = here.map(|person| &person.name);
+    let left = || {
+        timeline
+            .posts()
+            .map(|post| &post.sender)
+            .find(|one| one.id == id)
+    };
+    let known = here.or_else(|| left().map(|sender| &sender.name));
+    known.map_or_else(|| cx.text("chat.someone").to_string(), String::clone)
 }
 
 /// An agent's name and whose it is, where the reader knows its person.
-fn named(agent: &NoticeAgent, room: &Room, cx: &App) -> String {
+fn named(agent: &NoticeAgent, timeline: &Timeline, cx: &App) -> String {
     let whose = match (agent.kind.as_str(), &agent.of) {
         ("space", _) => cx.text("chat.spaceAgent.dedicated"),
         ("organization", _) => cx.text("chat.spaceAgent.organization"),
-        (_, Some(of)) if room.people().iter().any(|person| person.id == *of) => {
-            let person = name_of(of, room, cx);
+        (_, Some(of)) if timeline.room.people().iter().any(|person| person.id == *of) => {
+            let person = name_of(of, timeline, cx);
             cx.text_with("chat.spaceAgent.of", &[("person", (&person).into())])
         }
         _ => return agent.name.clone(),
@@ -62,16 +69,16 @@ fn text_of(notice: &Notice) -> Option<&'static str> {
     })
 }
 
-pub fn said(notice: &Notice, room: &Room, cx: &App) -> SharedString {
+pub fn said(notice: &Notice, timeline: &Timeline, cx: &App) -> SharedString {
     let Some(text) = text_of(notice) else {
         return cx.text("chat.messageUnavailable");
     };
-    let by = notice.by.as_deref().map(|id| name_of(id, room, cx));
+    let by = notice.by.as_deref().map(|id| name_of(id, timeline, cx));
     let by = by.unwrap_or_default();
     let people: Vec<_> = notice
         .people
         .iter()
-        .map(|id| name_of(id, room, cx))
+        .map(|id| name_of(id, timeline, cx))
         .collect();
     let people = people.join(&cx.text("chat.notice.between"));
     let count = i64::try_from(notice.people.len()).unwrap_or(0);
@@ -80,7 +87,10 @@ pub fn said(notice: &Notice, room: &Room, cx: &App) -> SharedString {
         let id = format!("chat.history.{}", earlier.mode);
         cx.text_with(&id, &[("count", count.into())]).to_string()
     });
-    let agent = notice.agent.as_ref().map(|agent| named(agent, room, cx));
+    let agent = notice
+        .agent
+        .as_ref()
+        .map(|agent| named(agent, timeline, cx));
     let reason = notice.reason.as_deref().unwrap_or("other");
     let read = span(notice.read_seconds, cx).to_string();
     let unread = span(notice.unread_seconds, cx).to_string();

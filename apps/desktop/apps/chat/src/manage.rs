@@ -4,7 +4,7 @@ use crate::{
     Chat,
     form::Form,
     new::{from_outside, open_room, people_field, timers},
-    wire::{As, ChangeRoom, Room},
+    wire::{As, ChangeRoom, HistoryRule, Room},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use gpui::{App, Context, SharedString, Window};
@@ -17,6 +17,52 @@ use ows_ui::{
 /// The largest cover the workspace takes, and what it may be.
 const COVER: u64 = 2 * 1024 * 1024;
 
+/// The names of the two fields that ask how much may be read.
+fn history_fields(guests: bool) -> (&'static str, &'static str) {
+    if guests {
+        ("guest-history", "guest-history-count")
+    } else {
+        ("history", "history-count")
+    }
+}
+
+/// Asks how much of what was said before they may read, while those the rule is for are chosen.
+fn ask_history(
+    form: Form,
+    offers: &HistoryRule,
+    guests: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> Form {
+    let choice = |mode: &String| {
+        let label = match mode.as_str() {
+            "all" => cx.text("chat.historyChoice.all"),
+            "last" => cx.text("chat.historyChoice.last"),
+            _ => cx.text("chat.historyChoice.none"),
+        };
+        (mode.clone(), label)
+    };
+    let choices = offers.offers.iter().map(choice).collect();
+    let most = cx.text_with("chat.historyMax", &[("count", offers.max_count.into())]);
+    let (name, count) = history_fields(guests);
+    let shown = move |form: &Form, cx: &App| from_outside(form, cx) == guests;
+    let last = move |form: &Form, cx: &App| shown(form, cx) && form.text(name, cx) == "last";
+    let question = cx.text("chat.historyQuestion");
+    let label = cx.text("chat.historyCount");
+    let form = form
+        .choice(name, question, &offers.mode, choices)
+        .only_if(shown)
+        .line(count, label, &offers.count.to_string(), window, cx)
+        .only_if(last)
+        .note(most)
+        .only_if(last);
+    if offers.locked {
+        form.note(cx.text("chat.historyLocked")).only_if(shown)
+    } else {
+        form
+    }
+}
+
 /// Asks whom to add, and how much of what was said before they may read.
 pub fn ask_people(room: &Room, window: &mut Window, cx: &mut App) {
     let here = room
@@ -25,55 +71,21 @@ pub fn ask_people(room: &Room, window: &mut Window, cx: &mut App) {
         .map(|person| person.id.clone())
         .collect();
     let people = people_field(here, room.allows("addGuests"), window, cx);
-    let form = Form::new()
+    let mut form = Form::new()
         .people("people", cx.text("chat.addPeople"), people)
         .note(cx.text("chat.addingGuests"))
         .only_if(from_outside);
+    // What members and what guests may be shown of it are rules of their own.
     let said = room.last_at() > room.created_at.unwrap_or(0);
-    let offers = room
-        .history
-        .as_ref()
-        .and_then(|history| history.member.clone());
-    let offers = offers.filter(|offers| said && !offers.offers.is_empty());
-    let asked = offers.is_some();
-    let form = match offers {
-        None => form,
-        Some(offers) => {
-            let choice = |mode: &String| {
-                let label = match mode.as_str() {
-                    "all" => cx.text("chat.historyChoice.all"),
-                    "last" => cx.text("chat.historyChoice.last"),
-                    _ => cx.text("chat.historyChoice.none"),
-                };
-                (mode.clone(), label)
-            };
-            let choices = offers.offers.iter().map(choice).collect();
-            let most = cx.text_with("chat.historyMax", &[("count", offers.max_count.into())]);
-            let last = |form: &Form, cx: &App| form.text("history", cx) == "last";
-            let form = form
-                .choice(
-                    "history",
-                    cx.text("chat.historyQuestion"),
-                    &offers.mode,
-                    choices,
-                )
-                .line(
-                    "history-count",
-                    cx.text("chat.historyCount"),
-                    &offers.count.to_string(),
-                    window,
-                    cx,
-                )
-                .only_if(last)
-                .note(most)
-                .only_if(last);
-            if offers.locked {
-                form.note(cx.text("chat.historyLocked"))
-            } else {
-                form
-            }
+    let history = room.history.clone().filter(|_| said).unwrap_or_default();
+    let asks =
+        |offers: &Option<HistoryRule>| offers.as_ref().is_some_and(|one| !one.offers.is_empty());
+    let asked = (asks(&history.member), asks(&history.guest));
+    for (offers, guests) in [(history.member, false), (history.guest, true)] {
+        if let Some(offers) = offers.filter(|offers| !offers.offers.is_empty()) {
+            form = ask_history(form, &offers, guests, window, cx);
         }
-    };
+    }
     let id = room.id.clone();
     form.open(
         cx.text("chat.addPeople"),
@@ -83,9 +95,12 @@ pub fn ask_people(room: &Room, window: &mut Window, cx: &mut App) {
             if chosen.is_empty() {
                 return;
             }
-            let history = asked.then(|| {
-                let mode = form.text("history", cx);
-                let count = form.number("history-count", cx).filter(|_| mode == "last");
+            let guests = from_outside(form, cx);
+            let history = if guests { asked.1 } else { asked.0 };
+            let history = history.then(|| {
+                let (name, count) = history_fields(guests);
+                let mode = form.text(name, cx);
+                let count = form.number(count, cx).filter(|_| mode == "last");
                 chat::member_add::History { mode, count }
             });
             let conversation = id.clone();

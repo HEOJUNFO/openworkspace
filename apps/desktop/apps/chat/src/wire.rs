@@ -39,6 +39,8 @@ pub fn again<T: Serialize, U: DeserializeOwned + Default>(thing: &T) -> U {
 
 /// Someone in a conversation.
 pub type Person = chat::conversation_get::AvatarPeopleItem;
+/// How much of what was said before someone new may read.
+pub type HistoryRule = chat::conversation_get::Member;
 
 /// A conversation: a direct message, a group, a space, or the one with oneself.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

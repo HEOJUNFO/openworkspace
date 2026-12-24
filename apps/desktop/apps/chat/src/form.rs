@@ -399,7 +399,10 @@ impl Form {
                 let all: Vec<_> = all.collect();
                 field(label, column().gap(px(6.)).children(all), cx).into_any_element()
             }
-            Kind::Note => quiet(label, cx).into_any_element(),
+            Kind::Note => {
+                let words = quiet(label, cx).relative();
+                words.named(name).into_any_element()
+            }
         }
     }
 }

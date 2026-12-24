@@ -160,12 +160,14 @@ pub fn origin(post: &Post, cx: &App) -> Option<Div> {
             .on_click(move |_, window, cx| open(route.clone(), window, cx))
             .named("open-original")
     });
+    // The words and the link wrap beside the sign, not below it.
+    let said = row().flex_1().min_w_0().flex_wrap().gap_x(px(6.));
     let line = row()
         .relative()
-        .flex_wrap()
+        .items_start()
         .gap(px(6.))
-        .child(symbol("forward").size(px(16.)));
-    let line = line.child(quiet(words, cx)).children(there);
+        .child(symbol("forward").flex_none().mt(px(2.)).size(px(16.)))
+        .child(said.child(quiet(words, cx)).children(there));
     Some(div().child(line.named("forwarded")))
 }
 
@@ -366,6 +368,7 @@ impl Timeline {
         let complete = (reminder.can_complete && !done).then(|| {
             let (id, item) = (post.id.clone(), reminder.todo.clone());
             Button::new(SharedString::from(format!("complete {id}")))
+                .outline()
                 .small()
                 .label(cx.text("chat.tasks.markDone"))
                 .on_click(cx.listener(move |_, _, window, cx| {
@@ -411,7 +414,11 @@ impl Timeline {
             let button = Button::new(SharedString::from(format!("{decision} {id}")))
                 .small()
                 .label(cx.text(label));
-            let button = if yes { button.primary() } else { button };
+            let button = if yes {
+                button.primary()
+            } else {
+                button.outline()
+            };
             button
                 .disabled(busy)
                 .on_click(cx.listener(move |this, _, window, cx| {

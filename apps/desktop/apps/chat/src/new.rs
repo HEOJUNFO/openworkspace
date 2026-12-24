@@ -20,7 +20,7 @@ use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, open,
     parts::{chip, column, empty, failed, quiet, row, toast_problem, waiting},
     people::person,
-    pick::People,
+    pick::{People, Someone},
 };
 
 pub fn open_room(room: &str, window: &mut Window, cx: &mut App) {
@@ -44,14 +44,22 @@ pub fn people_field(
     };
     cx.new(|cx| {
         let people = People::new(label, window, cx).patient();
-        people.finds(&["person", "group"], sources).without(without)
+        let people = people.finds(&["person", "group"], sources).without(without);
+        if guests {
+            people
+        } else {
+            people.members_only()
+        }
     })
 }
 
 /// Whether someone from outside is chosen, who will be labeled so.
 pub fn from_outside(form: &Form, cx: &App) -> bool {
     let chosen = form.chosen("people", cx);
-    chosen.iter().any(|one| one.source == "external")
+    chosen.iter().any(is_outside)
+}
+fn is_outside(one: &Someone) -> bool {
+    one.guest || one.source == "external"
 }
 
 impl Chat {
@@ -71,7 +79,7 @@ impl Chat {
                 if chosen.is_empty() {
                     return;
                 }
-                let guests = chosen.iter().any(|one| one.source == "external");
+                let guests = chosen.iter().any(is_outside);
                 form.expand(chosen, window, cx, move |form, people, window, cx| {
                     let several = people.len() > 1;
                     let input = chat::ConversationCreateInput {
@@ -113,6 +121,8 @@ impl Chat {
                 Some(cx.text("chat.allowGuestsMeans")),
                 guests,
             )
+            .note(cx.text("chat.why.noGuests"))
+            .only_if(|form, cx| from_outside(form, cx) && !form.is("space-guests"))
             .switch(
                 "space-open",
                 cx.text("chat.discoverable"),

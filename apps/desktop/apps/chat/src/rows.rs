@@ -154,9 +154,9 @@ impl Chat {
         let unfolded = self.branches.read(cx).open.contains_key(&room.id);
         let label = cx.text_with("chat.thread.inRoom", &[("name", name.into())]);
         let icon = if unfolded {
-            "expand_less"
+            "keyboard_arrow_up"
         } else {
-            "expand_more"
+            "keyboard_arrow_down"
         };
         let id = room.id.clone();
         has.then(|| {

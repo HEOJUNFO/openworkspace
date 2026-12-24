@@ -141,8 +141,11 @@ impl Run {
             move |api| api.call_value("automation.mentiontask.answer", &reply),
             |this, answer, window, cx| {
                 this.busy = false;
-                if let Err(error) = answer {
-                    toast_problem(&error, window, cx);
+                match answer {
+                    Ok(_) => this
+                        .line
+                        .update(cx, |line, cx| line.set_value("", window, cx)),
+                    Err(error) => toast_problem(&error, window, cx),
                 }
                 this.read(cx);
             },
@@ -191,6 +194,7 @@ impl Render for Run {
             .map(|words| part("chat.task.question", div().child(words).into_any_element()));
         let grant = task.grant_url.clone().filter(|_| own).map(|url| {
             let review = Button::new("review-access")
+                .outline()
                 .label(cx.text("chat.task.reviewAccess"))
                 .on_click(move |_, window, cx| ows_ui::open_link(&url, window, cx))
                 .named("review-access");
@@ -206,7 +210,11 @@ impl Render for Run {
                     |allow: bool, name: &'static str, label: &str, cx: &mut Context<Self>| {
                         let ask = ask.id.clone();
                         let button = Button::new(name).label(cx.text(label)).disabled(self.busy);
-                        let button = if allow { button.primary() } else { button };
+                        let button = if allow {
+                            button.primary()
+                        } else {
+                            button.outline()
+                        };
                         button
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.answer(json!({ "ask": ask, "allow": allow }), window, cx);
@@ -252,6 +260,7 @@ impl Render for Run {
                 "chat.task.cancel"
             };
             Button::new("cancel-task")
+                .outline()
                 .small()
                 .label(cx.text(label))
                 .disabled(self.stops)
