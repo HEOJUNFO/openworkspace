@@ -33,7 +33,7 @@ use ows_ui::{
     when::Clock,
     workspace::{Here, Me, Opened, open_in_browser, overs, speak},
 };
-use std::{collections::HashMap, rc::Rc};
+use std::{cell::Cell, collections::HashMap, rc::Rc};
 
 actions!(shell, [Find, OpenSettings, Back, Forward]);
 const CONTEXT: &str = "Shell";
@@ -172,6 +172,8 @@ pub struct Shell {
     /// Where the person was, and where in that they are.
     trail: Vec<(At, Option<Route>)>,
     step: usize,
+    /// Whether a page is being told its address now.
+    telling: Rc<Cell<bool>>,
     search: Entity<Search>,
     notices: Entity<Notices>,
     settings: Entity<Settings>,
@@ -202,6 +204,8 @@ impl Shell {
             .filter(|module| module.on != Some(false));
         let modules = modules.map(|module| module.id.clone()).collect();
         let shell = cx.weak_entity();
+        let telling = Rc::new(Cell::new(false));
+        let told = telling.clone();
         Workspace::begin(
             Here {
                 api,
@@ -213,9 +217,15 @@ impl Shell {
             },
             move |route, window, cx| {
                 let shell = shell.clone();
+                let leads_on = told.get();
                 // An app may open a place from inside its own update.
                 window.defer(cx, move |window, cx| {
-                    let _ = shell.update(cx, |shell, cx| shell.go(route, window, cx));
+                    let _ = shell.update(cx, |shell, cx| {
+                        if leads_on {
+                            shell.forget(&route);
+                        }
+                        shell.go(route, window, cx);
+                    });
                 });
             },
             cx,
@@ -257,6 +267,7 @@ impl Shell {
             places: HashMap::new(),
             trail: vec![],
             step: 0,
+            telling,
             search,
             notices,
             settings,
@@ -301,6 +312,15 @@ impl Shell {
         }
     }
 
+    /// A page that was told its address leads on to `route`, since what was there has moved. The address is left out of
+    /// where the person was: going back to it would lead on once more, and they would never get past it.
+    fn forget(&mut self, route: &Route) {
+        let first = route.part(0).unwrap_or_default();
+        if (self.entries.iter()).any(|entry| entry.routes.contains(&first)) {
+            self.trail.truncate(self.step);
+        }
+    }
+
     fn open(&mut self, at: At, route: Option<Route>, window: &mut Window, cx: &mut Context<Self>) {
         self.trail.truncate(self.step + 1);
         if self.trail.last() != Some(&(at.clone(), route.clone())) {
@@ -329,7 +349,9 @@ impl Shell {
             let page = self.pages.entry(entry).or_insert_with(|| page(window, cx));
             if new || route.is_some() {
                 let route = route.unwrap_or_else(|| Route::of([self.entries[entry].routes[0]]));
+                self.telling.set(true);
                 page.go(&route, window, cx);
+                self.telling.set(false);
                 self.places.insert(entry, route);
             }
             page.shown(true, window, cx);

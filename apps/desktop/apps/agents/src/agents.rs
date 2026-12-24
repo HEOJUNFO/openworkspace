@@ -87,9 +87,7 @@ impl Page for Agents {
             }
             // The page lists what waits for a decision here where there is no assistant. The client has one place.
             Some("pending") => {
-                window.defer(cx, |window, cx| {
-                    open(Route::of(["copilot", "approvals"]), window, cx);
-                });
+                open(Route::of(["copilot", "approvals"]), window, cx);
             }
             _ => {
                 self.open = Open::Access;
