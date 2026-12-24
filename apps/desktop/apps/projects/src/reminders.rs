@@ -22,7 +22,7 @@ use serde_json::json;
 use crate::{
     bits::{head, line, plain_chip, small},
     form::written,
-    goal::{Goal, Record, WatchCreate, zone},
+    goal::{Goal, Record, WatchCreate, follow, zone},
     sources::{FILE, ms, stamp},
 };
 
@@ -35,7 +35,7 @@ impl Reminders {
     pub fn new(goal: Entity<Goal>, cx: &mut Context<Self>) -> Self {
         let heard = [
             cx.observe(&goal, |_, _, cx| cx.notify()),
-            cx.follow(&["projects."], |this, cx| this.read(cx)),
+            follow(&goal, cx, Self::read),
         ];
         let mut reminders = Self {
             goal,

@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use gpui::{Context, EventEmitter, Subscription, Window};
+use gpui::{Context, Entity, EventEmitter, Subscription, Window};
 use jiff::tz::TimeZone;
 use ows_api::{
     Capability, Value,
@@ -202,6 +202,21 @@ pub fn name_of(person: &Participant) -> String {
 pub enum Said {
     /// It is deleted, or the person has no access any more.
     Gone,
+    /// Something of it was saved here. The workspace says so too, but later.
+    Saved,
+}
+/// Reads a list that hangs from the project again when something of it was saved, here or elsewhere.
+pub fn follow<V: 'static>(
+    goal: &Entity<Goal>,
+    cx: &mut Context<V>,
+    read: impl Fn(&mut V, &mut Context<V>) + Copy + 'static,
+) -> Subscription {
+    let here = cx.subscribe(goal, move |this, _, said, cx| {
+        if matches!(said, Said::Saved) {
+            read(this, cx);
+        }
+    });
+    Subscription::join(here, cx.follow(&["projects."], read))
 }
 
 pub struct Goal {
@@ -251,6 +266,11 @@ impl Goal {
     pub fn widen(&mut self, wide: bool, cx: &mut Context<Self>) {
         self.wide = wide;
         cx.notify();
+    }
+    /// Reads it again, with everything that hangs from it, after something was saved.
+    pub fn saved(&mut self, cx: &mut Context<Self>) {
+        self.read(cx);
+        cx.emit(Said::Saved);
     }
     pub fn read(&mut self, cx: &mut Context<Self>) {
         let input = api::ProjectGetInput {
@@ -354,7 +374,7 @@ impl Goal {
             match answer {
                 Ok(answer) => {
                     then(this, answer, window, cx);
-                    this.read(cx);
+                    this.saved(cx);
                 }
                 Err(error) => {
                     toast_problem(&error, window, cx);

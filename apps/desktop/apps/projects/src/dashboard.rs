@@ -91,6 +91,7 @@ impl Dashboard {
                     cx.emit(Changed);
                     cx.notify();
                 }
+                goal::Said::Saved => {}
             }),
         ];
         Self {

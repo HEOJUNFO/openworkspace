@@ -17,7 +17,7 @@ use ows_ui::{
 
 use crate::{
     bits::{head, plain_chip},
-    goal::{Goal, Record},
+    goal::{Goal, Record, follow},
     sources::{EVENT, FILE, ROOM, TASK},
 };
 
@@ -92,7 +92,7 @@ impl Checks {
     pub fn new(goal: Entity<Goal>, cx: &mut Context<Self>) -> Self {
         let heard = [
             cx.observe(&goal, |_, _, cx| cx.notify()),
-            cx.follow(&["projects."], |this, cx| this.read(cx)),
+            follow(&goal, cx, Self::read),
         ];
         let mut checks = Self {
             goal,
@@ -125,7 +125,7 @@ impl Checks {
                 Ok(answer) => {
                     this.findings = Loaded::Ready(answer.findings);
                     toast(cx.text("projects.workspace.advisorCompleted"), window, cx);
-                    this.goal.update(cx, |goal, cx| goal.read(cx));
+                    this.goal.update(cx, |goal, cx| goal.saved(cx));
                 }
                 Err(error) => toast_problem(&error, window, cx),
             }
@@ -157,8 +157,7 @@ impl Checks {
             if let Err(error) = answer {
                 toast_problem(&error, window, cx);
             }
-            this.read(cx);
-            this.goal.update(cx, |goal, cx| goal.read(cx));
+            this.goal.update(cx, |goal, cx| goal.saved(cx));
         });
         cx.notify();
     }

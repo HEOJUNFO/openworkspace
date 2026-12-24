@@ -20,7 +20,7 @@ use serde_json::json;
 
 use crate::{
     bits::head,
-    goal::{Goal, Record, ReportGenerate},
+    goal::{Goal, Record, ReportGenerate, follow},
     overview::draw_report,
     reference::Counts,
     report::ask_models,
@@ -46,7 +46,7 @@ impl Review {
         });
         let heard = [
             cx.observe(&goal, |_, _, cx| cx.notify()),
-            cx.follow(&["projects."], |this, cx| this.read(cx)),
+            follow(&goal, cx, Self::read),
         ];
         ask_models(cx, |this: &mut Self, set_up| this.models = set_up);
         let mut review = Self {
@@ -87,8 +87,7 @@ impl Review {
                             .update(cx, |notes, cx| notes.set_value("", window, cx));
                     }
                     this.made = Some(report);
-                    this.read(cx);
-                    this.goal.update(cx, |goal, cx| goal.read(cx));
+                    this.goal.update(cx, |goal, cx| goal.saved(cx));
                 }
                 Err(error) => toast_problem(&error, window, cx),
             }

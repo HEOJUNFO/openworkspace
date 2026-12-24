@@ -138,7 +138,7 @@ impl Draft {
             match answer {
                 Ok(report) => {
                     let again = this.made.replace(report).is_some();
-                    this.goal.update(cx, |goal, cx| goal.read(cx));
+                    this.goal.update(cx, |goal, cx| goal.saved(cx));
                     if again {
                         return cx.notify();
                     }

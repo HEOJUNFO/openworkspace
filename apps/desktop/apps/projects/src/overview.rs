@@ -22,7 +22,7 @@ use crate::{
     checks::Checks,
     dashboard::change,
     facts::{open_tasks, requests},
-    goal::{Goal, Record, Request, name_of, role_text},
+    goal::{Goal, Record, Request, follow, name_of, role_text},
     materials::Materials,
     plan,
     reminders::Reminders,
@@ -74,7 +74,7 @@ impl Overview {
         let heard = [
             cx.observe(&goal, |_, _, cx| cx.notify()),
             cx.observe(&reminders, |_, _, cx| cx.notify()),
-            cx.follow(&["projects."], |this, cx| this.read(cx)),
+            follow(&goal, cx, Self::read),
         ];
         let mut overview = Self {
             brief: cx.new(|cx| Brief::new(goal.clone(), cx)),
