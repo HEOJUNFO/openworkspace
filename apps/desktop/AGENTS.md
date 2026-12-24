@@ -45,6 +45,9 @@ pub fn entry() -> Entry {
 - **Texts** are `texts/en.json` and `texts/zh-CN.json`, ICU messages whose ids begin with the app's name. Take the page's wording from `modules/<module>/client/messages.ts` and its Chinese catalog. A test calls `ows_ui::texts::check`. `every_text_is_there` in `app` looks for every id the code asks for, and a tour fails when a screen asked for one that is in no catalog. The Chinese says 你.
 - **Ask before what destroys or reaches others**: `parts::confirm`, and `parts::Ask` for a small form.
 - **Every read shows waiting, nothing, failure with "Try again", and the content.** `Loaded<T>`, `parts::{waiting, waiting_rows, empty, failed}`.
+- **A place in a window of its own**, beside the client's, is `ows_ui::apart::open_apart`. A route that is asked for in another window opens in the client's.
+- **Voice** is `ows_ui::voice`: a `Recorder` in a composer and a `Player` for a recording. A tour has a pretended microphone, and no app opens a real one.
+- **Until when nothing is to disturb the person** says `ows_ui::quiet::Quiet`.
 - **What cannot be done here** opens in the browser with `open_in_browser(&route, cx)`, and says so. Nothing pretends.
 
 ## Calls
