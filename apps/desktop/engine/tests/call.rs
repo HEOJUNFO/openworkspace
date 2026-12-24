@@ -15,7 +15,7 @@ use ows_calls::{
     contract::{IceServer, Refused, Source},
     engine::{
         Camera, Connection, Device, Engine, Failure, Frame, Later, Microphone, Screen, Shareable,
-        Shared, State, Statistics, Tell, Track, Watch,
+        Shared, Sound, State, Statistics, Tell, Track, Watch,
     },
     local::{Choice, Control, Held},
     session::{Phase, Problem},
@@ -91,8 +91,14 @@ impl Engine for Asked {
     fn chime(&self, device: Option<&str>) -> Result<(), Failure> {
         self.engine.chime(device)
     }
+    fn say(&self, sound: Sound, device: Option<&str>, over: Tell<()>) -> Result<Watch, Failure> {
+        self.engine.say(sound, device, over)
+    }
     fn measure(&self, track: Arc<dyn Track>) -> Watch {
         self.engine.measure(track)
+    }
+    fn listen(&self, track: Arc<dyn Track>, told: Tell<Vec<i16>>) -> Watch {
+        self.engine.listen(track, told)
     }
 }
 

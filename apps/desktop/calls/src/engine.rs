@@ -20,6 +20,7 @@ use std::{
         Arc,
         atomic::{AtomicU32, Ordering},
     },
+    time::Duration,
 };
 
 /// What is answered later, on any thread.
@@ -88,8 +89,28 @@ pub trait Engine: Send + Sync {
     fn speaker(&self, device: Option<&str>) -> Result<(), Failure>;
     /// Plays a short tone, for whoever wants to know that they will hear the others.
     fn chime(&self, device: Option<&str>) -> Result<(), Failure>;
+    /// Plays a sound there, until what is answered is dropped. `over` is told when it has come to its end.
+    fn say(&self, sound: Sound, device: Option<&str>, over: Tell<()>) -> Result<Watch, Failure>;
     /// Says how loud a track is, in its `level`, although nobody is sent it yet, until what is answered is dropped.
     fn measure(&self, track: Arc<dyn Track>) -> Watch;
+    /// Hears what a sound of this computer holds, [`HEARD`] samples a second, until what is answered is dropped. A few
+    /// come at a time, and they go to nobody else.
+    fn listen(&self, track: Arc<dyn Track>, told: Tell<Vec<i16>>) -> Watch;
+}
+
+/// How many samples a second `listen` gives: what speech models take.
+pub const HEARD: u32 = 16_000;
+
+/// One channel of sound, with so many samples a second.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Sound {
+    pub rate: u32,
+    pub samples: Vec<i16>,
+}
+impl Sound {
+    pub fn length(&self) -> Duration {
+        Duration::from_secs_f64(self.samples.len() as f64 / f64::from(self.rate.max(1)))
+    }
 }
 
 /// How a connection is. `Disconnected` may come back by itself, `Failed` does not.

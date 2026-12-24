@@ -5,7 +5,7 @@ use crate::{
     contract::IceServer,
     engine::{
         Camera, Connection, Device, DeviceKind, Engine, Failure, Frame, Later, Microphone, Screen,
-        Shareable, Shared, State, Tell, Track, Watch,
+        Shareable, Shared, Sound, State, Tell, Track, Watch,
     },
     rtp::Kind,
 };
@@ -20,6 +20,18 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+
+/// Takes as long as the sound would, without a speaker.
+pub fn silently(sound: &Sound, over: Tell<()>) -> Watch {
+    let (end, ended) = channel::<()>();
+    let length = sound.length();
+    thread::spawn(move || {
+        if ended.recv_timeout(length) == Err(RecvTimeoutError::Timeout) {
+            over(());
+        }
+    });
+    Watch::new(Arc::default(), move || drop(end))
+}
 
 /// What the stand-in's camera shows, `step` thirtieths of a second after it began: somebody's head and shoulders,
 /// swaying before a wall of this colour, and a mark that runs along the lower edge.
@@ -298,7 +310,13 @@ impl Engine for StandIn {
     fn chime(&self, _: Option<&str>) -> Result<(), Failure> {
         Ok(())
     }
+    fn say(&self, sound: Sound, _: Option<&str>, over: Tell<()>) -> Result<Watch, Failure> {
+        Ok(silently(&sound, over))
+    }
     fn measure(&self, _: Arc<dyn Track>) -> Watch {
+        Watch::none()
+    }
+    fn listen(&self, _: Arc<dyn Track>, _: Tell<Vec<i16>>) -> Watch {
         Watch::none()
     }
 }

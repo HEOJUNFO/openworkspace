@@ -26,7 +26,7 @@ use ows_calls::{
     contract::IceServer,
     engine::{
         Camera, Connection, Device, Engine, Failure, Later, Microphone, Screen, Shareable, Shared,
-        State, Tell, Track, Watch,
+        Sound, State, Tell, Track, Watch,
     },
 };
 use std::{
@@ -140,8 +140,17 @@ impl Engine for Library {
         Ok(())
     }
 
+    fn say(&self, sound: Sound, device: Option<&str>, over: Tell<()>) -> Result<Watch, Failure> {
+        self.audio.speaker(device)?;
+        Ok(own::say(self.factory.clone(), self.hold(), sound, over))
+    }
+
     fn measure(&self, track: Arc<dyn Track>) -> Watch {
         own::measure(self.factory.clone(), self.hold(), track)
+    }
+
+    fn listen(&self, track: Arc<dyn Track>, told: Tell<Vec<i16>>) -> Watch {
+        own::listen(self.factory.clone(), self.hold(), track, told)
     }
 }
 

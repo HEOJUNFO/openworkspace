@@ -9,7 +9,7 @@ use ows_calls::{
     contract::IceServer,
     engine::{
         Camera, Connection, Device, Engine, Failure, Later, Microphone, Screen, Shareable, Shared,
-        State, Tell, Track, Watch,
+        Sound, State, Tell, Track, Watch,
     },
     stand_in::{self, StandIn},
 };
@@ -96,8 +96,11 @@ impl Engine for Pretended {
         let (source, hertz) = (own::source(), self.hertz);
         let track = super::sound(&self.library.factory, source.clone());
         let stop = each(own::PIECE, move |step| {
-            // Two seconds of a tone, and one of silence, as somebody who speaks and pauses.
-            let loud = if step % 300 < 200 { 0.3 } else { 0. };
+            // Two seconds of a tone twice, as somebody who speaks and pauses, and then four for the others.
+            let loud = match step % 900 {
+                0..200 | 300..500 => 0.3,
+                _ => 0.,
+            };
             let frame = own::tone(hertz, loud, step * 480);
             let _ = super::wait(source.capture_frame(&frame));
         });
@@ -123,7 +126,13 @@ impl Engine for Pretended {
     fn chime(&self, _: Option<&str>) -> Result<(), Failure> {
         Ok(())
     }
+    fn say(&self, sound: Sound, _: Option<&str>, over: Tell<()>) -> Result<Watch, Failure> {
+        Ok(stand_in::silently(&sound, over))
+    }
     fn measure(&self, track: Arc<dyn Track>) -> Watch {
         self.library.measure(track)
+    }
+    fn listen(&self, track: Arc<dyn Track>, told: Tell<Vec<i16>>) -> Watch {
+        self.library.listen(track, told)
     }
 }

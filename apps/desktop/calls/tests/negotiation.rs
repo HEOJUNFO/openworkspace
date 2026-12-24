@@ -84,7 +84,13 @@ impl Engine for Played {
     fn chime(&self, _: Option<&str>) -> Result<(), Failure> {
         Ok(())
     }
+    fn say(&self, _: Sound, _: Option<&str>, _: Tell<()>) -> Result<Watch, Failure> {
+        unreachable!()
+    }
     fn measure(&self, _: Arc<dyn Track>) -> Watch {
+        Watch::none()
+    }
+    fn listen(&self, _: Arc<dyn Track>, _: Tell<Vec<i16>>) -> Watch {
         Watch::none()
     }
 }
