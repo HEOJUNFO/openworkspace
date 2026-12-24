@@ -92,14 +92,29 @@ pub fn step(function: &str, cx: &App) -> SharedString {
         })
 }
 
-pub fn of_event(kind: &str, description: Option<&str>, cx: &App) -> SharedString {
+/// The name of an event that has one in the person's language.
+fn event_named(kind: &str, cx: &App) -> Option<SharedString> {
     match kind {
-        "chat.message.created" => return cx.text("flows.chat.receives"),
-        "identity.platform.ownmention.received" => return cx.text("flows.chat.ownMention"),
-        _ => {}
+        "chat.message.created" => Some(cx.text("flows.chat.receives")),
+        "identity.platform.ownmention.received" => Some(cx.text("flows.chat.ownMention")),
+        _ => cx.language().text_if(&format!("flows.event.{kind}")),
     }
-    let named = cx.language().text_if(&format!("flows.event.{kind}"));
-    named.unwrap_or_else(|| match description {
+}
+/// What an event says of itself, and what of that is for whoever knows the server. Events describe themselves in
+/// English only: where the name says in another language what happens, a sentence in that language stands for it.
+pub fn event_details(
+    kind: &str,
+    description: &str,
+    cx: &App,
+) -> (SharedString, Option<SharedString>) {
+    let description = SharedString::from(description.to_owned());
+    if cx.language() == Language::English || event_named(kind, cx).is_none() {
+        return (description, None);
+    }
+    (cx.text("flows.panel.eventSummary"), Some(description))
+}
+pub fn of_event(kind: &str, description: Option<&str>, cx: &App) -> SharedString {
+    event_named(kind, cx).unwrap_or_else(|| match description {
         Some(description) if description != kind && !description.is_empty() => description
             .split(". ")
             .next()

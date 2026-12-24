@@ -76,11 +76,18 @@ impl Editor {
             if let Some(known) = &known {
                 let label = cx.text("flows.panel.eventDetails");
                 let (head, open) = self.disclosure("details", label, cx);
+                let (summary, in_english) =
+                    words::event_details(&known.r#type, &known.description, cx);
                 field = field.child(head).when(open, |field| {
                     field
-                        .child(hint(known.description.clone(), cx))
+                        .child(hint(summary, cx))
                         .child(crate::draw::code(known.r#type.clone(), cx))
                 });
+                if let Some(words) = in_english.filter(|_| open) {
+                    let label = cx.text("flows.panel.technicalDetails");
+                    let (head, open) = self.disclosure("technical", label, cx);
+                    field = field.child(head).children(open.then(|| hint(words, cx)));
+                }
             }
         }
         if start == Start::Timed {

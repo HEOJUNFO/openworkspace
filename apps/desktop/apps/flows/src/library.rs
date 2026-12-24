@@ -156,10 +156,13 @@ impl Library {
             Choice::Event(event) => (None, Some(event.clone())),
             Choice::Control(..) => (None, None),
         };
-        let lead = match (&function, &event) {
-            (Some(function), _) => words::description(&entry.id, &function.description, cx),
-            (_, Some(event)) => event.description.clone().into(),
-            _ => entry.hint.clone(),
+        let (lead, in_english) = match (&function, &event) {
+            (Some(function), _) => (
+                words::description(&entry.id, &function.description, cx),
+                None,
+            ),
+            (_, Some(event)) => words::event_details(&event.r#type, &event.description, cx),
+            _ => (entry.hint.clone(), None),
         };
         let kinds = [
             Some(entry.app.clone()).filter(|app| !app.is_empty()),
@@ -199,6 +202,7 @@ impl Library {
             column()
                 .gap(px(8.))
                 .child(code(entry.id.clone(), cx))
+                .children(in_english.map(|words| quiet(words, cx)))
                 .children(function.as_ref().map(|function| {
                     column()
                         .gap(px(4.))
