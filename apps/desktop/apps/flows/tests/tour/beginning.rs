@@ -1,6 +1,6 @@
 //! Beginning a flow: the templates, a document that is imported, and what others shared.
 
-use crate::{Server, begin, fill, go, own_name, saved};
+use crate::{Server, begin, fill, go, own_name, saved, still};
 use ows_ui::Language;
 use serde_json::json;
 use std::time::Duration;
@@ -132,8 +132,9 @@ fn suggested(look: &str, language: Language) {
     server.forget_tasks(&late);
 
     go(&mut tour, ["flows"]);
-    tour.wait("topic approvals");
+    still(&mut tour, "topic approvals");
     tour.click("topic approvals");
+    tour.wait("clear-filters");
     tour.pass(Duration::from_millis(300));
     tour.scroll("topic approvals", 700.);
     tour.wait("approval simple-leave");

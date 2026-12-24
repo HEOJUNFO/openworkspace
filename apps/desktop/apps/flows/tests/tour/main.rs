@@ -222,6 +222,18 @@ fn go<const N: usize>(tour: &mut Tour, places: [&str; N]) {
     let route = Route::of(places);
     tour.update(|window, cx| ows_ui::open(route, window, cx));
 }
+/// Waits until something keeps its place. A page shows what it kept, then what the workspace says now, and what
+/// the second answer leaves out moves the rest.
+fn still(tour: &mut Tour, name: &str) {
+    let mut place = tour.wait(name);
+    let mut passes = 0;
+    while passes < 12 {
+        tour.pass(Duration::from_millis(60));
+        let now = tour.wait(name);
+        passes = if now == place { passes + 1 } else { 0 };
+        place = now;
+    }
+}
 /// Chooses in a menu by the words of the option.
 fn choose(tour: &mut Tour, button: &str, label: &str) {
     tour.wait(button);
