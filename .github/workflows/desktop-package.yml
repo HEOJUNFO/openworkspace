@@ -93,6 +93,18 @@ jobs:
             mesa-vulkan-drivers xvfb fonts-noto-core dpkg-dev xdg-utils desktop-file-utils
           sed s/PROGRAM/true/ apps/desktop/package/open-workspace.desktop > "$RUNNER_TEMP/open-workspace.desktop"
           desktop-file-validate "$RUNNER_TEMP/open-workspace.desktop"
+      - name: Install the compiler the library for calls asks for
+        if: runner.os == 'Linux'
+        run: |
+          . /etc/os-release
+          curl -fsS --retry 3 https://apt.llvm.org/llvm-snapshot.gpg.key -o "$RUNNER_TEMP/llvm.asc"
+          echo "8b2a587ffd672c4687e7581dad4b2f6c1bb2ad6b480cd9771ba2ff48e0b8c75d  $RUNNER_TEMP/llvm.asc" | sha256sum -c
+          sudo install -Dm 644 "$RUNNER_TEMP/llvm.asc" /etc/apt/keyrings/llvm.asc
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/$VERSION_CODENAME/ llvm-toolchain-$VERSION_CODENAME-21 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-21
+          echo "CC=clang-21" >> "$GITHUB_ENV"
+          echo "CXX=clang++-21" >> "$GITHUB_ENV"
       - name: Install the maker of installers
         if: runner.os == 'Windows'
         run: test -e "/c/Program Files (x86)/NSIS/makensis.exe" || choco install nsis -y --no-progress

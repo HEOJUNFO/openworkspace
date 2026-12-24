@@ -65,6 +65,18 @@ jobs:
             libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libwebkit2gtk-4.1-dev \
             libclang-dev libdrm-dev libgbm-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxrandr-dev \
             mesa-vulkan-drivers xvfb imagemagick fonts-noto-core fonts-noto-cjk
+      - name: Install the compiler the library for calls asks for
+        if: runner.os == 'Linux'
+        run: |
+          . /etc/os-release
+          curl -fsS --retry 3 https://apt.llvm.org/llvm-snapshot.gpg.key -o "$RUNNER_TEMP/llvm.asc"
+          echo "8b2a587ffd672c4687e7581dad4b2f6c1bb2ad6b480cd9771ba2ff48e0b8c75d  $RUNNER_TEMP/llvm.asc" | sha256sum -c
+          sudo install -Dm 644 "$RUNNER_TEMP/llvm.asc" /etc/apt/keyrings/llvm.asc
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/$VERSION_CODENAME/ llvm-toolchain-$VERSION_CODENAME-21 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-21
+          echo "CC=clang-21" >> "$GITHUB_ENV"
+          echo "CXX=clang++-21" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
