@@ -459,8 +459,11 @@ fn draw_picture(
             || div().into_any_element(),
             |picture| picture.max_w_full().max_h_full().into_any_element(),
         ),
+        // The words take the width of the place, so that they break into lines instead of being cut off.
         None => div()
+            .w_full()
             .px(px(6.))
+            .text_center()
             .text_size(px(11.))
             .text_color(paint.on_surface_variant)
             .child(cx.text(fallback))
@@ -489,6 +492,7 @@ fn draw_picture(
         "admin.brand.upload"
     };
     let send = Button::new(SharedString::from(format!("send {slot}")))
+        .outline()
         .small()
         .disabled(board.busy)
         .label(cx.text(label))

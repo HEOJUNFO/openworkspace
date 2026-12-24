@@ -129,9 +129,11 @@ fn draw_steps(sender: &Sender, cx: &mut Context<Board<Outgoing>>) -> AnyElement 
         }
         None => cx.text("admin.mail.step.verify.none"),
     };
-    let host = sender.server.host.clone().unwrap_or_default();
     let server = match (sender.server.offered, sender.server.ready) {
-        (true, true) => with("admin.mail.server.ready", "host", host, cx),
+        (true, true) => match sender.server.host.clone().filter(|host| !host.is_empty()) {
+            Some(host) => with("admin.mail.server.ready", "host", host, cx),
+            None => cx.text("admin.mailbox.serverReady"),
+        },
         (true, false) => {
             let reason = sender.server.reason.clone().unwrap_or_default();
             with("admin.mail.server.notReady", "reason", reason, cx)
