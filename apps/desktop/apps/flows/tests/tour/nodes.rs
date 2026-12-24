@@ -55,14 +55,21 @@ impl<'a> Published<'a> {
         );
         assert_eq!(node["currentVersion"], 2);
     }
-    fn withdraw(self) {
-        self.server
-            .call("automation.datanode.delete", json!({ "id": self.id }));
-        self.server.call(
-            "automation.dataconnection.admin.delete",
-            json!({ "id": self.connection }),
-        );
+}
+/// Also when the tour stops on its way: a node is offered to everyone who builds a flow.
+impl Drop for Published<'_> {
+    fn drop(&mut self) {
+        let gone = [
+            ("automation.datanode.delete", &self.id),
+            ("automation.dataconnection.admin.delete", &self.connection),
+        ]
+        .map(|(call, id)| self.server.0.call_value(call, &json!({ "id": id })));
         let _ = std::fs::remove_file(&self.file);
+        if !std::thread::panicking() {
+            for answer in gone {
+                answer.expect("what the tour published is taken away");
+            }
+        }
     }
 }
 
@@ -156,7 +163,6 @@ fn published(look: &str, language: Language) {
     let run = server.run(&id);
     assert_eq!(server.ended(&run)["state"], "done");
     server.remove(&id);
-    node.withdraw();
     server.call("drive.file.trash", json!({ "id": book["id"] }));
 }
 

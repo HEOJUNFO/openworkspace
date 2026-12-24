@@ -2,21 +2,21 @@
 //! Some tours need more than a workspace, which variables name: see `needs`. A tour that lacks it says `SKIPPED`, though
 //! the harness counts it as passed.
 
-/// Every walk goes twice: once in English on light ground, once in Chinese on dark.
+/// Every walk goes twice: once in Chinese on light ground, once in English on dark, in another palette.
 macro_rules! walks {
     ($($walk:ident),+) => {
-        mod light_in_english {
+        mod light_in_chinese {
             $(#[test]
             #[ignore = "needs a workspace that runs"]
             fn $walk() {
-                super::$walk("slack:light", ows_ui::Language::English);
+                super::$walk("slack:light", ows_ui::Language::Chinese);
             })+
         }
-        mod dark_in_chinese {
+        mod dark_in_english {
             $(#[test]
             #[ignore = "needs a workspace that runs"]
             fn $walk() {
-                super::$walk("slack:dark", ows_ui::Language::Chinese);
+                super::$walk("slack.emerald:dark", ows_ui::Language::English);
             })+
         }
     };
@@ -53,10 +53,11 @@ const SIZE: (f32, f32) = (1360., 860.);
 
 /// Says that a tour is left out, and why, past the harness: that would keep it to itself and count the tour as passed.
 fn left_out(name: &str, look: &str, variable: &str, what: &str) {
-    let _ = writeln!(
-        stderr(),
-        "SKIPPED {name} in {look}, nothing was tested: {variable} is not set, which {what}."
+    let said = format!(
+        "SKIPPED {name} in {look}, nothing was tested: {variable} is not set, which {what}.\n"
     );
+    // In one piece, as the harness writes in between.
+    let _ = stderr().write_all(said.as_bytes());
 }
 
 /// What a tour needs beside the workspace, by the variable that names it. None leaves the tour out.
