@@ -158,8 +158,8 @@ impl Meet {
                 self.home.update(cx, |home, cx| home.show(&id, window, cx));
             }
             Go::Held(session) => {
-                let (names, meetings) = (self.names.clone(), self.meetings.clone());
-                let held = cx.new(|cx| Held::new(session, meetings, names, window, cx));
+                let names = self.names.clone();
+                let held = cx.new(|cx| Held::new(session, &self.meetings, names, window, cx));
                 let heard = Self::hear(&held, window, cx);
                 self.over.push((Over::Held(held), heard));
             }

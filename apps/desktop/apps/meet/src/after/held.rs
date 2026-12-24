@@ -32,8 +32,8 @@ use gpui_component::{
 };
 use ows_api::{
     meet::{
-        AgendaGetInput, FileList, FileListInput, MinutesPost, MinutesPostInput, MinutesStatus,
-        MinutesStatusInput,
+        AgendaGetInput, FileList, FileListInput, MeetingGet, MeetingGetInput, MinutesPost,
+        MinutesPostInput, MinutesStatus, MinutesStatusInput,
         meeting_get::Meeting,
         minutes_status::{Post, Preview},
     },
@@ -52,7 +52,7 @@ const PAUSE: u64 = 4;
 
 pub struct Held {
     session: Session,
-    meetings: Entity<Meetings>,
+    meeting: Option<Meeting>,
     recordings: Loaded<Vec<Recording>>,
     posts: Vec<Post>,
     files: Entity<FileCards>,
@@ -70,7 +70,7 @@ impl EventEmitter<Go> for Held {}
 impl Held {
     pub fn new(
         session: Session,
-        meetings: Entity<Meetings>,
+        meetings: &Entity<Meetings>,
         names: Entity<Names>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -79,14 +79,10 @@ impl Held {
             cx.follow(&["recording.", "rtc.call."], Self::read_recordings),
             cx.follow(&["meet.minutes.", "minutes."], Self::read_posts),
         ];
-        let known = meetings.read(cx).list().iter();
-        let mut known = known.filter(|meeting| Some(&meeting.id) == session.meeting.as_ref());
-        let hosts = known.next().is_some_and(|meeting| meeting.you == "host");
+        let mut known = meetings.read(cx).list().iter();
+        let known = known.find(|meeting| Some(&meeting.id) == session.meeting.as_ref());
+        let known = known.cloned();
         let (call, live) = (session.call.clone(), session.ended.is_none());
-        let attendance = session.meeting.clone().filter(|_| hosts).map(|meeting| {
-            let call = call.clone();
-            cx.new(|cx| Attendance::new(meeting, call, live, cx))
-        });
         let agenda = session.meeting.is_some().then(|| {
             let of = AgendaGetInput {
                 meeting: None,
@@ -95,12 +91,12 @@ impl Held {
             cx.new(|cx| AgendaPane::new(of, false, live, names, window, cx))
         });
         let mut this = Self {
-            meetings,
+            meeting: None,
             recordings: Loaded::Waiting,
             posts: vec![],
             files: cx.new(|_| FileCards::new("meet.callFiles")),
             sources: cx.new(|cx| Sources::new(call.clone(), cx)),
-            attendance,
+            attendance: None,
             agenda,
             posting: false,
             focus: cx.focus_handle(),
@@ -108,6 +104,10 @@ impl Held {
             session,
             _subscriptions: subscriptions,
         };
+        match known {
+            Some(meeting) => this.know(meeting, cx),
+            None => this.read_meeting(cx),
+        }
         this.read_recordings(cx);
         this.read_posts(cx);
         cx.read::<FileList>(&call.clone(), FileListInput { call }, |this, answer, cx| {
@@ -157,10 +157,30 @@ impl Held {
         });
     }
 
-    fn meeting(&self, cx: &gpui::App) -> Option<Meeting> {
-        let id = self.session.meeting.as_ref()?;
-        let mut meetings = self.meetings.read(cx).list().iter();
-        meetings.find(|meeting| meeting.id == *id).cloned()
+    /// Reads the meeting where the list does not have it: the list holds the newest alone, and nothing at first.
+    fn read_meeting(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.session.meeting.clone() else {
+            return;
+        };
+        let input = MeetingGetInput {
+            meeting: Some(id.clone()),
+            ..Default::default()
+        };
+        cx.read::<MeetingGet>(&id, input, |this, answer, cx| {
+            if let Ok(answer) = answer {
+                this.know(answer.meeting, cx);
+            }
+        });
+    }
+
+    fn know(&mut self, meeting: Meeting, cx: &mut Context<Self>) {
+        if meeting.you == "host" {
+            let (id, call) = (meeting.id.clone(), self.session.call.clone());
+            let live = self.session.ended.is_none();
+            self.attendance = Some(cx.new(|cx| Attendance::new(id, call, live, cx)));
+        }
+        self.meeting = Some(meeting);
+        cx.notify();
     }
 
     /// Lets minutes that waited for the host go to their conversation.
@@ -375,7 +395,7 @@ fn draw_preview(preview: &Preview, cx: &gpui::App) -> Div {
 
 impl Render for Held {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let meeting = self.meeting(cx);
+        let meeting = self.meeting.clone();
         let title = match (&meeting, &self.session.meeting) {
             (Some(meeting), _) => title_of(meeting, cx),
             (None, Some(_)) => cx.text("meet.home.untitled"),
