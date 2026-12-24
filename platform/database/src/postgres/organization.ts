@@ -16,6 +16,7 @@ import {
 } from "../schema/organization.ts";
 import { starterPackRow, type StarterPackDbRow } from "../schema/onboarding.ts";
 import { repositoryOf, withTransactionReads, type PostgresDatabase, type Queryable } from "./database.ts";
+import { unicodeSearch } from "./unicode-search.ts";
 
 async function acceptedDestination(on: Queryable, workspace: string, userId: string) {
   const { rows } = await on.query<{ invitation_destination: string | null }>(
@@ -44,18 +45,7 @@ const holding = (start: string) => `
 `;
 
 export function postgresOrganization(database: PostgresDatabase): OrganizationRepository {
-  // In some database locales lower() folds only ASCII. Use root Unicode casing for searches
-  // when available, without changing the installation's ordering or requiring ICU at install time.
-  let unicodeSearch: boolean | undefined;
-  async function canSearchUnicode(on: Queryable) {
-    if (unicodeSearch === undefined) {
-      const { rows } = await on.query<{ available: boolean }>(
-        `SELECT to_regcollation('pg_catalog."und-x-icu"') IS NOT NULL AS available`,
-      );
-      unicodeSearch = rows[0].available;
-    }
-    return unicodeSearch;
-  }
+  const canSearchUnicode = unicodeSearch();
 
   async function allMemberDepartments(on: Queryable, workspace: string, userIds?: string[]) {
     const result = userIds

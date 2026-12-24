@@ -29,6 +29,20 @@ export function filesRepositoryContract(name: string, make: () => FilesRepositor
     assert.deepEqual(await store.catalogIds(one, "m", 2, match), ["z"]);
   });
 
+  test(`${name}: keyword candidates ignore the case of accented and non-Latin letters, page by page`, async () => {
+    const store = await make();
+    // Names that do not match stand between those that do: they must not use up the limit.
+    for (const [id, name] of [["a", "Übersicht 2026"], ["b", "Ökonomie"], ["c", "ÜBERSICHT alt"], ["d", "Отчёт за май"], ["e", "übersicht neu"]]) {
+      await store.put(one, "ada", entry(id, { name, kind: "doc" }));
+    }
+    await store.put(one, "ada", entry("f", { name: "Übersicht", kind: "folder" }));
+    await store.put(two, "ada", entry("g", { name: "Übersicht", kind: "doc" }));
+    assert.deepEqual(await store.catalogIds(one, "", 2, { query: "übersicht", type: "doc" }), ["a", "c"]);
+    assert.deepEqual(await store.catalogIds(one, "c", 2, { query: "übersicht", type: "doc" }), ["e"]);
+    assert.deepEqual(await store.catalogIds(one, "", 5, { query: "ÜBERSICHT" }), ["a", "c", "e", "f"]);
+    assert.deepEqual(await store.catalogIds(one, "", 5, { query: "ОТЧЁТ" }), ["d"]);
+  });
+
   test(`${name}: first-day checklist owners page past withdrawals in the selected organization`, async () => {
     const store = await make();
     for (const [workspace, owner] of [[one, "dee"], [one, "bert"], [two, "ben"], [one, "cat"], [one, "ada"]]) {

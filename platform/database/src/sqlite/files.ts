@@ -35,7 +35,8 @@ export function sqliteFiles(database: SqliteDatabase): FilesRepository {
   `);
   const forReader = database.prepare(readerCatalogQuery("?1", "?2", "SELECT value FROM json_each(?3)"));
   const catalogIds = database.prepare("SELECT id FROM files WHERE workspace_id=? AND id>? ORDER BY id LIMIT ?");
-  const matchingIds = database.prepare("SELECT id FROM files WHERE workspace_id=? AND id>? AND instr(lower(name),lower(?))>0 AND (? IS NULL OR kind=?) ORDER BY id LIMIT ?");
+  // SQLite lower() folds ASCII only. Include non-ASCII candidates and apply Unicode casing before the limit.
+  const matchingIds = database.prepare("SELECT id, name FROM files WHERE workspace_id=? AND id>? AND (instr(lower(name),?)>0 OR length(CAST(name AS BLOB))<>length(name)) AND (? IS NULL OR kind=?) ORDER BY id");
   const related = database.prepare(catalogQuery("?1", "SELECT value FROM json_each(?2)"));
   // An entry is replaced only within its organization, and keeps its owner.
   const put = database.prepare(`
@@ -191,9 +192,15 @@ export function sqliteFiles(database: SqliteDatabase): FilesRepository {
     },
     list: (workspace, owner) => (list.all(workspace, owner) as FileRow[]).map(fileEntry),
     catalogIds: (workspace, after, limit, match) => {
-      const rows = match ? matchingIds.all(workspace, after, match.query, match.type ?? null, match.type ?? null, limit)
-        : catalogIds.all(workspace, after, limit);
-      return (rows as { id: string }[]).map(row => row.id);
+      if (!match) return (catalogIds.all(workspace, after, limit) as { id: string }[]).map(row => row.id);
+      const term = match.query.toLowerCase();
+      const ids: string[] = [];
+      for (const { id, name } of matchingIds.iterate(workspace, after, term, match.type ?? null, match.type ?? null) as Iterable<{ id: string; name: string }>) {
+        if (!name.toLowerCase().includes(term)) continue;
+        ids.push(id);
+        if (ids.length === limit) break;
+      }
+      return ids;
     },
     catalogForReader(workspace, reader, shared) {
       const rows = forReader.all(workspace, reader, JSON.stringify(shared));

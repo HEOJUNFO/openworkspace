@@ -21,6 +21,7 @@ import {
   storedSentPlace, type SentPlaceRow,
 } from "../schema/files.ts";
 import { repositoryOf, type PostgresDatabase } from "./database.ts";
+import { unicodeSearch } from "./unicode-search.ts";
 
 // An entry is replaced only within its organization, and keeps its owner.
 const put = `
@@ -43,6 +44,7 @@ export function postgresFiles(database: PostgresDatabase): FilesRepository {
 
 /** Only a checklist commit also holds the stores behind the registered setup probes, in the standard lock order. */
 function catalog(database: PostgresDatabase, reads: string[], bounded = false): FilesRepository {
+  const canSearchUnicode = unicodeSearch();
   return repositoryOf<FilesRepository & Required<Pick<FilesRepository, "catalogForReader" | "pooledBytes">>>(database, {
     async firstDayOwners(on, workspace, after, limit) {
       return (await on.query<{ user_id: string }>(`SELECT f.user_id FROM drive_first_day_files f
@@ -184,9 +186,12 @@ function catalog(database: PostgresDatabase, reads: string[], bounded = false): 
     list: async (on, workspace, owner) => (await on.query<FileRow>(
       "SELECT * FROM files WHERE workspace_id = $1 AND owner = $2 ORDER BY created_at, id", [workspace, owner])).rows.map(fileEntry),
     async catalogIds(on, workspace, after, limit, match) {
-      if (match) return (await on.query<{ id: string }>(
-        "SELECT id FROM files WHERE workspace_id=$1 AND id>$2 AND strpos(lower(name),lower($3))>0 AND ($4::text IS NULL OR kind=$4) ORDER BY id LIMIT $5",
-        [workspace, after, match.query, match.type ?? null, limit])).rows.map(row => row.id);
+      if (match) {
+        const name = await canSearchUnicode(on) ? 'name COLLATE pg_catalog."und-x-icu"' : "name";
+        return (await on.query<{ id: string }>(
+          `SELECT id FROM files WHERE workspace_id=$1 AND id>$2 AND strpos(lower(${name}),$3)>0 AND ($4::text IS NULL OR kind=$4) ORDER BY id LIMIT $5`,
+          [workspace, after, match.query.toLowerCase(), match.type ?? null, limit])).rows.map(row => row.id);
+      }
       return (await on.query<{ id: string }>("SELECT id FROM files WHERE workspace_id=$1 AND id>$2 ORDER BY id LIMIT $3", [workspace, after, limit])).rows.map(row => row.id);
     },
     async catalogForReader(on, workspace, reader, shared) {

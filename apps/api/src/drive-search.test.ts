@@ -82,6 +82,18 @@ for (const engine of ["sqlite", "postgres"] as const) {
     assert.equal((await app.capability("drive.file.lookup", { ...input, limit: 11 }, grace)).status, 400);
   });
 
+  test(`${engine}: keyword lookup finds accented and non-Latin names in any case, as the search does`, async t => {
+    const { http, tool, make } = await start(t);
+    await make("Übersicht 2026");
+    await make("Отчёт за май");
+    await make("Overview 2026");
+    for (const [query, name] of [["übersicht", "Übersicht 2026"], ["ОТЧЁТ", "Отчёт за май"], ["overview", "Overview 2026"]]) {
+      assert.deepEqual((await http("drive.file.search", { query })).files.map(file => file.name), [name]);
+      assert.deepEqual((await http("drive.file.lookup", { query })).files.map(file => file.name), [name]);
+      assert.deepEqual((await tool("drive.file.lookup", { query })).body.files.map((file: Found) => file.name), [name]);
+    }
+  });
+
   test(`${engine}: GAT-25: names in several languages keep the server's order across pages, old cursors end with the sorting locale, and ids stay as they are`, async (t) => {
     const { app, grace, http, tool, mcp, make, pages } = await start(t);
     const ids = new Map<string, string>();
