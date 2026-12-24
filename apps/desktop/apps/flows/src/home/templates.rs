@@ -8,7 +8,7 @@ use gpui_component::{
     button::{Button, ButtonVariants},
 };
 use ows_ui::{
-    Language, Named, Paints, Route, Words, open,
+    Language, Loaded, Named, Paints, Route, Words, open,
     parts::{card, column, quiet, row, symbol},
 };
 use serde_json::Value;
@@ -207,6 +207,7 @@ impl Discover {
                 .child(
                     row().child(
                         Button::new(SharedString::from(format!("use {id}")))
+                            .outline()
                             .disabled(template.definition.is_none())
                             .loading(self.making.as_ref() == Some(&id))
                             .label(cx.text("flows.templates.use"))
@@ -229,6 +230,7 @@ impl Discover {
         let id = format!("approval {}", approval.slug);
         let route = Route::of([APPROVALS, "templates"]).with("starter", &approval.slug);
         let button = Button::new(SharedString::from(id.clone()))
+            .outline()
             .label(cx.text("flows.templates.useApprovalStarter"))
             .accessibility_label(named)
             .on_click(move |_, window, cx| open(route.clone(), window, cx))
@@ -245,7 +247,12 @@ impl Discover {
                 topics.push(topic);
             }
         }
-        topics.extend((!self.approvals.is_empty()).then_some(APPROVALS));
+        // They have an answer of their own. Shown before the flows' templates, they would move under the pointer.
+        let approvals: &[Approval] = match self.answer {
+            Loaded::Waiting => &[],
+            _ => &self.approvals,
+        };
+        topics.extend((!approvals.is_empty()).then_some(APPROVALS));
         let pills: Vec<_> = std::iter::once(None)
             .chain(topics.into_iter().map(Some))
             .map(|topic| {
@@ -291,7 +298,7 @@ impl Discover {
             }
         }
         if self.topic.is_none_or(|topic| topic == APPROVALS) {
-            let approvals = self.approvals.iter();
+            let approvals = approvals.iter();
             let approvals = approvals.filter(|one| query.is_empty() || one.has(&query, cx));
             let cards: Vec<_> = approvals.map(|one| Self::approval(one, cx)).collect();
             groups.extend((!cards.is_empty()).then_some((APPROVALS, cards)));
