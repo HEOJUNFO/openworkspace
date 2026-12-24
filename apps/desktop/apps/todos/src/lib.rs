@@ -902,6 +902,7 @@ mod tests {
             &[
                 include_str!("lib.rs"),
                 include_str!("detail.rs"),
+                include_str!("detail/assistant.rs"),
                 include_str!("filter.rs"),
             ],
             &["todos."],
