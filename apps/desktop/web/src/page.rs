@@ -304,7 +304,12 @@ impl WebPage {
                 }
             }
             Told::Said(said) => self.heed(said, window, cx),
-            Told::Browser(address) => cx.open_url(&address),
+            Told::Browser(address) => {
+                #[cfg(feature = "testing")]
+                return crate::testing::note_browsed(address);
+                #[cfg(not(feature = "testing"))]
+                cx.open_url(&address)
+            }
             Told::Window(address) => open_link(&address, window, cx),
             Told::Save { name, reply } => self.save(name, reply, cx),
             Told::Saved(to) => said_saved(to, window, cx),

@@ -80,6 +80,14 @@ impl WebText {
         self.height
     }
 
+    #[cfg(feature = "testing")]
+    pub(crate) fn run(
+        &self,
+        script: &str,
+    ) -> Option<futures_channel::oneshot::Receiver<Option<String>>> {
+        self.native.as_ref().map(|native| native.run(script))
+    }
+
     fn load(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (tell, mut told) = mpsc::unbounded();
         let plan = Plan {

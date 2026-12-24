@@ -450,7 +450,7 @@ pub(crate) fn process(page: &Page) -> Option<i32> {
 
 /// Prints into a file instead of asking for a printer.
 pub(super) fn print_to_file(operation: &NSPrintOperation) {
-    let Some(to) = crate::testing::print_to() else {
+    let Some(to) = super::stage::print_to() else {
         return;
     };
     let url = NSURL::fileURLWithPath(&NSString::from_str(&to.to_string_lossy()));

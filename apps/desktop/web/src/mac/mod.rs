@@ -5,6 +5,8 @@ mod delegate;
 mod edit;
 mod panel;
 #[cfg(feature = "testing")]
+pub(crate) mod stage;
+#[cfg(feature = "testing")]
 pub(crate) mod testing;
 
 use crate::{

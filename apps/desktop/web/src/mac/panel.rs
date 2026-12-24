@@ -20,7 +20,7 @@ pub(super) fn choose(
         chosen.call((given.cast_mut(),));
     };
     #[cfg(feature = "testing")]
-    if let Some(files) = crate::testing::files_to_choose() {
+    if let Some(files) = super::stage::files_to_choose() {
         let files: Vec<_> = files
             .iter()
             .map(|path| {
