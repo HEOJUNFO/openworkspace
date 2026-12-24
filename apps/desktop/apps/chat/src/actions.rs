@@ -1,6 +1,7 @@
 //! What can be done with a message: the buttons that show over it, the menu behind them, and what each one does.
 
 use crate::{
+    draft::Draft,
     picker::{Picked, Picker},
     place::RoomPlace,
     stickers,
@@ -18,6 +19,7 @@ use ows_ui::{
     Answer, Calls, Named, Paints, When, Words, Workspace, open,
     parts::{icon_button, menu_item, row, toast, toast_problem},
 };
+use std::time::Duration;
 
 /// Something that is open over a message, and keeps its buttons there meanwhile.
 pub struct Held {
@@ -513,8 +515,8 @@ impl Timeline {
                 cx.call_in::<chat::MessageRemove>(window, input, |this, answer, window, cx| {
                     match answer {
                         Ok(removed) => {
-                            if let Some(said) = removed.recalled_text {
-                                this.recalled.insert(removed.message.clone(), said.text);
+                            if let Some(said) = &removed.recalled_text {
+                                this.keep_recalled(&removed.message, Draft::recalled(said), cx);
                             }
                             this.read_one(&removed.message, cx);
                         }
@@ -523,6 +525,26 @@ impl Timeline {
                 });
             }
         }
+    }
+
+    /// What the person recalled can be written again, where the workspace allows it, and for as long as it says.
+    fn keep_recalled(&mut self, id: &str, draft: Draft, cx: &mut Context<Self>) {
+        let rule = self.room.take_back.as_ref();
+        let Some(rule) = rule.filter(|rule| rule.mode == "recall" && rule.reedit) else {
+            return;
+        };
+        let minutes = u64::try_from(rule.reedit_minutes).unwrap_or(0);
+        let id = id.to_owned();
+        self.recalled.insert(id.clone(), draft);
+        cx.spawn(async move |this, cx| {
+            let time = Duration::from_secs(minutes * 60);
+            cx.background_executor().timer(time).await;
+            let _ = this.update(cx, |this, cx| {
+                this.recalled.remove(&id);
+                this.measure(&id, cx);
+            });
+        })
+        .detach();
     }
 
     /// Calls something that says when it is done.

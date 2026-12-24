@@ -69,8 +69,8 @@ pub struct Timeline {
     read_to: i64,
     pub unsent: Vec<Unsent>,
     pub composer: Entity<Composer>,
-    /// What the person recalled just now, to be written again.
-    pub recalled: HashMap<String, String>,
+    /// What the person recalled just now, to be written again as long as the workspace allows it.
+    pub recalled: HashMap<String, Draft>,
     pub hovered: Option<String>,
     pub held: Option<Held>,
     /// The person marked something unread here: it stays so until they go on.
@@ -347,12 +347,8 @@ impl Timeline {
                 .update(cx, |composer, cx| composer.edit(&post, window, cx));
         }
     }
-    /// Puts a text into the field, to be sent again.
-    pub fn write(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
-        let draft = Draft {
-            text,
-            ..Default::default()
-        };
+    /// Puts what was recalled into the field, to be sent again.
+    pub fn write(&mut self, draft: Draft, window: &mut Window, cx: &mut Context<Self>) {
         self.composer
             .update(cx, |composer, cx| composer.start(draft, window, cx));
     }

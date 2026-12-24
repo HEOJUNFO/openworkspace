@@ -292,13 +292,13 @@ fn gone(timeline: &Timeline, post: &Post, cx: &mut Context<Timeline>) -> Div {
     } else {
         cx.text_with("chat.recalledBy", &name)
     };
-    let again = timeline.recalled.get(&post.id).cloned().map(|text| {
+    let again = timeline.recalled.get(&post.id).cloned().map(|draft| {
         Button::new(SharedString::from(format!("again {}", post.id)))
             .link()
             .compact()
             .label(cx.text("chat.reedit"))
             .on_click(cx.listener(move |this, _, window, cx| {
-                this.write(text.clone(), window, cx);
+                this.write(draft.clone(), window, cx);
             }))
             .named("write-again")
     });

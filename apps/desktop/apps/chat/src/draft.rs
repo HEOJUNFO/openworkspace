@@ -48,24 +48,37 @@ pub struct File {
 impl Draft {
     /// A message as it can be written anew.
     pub fn of(post: &Post) -> Self {
-        let mentions = post
-            .mentions
-            .iter()
-            .filter(|one| one.secretary != Some(true));
-        let picks = mentions.filter_map(|one| {
-            let start = usize::try_from(one.start).ok()?;
-            let end = start + usize::try_from(one.length).ok()?;
-            let start = text::byte_at(&post.text, start)?;
+        let named = post.mentions.iter();
+        let named = named.filter(|one| one.secretary != Some(true));
+        let named = named.map(|one| (&one.r#ref.kind, &one.r#ref.id, one.start, one.length));
+        Self::anew(&post.text, post.everyone, named)
+    }
+    /// What the person recalled, to be written anew.
+    pub fn recalled(said: &chat::message_remove::RecalledText) -> Self {
+        let named = said.mentions.iter();
+        let named = named.filter(|one| one.secretary != Some(true));
+        let named = named.map(|one| (&one.r#ref.kind, &one.r#ref.id, one.start, one.length));
+        Self::anew(&said.text, said.everyone, named)
+    }
+    fn anew<'a>(
+        words: &str,
+        everyone: bool,
+        named: impl Iterator<Item = (&'a String, &'a String, i64, i64)>,
+    ) -> Self {
+        let picks = named.filter_map(|(kind, id, start, length)| {
+            let start = usize::try_from(start).ok()?;
+            let end = start + usize::try_from(length).ok()?;
+            let start = text::byte_at(words, start)?;
             Some(Pick {
-                id: format!("{}:{}", one.r#ref.kind, one.r#ref.id),
+                id: format!("{kind}:{id}"),
                 start,
-                length: text::byte_at(&post.text, end)? - start,
+                length: text::byte_at(words, end)? - start,
             })
         });
         let mut picks: Vec<_> = picks.collect();
-        let mut all = post.text.match_indices(EVERYONE);
+        let mut all = words.match_indices(EVERYONE);
         // The server keeps only that everyone was called: one "@all" in the text says where.
-        if let (true, Some((start, _)), None) = (post.everyone, all.next(), all.next()) {
+        if let (true, Some((start, _)), None) = (everyone, all.next(), all.next()) {
             picks.push(Pick {
                 id: ALL.into(),
                 start,
@@ -73,7 +86,7 @@ impl Draft {
             });
         }
         Self {
-            text: post.text.clone(),
+            text: words.to_owned(),
             picks,
             ..Default::default()
         }
@@ -180,5 +193,22 @@ mod tests {
         assert_eq!(named[0].r#ref.id, "grace");
         assert_eq!((sent.everyone, sent.files), (Some(true), None));
         assert_eq!(draft.content().tokens().len(), 2);
+        // What is recalled comes back as it was written.
+        let mention = chat::message_remove::Mention {
+            start: named[0].start,
+            length: named[0].length,
+            r#ref: chat::message_remove::Ref {
+                kind: "person".into(),
+                id: "grace".into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let said = chat::message_remove::RecalledText {
+            text: draft.text.clone(),
+            everyone: true,
+            mentions: vec![mention],
+        };
+        assert_eq!(Draft::recalled(&said), draft);
     }
 }
