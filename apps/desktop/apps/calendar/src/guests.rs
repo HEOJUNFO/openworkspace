@@ -13,7 +13,9 @@ use gpui_component::{
 };
 use ows_api::{
     calendar::event_get::Event,
-    contacts::{AddressbookSearch, AddressbookSearchInput},
+    contacts::{
+        AddressbookResolve, AddressbookResolveInput, AddressbookSearch, AddressbookSearchInput,
+    },
 };
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
@@ -86,9 +88,21 @@ impl Form {
                         answer.map(|answer| answer.results).unwrap_or_default()
                     };
                     let mut found: Vec<Someone> = vec![];
-                    for id in &members {
-                        let known = find(id).into_iter().find(|other| other.id == *id);
-                        found.push(known.map_or_else(|| Someone::person(id, id), Into::into));
+                    if !members.is_empty() {
+                        let input = AddressbookResolveInput {
+                            ids: Some(members.clone()),
+                            emails: None,
+                        };
+                        let known = api.call::<AddressbookResolve>(&input);
+                        let known = known.map(|known| known.entries).unwrap_or_default();
+                        found.extend(members.iter().map(|id| {
+                            let known = known.iter().find(|one| one.id == *id);
+                            let name = known.map_or(id, |one| &one.name);
+                            Someone {
+                                picture: known.and_then(|one| one.picture.clone()),
+                                ..Someone::person(id, name)
+                            }
+                        }));
                     }
                     for address in &addresses {
                         let same = |other: &Option<String>| {
@@ -266,7 +280,13 @@ impl Details {
         let answers = ["accepted", "declined", "tentative", "agent"].map(|choice| {
             let on = self.answer.as_deref() == Some(choice);
             Button::new(choice)
-                .map(|button| if on { button.primary() } else { button })
+                .map(|button| {
+                    if on {
+                        button.primary()
+                    } else {
+                        button.outline()
+                    }
+                })
                 .small()
                 .selected(on)
                 .disabled(self.sending || (choice == "agent" && denied.is_some()))
