@@ -6,10 +6,18 @@ const GET: &str = "notifications.attention.preferences.get";
 const UPDATE: &str = "notifications.attention.preferences.update";
 
 fn quiet(how: How) {
-    let Some(mut tour) = open_at("notices-quiet", how, "#/notifications") else {
+    let Some(mut tour) = open("notices-quiet", how) else {
         return;
     };
     let tour = &mut tour;
+    // The list behind the bell leads to all of them.
+    tour.click("bell");
+    tour.wait("notices-page");
+    tour.shot("bell");
+    tour.click("notices-page");
+    tour.wait("list decider");
+    tour.wait_gone("notices-page");
+    assert!(!tour.sees("quiet-moon"));
     let (ada, mut made) = (api(tour), Made::default());
     let paused = |ada: &Api| ask(ada, GET, json!({}))["pausedUntil"].is_number();
     assert!(!paused(&ada), "nothing is held before the walk");
@@ -20,6 +28,7 @@ fn quiet(how: How) {
     tour.click("length 60");
     tour.click("confirm");
     tour.wait("quiet-on");
+    tour.wait("quiet-moon");
     settle(tour, "held", || paused(&ada));
     tour.pass(Duration::from_millis(400));
     tour.shot("on");
@@ -27,12 +36,18 @@ fn quiet(how: How) {
     tell(&ada, &mut made, easy(&own("held"), "P0"));
     tour.pass(Duration::from_millis(1500));
     assert!(!tour.sees("card P0"));
-    tour.click("quiet-on");
+    // The person's own menu says it too, and ends it.
+    tour.click("me");
+    tour.wait("account-quiet on");
+    tour.pass(Duration::from_millis(400));
+    tour.shot("account");
+    tour.click("account-quiet on");
     tour.wait("resume");
     tour.pass(Duration::from_millis(400));
     tour.shot("ending");
     tour.click("resume");
     tour.wait_gone("quiet-on");
+    tour.wait_gone("quiet-moon");
     settle(tour, "over", || !paused(&ada));
     tour.wait("card P0");
     tour.shot("after");
