@@ -20,8 +20,8 @@ fn unanswered(look: &str, language: Language) {
 
     let relay = Relay::to(address.strip_prefix("http://").expect("without encryption"));
     let entries = vec![ows_flows::entry()];
-    let at = (relay.address.clone(), cookie.as_str());
-    let mut tour = tour_at(&at.0.to_string(), at.1, name, look, language, SIZE, entries);
+    let by_relay = relay.address.to_string();
+    let mut tour = tour_at(&by_relay, &cookie, name, look, language, SIZE, entries);
     tour.wait("card flows");
     relay.cut();
     tour.wait("offline");
