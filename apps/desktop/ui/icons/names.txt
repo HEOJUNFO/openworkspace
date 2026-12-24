@@ -79,6 +79,8 @@ mail
 mail-fill
 menu_book
 menu_book-fill
+mic
+mic-fill
 mood
 more_horiz
 more_vert
@@ -88,6 +90,7 @@ notifications-fill
 notifications_off
 open_in_new
 palette
+pause
 pending_actions
 person
 person_add
@@ -110,6 +113,8 @@ smart_toy-fill
 sort
 star
 star-fill
+stop
+stop-fill
 subdirectory_arrow_right
 sync
 tag

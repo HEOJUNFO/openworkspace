@@ -349,6 +349,8 @@ mod tests {
                 include_str!("records.rs"),
                 include_str!("workspace.rs"),
                 include_str!("when.rs"),
+                include_str!("voice/player.rs"),
+                include_str!("voice/recorder.rs"),
             ],
             &["ui."],
         );

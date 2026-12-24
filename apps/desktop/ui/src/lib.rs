@@ -29,6 +29,7 @@ pub mod setup;
 pub mod texts;
 #[cfg(feature = "testing")]
 pub mod tour;
+pub mod voice;
 pub mod when;
 pub mod work;
 pub mod workspace;
