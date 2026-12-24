@@ -21,8 +21,6 @@ pub struct Groups {
     view: String,
     /// What is open: a view's list, or a group, by its name or id.
     current: Option<(String, Box<dyn Opened>)>,
-    /// Where in it.
-    inside: Route,
     creates: bool,
 }
 
@@ -35,14 +33,13 @@ impl Groups {
         Self {
             view: "my_groups".into(),
             current: None,
-            inside: Route::default(),
             creates: false,
         }
     }
 
     fn draw_side(&self, on_list: bool, cx: &mut Context<Self>) -> AnyElement {
         let create = self.creates.then(|| {
-            icon_button("create", "add", cx.text("groups.create"))
+            side_button("create", "add", cx.text("groups.create"), cx)
                 .on_click(|_, window, cx| create::ask(window, cx))
                 .named("create")
         });
@@ -82,7 +79,8 @@ impl Page for Groups {
             }
         }
         let name = id.clone().unwrap_or_else(|| format!("view {}", self.view));
-        if self.current.as_ref().is_none_or(|(open, _)| *open != name) {
+        let new = self.current.as_ref().is_none_or(|(open, _)| *open != name);
+        if new {
             let view = self.view.clone();
             let page: Box<dyn Opened> = match id {
                 Some(id) => Box::new(
@@ -96,17 +94,16 @@ impl Page for Groups {
                 ),
             };
             self.current = Some((name, page));
-            self.inside = Route::default();
         }
         let inside = Route {
             path: route.path.iter().skip(2).cloned().collect(),
             query: route.query.clone(),
         };
+        // A link leads there also from another tab of the same page.
         if let Some((_, page)) = &self.current
-            && inside != self.inside
+            && (!new || inside != Route::default())
         {
             page.go(&inside, window, cx);
-            self.inside = inside;
         }
         cx.notify();
     }
