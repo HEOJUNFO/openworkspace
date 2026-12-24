@@ -385,7 +385,10 @@ impl Render for Chart {
             let across = bounds.size.width / px(self.layout.width + 2. * MARGIN);
             self.zoom = across.clamp(0.6, 1.);
         }
-        if bounds.size.width <= px(0.) {
+        // Where a step stands follows from the room there is, known once the chart was laid out. Until then nothing is
+        // drawn: it would stand at the side and jump to the middle.
+        let known = bounds.size.width > px(0.);
+        if !known {
             cx.notify();
         }
         let zoom = self.zoom;
@@ -395,24 +398,23 @@ impl Render for Chart {
         );
         let offset = self.scroll.offset();
         let indent = self.indent(bounds.size.width);
-        let known = bounds.size.width > px(0.);
         let units = |pixels: Pixels| pixels / px(zoom) - MARGIN;
         let seen = Seen {
             top: units(-offset.y) - 80.,
             bottom: if known {
                 units(bounds.size.height - offset.y) + 80.
             } else {
-                f32::MAX
+                f32::MIN
             },
             left: units(-offset.x - indent) - 80.,
-            right: if known {
-                units(bounds.size.width - offset.x - indent) + 80.
-            } else {
-                f32::MAX
-            },
+            right: units(bounds.size.width - offset.x - indent) + 80.,
             indent,
         };
-        let frames = self.layout.frames.clone();
+        let frames = if known {
+            self.layout.frames.clone()
+        } else {
+            vec![]
+        };
         let lines: Vec<_> = self
             .layout
             .lines
