@@ -110,3 +110,76 @@ fn exports((look, language): (&str, Language)) {
     }
 }
 walks!(taking_data_out, exports);
+
+/// Where a gateway would be: nothing listens there, and the test of it has to say so.
+fn gateway((look, language): (&str, Language)) {
+    let Some(mut tour) = console("do-gateway", look, language) else {
+        return;
+    };
+    tour.go("/p/mail.settings/rules", "access");
+    assert!(tour.reach("gateway"));
+    tour.step("gateway", "confirm", "form");
+    tour.click("on");
+    tour.fill("host", "127.0.0.1");
+    tour.fill("port", "3329");
+    tour.fill("from", "noreply@openworkspace.test");
+    tour.agree();
+    assert!(tour.reach("gateway-test"));
+    tour.later("saved");
+    tour.step("gateway-test", "done", "tested");
+    tour.click("done");
+    tour.click("gateway");
+    tour.wait("confirm");
+    tour.click("on");
+    tour.agree();
+    tour.wait_gone("gateway-test");
+    tour.shot("off");
+}
+walks!(a_mail_gateway, gateway);
+
+fn releases((look, language): (&str, Language)) {
+    let Some(mut tour) = console("do-releases", look, language) else {
+        return;
+    };
+    let name = format!("Careful tone {}", own(language));
+    tour.go("/p/models.releases", "propose");
+    for turn in ["first", "second"] {
+        tour.click("propose");
+        tour.wait("confirm");
+        tour.fill("name", &format!("{name} {turn}"));
+        tour.fill("key", "expense_pre_review");
+        tour.fill("prompt", "Check the receipt before the amount.");
+        tour.agree();
+    }
+    tour.wait("compare");
+    tour.later("proposed");
+    for (what, picture) in [("cost ", "cost"), ("try ", "tried")] {
+        let button = tour.first(what).expect("a release that can be tried");
+        tour.step(&button, "done", picture);
+        tour.click("done");
+        tour.wait_gone("done");
+    }
+    tour.click("compare");
+    tour.later("compare");
+    if tour.sees("cancel") {
+        tour.click("cancel");
+    } else if tour.sees("done") {
+        tour.click("done");
+    }
+    if tour.first("promote ").is_some() {
+        tour.step("roll-out", "confirm", "roll-out");
+        tour.click("cancel");
+        tour.wait_gone("cancel");
+        let button = tour.first("promote ").expect("a release that passed");
+        tour.step(&button, "confirm", "promote");
+        tour.agree();
+        tour.later("promoted");
+        let button = tour.first("back ").expect("a release that is in use");
+        tour.step(&button, "confirm", "roll-back");
+        tour.agree();
+        tour.later("rolled-back");
+    }
+    tour.click("guards");
+    tour.later("guards");
+}
+walks!(ai_releases, releases);

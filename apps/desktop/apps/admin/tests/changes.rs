@@ -3,6 +3,7 @@
 
 mod support;
 
+use base64::Engine;
 use ows_ui::Language;
 use support::{Walk, console, own};
 
@@ -252,8 +253,8 @@ fn company_home((look, language): (&str, Language)) {
     tour.go("/p/sites.settings", "designate");
     if !tour.sees("look") {
         tour.step("designate", "confirm", "designate");
-        // The workspace of the walk has one Site.
-        tour.keys("tab space");
+        let site = tour.first("site ").expect("the organization has a Site");
+        tour.click(&site);
         tour.agree();
         tour.wait("look");
     }
@@ -269,3 +270,31 @@ fn company_home((look, language): (&str, Language)) {
     tour.later("linked");
 }
 walks!(the_company_home, company_home);
+
+/// A green square of 64 by 64 dots.
+const PICTURE: &str = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAT0lEQVR42u3PQQkAAAgEsEthKGta1Ai+hcEKLDX9WgQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQELgvTNzDxMK+3UQAAAABJRU5ErkJggg==";
+
+fn emoji((look, language): (&str, Language)) {
+    let Some(mut tour) = console("do-emoji", look, language) else {
+        return;
+    };
+    let name = format!("green_{}", own(language));
+    let path = std::env::temp_dir().join(format!("{name}.png"));
+    let picture = base64::engine::general_purpose::STANDARD.decode(PICTURE);
+    std::fs::write(&path, picture.unwrap()).unwrap();
+    tour.go("/p/chat.settings/emoji", "upload-emoji");
+    tour.answer([path.clone()]);
+    tour.step("upload-emoji", "confirm", "upload");
+    tour.agree();
+    let _ = std::fs::remove_file(path);
+    tour.wait(&format!("record {name}"));
+    tour.later("uploaded");
+    tour.click(&format!("menu {name}"));
+    tour.step("remove", "confirm", "remove");
+    tour.agree();
+    tour.wait_gone(&format!("record {name}"));
+    tour.go("/p/notifications.settings/push", "gateway");
+    tour.click("gateway");
+    tour.later("gateway");
+}
+walks!(an_emoji, emoji);

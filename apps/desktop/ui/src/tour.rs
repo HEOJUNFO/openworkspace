@@ -231,6 +231,18 @@ impl Tour {
     pub fn sees(&self, name: &str) -> bool {
         self.place(name).is_some()
     }
+    /// The first name on the screen, from the top, that begins like this: for what is named by an id of the server's.
+    pub fn first(&self, begins: &str) -> Option<String> {
+        let drawn = DRAWN.with_borrow(|drawn| *drawn);
+        STANDS.with_borrow(|stands| {
+            let stands = stands.iter().filter(|(_, (_, at))| *at == drawn);
+            let mut fits: Vec<_> = stands
+                .filter(|(name, _)| name.starts_with(begins))
+                .collect();
+            fits.sort_by_key(|(_, (bounds, _))| bounds.origin.y);
+            fits.first().map(|(name, _)| name.to_string())
+        })
+    }
     fn place(&self, name: &str) -> Option<Bounds<Pixels>> {
         Stands::place(name)
     }

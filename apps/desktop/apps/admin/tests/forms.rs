@@ -41,8 +41,6 @@ const DOCUMENTS: Forms = &[
     ("office.document-management", &["add"]),
     ("office.document-management/categories", &["category"]),
     ("office.document-branding", &["edit"]),
-    ("chat.settings/emoji", &["upload-emoji"]),
-    ("notifications.settings/push", &["gateway"]),
     ("drive.protected", &["protect"]),
 ];
 const MAIL: Forms = &[
@@ -53,7 +51,7 @@ const MAIL: Forms = &[
     ),
     (
         "mail.settings/rules",
-        &["new-rule", "access", "security", "gateway", "gateway-test"],
+        &["new-rule", "access", "security", "gateway"],
     ),
     ("mail.settings/migration", &["start-one", "start-many"]),
     ("mail.settings/delivery", &["records", "check", "send-test"]),
@@ -62,14 +60,10 @@ const INTELLIGENCE: Forms = &[
     ("models.ai/connections", &["connect"]),
     ("models.learning/datasets", &["dataset"]),
     ("models.learning", &["policy"]),
-    (
-        "models.releases",
-        &["register", "propose", "guards", "roll-out", "compare"],
-    ),
+    ("models.releases", &["register", "propose"]),
     ("models.disclosure", &["change"]),
     ("models.processes/imports", &["import"]),
     ("copilot.agents/cadence", &["change"]),
-    ("copilot.agents/pending", &["sweep"]),
 ];
 const CONNECTIONS: Forms = &[
     ("identity.platforms/targets", &["add-webhook"]),
