@@ -16,7 +16,7 @@ use gpui_component::{
 use jiff::civil::Date;
 use ows_api::projects::project_get::{Baseline, Dependency, Milestone, Plan, Project};
 use ows_ui::{
-    Named, Paints, Words,
+    Named, Paints, When, Words,
     parts::{Pressed, column, icon_button, quiet, row, symbol},
 };
 
@@ -303,11 +303,13 @@ impl Extras {
         let marks = self.plan.milestones.iter().map(|mark| {
             let on = self.value.marks.contains(&mark.id);
             let id = mark.id.clone();
+            let day = mark.date.parse::<Date>();
+            let day = day.map_or_else(|_| mark.date.clone(), |day| cx.clock().date_of(day));
             Button::new(SharedString::from(format!("mark {}", mark.id)))
                 .small()
                 .selected(on)
                 .icon(symbol(if on { "check" } else { "flag" }).size(px(14.)))
-                .label(format!("{} \u{b7} {}", mark.title, mark.date))
+                .label(format!("{} \u{b7} {day}", mark.title))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if on {
                         this.value.marks.retain(|one| *one != id);
