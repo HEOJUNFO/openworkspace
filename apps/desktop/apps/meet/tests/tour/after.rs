@@ -405,16 +405,10 @@ fn shared(style: Style) {
         "recording.recording.get",
         json!({ "recording": ready }),
     );
-    // Its transcript is shared by itself, with the minutes it stands for.
-    let read = prepared("transcript").is_some_and(|transcript| {
-        let api = tour.update(|_, cx| Workspace::of(cx).api.clone());
-        let input = json!({ "transcript": transcript });
-        api.call_value("transcription.transcript.get", &input)
-            .is_ok()
-    });
     open(&mut tour, &format!("recording/{ready}"));
     tour.wait("recording-facts");
-    tour.wait(if read { "passage 1" } else { "no-transcript" });
+    let owns = recording["you"]["role"] == "owner";
+    tour.wait(if owns { "passage 1" } else { "no-transcript" });
     moment(&mut tour);
     for (name, right) in [
         ("download", "export"),
@@ -424,6 +418,24 @@ fn shared(style: Style) {
         assert_eq!(recording["you"][right], tour.sees(name), "{name}");
     }
     tour.shot("shared-with-me");
+    // Its transcript is shared by itself, with the minutes it stands for. The workspace names it to its owner alone, so
+    // the others come to it by a link.
+    if let Some(transcript) = prepared("transcript") {
+        let api = tour.update(|_, cx| Workspace::of(cx).api.clone());
+        let input = json!({ "transcript": transcript });
+        let read = api.call_value("transcription.transcript.get", &input);
+        open(
+            &mut tour,
+            &format!("transcript/{transcript}/3?segment=mic-1%3A1"),
+        );
+        tour.wait(if read.is_ok() { "passage 1" } else { "gone" });
+        moment(&mut tour);
+        tour.shot(if read.is_ok() {
+            "evidence-shared-with-me"
+        } else {
+            "evidence-not-shared"
+        });
+    }
     let hosts = super::meeting(&mut tour, &weekly)["you"] == "host";
     open(&mut tour, &format!("join/{weekly}"));
     tour.wait("detail");

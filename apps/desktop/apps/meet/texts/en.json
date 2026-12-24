@@ -185,6 +185,7 @@
   "meet.detail.moveUp": "Move up",
   "meet.detail.noMinutes": "There are no minutes of this transcript.",
   "meet.detail.noTranscript": "There is no transcript of this recording.",
+  "meet.detail.noTranscriptForYou": "There is no transcript here that you can read.",
   "meet.detail.notesHint": "This meeting will be recorded for AI notes and a transcript.",
   "meet.detail.play": "Play in browser",
   "meet.detail.playFrom": "Play from here in browser",

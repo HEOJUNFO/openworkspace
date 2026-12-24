@@ -185,6 +185,7 @@
   "meet.detail.moveUp": "上移",
   "meet.detail.noMinutes": "此转写记录没有会议纪要。",
   "meet.detail.noTranscript": "此录制内容没有转写记录。",
+  "meet.detail.noTranscriptForYou": "这里没有你可以阅读的逐字稿。",
   "meet.detail.notesHint": "此会议将被录音，用于生成 AI 笔记和转写记录。",
   "meet.detail.play": "在浏览器中播放",
   "meet.detail.playFrom": "在浏览器中从此处播放",

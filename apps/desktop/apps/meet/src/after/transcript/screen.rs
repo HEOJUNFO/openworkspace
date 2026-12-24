@@ -236,10 +236,11 @@ impl Speech {
             && !lost
             && Workspace::of(cx).has("transcription");
         if !may || !heard {
-            let text = if heard {
-                "meet.detail.noTranscript"
-            } else {
-                "meet.recording.noMicrophone"
+            let text = match (heard, role) {
+                (false, _) => "meet.recording.noMicrophone",
+                (true, Some("owner")) => "meet.detail.noTranscript",
+                // The workspace names only the transcript that the person asked for. There may be another one.
+                (true, _) => "meet.detail.noTranscriptForYou",
             };
             return empty("subtitles", cx.text(text), None, cx)
                 .relative()
