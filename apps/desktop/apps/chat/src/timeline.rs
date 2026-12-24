@@ -62,6 +62,8 @@ pub struct Timeline {
     pub rows: Vec<Row>,
     places: HashMap<String, usize>,
     pub list: ListState,
+    /// The row after the last one in sight, as of the last scroll.
+    seen_to: usize,
     /// Where the person had read to when they came, for the line above what is new.
     came_at: Option<i64>,
     read_to: i64,
@@ -117,17 +119,21 @@ impl Timeline {
         let view = cx.weak_entity();
         list.set_scroll_handler(move |event, window, cx| {
             let (first, last) = (event.visible_range.start, event.visible_range.end);
-            view.update(cx, |this, cx| {
-                if first < 8 && this.older {
-                    this.read_older(cx);
-                }
-                if last + 8 > this.rows.len() && this.newer {
-                    this.read_newer(cx);
-                }
-                this.mark_read(window, cx);
-                cx.notify();
-            })
-            .ok();
+            let view = view.clone();
+            // The list cannot be asked where it stands before it has moved.
+            window.defer(cx, move |window, cx| {
+                let _ = view.update(cx, |this, cx| {
+                    this.seen_to = last;
+                    if first < 8 && this.older {
+                        this.read_older(cx);
+                    }
+                    if last + 8 > this.rows.len() && this.newer {
+                        this.read_newer(cx);
+                    }
+                    this.mark_read(window, cx);
+                    cx.notify();
+                });
+            });
         });
         let came_at = room.read_position;
         let mut this = Self {
@@ -144,6 +150,7 @@ impl Timeline {
             rows: vec![],
             places: HashMap::new(),
             list,
+            seen_to: usize::MAX,
             came_at,
             read_to: came_at.unwrap_or(0),
             unsent: vec![],
@@ -197,7 +204,7 @@ impl Timeline {
                     this.state = Loaded::Ready(());
                     this.take(page, cx);
                     match around.and_then(|id| this.row_of(&id)) {
-                        Some(at) => this.list.scroll_to_reveal_item(at),
+                        Some(at) => this.reveal(at),
                         None => this.list.scroll_to_end(),
                     }
                     this.mark_read(window, cx);
@@ -249,10 +256,23 @@ impl Timeline {
     pub fn jump(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) {
         self.target = Some(id.to_owned());
         match self.row_of(id) {
-            Some(at) => self.list.scroll_to_reveal_item(at),
+            Some(at) => self.reveal(at),
             None => self.read(Some(id.to_owned()), window, cx),
         }
         cx.notify();
+    }
+    /// Brings a row into sight. The list would stay at its end otherwise, as it does while messages arrive.
+    fn reveal(&mut self, at: usize) {
+        let view = self.list.viewport_bounds();
+        let there = self.list.bounds_for_item(at);
+        if there.is_some_and(|row| row.top() >= view.top() && row.bottom() <= view.bottom()) {
+            return;
+        }
+        self.seen_to = at + 1;
+        self.list.scroll_to(ListOffset {
+            item_ix: at,
+            offset_in_item: px(0.),
+        });
     }
     /// Goes back to what was said last.
     pub fn latest(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -260,8 +280,16 @@ impl Timeline {
         if self.newer {
             self.read(None, window, cx);
         }
+        self.seen_to = usize::MAX;
         self.list.scroll_to_end();
         cx.notify();
+    }
+    /// Whether the person stands above what was said last. After a quick scroll the list does not know the heights of
+    /// all rows, and so not where its end is.
+    fn is_away(&self) -> bool {
+        let ends = self.list.is_scrolled_to_end();
+        let ends = ends.unwrap_or(self.list.is_following_tail() || self.seen_to >= self.rows.len());
+        self.newer || !ends
     }
 
     /// Asks for what is posted as a card of its own.
@@ -541,12 +569,19 @@ impl Render for Timeline {
                 .size_full()
                 .into_any_element(),
         };
-        let away = self.newer || self.list.is_scrolled_to_end() == Some(false);
-        let back = away.then(|| {
+        let back = self.is_away().then(|| {
             let latest = icon_button("latest", "arrow_downward", cx.text("chat.latest"))
+                .outline()
                 .on_click(cx.listener(|this, _, window, cx| this.latest(window, cx)));
-            let place = div().absolute().right(px(24.)).bottom(px(12.));
-            place.child(latest.named("latest"))
+            let paint = cx.paint();
+            div()
+                .absolute()
+                .right(px(24.))
+                .bottom(px(12.))
+                .rounded(px(8.))
+                .bg(paint.surface)
+                .shadow_sm()
+                .child(latest.named("latest"))
         });
         let draft = self.draft_waits(cx).map(|draft| {
             let place = div().absolute().top(px(8.)).right(px(24.));
