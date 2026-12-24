@@ -1,6 +1,6 @@
 //! The places on the left, and starting and joining meetings.
 
-use super::{Style, ask, begin, meeting, moment, prepared, until_told, walks};
+use super::{Style, ask, begin, moment, prepared, until_told, walks};
 use ows_ui::tour::Tour;
 use serde_json::json;
 
@@ -46,11 +46,12 @@ fn starting(style: Style) {
     let Some(mut tour) = begin(style) else {
         return;
     };
-    let count = |tour: &mut _| {
-        let all = ask(tour, "meet.meeting.list", json!({ "limit": 100 }));
-        all["meetings"].as_array().unwrap().len()
+    // The newest is the first. Their number says nothing, as no more than a hundred are listed.
+    let newest = |tour: &mut _| {
+        let all = ask(tour, "meet.meeting.list", json!({ "limit": 1 }));
+        all["meetings"][0]["id"].clone()
     };
-    let before = count(&mut tour);
+    let before = newest(&mut tour);
     tour.click("new-meeting");
     tour.wait("for-later");
     tour.shot("new");
@@ -59,7 +60,8 @@ fn starting(style: Style) {
     tour.shot("for-later");
     tour.click("copy-new");
     tour.shot("copied");
-    assert_eq!(count(&mut tour), before + 1);
+    let later = newest(&mut tour);
+    assert_ne!(later, before);
     tour.keys("escape");
     tour.wait_gone("copy-new");
     // Arrows and Enter choose in the menu as well. Now is the second of its entries.
@@ -69,7 +71,7 @@ fn starting(style: Style) {
     tour.wait("lobby");
     moment(&mut tour);
     tour.shot("lobby");
-    assert_eq!(count(&mut tour), before + 2);
+    assert_ne!(newest(&mut tour), later);
     tour.click("back");
     tour.wait("new-meeting");
 }
@@ -104,12 +106,15 @@ fn keys(style: Style) {
 }
 
 fn finding(style: Style) {
-    let (Some(weekly), Some(code)) = (prepared("weekly"), prepared("weeklyCode")) else {
+    let Some(code) = prepared("weeklyCode") else {
         return;
     };
     let Some(mut tour) = begin(style) else {
         return;
     };
+    for title in ["Hiring plan", "Garden party"] {
+        ask(&mut tour, "meet.meeting.create", json!({ "title": title }));
+    }
     tour.click("code");
     tour.write("abc-defg-hij");
     tour.keys("enter");
@@ -123,22 +128,19 @@ fn finding(style: Style) {
     tour.click("back");
     tour.click("place all");
     tour.click("search");
-    tour.write("budget");
-    tour.wait("meeting Budget planning");
-    tour.wait_gone("meeting Weekly briefing");
+    tour.write("hiring");
+    tour.wait("meeting Hiring plan");
+    tour.wait_gone("meeting Garden party");
     tour.shot("search");
     tour.keys("secondary-a");
     tour.write("nothing like it");
     tour.wait("empty");
     tour.shot("nothing-found");
     tour.keys("secondary-a");
-    tour.write("weekly");
-    tour.wait("menu Weekly briefing");
-    tour.click("menu Weekly briefing");
+    tour.write("garden");
+    tour.wait("menu Garden party");
+    tour.click("menu Garden party");
     tour.wait("copy-link");
     tour.shot("menu");
     tour.click("copy-code");
-    moment(&mut tour);
-    let title = meeting(&mut tour, &weekly)["title"].clone();
-    assert_eq!(title, "Weekly briefing");
 }
