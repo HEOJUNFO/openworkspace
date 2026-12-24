@@ -163,7 +163,7 @@ pub fn beat<V: 'static>(
     read: fn(&mut V, &mut Context<V>),
 ) -> (Subscription, Task<()>) {
     let beats = cx.spawn(async move |view, cx| {
-        while view.update(cx, &read).is_ok() {
+        while view.update(cx, read).is_ok() {
             let timer = cx.background_executor().timer(Duration::from_secs(seconds));
             timer.await;
         }
