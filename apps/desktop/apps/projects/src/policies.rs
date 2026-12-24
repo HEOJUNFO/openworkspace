@@ -222,6 +222,7 @@ impl Policies {
                 div()
                     .text_size(px(13.))
                     .line_clamp(2)
+                    .text_ellipsis()
                     .child(policy.summary.clone()),
             )
             .child(

@@ -157,7 +157,7 @@ impl Overview {
                 });
                 let notes = notes
                     .filter(|notes| !notes.trim().is_empty())
-                    .map(|notes| div().line_clamp(2).child(quiet(notes, cx)));
+                    .map(|notes| div().line_clamp(2).text_ellipsis().child(quiet(notes, cx)));
                 column()
                     .id("next-up")
                     .relative()

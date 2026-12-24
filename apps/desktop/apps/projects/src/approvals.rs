@@ -362,7 +362,7 @@ pub fn preview(goal: &Entity<Goal>, one: &Asked, window: &mut Window, cx: &mut A
                     column()
                         .gap(px(2.))
                         .child(quiet(label, cx))
-                        .child(div().line_clamp(4).child(words))
+                        .child(div().line_clamp(4).text_ellipsis().child(words))
                 });
                 let unlink = (editable && !held).then(|| {
                     let (goal, binding, title) =

@@ -133,6 +133,7 @@ impl Graph {
                                 div()
                                     .text_size(px(12.))
                                     .line_clamp(3)
+                                    .text_ellipsis()
                                     .child(format!("\u{201c}{quote}\u{201d}"))
                             })),
                     )
@@ -316,12 +317,13 @@ fn draw_proof(at: usize, row_of: &Path, cx: &App) -> AnyElement {
                 .map(|status| row().child(request_chip(status, cx))),
         )
         .children(version.map(|version| small(version, false, cx)))
-        .children(
-            row_of
-                .note
-                .clone()
-                .map(|note| div().text_size(px(13.)).line_clamp(6).child(note)),
-        )
+        .children(row_of.note.clone().map(|note| {
+            div()
+                .text_size(px(13.))
+                .line_clamp(6)
+                .text_ellipsis()
+                .child(note)
+        }))
         .children(time.map(|time| small(time, false, cx)))
         .child(small(added, false, cx))
         .children(source.map(|source| row().child(source)))

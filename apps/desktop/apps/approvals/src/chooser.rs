@@ -225,6 +225,7 @@ impl Chooser {
                         div()
                             .text_size(px(12.))
                             .line_clamp(2)
+                            .text_ellipsis()
                             .child(template.about(cx)),
                     ),
             )

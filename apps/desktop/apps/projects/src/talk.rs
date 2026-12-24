@@ -233,7 +233,7 @@ impl Render for Talk {
                             paint.surface_container
                         })
                         .when(own, |words| words.text_color(paint.on_primary_container))
-                        .child(div().line_clamp(4).child(text))
+                        .child(div().line_clamp(4).text_ellipsis().child(text))
                         .on_click(move |_, window, cx| open(to.clone(), window, cx));
                     row()
                         .items_start()
