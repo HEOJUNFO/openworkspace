@@ -3,7 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-/// The file that names the kind of package. A macOS application needs none: it is one by its bundle.
+/// The file that names the kind of package, and below it everything an archive brought. A macOS application needs none:
+/// it is one by its bundle.
 const NOTE: &str = "package";
 
 /// `DesktopPackageKind` of the contract.
@@ -26,7 +27,7 @@ impl Kind {
     fn of(name: &str) -> Option<Self> {
         [Self::Installer, Self::Deb, Self::Archive]
             .into_iter()
-            .find(|kind| kind.name() == name.trim())
+            .find(|kind| kind.name() == name)
     }
 }
 
@@ -58,7 +59,24 @@ impl Installed {
         }
         let folder = program.parent()?;
         let note = std::fs::read_to_string(folder.join(NOTE)).ok()?;
-        Some(of(Kind::of(&note)?, folder))
+        Some(of(Kind::of(note.lines().next()?.trim())?, folder))
+    }
+
+    /// Whether the folder holds the client alone. An archive's files may have been put among a person's own, and a
+    /// folder that is replaced takes everything in it along.
+    pub(crate) fn is_alone(&self) -> bool {
+        if self.kind != Kind::Archive {
+            return true;
+        }
+        let Ok(note) = std::fs::read_to_string(self.root.join(NOTE)) else {
+            return false;
+        };
+        let brought: Vec<_> = note.lines().skip(1).map(str::trim).collect();
+        std::fs::read_dir(&self.root).is_ok_and(|mut entries| {
+            entries.all(|entry| {
+                entry.is_ok_and(|entry| brought.iter().any(|name| *name == entry.file_name()))
+            })
+        })
     }
 
     /// The command line that came with the client. macOS has a place of its own for programs beside the first.
@@ -82,6 +100,22 @@ mod tests {
     use crate::testing::Folder;
 
     #[test]
+    fn an_archive_knows_whether_its_folder_is_its_own() {
+        let folder = Folder::new("alone");
+        let archive = Installed {
+            kind: Kind::Archive,
+            root: folder.0.clone(),
+            program: folder.0.join("open-workspace"),
+        };
+        assert!(!archive.is_alone(), "without its note nothing is known");
+        std::fs::write(folder.0.join(NOTE), "tar.gz\nopen-workspace\npackage\n").unwrap();
+        std::fs::write(&archive.program, "").unwrap();
+        assert!(archive.is_alone());
+        std::fs::write(folder.0.join("ripgrep"), "").unwrap();
+        assert!(!archive.is_alone());
+    }
+
+    #[test]
     fn a_client_knows_how_it_was_installed() {
         assert_eq!(Installed::here(), None, "a test is no package");
         let folder = Folder::new("installed");
@@ -93,7 +127,7 @@ mod tests {
             assert_eq!(Installed::at(Path::new(image)), None);
             return;
         }
-        std::fs::write(folder.0.join(NOTE), "tar.gz\n").unwrap();
+        std::fs::write(folder.0.join(NOTE), "tar.gz\nopen-workspace\npackage\n").unwrap();
         let found = Installed::at(&folder.0.join("open-workspace")).unwrap();
         assert_eq!((found.kind, &found.root), (Kind::Archive, &folder.0));
     }

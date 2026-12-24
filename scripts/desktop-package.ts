@@ -270,7 +270,8 @@ function linux(work: string, program: string, ows: string, calls: string, arch: 
   }
   copyFileSync(join(client, "app/icons/256.png"), join(folder, "open-workspace.png"));
   for (const name of ["open-workspace.desktop", "open-workspace.xml"]) copyFileSync(join(client, "package", name), join(folder, name));
-  writeFileSync(join(folder, "package"), "tar.gz\n");
+  // With everything it brings, so that an update never replaces a folder that holds more.
+  writeFileSync(join(folder, "package"), ["tar.gz", ...readdirSync(folder), "package", ""].join("\n"));
   run("tar", ["--owner=0", "--group=0", "-czf", named("tar.gz"), "-C", work, "open-workspace"]);
 
   const deb = join(work, "deb"), to = join(deb, "opt/open-workspace");

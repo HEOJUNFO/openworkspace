@@ -49,6 +49,8 @@ pub enum Failed {
     Call(CallError),
     /// What arrived is not what was signed.
     Altered,
+    /// The folder holds files that are not the client's, and would be replaced with it.
+    Shared,
     /// It could not be put in its place.
     Computer(io::Error),
     /// The person wanted no more of it.
@@ -199,6 +201,9 @@ fn same(path: &Path, package: &Package) -> bool {
 
 /// Puts a package that was fetched in the place of what runs. What runs goes on until the application ends.
 pub fn install(package: &Path, installed: &Installed) -> Result<Next, Failed> {
+    if !installed.is_alone() {
+        return Err(Failed::Shared);
+    }
     match installed.kind {
         Kind::Dmg => {
             let image = Image::attach(package)?;

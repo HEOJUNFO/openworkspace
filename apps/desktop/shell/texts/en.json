@@ -112,5 +112,6 @@
   "shell.update.page": "Download page",
   "shell.update.ready": "Version {version} is there. It takes over when you restart.",
   "shell.update.restart": "Restart to update",
+  "shell.update.shared": "This folder holds other files too, and an update would replace them. Move the client into a folder of its own.",
   "shell.update.unreachable": "The update could not be fetched. It is tried again later."
 }

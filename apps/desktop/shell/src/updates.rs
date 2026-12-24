@@ -212,6 +212,7 @@ impl Updates {
         let text = match error {
             Failed::Call(_) => "shell.update.unreachable",
             Failed::Altered => "shell.update.altered",
+            Failed::Shared => "shell.update.shared",
             Failed::Computer(_) | Failed::Stopped => "shell.update.failed",
         };
         self.be(State::Failed(text), cx);

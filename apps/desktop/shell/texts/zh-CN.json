@@ -112,5 +112,6 @@
   "shell.update.page": "下载页面",
   "shell.update.ready": "版本 {version} 已就绪，重新启动后生效。",
   "shell.update.restart": "重启以更新",
+  "shell.update.shared": "这个文件夹里还有其他文件，更新会把它们一起替换掉。请把客户端移到单独的文件夹里。",
   "shell.update.unreachable": "未能下载更新，稍后会再试。"
 }
