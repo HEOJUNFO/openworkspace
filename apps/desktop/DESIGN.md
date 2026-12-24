@@ -36,7 +36,7 @@ Both ways end in the same call, and in a session of the desktop's own.
 
 **The desktop asks.** It makes a secret and a state, listens on a free port of `127.0.0.1`, and opens `<origin>/#/desktop?challenge=…&state=…&port=…&device=…` in the browser. The page has the person sign in where they are not, then shows the account, the organization, the computer's name and what connecting means. Connect answers with a code and sends the browser to `http://127.0.0.1:<port>/connected?code=…&state=…`. Cancel sends it there with `error=declined`. The desktop checks the state, sends the browser back to `<origin>/#/desktop?ended=connected` or `ended=declined`, where the page says that it can be closed, and exchanges the code with its secret.
 
-**The page asks.** "Open in the desktop app" makes a code that is bound to no secret, and opens `open-workspace://connect?server=…&code=…&open=…`. The desktop shows the address and connects only when the person clicks. A desktop that is connected to that address already drops the code and opens the place. The account menu offers it in a browser that has connected a desktop before, and "Get the desktop app" to everyone on a computer the client runs on.
+**The page asks.** "Open in the desktop app" makes a code that is bound to no secret, and opens `open-workspace://connect?server=…&account=…&code=…&open=…`. The desktop shows the address and the account, says so where the address is not encrypted, and sends nothing before the person clicks. Anyone can write such a link: one whose code leads to another account than it names connects nothing. A desktop that is connected to that address already drops the code and opens the place; one that moves to another workspace is signed out of the first. The account menu offers it in a browser that has connected a desktop before, and "Get the desktop app" to everyone on a computer the client runs on.
 
 | Call | Who | Does |
 | --- | --- | --- |
@@ -149,7 +149,7 @@ The client asks the workspace it is connected to twenty seconds after its start 
 2. names the client's product, and
 3. has a newer version than its own.
 
-It then fetches the package, compares its size and hash, and waits for the person to restart. A workspace, or whoever stands between, can hold an update back and cannot make one or lead the client back to an old version. A build without a key takes no updates, and says so. macOS and Windows check their own signatures besides.
+It then fetches the package, compares its size and hash, and waits for the person to restart. A workspace, or whoever stands between, can hold an update back and cannot make one or lead the client back to an old version. A build without a key takes no updates, and says so. The signatures of macOS and Windows are for the package a person fetches by hand; the client itself goes by the description's. The folder of an archive is replaced as a whole, so one that holds a person's own files too is left alone, and the client says why.
 
 TLS stays with `ring`: `aws-lc-rs` offers a post-quantum key exchange and needs CMake and NASM on every computer that builds the client.
 
