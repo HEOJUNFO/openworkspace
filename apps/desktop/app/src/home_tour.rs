@@ -131,6 +131,33 @@ fn on_a_new_computer() {
         tour.wait("agent-head");
         tour.shot("3-agent");
         assert_eq!(store.choice("computerOffered"), Some(true));
+        // A document of the sync folder opens here, and one of another workspace says where it belongs.
+        let of =
+            |address: &str, id: &str| Arriving::Document(DocumentLink::new(address, id, "slide"));
+        let (here, id) = tour.update(|_, cx| {
+            let api = Workspace::of(cx).api.clone();
+            let found = api
+                .call_value(
+                    "drive.file.search",
+                    &serde_json::json!({ "query": "Globex renewal" }),
+                )
+                .unwrap();
+            let files = found["files"].as_array().unwrap();
+            let file = files.iter().find(|file| file["name"] == "Globex renewal");
+            let id = file.expect("the demo's file")["id"].as_str().unwrap();
+            (api.address().to_string(), id.to_owned())
+        });
+        tour.update(|window, cx| {
+            home.update(cx, |home, cx| {
+                home.arrive(of("https://other.example", &id), window, cx)
+            })
+        });
+        tour.shot("4-of-another-workspace");
+        tour.update(|window, cx| {
+            home.update(cx, |home, cx| home.arrive(of(&here, &id), window, cx))
+        });
+        tour.wait("tab Globex renewal");
+        tour.shot("5-document");
         drop(home);
     }
 }

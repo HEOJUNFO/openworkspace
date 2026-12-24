@@ -3,9 +3,11 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod apps;
+mod arriving;
 mod first_run;
 mod home;
 
+use arriving::Arriving;
 use first_run::Services;
 use futures_channel::mpsc;
 use futures_util::StreamExt;
@@ -15,7 +17,7 @@ use gpui::{
 };
 use gpui_component::{Root, TitleBar};
 use home::Home;
-use ows_client::{Address, Client, Keychain, Link, Store};
+use ows_client::{Address, Client, Keychain, Store};
 use ows_computer::{Installed, once, reports, start_up, update};
 use ows_shell::{Appearance, keeps_running};
 use ows_ui::{Language, Look, assets::Assets};
@@ -33,7 +35,7 @@ const QUIT: &str = if cfg!(target_os = "macos") {
 /// How the client was started.
 #[derive(Default)]
 struct Start {
-    /// The page's link, where the system hands it over as an argument (Windows and Linux).
+    /// The page's link or a document, where the system hands it over as an argument (Windows and Linux).
     link: Option<String>,
     /// With the computer: no window comes up before the person asks for it.
     background: bool,
@@ -60,8 +62,7 @@ impl Start {
                 "--version" => start.version = true,
                 "--once" => start.once = true,
                 start_up::BACKGROUND => start.background = true,
-                link if Link::parse(link).is_some() => start.link = Some(argument),
-                _ => {}
+                _ => start.link = Arriving::words(argument).or(start.link),
             }
         }
         start
@@ -124,7 +125,7 @@ fn main() {
     let from_system = links.clone();
     // macOS hands a link over as an event, also to the client that is running already.
     application.on_open_urls(move |urls| {
-        for link in urls.iter().filter_map(|url| Link::parse(url)) {
+        for link in urls.iter().filter_map(|url| Arriving::read(url)) {
             let _ = from_system.unbounded_send(link);
         }
     });
@@ -132,7 +133,7 @@ fn main() {
     if let Some(first) = first {
         let links = links.clone();
         first.listen(move |words| {
-            if let Some(link) = Link::parse(&words) {
+            if let Some(link) = Arriving::read(&words) {
                 let _ = links.unbounded_send(link);
             }
             asked.unbounded_send(()).is_ok()
@@ -140,7 +141,7 @@ fn main() {
     }
     // The person opens an application that has no window in front: from the Dock, or by starting it again.
     application.on_reopen(show);
-    if let Some(link) = start.link.as_deref().and_then(Link::parse) {
+    if let Some(link) = start.link.as_deref().and_then(Arriving::read) {
         let _ = links.unbounded_send(link);
     }
     application.run(move |cx: &mut App| {
@@ -229,7 +230,7 @@ fn main() {
                 .spawn(cx, async move |cx| {
                     while let Some(link) = arriving.next().await {
                         let taken =
-                            view.update_in(cx, |home, window, cx| home.open_link(link, window, cx));
+                            view.update_in(cx, |home, window, cx| home.arrive(link, window, cx));
                         if taken.is_err() {
                             break;
                         }

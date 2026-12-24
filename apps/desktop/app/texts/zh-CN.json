@@ -35,6 +35,7 @@
   "error.untrusted": "无法与 {address} 建立安全连接：这台电脑不信任其证书，或该地址没有证书。工作区的管理员可以告诉你如何信任它。",
   "error.workspaceTooOld": "{address} 的工作区版本过旧，无法用于此应用。请联系管理员更新。",
   "link.connect": "连接",
+  "link.elsewhere": "这个文档属于 {address} 的工作区。把客户端连接到那个工作区后才能打开。",
   "link.lead": "有链接请求将此应用连接到 {address}。仅当这是你的工作区时才继续。",
   "link.title": "连接到此工作区？",
   "plain.connect": "不加密并连接",

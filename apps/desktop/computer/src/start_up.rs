@@ -111,9 +111,21 @@ pub fn register(installed: &Installed) -> io::Result<()> {
         icons.join("open-workspace.png"),
     )?;
     std::fs::write(&entry, text)?;
-    let scheme = "x-scheme-handler/open-workspace";
+    // The kind of the sync folder's documents. An archive of an earlier version has no such file.
+    let kinds = share.join("mime");
+    if let Ok(kind) = std::fs::read(installed.part("open-workspace.xml")) {
+        std::fs::create_dir_all(kinds.join("packages"))?;
+        std::fs::write(kinds.join("packages/open-workspace.xml"), kind)?;
+        let _ = std::process::Command::new("update-mime-database")
+            .arg(&kinds)
+            .status();
+    }
     std::process::Command::new("xdg-mime")
-        .args(["default", "open-workspace.desktop", scheme])
+        .args(["default", "open-workspace.desktop"])
+        .args([
+            "x-scheme-handler/open-workspace",
+            "application/x-open-workspace-document",
+        ])
         .status()?;
     Ok(())
 }

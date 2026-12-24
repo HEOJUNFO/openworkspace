@@ -173,6 +173,41 @@ ${entries}	<key>CFBundleLocalizations</key>
 			</array>
 		</dict>
 	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>${NAME} document</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>${ID}.document</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>${ID}.document</string>
+			<key>UTTypeDescription</key>
+			<string>${NAME} document</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>owlink</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 </dict>
@@ -234,7 +269,7 @@ function linux(work: string, program: string, ows: string, calls: string, arch: 
     chmodSync(join(folder, name), 0o755);
   }
   copyFileSync(join(client, "app/icons/256.png"), join(folder, "open-workspace.png"));
-  copyFileSync(join(client, "package/open-workspace.desktop"), join(folder, "open-workspace.desktop"));
+  for (const name of ["open-workspace.desktop", "open-workspace.xml"]) copyFileSync(join(client, "package", name), join(folder, name));
   writeFileSync(join(folder, "package"), "tar.gz\n");
   run("tar", ["--owner=0", "--group=0", "-czf", named("tar.gz"), "-C", work, "open-workspace"]);
 
@@ -246,6 +281,8 @@ function linux(work: string, program: string, ows: string, calls: string, arch: 
   symlinkSync("/opt/open-workspace/open-workspace", join(deb, "usr/bin/open-workspace"));
   mkdirSync(join(deb, "usr/share/applications"), { recursive: true });
   writeFileSync(join(deb, "usr/share/applications/open-workspace.desktop"), readFileSync(join(client, "package/open-workspace.desktop"), "utf8").replace("PROGRAM", "/opt/open-workspace/open-workspace"));
+  mkdirSync(join(deb, "usr/share/mime/packages"), { recursive: true });
+  copyFileSync(join(client, "package/open-workspace.xml"), join(deb, "usr/share/mime/packages/open-workspace.xml"));
   for (const size of [48, 128, 256, 512]) {
     const icons = join(deb, `usr/share/icons/hicolor/${size}x${size}/apps`);
     mkdirSync(icons, { recursive: true });

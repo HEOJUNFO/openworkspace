@@ -6444,12 +6444,14 @@ dependencies = [
  "ows-projects",
  "ows-shell",
  "ows-sites",
+ "ows-sync",
  "ows-sync-folder",
  "ows-todos",
  "ows-ui",
  "ows-web",
  "ows-workbench",
  "serde_json",
+ "url",
  "winresource",
 ]
 

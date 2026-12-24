@@ -2,13 +2,15 @@
 
 use crate::{
     apps,
+    arriving::Arriving,
     first_run::{Connected, FirstRun, Services},
 };
 use gpui::{AnyView, Context, Entity, Render, Subscription, Window, div, prelude::*};
 use gpui_component::{TitleBar, WindowExt, notification::Notification};
-use ows_client::{Api, Link, Store};
+use ows_client::{Address, Api, Link, Store};
 use ows_computer::reports::Report;
 use ows_shell::{Begin, Ended, Setup, Shell, report};
+use ows_sync::link::DocumentLink;
 use ows_ui::{Paints, Route, Words, Workspace, parts::column, work};
 use std::time::Duration;
 
@@ -26,6 +28,8 @@ pub struct Home {
     report: Option<Report>,
     /// Where a link leads, once the workspace is open.
     open: Option<String>,
+    /// A document that was opened before the workspace was.
+    document: Option<DocumentLink>,
     _connected: Subscription,
 }
 
@@ -48,6 +52,7 @@ impl Home {
             setup: None,
             report: None,
             open: None,
+            document: None,
             _connected,
         }
     }
@@ -117,6 +122,9 @@ impl Home {
                     if let Some(place) = this.open.take() {
                         this.go(&place, window, cx);
                     }
+                    if let Some(document) = this.document.take() {
+                        this.open_document(document, window, cx);
+                    }
                     cx.notify();
                 }
                 Err(error) => this
@@ -151,9 +159,39 @@ impl Home {
         }
     }
 
-    /// A link of the page: to a place of the workspace that is open, or from one the person is not connected to yet.
-    pub fn open_link(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn arrive(&mut self, what: Arriving, window: &mut Window, cx: &mut Context<Self>) {
         cx.activate(true);
+        match what {
+            Arriving::Link(link) => self.open_link(link, window, cx),
+            Arriving::Document(document) => self.open_document(document, window, cx),
+        }
+    }
+
+    /// A document of the sync folder. The file may have come from anyone, so it opens in the workspace the person is
+    /// connected to and leads to no other.
+    fn open_document(
+        &mut self,
+        document: DocumentLink,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.shell.is_none() {
+            self.document = Some(document);
+            return;
+        }
+        let Ok(address) = Address::parse(&document.address) else {
+            return;
+        };
+        if *Workspace::of(cx).api.address() == address {
+            return self.go(&format!("#/file/{}", document.file), window, cx);
+        }
+        let address = address.name().as_str().into();
+        let text = cx.text_with("link.elsewhere", &[("address", address)]);
+        window.push_notification(Notification::warning(text), cx);
+    }
+
+    /// A link of the page: to a place of the workspace that is open, or from one the person is not connected to yet.
+    fn open_link(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
         let here = self.shell.is_some() && *Workspace::of(cx).api.address() == link.address;
         if here {
             if let Some(place) = &link.open {

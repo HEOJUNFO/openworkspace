@@ -35,6 +35,7 @@
   "error.untrusted": "The connection to {address} could not be secured: this computer does not trust its certificate, or the address has none. Whoever runs the workspace can tell you how to trust it.",
   "error.workspaceTooOld": "The workspace at {address} is too old for this app. Ask whoever runs it to update it.",
   "link.connect": "Connect",
+  "link.elsewhere": "This document belongs to the workspace at {address}. Connect this app to it to open the document.",
   "link.lead": "A link asks to connect this app to {address}. Continue only if this is your workspace.",
   "link.title": "Connect to this workspace?",
   "plain.connect": "Connect without encryption",

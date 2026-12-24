@@ -7,5 +7,5 @@ Exec=PROGRAM %u
 Icon=open-workspace
 Terminal=false
 Categories=Office;Network;
-MimeType=x-scheme-handler/open-workspace;
+MimeType=x-scheme-handler/open-workspace;application/x-open-workspace-document;
 StartupWMClass=io.openworkspace.desktop
