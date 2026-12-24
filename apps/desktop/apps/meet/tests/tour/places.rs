@@ -1,7 +1,7 @@
 //! The places on the left, and starting and joining meetings.
 
 use super::{Style, ask, begin, moment, prepared, until_told, walks};
-use ows_ui::tour::Tour;
+use ows_ui::{When, tour::Tour};
 use serde_json::json;
 
 walks! {
@@ -81,11 +81,13 @@ fn keys(style: Style) {
     let Some(mut tour) = begin(style) else {
         return;
     };
-    let made = ask(
-        &mut tour,
-        "meet.meeting.create",
-        json!({ "title": "Tour of the keys" }),
-    );
+    // At the beginning of the day it stands at the top, however much there is on that day.
+    let today = tour.update(|_, cx| cx.clock().now()).start_of_day();
+    let start = today.unwrap().timestamp().as_millisecond();
+    let asked = json!({
+        "title": "Tour of the keys", "start": start, "end": start + 30 * 60_000, "timeZone": "UTC",
+    });
+    let made = ask(&mut tour, "meet.meeting.create", asked);
     tour.wait("meeting Tour of the keys");
     let id = made["meeting"]["id"].as_str().unwrap();
     let renamed = json!({ "meeting": id, "title": "Tour of the keys, renamed" });
