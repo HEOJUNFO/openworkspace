@@ -185,18 +185,16 @@ interface Found<C> { action: MenuAction<C>; label: string; path: string }
 /** Every entry of the menus that runs something, with the menus it sits under. */
 function flatten<C>(menus: MenuGroup<C>[], context: C, messages: string, locale: Locale) {
   const found: Found<C>[] = [];
-  const walk = (entries: MenuGroup<C>["entries"], path: string) => {
+  const walk = (entries: MenuGroup<C>["entries"], path: string, parentBlock?: UnavailableReason) => {
     for (const entry of entries) {
       if (entry === "separator") continue;
       const label = entryLabel(messages, entry, locale, context);
-      if (entry.children) {
-        if (entry.run) found.push({ action: entry, label, path });
-        walk(entry.children, `${path} › ${label}`);
-      } else if (entry.panel && !entry.run) {
-        continue;
-      } else {
-        found.push({ action: entry, label, path });
+      // Search skips the submenu trigger, so its restrictions must travel with its actions.
+      if (entry.run || (!entry.children && !entry.panel)) {
+        const action = parentBlock ? { ...entry, blocked: () => parentBlock } : entry;
+        found.push({ action, label, path });
       }
+      if (entry.children) walk(entry.children, `${path} › ${label}`, parentBlock || entry.blocked?.(context) || undefined);
     }
   };
   for (const group of menus) walk(group.entries, groupLabel(messages, group, locale));
