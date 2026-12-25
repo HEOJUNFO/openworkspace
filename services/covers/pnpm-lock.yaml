@@ -198,11 +198,11 @@ importers:
         specifier: link:../../modules/media/contracts
         version: link:../../modules/media/contracts
       '@univer-cli/unit-screenshot':
-        specifier: 1.7.0-alpha.2
-        version: 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
+        specifier: 1.7.0
+        version: 1.7.0(react@19.3.1)(rxjs@7.8.2)
       '@univer-cli/univer-render-runtime':
-        specifier: 1.7.0-alpha.2
-        version: 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
+        specifier: 1.7.0
+        version: 1.7.0(react@19.3.1)(rxjs@7.8.2)
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -384,66 +384,66 @@ packages:
   '@types/node@22.20.5':
     resolution: {integrity: sha512-U2+DNr+wSjpsTS/wZGYHq7GcwfuSmKiKvoPvK22zwTlRhU91yOniN4qRR5KhIjvif7ysw/dz/hKmfDH0Ris4aA==}
 
-  '@univer-cli/unit-screenshot@1.7.0-alpha.2':
-    resolution: {integrity: sha512-INwYfGyczuit1FKMNI6k8WYOUxOIBztcAYY8ir0NCJFvdKQ50rjOQHbxd6M0as+R3zQRwtwnUm8WQt9KZn4Jxg==}
+  '@univer-cli/unit-screenshot@1.7.0':
+    resolution: {integrity: sha512-lsZPyumrmsVGB9kqv0QC8ZzPPDaiwQgj83xgMYC7iAk/mGq3KY5PU+xUEdKYrT8ScVN+COiJIEutq8lipYnhlg==}
 
-  '@univer-cli/univer-render-runtime@1.7.0-alpha.2':
-    resolution: {integrity: sha512-rbJ7OAjYSE9b7/b/kBlR5w942iTYdnrwrQSyOroLwnrsmYyVfPIJo4lkIMFRxZ37T4MQqr5pTRV2Jl0WuACqBQ==}
+  '@univer-cli/univer-render-runtime@1.7.0':
+    resolution: {integrity: sha512-5hibVEwfoapZVs7Wve7DFCtcFF68Gi7W/hxZNx3sXeX93dkNu7/SzTHqWA3hUQ6CcQpIZ2VqEDfIav7bOu70FQ==}
 
-  '@univerjs-pro/boards@1.7.0-alpha.2':
-    resolution: {integrity: sha512-Tw2WL3CP3zpQh4XtbNekgn0aG1FENhHNeYB4yJMnnCFhRUboakzzM1GhKT/VoCeNa4ve+WrXK3icywG5eTTvSA==}
+  '@univerjs-pro/boards@1.7.0':
+    resolution: {integrity: sha512-ZWEu0TaP/oNJorppvarYSOwCWoAfDEBuCG6fosrY3KTZC2FnO2DEJwnXAFTG2+W6LtERAJne/106cM8xUahBRw==}
     peerDependencies:
       rxjs: '>=7.0.0'
 
-  '@univerjs-pro/engine-shape@1.7.0-alpha.2':
-    resolution: {integrity: sha512-kkbcazAAqxphLtR6GEpLUAMr2VePCPm5smdfx3g3y2b8/0j1wh6a7ywvF8GSyA8ZHmiR0HdaGawYOooYuV5dQg==}
+  '@univerjs-pro/engine-shape@1.7.0':
+    resolution: {integrity: sha512-djtPrVpPQo86UdjNp3vFcevJuZWdAoQoiSZYu4MXzkjmp8t2a06NxgKQDOeNg0OzY5oDIrDJat8NwlABR+ufvg==}
 
-  '@univerjs-pro/ink@1.7.0-alpha.2':
-    resolution: {integrity: sha512-mIBSYnBCnoyjNJTFFFSHYe4CURZIywV/SOzImuz+ceoH9qk2dTUnDC7sS/08EVjwunV9NucnlmBpvC8k6qszig==}
+  '@univerjs-pro/ink@1.7.0':
+    resolution: {integrity: sha512-0kTgnhQyEi0KcVVWglP5MT0hlPWoM/yfVi7kkzKXtor2SnwZcfupfiE6ibHZW8UakSkKbOAMdVsnQWvsDpxs2w==}
 
-  '@univerjs-pro/license@1.7.0-alpha.2':
-    resolution: {integrity: sha512-cZzI4b6qNJ6bOrT53C/OVEuPg1auLBMIp98zUa9/hqFZJ2apSNYiaOYUPP348DVpS26YMoaJRuf0otpPrdEgkQ==}
+  '@univerjs-pro/license@1.7.0':
+    resolution: {integrity: sha512-fbCio2+JdXl7A0LLdnWjxwjxboxuJDbFoTzkAmfGT/UZSz/fXCr9zR42Hz+88g2LiaMsZbUTdVAur2Q352kD2g==}
     peerDependencies:
       rxjs: '>=7.0.0'
 
-  '@univerjs-pro/slides@1.7.0-alpha.2':
-    resolution: {integrity: sha512-PZZ5E5QjeQswOGjLROnVEVzjFNoOw2YYkZ/eYx0/MX7+PTOpFXleKRoEbXZfwHzSqxJQpF0Un5gJwDake/tD7g==}
+  '@univerjs-pro/slides@1.7.0':
+    resolution: {integrity: sha512-8Gefgv23CJHOU10kBPsztyyG7Fgm/anb5c+/XixwPTwrLG1caACGlI6fH8JOjvC9+n2HpUmIzQYa2n2YRFXtQQ==}
     peerDependencies:
       rxjs: '>=7.0.0'
 
-  '@univerjs/core@1.7.0-alpha.2':
-    resolution: {integrity: sha512-JA2jQLdoHcACVmMCv9P4qma7hsl0HpiWABhz+LTvySWc5mVmMvD77u6DJtmSfoAVjDLok+3X5sVTo/V6z+S5sw==}
+  '@univerjs/core@1.7.0':
+    resolution: {integrity: sha512-4z0f8j0JvYkJdQA0sTGH6+j1Qj05SEoXxikMwzhqWlqBIj9ZzB+sXASc509nL88maSScGbx4OJh1/Vnal0ssUw==}
     peerDependencies:
       rxjs: '>=7.0.0'
 
-  '@univerjs/drawing@1.7.0-alpha.2':
-    resolution: {integrity: sha512-/gKrqj8xvIs3fOQ6L0DLPhhRGKppwhGndOdhZNCn2wscqHsrbL4ntnvpKElxHJNFS+z1onkqSpaYoqmxyAVO6A==}
+  '@univerjs/drawing@1.7.0':
+    resolution: {integrity: sha512-5nD84oF8eLT2LU8GXUp7vymlglw48fD2Mwxvah26ygmGmClG4E2FoJ1ASL2CBUb/MKn0io8rGPOw1G5Z32C/ag==}
     peerDependencies:
       rxjs: '>=7.0.0'
 
-  '@univerjs/engine-formula@1.7.0-alpha.2':
-    resolution: {integrity: sha512-Xg82KvKnhS7RQaGwJ/htg/ymdVndfcwtjiwREiEN6rYdaNTQbs8ELoJ2K4GYJxi9oMugc9VywU9OshSMaGMphQ==}
+  '@univerjs/engine-formula@1.7.0':
+    resolution: {integrity: sha512-bWNb2IsUi1cITv5DY4jG7dgwOR2XsbigovuT9AfXkGuPS1MkiP4LBgQShGKezFvT67y1bYuiNJ4fh2UwNji1LA==}
     peerDependencies:
       rxjs: '>=7.0.0'
 
-  '@univerjs/engine-render@1.7.0-alpha.2':
-    resolution: {integrity: sha512-5VX1jBVrBXedkgixEWsC4Mr9IDycbEylkRCyeL/YuUJZMDIGFRyS74ZAgXfPmTJiNfbCFvysBqqP9BSGfsABNg==}
+  '@univerjs/engine-render@1.7.0':
+    resolution: {integrity: sha512-84Apzg6xETZfxJAKISkEDhMTaBfwM00yt1Sf6xGcQGatxVCHs5cPwId3+V5eWpVxQL6gE4flLvUieS8hTP8PAg==}
     peerDependencies:
       rxjs: '>=7.0.0'
 
   '@univerjs/icons-svg@1.53.0':
     resolution: {integrity: sha512-j4o+P7IaYfvSvQUmVTTmIFZI3zHAeOM+/4HQzfET0J5jfYLmTgGVxGtG7BNoJBAXAmlayypV+tW5kugA+TyKvw==}
 
-  '@univerjs/protocol@1.7.0-alpha.2':
-    resolution: {integrity: sha512-wCOA2TShhN/f7+lKgg+EPj8TDugzsg5+E7IBmyZREcNI7YLNZnT7BthYUzZbXVoy1+v0f89NCbB+ubUrb+hNXw==}
+  '@univerjs/protocol@1.7.0':
+    resolution: {integrity: sha512-xMi2sGwLTuLqpTpMr/V+x46wzxnh/2hHuY3j0I6NhYFgDw2H634ocHyyNKw3AEpsycjVewFICkqcwn7rggBu7A==}
 
-  '@univerjs/rpc@1.7.0-alpha.2':
-    resolution: {integrity: sha512-3wjvxQXTQXjFugGHVLDLe6Cpv9lHG2dzMNuPmsAilVz/THlKPn6PIEkVL3vwpRuIBvPhiEjddG1t50OYu2aybQ==}
+  '@univerjs/rpc@1.7.0':
+    resolution: {integrity: sha512-dZwXK0HFW/qtMdwmuEO6IjLplnIloYEQ9R4RcfDrs8zqqt3KeJT1KR4AkpQyw2IdeKF6xFhr4mUrsUW54mErYw==}
     peerDependencies:
       rxjs: '>=7.0.0'
 
-  '@univerjs/themes@1.7.0-alpha.2':
-    resolution: {integrity: sha512-F58cXEEGCHuDyqA1Oi8R9HQBGl519kyN3GXJ7XnzF0KYMUuge+387q5Lz0ofjPfG/L0fKRvwJAhfyLkrBy0SiQ==}
+  '@univerjs/themes@1.7.0':
+    resolution: {integrity: sha512-ZOy8B4HAoFA3plNgmCsxbbEfAxe9+31tkVbzq1+GlxR5AwrnqP/jmsZPg8YURnEF5/fcWOpadIDAGWCPz3yc0w==}
 
   '@wendellhu/redi@1.1.3':
     resolution: {integrity: sha512-XjSi+q350RzOE0WCHB1tspodtdmtzdpMlscOQvlDY27IFft5Pm/nbzsBnTX5Wg5vjtLM/T3ehlJ98wXhqN9xfg==}
@@ -934,9 +934,9 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
-  '@univer-cli/unit-screenshot@1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)':
+  '@univer-cli/unit-screenshot@1.7.0(react@19.3.1)(rxjs@7.8.2)':
     dependencies:
-      '@univer-cli/univer-render-runtime': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
+      '@univer-cli/univer-render-runtime': 1.7.0(react@19.3.1)(rxjs@7.8.2)
     transitivePeerDependencies:
       - bufferutil
       - proxy-agent
@@ -945,12 +945,12 @@ snapshots:
       - utf-8-validate
       - yauzl
 
-  '@univer-cli/univer-render-runtime@1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)':
+  '@univer-cli/univer-render-runtime@1.7.0(react@19.3.1)(rxjs@7.8.2)':
     dependencies:
       '@puppeteer/browsers': 3.2.7
-      '@univerjs-pro/boards': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs-pro/slides': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/core': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs-pro/boards': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs-pro/slides': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/core': 1.7.0(react@19.3.1)(rxjs@7.8.2)
       puppeteer-core: 25.18.1
     transitivePeerDependencies:
       - bufferutil
@@ -960,62 +960,62 @@ snapshots:
       - utf-8-validate
       - yauzl
 
-  '@univerjs-pro/boards@1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)':
+  '@univerjs-pro/boards@1.7.0(react@19.3.1)(rxjs@7.8.2)':
     dependencies:
-      '@univerjs-pro/engine-shape': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs-pro/ink': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs-pro/license': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/core': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/drawing': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/engine-render': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/protocol': 1.7.0-alpha.2
+      '@univerjs-pro/engine-shape': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs-pro/ink': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs-pro/license': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/core': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/drawing': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/engine-render': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/protocol': 1.7.0
       rxjs: 7.8.2
     transitivePeerDependencies:
       - react
 
-  '@univerjs-pro/engine-shape@1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)':
+  '@univerjs-pro/engine-shape@1.7.0(react@19.3.1)(rxjs@7.8.2)':
     dependencies:
-      '@univerjs-pro/license': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/core': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/engine-formula': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/engine-render': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs-pro/license': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/core': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/engine-formula': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/engine-render': 1.7.0(react@19.3.1)(rxjs@7.8.2)
     transitivePeerDependencies:
       - react
       - rxjs
 
-  '@univerjs-pro/ink@1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)':
+  '@univerjs-pro/ink@1.7.0(react@19.3.1)(rxjs@7.8.2)':
     dependencies:
-      '@univerjs-pro/engine-shape': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs-pro/license': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/core': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs-pro/engine-shape': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs-pro/license': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/core': 1.7.0(react@19.3.1)(rxjs@7.8.2)
     transitivePeerDependencies:
       - react
       - rxjs
 
-  '@univerjs-pro/license@1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)':
+  '@univerjs-pro/license@1.7.0(react@19.3.1)(rxjs@7.8.2)':
     dependencies:
-      '@univerjs/core': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/engine-render': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/core': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/engine-render': 1.7.0(react@19.3.1)(rxjs@7.8.2)
       rxjs: 7.8.2
     transitivePeerDependencies:
       - react
 
-  '@univerjs-pro/slides@1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)':
+  '@univerjs-pro/slides@1.7.0(react@19.3.1)(rxjs@7.8.2)':
     dependencies:
-      '@univerjs-pro/engine-shape': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs-pro/license': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/core': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/drawing': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/engine-render': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/protocol': 1.7.0-alpha.2
+      '@univerjs-pro/engine-shape': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs-pro/license': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/core': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/drawing': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/engine-render': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/protocol': 1.7.0
       rxjs: 7.8.2
     transitivePeerDependencies:
       - react
 
-  '@univerjs/core@1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)':
+  '@univerjs/core@1.7.0(react@19.3.1)(rxjs@7.8.2)':
     dependencies:
-      '@univerjs/protocol': 1.7.0-alpha.2
-      '@univerjs/themes': 1.7.0-alpha.2
+      '@univerjs/protocol': 1.7.0
+      '@univerjs/themes': 1.7.0
       '@wendellhu/redi': 1.1.3(react@19.3.1)
       kdbush: 4.1.0
       lodash-es: 4.18.1
@@ -1024,26 +1024,26 @@ snapshots:
     transitivePeerDependencies:
       - react
 
-  '@univerjs/drawing@1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)':
+  '@univerjs/drawing@1.7.0(react@19.3.1)(rxjs@7.8.2)':
     dependencies:
-      '@univerjs/core': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/core': 1.7.0(react@19.3.1)(rxjs@7.8.2)
       rxjs: 7.8.2
     transitivePeerDependencies:
       - react
 
-  '@univerjs/engine-formula@1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)':
+  '@univerjs/engine-formula@1.7.0(react@19.3.1)(rxjs@7.8.2)':
     dependencies:
-      '@univerjs/core': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
-      '@univerjs/rpc': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/core': 1.7.0(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/rpc': 1.7.0(react@19.3.1)(rxjs@7.8.2)
       decimal.js: 10.6.0
       rxjs: 7.8.2
     transitivePeerDependencies:
       - react
 
-  '@univerjs/engine-render@1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)':
+  '@univerjs/engine-render@1.7.0(react@19.3.1)(rxjs@7.8.2)':
     dependencies:
       '@floating-ui/dom': 1.8.0
-      '@univerjs/core': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/core': 1.7.0(react@19.3.1)(rxjs@7.8.2)
       '@univerjs/icons-svg': 1.53.0
       franc-min: 6.2.0
       rxjs: 7.8.2
@@ -1052,18 +1052,18 @@ snapshots:
 
   '@univerjs/icons-svg@1.53.0': {}
 
-  '@univerjs/protocol@1.7.0-alpha.2':
+  '@univerjs/protocol@1.7.0':
     dependencies:
       '@grpc/grpc-js': 1.14.7
 
-  '@univerjs/rpc@1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)':
+  '@univerjs/rpc@1.7.0(react@19.3.1)(rxjs@7.8.2)':
     dependencies:
-      '@univerjs/core': 1.7.0-alpha.2(react@19.3.1)(rxjs@7.8.2)
+      '@univerjs/core': 1.7.0(react@19.3.1)(rxjs@7.8.2)
       rxjs: 7.8.2
     transitivePeerDependencies:
       - react
 
-  '@univerjs/themes@1.7.0-alpha.2': {}
+  '@univerjs/themes@1.7.0': {}
 
   '@wendellhu/redi@1.1.3(react@19.3.1)':
     optionalDependencies:

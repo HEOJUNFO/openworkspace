@@ -71,7 +71,7 @@ test("edits and restores a spreadsheet with a live formula and custom formatting
   await size.fill("16");
   await size.press("Enter");
   const exported = await downloadSnapshot(page);
-  expect(exported.sdk).toBe("1.7.0-alpha.2");
+  expect(exported.sdk).toBe("1.7.0");
   const sheet = exported.data.sheets[exported.data.sheetOrder[0]];
   expect(sheet.cellData[1][1].v).toBe("Revised sales");
   expect(sheet.cellData[4][1]).toMatchObject({ f: "=SUM(D17:D28)", v: 1336900 });
