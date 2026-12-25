@@ -44,6 +44,8 @@ On 2026-11-19, in a window 2152px wide, the sizes and the order of the toolbar w
 | Ends | On the left, a 100×38 "Menus" search box (Alt+/) that lists matching menu entries as you type. On the right, Docs has the editing mode ("Editing"), and all three have the arrow that hides the menus (Ctrl+Shift+F) | The same. The search box lists up to 8 matching entries with the menu each is in; Enter runs one; an unavailable entry is disabled. In the editing mode only Editing can be chosen; Suggesting and Viewing are disabled (the SDK has no suggesting mode, and the read-only view is not connected). Hiding the menus hides title and menu bar and leaves the toolbar |
 | Order | Zoom is in the first group with no separator before it. In Docs, align through clear formatting is one group. In Slides, Background and Transition are each set apart by separators | The same |
 
+Alt+/ focuses menu search. Each word can match the command or its menu path, with at least one match in the command itself. For example, “SmartArt colors” goes to Change colors for one editable diagram. Without a diagram, “SmartArt” puts the insertion gallery first. Selection tools disappear from search when the selection no longer applies. Enter opens a matching picker with keyboard focus. An action inside a custom panel stays in its owner’s menu for confirmation. Escape dismisses the panel.
+
 Entries by product, with · between groups:
 
 | Product | Google's toolbar | This application |

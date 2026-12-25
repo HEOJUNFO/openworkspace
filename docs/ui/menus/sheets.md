@@ -47,6 +47,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | Google's entry | Verdict | How, or why not | Verified |
 | --- | --- | --- | --- |
 | Object list | Available | The drawing plugin opens the Layers panel. | Panel opens |
+| Print layout | Editable spreadsheet | Opens the print grid sidebar supplied by Univer. | The sidebar showed paper size, margins, orientation and repeated rows and columns. |
 | Show › Gridlines | Available | `ToggleGridlinesCommand` | Verified |
 | Show › Protected ranges | Available | `sheet-permission.operation.openPanel` | The protection panel opens and lists the sheet's protected ranges, answered by the workspace (PP1) |
 | Show › Crosshair highlight | Added | `sheet.operation.toggle-crosshair-highlight`. Not at Google; follows the reading mode of WPS | `getCrosshairHighlightEnabled()` is true |
@@ -88,6 +89,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | Number › 9 common formats | Available | Facade `setNumberFormat` | Verified |
 | Number › Custom number format | Available | `sheet.operation.open.numfmt.panel` | The number format panel opens |
 | Text, Alignment, Wrapping, Rotation, Font size, Merge cells | Available | Facade methods. Vertical alignment shows its check as well | Verified |
+| Wrapping › Shrink to fit | Editable cell | The SDK supplies the current toggle and `sheet.command.set-shrink-to-fit`. | The saved style includes `stf: 1`. |
 | Convert to table | Available | `sheet.operation.open-table-selector` (`format.convert-to-table`); context-aware disabled with `selection` reason when the range is empty, single-row, merged, or overlaps an existing table or pivot table; cancelling the selector clears without error | Verified |
 | Conditional formatting | Available | `sheet.operation.open.conditional.formatting.panel` | The rule manager opens |
 | Alternating colors | Available | Opens Google Sheets-style non-modal right-side `AlternatingColorsPanel` (Apply to range, Header/Footer toggles, 12 visual 2×6 palettes, custom color pickers, Remove/Reset); supports both ordinary ranges (`RangeThemeStyle`) and Univer Sheet Tables (`TableManager`, `SetSheetTableCommand`, `AddTableThemeCommand`) | Verified |
@@ -102,7 +104,9 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | Sort range › A to Z, Z to A | Available | `sheet.command.sort-range-asc`, `-desc` | Column A becomes apple, fig, kiwi, pear |
 | Sort range › Advanced range sorting options | Available | `sheet.command.sort-range-custom` | The custom sort dialog ⚠ Only the command's success was confirmed |
 | Create a filter | Available | `sheet.command.smart-toggle-filter`. With a filter in place the label reads "Remove filter" | The filter's range is `A1:C5`, and it is removed when run again |
-| Add a slicer | Available | `sheet.operation.open-slicer-insert-dialog`. The SDK refuses when the selection is not inside a table or a pivot table, and the application says that the selection cannot be used | ⚠ Only the refusal was verified |
+| Clear and recalculate filter conditions | Active criteria | Univer decides when the current filter can be cleared or recalculated. | Recalculation kept Rome hidden. Clearing restored the row and kept the filter range. |
+| Add a slicer | Table or pivot table | Opens the SDK’s field picker for a slicer. | A City slicer linked to a table survived reopening. |
+| Timeline | Eligible date field in a pivot table | Uses the timeline variant of the same field picker. | Disabled on an ordinary range. A Date timeline retained its pivot link after reopening. |
 | Protect sheets and ranges | Available | `sheet-permission.operation.openPanel` | The protection panel opens; a protection made there is kept by the workspace and holds for every way in (PP1; [compared with Google Sheets](../editor.md#protected-parts-pp1)) |
 | Named ranges | Available | `sidebar.operation.defined-name` | The defined names panel opens |
 | Data validation | Available | `data-validation.operation.open-validation-panel` | The rule list panel opens |

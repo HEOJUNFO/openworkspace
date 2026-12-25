@@ -73,6 +73,8 @@ Compared with Google Slides, whose menu structure was read from the live product
 
 The SmartArt design submenu measured 260 × 479 px at both 1440 × 900 and 1000 × 620 in Chrome, with 32 px rows. It scrolls vertically when space is tight. The last command, Convert to shapes, is visible at 1000 × 620.
 
+The [menu search](../editor.md#toolbar) opens the same galleries. Slides and Docs use Univer drawing updates for changes to a diagram’s color and style. Two editors opened the same diagram, chose a new color and a new style respectively, then reopened the file. Both copies kept both choices.
+
 The SmartArt picker uses the SDK's own previews and category names in all three editors. At 1440 × 900 in Chrome, the submenu measured 704 × 448 px in the light theme and 706 × 450 px with the dark theme's border.
 
 ## Toolbar
