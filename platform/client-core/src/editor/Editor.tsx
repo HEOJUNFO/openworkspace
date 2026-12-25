@@ -79,7 +79,9 @@ function hasReviewToolbar(file: WorkspaceFile) {
 function menuAllowed(id: string, file: WorkspaceFile) {
   if (id.startsWith("view.watermark.")) return can(file, "canEdit");
   if (id === "file.rename") return can(file, "canEdit");
-  if (hasReviewToolbar(file)) {
+  if (hasReviewToolbar(file) || file.kind === "sheet") {
+    if (file.kind === "sheet" && (id.startsWith("data.") || id.startsWith("view.freeze.")
+      || id.startsWith("view.group.") || id === "view.show.gridlines")) return can(file, "canEdit");
     if (id === "insert.comment") return can(file, "canComment");
     if (id === "file.move") return can(file, "canMove");
     if (id === "file.trash") return can(file, "canTrash");
@@ -699,7 +701,7 @@ function Editor({ file, kind, back, closing, returnTo, reviewOnPhone, form, setD
     const placed = arrangeEditor(kind, loaded.product.menus(loaded.session), loaded.product.toolbar(loaded.session), loaded.product.actions?.(loaded.session) ?? []);
     const restricted = (groups: MenuGroup<EditorContext>[]) => groups.map((group) => ({ ...group, entries: restrictMenus(group.entries, file, panels) }));
     const menus = restricted(placed.menus);
-    const toolbar = hasReviewToolbar(file) ? placed.toolbar.filter(entry => {
+    const toolbar = hasReviewToolbar(file) || file.kind === "sheet" ? placed.toolbar.filter(entry => {
       if (entry === "separator") return can(file, "canEdit");
       if (entry.id === "tool.comment") return can(file, "canComment");
       return can(file, "canEdit") || entry.id === "tool.zoom" || entry.id === "tool.print";
