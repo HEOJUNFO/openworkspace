@@ -10,14 +10,18 @@ import { threadMutation } from "./knowledge-sheet-blocks.ts";
 import { formulaCell } from "./knowledge-sheet.ts";
 
 /** Only the saved snapshot supplies computed results. A value edit can invalidate even a formula on another sheet. */
-export function discardResults(book: IWorkbookData) {
+export function discardResults(book: IWorkbookData, discarded?: Set<ICellData>) {
+  function discard(cell: ICellData) {
+    discarded?.add(cell);
+    delete cell.v;
+    delete cell.p;
+  }
   for (const sheet of Object.values(book.sheets)) {
     const rows = Object.entries(sheet?.cellData ?? {}) as Array<[string, Record<number, ICellData>]>;
     const ranges: IRange[] = [];
     for (const [, row] of rows) for (const cell of Object.values(row)) {
       if (!cell || !formulaCell(cell)) continue;
-      delete cell.v;
-      delete cell.p;
+      discard(cell);
       if (cell.ref) ranges.push(deserializeRangeWithSheet(cell.ref).range);
     }
     // Spill followers carry no formula marker. Sweep populated rows once, even for whole-column references.
@@ -33,8 +37,7 @@ export function discardResults(book: IWorkbookData) {
       for (const [column, cell] of Object.entries(cells)) {
         while (at < active.length && active[at].endColumn < +column) at++;
         if (cell && at < active.length && active[at].startColumn <= +column) {
-          delete cell.v;
-          delete cell.p;
+          discard(cell);
         }
       }
     }

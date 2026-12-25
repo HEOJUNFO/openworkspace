@@ -5,7 +5,7 @@ import { test, type TestContext } from "node:test";
 import { LocaleType, UniverInstanceType } from "@univerjs/core";
 import { ShapeTypeEnum } from "@univerjs-pro/engine-shape";
 import { getSlidesEmptySnapshot, PageElementTypeEnum } from "@univerjs-pro/slides";
-import { ExchangeFormat, exportToBuffer, FormulaCalculationMode, importBuffer } from "@univerjs-pro/exchange-node";
+import { ExchangeFormat, exportToBuffer, importBuffer } from "@univerjs-pro/exchange-node";
 import { fileRef } from "@open-workspace/core/files";
 import { passageAnchorHref } from "@open-workspace/core/anchors";
 import { routes } from "@open-workspace/core/api";
@@ -14,7 +14,9 @@ import { startTestPostgres } from "@open-workspace/database/testing/postgres";
 import { COLLABORATION, type Collaboration } from "@open-workspace/office-server/collaboration";
 import { COLLABORATION_STORAGE, type CollaborationStorage } from "@open-workspace/office-server/storage";
 import { CAPABILITIES, type CapabilityRegistry } from "@open-workspace/server-core/capabilities";
+import { createZipArchive } from "@open-workspace/server-core/data-export";
 import type { Caller } from "@open-workspace/server-core/documents";
+import { readArchiveSafely } from "@open-workspace/server-core/export-import/zip";
 import { OFFICE_UPLOAD_PASSAGES, PASSAGE_SOURCES, type CanonicalPassages, type OfficeUploadPassages, type PassageSources } from "@open-workspace/server-core/knowledge";
 import { MODELS, type ModelService } from "@open-workspace/server-core/models";
 import type { ServerModule } from "@open-workspace/server-core/module";
@@ -86,10 +88,21 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": original 
   const binary = await upload("Binary.md", Buffer.from("Hiddenbinary\x00"));
   await find(binary, "Binary", "file");
   assert.deepEqual(await search("Hiddenbinary"), []);
-  const cached = await upload("Cached.xlsx", await readFile(join(import.meta.dirname, "../../../modules/translation/server/fixtures/array-cache.xlsx")));
+  const workbook = await readFile(join(import.meta.dirname, "../../../modules/translation/server/fixtures/array-cache.xlsx"));
+  const cached = await upload("Cached.xlsx", workbook);
   await find(cached, "Ocean", "cell");
   assert.ok((await search("Lake")).some(p => p.resource.id === cached && p.text === "Lake"));
   assert.ok(!(await search("Red")).some(p => p.resource.id === cached && p.text === "Red"));
+  // A stale scalar and both array cells must still cite exactly what was saved.
+  const parts = readArchiveSafely(workbook);
+  const sheet = parts.find(part => part.path === "xl/worksheets/sheet1.xml")!;
+  sheet.data = Buffer.from(sheet.data.toString().replace("<t>boat</t>", "<t>train</t>")
+    .replace('<c r="B1">', '<c r="B1" t="str">').replace("<v></v>", "<v>Amberword</v>"));
+  const stale = await upload("Stale.xlsx", createZipArchive(parts));
+  await find(stale, "Amberword", "cell");
+  assert.ok((await search("Ocean")).some(p => p.resource.id === stale && p.text === "Ocean"));
+  assert.ok((await search("Lake")).some(p => p.resource.id === stale && p.text === "Lake"));
+  assert.ok(!(await search("Blue")).some(p => p.resource.id === stale && p.text === "Blue"));
   const letter = await upload("Letter.docx", await readFile(join(import.meta.dirname, "fixtures/office-picture.docx")));
   await find(letter, "picture", "paragraph");
   const deck = getSlidesEmptySnapshot("presentation", LocaleType.EN_US, "Notes");
@@ -107,8 +120,7 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": original 
   const copy = await site.call("POST", routes.fileConversion(original), { kind: "sheet" }, ada);
   assert.equal(copy.status, 201);
   const id: string = copy.body.id;
-  const initial = await importBuffer(book, { type: UniverInstanceType.UNIVER_SHEET, unitId: id,
-    fileName: "Original.xlsx", formulaCalculation: FormulaCalculationMode.NO });
+  const initial = await importBuffer(book, { type: UniverInstanceType.UNIVER_SHEET, unitId: id, fileName: "Original.xlsx" });
   const opened = await site.call("POST", routes.fileUnit(id), { initial }, ada);
   assert.equal(opened.status, 200);
   const first = await find(id, "Revenue", "chart");
@@ -248,8 +260,7 @@ async function sheetFixture(t: TestContext) {
 test("a lagging sheet reader resumes at the last saved snapshot and withdraws formula caches until the next save", async t => {
   const { site, ada, id, resource, reader, database, collaboration } = await sheetFixture(t);
   const bytes = await readFile(join(import.meta.dirname, "../../../modules/translation/server/fixtures/array-cache.xlsx"));
-  const initial = await importBuffer(bytes, { type: UniverInstanceType.UNIVER_SHEET, unitId: id, fileName: "array-cache.xlsx",
-    formulaCalculation: FormulaCalculationMode.NO });
+  const initial = await importBuffer(bytes, { type: UniverInstanceType.UNIVER_SHEET, unitId: id, fileName: "array-cache.xlsx" });
   const opened = await site.call("POST", routes.fileUnit(id), { initial }, ada);
   assert.equal(opened.status, 200);
   const start: number = opened.body.revision;
