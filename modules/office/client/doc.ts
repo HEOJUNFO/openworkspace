@@ -28,6 +28,7 @@ import { editorTheme, syncEditorTheme } from "./theme";
 import { registerDocListCommands } from "./doc-list";
 import { pickFormatParagraph } from "./doc-list-plan";
 import { documentSurface } from "./doc-surface";
+import { selectionTools, type SelectionTools } from "./SelectionMenu";
 import type { EditorSession, MountEditor } from "./session";
 import { findHeadingOffset } from "./link-target";
 import { IDrawingManagerService } from "@univerjs/drawing";
@@ -45,7 +46,7 @@ export const modes = true;
 
 type Document = ReturnType<ReturnType<typeof createUniver>["univerAPI"]["createDocument"]>;
 
-export interface DocSession extends EditorSession {
+export interface DocSession extends EditorSession, SelectionTools {
   document: Document;
   injector: Injector;
   /** Whether the document flows without page boundaries. Page features such as footnotes and breaks need pages. */
@@ -288,6 +289,7 @@ export const createMount = (flavor: DocumentFlavor.TRADITIONAL | DocumentFlavor.
     };
 
     return {
+      ...selectionTools(injector),
       api: univerAPI, document, injector, commands: bridge,
       readOnly: (locked) => setDocumentPermissionValue(permissionService, file.id, file.id, UnitAction.Edit, !locked),
       ...(together ? { collaboration: together.collaborationState(univer, univerAPI, file.id, joined!.openHistory) } : {}),

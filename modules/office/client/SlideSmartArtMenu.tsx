@@ -1,12 +1,10 @@
 import type { ComponentType } from "react";
 import type { MenuAction, MenuEntry } from "@open-workspace/client-core/ui/menu";
 import { SmartArtDirectionEnum, SmartArtInsertPositionEnum } from "@univerjs-pro/engine-shape";
-import {
-  SmartArtColorGallery, SmartArtLayoutGallery, SmartArtQuickStyleGallery, type ISmartArtRibbonControlProps,
-} from "@univerjs-pro/shape-editor-ui";
+import type { ISmartArtRibbonControlProps } from "@univerjs-pro/shape-editor-ui";
 import { ISlideDrawingStateService } from "@univerjs-pro/slides-ui";
 import { ComponentManager, connectInjector } from "@univerjs/ui";
-import { PickerPanel } from "./NativeMenu";
+import { designGalleries } from "./SmartArtGallery";
 import type { EditorContext } from "./session";
 import type { SlideSession } from "./slide";
 
@@ -34,21 +32,7 @@ function designItems(props: ISmartArtRibbonControlProps, session: SlideSession, 
   const { selectedIds, smartArtTextPaneDrawingId } = drawings.getSnapshot();
   const needs = (allowed?: boolean) => () => allowed === false && "selection" as const;
   return [
-    {
-      id: "format.smart-art.layout", label: "Layout",
-      panel: () => <PickerPanel><SmartArtLayoutGallery selectedLayoutId={data.layout.id} selectedCategory={data.layout.category}
-        onSelect={layout => { close(); props.onSelectLayout(layout); }}/></PickerPanel>,
-    },
-    {
-      id: "format.smart-art.colors", label: "Change colors",
-      panel: () => <PickerPanel><SmartArtColorGallery selectedColorStyleId={data.style.colorStyleId}
-        onSelect={color => { close(); props.onSelectColor(color); }}/></PickerPanel>,
-    },
-    {
-      id: "format.smart-art.styles", label: "SmartArt styles",
-      panel: () => <PickerPanel><SmartArtQuickStyleGallery selectedStyleId={data.style.quickStyleId}
-        onSelect={style => { close(); props.onSelectStyle(style); }}/></PickerPanel>,
-    },
+    ...designGalleries<SlideSession>(props, close),
     "separator",
     { id: "format.smart-art.add", label: "Add shape", children: [
       { id: "format.smart-art.add.after", label: "Add shape after", blocked: needs(props.canAddAfter),

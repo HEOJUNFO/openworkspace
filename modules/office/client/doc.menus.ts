@@ -28,8 +28,10 @@ import { createSmartArtDataFromLayout, parseSmartArtCategory, ShapeTypeEnum } fr
 import type { MenuEntry, MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
 import type { DocSession } from "./doc";
+import { selectionMenu } from "./SelectionMenu";
 import type { EditorContext } from "./session";
 import { characterEntries } from "./NativeMenu";
+import { docSmartArtEntry } from "./DocSmartArtMenu";
 import { ShapeGallery } from "./ShapeGallery";
 import { smartArtEntry } from "./SmartArtGallery";
 import { TableGridPicker } from "./TableGridPicker";
@@ -202,6 +204,7 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
     { id: "view", label: "View", entries: [
       unavailable("view.mode", "Mode", "unsupported"),
       command("view.comments", "Comments", commands.commentPanel),
+      command("view.shape-objects", "Object list", "doc.operation.open-shape-object-list-panel"),
       "separator",
       unavailable("view.print-layout", "Show print layout", "unsupported"),
       unavailable("view.ruler", "Show ruler", "unsupported"),
@@ -281,6 +284,9 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
         command("insert.break.column", "Column break", commands.columnBreak, needsPages),
         command("insert.break.next-page", "Section break (next page)", commands.sectionBreak, { params: { sectionType: SectionType.NEXT_PAGE }, ...needsPages }),
         command("insert.break.continuous", "Section break (continuous)", commands.sectionBreak, { params: { sectionType: SectionType.CONTINUOUS }, ...needsPages }),
+        command("insert.break.next-column", "Section break (next column)", commands.sectionBreak, { params: { sectionType: SectionType.NEXT_COLUMN }, ...needsPages }),
+        command("insert.break.even-page", "Section break (even page)", commands.sectionBreak, { params: { sectionType: SectionType.EVEN_PAGE }, ...needsPages }),
+        command("insert.break.odd-page", "Section break (odd page)", commands.sectionBreak, { params: { sectionType: SectionType.ODD_PAGE }, ...needsPages }),
       ] },
       unavailable("insert.bookmark", "Bookmark", "unsupported"),
       { id: "insert.page-elements", label: "Page elements", children: [
@@ -429,6 +435,8 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
       command("format.orientation", "Page orientation", commands.pageSetup, needsPages),
       "separator",
       { id: "format.table", label: "Table", ...needsTable, children: [
+        selectionMenu("format.table.design", "Table options", "docs-table-ui.ribbon.table", ["docs-table-ui.ribbon.insert", "docs-table-ui.ribbon.delete"]),
+        "separator",
         command("format.table.row-above", "Insert row above", DocTableInsertRowAboveCommand),
         command("format.table.row-below", "Insert row below", DocTableInsertRowBellowCommand),
         command("format.table.column-left", "Insert column left", DocTableInsertColumnLeftCommand),
@@ -438,6 +446,14 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
         command("format.table.delete-column", "Delete column", DocTableDeleteColumnsCommand),
         command("format.table.delete", "Delete table", DocTableDeleteTableCommand),
       ] },
+      docSmartArtEntry(session),
+      selectionMenu("format.control", "Content control", "docs-sdt-ui.ribbon.contentControl"),
+      selectionMenu("format.shape", "Shape", "docs-shape-ui.ribbon.shape-format"),
+      selectionMenu("format.equation", "Equation", "docs-latex-ui.ribbon.formula"),
+      ...(session.pageless() ? [] : [
+        selectionMenu<DocSession>("format.header-tools", "Header & footer options", "docs-ui.ribbon.header-footer"),
+        selectionMenu<DocSession>("format.contents", "Table of contents", "ribbon.table-of-contents"),
+      ]),
       command("format.image", "Image", commands.imageOptions, { params: { value: "open" } }),
       unavailable("format.borders", "Borders & lines", "unsupported"),
       "separator",

@@ -3,7 +3,7 @@ import type { MenuAction } from "@open-workspace/client-core/ui/menu";
 import type { Injector } from "@univerjs/core";
 import { MessageType } from "@univerjs/design";
 import { connectInjector, IMessageService } from "@univerjs/ui";
-import { SmartArtLayoutGallery, type SMART_ART_LAYOUT_GALLERY_CATALOG } from "@univerjs-pro/shape-editor-ui";
+import { SmartArtColorGallery, SmartArtLayoutGallery, SmartArtQuickStyleGallery, type ISmartArtRibbonControlProps, type SMART_ART_LAYOUT_GALLERY_CATALOG } from "@univerjs-pro/shape-editor-ui";
 import { PickerPanel } from "./NativeMenu";
 import type { EditorContext, EditorSession } from "./session";
 
@@ -29,4 +29,27 @@ export function smartArtEntry<S extends EditorSession & { injector: Injector }>(
       }}/></PickerPanel>
       : undefined,
   };
+}
+
+type Design = Pick<ISmartArtRibbonControlProps, "data" | "onSelectLayout" | "onSelectColor" | "onSelectStyle">;
+
+export function designGalleries<S extends EditorSession>(props: Design, close: () => void): MenuAction<EditorContext<S>>[] {
+  const { data } = props;
+  return [
+    {
+      id: "format.smart-art.layout", label: "Layout",
+      panel: () => <PickerPanel><SmartArtLayoutGallery selectedLayoutId={data.layout.id} selectedCategory={data.layout.category}
+        onSelect={layout => { close(); props.onSelectLayout(layout); }}/></PickerPanel>,
+    },
+    {
+      id: "format.smart-art.colors", label: "Change colors",
+      panel: () => <PickerPanel><SmartArtColorGallery selectedColorStyleId={data.style.colorStyleId}
+        onSelect={color => { close(); props.onSelectColor(color); }}/></PickerPanel>,
+    },
+    {
+      id: "format.smart-art.styles", label: "SmartArt styles",
+      panel: () => <PickerPanel><SmartArtQuickStyleGallery selectedStyleId={data.style.quickStyleId}
+        onSelect={style => { close(); props.onSelectStyle(style); }}/></PickerPanel>,
+    },
+  ];
 }
