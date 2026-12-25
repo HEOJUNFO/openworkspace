@@ -14,7 +14,8 @@ The menu structure follows this application's Docs and Slides, plus the SDK's PD
 | Edit | Undo, Redo | Available | Facade `undo`, `redo` | After undo the snapshot is back at the previous step's size |
 | Edit | Cut, Copy, Paste | Available | `CutCommand`, `CopyCommand`, `PasteCommand` (handled by `PdfClipboardService`, allowing cross-page cut/paste) | Verified |
 | Edit | Delete | Available (selection-gated) | `pdf.command.delete-selection` | Disabled when nothing is selected |
-| Edit | Find and replace | Disabled | `pdf.operation.open-search` is a stub in the SDK | |
+| Edit | Find | Available on the canvas | `pdf.operation.open-search` opens the same panel as Mod+F. | A query matched the text box once. |
+| Edit | Find and replace | Disabled | No replacement command is registered. | |
 | View | Organize pages | Available | The menu and toolbar call `pdf.command.set-page-view` to commit the active edit before opening the SDK page organizer. The same controls return to the canvas. | [Editor test](../../../tests/editors.spec.ts) |
 | View | Annotations, Continuous scrolling | Available | `pdf.operation.toggle-view` (checked reflects live view state) | The command succeeds |
 | View | Properties panel | Available | `pdf.operation.toggle-inspector` (checked reflects live panel state) | The panel shows the selected object's line width, position and layer |
@@ -25,8 +26,10 @@ The menu structure follows this application's Docs and Slides, plus the SDK's PD
 | Insert | List › Bulleted list, Numbered list | Available | 3×2 visual preset grids for all 12 `PdfListPresetId` values via `PdfInsertListCommand` | Inserts list with chosen preset |
 | Insert | Table | Available | Interactive `TableGridPicker` panel (`11×5` up to `20×20`) calling `PdfInsertTableCommand` | Inserts table with chosen dimensions |
 | Insert | Page | Available | `PdfInsertPageCommand` | Pages 1 → 2 |
+| Format | Text | Active inline text editor | Format preserves the text selection while the plugin handles text style, font, color and list commands. | Bold survives reopening. |
 | Format | Align › Left, Center, Right, Justified | Available (selection-gated) | Aligns selected text boxes (`textAnchor` + paragraph `align`; Left/Center/Right) and story-backed paragraphs, lists, and table cells (`UPDATE_PARAGRAPH_STYLE`; all four) | Verified |
 | Format | Table › Table theme, Vertical alignment and Cell background | Available | The SDK theme gallery acts on the selected table. Alignment and fill require a selected cell. | Header theme, bottom alignment and red fill persist |
+| Format | Image › Replace image | Selected editable image | The SDK replaces the asset in the original object. | The image kept its position and dimensions. |
 | Format | Image › Rotate clockwise 90°, Rotate counter-clockwise 90°, Flip horizontally, Flip vertically | Available (image selection-gated) | `pdf.command.rotate-image-selection`, `pdf.command.flip-selection`; disabled when no editable image is selected | Verified |
 | Arrange | Order › Bring forward, Send backward | Available (overlay selection-gated) | `pdf.command.arrange-selection` | Disabled when no editable overlay object is selected |
 | Arrange | Flip › Flip horizontally, Flip vertically | Available (selection-gated) | `pdf.command.flip-selection` | Disabled when no editable image or overlay object is selected |

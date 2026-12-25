@@ -36,7 +36,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | --- | --- | --- | --- |
 | Undo, Redo | Available | Facade `undo`, `redo` | Verified |
 | Cut, Copy, Paste | Available | `CutCommand`, Facade `copy`, `paste` | ⚠ A headless browser has no clipboard permission |
-| Paste special › Values only, Format only | Available | `SheetPasteValueCommand`, `SheetPasteFormatCommand` | ⚠ The same |
+| Paste special › Values only, Format only, Column widths only, All except borders | Available | The four SDK clipboard commands | ⚠ The same |
 | Delete › Values, rows, columns, Cells and shift up/left | Available | `ClearSelectionContentCommand` and four more commands | Verified |
 | Delete › Notes | Available | `sheet.command.delete-note` | Notes 1 → 0 |
 | Find and replace | Available | `ui.operation.open-replace-dialog` | The dialog has the find and the replace input |
@@ -46,6 +46,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 
 | Google's entry | Verdict | How, or why not | Verified |
 | --- | --- | --- | --- |
+| Object list | Available | The drawing plugin opens the Layers panel. | Panel opens |
 | Show › Gridlines | Available | `ToggleGridlinesCommand` | Verified |
 | Show › Protected ranges | Available | `sheet-permission.operation.openPanel` | The protection panel opens and lists the sheet's protected ranges, answered by the workspace (PP1) |
 | Show › Crosshair highlight | Added | `sheet.operation.toggle-crosshair-highlight`. Not at Google; follows the reading mode of WPS | `getCrosshairHighlightEnabled()` is true |
@@ -82,6 +83,8 @@ Compared with Google Sheets, whose menu structure was read from the live product
 
 | Google's entry | Verdict | How, or why not | Verified |
 | --- | --- | --- | --- |
+| Shape | Selected drawing | Quick styles, Change shape, text and arrangement follow the SDK selection. | Reopened the changed shape and checked its fill. |
+| Slicer | Selected slicer or timeline | The SDK supplies the style gallery, settings and connections for the selected object. | Checked the gallery on a table slicer. |
 | Number › 9 common formats | Available | Facade `setNumberFormat` | Verified |
 | Number › Custom number format | Available | `sheet.operation.open.numfmt.panel` | The number format panel opens |
 | Text, Alignment, Wrapping, Rotation, Font size, Merge cells | Available | Facade methods. Vertical alignment shows its check as well | Verified |
@@ -127,4 +130,4 @@ The entries and their order are Google Sheets': undo, redo, print, paint format 
 - Both color palettes add "Custom" below Google's 10×8 swatches, which opens the system's color picker.
 - Underline is only under Format › Text, as at Google, with Ctrl/⌘+U.
 
-Short of Google: borders have no line style or color. For paint format only the command's success was confirmed, not the result on another cell ⚠.
+Borders opens Univer’s 15 presets, including diagonal borders, plus Border color and Border style. A thick red outline retained the chosen style and color on all four edges after reopening. For paint format only the command's success was confirmed, not the result on another cell ⚠.

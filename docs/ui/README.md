@@ -126,13 +126,13 @@ The seven editors share a title bar (product icon, file name, star, move, save s
 
 | Product | Works | Missing |
 | --- | --- | --- |
-| Sheets | Excel, CSV and TSV import and export, cell editing and formulas, sort, filter, data validation, conditional formatting, find and replace, links, images, comments, notes, tables, charts, pivot tables, sparklines, row and column groups, shapes, slicers, protected ranges, named ranges, alternating colors, print | Collaboration and version history. Border line styles |
-| Docs | Paged documents. Word import and export, paragraph styles, lists, tables, images, links, shapes, SmartArt, charts, LaTeX equations, callouts, code blocks, quotes, table of contents, footnotes and endnotes, breaks, headers and footers, page setup, comments, find and replace, word count, print | The Insert menu lacks calculated formulas. Content controls are disabled |
+| Sheets | Excel, CSV and TSV import and export, cell editing and formulas, sort, filter, data validation, conditional formatting, find and replace, links, images, comments, notes, tables, charts, pivot tables, sparklines, row and column groups, shapes, slicers, border styles and colors, protected ranges, named ranges, alternating colors, print | Collaboration and version history |
+| Docs | Paged documents. Word import and export, paragraph styles, lists, tables, images, links, shapes, SmartArt, charts, content controls, LaTeX equations, callouts, code blocks, quotes, table of contents, footnotes and endnotes, breaks, headers and footers, page setup, comments, find and replace, word count, print | Calculated data formulas require local storage. The collaboration runtime rejects the resource mutation |
 | Smart Docs | Pageless documents with the same editor and menus as Docs, showing only what does not need pages, plus columns. A Word file can be imported as a smart doc | Table of contents, footnotes, breaks, headers and footers and page setup need pages and are not offered |
 | Slides | Layouts for new slides, text boxes, shapes, SmartArt, images, tables, charts, backgrounds, transitions, speaker notes, comments, line spacing, aligning, distributing, rotating, flipping and ordering objects, duplicating and deleting slides, slideshow, presenter view, print, PowerPoint import and export | Changing the theme or applying a layout to an existing slide |
 | Smart Tables | The SDK's Base interface: tables, views, fields, filter, group, sort, dashboards, comments and version history. The application adds a compact single-row title bar (inline title, linked Form action, Share, and a More actions menu with watermark and Excel/CSV import and export) | The SDK has no print |
 | Whiteboard | The SDK's full-bleed Board interface: shapes and text, mind maps, tables, charts, ink, comments, version history, print and PNG/JPEG export. The application adds a floating top-start capsule (logo menu to exit and run workspace actions including PowerPoint export, inline title rename, save status and Share) | The SDK imports no Office files |
-| PDF | A new blank PDF, text boxes, paragraphs, lists, tables, rules, images, page organization, annotation tools (highlight, underline, strikethrough, freehand), properties, zoom and print. An existing PDF can be edited after the server imports it | The SDK has no comments or version history for PDF |
+| PDF | A new blank PDF, text boxes, paragraphs, lists, tables, rules, images, page organization, text search, image replacement, annotation tools (highlight, underline, strikethrough, freehand), properties, zoom and print. An existing PDF can be edited after the server imports it | The SDK has no comments or version history for PDF |
 
 Import and export of Office and PDF files need the workspace server.
 
@@ -142,12 +142,12 @@ Docs and Smart Docs are two products because the SDK's switch between the paged 
 
 The workspace replaces the native ribbon. These entries use Univer `1.7.0-alpha.2` commands, galleries and editors. The comparison covers the desktop menus and toolbar. Context menus, floating controls and phone layouts have separate entry points.
 
-| Editor | Workspace entries | Verification in [the editor tests](../../tests/editors.spec.ts) |
+| Editor | Workspace entries | Verification in the [editor](../../tests/editors.spec.ts) and [selection](../../tests/office-context.spec.ts) tests |
 | --- | --- | --- |
-| [Sheets](menus/sheets.md) | Insert › Pivot chart | The saved chart references a table or an independent pivot cache. |
-| [Docs and Smart Docs](menus/docs.md) | Insert › SmartArt, Symbol, Emoji, Content controls and Data formula | Reopen the file and check the diagram, characters, control type or formula and calculated value. Data formula requires local storage. The collaboration runtime rejects the formula resource mutation. |
-| [Slides](menus/slides.md) | Insert › SmartArt, Symbol and Emoji, Format › SmartArt and Image › Crop, View › Slide size | Check the layout, style, color, node count, characters, crop and page size after reopening. |
-| [PDF](menus/pdf-base-board.md) | Organize pages, Text and View modes, Ink color, table theme, vertical alignment and cell background | Check the page count, pending text, selected mode, ink and table cell styles. |
+| [Sheets](menus/sheets.md) | Insert › Pivot chart, Borders, Format › Shape and Slicer | Check the saved pivot reference, the four cell edges and the selected shape. Slicer actions require a slicer or timeline. |
+| [Docs and Smart Docs](menus/docs.md) | Insert › SmartArt, Symbol, Emoji, Content controls and Data formula, Format › SmartArt, Content control, Shape and Table options | Reopen the file and check the diagram, characters, control type or formula and calculated value. Data formula requires local storage. The collaboration runtime rejects the formula resource mutation. |
+| [Slides](menus/slides.md) | Insert › SmartArt, Symbol and Emoji, Format › SmartArt, Shape, Chart, Table and Image, Edit › Paste without formatting and Paste as image, View › Slide size | Check the layout, style, color, node count, characters, crop and page size after reopening. |
+| [PDF](menus/pdf-base-board.md) | Organize pages, Find, Text and View modes, text formatting, Replace image, Ink color, table theme, vertical alignment and cell background | Check the page count, pending text, selected mode, ink and table cell styles. |
 
 ## The menu rule
 

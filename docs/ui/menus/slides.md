@@ -16,7 +16,8 @@ Compared with Google Slides, whose menu structure was read from the live product
 | Edit | Undo, Redo | Available | Facade `undo`, `redo` | See "Slide" |
 | Edit | Cut, Copy, Paste | Available | `SlideCutSelectionOperation`, `SlideCopySelectionOperation`, `PasteCommand`; Cut and Copy activate when an object or text is selected | ⚠ A headless browser has no clipboard permission |
 | Edit | Select all, Delete, Duplicate | Available | The selection bridge (top-level elements on the active slide, or `DocSelectAllCommand` while editing text); Delete and Duplicate activate when an object is selected | Verified |
-| Edit | Paste without formatting, Find and replace | Disabled | Not in the SDK | |
+| Edit | Paste without formatting, Paste as image | Available | The SDK paste command reads the requested clipboard type. | Reopened a slide with an editable text box and an image pasted from the same clipboard. |
+| Edit | Find and replace | Disabled | No search and replace command. | |
 | View | Slideshow | Available | Submenu offering all four SDK playback modes (`slide.operation.presentation.start` and `start-dual-screen`, from beginning or current slide); mirrored by the header Slideshow split button | End-to-end test |
 | View | Presenter view | Available | `slide.operation.presentation.start-dual-screen`; the audience window hides editor chrome when opened with `?playMode=1` | Verified |
 | View | Motion | Available | `slide.operation.contextmenu.open-transition-panel` | The transition panel opens |
@@ -44,7 +45,9 @@ Compared with Google Slides, whose menu structure was read from the live product
 | Format | Line & paragraph spacing | Available | Presets (Single, 1.15, 1.5, Double, space before/after) apply to selected text shapes via `setRichText` or active shape text editor via `doc-paragraph-setting.command`; Custom spacing opens `sidebar.operation.doc-paragraph-setting-panel` while editing text. Activates when a text shape is selected or edited | End-to-end test |
 | Format | Bullets & numbering | Available | The document list commands; activates while editing text inside a shape | Verified |
 | Format | Format options | Available | `slide.operation.contextmenu.open-shape-panel`; activates when an object is selected | The shape panel has fill and position |
-| Format | Table, Borders & lines, Clear formatting | Disabled | Not in the SDK | |
+| Format | Table | Selected table or cells | Use Table styles, Cell style and Text on the selected table. Select cells to enable row, column, merge, distribution and deletion commands. | Checked row insertion and table theme. |
+| Format | Shape, Chart, Image › Size & position | Selected drawing | The SDK supplies the shape galleries, chart editor, image transform, position and arrangement actions. | Checked a shape replacement, a chart and an uploaded image. |
+| Format | Borders & lines, Clear formatting | Disabled | Not in the SDK | |
 | Format | Image › Crop | Available for one selected image | Drag the crop handles and click the blank page margin to finish. | The snapshot retains the left crop |
 | Format | SmartArt | Available for one selected diagram | The SDK supplies the node actions, selection restrictions and galleries. The workspace opens each gallery from a vertical submenu. | A changed layout, color, style and added node survive a reload |
 | Slide | New slide, Create a slide | Available | `appendSlide`, 8 built-in layouts | Verified |
