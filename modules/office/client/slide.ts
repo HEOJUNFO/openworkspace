@@ -67,6 +67,7 @@ import { watchPermissionAlerts } from "./permission-alerts";
 import { editorLocale, markContentLanguage } from "./locale";
 import { editorTheme, syncEditorTheme } from "./theme";
 import { capability, providerId } from "@open-workspace/client-core/surface";
+import { selectionTools, type SelectionTools } from "./SelectionMenu";
 import type { EditorSession, MountEditor } from "./session";
 import { shapeTexts } from "./mention-shapes";
 import { phoneFor, registerForPhone } from "./phone";
@@ -253,7 +254,7 @@ export const localePacks = {
 
 export { SlidePageLayoutTypeEnum };
 
-export interface SlideSession extends EditorSession {
+export interface SlideSession extends EditorSession, SelectionTools {
   injector: Injector;
   /** The text of every slide, a blank line between slides. */
   text: () => string;
@@ -619,7 +620,9 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
       },
     };
 
+    const tools = selectionTools(injector);
     const session: SlideSession = {
+      selectionTab: tools.selectionTab,
       api, injector: univer.__getInjector(), commands: commandBridge(univer),
       proofread,
       overlay: ({ file: currentFile, flush }) => createElement(SlideSpellingPanel, { file: currentFile, flush, session, controls: proofread }),
@@ -712,6 +715,7 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
       text: () => deck.getSlides().map((slide) => slide.getElements().flatMap((element) =>
         "getText" in element ? [element.getText().getPlainText() ?? ""] : []).filter(Boolean).join("\n")).join("\n\n") + "\n",
       watchSelection(listener) {
+        const stopTools = tools.watchSelection(listener);
         let lastKey = "";
         const drawingSub = drawings.state$.subscribe((snapshot) => {
           const key = `${snapshot.context?.subUnitId ?? ""}|${snapshot.selectedIds.join(",")}|${snapshot.focusedId ?? ""}|${snapshot.activeEditingId ?? ""}`;
@@ -722,7 +726,7 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
         const textSub = docSelections.textSelection$.subscribe(() => {
           if (isEditingText()) listener();
         });
-        return () => { drawingSub.unsubscribe(); textSub.unsubscribe(); };
+        return () => { stopTools(); drawingSub.unsubscribe(); textSub.unsubscribe(); };
       },
       preview: () => (deck.getSlideByIndex(0)?.getElements().flatMap((element) =>
         "getText" in element ? [element.getText().getPlainText() ?? ""] : []) ?? []).filter(Boolean).join("\n").slice(0, 300),

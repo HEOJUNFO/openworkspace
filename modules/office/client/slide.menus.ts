@@ -12,6 +12,7 @@ import { BulletListCommand, CheckListCommand, OrderListCommand } from "@univerjs
 import { PasteCommand } from "@univerjs/ui";
 import type { MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
+import { selectionMenu } from "./SelectionMenu";
 import type { EditorContext } from "./session";
 import { characterEntries } from "./NativeMenu";
 import { ShapeGallery } from "./ShapeGallery";
@@ -122,7 +123,8 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
       command("edit.cut", "Cut", SlideCutSelectionOperation, { shortcut: "Mod+X", ...needsEditOrSelection }),
       command("edit.copy", "Copy", SlideCopySelectionOperation, { shortcut: "Mod+C", ...needsEditOrSelection }),
       command("edit.paste", "Paste", PasteCommand, { shortcut: "Mod+V" }),
-      unavailable("edit.paste-plain", "Paste without formatting", "unsupported", "Mod+Shift+V"),
+      command("edit.paste-plain", "Paste without formatting", "slide.command.paste-special", { params: { value: "text" } }),
+      command("edit.paste.image", "Paste as image", "slide.command.paste-special", { params: { value: "image" } }),
       "separator",
       { id: "edit.select-all", label: "Select all", shortcut: "Mod+A", run: ({ session }) => session.selectAll() },
       { id: "edit.delete", label: "Delete", ...needsEditOrSelection, run: ({ session }) => session.deleteSelected() },
@@ -252,7 +254,9 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
         command("format.lists.check", "Checklist", CheckListCommand, { shortcut: "Mod+Shift+9" }),
       ] },
       "separator",
-      unavailable("format.table", "Table", "unsupported"),
+      selectionMenu("format.table", "Table", "slides-table-ui.ribbon.tableDesign"),
+      selectionMenu("format.shape", "Shape", "slides-ui.ribbon.shapeFormat"),
+      selectionMenu("format.chart", "Chart", "slides-ui.ribbon.chartFormat"),
       {
         id: "format.image", label: "Image", blocked: ({ session }) => !session.selectedImage() && "selection",
         children: [{
@@ -260,7 +264,7 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
           run: session.commands.has(OpenSlideImageCropOperation.id)
             ? ({ session }) => session.commands.execute(OpenSlideImageCropOperation.id, session.selectedImage())
             : undefined,
-        }],
+        }, selectionMenu("format.image.size", "Size & position", "slides-ui.ribbon.imageFormat", ["slide.ribbon.image-format.crop-control"])],
       },
       smartArtDesignEntry(session),
       unavailable("format.borders", "Borders & lines", "unsupported"),
