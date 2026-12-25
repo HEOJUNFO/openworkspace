@@ -140,7 +140,7 @@ Docs and Smart Docs are two products because the SDK's switch between the paged 
 
 ### Desktop controls backed by Univer
 
-The workspace replaces the native ribbon. These entries use Univer `1.7.0-alpha.2` commands, galleries and editors. The comparison covers the desktop menus and toolbar. Context menus, floating controls and phone layouts have separate entry points.
+The workspace replaces the native ribbon. These entries use Univer `1.7.0` commands, galleries and editors. The comparison covers the desktop menus and toolbar. Context menus, floating controls and phone layouts have separate entry points.
 
 | Editor | Workspace entries | Verification in the [editor](../../tests/editors.spec.ts) and [selection](../../tests/office-context.spec.ts) tests |
 | --- | --- | --- |
