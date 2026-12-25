@@ -47,7 +47,7 @@ function choicesFor<S extends Session>(session: S, item: IMenuItem, options: IVa
     if (!text || !session.commands.has(target)) return [];
     return [{
       id: item.id + "." + index, label: locale.t(text), literal: true,
-      checked: () => choice.value !== undefined && choice.value === selected(),
+      checked: item.value$ ? () => choice.value !== undefined && choice.value === selected() : undefined,
       blocked: () => choice.disabled && "selection",
       run: () => {
         const params = typeof choice.params === "function" ? choice.params(choice.value) : choice.params;
@@ -61,16 +61,17 @@ function choicesFor<S extends Session>(session: S, item: IMenuItem, options: IVa
 export function ribbonActions<S extends Session>(session: S) {
   const { injector, commands } = session;
   const locale = injector.get(LocaleService);
-  const items = new Map<string, IMenuItem>();
+  const items = new Map<string, IMenuSchema>();
   function collect(rows: IMenuSchema[]) {
     for (const row of rows) {
-      if (row.item) items.set(row.key, row.item);
+      if (row.item) items.set(row.key, row);
       if (row.children) collect(row.children);
     }
   }
   if (injector.has(IMenuManagerService)) collect(injector.get(IMenuManagerService).getMenuByPositionKey("ribbon"));
-  return (id: string, key: string, label?: string): MenuAction<EditorContext<S>>[] => {
-    const item = items.get(key);
+  return function action(id: string, key: string, label?: string): MenuAction<EditorContext<S>>[] {
+    const row = items.get(key);
+    const item = row?.item;
     if (!item) return [];
     const caption = label ?? itemCaption(item);
     if (!caption) return [];
@@ -82,9 +83,24 @@ export function ribbonActions<S extends Session>(session: S) {
         return (current(item.hidden$) || current(item.disabled$)) && "selection";
       },
     };
-    if ("selections" in item && item.selections) {
+    if (row.children?.length) {
+      entry.children = row.children.flatMap(child => action(child.key, child.key));
+    } else if ("selections" in item && item.selections) {
       const options = Array.isArray(item.selections) ? item.selections : current(item.selections) ?? [];
-      entry.children = choicesFor(session, item, options, () => current(item.value$));
+      const { embedded } = rowControl(item, options);
+      if (embedded) {
+        const target = item.selectionsCommandId ?? command;
+        const control: ComponentType<PanelProps> | undefined = injector.get(ComponentManager).get(embedded.name);
+        if (!control || !commands.has(target)) return [];
+        const Panel = connectInjector(control, injector);
+        entry.panel = (_, close) => <PickerPanel padded><Panel {...embedded.props} ariaLabel={entry.label}
+          onChange={value => {
+            close();
+            void commands.execute(target, { value });
+          }}/></PickerPanel>;
+      } else {
+        entry.children = choicesFor(session, item, options, () => current(item.value$));
+      }
     } else if (commands.has(command)) {
       if (item.activated$) entry.checked = () => Boolean(current(item.activated$));
       entry.run = () => commands.execute(command, typeof item.params === "function" ? item.params() : item.params);

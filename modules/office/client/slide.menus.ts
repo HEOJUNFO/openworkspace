@@ -12,7 +12,7 @@ import { BulletListCommand, CheckListCommand, OrderListCommand } from "@univerjs
 import { PasteCommand } from "@univerjs/ui";
 import type { MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
-import { selectionMenu } from "./SelectionMenu";
+import { ribbonActions, selectionMenu } from "./SelectionMenu";
 import type { EditorContext } from "./session";
 import { characterEntries } from "./NativeMenu";
 import { ShapeGallery } from "./ShapeGallery";
@@ -97,6 +97,7 @@ const insertImage = async ({ session }: Context) => {
 };
 
 export function menus(session: SlideSession): MenuGroup<Context>[] {
+  const ribbon = ribbonActions(session);
   const command = (id: string, label: string, target: CommandRef, extra?: Parameters<typeof commandEntry<SlideSession>>[4]) =>
     commandEntry(session, id, label, target, extra);
 
@@ -292,7 +293,7 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
       unavailable("slide.layout", "Apply layout", "unsupported"),
       command("slide.transition", "Transition", commands.transition),
       "separator",
-      unavailable("slide.theme", "Change theme", "unsupported"),
+      ...ribbon("slide.theme", "slide.operation.change-theme", "Change theme"),
     ] },
     { id: "arrange", label: "Arrange", entries: [
       { id: "arrange.order", label: "Order", ...needsSelection, children: [
@@ -338,8 +339,8 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
 }
 
 // The order and the entries follow the Google Slides toolbar: tools as icons, then Background and Transition as words.
-// Text controls activate once a text box or text-bearing shape is selected or edited. Layout and Theme are left out:
-// the SDK cannot apply layouts or visually restyle slides with themes.
+// Text controls activate once a text box or text-bearing shape is selected or edited.
+// Theme defaults apply to inherited styles. Existing explicit fills stay intact.
 export function toolbar(session: SlideSession): ToolEntry<Context>[] {
   const run = (target: CommandRef, params?: object) => commandRun(session, target, params);
   return [
