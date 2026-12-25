@@ -340,6 +340,7 @@ for (const path of ["Format", "menu search"]) {
   test(`PDF preserves the inline text selection while opening ${path}`, async ({ page }) => {
     await blank(page, "PDF");
     await page.getByRole("button", { name: "Text box", exact: true }).click();
+    await expect(page.locator('[data-u-comp="editor"][contenteditable="true"]:focus')).toBeAttached();
     await page.keyboard.type("Sample text");
     await page.keyboard.press("ControlOrMeta+a");
     if (path === "Format") await menu(page, "Format", "Text", "Bold");
@@ -351,6 +352,8 @@ for (const path of ["Format", "menu search"]) {
       await page.getByRole("menu").getByText("Bold", { exact: true }).click();
     }
     await page.mouse.click(723, 709);
+    await expect(page.locator("[data-pdf-docs-text-editor]")).toHaveCount(0);
+    await saved(page, 30_000);
     const { data } = await reopen(page);
     const [entry] = Object.values(data.editState.overlayObjects);
     expect(entry).toMatchObject({ object: { type: "textBox", runs: [expect.objectContaining({ text: "Sample text", bold: true })] } });
