@@ -61,7 +61,7 @@ test("every Office menu and submenu action declares an icon and a Chinese label"
     const found = new Set<string>();
     for (const m of src.matchAll(/\bid:\s*"([a-z][a-z0-9-]*\.[a-z0-9.-]+)"/g)) found.add(m[1]);
     for (const m of src.matchAll(/\b(?:command|commandEntry|unavailable)\([^,]*,\s*"([a-z][a-z0-9-]*\.[a-z0-9.-]+)"/g)) found.add(m[1]);
-    for (const m of src.matchAll(/\b(?:command|unavailable)\(\s*"([a-z][a-z0-9-]*\.[a-z0-9.-]+)"/g)) found.add(m[1]);
+    for (const m of src.matchAll(/\b(?:command|unavailable|sectionBreak)\(\s*"([a-z][a-z0-9-]*\.[a-z0-9.-]+)"/g)) found.add(m[1]);
 
     for (const m of src.matchAll(/\bselectionMenu(?:<\w+>)?\("([a-z][a-z0-9.-]+)"/g)) found.add(m[1]);
     // Ribbon entries use the SDK's own translations unless the workspace supplies a label.

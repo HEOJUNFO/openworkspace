@@ -248,10 +248,19 @@ test("Docs keeps next column, even page and odd page section breaks", async ({ p
   for (const type of ["next column", "even page", "odd page"]) {
     await page.keyboard.type(type);
     await menu(page, "Insert", "Break", `Section break (${type})`);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await saved(page, 30_000);
   }
-  const { data } = await reopen(page);
-  const types = data.body.sectionBreaks.map((section: { sectionType?: number }) => section.sectionType);
-  expect(types).toEqual(expect.arrayContaining([2, 4, 5]));
+  const sectionTypes = async () => {
+    const { data } = await downloadSnapshot(page);
+    return data.body.sectionBreaks.map((section: { sectionType?: number }) => section.sectionType);
+  };
+  const inserted = await sectionTypes();
+  expect(inserted).toEqual(expect.arrayContaining([2, 4, 5]));
+  await saved(page, 30_000);
+  await page.reload();
+  await saved(page, 30_000);
+  expect(await sectionTypes()).toEqual(inserted);
 });
 
 test("Sheets keeps shrink to fit, opens print layout and reapplies and clears a filter", async ({ page }) => {

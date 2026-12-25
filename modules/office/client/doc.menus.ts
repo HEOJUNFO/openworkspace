@@ -168,6 +168,17 @@ export function menus(session: DocSession): MenuGroup<Context>[] {
 function allMenus(session: DocSession): MenuGroup<Context>[] {
   const command = (id: string, label: string, target: CommandRef, extra?: Parameters<typeof commandEntry<DocSession>>[4]) =>
     commandEntry(session, id, label, target, extra);
+  // A break changes the section following the caret. Keep it separate from the
+  // debounced text edits on either side, including the last edit before a reload.
+  const sectionBreak = (id: string, label: string, sectionType: SectionType): MenuEntry<Context> => ({
+    id, label, ...needsPages, reason: "plugin",
+    run: session.commands.has(commands.sectionBreak) ? async ({ session: current }) => {
+      current.prepareSave?.();
+      const inserted = await current.commands.execute(commands.sectionBreak, { sectionType });
+      if (inserted) current.prepareSave?.();
+      return inserted;
+    } : undefined,
+  });
   const reference = ribbonActions(session);
   const canPageNumbers = session.commands.has(commands.headerFooter) && session.commands.has(commands.headerFooterField);
 
@@ -283,11 +294,11 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
       { id: "insert.break", label: "Break", children: [
         { ...unavailable<Context>("insert.break.page", "Page break", "unsupported", "Mod+Enter"), ...needsPages },
         command("insert.break.column", "Column break", commands.columnBreak, needsPages),
-        command("insert.break.next-page", "Section break (next page)", commands.sectionBreak, { params: { sectionType: SectionType.NEXT_PAGE }, ...needsPages }),
-        command("insert.break.continuous", "Section break (continuous)", commands.sectionBreak, { params: { sectionType: SectionType.CONTINUOUS }, ...needsPages }),
-        command("insert.break.next-column", "Section break (next column)", commands.sectionBreak, { params: { sectionType: SectionType.NEXT_COLUMN }, ...needsPages }),
-        command("insert.break.even-page", "Section break (even page)", commands.sectionBreak, { params: { sectionType: SectionType.EVEN_PAGE }, ...needsPages }),
-        command("insert.break.odd-page", "Section break (odd page)", commands.sectionBreak, { params: { sectionType: SectionType.ODD_PAGE }, ...needsPages }),
+        sectionBreak("insert.break.next-page", "Section break (next page)", SectionType.NEXT_PAGE),
+        sectionBreak("insert.break.continuous", "Section break (continuous)", SectionType.CONTINUOUS),
+        sectionBreak("insert.break.next-column", "Section break (next column)", SectionType.NEXT_COLUMN),
+        sectionBreak("insert.break.even-page", "Section break (even page)", SectionType.EVEN_PAGE),
+        sectionBreak("insert.break.odd-page", "Section break (odd page)", SectionType.ODD_PAGE),
       ] },
       unavailable("insert.bookmark", "Bookmark", "unsupported"),
       { id: "insert.page-elements", label: "Page elements", children: [
