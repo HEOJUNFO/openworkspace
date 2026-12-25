@@ -64,6 +64,11 @@ test("every Office menu and submenu action declares an icon and a Chinese label"
     for (const m of src.matchAll(/\b(?:command|unavailable)\(\s*"([a-z][a-z0-9-]*\.[a-z0-9.-]+)"/g)) found.add(m[1]);
 
     for (const m of src.matchAll(/\bselectionMenu(?:<\w+>)?\("([a-z][a-z0-9.-]+)"/g)) found.add(m[1]);
+    // Ribbon entries use the SDK's own translations unless the workspace supplies a label.
+    for (const [, id, label] of src.matchAll(/\b(?:ribbon|reference)\("([a-z][a-z0-9.-]+)", [^,)]+(?:, "([^"]+)")?\)/g)) {
+      if (label) found.add(id);
+      else if (!hasIcon(id)) missingIcons.push(`${file}: ${id}`);
+    }
     for (const id of found) {
       if (topMenus.has(id) || id.startsWith("tool.") || id.startsWith("action.")) continue;
       if (literalLists.some((pattern) => pattern.test(id))) continue;
