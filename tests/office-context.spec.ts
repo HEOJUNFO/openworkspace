@@ -64,6 +64,85 @@ for (const product of ["Docs", "Smart Docs"]) {
   });
 }
 
+for (const product of ["Docs", "Smart Docs", "Slides"]) {
+  test(`${product} menu search follows the selected SmartArt and opens its gallery by keyboard`, async ({ page }) => {
+    await blank(page, product);
+    const search = page.getByRole("combobox", { name: "Search the menus" });
+    const results = page.getByRole("option");
+    await page.keyboard.press("Alt+Slash");
+    await expect(search).toBeFocused();
+    await search.fill("SmartArt");
+    await expect(results.first()).toContainText("Insert");
+    await search.press("Enter");
+    await page.getByRole("button", { name: "Basic Process", exact: true }).click();
+    await saved(page, 30_000);
+    if (product !== "Slides") await page.mouse.click(450, 275);
+    await search.fill("SmartArt");
+    await expect(results.first()).toContainText("Format");
+    await search.fill("SmartArt colors");
+    await expect(results.first()).toContainText("Change colors");
+    await search.press("Enter");
+    const gallery = page.getByRole("menu", { name: "Change colors" });
+    await expect(gallery.locator("button:enabled").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(gallery).toBeHidden();
+    await search.fill("Add shape");
+    await search.press("Enter");
+    if (product !== "Slides") await page.getByRole("button", { name: "Add shape", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Add shape after", exact: true }).click();
+    await page.mouse.click(1055, 681);
+    await search.fill("SmartArt colors");
+    await expect(results).toHaveCount(0);
+    await search.press("Escape");
+    const snapshot = await reopen(page);
+    const { data } = snapshot;
+    const shape = product === "Slides" ? Object.values(data.slides[data.slideOrder[0]].elements)[0]
+      : JSON.parse(resource(snapshot, "DOC_SHAPE_PLUGIN"))[0];
+    expect(shape.shapeData.smartArt.rootNodeIds).toHaveLength(4);
+  });
+}
+
+test("Docs removes the previous SmartArt extrusion when switching 3D styles", async ({ page }) => {
+  await blank(page, "Docs");
+  await menu(page, "Insert", "SmartArt");
+  await page.getByRole("button", { name: "Basic Process", exact: true }).click();
+  await saved(page, 30_000);
+  for (const name of ["Brick Scene", "Inset"]) {
+    await page.mouse.click(450, 275);
+    await menu(page, "Format", "SmartArt", "SmartArt styles");
+    await page.getByRole("button", { name, exact: true }).click();
+    const [shape] = JSON.parse(resource(await reopen(page), "DOC_SHAPE_PLUGIN"));
+    const diagram = shape.shapeData.smartArt;
+    const parts = Object.values<{ shapeData: { shape3d?: { extrusionHeight?: number } } }>(diagram.presentationShapes);
+    expect(diagram.style.quickStyleId).toMatch(name === "Brick Scene" ? /\/3d5$/ : /\/3d2$/);
+    expect(parts.some(part => part.shapeData.shape3d?.extrusionHeight === 30)).toBe(name === "Brick Scene");
+  }
+});
+
+test("Docs saves the outline level and citation style and opens the SDK note settings", async ({ page }) => {
+  await blank(page, "Docs");
+  await page.mouse.click(442, 259);
+  await page.keyboard.type("Outline");
+  await menu(page, "Tools", "Citations", "Table of contents level", "Level 1");
+  await menu(page, "Tools", "Citations", "Citation style", "IEEE");
+  const { data } = await reopen(page);
+  expect(data.body.paragraphs[0].paragraphStyle.outlineLevel).toBe(0);
+  await menu(page, "Tools", "Citations", "Citation style");
+  await expect(page.getByRole("menuitemcheckbox", { name: "IEEE" })).toBeChecked();
+  await page.mouse.click(1150, 635);
+  await page.mouse.click(442, 259);
+  await menu(page, "Insert", "Page elements", "Footnote");
+  await page.keyboard.type("First note");
+  await page.mouse.click(452, 259);
+  await menu(page, "Tools", "Citations", "Next footnote");
+  for (const label of ["Next footnote", "Previous footnote", "Next endnote", "Previous endnote"]) {
+    await expect(page.locator(".ow-menu.nested").last().getByText(label, { exact: true })).toBeVisible();
+  }
+  await page.mouse.click(1150, 635);
+  await menu(page, "Tools", "Citations", "Note settings", "Footnote settings");
+  await expect(page.getByRole("dialog")).toContainText("Footnote settings");
+});
+
 test("Smart Docs saves the appearance and lock of the active control", async ({ page }) => {
   await blank(page, "Smart Docs");
   await menu(page, "Insert", "Content controls", "Plain text");
@@ -84,6 +163,77 @@ test("Docs keeps next column, even page and odd page section breaks", async ({ p
   const types = data.body.sectionBreaks.map((section: { sectionType?: number }) => section.sectionType);
   expect(types).toEqual(expect.arrayContaining([2, 4, 5]));
 });
+
+test("Sheets keeps shrink to fit, opens print layout and reapplies and clears a filter", async ({ page }) => {
+  await blank(page, "Sheets");
+  const grid = page.locator('.univer-host canvas[id^="univer-sheet-main-canvas_"]');
+  const first = { position: { x: 76, y: 35 } };
+  await grid.click(first);
+  for (const city of ["City", "Rome", "Paris"]) {
+    await page.keyboard.type(city);
+    await page.keyboard.press("Enter");
+  }
+  await grid.click(first);
+  await menu(page, "Format", "Wrapping", "Shrink to fit");
+  await menu(page, "View", "Print layout");
+  await expect(page.getByRole("complementary", { name: "Sidebar panel" })).toContainText("Print layout");
+  const { data } = await reopen(page);
+  const cell = data.sheets[data.sheetOrder[0]].cellData[0][0];
+  expect(data.styles[cell.s].stf).toBe(1);
+  await grid.click(first);
+  await menu(page, "Data");
+  for (const name of ["Clear filter conditions", "Re-calc filter conditions", "Add a slicer", "Timeline"]) {
+    await expect(page.getByRole("menuitem", { name, exact: true })).toBeDisabled();
+  }
+  await page.getByRole("menuitem", { name: "Create a filter", exact: true }).click();
+  await grid.click({ position: { x: 127, y: 35 } });
+  await page.getByRole("treeitem", { name: /Rome/ }).locator('[data-u-comp="checkbox"]').click();
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  const criteria = async () => JSON.parse(resource(await downloadSnapshot(page), "SHEET_FILTER_PLUGIN"))[data.sheetOrder[0]];
+  await menu(page, "Data", "Re-calc filter conditions");
+  expect((await criteria()).cachedFilteredOut).toEqual([1]);
+  await menu(page, "Data", "Clear filter conditions");
+  expect(await criteria()).toMatchObject({ filterColumns: [], cachedFilteredOut: [] });
+});
+
+for (const timeline of [false, true]) {
+  test(`Sheets inserts and saves a ${timeline ? "date timeline on a pivot table" : "slicer on a table"}`, async ({ page }) => {
+    await blank(page, "Sheets");
+    const grid = page.locator('.univer-host canvas[id^="univer-sheet-main-canvas_"]');
+    await grid.click({ position: { x: 76, y: 35 } });
+    const field = timeline ? "Date" : "City";
+    for (const [label, value] of [[field, "Sales"], [timeline ? "2026-01-01" : "Rome", "10"], [timeline ? "2026-03-02" : "Paris", "20"]]) {
+      await page.keyboard.type(label);
+      await page.keyboard.press("Tab");
+      await page.keyboard.type(value);
+      await page.keyboard.press("Enter");
+    }
+    await grid.click({ position: { x: 76, y: 35 } });
+    for (const key of ["Shift+ArrowRight", "Shift+ArrowDown", "Shift+ArrowDown"]) await page.keyboard.press(key);
+    if (timeline) {
+      await menu(page, "Insert", "Pivot chart", "With pivot table");
+      await page.getByRole("button", { name: "OK", exact: true }).click();
+      const fields = page.getByRole("complementary", { name: "Sidebar panel" }).locator('[data-u-comp="checkbox"]');
+      await fields.first().click();
+      await fields.nth(1).click();
+      await saved(page, 30_000);
+    } else {
+      await menu(page, "Format", "Convert to table");
+      await page.getByRole("dialog").getByRole("button", { name: /OK|Confirm/ }).click();
+    }
+    await grid.last().click({ position: { x: 76, y: 60 } });
+    await menu(page, "Data", timeline ? "Timeline" : "Add a slicer");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(timeline ? "Insert timeline" : "Insert slicer");
+    await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+    await menu(page, "Format");
+    await expect(page.getByRole("menuitem", { name: "Slicer", exact: true })).toBeEnabled();
+    await page.keyboard.press("Escape");
+    const controls = JSON.parse(resource(await reopen(page), "SHEET_SLICER_PLUGIN"));
+    expect(timeline ? controls.timelines : controls.slicers).toHaveLength(1);
+    expect(timeline ? controls.timelineCaches : controls.slicerCaches).toMatchObject([{ sourceName: field }]);
+  });
+}
 
 test("Sheets keeps the selected border style and color on all four edges", async ({ page }, info) => {
   await blank(page, "Sheets");
@@ -186,17 +336,26 @@ for (const product of ["Docs", "Sheets", "Slides"]) {
   });
 }
 
-test("PDF preserves the inline text selection while opening Format", async ({ page }) => {
-  await blank(page, "PDF");
-  await page.getByRole("button", { name: "Text box", exact: true }).click();
-  await page.keyboard.type("Sample text");
-  await page.keyboard.press("ControlOrMeta+a");
-  await menu(page, "Format", "Text", "Bold");
-  await page.mouse.click(723, 709);
-  const { data } = await reopen(page);
-  const [entry] = Object.values(data.editState.overlayObjects);
-  expect(entry).toMatchObject({ object: { type: "textBox", runs: [expect.objectContaining({ text: "Sample text", bold: true })] } });
-});
+for (const path of ["Format", "menu search"]) {
+  test(`PDF preserves the inline text selection while opening ${path}`, async ({ page }) => {
+    await blank(page, "PDF");
+    await page.getByRole("button", { name: "Text box", exact: true }).click();
+    await page.keyboard.type("Sample text");
+    await page.keyboard.press("ControlOrMeta+a");
+    if (path === "Format") await menu(page, "Format", "Text", "Bold");
+    else {
+      const search = page.getByRole("combobox", { name: "Search the menus" });
+      await search.click();
+      await search.fill("Bold");
+      await search.press("Enter");
+      await page.getByRole("menu").getByText("Bold", { exact: true }).click();
+    }
+    await page.mouse.click(723, 709);
+    const { data } = await reopen(page);
+    const [entry] = Object.values(data.editState.overlayObjects);
+    expect(entry).toMatchObject({ object: { type: "textBox", runs: [expect.objectContaining({ text: "Sample text", bold: true })] } });
+  });
+}
 
 test("PDF replaces an image in place and saves the new asset", async ({ page }) => {
   await blank(page, "PDF");
