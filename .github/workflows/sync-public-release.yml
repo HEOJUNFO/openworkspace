@@ -1,0 +1,191 @@
+name: Sync Public SDK Release
+run-name: Sync Public SDK ${{ inputs.version || github.event.pull_request.head.ref }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Promoted public Univer SDK SemVer (e.g. 1.7.0-alpha.3 or 1.7.0)"
+        required: true
+        type: string
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: sync-public-release-public-${{ inputs.version }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - id: precheck
+        name: Check public npm readiness (read-only)
+        shell: bash
+        env:
+          TARGET_VERSION: ${{ inputs.version }}
+          TRIGGER_ACTOR: ${{ github.actor }}
+        run: |
+          node --input-type=module <<'EOF'
+          import fs from "node:fs";
+
+          const version = (process.env.TARGET_VERSION ?? "").trim();
+          const actor = (process.env.TRIGGER_ACTOR ?? "").trim();
+          const isAutomatedRoute = actor === "univer-dev-worker[bot]";
+
+          const exactPublicSemver = /^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/;
+          if (!exactPublicSemver.test(version)) {
+            console.error(`::error::Invalid public SDK SemVer "${version}"`);
+            process.exit(1);
+          }
+
+          const registry = "https://registry.npmjs.org";
+          async function fetchVersionManifest(pkg, ver) {
+            const url = `${registry}/${encodeURIComponent(pkg)}/${encodeURIComponent(ver)}`;
+            const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+            if (res.status === 404) return null;
+            if (!res.ok) {
+              throw new Error(`npm registry returned HTTP ${res.status} for ${pkg}@${ver}`);
+            }
+            return res.json();
+          }
+
+          const requiredPackages = [
+            "@univerjs/core",
+            "@univerjs-pro/collaboration-service",
+            "@univer-cli/headless-univer",
+            "@univer-cli/unit-screenshot",
+          ];
+
+          const missing = [];
+          const checks = await Promise.all(
+            requiredPackages.map(async (pkg) => ({
+              pkg,
+              manifest: await fetchVersionManifest(pkg, version),
+            })),
+          );
+          for (const { pkg, manifest } of checks) {
+            if (!manifest) missing.push(`${pkg}@${version}`);
+          }
+
+          const exchangeManifest = await fetchVersionManifest("@univerjs-pro/exchange-node", version);
+          if (!exchangeManifest) {
+            missing.push(`@univerjs-pro/exchange-node@${version}`);
+          } else {
+            const pdfPkg = "@univerjs-pro/exchange-pdf-node-binding";
+            const rawPeer = exchangeManifest.peerDependencies?.[pdfPkg] ?? "";
+            const bindingVersion = rawPeer.replace(/^[~^]/, "");
+            if (!exactPublicSemver.test(bindingVersion)) {
+              missing.push(`${pdfPkg} (invalid peerDependency "${rawPeer}" in exchange-node@${version})`);
+            } else {
+              const bindingManifest = await fetchVersionManifest(pdfPkg, bindingVersion);
+              if (!bindingManifest) {
+                missing.push(`${pdfPkg}@${bindingVersion}`);
+              }
+            }
+          }
+
+          const outputPath = process.env.GITHUB_OUTPUT;
+          if (missing.length > 0) {
+            const detail = `Public npm packages not yet all available for ${version}: ${missing.join(", ")}`;
+            if (isAutomatedRoute) {
+              console.log(`${detail} — skipping automated route run until all upstream SDKs finish promoting.`);
+              if (outputPath) fs.appendFileSync(outputPath, "ready=false\n", "utf8");
+              process.exit(0);
+            }
+            console.error(`::error::${detail}`);
+            process.exit(1);
+          }
+
+          console.log(`All required public npm packages are visible for ${version}.`);
+          if (outputPath) fs.appendFileSync(outputPath, "ready=true\n", "utf8");
+          EOF
+
+      - id: app-token
+        if: steps.precheck.outputs.ready == 'true'
+        name: Mint short-lived GitHub App token (OIDC)
+        uses: dream-num/release-actions/create-github-app-token@v1
+        with:
+          token-endpoint: ${{ secrets.UNIVER_DEV_WORKER_TOKEN_ENDPOINT }}
+          permissions: |
+            contents: write
+            pull_requests: write
+
+      - name: Checkout repository
+        if: steps.precheck.outputs.ready == 'true'
+        uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        if: steps.precheck.outputs.ready == 'true'
+        uses: pnpm/action-setup@v6
+
+      - id: sync
+        if: steps.precheck.outputs.ready == 'true'
+        name: Sync public Univer SDK dependencies
+        uses: dream-num/release-actions/sync-public-sdk@v1
+        with:
+          version: ${{ inputs.version }}
+          main-branch: main
+          next-branch: main
+          version-manifest: package.json
+          version-package: "@univerjs/core"
+          update-command: pnpm update:univer "$TARGET_VERSION"
+          registry-mode: public
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Notify on sync failure
+        if: failure()
+        continue-on-error: true
+        uses: dream-num/release-actions/notify-release@v1
+        with:
+          event: sdk-sync
+          status: failure
+          product: openworkspace (auto-sync)
+          version: ${{ inputs.version }}
+          summary: "Downstream public npm sync failed; manual check required."
+
+  notify-merged:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      startsWith(github.event.pull_request.head.ref, 'chore/public-npm-')
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - id: parse-version
+        name: Parse released version from PR branch
+        shell: bash
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: echo "version=${HEAD_REF#chore/public-npm-}" >> "$GITHUB_OUTPUT"
+
+      - name: Notify on sync PR merged
+        continue-on-error: true
+        uses: dream-num/release-actions/notify-release@v1
+        with:
+          event: sdk-sync
+          status: success
+          product: openworkspace (${{ github.event.pull_request.base.ref }})
+          version: ${{ steps.parse-version.outputs.version }}
+          summary: "Public npm SDK sync PR merged into ${{ github.event.pull_request.base.ref }}."
+          run-url: ${{ github.event.pull_request.html_url }}
