@@ -48,6 +48,7 @@ import { createProUniver } from "./pro";
 import { rebindSnapshotUnitId } from "./snapshot-unit";
 import { syncEditorTheme } from "./theme";
 import { nativePanel } from "./NativeMenu";
+import { selectionMenu, selectionTools, type SelectionTools } from "./SelectionMenu";
 import { TableGridPicker } from "./TableGridPicker";
 import type { EditorContext, EditorSession, MountEditor } from "./session";
 import {
@@ -141,7 +142,7 @@ type PdfAlignTarget =
 
 type PdfViewFlag = "showOrganizer" | "showAnnotations" | "continuousScroll";
 
-export interface PdfSession extends EditorSession {
+export interface PdfSession extends EditorSession, SelectionTools {
   /** Inserts an image from a URL, data URL, or Drive part into the currently active page. */
   addImage: (source: string, fromDrivePart?: boolean) => Promise<unknown>;
   /** Returns the currently selected text box, paragraph, list, or table cell target for horizontal alignment. */
@@ -503,7 +504,9 @@ export const mount: MountEditor<PdfSession> = async (container, file, data, opti
       return Boolean(state && resolveSelectedOverlay(state));
     };
 
+    const tools = selectionTools(injector);
     return {
+      selectionTab: tools.selectionTab,
       api, injector, commands: commandBridge(univer),
       ...(collaboration ? { collaboration } : {}),
       prepareSave() { void runtime?.commitCanvasEdit(file.id); },
@@ -513,10 +516,11 @@ export const mount: MountEditor<PdfSession> = async (container, file, data, opti
       },
       watchSelection(acted) {
         if (!runtime) return () => {};
+        const stopTools = tools.watchSelection(acted);
         const subscription = runtime.changed$.subscribe((event) => {
           if (event.unitId === file.id) acted();
         });
-        return () => subscription.unsubscribe();
+        return () => { stopTools(); subscription.unsubscribe(); };
       },
       focusPassage({ anchor }) {
         if (anchor.kind !== "page" || !runtime) return false;
@@ -821,6 +825,7 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
         blocked: context => needsEdit(context) || (!context.session.hasDeletableSelection() && "selection"),
       }),
       "separator",
+      command("edit.search", "Find", "pdf.operation.open-search", { shortcut: "Mod+F", blocked: needsCanvas }),
       unavailable("edit.find", "Find and replace", "unsupported", "Mod+Shift+H"),
     ] },
     { id: "view", label: "View", entries: [
@@ -872,7 +877,9 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
       "separator",
       command("insert.page", "Page", PdfInsertPageCommand, { blocked: needsEdit }),
     ] },
-    { id: "format", label: "Format", entries: [
+    // The inline PDF editor follows aria-controls back to this trigger before deciding whether to commit on blur.
+    { id: "format", label: "Format", triggerData: { "data-u-comp": "ribbon-header-menu" }, entries: [
+      selectionMenu("format.text", "Text", "pdf.ribbon.text", ["doc.command.align-action", "pdf.operation.toggle-inspector"]),
       { id: "format.alignment", label: "Align", blocked: needsAlign, children: [
         { id: "format.align.left", label: "Left", blocked: needsAlign, checked: ({ format }) => format.align === "left", run: ({ session: current }) => current.alignText("left") },
         { id: "format.align.center", label: "Center", blocked: needsAlign, checked: ({ format }) => format.align === "center", run: ({ session: current }) => current.alignText("center") },
@@ -902,6 +909,7 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
         ],
       },
       { id: "format.image", label: "Image", blocked: needsImage, children: [
+        command("format.image.replace", "Replace image", "pdf.command.replace-image-selection", { blocked: needsImage }),
         command("format.image.rotate-clockwise", "Rotate clockwise 90°", commands.rotate, { params: { direction: "right" }, blocked: needsImage }),
         command("format.image.rotate-counter", "Rotate counter-clockwise 90°", commands.rotate, { params: { direction: "left" }, blocked: needsImage }),
         "separator",
