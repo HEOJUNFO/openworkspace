@@ -55,6 +55,8 @@ export interface MenuAction<C> {
   /** Three-level miniature markers (e.g. `["●", "○", "■"]` or `["1.", "a.", "i."]`) drawn in a visual preset grid tile. */
   preview?: readonly [string, string, string];
   children?: MenuEntry<C>[];
+  /** Entries a panel can reveal in search without mounting the panel or its pickers. */
+  panelItems?: (context: C) => Pick<MenuAction<C>, "id" | "label" | "literal">[];
   /** Custom interactive panel shown as the submenu popup (for example, a table grid or shape gallery). */
   panel?: (context: C, close: () => void, renderEntries: (entries: MenuEntry<C>[]) => ReactNode) => ReactNode;
 }

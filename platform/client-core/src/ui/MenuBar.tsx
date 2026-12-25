@@ -20,7 +20,7 @@ export function PresetPreview({ markers }: { markers: readonly [string, string, 
 }
 
 /** The entries of one menu or submenu. Base UI supplies the roles, the keyboard and the submenu timing. */
-function Entries<C>({ entries, context, run, close, locale, messages }: {
+export function Entries<C>({ entries, context, run, close, locale, messages }: {
   entries: MenuEntry<C>[]; context: C; run: Run; close: () => void; locale: Locale; messages: string;
 }) {
   return entries.map((entry, index) => {
