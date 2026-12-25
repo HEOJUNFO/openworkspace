@@ -87,7 +87,7 @@ function MenuBarGroup<C>({ group, context, run, locale, messages, done, onGroupO
   const actions = useRef<MenuRootActions | null>(null);
   const close = () => actions.current?.close();
   return <Menu.Root actionsRef={actions} onOpenChange={(open, details) => onGroupOpenChange(open, details.reason)}>
-    <Menu.Trigger className="ow-menubar-button" data-group={group.id}>{groupLabel(messages, group, locale)}</Menu.Trigger>
+    <Menu.Trigger {...group.triggerData} className="ow-menubar-button" data-group={group.id}>{groupLabel(messages, group, locale)}</Menu.Trigger>
     <Menu.Portal>
       <Menu.Positioner className="ow-layer" side="bottom" align="start" sideOffset={0}>
         <Menu.Popup className="ow-menu" finalFocus={done}>

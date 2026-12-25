@@ -14,7 +14,7 @@ const icon = (() => null) as unknown as Extract<ToolEntry<Context>, { type: "but
 const run = () => undefined;
 const menus: MenuGroup<Context>[] = [
   { id: "file", label: "File", entries: [{ id: "file.new", label: "New", run }, "separator", { id: "file.print", label: "Print", run, shortcut: "Mod+P" }] },
-  { id: "format", label: "Format", entries: [
+  { id: "format", label: "Format", triggerData: { "data-editor-control": "format" }, entries: [
     { id: "format.text", label: "Text", children: [{ id: "format.bold", label: "Bold", run, checked: (context) => context.bold }, { id: "format.italic", label: "Italic", run }] },
     { id: "format.clear", label: "Clear formatting", reason: "planned" },
   ] },

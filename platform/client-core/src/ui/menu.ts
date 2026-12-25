@@ -62,6 +62,8 @@ export interface MenuAction<C> {
 export type MenuEntry<C> = MenuAction<C> | "separator";
 
 export interface MenuGroup<C> {
+  /** Editor integrations can mark a trigger as part of their selection controls across menu portals. */
+  triggerData?: Record<`data-${string}`, string>;
   id: string;
   label: string;
   entries: MenuEntry<C>[];
