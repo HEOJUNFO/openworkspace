@@ -86,7 +86,13 @@ for (const product of ["Docs", "Smart Docs", "Slides"]) {
     await expect(gallery.locator("button:enabled").first()).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(gallery).toBeHidden();
-    await search.fill("Add shape");
+    if (product === "Slides") {
+      for (const label of ["Promote", "Move up"]) {
+        await search.fill(label);
+        await expect(results.filter({ hasText: "Format › SmartArt" })).toBeDisabled();
+      }
+    }
+    await search.fill(product === "Slides" ? "Add shape after" : "Add shape");
     await search.press("Enter");
     if (product !== "Slides") await page.getByRole("button", { name: "Add shape", exact: true }).click();
     await page.getByRole("menuitem", { name: "Add shape after", exact: true }).click();
@@ -133,6 +139,9 @@ test("Docs saves the outline level and citation style and opens the SDK note set
   await page.mouse.click(442, 259);
   await menu(page, "Insert", "Page elements", "Footnote");
   await page.keyboard.type("First note");
+  await menu(page, "Tools", "Citations");
+  await expect(page.getByRole("menuitem", { name: "Bibliography", exact: true })).toBeDisabled();
+  await page.mouse.click(1150, 635);
   await page.mouse.click(452, 259);
   await menu(page, "Tools", "Citations", "Next footnote");
   for (const label of ["Next footnote", "Previous footnote", "Next endnote", "Previous endnote"]) {
@@ -141,6 +150,87 @@ test("Docs saves the outline level and citation style and opens the SDK note set
   await page.mouse.click(1150, 635);
   await menu(page, "Tools", "Citations", "Note settings", "Footnote settings");
   await expect(page.getByRole("dialog")).toContainText("Footnote settings");
+});
+
+test("Docs inserts Works Cited through the bibliography menu and exposes citation sources", async ({ page }) => {
+  await blank(page, "Docs");
+  await page.mouse.click(442, 259);
+  await page.keyboard.type("References");
+  await page.keyboard.press("Enter");
+  await menu(page, "Tools", "Citations", "Insert citation…");
+  await expect(page.getByText(/Add new source/i).first()).toBeVisible();
+  await page.mouse.click(1150, 635);
+  await page.mouse.click(442, 259);
+  await page.keyboard.press("End");
+  await menu(page, "Tools", "Citations", "Bibliography", "Works Cited");
+  // A new document has no sources. The editor reports this while inserting the field.
+  await page.getByRole("dialog", { name: "Reference warnings" }).getByRole("button", { name: "Close", exact: true }).first().click();
+  expect((await reopen(page)).data.body.dataStream).toContain("Works Cited");
+});
+
+test("Sheets saves quick conditional formatting and date validation rules", async ({ page }) => {
+  await blank(page, "Sheets");
+  const grid = page.locator('.univer-host canvas[id^="univer-sheet-main-canvas_"]');
+  await grid.click({ position: { x: 76, y: 35 } });
+  for (const value of ["12", "21", "25"]) {
+    await page.keyboard.type(value);
+    await page.keyboard.press("Enter");
+  }
+  const apply = async (x: number, y: number, group: string, submenu: string, preset: string) => {
+    await grid.click({ position: { x, y } });
+    await menu(page, group, submenu);
+    // The default preset and its parent can share a label.
+    await page.locator(".ow-menu.nested").getByRole("menuitem", { name: preset, exact: true }).click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await saved(page, 30_000);
+  };
+  await apply(76, 35, "Format", "Data bar", "Data bar");
+  await apply(76, 60, "Format", "Icon set", "Shape");
+  await apply(188, 35, "Insert", "Date", "Date & time");
+  await apply(188, 60, "Insert", "Date", "Date");
+  await grid.click({ position: { x: 76, y: 35 } });
+  const snapshot = await reopen(page);
+  const rules = resource(snapshot, "SHEET_CONDITIONAL_FORMATTING_PLUGIN");
+  expect(rules).toContain('"dataBar"');
+  expect(rules).toContain('"iconSet"');
+  const validation = resource(snapshot, "SHEET_DATA_VALIDATION_PLUGIN");
+  expect(validation).toContain('"showTime":true');
+  expect(validation.match(/"type":"date"/g)).toHaveLength(2);
+});
+
+test("Sheets sets the crosshair color and saves the workbook calculation options", async ({ page }) => {
+  await blank(page, "Sheets");
+  await menu(page, "View", "Show", "Crosshair highlight color");
+  await page.locator('.office-native-panel [style*="background-color"]').nth(2).click();
+  await menu(page, "View", "Show");
+  await expect(page.getByRole("menuitemcheckbox", { name: "Crosshair highlight", exact: true })).toBeChecked();
+  await page.mouse.click(1150, 635);
+  const search = page.getByRole("combobox", { name: "Search the menus" });
+  await search.fill("Calculation options");
+  await search.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("Enable iterative calculation").click();
+  await dialog.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect((await reopen(page)).data.calculationSettings).toMatchObject({ iterativeCalculation: true });
+});
+
+test("Sheets adds and removes the worksheet background image", async ({ page }) => {
+  await blank(page, "Sheets");
+  const buffer = await page.screenshot({ clip: { x: 10, y: 10, width: 130, height: 93 } });
+  await menu(page, "View", "Background image");
+  await expect(page.getByRole("menuitem", { name: "Delete background image", exact: true })).toBeDisabled();
+  const choosing = page.waitForEvent("filechooser");
+  await page.getByText("Add background image", { exact: true }).click();
+  const uploaded = page.waitForResponse(response => response.url().includes("/universer-api/stream/file/upload") && response.ok());
+  await (await choosing).setFiles({ name: "background.png", mimeType: "image/png", buffer });
+  await uploaded;
+  await saved(page, 30_000);
+  const { data } = await reopen(page);
+  expect(data.sheets[data.sheetOrder[0]].backgroundImage).toBeTruthy();
+  await menu(page, "View", "Background image", "Delete background image");
+  const removed = await reopen(page);
+  expect(removed.data.sheets[data.sheetOrder[0]].backgroundImage).toBeFalsy();
 });
 
 test("Smart Docs saves the appearance and lock of the active control", async ({ page }) => {
@@ -282,6 +372,20 @@ test("PDF Find uses the search panel and matches text on the page", async ({ pag
   const panel = page.locator("[data-pdf-search-panel]");
   await panel.locator("input").fill("Find");
   await expect(panel).toContainText("1/1");
+});
+
+test("Slides keeps the chosen theme and reopens its native gallery on that theme", async ({ page }) => {
+  await blank(page, "Slides");
+  await menu(page, "Slide", "Change theme");
+  const gallery = page.getByRole("button", { name: "Gallery", exact: true });
+  await gallery.click();
+  await expect(gallery).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.click(1150, 635);
+  expect((await reopen(page)).data.theme.id).toBe("gallery");
+  const search = page.getByRole("combobox", { name: "Search the menus" });
+  await search.fill("Change theme");
+  await search.press("Enter");
+  await expect(gallery).toHaveAttribute("aria-pressed", "true");
 });
 
 test("Slides edits the selected table cell and keeps the new row and theme", async ({ page }) => {
