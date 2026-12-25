@@ -46,7 +46,7 @@ import "@univerjs-pro/chart-ui/facade";
 import "@univerjs-pro/docs-latex/facade";
 import "@univerjs-pro/engine-chart/facade";
 import { shapeTexts, type ShapeText } from "./mention-shapes";
-import { dressComments } from "./comment-look";
+import { commentSidebar, dressComments } from "./comment-look";
 import { commandBridge, packLanguage } from "./commands";
 import { watchPermissionAlerts } from "./permission-alerts";
 import { createProUniver } from "./pro";
@@ -291,7 +291,7 @@ export const nativeReviewControls = { history: true, comments: true } as const;
 
 export function registerBoardCanvas(univer: import("@univerjs/core").Univer, container: HTMLElement, locale: string, review = false) {
   // The Board keeps its own layout: the canvas tool strip and settings menu are the SDK's interface.
-  univer.registerPlugin(UniverUIPlugin, { container, ribbonType: "grid", header: false, toolbar: false, footer: false });
+  univer.registerPlugin(UniverUIPlugin, { container, ribbonType: "grid", header: false, toolbar: false, footer: false, override: commentSidebar });
   univer.registerPlugin(UniverDocsPlugin);
   univer.registerPlugin(UniverDocsUIPlugin);
   univer.registerPlugin(UniverBoardsPlugin);

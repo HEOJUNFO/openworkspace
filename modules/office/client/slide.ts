@@ -55,7 +55,7 @@ import "@univerjs-pro/slides-table/facade";
 import "@univerjs-pro/slides-print/facade";
 import { UniverSlidesExchangeClientPlugin } from "@univerjs-pro/slides-exchange-client";
 import "@univerjs-pro/slides-exchange-client/facade";
-import { dressComments } from "./comment-look";
+import { commentSidebar, dressComments } from "./comment-look";
 import { localTemplate, templateStyles } from "./templates";
 import { prepareStarter, starterLocale } from "./starter-locale";
 import { loadSlideTexts } from "./slide-texts";
@@ -342,7 +342,7 @@ export function registerSlideCanvas(univer: import("@univerjs/core").Univer, con
   // The license goes first: Pro plugins that depend on it would otherwise register it without a key.
   univer.registerPlugin(UniverLicensePlugin, { license: editorLicense });
   univer.registerPlugin(UniverRenderEnginePlugin);
-  univer.registerPlugin(UniverUIPlugin, { container, header: false, headerMenu: false, toolbar: false, footer: false });
+  univer.registerPlugin(UniverUIPlugin, { container, header: false, headerMenu: false, toolbar: false, footer: false, override: commentSidebar });
   univer.registerPlugin(UniverDocsPlugin);
   univer.registerPlugin(UniverDocsUIPlugin, { toc: false });
   // A collaborated file keeps its pictures on the server: the collaboration client takes their storage over.

@@ -27,7 +27,7 @@ import "@univerjs-pro/bases-ui/facade";
 import "@univerjs-pro/chart-ui/facade";
 import "@univerjs-pro/engine-chart/facade";
 import baseWorkerUrl from "./base.worker.ts?worker&url";
-import { dressComments } from "./comment-look";
+import { commentSidebar, dressComments } from "./comment-look";
 import { commandBridge, packLanguage, watermarkControl } from "./commands";
 import { watchPermissionAlerts } from "./permission-alerts";
 import { createProUniver } from "./pro";
@@ -232,7 +232,7 @@ export const mount: MountEditor<BaseSession> = async (container, file, data, opt
   let stopTheme: (() => void) | undefined;
   try {
     // The Base keeps its own layout: tables, views and field tools are the SDK's interface.
-    univer.registerPlugin(UniverUIPlugin, { container, ribbonType: "grid", toolbar: false, footer: false });
+    univer.registerPlugin(UniverUIPlugin, { container, ribbonType: "grid", toolbar: false, footer: false, override: commentSidebar });
     univer.registerPlugin(UniverProFormulaEnginePlugin, { notExecuteFormula: true });
     const workerUrl = new URL(baseWorkerUrl, window.location.href);
     if (editorLicense) workerUrl.searchParams.set(WORKER_INIT_LICENSE, editorLicense);
