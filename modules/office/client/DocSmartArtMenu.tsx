@@ -32,6 +32,25 @@ function selectedDiagram({ injector }: DocSession) {
   return { unitId, shapeId: drawingId, shape };
 }
 
+// The shape command deep-merges objects. Clear removed effect properties explicitly,
+// since undefined does not survive collaboration transport. Arrays are atomic in Univer.
+function designPatch(before: object, after: object) {
+  const changes: Record<string, unknown> = {};
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const previous = Reflect.get(before, key);
+    const next = Reflect.get(after, key);
+    if (previous === next) continue;
+    if (previous && next && typeof previous === "object" && typeof next === "object"
+      && !Array.isArray(previous) && !Array.isArray(next)) {
+      const nested = designPatch(previous, next);
+      if (Object.keys(nested).length) changes[key] = nested;
+    } else {
+      changes[key] = next ?? null;
+    }
+  }
+  return changes;
+}
+
 // The SDK's SmartArt command replaces the whole drawing. For independent color and style edits,
 // let the document shape command merge only the properties the engine changed.
 function applyDesign(session: DocSession, target: { unitId: string; shapeId: string }, operation: SmartArtOperation) {
@@ -46,14 +65,8 @@ function applyDesign(session: DocSession, target: { unitId: string; shapeId: str
     const previous = before.presentationShapes[id];
     if (!previous) return replace();
     if (part === previous) continue;
-    // Fill and line choices change independently. Replacing a quick style with existing
-    // effects needs the SDK's full operation to clear nested properties such as extrusion.
-    if (operation.type === SmartArtOperationTypeEnum.SetQuickStyle) {
-      const { scene3d, shape3d, outerShadow, glow, reflection, softEdge } = previous.shapeData;
-      if (scene3d || shape3d || outerShadow || glow || reflection || softEdge) return replace();
-    }
-    const changes = Object.entries(part.shapeData).filter(([key, value]) => Reflect.get(previous.shapeData, key) !== value);
-    presentationShapes[id] = { shapeData: Object.fromEntries(changes) };
+    const shapeData = designPatch(previous.shapeData, part.shapeData);
+    if (Object.keys(shapeData).length) presentationShapes[id] = { shapeData };
   }
   const style = operation.type === SmartArtOperationTypeEnum.SetColorStyle
     ? { colorStyleId: next.style.colorStyleId } : { quickStyleId: next.style.quickStyleId };
