@@ -208,6 +208,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
 
   const view: MenuGroup<Context> = { id: "view", label: "View", entries: [
     ...ribbon("view.print-grid", "sheet.operation.open-print-grid-sidebar"),
+    ...ribbon("view.background", "sheet.menu.worksheet-background-image"),
     command("view.shape-objects", "Object list", "sheet.operation.open-shape-object-list-panel"),
     { id: "view.show", label: "Show", children: [
       unavailable("view.show.formula-bar", "Formula bar", "unsupported"),
@@ -216,6 +217,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
       command("view.show.protected", "Protected ranges", commands.protection, { params: { showDetail: false } }),
       command("view.show.crosshair", "Crosshair highlight", commands.crosshair,
         { checked: ({ session }) => session.api.getCrosshairHighlightEnabled() }),
+      ...ribbon("view.show.crosshair-color", commands.crosshair, "Crosshair highlight color"),
     ] },
     { id: "view.freeze", label: "Freeze", children: [
       { id: "view.freeze.rows.0", label: "No rows", run: freezeRows(0) },
@@ -310,6 +312,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
     ] },
     command("insert.link", "Link", commands.link, { shortcut: "Mod+K" }),
     "separator",
+    ...ribbon("insert.date", "sheet.menu.quick-date"),
     command("insert.checkbox", "Checkbox", commands.quickValidation, { params: { rule: checkboxValidationRule() } }),
     {
       id: "insert.dropdown", label: "Dropdown", reason: "plugin",
@@ -369,6 +372,8 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
       blocked: ({ session: current }) => !current.canConvertToTable() ? "selection" : false,
       run: openSelector(session, commands.table),
     },
+    ...ribbon("format.data-bar", "sheet.command.add-data-bar-conditional-rule"),
+    ...ribbon("format.icon-set", "sheet.command.add-icon-set-conditional-rule"),
     command("format.conditional", "Conditional formatting", commands.conditionalFormatting, { params: conditionalFormattingRules }),
     {
       id: "format.alternating", label: "Alternating colors", reason: "unsupported",
@@ -411,6 +416,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
       blocked: ({ file, server }) => !server || !sharingHere() ? "offline" : !can(file, "canEdit") && "access",
       run: ({ session: current }) => current.proofread.open(),
     },
+    ...ribbon("tools.calculation", "sheets-formula-ui.operation.calculation-options"),
     notificationSettingsEntry<SheetSession>(),
     translateEntry("sheet", "Translate spreadsheet"),
     accessibilityEntry<SheetSession>(),
