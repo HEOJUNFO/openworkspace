@@ -136,6 +136,44 @@ test("an export is a task of the workspace's queue, which the person sees and th
   assert.equal(task.queue, "exchange");
   assert.equal(task.state, "done");
   assert.equal(typeof task.output.fileID, "string");
+  // The SDK maps the workspace's missing input back to its protocol error.
+  const missing = await call("POST", `/universer-api/exchange/${UniverType.UNIVER_SHEET}/import`, { fileID: "missing", outputType: 2 });
+  assert.ok(missing.body.taskID);
+  for (const deadline = Date.now() + 10_000; ; await wait(100)) {
+    const { body } = await call("GET", `/universer-api/exchange/task/${missing.body.taskID}`);
+    if (body.status === "pending") {
+      assert.ok(Date.now() < deadline);
+      continue;
+    }
+    assert.equal(body.status, "failed");
+    assert.equal(body.error.code, ErrorCode.NOT_FOUND);
+    break;
+  }
   // Nobody else's conversion is there to read.
   assert.notEqual((await call("GET", "/universer-api/exchange/task/elsewhere")).body.error?.code, ErrorCode.OK);
+});
+
+test("cancelling a queued export ends SDK polling and keeps the workspace cancellation (W14)", async (context) => {
+  const server = await compose(settings({ WORKSPACE_WORKER: "off" }));
+  context.after(() => server.close());
+  const address = await server.app.listen({ port: 0, host: "127.0.0.1" });
+  const post = async <T>(path: string, body: object) => {
+    const response = await fetch(address + path, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    assert.ok(response.ok, path);
+    return await response.json() as T;
+  };
+  const { id } = await post<{ id: string }>("/workspace-api/files", { kind: "sheet", name: "Budget", parentId: null });
+  const { taskID } = await post<{ taskID: string }>(`/universer-api/exchange/${UniverType.UNIVER_SHEET}/export`, { unitID: id, format: "xlsx" });
+  const poll = async () => {
+    const response = await fetch(`${address}/universer-api/exchange/task/${taskID}`);
+    return await response.json() as { status: string; error: { code: ErrorCode } };
+  };
+  assert.equal((await poll()).status, "pending");
+  await post("/workspace-api/capabilities/workspace.task.cancel", { id: taskID });
+  const result = await poll();
+  assert.equal(result.status, "failed");
+  assert.notEqual(result.error.code, ErrorCode.OK);
+  assert.equal((await post<{ state: string }>("/workspace-api/capabilities/workspace.task.get", { id: taskID })).state, "cancelled");
 });
