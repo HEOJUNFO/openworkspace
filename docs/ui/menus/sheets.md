@@ -48,9 +48,11 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | --- | --- | --- | --- |
 | Object list | Available | The drawing plugin opens the Layers panel. | Panel opens |
 | Print layout | Editable spreadsheet | Opens the print grid sidebar supplied by Univer. | The sidebar showed paper size, margins, orientation and repeated rows and columns. |
+| Background image | Editable worksheet | Add or delete the background through the native drawing commands. | The image survived reopening. Deleting it cleared the saved background. |
 | Show › Gridlines | Available | `ToggleGridlinesCommand` | Verified |
 | Show › Protected ranges | Available | `sheet-permission.operation.openPanel` | The protection panel opens and lists the sheet's protected ranges, answered by the workspace (PP1) |
 | Show › Crosshair highlight | Added | `sheet.operation.toggle-crosshair-highlight`. Not at Google; follows the reading mode of WPS | `getCrosshairHighlightEnabled()` is true |
+| Show › Crosshair highlight color | Added | The SDK palette uses the active theme. Choosing a color enables the crosshair. | The Show menu reflected the enabled state. |
 | Show › Formula bar, Formulas | Disabled | The SDK has no switch at run time | |
 | Freeze | Available | Facade `setFrozenRows`, `setFrozenColumns`, and `SetSelectionFrozenCommand` | Verified |
 | Group › group and ungroup rows and columns | Available | `sheet.command.outline-selected-rows` and three more commands | A group line appears left of the row numbers and goes after ungrouping |
@@ -76,6 +78,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | Link | Available | `sheet.operation.insert-hyper-link-toolbar` | The link panel opens |
 | Checkbox | Available | `data-validation.command.insert-quick-rule` with explicit `operator: undefined, formula1: undefined, formula2: undefined` (`sheet-validation.ts`) | Verified: toggling produces no validation error |
 | Dropdown | Available | `data-validation.command.addRuleAndOpen` with explicit `operator: undefined`, localized default options and `CUSTOM` render mode (`sheet-validation.ts`) | Verified: selecting options produces no validation error |
+| Date | Added | Date and Date & time use the quick validation rules from Univer. | Reopened the workbook and checked the date rules and time flag. |
 | Comment | Available | `sheet.operation.show-comment-modal` | The comment input appears |
 | Note | Available | `sheet.operation.add-note-popup` | 1 note |
 | Create a canvas, Emoji, Smart chips | Absent | Google's own | |
@@ -92,6 +95,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | Wrapping › Shrink to fit | Editable cell | The SDK supplies the current toggle and `sheet.command.set-shrink-to-fit`. | The saved style includes `stf: 1`. |
 | Convert to table | Available | `sheet.operation.open-table-selector` (`format.convert-to-table`); context-aware disabled with `selection` reason when the range is empty, single-row, merged, or overlaps an existing table or pivot table; cancelling the selector clears without error | Verified |
 | Conditional formatting | Available | `sheet.operation.open.conditional.formatting.panel` | The rule manager opens |
+| Data bar, Icon set | Added | The conditional formatting plugin supplies presets, custom rules and removal by rule type. | Applied both types and checked the saved rules after reopening. |
 | Alternating colors | Available | Opens Google Sheets-style non-modal right-side `AlternatingColorsPanel` (Apply to range, Header/Footer toggles, 12 visual 2×6 palettes, custom color pickers, Remove/Reset); supports both ordinary ranges (`RangeThemeStyle`) and Univer Sheet Tables (`TableManager`, `SetSheetTableCommand`, `AddTableThemeCommand`) | Verified |
 | Clear formatting | Available | `ClearSelectionFormatCommand` | Verified |
 | Theme | Disabled | Not in the SDK | |
@@ -119,6 +123,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | Google's entry | Verdict | How, or why not |
 | --- | --- | --- |
 | Spelling | Available (needs workspace server and edit access) | Opens non-modal right-side `SheetSpellingPanel` backed by `office.sheet.proofread` with cell jump, Accept/Ignore and Accept all |
+| Calculation options | Editable spreadsheet | The native dialog configures iteration, maximum iterations and maximum change for this workbook. | Enabled iteration from menu search and reopened the workbook. |
 | Notification settings | Available (needs workspace server) | Opens `FileNotificationDialog` backed by `notifications.subscription.get`/`set` |
 | Translate spreadsheet | Available (needs workspace server and duplicate access) | Opens `TranslateDialog` |
 | Accessibility | Disabled | Not in the SDK |

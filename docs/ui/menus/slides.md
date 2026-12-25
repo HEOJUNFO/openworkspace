@@ -56,7 +56,7 @@ Compared with Google Slides, whose menu structure was read from the live product
 | Slide | Move slide | Available | `moveSlide` | Verified |
 | Slide | Change background | Available | `slide.operation.contextmenu.open-background-panel` (solid color, gradient, picture, presentation backdrop) | Verified |
 | Slide | Transition | Available | The same as "Motion" | |
-| Slide | Change theme | Disabled | `slide.operation.change-theme` only updates theme metadata and has no visible effect on slides or shapes with explicit fills | End-to-end test |
+| Slide | Change theme | Available | The native gallery selects a presentation theme. Explicit fills and strokes take precedence over theme defaults. | The saved presentation and gallery both showed Gallery after reopening. |
 | Slide | Skip slide, Apply layout | Disabled | Not in the SDK | |
 | Arrange | Order › bring to front, bring forward, send backward, send to back | Available | `slide.operation.arrange-drawing`; requires at least 1 selected object | The command succeeds |
 | Arrange | Align | Available | Aligns selected object(s) to the page edge (`align_horizontal_left` icon); requires at least 1 selected object | Verified |
@@ -73,7 +73,7 @@ Compared with Google Slides, whose menu structure was read from the live product
 
 The SmartArt design submenu measured 260 × 479 px at both 1440 × 900 and 1000 × 620 in Chrome, with 32 px rows. It scrolls vertically when space is tight. The last command, Convert to shapes, is visible at 1000 × 620.
 
-The [menu search](../editor.md#toolbar) opens the same galleries. Slides and Docs use Univer drawing updates for changes to a diagram’s color and style. Two editors opened the same diagram, chose a new color and a new style respectively, then reopened the file. Both copies kept both choices.
+The [menu search](../editor.md#toolbar) opens the same galleries. Slides and Docs use Univer drawing updates for changes to a diagram’s color and style. Two editors opened the same diagram, chose a new color and a new style respectively, then reopened the file. Both copies kept both choices. The Docs test also starts from Brick Scene, whose extrusion and other effects must be cleared without replacing the concurrent color change.
 
 The SmartArt picker uses the SDK's own previews and category names in all three editors. At 1440 × 900 in Chrome, the submenu measured 704 × 448 px in the light theme and 706 × 450 px with the dark theme's border.
 
@@ -81,7 +81,7 @@ The SmartArt picker uses the SDK's own previews and category names in all three 
 
 New slide | undo, redo, print, paint format | zoom | text box, image (menu: upload / Drive), shape (split button: rounded rectangle / categorized shape gallery) | font | font size (minus, number, plus) | bold, italic, underline, text color, line & paragraph spacing | link, comment | Background | Transition. The tools show an icon only, as in Google Slides, and Background and Transition are text buttons opening the SDK's Format Background and Transition panels. Table and chart are only in the Insert menu. The Slideshow split button on the right of the title bar starts playback from the current slide on click and opens all four SDK playback modes (beginning / current, single-screen / dual-screen) from its caret.
 
-Short of Google: there are no select tool, line, layout or theme buttons (the SDK has no commands for select/line/layout, and theme presets do not visually restyle slides). Text formatting controls stay in place and disable with a selection tooltip until a text box or text-bearing shape is selected or edited; Google hides them completely when no text box is selected.
+Short of Google: there are no select tool, line, layout or theme buttons. Change theme is in the Slide menu. The SDK has no commands for select, line or applying a layout to an existing slide. Text formatting controls stay in place and disable with a selection tooltip until a text box or text-bearing shape is selected or edited; Google hides them completely when no text box is selected.
 
 ## Known limit
 
