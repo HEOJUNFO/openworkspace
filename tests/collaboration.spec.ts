@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { api, call, closeAccounts, make, prepareAccounts, remove, visit } from "./support/accounts";
+import { api, call, closeAccounts, make, prepareAccounts, remove, sessionUserId, visit } from "./support/accounts";
 import { resetPreferences, setLanguage } from "./support/localization";
-import { downloadSnapshot, firstSheet, madeSheet, menu, saved, startEmpty, tool } from "./support/workspace";
+import { downloadSnapshot, firstSheet, madeSheet, menu, resource, saved, startEmpty, tool } from "./support/workspace";
 
 /*
  * The editors on the collaboration service (W8; modules/office/README.md). A file opened in the workspace is the
@@ -219,6 +219,14 @@ for (const kind of ["doc", "slide"] as const) {
       await expect(reviewer.getByText("View only", { exact: true })).toBeVisible();
       await expect(editing).toHaveCount(0);
       await expect(addComment).toHaveCount(0);
+      const search = reviewer.getByRole("combobox", { name: "Search the menus" });
+      await search.fill("SmartArt");
+      await expect(reviewer.getByRole("option").filter({ hasText: "Insert" }).first()).toBeDisabled();
+      if (kind === "doc") {
+        await search.fill("Insert citation");
+        await expect(reviewer.getByRole("option").filter({ hasText: "Insert citation" })).toBeDisabled();
+      }
+      await search.press("Escape");
       const watermark = reviewer.getByRole("menuitem", { name: "Watermark", exact: true });
       await menu(reviewer, "View");
       await expect(watermark).toBeDisabled();
@@ -295,6 +303,76 @@ for (const kind of ["doc", "slide"] as const) {
     } finally {
       await visit(reviewer, "#/files");
       await visit(owner, "#/files");
+      await remove(owner, id);
+    }
+  });
+}
+
+for (const kind of ["doc", "slide"]) {
+  test(`two editors keep independent SmartArt color and style changes in a ${kind}`, async () => {
+    test.setTimeout(120_000);
+    const [, owner, editor] = accounts;
+    const id = await make(owner, kind, "Shared diagram");
+    try {
+      await call(owner, "drive.access.grant", { id, subject: { kind: "user", id: await sessionUserId(editor) }, role: "editor" });
+      await visit(owner, `#/file/${id}`);
+      await saved(owner, 30_000);
+      await menu(owner, "Insert", "SmartArt");
+      await owner.getByRole("button", { name: "Basic Process", exact: true }).click();
+      await downloadSnapshot(owner);
+      await saved(owner, 30_000);
+      await visit(editor, `#/file/${id}`);
+      await saved(editor, 30_000);
+      // Both galleries must start on the same revision.
+      for (const page of [owner, editor]) {
+        if (kind === "slide") await menu(page, "Edit", "Select all");
+        else await page.mouse.click(450, 275);
+        await menu(page, "Format", "SmartArt", page === owner ? "Change colors" : "SmartArt styles");
+      }
+      await Promise.all([
+        owner.getByRole("button", { name: "Color scheme 2", exact: true }).first().click(),
+        editor.getByRole("button", { name: "White Outline", exact: true }).click(),
+      ]);
+      await saved(owner, 30_000);
+      await saved(editor, 30_000);
+      for (const page of [owner, editor]) {
+        await page.reload();
+        await saved(page, 30_000);
+        const snapshot = await downloadSnapshot(page);
+        const { data } = snapshot;
+        const shape = kind === "doc" ? JSON.parse(resource(snapshot, "DOC_SHAPE_PLUGIN"))[0]
+          : Object.values(data.slides[data.slideOrder[0]].elements)[0];
+        expect(shape).toMatchObject({ shapeData: { smartArt: { style: {
+          colorStyleId: expect.stringMatching(/\/accent0_2$/), quickStyleId: expect.stringMatching(/\/simple2$/),
+        } } } });
+      }
+    } finally {
+      await remove(owner, id);
+    }
+  });
+}
+
+for (const kind of ["sheet", "pdf"]) {
+  test(`a ${kind} viewer cannot open insertion tools from the menu or search`, async () => {
+    test.setTimeout(90_000);
+    const [, owner, viewer] = accounts;
+    const id = await make(owner, kind, "View only");
+    try {
+      await call(owner, "drive.access.grant", { id, subject: { kind: "user", id: await sessionUserId(viewer) }, role: "viewer" });
+      await visit(viewer, `#/file/${id}`);
+      await saved(viewer, 30_000);
+      const label = kind === "sheet" ? "Drawing" : "Text box";
+      await menu(viewer, "Insert");
+      await expect(viewer.getByRole("menuitem", { name: label, exact: true })).toBeDisabled();
+      await expect(viewer.getByRole("menuitem", { name: "Image", exact: true })).toBeDisabled();
+      await viewer.keyboard.press("Escape");
+      const search = viewer.getByRole("combobox", { name: "Search the menus" });
+      await search.fill(label);
+      await expect(viewer.getByRole("option").filter({ hasText: label }).first()).toBeDisabled();
+      await search.press("Enter");
+      await expect(viewer.locator(".ow-menu-panel")).toHaveCount(0);
+      await search.press("Escape");
+    } finally {
       await remove(owner, id);
     }
   });
