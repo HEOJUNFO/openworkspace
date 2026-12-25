@@ -222,9 +222,9 @@ for (const kind of ["doc", "slide"] as const) {
       const search = reviewer.getByRole("combobox", { name: "Search the menus" });
       await search.fill("SmartArt");
       await expect(reviewer.getByRole("option").filter({ hasText: "Insert" }).first()).toBeDisabled();
-      if (kind === "doc") {
-        await search.fill("Insert citation");
-        await expect(reviewer.getByRole("option").filter({ hasText: "Insert citation" })).toBeDisabled();
+      for (const label of kind === "doc" ? ["Insert citation", "Works Cited"] : ["Change theme"]) {
+        await search.fill(label);
+        await expect(reviewer.getByRole("option").filter({ hasText: label }).first()).toBeDisabled();
       }
       await search.press("Escape");
       const watermark = reviewer.getByRole("menuitem", { name: "Watermark", exact: true });
@@ -246,12 +246,15 @@ for (const kind of ["doc", "slide"] as const) {
         await reviewer.bringToFront();
         const canvas = reviewer.locator(".univer-host canvas:visible").last();
         await canvas.click({ position: { x: 550, y: 100 } });
+        const editor = reviewer.locator('.univer-host [data-u-comp="editor"][contenteditable="true"]');
+        await expect(editor).toBeFocused();
         await reviewer.keyboard.type("Unpermitted edit");
         await expect(reviewer.getByText("This content is protected. This action is not allowed.")).toHaveCount(0);
         for (let i = 0; i < "Office acceptance paragraph".length; i++) await reviewer.keyboard.press("ArrowLeft");
         // Docs opens the comment at the caret. Leave the initial caret outside the anchor when reopening the file.
         for (const _ of "Office ") await reviewer.keyboard.press("ArrowRight");
         for (const _ of "acceptance") await reviewer.keyboard.press("Shift+ArrowRight");
+        await expect(editor).toBeFocused();
         await addComment.click();
         const submit = reviewer.getByRole("button", { name: "Comment", exact: true });
         await expect(submit).toBeVisible();
@@ -308,8 +311,8 @@ for (const kind of ["doc", "slide"] as const) {
   });
 }
 
-for (const kind of ["doc", "slide"]) {
-  test(`two editors keep independent SmartArt color and style changes in a ${kind}`, async () => {
+for (const { kind, effects } of [{ kind: "doc", effects: false }, { kind: "doc", effects: true }, { kind: "slide", effects: false }]) {
+  test(`two editors keep independent SmartArt color and style changes in a ${kind}${effects ? " with 3D effects" : ""}`, async () => {
     test.setTimeout(120_000);
     const [, owner, editor] = accounts;
     const id = await make(owner, kind, "Shared diagram");
@@ -321,6 +324,14 @@ for (const kind of ["doc", "slide"]) {
       await owner.getByRole("button", { name: "Basic Process", exact: true }).click();
       await downloadSnapshot(owner);
       await saved(owner, 30_000);
+      if (effects) {
+        await owner.mouse.click(450, 275);
+        await menu(owner, "Format", "SmartArt", "SmartArt styles");
+        await owner.getByRole("button", { name: "Brick Scene", exact: true }).click();
+        const initial = await downloadSnapshot(owner);
+        expect(JSON.parse(resource(initial, "DOC_SHAPE_PLUGIN"))[0].shapeData.smartArt.style.quickStyleId).toMatch(/\/3d5$/);
+        await saved(owner, 30_000);
+      }
       await visit(editor, `#/file/${id}`);
       await saved(editor, 30_000);
       // Both galleries must start on the same revision.
@@ -367,10 +378,15 @@ for (const kind of ["sheet", "pdf"]) {
       await expect(viewer.getByRole("menuitem", { name: "Image", exact: true })).toBeDisabled();
       await viewer.keyboard.press("Escape");
       const search = viewer.getByRole("combobox", { name: "Search the menus" });
-      await search.fill(label);
-      await expect(viewer.getByRole("option").filter({ hasText: label }).first()).toBeDisabled();
-      await search.press("Enter");
-      await expect(viewer.locator(".ow-menu-panel")).toHaveCount(0);
+      const entries = kind === "sheet"
+        ? [label, "Add background image", "Calculation options", "Data bar", "Icon set", "Date & time"]
+        : [label];
+      for (const entry of entries) {
+        await search.fill(entry);
+        await expect(viewer.getByRole("option").filter({ hasText: entry }).first()).toBeDisabled();
+        await search.press("Enter");
+        await expect(viewer.locator(".ow-menu-panel")).toHaveCount(0);
+      }
       await search.press("Escape");
     } finally {
       await remove(owner, id);
