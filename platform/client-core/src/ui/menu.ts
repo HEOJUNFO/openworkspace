@@ -56,7 +56,7 @@ export interface MenuAction<C> {
   preview?: readonly [string, string, string];
   children?: MenuEntry<C>[];
   /** Custom interactive panel shown as the submenu popup (for example, a table grid or shape gallery). */
-  panel?: (context: C, close: () => void) => ReactNode;
+  panel?: (context: C, close: () => void, renderEntries: (entries: MenuEntry<C>[]) => ReactNode) => ReactNode;
 }
 
 export type MenuEntry<C> = MenuAction<C> | "separator";

@@ -61,7 +61,9 @@ function Entries<C>({ entries, context, run, close, locale, messages }: {
       <Menu.Portal>
         <Menu.Positioner className="ow-layer" sideOffset={0} alignOffset={-6}>
           {entry.panel
-            ? <Menu.Popup className="ow-menu nested ow-menu-panel">{entry.panel(context, close)}</Menu.Popup>
+            ? <Menu.Popup className="ow-menu nested ow-menu-panel">
+              {entry.panel(context, close, items => <Entries entries={items} context={context} run={run} close={close} locale={locale} messages={messages}/>)}
+            </Menu.Popup>
             : <Menu.Popup className={entry.layout === "grid" ? "ow-menu nested ow-preset-grid" : "ow-menu nested"}>
               <Entries entries={entry.children!} context={context} run={run} close={close} locale={locale} messages={messages}/>
             </Menu.Popup>}
