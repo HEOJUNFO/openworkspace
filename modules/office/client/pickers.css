@@ -951,3 +951,26 @@
 .office-alt-remove:hover {
   background: var(--ow-color-state-hover-variant);
 }
+
+.office-selection-actions {
+  min-inline-size: 240px;
+  padding-block: 6px;
+  box-sizing: border-box;
+  max-block-size: var(--available-height);
+  overflow-y: auto;
+}
+.office-selection-group:empty {
+  display: none;
+}
+.office-selection-group:not(:empty) ~ .office-selection-group:not(:empty) {
+  border-block-start: 1px solid var(--ow-color-outline-variant);
+  margin-block-start: 4px;
+  padding-block-start: 4px;
+}
+
+.office-diagram-nodes > div {
+  display: grid;
+  grid-template-columns: 1fr;
+  padding-inline: 10px;
+  gap: 4px;
+}
