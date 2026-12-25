@@ -366,6 +366,7 @@ test("OD3 at a phone's width: the picker takes the window, and the dialog of who
     await picker.getByRole("option").click();
     await expect(picker.getByRole("option", { name: new RegExp(`Inside ${stamp}`) })).toBeInViewport();
     await expect(picker.getByRole("button", { name: "Send 1 file" })).toBeInViewport({ ratio: 1 });
+    await expect(picker.getByRole("button", { name: `Deselect ${long}` })).toBeInViewport({ ratio: 1 });
     await test.info().attach("od3-picker-landscape", { body: await ada.screenshot(), contentType: "image/png" });
     await ada.setViewportSize({ width: 360, height: 640 });
     await picker.getByRole("button", { name: "Add to message" }).click();

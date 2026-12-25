@@ -142,5 +142,11 @@
   .fp-dialog:has(.fp-choice) .fp-body { min-height: 96px; }
   .fp-foot.fp-choice { position: sticky; bottom: 0; padding-block: 4px; background: var(--ow-color-surface); }
   .fp-choice .fp-count { flex: 0 1 auto; }
-  .fp-choice .fp-selected { flex: 1 1 0; }
+  .fp-choice .fp-selected { flex: 1 1 112px; }
+}
+@media (max-width: 840px) and (max-height: 520px) {
+  /* Send already shows the count. Leave room for the selected file and its remove button. */
+  .fp-choice:has(.fp-selected) .fp-count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fp-selected button { max-width: 100%; }
+  .fp-selected svg { flex: none; }
 }
