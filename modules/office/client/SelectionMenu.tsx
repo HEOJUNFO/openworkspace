@@ -3,7 +3,8 @@ import type { MenuAction, MenuEntry } from "@open-workspace/client-core/ui/menu"
 import { can } from "@open-workspace/client-core/model";
 import { SlidersHorizontal } from "@open-workspace/client-core/ui/icons";
 import { LocaleService, type Injector } from "@univerjs/core";
-import { ComponentManager, connectInjector, IconManager, IRibbonService, useObservable, useToolbarItemStatus, type IMenuItem, type IMenuSchema, type IValueOption } from "@univerjs/ui";
+import { ComponentManager, connectInjector, IconManager, IMenuManagerService, IRibbonService, useObservable, useToolbarItemStatus, type IMenuItem, type IMenuSchema, type IValueOption } from "@univerjs/ui";
+import type { Observable } from "rxjs";
 import { PickerPanel } from "./NativeMenu";
 import type { EditorContext, EditorSession } from "./session";
 
@@ -30,6 +31,68 @@ export function selectionTools(injector: Injector): SelectionTools & Required<Pi
 type Session = EditorSession & SelectionTools & { injector: Injector };
 type Render<S extends Session> = (entries: MenuEntry<EditorContext<S>>[]) => ReactNode;
 
+// The shell asks for a synchronous snapshot on menu open. Univer's selection streams replay their current value.
+function current<T>(source?: Observable<T>) {
+  let value: T | undefined;
+  source?.subscribe(next => { value = next; }).unsubscribe();
+  return value;
+}
+
+function choicesFor<S extends Session>(session: S, item: IMenuItem, options: IValueOption[], selected: () => unknown) {
+  const locale = session.injector.get(LocaleService);
+  const command = ("selectionsCommandId" in item && item.selectionsCommandId) || item.commandId || item.id;
+  return options.flatMap((choice, index): MenuAction<EditorContext<S>>[] => {
+    const target = choice.commandId ?? choice.id ?? command;
+    const text = typeof choice.label === "string" ? choice.label : choice.value?.toString();
+    if (!text || !session.commands.has(target)) return [];
+    return [{
+      id: item.id + "." + index, label: locale.t(text), literal: true,
+      checked: () => choice.value !== undefined && choice.value === selected(),
+      blocked: () => choice.disabled && "selection",
+      run: () => {
+        const params = typeof choice.params === "function" ? choice.params(choice.value) : choice.params;
+        return session.commands.execute(target, params ?? { value: choice.value });
+      },
+    }];
+  });
+}
+
+/** Use the installed plugin's localized commands and selection rules even when its ribbon is hidden. */
+export function ribbonActions<S extends Session>(session: S) {
+  const { injector, commands } = session;
+  const locale = injector.get(LocaleService);
+  const items = new Map<string, IMenuItem>();
+  function collect(rows: IMenuSchema[]) {
+    for (const row of rows) {
+      if (row.item) items.set(row.key, row.item);
+      if (row.children) collect(row.children);
+    }
+  }
+  if (injector.has(IMenuManagerService)) collect(injector.get(IMenuManagerService).getMenuByPositionKey("ribbon"));
+  return (id: string, key: string, label?: string): MenuAction<EditorContext<S>>[] => {
+    const item = items.get(key);
+    if (!item) return [];
+    const caption = label ?? itemCaption(item);
+    if (!caption) return [];
+    const command = item.commandId ?? item.id;
+    const entry: MenuAction<EditorContext<S>> = {
+      id, label: label ?? locale.t(caption), literal: !label,
+      blocked: ({ file }) => {
+        if (file && !can(file, "canEdit")) return "access";
+        return (current(item.hidden$) || current(item.disabled$)) && "selection";
+      },
+    };
+    if ("selections" in item && item.selections) {
+      const options = Array.isArray(item.selections) ? item.selections : current(item.selections) ?? [];
+      entry.children = choicesFor(session, item, options, () => current(item.value$));
+    } else if (commands.has(command)) {
+      if (item.activated$) entry.checked = () => Boolean(current(item.activated$));
+      entry.run = () => commands.execute(command, typeof item.params === "function" ? item.params() : item.params);
+    } else return [];
+    return [entry];
+  };
+}
+
 export function selectionMenu<S extends Session>(id: string, label: string, tabKey: string, omit: string[] = []): MenuAction<EditorContext<S>> {
   return {
     id, label,
@@ -37,6 +100,24 @@ export function selectionMenu<S extends Session>(id: string, label: string, tabK
       if (file && !can(file, "canEdit")) return "access";
       if (id === "format.shape" && session.selectionTab("docs-shape-ui.ribbon.smart-art")) return "selection";
       return !session.selectionTab(tabKey) && "selection";
+    },
+    panelItems: context => {
+      const { session } = context;
+      const locale = session.injector.get(LocaleService);
+      const groups = session.selectionTab(tabKey)?.children ?? [];
+      return groups.flatMap(group => (group.children ?? []).flatMap(({ item, children }) => {
+        if (!item || omit.includes(item.id) || current(item.hidden$) || current(item.disabled$)) return [];
+        const choices = "selections" in item ? item.selections : undefined;
+        const options = Array.isArray(choices) ? choices : current(choices) ?? [];
+        const { embedded, control } = rowControl(item, options);
+        if (options.length && !embedded && !children?.length) {
+          const actions = choicesFor(session, item, options, () => current(item.value$));
+          if (!actions.some(action => !action.blocked?.(context))) return [];
+        } else if (!children?.length && !session.commands.has(item.commandId ?? item.id)
+          && !(control && session.injector.get(ComponentManager).get(control.name))) return [];
+        const caption = itemCaption(item) ?? (control && panelLabels[control.name]);
+        return caption ? [{ id: item.id, label: locale.t(caption), literal: true }] : [];
+      }));
     },
     panel: ({ session }, close, render) => {
       const groups = session.selectionTab(tabKey)?.children ?? [];
@@ -71,6 +152,17 @@ const panelLabels: Record<string, string> = {
   "slides-ui.merge-shapes-label": "slides-ui.merge.title",
 };
 
+function itemCaption(item: IMenuItem) {
+  return item.title ?? item.tooltip ?? panelLabels[item.id] ?? (typeof item.label === "object" ? panelLabels[item.label.name] : undefined);
+}
+
+function rowControl(item: IMenuItem, options: IValueOption[]) {
+  const option = options.length === 1 ? options[0] : undefined;
+  const embedded = typeof option?.label === "object" && !option.id ? option.label : undefined;
+  const control = embedded ?? (typeof item.label === "object" ? item.label : undefined);
+  return { option, embedded, control };
+}
+
 type PanelProps = { value?: unknown; onChange?: (value: unknown) => void; ariaLabel: string };
 type RowProps<S extends Session> = {
   session: S; item: IMenuItem; row: IMenuSchema; group: IMenuSchema; render: Render<S>; close: () => void;
@@ -86,17 +178,15 @@ function SelectionRow<S extends Session>({ session, item, row, group, render, cl
   const choices = "selections" in item ? item.selections : undefined;
   const liveChoices = useObservable(Array.isArray(choices) ? null : choices);
   const options: IValueOption[] = Array.isArray(choices) ? choices : liveChoices ?? [];
-  const option = options.length === 1 ? options[0] : undefined;
+  const { option, embedded, control } = rowControl(item, options);
   const components = injector.get(ComponentManager);
-  const embedded = typeof option?.label === "object" && !option.id ? option.label : undefined;
-  const control = embedded ?? (typeof item.label === "object" ? item.label : undefined);
   const Panel = useMemo(() => {
     const component: ComponentType<PanelProps> | undefined = control && components.get(control.name);
     return component && connectInjector(component, injector);
   }, [components, control?.name]);
   if (status.hidden) return null;
 
-  const caption = item.title ?? item.tooltip ?? panelLabels[item.id] ?? (control && panelLabels[control.name]);
+  const caption = itemCaption(item) ?? (control && panelLabels[control.name]);
   const label = locale.t(caption ?? group.title ?? group.key);
   const icons = injector.get(IconManager);
   const Icon = typeof item.icon === "string" && icons.has(item.icon) ? icons.get(item.icon) : undefined;
@@ -104,32 +194,19 @@ function SelectionRow<S extends Session>({ session, item, row, group, render, cl
     id: item.id, label, literal: true, icon: Icon ? ({ size }: { size?: number }) => <Icon style={{ width: size, height: size }}/> : SlidersHorizontal,
     blocked: () => status.disabled && "selection",
   };
-  const nested = () => row.children?.map(child => child.item &&
-    <SelectionRow key={child.key} session={session} item={child.item} row={child} group={group} render={render} close={close}/>);
+  const nested = (renderChildren: Render<S>) => row.children?.map(child => child.item &&
+    <SelectionRow key={child.key} session={session} item={child.item} row={child} group={group} render={renderChildren} close={close}/>);
   if (row.children?.length && !embedded) {
-    entry.panel = () => <div className="office-selection-actions">{nested()}</div>;
+    entry.panel = (_, __, renderChildren) => <div className="office-selection-actions">{nested(renderChildren)}</div>;
   } else if (options.length && !embedded) {
-    entry.children = options.flatMap((choice, index) => {
-      const target = choice.commandId ?? choice.id ?? selectionCommand;
-      const text = typeof choice.label === "string" ? choice.label : choice.value?.toString();
-      if (!text || !commands.has(target)) return [];
-      return [{
-        id: item.id + "." + index, label: locale.t(text), literal: true,
-        checked: () => choice.value === status.value,
-        blocked: () => choice.disabled && "selection" as const,
-        run: () => {
-          const params = typeof choice.params === "function" ? choice.params(choice.value) : choice.params;
-          return commands.execute(target, params ?? { value: choice.value });
-        },
-      }];
-    });
+    entry.children = choicesFor(session, item, options, () => status.value);
   } else if (Panel) {
-    entry.panel = () => <PickerPanel padded><Panel {...control?.props} value={status.value} ariaLabel={label}
+    entry.panel = (_, __, renderChildren) => <PickerPanel padded><Panel {...control?.props} value={status.value} ariaLabel={label}
       onChange={embedded && commands.has(selectionCommand) ? value => {
         close();
         const params = typeof option?.params === "function" ? option.params(value as string | number) : option?.params;
         return commands.execute(selectionCommand, params ?? { value });
-      } : undefined}/>{nested()}</PickerPanel>;
+      } : undefined}/>{nested(renderChildren)}</PickerPanel>;
   } else if (commands.has(command)) {
     if (item.activated$) entry.checked = () => status.activated;
     entry.run = () => {

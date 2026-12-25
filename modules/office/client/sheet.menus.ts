@@ -18,7 +18,7 @@ import {
 } from "@univerjs/preset-sheets-core";
 import type { MenuAction, MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
-import { selectionMenu } from "./SelectionMenu";
+import { ribbonActions, selectionMenu } from "./SelectionMenu";
 import type { EditorContext } from "./session";
 import { ShapeGallery } from "./ShapeGallery";
 import { sheetBorders } from "./SheetBorders";
@@ -180,6 +180,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
   const command = (id: string, label: string, target: CommandRef, extra?: Parameters<typeof commandEntry<SheetSession>>[4]) =>
     commandEntry(session, id, label, target, extra);
 
+  const ribbon = ribbonActions(session);
   const edit: MenuGroup<Context> = { id: "edit", label: "Edit", entries: [
     ...undoRedo<SheetSession>(),
     "separator",
@@ -206,6 +207,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
   ] };
 
   const view: MenuGroup<Context> = { id: "view", label: "View", entries: [
+    ...ribbon("view.print-grid", "sheet.operation.open-print-grid-sidebar"),
     command("view.shape-objects", "Object list", "sheet.operation.open-shape-object-list-panel"),
     { id: "view.show", label: "Show", children: [
       unavailable("view.show.formula-bar", "Formula bar", "unsupported"),
@@ -350,6 +352,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
     { id: "format.wrapping", label: "Wrapping", children: [
       { id: "format.wrap.overflow", label: "Overflow", run: wrap(WrapStrategy.OVERFLOW) },
       { id: "format.wrap.wrap", label: "Wrap", checked: ({ format }) => Boolean(format.wrap), run: wrap(WrapStrategy.WRAP) },
+      ...ribbon("format.wrap.shrink", "sheet.command.set-shrink-to-fit"),
       { id: "format.wrap.clip", label: "Clip", run: wrap(WrapStrategy.CLIP) },
     ] },
     { id: "format.rotation", label: "Rotation", children: rotations.map(({ id, label, angle }) => (
@@ -389,8 +392,11 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
     "separator",
     command("data.filter", "Create a filter", commands.filter,
       { labelFor: (context) => sheet(context).getFilter() ? { key: "remove", label: "Remove filter" } : { key: "create", label: "Create a filter" } }),
+    ...ribbon("data.filter.clear", "sheet.command.clear-filter-criteria"),
+    ...ribbon("data.filter.reapply", "sheet.command.re-calc-filter"),
     unavailable("data.filter-view", "Create filter view", "unsupported"),
-    command("data.slicer", "Add a slicer", commands.slicer),
+    ...ribbon("data.slicer", commands.slicer, "Add a slicer"),
+    ...ribbon("data.timeline", "sheet.menu.insert-timeline"),
     "separator",
     command("data.protect", "Protect sheets and ranges", commands.protection, { params: { showDetail: false } }),
     command("data.named-ranges", "Named ranges", commands.namedRanges, { params: { value: "open" } }),

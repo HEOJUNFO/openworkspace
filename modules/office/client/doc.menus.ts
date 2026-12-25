@@ -28,7 +28,7 @@ import { createSmartArtDataFromLayout, parseSmartArtCategory, ShapeTypeEnum } fr
 import type { MenuEntry, MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
 import type { DocSession } from "./doc";
-import { selectionMenu } from "./SelectionMenu";
+import { ribbonActions, selectionMenu } from "./SelectionMenu";
 import type { EditorContext } from "./session";
 import { characterEntries } from "./NativeMenu";
 import { docSmartArtEntry } from "./DocSmartArtMenu";
@@ -118,7 +118,6 @@ const commands = {
   tableOfContentsDialog: "doc.operation.open-table-of-contents-dialog",
   referenceDialog: "docs.operation.open-reference-dialog",
   bibliography: "docs.operation.insert-bibliography",
-  updateReference: "docs.operation.update-reference",
   footnote: "docs.operation.insert-footnote",
   endnote: "docs.operation.insert-endnote",
   callout: "docs-callout.command.insert",
@@ -135,6 +134,8 @@ const commands = {
 const execute = (command: { id: string }, params?: object) => ({ session }: Context) => session.commands.execute(command.id, params);
 // Univer offers page features (notes, breaks, headers, references) only with pages, and column blocks only without them.
 const needsPages = { blocked: ({ session }: Context) => session.pageless() && "pages" as const };
+const editReferences = { blocked: (context: Context) => needsPages.blocked(context)
+  || (context.file && !can(context.file, "canEdit") && "access" as const) };
 const needsPageless = { blocked: ({ session }: Context) => !session.pageless() && "pageless" as const };
 const needsTable = { blocked: ({ session }: Context) => !session.inTable() && "selection" as const };
 
@@ -168,6 +169,7 @@ export function menus(session: DocSession): MenuGroup<Context>[] {
 function allMenus(session: DocSession): MenuGroup<Context>[] {
   const command = (id: string, label: string, target: CommandRef, extra?: Parameters<typeof commandEntry<DocSession>>[4]) =>
     commandEntry(session, id, label, target, extra);
+  const reference = ribbonActions(session);
   const canPageNumbers = session.commands.has(commands.headerFooter) && session.commands.has(commands.headerFooterField);
 
   return [
@@ -470,14 +472,28 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
         run: ({ app, session: current }) => app.openDialog(createWordCountDialog(current.wordCount)),
       },
       { id: "tools.citations", label: "Citations", ...needsPages, children: [
-        command("tools.citations.insert", "Insert citation…", commands.referenceDialog, { params: { kind: "citation" }, ...needsPages }),
-        command("tools.citations.sources", "Manage sources…", commands.referenceDialog, { params: { kind: "sources" }, ...needsPages }),
-        command("tools.citations.bibliography", "Insert bibliography", commands.bibliography, needsPages),
+        ...reference("tools.citations.level", "docs-reference-ui.add-text", "Table of contents level"),
+        { id: "tools.citations.update", label: "Update references", children: [
+          ...reference("tools.citations.update-contents", "docs-reference-ui.update-contents", "Update table of contents"),
+          ...reference("tools.citations.update-figures", "docs-reference-ui.update-figures", "Update table of figures"),
+          ...reference("tools.citations.update-index", "docs-reference-ui.update-index"),
+          ...reference("tools.citations.update-authorities", "docs-reference-ui.update-authorities", "Update table of authorities"),
+        ] },
         "separator",
-        command("tools.citations.mark-index", "Mark index entry…", commands.referenceDialog, { params: { kind: "markIndex" }, ...needsPages }),
-        command("tools.citations.index", "Insert index…", commands.referenceDialog, { params: { kind: "index" }, ...needsPages }),
+        ...reference("tools.citations.next", "docs-reference-ui.next-note"),
+        ...reference("tools.citations.show", "docs-reference-ui.show-notes"),
+        ...reference("tools.citations.settings", "docs-reference-ui.note-settings"),
         "separator",
-        command("tools.citations.update", "Update references", commands.updateReference, needsPages),
+        command("tools.citations.insert", "Insert citation…", commands.referenceDialog, { params: { kind: "citation" }, ...editReferences }),
+        command("tools.citations.sources", "Manage sources…", commands.referenceDialog, { params: { kind: "sources" }, ...editReferences }),
+        ...reference("tools.citations.style", "docs-reference-ui.style"),
+        command("tools.citations.bibliography", "Insert bibliography", commands.bibliography, editReferences),
+        "separator",
+        command("tools.citations.mark-index", "Mark index entry…", commands.referenceDialog, { params: { kind: "markIndex" }, ...editReferences }),
+        command("tools.citations.index", "Insert index…", commands.referenceDialog, { params: { kind: "index" }, ...editReferences }),
+        "separator",
+        ...reference("tools.citations.mark-authority", "docs-reference-ui.mark-citation"),
+        ...reference("tools.citations.authorities", "docs-reference-ui.authorities"),
       ] },
       "separator",
       translateEntry("doc", "Translate document"),
