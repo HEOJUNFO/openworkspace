@@ -11,7 +11,7 @@ import { platformSettings } from "./platform.ts";
 import { sealedSecrets, secretKey } from "./secrets.ts";
 import { createConfiguration } from "./service.ts";
 import { configRepositoryContract } from "./testing.ts";
-import { fromText } from "./values.ts";
+import { fromText, type ServerConfigDefinition } from "./values.ts";
 
 /* The configuration service (service.ts) and what it is built on: the scenarios AT-41 to AT-46 of the requirements. */
 
@@ -183,6 +183,44 @@ test("resetting a place's own value lets it inherit again, and the history keeps
   await service.change("workspace.theme", "organization", org, { expectedVersion: 1, actor: "ada" });
   assert.deepEqual(await service.resolve("workspace.theme", org), { key: "workspace.theme", value: "light", source: "default" });
   assert.deepEqual((await service.history("workspace.theme", "organization", org)).map((entry) => entry.value ?? null), [null, "dark"]);
+});
+
+test("a default that follows another setting stops at the layers this one has, and any value of its own ends it", async () => {
+  const region: ServerConfigDefinition = {
+    key: "demo.region", version: 1, type: "string", label: "Region", description: "A region.", default: "us",
+    scopes: ["organization", "department", "user"], effect: "live",
+  };
+  const plug: ServerConfigDefinition = {
+    key: "demo.plug", version: 1, type: "string", label: "Plug", description: "A plug.", env: "WORKSPACE_DEMO_PLUG",
+    scopes: ["organization", "department"], effect: "live", defaultFrom: { key: region.key, value: other => `plug-${other}` },
+  };
+  const definitions = [region, plug];
+  const repository = memoryConfig();
+  const create = (env: Record<string, string> = {}) => createConfiguration({
+    definitions, deployment: loadDeployment(definitions, env), repository, secrets: undefined!,
+    departmentChainOf: async (_organization, { department, user }) => department || user === "ada" ? ["kyoto"] : [],
+  });
+  const service = create();
+  const kyoto = { organization: "acme", department: "kyoto" };
+  assert.deepEqual(await service.resolve(plug.key, org), { key: plug.key, source: "default", value: "plug-us" });
+  await service.change(region.key, "organization", org, { value: "de", expectedVersion: 0, actor: "root" });
+  await service.change(region.key, "department", kyoto, { value: "jp", expectedVersion: 0, actor: "root" });
+  await service.change(region.key, "user", ada, { value: "gb", expectedVersion: 0, actor: "ada" });
+  assert.equal(await service.value(plug.key, org), "plug-de");
+  assert.equal(await service.value(plug.key, ada), "plug-jp", "The department counts and the person's own region does not.");
+  const snapshot = await service.snapshot(ada, [plug.key]);
+  assert.equal((await snapshot.resolve(plug.key, ada)).value, "plug-jp");
+  assert.equal((await snapshot.resolve(plug.key, ada, "department")).value, "plug-de");
+  assert.deepEqual((await service.stored(plug.key, "organization", org)), { version: 0 }, "A followed value is never stored.");
+
+  const preview = await service.preview(plug.key, "organization", org, { value: "plug-xx", expectedVersion: 0, actor: "root" });
+  assert.deepEqual([preview.value, preview.source], ["plug-xx", "organization"]);
+  await service.change(plug.key, "organization", org, { value: "plug-xx", expectedVersion: 0, actor: "root" });
+  assert.equal(await service.value(plug.key, ada), "plug-xx", "A value for the organization holds in its departments, whatever region they use.");
+  await service.change(plug.key, "organization", org, { value: undefined, expectedVersion: 1, actor: "root" });
+  assert.equal(await service.value(plug.key, org), "plug-de");
+  assert.deepEqual(await create({ WORKSPACE_DEMO_PLUG: "plug-env" }).resolve(plug.key, org), { key: plug.key, source: "environment", value: "plug-env" });
+  assert.equal("defaultFrom" in service.definition(plug.key)!, false, "The page gets the value, not the function.");
 });
 
 test("what the modules declare is checked when the server starts", () => {

@@ -1,7 +1,7 @@
 {
   "engine": "sqlite",
-  "lastMigrationId": 882,
-  "migrationCount": 380,
+  "lastMigrationId": 883,
+  "migrationCount": 381,
   "migrations": {
     "1": {
       "name": "files",
@@ -1522,9 +1522,13 @@
     "882": {
       "name": "organization phone settings and participant history",
       "sha256": "dff5cb58e026f6a5ba69d11da4b3bd02deeec8b18fefcc0b5ce6eb1bf19c670e"
+    },
+    "883": {
+      "name": "whether a Workspace Agent follows a note as its person's rule",
+      "sha256": "720b10e45755a47c603e5d436316ec325de4ea0924a1824974298ca70bb25f95"
     }
   },
-  "migrationsHash": "8becf39b24a60a5a2085561e60f1619ce0dc1ffa897ed349a4d45b90a6cca54f",
+  "migrationsHash": "fc724a315117a6d8eea064e86e77cd0515090d68ad8b4cc39cfbdce3702b81a7",
   "schemaVersion": 1,
   "tables": {
     "account_links": {
@@ -16733,6 +16737,13 @@
       "columns": {
         "created_at": {
           "default": null,
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 0,
+          "type": "INTEGER"
+        },
+        "followed": {
+          "default": "0",
           "generated": false,
           "notNull": true,
           "primaryKey": 0,

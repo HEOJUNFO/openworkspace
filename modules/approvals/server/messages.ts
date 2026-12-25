@@ -228,4 +228,5 @@ export default {
   "approvals.notify.completed": "Approval {outcome}: {title}",
   "approvals.notify.returned": "Changes requested on approval: {title}",
   "approvals.notify.reminder": "Reminder: approval waiting on {title} ({step})",
+  "approvals.attention.question": "Approve “{title}”?",
 };

@@ -2,6 +2,7 @@ import type { FileAiDisclosureSummary } from "@open-workspace/core/ai-disclosure
 import {
   formLayoutBlockKinds,
   formQuestionTypes,
+  questionInCurrency,
   type CurrencyAnswer,
   type FileUploadAnswerItem,
   type FormAnswers,
@@ -23,6 +24,7 @@ import {
 export {
   formLayoutBlockKinds,
   formQuestionTypes,
+  questionInCurrency,
   type CurrencyAnswer,
   type FileUploadAnswerItem,
   type FormAnswers,

@@ -41,7 +41,9 @@ The four settings and the details under them (calendar, numbering system, hour c
 | Group | A permitted administrator | Apply exceptions in the configured group order within the limits of inherited locks |
 | Person | The person, in Settings | Change unlocked language, regional format and time zone preferences, including whether to follow the device |
 
-Currency display follows the same hierarchy through the group level. Administrators choose a symbol, narrow symbol, currency code or localized name. Each business module retains its own currency defaults, precision and calculation rules.
+Currency display follows the same hierarchy through the group level. Administrators choose a symbol, narrow symbol, currency code or localized name. Each business module retains its own precision and calculation rules.
+
+The currency a new amount starts in is one setting for all modules, `localization.defaultCurrency`, on the same layers down to the group. Until somebody sets it, it follows the format region of those layers and is USD where that names no country ([decision 0143](../decisions/0143-organization-currency.md)). A person's own format region does not count. It preselects and fills in what is new; a saved amount, draft, template or request keeps its currency.
 
 Admin shows, for every field, the value, whether it is inherited and from where, the lock and its reason, the expected version and whether every process has applied it (GLB-016). Resetting removes a layer's value; it does not write the inherited one.
 
@@ -56,6 +58,7 @@ Admin shows, for every field, the value, whether it is inherited and from where,
 | `WORKSPACE_I18N_DEFAULT_UI_LOCALE` | `en-US` | The deployment's default interface language |
 | `WORKSPACE_I18N_DEFAULT_FORMAT_LOCALE` | `en-US` | The deployment's default format region |
 | `WORKSPACE_I18N_CURRENCY_DISPLAY` | `symbol` | Currency display only. Accepts `symbol`, `narrowSymbol`, `code` or `name`. The amount keeps its own currency. |
+| `WORKSPACE_I18N_DEFAULT_CURRENCY` | `CNY` | The currency new amounts start in, as an ISO 4217 code. Without it the currency of the format region |
 | `WORKSPACE_I18N_FALLBACK_UI_LOCALE` | `en-US` | The last language of every fallback chain; its packs must be complete |
 | `WORKSPACE_I18N_SUPPORTED_UI_LOCALES` | `en-US,zh-CN,ja-JP` | The languages this deployment offers; without it all that have packs |
 | `WORKSPACE_TIME_DEFAULT_ZONE` | `UTC` | The time zone of a new person or resource when nothing else gives one |
@@ -67,7 +70,7 @@ An unknown tag, an empty list, a time zone that does not exist or a fallback lan
 
 ## 4. The context and how it travels
 
-What the layers resolve to is a `LocalizationContext` (GLB-008): the interface language, format region, time zone, calendar, numbering system, hour cycle, first day of the week, minimal days of the first week, direction, and the versions of the configuration and the packs it was resolved from. It is immutable and travels in the `ExecutionContext` of every request, session and task, never in a service. A task stores the context it was started with and checks permission and residency again when it resumes (GLB-052).
+What the layers resolve to is a `LocalizationContext` (GLB-008): the interface language, format region, time zone, calendar, numbering system, hour cycle, first day of the week, minimal days of the first week, direction, how money is shown and the currency new amounts start in, and the versions of the configuration and the packs it was resolved from. It is immutable and travels in the `ExecutionContext` of every request, session and task, never in a service. A task stores the context it was started with and checks permission and residency again when it resumes (GLB-052).
 
 Programs see machine values (GLB-012): ids, error codes, numbers without grouping, instants in UTC, dates and local times as their own types. A display value may come along; nothing is decided from it.
 

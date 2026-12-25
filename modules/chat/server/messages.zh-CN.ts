@@ -54,6 +54,8 @@ export default {
   "chat.answer.duplicate": "这个问题之前已经讨论过：{link}",
   "chat.answer.offTopic": "这个问题可能更适合发到「{spaceName}」：{link}",
   "chat.answer.memory": "{notes}\n\n来自本聊天室的记忆。",
+  "chat.approvalCard.message": "审批请求：{title}\n{summary}\n在审批中心打开：{link}",
+  "chat.approvalCard.sender": "审批中心",
   "chat.decisionLog.title": "决定记录 · {space}",
   "chat.decisionLog.card": "本聊天室的决定记录：每项决定的日期、决定人及其讨论串。成员可以编辑。",
   "chat.decisionLog.entry": "{date} · {decision}{hasAuthor, select, yes { · 决定人：{by}} other {}} · {link}",

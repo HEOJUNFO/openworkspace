@@ -32,6 +32,7 @@ import { testEndpoints } from "./push/endpoints.ts";
 import { createFcm } from "./push/fcm.ts";
 import { createHonor, createHuawei, createOppo, createVivo, createXiaomi } from "./push/makers.ts";
 import { NOTICE_APP, noticeCapabilities } from "./notices.ts";
+import { REQUEST_RESOURCE } from "@open-workspace/core/request";
 import { REQUEST_APP, requestContext, requestNotification } from "./requests.ts";
 import { REQUESTS } from "@open-workspace/server-core/requests";
 import { createRenderer, loadRenderer } from "./render.ts";
@@ -68,6 +69,13 @@ export const notifications: ServerModule = {
       MENTION_ALERTS,
     ],
     provides: [NOTIFICATIONS, ATTENTION_METRICS_PORT, MENTION_DELAY], configuration: translateSettings(notificationSettings, settingsTranslations), events: [...notificationEvents, ...mentionHoldEvents, ...noticeEvents, ...attentionEvents],
+    widgets: [{
+      id: "notifications.decisions", label: "Decisions", sizes: ["icon", "small", "medium", "large", "xlarge"], first: "medium",
+      description: "What waits for your decision: the figure it turns on, the question, and the buttons to decide it here.",
+    }, {
+      id: "notifications.statistics", label: "Notification statistics", sizes: ["icon", "small", "medium", "large"], first: "small", general: true,
+      description: "How often notifications interrupted you today, by hour and by app, and one suggestion to make it quieter.",
+    }],
     privileges: [
       {
         id: "notifications.gateway.read",
@@ -219,8 +227,16 @@ export const notifications: ServerModule = {
     if (requests) {
       service.source(REQUEST_APP);
       requests.listen(async (news) => {
-        const notification = requestNotification(news);
-        if (notification) await service.notify(requestContext(news.request.workspace), notification);
+        const context = requestContext(news.request.workspace);
+        const { id, state, decidedBy, approvals } = news.request;
+        // Decided in another place, taken back or lapsed: it no longer waits in anybody's list. Whoever decided sees their decision.
+        for (const decider of news.deciders ?? []) {
+          const action = approvals?.some((vote) => vote.id === decider) || state === "approved" && decidedBy?.id === decider ? "approve"
+            : state === "declined" && decidedBy?.id === decider ? "decline" : "superseded";
+          await service.resolveDecision?.(context, decider, "notifications.request.pending", { type: REQUEST_RESOURCE, id }, action);
+        }
+        const notification = news.recipients.length ? requestNotification(news) : undefined;
+        if (notification) await service.notify(context, notification);
       });
     }
 

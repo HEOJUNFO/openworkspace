@@ -54,6 +54,8 @@ export default {
   "chat.answer.duplicate": "This was asked and discussed earlier: {link}",
   "chat.answer.offTopic": "This question may fit better in {spaceName}: {link}",
   "chat.answer.memory": "{notes}\n\nFrom this space's memory.",
+  "chat.approvalCard.message": "Approval requested: {title}\n{summary}\nOpen in Approvals: {link}",
+  "chat.approvalCard.sender": "Approvals",
   "chat.decisionLog.title": "Decision log · {space}",
   "chat.decisionLog.card": "The decision log of this space: each decision with its date, who decided and its thread. Members can edit it.",
   "chat.decisionLog.entry": "{date} · {decision}{hasAuthor, select, yes { · Decided by {by}} other {}} · {link}",

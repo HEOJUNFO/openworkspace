@@ -1902,6 +1902,11 @@ test("Copilot shows the time it read a request in, asks which day ambiguous word
     await expect(side.locator(".cp-prompt").nth(1)).toHaveText(later);
     await expect(side.locator(".cp-turn").nth(1)).toHaveAttribute("data-state", "done");
     await expect(side.locator(".cp-turn").nth(1).locator(".cp-time li")).toHaveAttribute("data-state", "resolved");
+    // A week is shown from its first to its last day, not to the first day of the week after.
+    await script([{ text: "Nothing is planned." }]);
+    await composer(page).fill("What is planned for next week?");
+    await composer(page).press("Enter");
+    await expect(side.locator(".cp-turn").nth(2).locator(".cp-time li")).toHaveText(saturday ? /: Mo\..* – So\./ : /: Sun, .* – Sat, /);
   } finally {
     const now = (await capability(request, "localization.preferences.get")).body as { preferences: Record<string, { version: number }> };
     await capability(request, "localization.preferences.reset", { expectedVersions: { formatLocale: now.preferences.formatLocale.version, timeZone: now.preferences.timeZone.version } });

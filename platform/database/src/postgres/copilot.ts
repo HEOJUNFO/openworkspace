@@ -71,9 +71,9 @@ export function postgresCopilot(database: PostgresDatabase): CopilotRepository {
     notes: async (on, workspace, person) => (await on.query<NoteRow>(
       "SELECT * FROM copilot_agent_notes WHERE workspace_id = $1 AND person_id = $2 ORDER BY updated_at DESC, id DESC", [workspace, person])).rows.map(noteRow),
     async putNote(on, entry) {
-      const result = await on.query(`INSERT INTO copilot_agent_notes (workspace_id, id, person_id, text, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)
-        ON CONFLICT (workspace_id, id) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at WHERE copilot_agent_notes.person_id = excluded.person_id`,
-        [entry.workspace, entry.id, entry.person, entry.text, entry.createdAt, entry.updatedAt]);
+      const result = await on.query(`INSERT INTO copilot_agent_notes (workspace_id, id, person_id, text, followed, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7)
+        ON CONFLICT (workspace_id, id) DO UPDATE SET text = excluded.text, followed = excluded.followed, updated_at = excluded.updated_at WHERE copilot_agent_notes.person_id = excluded.person_id`,
+        [entry.workspace, entry.id, entry.person, entry.text, entry.followed ? 1 : 0, entry.createdAt, entry.updatedAt]);
       return Boolean(result.rowCount);
     },
     async removeNotes(on, workspace, person, id) {

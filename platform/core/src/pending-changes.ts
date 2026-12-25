@@ -927,7 +927,17 @@ export function computeDocumentFacts(kind: string, beforeSnapshot: unknown, afte
 }
 
 const EMAIL_PATTERN = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-const AMOUNT_PATTERN = /(?:[$€£¥]\s?\d[\d,]*(?:\.\d{1,2})?|\b(?:USD|EUR|GBP|JPY|CNY)\s?\d[\d,]*(?:\.\d{1,2})?)/gi;
+// An amount is taken whole, with every separator, a range and a word such as "million", because one cut short names another sum.
+// A plain space joins only a group of three digits, as in "1 500,00".
+const AMOUNT_NUMBER = String.raw`\d+(?:[.,'\u2019\u00a0\u202f]\d+| \d{3}(?!\d))*(?:e[+-]?\d+)?`;
+// A unit that begins a word is none: "500 \u767e\u8d27" is goods from a store, "3 \u5343\u514b" three kilograms.
+const AMOUNT_SCALE = String.raw`(?:(?:k|mm?|bn?|mn|mio|mln|mld|mrd|tsd|tys|thousand|lakh|crore|(?:m|b|tr)illions?|millionen|milliarden?|milliards?|mill[o\u00f3]n(?:es)?|milion[ei]|milh(?:\u00e3o|\u00f5es)|mil|\u0442\u044b\u0441|\u043c\u043b\u043d|\u043c\u043b\u0440\u0434)(?!\p{L})|(?:(?!\u767e(?:[\u8d27\u8ca8](?![\u6b3e\u7269\u6e90])|\u5206)|\u5343[\u514b\u74e6\u7c73\u5361])[\u5341\u767e\u5343\u4edf\u4e07\u842c\u4ebf\u5104\u5146\ucc9c\ub9cc\uc5b5\uc870])+)`;
+// "1 million 500 thousand", "3\u4e075\u5343" and "3\u4e075", where the last digit counts a tenth of the unit before it.
+// "5\u4e073\u53f0" is a sum and three of something.
+const AMOUNT_SUM = String.raw`${AMOUNT_NUMBER}(?:\s?${AMOUNT_SCALE}(?:\s?${AMOUNT_NUMBER}\s?${AMOUNT_SCALE})*(?:(?<=[\u767e\u5343\u4edf\u4e07\u842c\u4ebf\u5104\u5146])\d(?=$|[\u5143\u5757\u584a]|\u5de6\u53f3|\u4ee5[\u5185\u5167\u4e0a\u4e0b]|[^\p{L}\p{N}.,]|[.,](?!\d)))?)?`;
+const AMOUNT_UNIT = String.raw`(?:(?:\b[a-z]{1,2})?[$€£¥]|\b(?:USD|EUR|GBP|JPY|CNY|RMB))\s?`;
+// "3 to 5 million" is one range. "3 to 5 people", "500 - 30 days" and "8600 until 2027" are not: their second number has no unit of an amount.
+const AMOUNT_PATTERN = new RegExp(String.raw`${AMOUNT_UNIT}${AMOUNT_SUM}(?:[-\u2013~\uff5e]${AMOUNT_SUM}|\s?(?:[-\u2013~\uff5e\u81f3\u5230]|\bto\b)\s?(?:${AMOUNT_UNIT})?(?!\S+\s[kmb]\b)${AMOUNT_NUMBER}\s?${AMOUNT_SCALE}(?:${AMOUNT_NUMBER}${AMOUNT_SCALE})?(?=$|[^\p{L}\p{N}]|\u5143|\u5757|\u584a|\u5de6\u53f3|\u4ee5|\u4e4b\u95f4|\u4e4b\u9593|\u4e0d\u7b49|\u7684))?`, "giu");
 
 const IRREVERSIBLE_CAPABILITY_PATTERNS = [
   /^mail\.(message|draft)\.(send|reply|forward)$/,
@@ -951,6 +961,71 @@ function collectStrings(value: unknown, target: string[], depth = 0): void {
   if (typeof value === "object") {
     for (const entry of Object.values(value as Record<string, unknown>)) collectStrings(entry, target, depth + 1);
   }
+}
+
+/** What a line of a request says, for the message of the same key in the reader's catalog. */
+export interface RequestFact {
+  key: "recipients" | "external" | "externalNames" | "amounts" | "people" | "irreversible";
+  params: Record<string, string | number>;
+}
+type MoneyFormat = (amount: number, currency: string) => string;
+
+const LISTED_FACTS = 5;
+
+/** The number that digits with separators stand for, in whichever country they were written. Nothing where two readings are possible. */
+function readNumber(written: string): number | undefined {
+  const marks: string[] = written.match(/\D/g) ?? [];
+  const groups = written.split(/\D/);
+  const last = marks.at(-1);
+  if (!last) return Number(written);
+  // The last point or comma begins the decimals when no other mark is like it, and alone when three digits do not follow.
+  const decimal = /[.,]/.test(last) && (marks.length > 1 ? marks.indexOf(last) === marks.length - 1 : groups[1].length !== 3 || groups[0] === "0");
+  // "1.500" and "1 500" are fifteen hundred in one country, and one and a half or two numbers in another.
+  if (!decimal && marks.length === 1 && /[. ]/.test(last)) return;
+  const whole = decimal ? groups.slice(0, -1) : groups;
+  if (new Set(decimal ? marks.slice(0, -1) : marks).size > 1) return;
+  if (whole.length > 1 && (whole[0].length > 3 || whole.slice(1).some(group => group.length !== 3))) return;
+  return Number(whole.join("") + (decimal ? `.${groups.at(-1)}` : ""));
+}
+
+/** An amount as a reader writes it. Only a code names its currency, and only digits with one reading become a number. Anything else stays as written. */
+export function readAmount(text: string, money: MoneyFormat): string {
+  const [, code, digits] = /^([A-Z]{3})\s?(\d[\d.,'\u2019\u00a0\u202f ]*)$/i.exec(text) ?? [];
+  // Beyond fifteen digits a number no longer holds every one of them.
+  const amount = code && digits.replace(/\D/g, "").length <= 15 ? readNumber(digits) : undefined;
+  return amount === undefined ? text : money(amount, /^rmb$/i.test(code) ? "CNY" : code.toUpperCase());
+}
+
+// The English lines are part of what is signed and stored, so they stay as they are in every language.
+function requestLines(facts: Omit<PendingChangeComputedFacts, "summaryLines">, money?: MoneyFormat): (RequestFact & { line: string })[] {
+  const lines: (RequestFact & { line: string })[] = [];
+  const { recipients = [], outsideRecipients = [], amounts = [], affectedPeopleCount: count = 0 } = facts;
+  if (recipients.length) {
+    const names = recipients.slice(0, LISTED_FACTS).join(", ");
+    const more = Math.max(0, recipients.length - LISTED_FACTS);
+    lines.push({ key: "recipients", params: { names, more }, line: `Recipients: ${names}${more ? ` (+${more} more)` : ""}` });
+  }
+  if (facts.reachesExternal && outsideRecipients.length) {
+    const names = outsideRecipients.join(", ");
+    lines.push({ key: "externalNames", params: { names }, line: `Reaches outside organization (${names})` });
+  } else if (facts.reachesExternal) lines.push({ key: "external", params: {}, line: "Reaches outside organization" });
+  if (amounts.length) {
+    const listed = amounts.slice(0, LISTED_FACTS);
+    lines.push({
+      key: "amounts", params: { amounts: listed.map(text => money ? readAmount(text, money) : text).join(", ") },
+      line: `Amounts: ${listed.join(", ")}`,
+    });
+  }
+  if (count) lines.push({ key: "people", params: { count }, line: `Affects ${plural(count, "person", "people")}` });
+  if (facts.irreversible) lines.push({ key: "irreversible", params: {}, line: "Cannot be undone once confirmed" });
+  return lines;
+}
+
+/** Like documentCount, for a request: only a line backed by the computed fields is matched. */
+export function requestFact(facts: PendingChangeComputedFacts, line: string, money: MoneyFormat): RequestFact | undefined {
+  if (facts.kind !== "request") return;
+  const found = requestLines(facts, money).find(entry => entry.line === line);
+  return found && { key: found.key, params: found.params };
 }
 
 /**
@@ -1015,16 +1090,8 @@ export function computeRequestFacts(input: {
   const amounts = [...amountSet];
   const affectedPeopleCount = recipientList.length;
 
-  const summaryLines: string[] = [];
-  if (recipientList.length > 0) summaryLines.push(`Recipients: ${recipientList.slice(0, 5).join(", ")}${recipientList.length > 5 ? ` (+${recipientList.length - 5} more)` : ""}`);
-  if (reachesExternal) summaryLines.push(outsideRecipients.length > 0 ? `Reaches outside organization (${outsideRecipients.join(", ")})` : "Reaches outside organization");
-  if (amounts.length > 0) summaryLines.push(`Amounts: ${amounts.slice(0, 5).join(", ")}`);
-  if (affectedPeopleCount > 0) summaryLines.push(`Affects ${plural(affectedPeopleCount, "person", "people")}`);
-  if (irreversible) summaryLines.push("Cannot be undone once confirmed");
-  if (!summaryLines.length && input.capability) summaryLines.push(`Action: ${input.capability}`);
-
-  return {
-    kind: "request",
+  const facts = {
+    kind: "request" as const,
     ...(input.capability ? { capability: input.capability } : {}),
     ...(recipientList.length ? { recipients: recipientList } : {}),
     ...(outsideRecipients.length ? { outsideRecipients } : {}),
@@ -1033,8 +1100,10 @@ export function computeRequestFacts(input: {
     affectedPeopleCount,
     reachesExternal,
     irreversible,
-    summaryLines,
   };
+  const summaryLines = requestLines(facts).map(({ line }) => line);
+  if (!summaryLines.length && input.capability) summaryLines.push(`Action: ${input.capability}`);
+  return { ...facts, summaryLines };
 }
 
 /**

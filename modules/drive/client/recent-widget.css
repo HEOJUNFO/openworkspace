@@ -1,0 +1,109 @@
+/* Paper stays paper in the dark theme, a little dimmed so that five pages do not glare. */
+.dw-page {
+  --dw-paper: var(--ow-color-paper);
+  position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--ow-radius-8) var(--ow-radius-8) 0 0;
+  background: var(--dw-paper); color: var(--ow-color-on-paper);
+  box-sizing: border-box; border: 1px solid var(--ow-color-paper-grid);
+}
+:root[data-theme="dark"] .dw-page { --dw-paper: color-mix(in oklab, var(--ow-color-paper) 88%, var(--ow-palette-neutral-1000)); }
+.dw-page[data-paper="board"] { background: color-mix(in oklab, var(--dw-tone) 7%, var(--dw-paper)); }
+
+.dw-open { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.wk .dw-open:focus-visible { outline-offset: -3px; }
+.dw-name { flex: none; box-sizing: border-box; }
+.wk .dw-page > .dw-name { margin: 13px 14px 11px; }
+.dw-art { flex: 1; min-height: 0; position: relative; overflow: hidden; color: var(--ow-color-on-paper); }
+.dw-ink { position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 120 / 200; }
+.dw-art > img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.dw-mark { position: absolute; inset: 0; display: grid; place-items: center; padding-block-end: 24px; }
+
+.dw-prose { padding-inline: 14px; display: grid; gap: 3px; color: var(--ow-color-on-paper-variant); font: var(--ow-font-weight-regular) var(--wk-small); }
+.dw-prose > b { margin-block-start: 7px; color: var(--ow-color-on-paper); font-weight: var(--ow-font-weight-medium); font-size: var(--ow-font-size-13); }
+.dw-prose > b:first-child { margin-block-start: 0; }
+.dw-prose > [data-point] { padding-inline-start: 12px; position: relative; }
+.dw-prose > [data-point]::before { content: ""; position: absolute; inset-inline-start: 1px; inset-block-start: 7px; width: 5px; height: 5px; border-radius: var(--ow-radius-circle); background: var(--dw-tone); }
+.dw-table { width: 100%; border-collapse: collapse; color: var(--ow-color-on-paper-variant); font: var(--ow-font-weight-regular) var(--wk-small); font-variant-numeric: tabular-nums; }
+.dw-table td { padding: 5px 7px; border-block-end: 1px solid var(--ow-color-paper-grid); border-inline-end: 1px solid var(--ow-color-paper-grid); white-space: nowrap; }
+.dw-table td:first-child { padding-inline-start: 14px; }
+.dw-table td[data-number] { text-align: end; }
+.dw-table tr:first-child { color: var(--ow-color-on-paper); font-weight: var(--ow-font-weight-medium); }
+
+.dw-slide {
+  margin-inline: 14px; aspect-ratio: 16 / 9; box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; border-radius: var(--ow-radius-8);
+  background: color-mix(in oklab, var(--dw-tone) 24%, var(--dw-paper));
+  color: var(--ow-color-on-paper); font: var(--ow-font-weight-regular) var(--wk-small);
+}
+.dw-slide > b { font-weight: var(--ow-font-weight-medium); font-size: var(--ow-font-size-14); line-height: var(--ow-font-line-20); }
+.dw-next { position: relative; display: block; height: 100%; margin-block-start: 6px; }
+
+/* When, and what can be done: on a strip of the page itself, over the drawing. */
+.dw-foot {
+  position: absolute; inset: auto 0 0; z-index: 2; display: flex; align-items: center; padding-inline: 14px 4px; min-height: var(--ow-control-height-44); pointer-events: none;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--dw-paper) 94%, transparent) 42%);
+}
+.dw-foot > .wk-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ow-color-on-paper-variant); }
+.dw-tool { flex: none; display: grid; place-items: center; width: var(--ow-control-height-32); height: var(--ow-control-height-44); padding: 0; border: 0; background: none; color: var(--ow-color-on-paper-variant); cursor: pointer; pointer-events: auto; }
+.dw-tool > i { display: grid; place-items: center; width: var(--ow-control-height-30); height: var(--ow-control-height-30); border-radius: var(--ow-radius-circle); }
+.dw-tool:hover > i { background: color-mix(in srgb, var(--ow-color-on-paper) 9%, var(--dw-paper)); }
+.dw-tool[data-on] { color: oklch(from var(--wk-hue-4) .66 c h); }
+
+/* One file, its page standing at the end of the card. */
+.wk.dw-one { position: relative; }
+.dw-words { flex: 1; display: flex; flex-direction: column; width: 50%; min-width: 0; }
+.dw-by { display: flex; align-items: center; gap: 6px; }
+.dw-side { position: absolute; inset-inline-end: 0; inset-block: 0 -18px; width: 44%; }
+.dw-side > .dw-page { height: 100%; }
+.dw-side .dw-art { padding-block-start: 15px; }
+.dw-side [data-paper="sheet"] .dw-art { padding-block-start: 0; }
+.dw-side .dw-slide { aspect-ratio: 16 / 10; }
+.dw-one[data-compact] .dw-words { width: auto; flex: none; }
+/* On a phone the whole card opens the file. */
+.dw-one[data-compact] a.wk-title::after { content: ""; position: absolute; inset: -13px -14px; z-index: 2; }
+.dw-one[data-compact] .dw-side { inset-block: auto -13px; width: 66%; height: 76px; }
+
+/* Up to five side by side, on the lower edge of the card. */
+.dw-shelf { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--dw-columns, 5), minmax(0, 1fr)); gap: 16px; margin-block-end: -18px; }
+.dw-shelf[data-count="4"] { --dw-columns: 4; }
+.dw-shelf:is([data-count="1"], [data-count="2"], [data-count="3"]), .wk[data-compact] .dw-shelf { --dw-columns: 3; }
+.wk[data-compact] .dw-shelf { gap: 10px; margin-block-end: -13px; }
+
+/* A wall, the last one large. */
+.dw-wall { flex: 1; min-height: 0; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1.55fr) repeat(3, minmax(0, 1fr)); gap: 14px; }
+.dw-wall > .dw-page { border-radius: var(--ow-radius-8); }
+.dw-wall > .dw-page:first-child { grid-row: span 2; }
+.dw-wall > .dw-page:first-child > .dw-name { margin: 18px 18px 12px; }
+.dw-wall > .dw-page:first-child td:first-child { padding-inline-start: 18px; }
+.dw-wall > .dw-page:first-child .dw-prose, .wk:not([data-compact]) .dw-wall > .dw-page:first-child .dw-foot { padding-inline-start: 18px; }
+.dw-wall .dw-slide { margin-inline: 16px; padding: 16px 18px; }
+.dw-wall .dw-slide > b { font-size: var(--ow-font-size-20); line-height: var(--ow-font-line-28); }
+.dw-wall .dw-prose { gap: 4px; }
+.dw-page[data-editing] > .wk-field { flex: none; margin: 8px; }
+.wk .dw-page .wk-field input { background: var(--dw-paper); color: var(--ow-color-on-paper); }
+.dw-new { display: flex; flex-direction: column; justify-content: center; border-radius: var(--ow-radius-12); padding: 6px; }
+.dw-new > .wk-note { padding-inline: 14px; }
+.dw-new > button { flex: 0 1 var(--ow-control-height-48); min-height: var(--ow-control-height-44); display: flex; align-items: center; gap: 10px; padding-inline: 14px; border: 0; border-radius: var(--ow-radius-8); background: none; cursor: pointer; text-align: start; }
+.dw-new > button > .wk-text { color: var(--wk-on); }
+.dw-new > button:hover:not(:disabled) { background: var(--wk-fill); }
+.wk[data-compact] .dw-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wk[data-compact] .dw-wall > .dw-page:first-child { grid-row: auto; }
+.wk[data-compact] .dw-wall > .dw-page:first-child > .dw-name { margin: 11px 12px 8px; font: var(--ow-font-weight-medium) var(--wk-body); }
+.wk[data-compact] .dw-name { margin: 11px 12px 8px; font-size: var(--ow-font-size-14); }
+.wk[data-compact] .dw-page .dw-foot { padding-inline-start: 12px; }
+
+@media (hover: hover) {
+  .dw-shelf .dw-foot > *, .dw-wall .dw-tool:not([data-on]) { opacity: 0; }
+  .dw-shelf .dw-foot { background: none; }
+  .dw-shelf .dw-tool[data-on] { opacity: 1; }
+  .dw-page:is(:hover, :focus-within) .dw-foot { background: linear-gradient(transparent, color-mix(in srgb, var(--dw-paper) 94%, transparent) 42%); }
+  .dw-page:is(:hover, :focus-within) .dw-foot > * { opacity: 1; }
+}
+@media (pointer: coarse) {
+  .dw-tool { width: var(--ow-control-height-44); }
+  .dw-foot { padding-inline-end: 0; }
+  .wk[data-compact] .dw-shelf .dw-foot > .wk-note { display: none; }
+  .wk[data-compact] .dw-shelf .dw-foot { justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dw-foot > *, .dw-tool > i { transition: opacity .15s, background .15s; }
+}
+@media (forced-colors: active) { .dw-page, .dw-new { border: 1px solid CanvasText; } }

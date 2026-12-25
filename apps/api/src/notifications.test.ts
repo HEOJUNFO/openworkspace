@@ -155,7 +155,7 @@ test(database + ": a person's notifications over HTTP and MCP: read, unread, rem
     "notifications_attention_act", "notifications_attention_collapse", "notifications_attention_create", "notifications_attention_digest",
     "notifications_attention_dismiss", "notifications_attention_get", "notifications_attention_kinds", "notifications_attention_list", "notifications_attention_mutekind",
     "notifications_attention_nextcard", "notifications_attention_open", "notifications_attention_preferences_get", "notifications_attention_preferences_update",
-    "notifications_attention_present", "notifications_attention_restore", "notifications_attention_snooze",
+    "notifications_attention_present", "notifications_attention_restore", "notifications_attention_snooze", "notifications_attention_summary",
     "notifications_device_list", "notifications_device_register", "notifications_device_revoke", "notifications_device_unregister",
     // A person's own held mentions, listed and undone by programs as by the page (MN1).
     "notifications_mention_pending", "notifications_mention_undo",

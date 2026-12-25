@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { defaultCurrencyOf } from "@open-workspace/core/localization";
 import type { LocalizationPreferencesView } from "@open-workspace/core/localization-settings";
 import { isLocalDateTime, isPlainDate, isPlainTime } from "@open-workspace/intl/time";
 import { formatInputNumber, formatMoney, type Formatters } from "@open-workspace/intl/format";
@@ -19,6 +20,8 @@ export const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().time
 export const useLocalizationPreferences = () => useSyncExternalStore(subscribe, current);
 export const displayTimeZone = () => preferences?.context.timeZone ?? deviceTimeZone();
 export const displayFormats = () => formats;
+/** The organization's own currency, for the first value of a new amount. A saved amount keeps the one it has. */
+export const defaultCurrency = () => defaultCurrencyOf(preferences?.context);
 export function useFormatLocale() {
   const locale = useLocale();
   return useLocalizationPreferences()?.context.formatLocale ?? locale;

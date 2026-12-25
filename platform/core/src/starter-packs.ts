@@ -1226,7 +1226,6 @@ export const STARTER_PACKS: readonly StarterPackDefinition[] = [
         formSchema: {
           amountFieldId: "contractValue",
           currencyFieldId: "currency",
-          defaultCurrency: "USD",
           fields: [
             { id: "clientName", label: "Client name", type: "short_text", required: true },
             { id: "engagementTitle", label: "Engagement title", type: "short_text", required: true },
@@ -1380,7 +1379,6 @@ export const STARTER_PACKS: readonly StarterPackDefinition[] = [
         formSchema: {
           amountFieldId: "budgetAmount",
           currencyFieldId: "currency",
-          defaultCurrency: "USD",
           fields: [
             { id: "campaignName", label: "Campaign or release title", type: "short_text", required: true },
             { id: "channel", label: "Primary channel", type: "single_select", required: true, options: ["Paid Search / Social", "Press Release / PR", "Event / Webinar", "Product Launch", "Partner Co-Marketing"] },
@@ -1533,7 +1531,6 @@ export const STARTER_PACKS: readonly StarterPackDefinition[] = [
         formSchema: {
           amountFieldId: "estimatedCost",
           currencyFieldId: "currency",
-          defaultCurrency: "USD",
           fields: [
             { id: "requestType", label: "Request type", type: "single_select", required: true, options: ["Carrier Onboarding", "Emergency Air Freight", "Dedicated Truck Expedite", "Customs Brokerage Waiver"] },
             { id: "carrierName", label: "Carrier / logistics partner", type: "short_text", required: true },
@@ -1691,7 +1688,6 @@ export const STARTER_PACKS: readonly StarterPackDefinition[] = [
         formSchema: {
           amountFieldId: "claimAmount",
           currencyFieldId: "currency",
-          defaultCurrency: "USD",
           fields: [
             { id: "projectCode", label: "Project / WBS code", type: "short_text", required: true },
             { id: "certificateType", label: "Certificate type", type: "single_select", required: true, options: ["Variation Order (VO)", "Interim Payment Certificate (IPC)", "Retention Release"] },
@@ -1849,7 +1845,6 @@ export const STARTER_PACKS: readonly StarterPackDefinition[] = [
         formSchema: {
           amountFieldId: "totalCost",
           currencyFieldId: "currency",
-          defaultCurrency: "USD",
           fields: [
             { id: "clinicUnit", label: "Clinic unit", type: "single_select", required: true, options: ["Primary Care", "Nursing & Procedure", "Pharmacy", "Lab & Diagnostics"] },
             { id: "urgency", label: "Urgency", type: "single_select", required: true, options: ["Routine Restock", "Priority (48h)", "Emergency"] },
@@ -2051,7 +2046,6 @@ export const STARTER_PACKS: readonly StarterPackDefinition[] = [
         formSchema: {
           amountFieldId: "amount",
           currencyFieldId: "currency",
-          defaultCurrency: "USD",
           fields: [
             { id: "requestKind", label: "Request kind", type: "single_select", required: true, options: ["Merit Scholarship", "Need-Based Aid", "Full Tuition Refund", "Partial Tuition Refund"] },
             { id: "cohortCode", label: "Cohort / course code", type: "short_text", required: true },

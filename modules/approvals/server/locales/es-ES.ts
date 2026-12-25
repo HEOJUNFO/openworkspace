@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "Rechazar",
   "approvals.attention.overdue": "El paso de aprobación ha vencido.",
   "approvals.attention.today": "El paso de aprobación vence hoy.",
+  "approvals.attention.question": "¿Aprobar «{title}»?",
   "approvals.error.selfLink": "Una solicitud no puede enlazar consigo misma.",
   "approvals.error.attachment": "Elige un archivo para adjuntar.",
   "approvals.error.requestMissing": "No se encuentra la solicitud de aprobación o no tienes permiso para verla.",

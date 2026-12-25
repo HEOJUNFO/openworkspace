@@ -67,6 +67,8 @@ export interface RequestNews {
   request: RequestRecord;
   /** The people to tell, by user id: the deciders in turn when it is asked or passed on, whoever asked when it ends. */
   recipients: string[];
+  /** Who was asked last, once it ended: what still asks them for a decision is over. */
+  deciders?: string[];
 }
 
 export interface RequestDraft {
@@ -434,8 +436,9 @@ export function createRequests(options: RequestsOptions): Requests {
         : request.asker.kind === "person" && request.asker.id !== request.decidedBy?.id ? [request.asker.id] : [];
       // Whoever asks a confirmation of themselves through an app is told like any decider: the app asked, not they.
       const told = what === "asked" && !request.app ? recipients.filter((id) => id !== request.asker.id) : recipients;
-      if (!told.length) return;
-      for (const listener of listeners) await listener({ what, request, recipients: told });
+      const deciders = what === "asked" || what === "escalated" ? [] : await peopleOf(request);
+      if (!told.length && !deciders.length) return;
+      for (const listener of listeners) await listener({ what, request, recipients: told, ...(deciders.length && { deciders }) });
     } catch (error) {
       options.log?.(error);
     }

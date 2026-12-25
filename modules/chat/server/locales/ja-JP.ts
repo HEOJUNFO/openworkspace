@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\nこのスペースのメモリより。",
   "chat.answer.offTopic": "この質問は「{spaceName}」のほうが適しているかもしれません：{link}",
   "chat.answer.unknown": "このスペースの資料に答えが見つかりませんでした。",
+  "chat.approvalCard.message": "承認申請：{title}\n{summary}\n「承認」で開く：{link}",
+  "chat.approvalCard.sender": "承認",
   "chat.cardKind.base": "スマートテーブル",
   "chat.cardKind.board": "ホワイトボード",
   "chat.cardKind.doc": "ドキュメント",

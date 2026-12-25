@@ -1,4 +1,5 @@
 import { validationMessages } from "./form-validation.ts";
+import { FALLBACK_CURRENCY } from "./localization.ts";
 import type { EventDefinition } from "./event.ts";
 import {
   evaluateFormPath,
@@ -157,7 +158,10 @@ export interface ApprovalFormSchema {
   amountFieldId?: string;
   /** Optional field id representing the currency code (ISO 4217, e.g. USD, CNY). */
   currencyFieldId?: string;
-  /** Fallback currency code when `currencyFieldId` is unset. */
+  /**
+   * The currency of an amount whose request names none. A new form that asks for money is given the organization's
+   * (`formInCurrency`); one saved without it was shown and checked in USD, and is still read that way.
+   */
   defaultCurrency?: string;
 }
 
@@ -390,6 +394,8 @@ export interface ApprovalTemplateView {
   createdAt: number;
   updatedAt: number;
   publishedAt: number | null;
+  /** The currency a new request starts in where the form lets people choose one (`startCurrency`), on list results. */
+  requestCurrency?: string;
 }
 
 export const approvalCategoryIcons = ["folder", "people", "money", "cart", "office", "shield", "travel", "project", "key", "tag"] as const;
@@ -835,6 +841,105 @@ export function validateApprovalFormStructure(schema: ApprovalFormSchema, explai
   return validateFormStructure(shared, explain);
 }
 
+/*
+ * Where an organization's own currency (`LocalizationContext.defaultCurrency`) enters an approval: as the first value of
+ * something new, on the page and for programs alike. Nothing here is used to read what is saved.
+ */
+
+/** Whether a form has an amount in it, and so a currency that amount is in. */
+export function asksForMoney(schema: ApprovalFormSchema): boolean {
+  return Boolean(schema.amountFieldId) || approvalFormFieldsOf(schema).some((field) => field.type === "currency" || field.type === "line_items");
+}
+
+/** A new form with the currency its amounts start in. One that names a currency, or asks for no money, stays as it is. */
+export function formInCurrency(schema: ApprovalFormSchema, currency: string): ApprovalFormSchema {
+  return schema.defaultCurrency?.trim() || !asksForMoney(schema) ? schema : { ...schema, defaultCurrency: currency };
+}
+
+/**
+ * A changed form with the currency its amounts were in, where the change names none: a program that sends the fields
+ * alone does not turn a saved amount's yuan into dollars. One saved without a currency was in USD all along, and stays so.
+ */
+export function changedFormInCurrency(schema: ApprovalFormSchema, saved: ApprovalFormSchema, currency: string): ApprovalFormSchema {
+  if (!asksForMoney(saved)) return formInCurrency(schema, currency);
+  const tables = new Map(approvalFormFieldsOf(saved).map((field) => [field.id, field.lineItemCurrency]));
+  const fields = approvalFormFieldsOf(schema).map((field) =>
+    field.type === "line_items" && !field.lineItemCurrency && tables.get(field.id) ? { ...field, lineItemCurrency: tables.get(field.id) } : field);
+  const kept = saved.defaultCurrency?.trim();
+  return kept ? formInCurrency({ ...schema, fields }, kept) : { ...schema, fields };
+}
+
+const choiceTypes: readonly ApprovalFieldType[] = ["single_select", "dropdown", "multiple_choice"];
+function currencyChoices(schema: ApprovalFormSchema) {
+  const field = approvalFormFieldsOf(schema).find((item) => item.id === schema.currencyFieldId);
+  return field && choiceTypes.includes(field.type) ? { fieldId: field.id, options: normalizeFieldOptions(field.options) ?? [] } : undefined;
+}
+
+/** The form's currency question with the option that is `currency`, or nothing when the form does not offer it. */
+export function currencyChoice(schema: ApprovalFormSchema, currency: string): { fieldId: string; label: string } | undefined {
+  const choices = currencyChoices(schema);
+  const option = choices?.options.find(({ label }) => label.trim().toUpperCase() === currency);
+  return choices && option && { fieldId: choices.fieldId, label: option.label };
+}
+
+/** The limits a request's route is compared with, by the currencies they are in. */
+export interface RouteLimits { chainSpec: ApprovalChainSpec; currencies: readonly string[] }
+
+/**
+ * The currency a new request starts in where people choose one: the template's own, else the organization's. A template
+ * in USD chose nothing, since every template had that before one could start in the organization's currency. Where the
+ * route ends at a sufficient limit, it starts in the first of these, or of the form's others, that every role's limit
+ * can be compared with, so that an organization whose limits are still in dollars is not stopped by its new default.
+ * While only some limits are rewritten, it stays in dollars as long as those reach as far.
+ */
+export function startCurrency(schema: ApprovalFormSchema, currency: string, route?: RouteLimits): string {
+  const own = schema.defaultCurrency?.trim().toUpperCase();
+  const options = currencyChoices(schema)?.options.map(({ label }) => label.trim().toUpperCase()) ?? [];
+  // The organization's stands even where the form does not offer it: the form then decides what a missing answer means.
+  const usual = own && own !== FALLBACK_CURRENCY && options.includes(own) ? own : currency;
+  const stops = route?.currencies.length ? limitStops(route.chainSpec.nodes) : [];
+  if (!stops.length || !options.length) return usual;
+  /** How many of the limits' currencies a request in this one is compared with, at the step that knows the fewest. */
+  const reach = (code: string) => Math.min(...stops.map(({ currency: unit = code, exchangeRates }) =>
+    convertCurrencyAmount(1, code, unit, exchangeRates) === undefined ? 0
+      : route!.currencies.filter((limit) => convertCurrencyAmount(1, limit, unit, exchangeRates) !== undefined).length));
+  const whole = [usual, currency, ...options].filter((code) => options.includes(code)).find((code) => reach(code) === route!.currencies.length);
+  if (whole) return whole;
+  const furthest = [FALLBACK_CURRENCY, ...options].filter((code) => options.includes(code)).reduce((best, code) => reach(code) > reach(best) ? code : best);
+  return reach(furthest) ? furthest : usual;
+}
+
+type LimitStop = Extract<ApprovalChainStopRule, { kind: "until_approval_limit" }>;
+function limitStops(nodes: ApprovalChainNode[]): LimitStop[] {
+  return nodes.flatMap((node) => node.kind === "branch"
+    ? [...node.branches.flatMap(({ steps }) => limitStops(steps)), ...limitStops(node.defaultSteps ?? [])]
+    : "stopRule" in node.target && node.target.stopRule?.kind === "until_approval_limit" ? [node.target.stopRule] : []);
+}
+
+/**
+ * A new request's answers, with `currency` where the form asks for one and the answers leave the question out. An empty
+ * answer was given and stays empty, a question on a section these answers skip is not asked, and a form that does not
+ * offer the currency decides itself what a missing answer means.
+ */
+export function answersInCurrency(schema: ApprovalFormSchema, values: Record<string, unknown>, currency: string): Record<string, unknown> {
+  const choice = currencyChoice(schema, currency);
+  if (!choice || Object.hasOwn(values, choice.fieldId)) return values;
+  const { reachableQuestionIds } = evaluateFormPath(toSharedFormDefinition(schema), values as FormAnswers);
+  return reachableQuestionIds.has(choice.fieldId) ? { ...values, [choice.fieldId]: choice.label } : values;
+}
+
+/**
+ * The currency a limit on a form's requests starts in. Where people choose one it is `currency`, the one new requests
+ * start in, or the first they can choose without it. Where they cannot, it is the one every request is in, since a limit in another would never apply.
+ */
+export function limitCurrency(schema: ApprovalFormSchema, currency: string): string {
+  const options = currencyChoices(schema)?.options;
+  if (options?.length) return currencyChoice(schema, currency)?.label ?? options[0].label;
+  if (schema.currencyFieldId || !asksForMoney(schema)) return currency;
+  const amount = approvalFormFieldsOf(schema).find((field) => field.id === schema.amountFieldId);
+  return amount?.lineItemCurrency || schema.defaultCurrency?.trim() || FALLBACK_CURRENCY;
+}
+
 /**
  * Server-side form validation and computed total enforcement powered by the shared 19-question-type
  * form engine (`@open-workspace/core/forms`, Part C.3).
@@ -1199,7 +1304,6 @@ export const approvalStarterTemplates: readonly ApprovalStarterTemplate[] = [
     formSchema: {
       amountFieldId: "totalAmount",
       currencyFieldId: "currency",
-      defaultCurrency: "USD",
       fields: [
         { id: "title", label: "Expense title", type: "short_text", required: true, placeholder: "Q4 client travel reimbursement" },
         { id: "currency", label: "Currency", type: "single_select", required: true, options: ["USD", "CNY", "EUR", "GBP", "JPY"] },
@@ -1301,7 +1405,6 @@ export const approvalStarterTemplates: readonly ApprovalStarterTemplate[] = [
     formSchema: {
       amountFieldId: "estimatedCost",
       currencyFieldId: "currency",
-      defaultCurrency: "USD",
       fields: [
         { id: "destination", label: "Destination", type: "short_text", required: true },
         { id: "startDate", label: "Departure date", type: "date", required: true },
@@ -1344,7 +1447,6 @@ export const approvalStarterTemplates: readonly ApprovalStarterTemplate[] = [
     formSchema: {
       amountFieldId: "totalAmount",
       currencyFieldId: "currency",
-      defaultCurrency: "USD",
       fields: [
         { id: "vendor", label: "Vendor name", type: "short_text", required: true },
         { id: "category", label: "Purchase category", type: "single_select", required: true, options: ["Software", "Hardware", "Services", "Office supplies", "Other"] },
@@ -1392,7 +1494,6 @@ export const approvalStarterTemplates: readonly ApprovalStarterTemplate[] = [
     formSchema: {
       amountFieldId: "contractValue",
       currencyFieldId: "currency",
-      defaultCurrency: "USD",
       fields: [
         { id: "counterparty", label: "Counterparty", type: "short_text", required: true },
         { id: "contractType", label: "Contract type", type: "single_select", required: true, options: ["MSA", "NDA", "Order Form", "DPA", "Vendor Agreement"] },

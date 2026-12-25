@@ -123,6 +123,7 @@ import { createLinkPreviewService, LINK_PREVIEW_FETCHER, registerLinkPreviewRout
 import { spacePlaceMemoryPolicy } from "./place-memory.ts";
 import { createChat, type ChatDeps } from "./service.ts";
 import { chatSettings, chatSettingsOf } from "./settings.ts";
+import { chatMessages } from "./summary-messages.ts";
 
 /*
  * People writing to people: direct messages, group conversations and spaces (M1; modules/chat/README.md). The
@@ -153,6 +154,10 @@ const mentionAlertRequested: EventDefinition = {
 export const chat: ServerModule = {
   manifest: {
     id: "chat", version: "0.1.0", platform: PLATFORM_API,
+    widgets: [{
+      id: "chat.messages", label: "Chat", sizes: ["icon", "small", "medium", "large", "xlarge"], first: "medium",
+      description: "What people wrote to you, one bubble for each, with a reply where it stands.",
+    }],
     provides: [CHAT_ANNOUNCEMENTS, CHAT_POSTS, DEPARTMENT_CHAT_SPACES, PERSONAL_REPORT_CHAT, MEETING_CONVERSATION_POSTS, CHAT_FORWARD_DISPATCH, CHAT_PRIVATE_INBOX, SPACE_MEMORY_POLICY, APPROVAL_CHAT_CARDS, MENTION_ALERTS, EMOJI_CATALOG], requires: [CHAT_REPOSITORY, CONFIGURATION, AUDIT_LOG], optional: [BUS, ORGANIZATION_GOALS, SERVICE_ACCOUNTS, { ...FORWARD_RULE_FLOWS, lookup: "on-use" }, BLOB_STORAGE, DATA_EXPORTERS, STORAGE_QUOTA_PORT, CAPABILITIES, TASKS, MENTION_TASKS, { ...MENTIONABLE, lookup: "on-use" }, MEMBERSHIPS, ADMIN_PRIVILEGES, TRUSTED_DOMAINS, DOCUMENTS, { ...EDITOR_SNAPSHOTS, lookup: "on-use" }, AUTHORIZATION, AUDIENCES, EVENTS, NOTIFICATIONS, CALLS, PASSAGE_SOURCES, SHARED_FILE_ANSWERS, MODELS, SERVER_SKILLS, CHAT_TARGETS, REGION_POLICY, RESOURCE_LINKS,
       SEARCH_REPLICAS,
       // The agents of spaces (CA1): whoever keeps appointments, people's agents and their runs starts after Chat, so each is looked up when used.
@@ -462,7 +467,9 @@ export const chat: ServerModule = {
           const messageId = `approval-card:${input.requestId}:${input.stepId}:${recipient}`;
           const existing = await repository.message(input.workspace, messageId);
           if (!existing) {
-            const text = `Approval requested: ${input.title}\n${input.summary}\nOpen in Approvals: ${input.link}`;
+            const localization = await services.find(LOCALIZATION)?.resolve({ workspace: input.workspace, user: recipient }).catch(() => undefined);
+            const t = await chatMessages({ localization });
+            const text = t("chat.approvalCard.message", { title: input.title, summary: input.summary, link: input.link });
             const sent = await provider.send(input.workspace, conv.room, input.requesterId, {
               id: messageId,
               text,
@@ -470,7 +477,7 @@ export const chat: ServerModule = {
               everyone: false,
               files: [],
               audience: [input.requesterId, recipient],
-              app: { connector: "approvals", requester: input.requesterId, name: "Approvals" },
+              app: { connector: "approvals", requester: input.requesterId, name: t("chat.approvalCard.sender") },
             }, messageId);
             await service.projectSent(requesterCtx, conv, sent);
           }

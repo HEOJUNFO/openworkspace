@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { starterChain, starterSchema, starterSummary } from "@open-workspace/core/approval-starters";
+import { starterChain, starterInCurrency, starterSchema, starterSummary } from "@open-workspace/core/approval-starters";
 import { approvalStarterTemplates, defaultSpecialCases } from "@open-workspace/core/approvals";
 import { HEARTBEAT_MS, UNREACHABLE_MS } from "@open-workspace/core/cluster";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { departmentCapabilities } from "@open-workspace/core/departments";
 import { isWorkspaceError, WorkspaceError } from "@open-workspace/core/errors";
+import { defaultCurrencyOf } from "@open-workspace/core/localization";
 import { orgRoleCapabilities } from "@open-workspace/core/org-roles";
 import { administers, memberWelcomeSettings } from "@open-workspace/core/organization";
 import { platformSteps, type SetupStepDeclaration } from "@open-workspace/core/setup";
@@ -418,7 +419,8 @@ export function createStarterPacks(options: {
             {
               name,
               description,
-              ...(role.approvalLimit ? { approvalLimit: role.approvalLimit } : {}),
+              // In the currency the pack's approvals start in: a limit in another one could not be compared with a request.
+              ...(role.approvalLimit ? { approvalLimit: { ...role.approvalLimit, currency: defaultCurrencyOf(context.localization) } } : {}),
             },
             context,
           );
@@ -732,7 +734,7 @@ export function createStarterPacks(options: {
             name: localizeStarterPackText(custom.name, locale),
             description: localizeStarterPackText(custom.description, locale),
             category: custom.category,
-            formSchema: starterSchema(custom.slug, custom.formSchema, locale.tag),
+            formSchema: starterSchema(custom.slug, starterInCurrency(custom.formSchema, defaultCurrencyOf(context.localization)), locale.tag),
             chainSpec: starterChain(custom.slug, custom.chainSpec, locale.tag),
             specialCases: custom.specialCases ?? defaultSpecialCases(),
             publish: true,

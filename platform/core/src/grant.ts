@@ -287,6 +287,7 @@ const resourceKindFlags = {
   "outbound.sender": true, // The configured outbound mail sender and its test delivery.
   "nextcloud.account": true, // A person's workspace connection to a Nextcloud account.
   "translation.preference": true, // The caller's automatic translation settings.
+  "workbench.desk": true, // The widgets on the caller's own Workbench desk, their sizes and order.
   "workspace.deployment": true, // A deployment's operating status, configuration checks and available services.
   "workspace.module": true, // An installed module, its service status and organization enablement.
   "workspace.setting": true, // A workspace configuration setting managed by administrators.

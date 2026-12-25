@@ -117,7 +117,7 @@ export interface StoredAgent {
 }
 
 /** A note of the agent's memory (WSA-004), its person's data. */
-export interface StoredNote { workspace: string; person: string; id: string; text: string; createdAt: number; updatedAt: number }
+export interface StoredNote { workspace: string; person: string; id: string; text: string; followed: boolean; createdAt: number; updatedAt: number }
 
 /**
  * A note kept for a shared place (AX3; AGH-015, AGH-016): a meeting series (`meet.meeting`) or a Chat space

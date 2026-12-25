@@ -199,6 +199,8 @@ A record number identifies a decision. Its context describes the system at that 
 | [0136](decisions/0136-private-review-references.md) | Private references for document review and exclusions from learning |
 | [0137](decisions/0137-native-phone-service.md) | Optional native Rust phone service for Meet calls, company extensions and SIP lines |
 | [0138](decisions/0138-industry-members.md) | Industry templates create ordinary memberships with temporary sign-in |
+| [0141](decisions/0141-workbench-desk.md) | Workbench becomes a desk of widgets that each app draws in up to five sizes, quiet by default and arranged by each person. A person can also say what to watch |
+| [0143](decisions/0143-organization-currency.md) | The organization's own currency follows its format region until somebody sets it |
 
 ## Rules
 

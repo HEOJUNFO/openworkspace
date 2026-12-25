@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { adminRoleCapabilities } from "@open-workspace/core/admin-roles";
-import type { AttentionItemView, AttentionMetricsResponse, AttentionNextCardResponse, AttentionP0CapAlertView } from "@open-workspace/core/attention";
+import type { AttentionDaySummary, AttentionItemView, AttentionMetricsResponse, AttentionNextCardResponse, AttentionP0CapAlertView } from "@open-workspace/core/attention";
 import { removeTestDirectory } from "@open-workspace/database/testing/directory";
 import { startTestPostgres, type TestPostgres } from "@open-workspace/database/testing/postgres";
 import { accountsServer, type Headers } from "./testing.ts";
@@ -493,4 +493,28 @@ dualDb("BP62 Security Regressions (Findings 1–8): confused-deputy actions, det
     { ...ada, "idempotency-key": "idem-bp62-act-req-1" },
   );
   assert.equal(reqActed.status, 200, `act(workspace.request) with Idempotency-Key failed (proving open unlocked detail review without idempotency collision): ${JSON.stringify(reqActed.body)}`);
+});
+
+dualDb("A person's day of notifications is counted for them alone, the same over HTTP and MCP", async (context, _engine, vars) => {
+  const server = await accountsServer(context, vars);
+  const { ok, mcpTool } = helpers(server);
+  const ada = await server.person("ada", "owner");
+  const bob = await server.person("bob", "member");
+  const create = async (title: string) => (await ok<{ items: AttentionItemView[] }>("notifications.attention.create", { kind: "notifications.notice", title, level: "P2" }, ada)).items[0];
+  const before = await ok<AttentionDaySummary>("notifications.attention.summary", {}, ada);
+  const others = await ok<AttentionDaySummary>("notifications.attention.summary", {}, bob);
+  for (const title of ["One", "Two", "Three"]) await ok("notifications.attention.present", { id: (await create(title)).id }, ada);
+  await create("Only in the list");
+
+  const day = await ok<AttentionDaySummary>("notifications.attention.summary", {}, ada);
+  assert.deepEqual([day.total - before.total, day.interrupted - before.interrupted, day.quiet - before.quiet], [4, 3, 1]);
+  assert.equal(day.hours.reduce((sum, hour) => sum + hour.interrupted + hour.quiet, 0), day.total);
+  assert.deepEqual(day.suggestion, { kind: "notifications.notice", app: "notifications", interrupted: 3, ignored: 3 });
+  const called = await mcpTool("notifications.attention.summary", {}, ada);
+  assert.equal(called.refused, false);
+  assert.deepEqual(called.output, day);
+  assert.deepEqual(await ok<AttentionDaySummary>("notifications.attention.summary", {}, bob), others);
+
+  await ok("notifications.attention.mutekind", { kind: day.suggestion!.kind }, ada);
+  assert.equal((await ok<AttentionDaySummary>("notifications.attention.summary", {}, ada)).suggestion, undefined);
 });

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { administrationLeftOut, type Availability, type CapabilityDefinition, type JsonSchema } from "@open-workspace/core/capability";
 import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
+import type { NotificationText } from "@open-workspace/core/notification";
 import {
   capPriorityForProvenance,
   computeDocumentFacts,
@@ -20,6 +21,7 @@ import {
   pendingChangeModes,
   pendingChangeStatuses,
   pendingChangeViewSchema,
+  requestFact,
   directSecretaryEditViewSchema,
   promptInjectionFlagStatuses,
   promptInjectionFlagViewSchema,
@@ -32,15 +34,18 @@ import {
   type PendingChangeView,
   type PromptInjectionFlagView,
 } from "@open-workspace/core/pending-changes";
+import { formatInputNumber, formatters } from "@open-workspace/intl/format";
 import { agentCall } from "@open-workspace/server-core/agents";
 import { reviewReferenceIds } from "@open-workspace/copilot-contracts";
 import { reviewReferences, type ReferenceInput, type ReviewReferenceReader } from "./review-references.ts";
+import { copilotMessages } from "./run-messages.ts";
 import type { AuditRepository } from "@open-workspace/server-core/audit";
 import type { Capability, CapabilityRegistry } from "@open-workspace/server-core/capabilities";
 import { placesOf, type ConfigurationService } from "@open-workspace/server-core/config/service";
 import type { ServerConfigDefinition } from "@open-workspace/server-core/config/values";
 import type { Events } from "@open-workspace/server-core/events";
 import type { LearningCapturePort, LearningGovernancePort } from "@open-workspace/server-core/learning";
+import { productLocalization, type LocalizationResolver } from "@open-workspace/server-core/localization";
 import type { Notifications } from "@open-workspace/server-core/notifications";
 import {
   directSecretaryEditViewFromRecord,
@@ -144,6 +149,7 @@ export interface PendingChangesServiceOptions {
   audit?: AuditRepository;
   events?: Events;
   notifications?: Notifications;
+  localize?: LocalizationResolver;
   learningCapture?: LearningCapturePort;
   learningGovernance?: () => LearningGovernancePort | undefined;
   worktrees?: () => PendingChangeWorktreePort | undefined;
@@ -411,6 +417,22 @@ export function createPendingChangesService(options: PendingChangesServiceOption
       .catch(() => undefined);
   }
 
+  /** A push shows only this text, so it says the facts in the owner's language. Cards render the stored lines themselves. */
+  async function pendingChangeBody(record: PendingChangeRecord, facts: PendingChangeComputedFacts): Promise<NotificationText> {
+    const firstCount = documentCount(facts, facts.summaryLines[0] ?? "");
+    if (firstCount) return { id: `copilot.notify.pendingChange.${firstCount.key}`, params: { count: firstCount.count } };
+    if (facts.kind === "document") return { id: "copilot.notify.pendingChange.review" };
+    const localization = await options.localize?.({ workspace: record.workspaceId, user: record.ownerUserId }).catch(() => undefined) ?? productLocalization;
+    const t = await copilotMessages({ localization });
+    const display = formatters(localization);
+    const lines = facts.summaryLines.flatMap(line => {
+      const fact = requestFact(facts, line, (amount, currency) => formatInputNumber(display, amount, currency));
+      return fact ? [t(`copilot.notify.pendingChange.request.${fact.key}`, fact.params)] : [];
+    });
+    return lines.length ? { id: "copilot.notify.pendingChange.body", params: { facts: lines.join(" · ") } }
+      : { id: "copilot.notify.pendingChange.request.review" };
+  }
+
   async function notifyPendingChangeAttention(
     context: ExecutionContext,
     record: PendingChangeRecord,
@@ -420,7 +442,6 @@ export function createPendingChangesService(options: PendingChangesServiceOption
     if (!notifications) return;
     const isFile = record.targetKind === "drive.file";
     const fileHref = isFile ? `/#/file/${encodeURIComponent(record.targetId)}` : undefined;
-    const firstCount = documentCount(facts, facts.summaryLines[0] ?? "");
     const secondLevelLinks = isFile
       ? [
         ...(record.worktreeId ? [{ kind: "diff" as const, label: "Compare changes", href: pendingComparisonHref(record.targetId, record.id) }] : []),
@@ -436,10 +457,7 @@ export function createPendingChangesService(options: PendingChangesServiceOption
       category: "pending_change",
       key: `copilot.pending_change:${record.id}:${record.fingerprint}`,
       title: { id: "copilot.notify.pendingChange.title", params: { summary: record.summary } },
-      body: firstCount
-        ? { id: `copilot.notify.pendingChange.${firstCount.key}`, params: { count: firstCount.count } }
-        : facts.kind === "document" ? { id: "copilot.notify.pendingChange.review" }
-        : { id: "copilot.notify.pendingChange.body", params: { facts: facts.summaryLines.join(" · ") || record.summary } },
+      body: await pendingChangeBody(record, facts),
       link: fileHref ?? (record.requestId ? `/#/requests/${encodeURIComponent(record.requestId)}` : "/#/copilot/approvals"),
       resource: { type: PENDING_RESOURCE, id: record.id },
       urgency: record.priority === "P0" || record.priority === "P1" ? "high" : "normal",

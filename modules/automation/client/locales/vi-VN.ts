@@ -1,4 +1,5 @@
 export default {
+  "flows.event.workbench.desk.changed": "Bàn làm việc của tôi đã thay đổi",
   "flows.event.organization.starterpack.sharing": "Đã đổi cài đặt chia sẻ bản mẫu",
   "flows.event.rtc.phone.configured": "Đã thay đổi cài đặt điện thoại doanh nghiệp",
   "flows.event.rtc.phone.ended": "Đã kết thúc cuộc gọi công việc",
@@ -944,6 +945,7 @@ export default {
   "flows.event.calendar.calendar.deleted": "Đã xoá lịch",
   "flows.event.calendar.calendar.updated": "Đã cập nhật lịch",
   "flows.event.calendar.event.created": "Đã tạo sự kiện trên lịch",
+  "flows.event.calendar.event.invited": "Đã mời người tham gia sự kiện",
   "flows.event.calendar.event.deleted": "Đã xoá sự kiện trên lịch",
   "flows.event.calendar.event.responded": "Khách đã phản hồi lời mời",
   "flows.event.calendar.event.updated": "Đã thay đổi sự kiện trên lịch",

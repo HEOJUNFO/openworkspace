@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { grantActs } from "@open-workspace/core/grant";
 import { DEFAULT_LEARNING_EMPLOYEE_NOTICE } from "@open-workspace/core/learning";
-import { computeDocumentFacts, documentCount } from "@open-workspace/core/pending-changes";
+import { interfaceLanguages, type LocaleTag } from "@open-workspace/core/localization";
+import { computeDocumentFacts, computeRequestFacts, documentCount, requestFact } from "@open-workspace/core/pending-changes";
+import { deriveContext } from "@open-workspace/intl/context";
+import { formatInputNumber, formatters } from "@open-workspace/intl/format";
 import { argumentsOf, compareCatalogs, formatMessage, loadMessageRuntime } from "@open-workspace/intl/messages";
 import { capabilityLabel, capabilityText } from "../capabilities.ts";
 import { englishMessages, loadLocale, missingMessages, pickLocalized, registerMessages, setOrganizationTexts, translate } from "./index.ts";
@@ -51,6 +54,41 @@ test("document counts retain their meaning in both languages, without interpreti
   assert.equal(formatMessage("zh-CN", chinese[id], { count: 3 }), "新增了 3 个段落");
   assert.equal(documentCount(facts, "1 paragraph added"), undefined);
   assert.equal(documentCount(facts, "Summary: 3 paragraphs added"), undefined);
+});
+
+test("the facts of a request read in every language, with amounts in the reader's format (GLB-021)", async () => {
+  await loadMessageRuntime();
+  const facts = computeRequestFacts({
+    capability: "mail.message.send", effect: "external", organizationDomains: ["example.com"],
+    shown: { to: ["ada@example.com", "vendor@outside.example"], text: "Pay USD 12500." },
+  });
+  const lines = async (tag: LocaleTag, computed = facts) => {
+    const catalog: Record<string, string> = tag === "en-US" ? english : tag === "zh-CN" ? chinese : (await import(`./locales/${tag}.ts`)).default;
+    const display = formatters(deriveContext({ uiLocale: tag, formatLocale: tag, timeZone: "UTC" }).context);
+    return computed.summaryLines.map(line => {
+      const fact = requestFact(computed, line, (amount, currency) => formatInputNumber(display, amount, currency))!;
+      const id = `workspace.attention.request.${fact.key}`;
+      assert.ok(catalog[id], tag + " " + id);
+      return formatMessage(tag, catalog[id], fact.params, display.messages);
+    });
+  };
+  assert.deepEqual(await lines("en-US"), [
+    "Recipients: ada@example.com, vendor@outside.example", "Reaches outside organization (vendor@outside.example)",
+    "Amounts: $12,500.00", "Affects 2 people", "Cannot be undone once confirmed",
+  ]);
+  assert.deepEqual(await lines("zh-CN"), [
+    "收件人：ada@example.com, vendor@outside.example", "涉及组织外部（vendor@outside.example）",
+    "金额：US$12,500.00", "影响 2 人", "确认后不可撤销",
+  ]);
+  const many = computeRequestFacts({ effect: "external", shown: { to: Array.from({ length: 6 }, (_, index) => `p${index}@example.com`) } });
+  const unnamed = computeRequestFacts({ effect: "external" });
+  assert.match((await lines("en-US", many))[0], /, p4@example\.com \(\+1 more\)$/);
+  assert.match((await lines("zh-CN", many))[0], /, p4@example\.com（另有 1 人）$/);
+  assert.equal((await lines("zh-CN", unnamed))[0], "涉及组织外部");
+  for (const { tag } of interfaceLanguages) {
+    const read = [...await lines(tag), ...await lines(tag, many), ...await lines(tag, unnamed)];
+    if (tag !== "en-US") for (const line of read) assert.doesNotMatch(line, /Recipients|Reaches|Amounts|Affects|Cannot/, tag);
+  }
 });
 
 test("every grant act has a consent phrase in English and Chinese (AGP-030)", () => {

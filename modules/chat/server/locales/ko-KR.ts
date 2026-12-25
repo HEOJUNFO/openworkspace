@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\n이 스페이스의 메모리에서 가져왔습니다.",
   "chat.answer.offTopic": "이 질문은 ‘{spaceName}’에 올리는 것이 더 적합할 수 있습니다: {link}",
   "chat.answer.unknown": "이 스페이스의 자료에서 답을 찾지 못했습니다.",
+  "chat.approvalCard.message": "승인 요청: {title}\n{summary}\n‘승인’에서 열기: {link}",
+  "chat.approvalCard.sender": "승인",
   "chat.cardKind.base": "스마트 표",
   "chat.cardKind.board": "화이트보드",
   "chat.cardKind.doc": "문서",

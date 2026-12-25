@@ -1,12 +1,15 @@
 import { FILE_RESOURCE_TYPE } from "@open-workspace/core/files";
 import type { NotificationSource } from "@open-workspace/core/notification";
 import { useSyncExternalStore } from "react";
-import { attentionText, dismissAttentionSnackbar, openAttentionDetail, showAttentionSnackbar, subscribeAttentionChanged } from "@open-workspace/client-core/attention";
+import { attentionText, dismissAttentionSnackbar, notifyAttentionChanged, openAttentionDetail, showAttentionSnackbar, subscribeAttentionChanged } from "@open-workspace/client-core/attention";
+import { appFor, appName } from "@open-workspace/client-core/apps";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { translate } from "@open-workspace/client-core/i18n";
 import {
   ATTENTION_LIVE_EVENTS,
   safeAttentionHref,
+  type AttentionAction,
+  type AttentionDaySummary,
   type AttentionDecidedVia,
   type AttentionItemView,
   type AttentionKindDeclaration,
@@ -17,6 +20,7 @@ import {
   type AttentionP0CapAlertView,
   type AttentionPreferencesView,
 } from "@open-workspace/core/attention";
+import { pendingChangeCapabilities } from "@open-workspace/core/pending-changes";
 import { notificationAlert, type CommentNotificationLevel, type DeviceView, type EditNotificationLevel, type NotificationPage, type NotificationPreferences, type NotificationView, type ResourceNotificationSubscription } from "@open-workspace/core/notification";
 
 /*
@@ -41,15 +45,17 @@ export const revokeDevice = (device: string) => callCapability<DeviceView>("noti
 // Part K Attention API wrappers.
 export type AttentionFilterStatus = "all" | "unread" | "todo" | "done" | "dismissed";
 
-export function notificationRoute(status: AttentionFilterStatus, kind: string) {
+export function notificationRoute(status: AttentionFilterStatus, kind: string, app = "") {
   const params = new URLSearchParams();
   if (status !== "all") params.set("status", status);
   if (kind) params.set("kind", kind);
+  if (app) params.set("app", app);
   return params.size ? `#/notifications?${params}` : "#/notifications";
 }
 
 export const listAttention = (input: { status?: AttentionFilterStatus; kind?: string; level?: AttentionLevel; limit?: number; before?: string } = {}) =>
   callCapability<{ items: AttentionItemView[]; unread: number; next?: string }>("notifications.attention.list", input);
+export const readAttentionSummary = () => callCapability<AttentionDaySummary>("notifications.attention.summary", {});
 export const nextAttentionCard = (resume?: AttentionResumeWindow) =>
   callCapability<AttentionNextCardResponse>("notifications.attention.nextcard", resume ? { resume } : {});
 export const presentAttention = (id: string) => callCapability<AttentionItemView>("notifications.attention.present", { id });
@@ -57,6 +63,14 @@ export const collapseAttention = (id: string, unshown = false) =>
   callCapability<AttentionItemView>("notifications.attention.collapse", { id, ...(unshown && { unshown }) });
 export const actAttention = (input: { id: string; actionId: string; via: AttentionDecidedVia; note?: string; delegateUserId?: string }) =>
   callCapability<{ item: AttentionItemView; result?: unknown }>("notifications.attention.act", input);
+/** The way back from an action just taken, where its app has one. */
+export function undoAttention(item: AttentionItemView, { capability, input }: AttentionAction): (() => Promise<void>) | undefined {
+  if (!item.canUndo) return undefined;
+  const back = capability === "todos.item.complete" && typeof input?.item === "string" ? () => callCapability("todos.item.reopen", { item: input.item })
+    : capability === pendingChangeCapabilities.confirm && typeof input?.id === "string" ? () => callCapability(pendingChangeCapabilities.undo, { id: input.id, kind: "pending_change" })
+    : undefined;
+  return back && (async () => { await back(); notifyAttentionChanged(); });
+}
 export const snoozeAttention = (id: string, until: number) => callCapability<AttentionItemView>("notifications.attention.snooze", { id, until });
 let undoDismissalId: string | undefined;
 
@@ -152,6 +166,14 @@ export async function setDesktop(on: boolean): Promise<DesktopState> {
   if (on && Notification.permission === "default") await Notification.requestPermission();
   if (Notification.permission === "granted") localStorage.setItem(DESKTOP, on ? "on" : "off");
   return desktopState();
+}
+
+/** The name of the app a notification comes from: the installed app's, or the module's own text for what is no app. */
+export function sourceName(app: string, locale: string) {
+  const installed = appFor(app);
+  if (installed) return appName(installed, locale);
+  const known = translate(`notifications.source.${app}`, locale);
+  return known === `notifications.source.${app}` ? app : known;
 }
 
 export function documentTarget(link?: string) {

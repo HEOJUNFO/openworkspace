@@ -27,6 +27,11 @@ export interface ServerConfigDefinition extends ConfigDefinition {
    * or installation value was configured. Departments, groups, and users may still ONLY narrow.
    */
   organizationMayLoosenDefault?: boolean;
+  /**
+   * Until a place gives this setting a value, its default is worked out from another setting's value at the same place,
+   * as far down as this setting goes itself: one that people cannot set never follows a personal value.
+   */
+  defaultFrom?: { key: string; value(other: ConfigValue): ConfigValue };
 }
 
 /** A variable's text as the setting's value. An empty text means the variable is not set. */

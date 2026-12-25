@@ -65,6 +65,7 @@ register("document", "document", ["minutes.summary.notify"]);
 register("translatable", "id", ["translation.document.create"]);
 register("file", "sources", ["copilot.deck.create"]);
 register("upload", "file", ["media.image.create"]);
+register("picture", "picture", ["workbench.desk.update"]);
 register("image", "id", ["media.image.get", "media.image.transform", "media.image.reset", "media.image.export",
   "media.image.background.remove", "media.image.edit", "media.image.text.set"]);
 register("image", "source", ["drive.file.part.fromimage"]);

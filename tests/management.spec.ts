@@ -43,7 +43,6 @@ test("management links open the original app controls in the selected language",
     await visit(admin, "#/workbench");
     const entry = admin.getByRole("link", { name: /管理职责/ });
     await expect(entry).toBeVisible();
-    await expect(admin.locator(".wb-refresh")).toBeEnabled({ timeout: 15000 });
     await expect(entry.getByRole("img", { name: "待我处理" })).toBeVisible();
     await capture(admin, "01-workbench");
     await entry.click();

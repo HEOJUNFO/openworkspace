@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\nAus dem Gedächtnis dieses Bereichs.",
   "chat.answer.offTopic": "Diese Frage passt vielleicht besser in „{spaceName}“: {link}",
   "chat.answer.unknown": "In den Quellen dieses Bereichs finde ich keine Antwort.",
+  "chat.approvalCard.message": "Genehmigung angefragt: {title}\n{summary}\nIn „Genehmigungen“ öffnen: {link}",
+  "chat.approvalCard.sender": "Genehmigungen",
   "chat.cardKind.base": "Intelligente Tabellen",
   "chat.cardKind.board": "Whiteboards",
   "chat.cardKind.doc": "Dokumente",

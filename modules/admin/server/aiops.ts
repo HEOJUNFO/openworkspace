@@ -2435,9 +2435,11 @@ export function aiopsService(options: AiopsServiceOptions): {
         }
 
         const layers: SettingExplanationLayer[] = [];
+        // A default that follows another setting is not in the definition: the resolved value is what there is to show.
+        const initial = definition.default ?? (effective.source === "default" ? effective.value : undefined);
         layers.push({
           layer: "default",
-          ...(isSecret ? { set: definition.default !== undefined } : definition.default !== undefined ? { value: definition.default } : {}),
+          ...(isSecret ? { set: definition.default !== undefined } : initial !== undefined ? { value: initial } : {}),
           active: effective.source === "default",
           note: layerNote("default", effective.source === "default"),
         });

@@ -108,6 +108,9 @@ export const EXEMPTIONS = {
     "models.voice.language": "A person's own setting (scope user): the language they speak into composers, chosen in their own settings.",
     "models.personal.model": "A person's own setting (scope user): the model they chose for Copilot, within what the organization allows, which admin-models sets.",
   },
+  workbench: {
+    "workbench.desk.widgets": "A person's own setting (scope user): the widgets on their Workbench, arranged on the page or with workbench.desk.update and never by an administrator.",
+  },
   workspace: {
     "workspace.testing": "Only the end-to-end tests set it, to add what they need; a deployment never does, so no runbook may tell an agent to.",
   },

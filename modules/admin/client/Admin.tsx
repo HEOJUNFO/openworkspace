@@ -2,6 +2,7 @@ import { NoticeDraftProvider } from "./NoticeDraft";
 import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { ensurePanelOpen, useAssistantAvailable } from "@open-workspace/client-core/panels";
 import { Activity, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { currencies } from "@open-workspace/intl/currency";
 import { frequencies, parseRepeatInterval, repeatIntervalLabel, type Frequency } from "@open-workspace/intl/recurrence";
 import { intlZoneRules } from "@open-workspace/intl/time";
 import { routes } from "@open-workspace/core/api";
@@ -127,7 +128,14 @@ function shown(setting: Setting, value: ConfigValue | undefined, locale: string,
   }
   if (setting.key === localizationSettingKeys.uiLocale) return localeNames[value] ?? String(value);
   if (setting.key === localizationSettingKeys.formatLocale) return formatRegionChoices(locale).find(region => region.tag === value)?.name ?? String(value);
+  if (setting.key === localizationSettingKeys.defaultCurrency) return currencyLabel(String(value), locale);
   return setting.type === "enum" ? optionLabel(setting, String(value), locale) : String(value);
+}
+
+/** The code comes first, so that typing it finds the currency in the list whatever the interface language. */
+function currencyLabel(code: string, locale: string) {
+  const name = new Intl.DisplayNames(locale, { type: "currency", fallback: "none" }).of(code);
+  return name ? `${code} · ${name}` : code;
 }
 
 /** Where a value in effect comes from, as the row says it. */
@@ -183,6 +191,11 @@ function Field({ setting, name, value, disabled, onChange }: { setting: Setting;
   if (setting.key === localizationSettingKeys.uiLocale) {
     return <SelectControl autoFocus className="ad-input" disabled={disabled} aria-label={name} value={value} onChange={event => onChange(event.target.value)}>
       {locales.map(tag => <option key={tag} value={tag} lang={tag}>{localeNames[tag] ?? tag}</option>)}
+    </SelectControl>;
+  }
+  if (setting.key === localizationSettingKeys.defaultCurrency) {
+    return <SelectControl autoFocus className="ad-input" disabled={disabled} aria-label={name} value={value} onChange={event => onChange(event.target.value)}>
+      {currencies.map(code => <option key={code} value={code}>{currencyLabel(code, locale)}</option>)}
     </SelectControl>;
   }
   // Suggestions keep less common format tags and IANA aliases editable.

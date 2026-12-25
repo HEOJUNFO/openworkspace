@@ -12,6 +12,12 @@ The [settings contracts](../../platform/core/src/localization-settings.ts) defin
 
 Currency display is an administrator policy. `WORKSPACE_I18N_CURRENCY_DISPLAY` defaults to `symbol`. An organization, department or group can choose `symbol`, `narrowSymbol`, `code` or `name`. Business modules still own the currency, precision and stored value. Contexts created before this policy use `symbol`.
 
+### The organization's currency
+
+`localization.defaultCurrency` (GLB-039, for **prepare**) is the ISO 4217 code a new amount starts in. It has the scopes and locks of currency display, and people cannot set it for themselves. Its definition takes its default from `localization.formatLocale` (`defaultFrom`), so `zh-CN` gives CNY at whichever of the deployment, organization, department or group the region was set, and a tag without a country gives USD. A value of its own at any layer ends that. [Decision 0143](../../docs/decisions/0143-organization-currency.md) gives the reasons and what was left aside.
+
+The resolver puts it into the context as `defaultCurrency`, which queued tasks keep; `localization.resolution.explain` names it with the source `derived` while it follows the region. A context stored before it has none and means USD. Codes are checked against the currencies in use and written in capitals. Changing it touches nothing saved: modules read it only to begin something new, and read saved data without a currency as USD.
+
 The [language pack contracts](../../platform/core/src/language-packs.ts) (G3.2) define an organization's pack of one interface language and its versions, the `localization.catalog.*` capabilities and the `localization.catalog.published` event. They take the place of the `MessageCatalogManifest` and `TranslationOverride` the requirements name:
 
 ```ts

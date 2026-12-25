@@ -1,12 +1,11 @@
-.wb-main a.wb-management-link, .wb-management .wb-back {
+.wb-management .wb-back {
   display: inline-flex; align-items: center; gap: 6px; color: var(--ow-color-primary); font-size: 13px;
   padding: 6px 9px; border-radius: var(--ow-radius-md);
 }
-.wb-main a.wb-management-link:hover, .wb-management .wb-back:hover { background: var(--wb-panel); }
+.wb-management .wb-back:hover { background: var(--wb-panel); }
 .wb-management > .wb-heading h1 { margin-inline-end: auto; }
 .wb-management .wb-heading .wb-return { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: var(--ow-radius-full); color: var(--wb-muted); }
 .wb-management .wb-duty-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.wb-management-link .wb-duty-indicator { width: 7px; height: 7px; border-radius: var(--ow-radius-full); background: var(--ow-color-error); }
 .wb-duty-empty { display: grid; justify-items: center; text-align: center; padding: 28px 16px; }
 .wb-duty-empty p { max-width: 42ch; padding-bottom: 8px; }
 .wb-duty-empty .wb-symbol { width: 44px; height: 44px; }

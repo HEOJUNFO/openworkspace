@@ -1,6 +1,8 @@
 import { useModelFeature } from "@open-workspace/client-core/shell";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { useT } from "@open-workspace/client-core/i18n";
+import { FALLBACK_CURRENCY } from "@open-workspace/core/localization";
+import { defaultCurrency } from "@open-workspace/client-core/localization";
 import {
   AlignJustify,
   AlignLeft,
@@ -51,6 +53,7 @@ import {
   formUploadFileCategories,
   formUploadMaxFileCounts,
   formUploadMaxFileSizesMb,
+  questionInCurrency,
   questionTypesForField,
   selectedUploadCategories,
   toggleUploadCategory,
@@ -406,7 +409,8 @@ export function FormBuilder({
 
   const duplicateQuestion = (q: FormQuestion) => {
     // Option and grid IDs are scoped to a question and may be referenced by its answer key.
-    insertItems(q.sectionId, [{ ...structuredClone(q), id: nextId("q"), baseFieldId: undefined, linkedField: undefined }], q.id);
+    const copy = questionInCurrency(structuredClone(q), FALLBACK_CURRENCY);
+    insertItems(q.sectionId, [{ ...copy, id: nextId("q"), baseFieldId: undefined, linkedField: undefined }], q.id);
   };
 
   const addLayoutBlock = (kind: "description" | "image" | "video") => {
@@ -526,7 +530,7 @@ export function FormBuilder({
       ];
     }
     if (nextType === "currency" && !q.currencyCode) {
-      patch.currencyCode = "USD";
+      patch.currencyCode = defaultCurrency();
     }
     if (nextType === "file_upload") {
       patch.validation = { maxFiles: 1, maxFileSizeMb: 10 };
@@ -536,7 +540,7 @@ export function FormBuilder({
       patch.includeYear = undefined;
     }
     if (nextType === "line_items" && !q.lineItemColumns?.length) {
-      patch.lineItemCurrency = "USD";
+      patch.lineItemCurrency = defaultCurrency();
       patch.lineItemColumns = [
         { id: "description", label: t("forms.lineItems.description"), type: "text", required: true },
         { id: "quantity", label: t("forms.lineItems.quantity"), type: "number", required: true },

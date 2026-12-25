@@ -1,4 +1,9 @@
 import { currentSession, useSession } from "@open-workspace/client-core/account";
+import { defaultCurrency } from "@open-workspace/client-core/localization";
+import { startCurrency, type ApprovalTemplateView } from "@open-workspace/core/approvals";
+
+/** The currency a template's new requests start in, as the server worked it out for this person. */
+export const startOf = (template: ApprovalTemplateView) => template.requestCurrency ?? startCurrency(template.formSchema, defaultCurrency());
 
 /** Keep unfinished forms in this tab only, isolated by workspace, user and template version. */
 export function useApprovalScope() {

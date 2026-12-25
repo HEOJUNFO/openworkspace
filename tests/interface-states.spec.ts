@@ -196,28 +196,6 @@ for (const pack of ["google", "slack"]) {
     }
   });
 
-  test(`${pack} keeps the whole metric highlighted and its labels readable on hover`, async ({ page }) => {
-    await page.goto(`/?pack=${pack}#/workbench`);
-    const overview = page.getByRole("region", { name: "Personal overview" });
-    const metrics = overview.getByRole("button", { name: /Tasks completed|Scheduled events|File activity|Mail in and out|Chats I posted in|Approval actions/ });
-    await expect(metrics).toHaveCount(6);
-    for (const theme of ["light", "dark"]) {
-      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
-      for (const metric of await metrics.all()) {
-        await metric.hover();
-        expect((await colors(metric)).fill.alpha).toBe(0);
-        expect((await colors(metric.locator(".."))).fill.alpha).toBe(1);
-        await expectContrast(metric);
-        await expectContrast(metric.locator("strong"));
-        await expectContrast(metric.locator("svg").first(), 3);
-      }
-      const open = overview.getByRole("button", { name: /^\d+ open$/ });
-      await open.hover();
-      expect((await colors(open)).fill.alpha).toBe(0);
-      await expectContrast(open);
-    }
-  });
-
   test(`${pack} keeps gallery and workspace search actions readable on hover`, async ({ page }) => {
     for (const [route, name] of [["forms", "Template gallery"], ["copilot/search", "Search"]]) {
       await page.goto(`/?pack=${pack}#/${route}`);

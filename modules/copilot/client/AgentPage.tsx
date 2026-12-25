@@ -12,29 +12,18 @@ import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { usePendingAction, type PendingAction } from "@open-workspace/client-core/ui/usePendingAction";
 import { UserText } from "@open-workspace/client-core/text";
 import { Check, CircleAlert, CirclePause, ExternalLink, Play, ProgressActivity, StopCircle, Workflow, X } from "@open-workspace/client-core/ui/icons";
-import { CALENDAR_EVENT_RESOURCE, type FailureView } from "@open-workspace/copilot-contracts";
+import type { FailureView } from "@open-workspace/copilot-contracts";
 import { pendingChangeCapabilities } from "@open-workspace/core/pending-changes";
 import { requestOperations, requestPage, type WorkspaceRequest } from "@open-workspace/core/request";
-import type { ResourceRef } from "@open-workspace/core/resource";
 import { FILE_RESOURCE } from "@open-workspace/core/surface";
 import { useAgent } from "./agent-store";
 import { AgentFaceView, type FaceState } from "./face";
-import { useAsked, useWorkStatus } from "./work-store";
+import { hrefOf, useAsked, useWorkStatus } from "./work-store";
 import "./copilot.css";
 
 /** Current work and decisions live in Ask. The account rail owns policies and activity. */
 
 const faceOf: Record<string, FaceState> = { working: "working", stopped: "blocked", outOfBudget: "blocked", notConfigured: "blocked", suspended: "blocked", off: "idle", idle: "idle", outsideHours: "idle" };
-
-/** Where something the agent made lives, to open it there. */
-export function hrefOf(resource: ResourceRef | undefined): string | undefined {
-  if (!resource) return undefined;
-  if (resource.type === FILE_RESOURCE) return `/d/${encodeURIComponent(resource.id)}`;
-  if (resource.type === CALENDAR_EVENT_RESOURCE) return "#/calendar";
-  // A flow the agent decided about opens in Flows (WA4).
-  if (resource.type === "automation.flow") return `#/flows/f/${encodeURIComponent(resource.id)}`;
-  return undefined;
-}
 
 const AssistantSettings = lazy(() => import("./AssistantSettings"));
 const PrivateConversation = lazy(() => import("./PrivateConversation"));

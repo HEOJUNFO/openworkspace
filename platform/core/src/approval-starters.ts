@@ -1,4 +1,4 @@
-import { approvalStarterTemplates, type ApprovalChainNode, type ApprovalChainSpec, type ApprovalFormField, type ApprovalFormSchema, type ApprovalStarterTemplate } from "./approvals.ts";
+import { approvalStarterTemplates, formInCurrency, type ApprovalChainNode, type ApprovalChainSpec, type ApprovalFormField, type ApprovalFormSchema, type ApprovalStarterTemplate } from "./approvals.ts";
 import { starterLabels } from "./approval-starters.zh-CN.ts";
 import arSA from "./approval-starter-locales/ar-SA.ts";
 import caES from "./approval-starter-locales/ca-ES.ts";
@@ -148,6 +148,17 @@ export function starterSchema(slug: string, source: ApprovalFormSchema, locale?:
     }
   }
   return schema;
+}
+
+/**
+ * A starter's form for an organization that works in `currency`: its amounts start in it, and it joins the currencies
+ * people choose from, in front, when the starter does not list it. Only for making a new template.
+ */
+export function starterInCurrency(source: ApprovalFormSchema, currency: string): ApprovalFormSchema {
+  const schema = formInCurrency(source, currency);
+  return { ...schema, fields: schema.fields.map((field) =>
+    field.id === schema.currencyFieldId && field.options?.length && !(field.options as unknown[]).includes(currency)
+      ? { ...field, options: [currency, ...field.options] } : field) };
 }
 
 export function starterChain(slug: string, source: ApprovalChainSpec, locale?: string) {

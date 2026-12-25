@@ -1,9 +1,10 @@
 import type { ConfigValue } from "@open-workspace/core/configuration";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import { catalogModes } from "@open-workspace/core/language-packs";
-import { currencyDisplays, FALLBACK_LANGUAGE, interfaceLanguages, productDefaults } from "@open-workspace/core/localization";
+import { currencyDisplays, FALLBACK_CURRENCY, FALLBACK_LANGUAGE, interfaceLanguages, productDefaults } from "@open-workspace/core/localization";
 import { localizationSettingKeys as keys } from "@open-workspace/core/localization-settings";
 import { isTimeZone } from "@open-workspace/intl/context";
+import { currencyCode, currencyOfLocale } from "@open-workspace/intl/currency";
 import { canonicalize } from "@open-workspace/intl/negotiate";
 import type { ServerConfigDefinition } from "@open-workspace/server-core/config/values";
 
@@ -58,6 +59,17 @@ export const settings: ServerConfigDefinition[] = [{
   optionLabels: { symbol: "Symbol", code: "Currency code", name: "Currency name", narrowSymbol: "Narrow symbol" },
   default: "symbol", env: "WORKSPACE_I18N_CURRENCY_DISPLAY",
   label: "Currency display", description: "How to show the original currency of an amount. This does not convert amounts.",
+}, {
+  // Nobody has to set it: until someone does, it is the currency of the organization's format region (decision 0143).
+  ...policy, key: keys.defaultCurrency, type: "string", env: "WORKSPACE_I18N_DEFAULT_CURRENCY",
+  defaultFrom: { key: keys.formatLocale, value: (formatLocale) => currencyOfLocale(String(formatLocale)) ?? FALLBACK_CURRENCY },
+  label: "Default currency",
+  description: "The currency new requests, forms and approval templates start with. Until you choose one, it follows the format region. Existing amounts keep their currency.",
+  normalize(value) {
+    const code = currencyCode(String(value));
+    if (!code) throw new WorkspaceError("invalid_input", `"${value}" is not an ISO 4217 code of a currency in use, such as CNY or EUR.`);
+    return code;
+  },
 }, {
   ...preferences, key: keys.allowedUiLocales, type: "list", scopes: ["organization"], minimumItems: 1, narrows: true,
   env: "WORKSPACE_I18N_SUPPORTED_UI_LOCALES", default: availableLanguages,

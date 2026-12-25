@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "رد کردن",
   "approvals.attention.overdue": "مهلت مرحله تأیید گذشته است.",
   "approvals.attention.today": "مهلت مرحله تأیید امروز است.",
+  "approvals.attention.question": "«{title}» تأیید شود؟",
   "approvals.error.selfLink": "درخواست نمی‌تواند به خودش پیوند داشته باشد.",
   "approvals.error.attachment": "فایل پیوست را انتخاب کنید.",
   "approvals.error.requestMissing": "درخواست تأیید یافت نشد یا اجازه مشاهده آن را ندارید.",

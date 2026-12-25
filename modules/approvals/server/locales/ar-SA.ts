@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "رفض",
   "approvals.attention.overdue": "تأخرت خطوة الموافقة عن موعدها.",
   "approvals.attention.today": "موعد خطوة الموافقة اليوم.",
+  "approvals.attention.question": "هل توافق على «{title}»؟",
   "approvals.error.selfLink": "لا يمكن ربط الطلب بنفسه.",
   "approvals.error.attachment": "اختر ملفًا لإرفاقه.",
   "approvals.error.requestMissing": "لم يتم العثور على طلب الموافقة أو لا تملك إذن عرضه.",

@@ -1,8 +1,9 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { isAttentionTodo, safeAttentionHref, type AttentionItemView } from "@open-workspace/core/attention";
-import { documentCount, PENDING_CHANGE_RESOURCE, pendingComparisonHref, type PendingChangeComputedFacts } from "@open-workspace/core/pending-changes";
+import { documentCount, PENDING_CHANGE_RESOURCE, pendingComparisonHref, requestFact, type PendingChangeComputedFacts } from "@open-workspace/core/pending-changes";
 import type { MessageParams } from "@open-workspace/intl/messages";
 import { capabilityLabel, capabilityText } from "./capabilities";
+import { displayInputNumber } from "./localization";
 
 /*
  * Part K (K.4, K.5, K.8): Shared Attention Detail Panel store, snackbar with Undo,
@@ -232,7 +233,10 @@ export function documentSummary(text: string, name?: string, author?: string) {
 
 export function attentionFacts(t: Translate, facts: PendingChangeComputedFacts) {
   return facts.summaryLines.map(line => {
-    if (facts.kind !== "document") return attentionDefaultText(t, line);
+    if (facts.kind !== "document") {
+      const fact = requestFact(facts, line, displayInputNumber);
+      return fact ? t(`workspace.attention.request.${fact.key}`, fact.params) : attentionDefaultText(t, line);
+    }
     const metric = documentCount(facts, line);
     if (metric) return t(`workspace.attention.document.${metric.key}`, { count: metric.count });
     if (facts.sheetsTouched?.length && line === `Sheets touched: ${facts.sheetsTouched.join(", ")}`) {

@@ -149,7 +149,7 @@ test("an owner who does not answer within the request's life hands it to the adm
   assert.match(refusalWith({ ...asked, state: "lapsed" }, "ask_resource_owner", "").message, /lapsed: nobody decided it within its life/);
   assert.equal((await refusal(requests.decide(person("root", "admin"), asked.id, "approve"))).code, "not_found");
   assert.deepEqual(published, ["created", "escalated", "lapsed"]);
-  assert.deepEqual(news.at(-1), { what: "lapsed", request: { ...asked, state: "lapsed", stage: 1, expiresAt: asked.createdAt + 14 * DAY_MS, decidedAt: asked.createdAt + 14 * DAY_MS }, recipients: ["ada"] });
+  assert.deepEqual(news.at(-1), { what: "lapsed", request: { ...asked, state: "lapsed", stage: 1, expiresAt: asked.createdAt + 14 * DAY_MS, decidedAt: asked.createdAt + 14 * DAY_MS }, recipients: ["ada"], deciders: ["root"] });
 });
 
 test("a confirmation is its person's to decide, a service account's goes to those who answer for it, and an exception to the administrator named", async () => {

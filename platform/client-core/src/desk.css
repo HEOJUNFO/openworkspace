@@ -1,0 +1,2 @@
+.ow-widget-problem { display: grid; place-content: center; justify-items: center; gap: 4px; height: 100%; text-align: center; color: var(--ow-color-on-surface-variant); }
+.ow-widget-problem p { margin: 0; font-size: var(--ow-font-size-13); line-height: var(--ow-font-line-18); }

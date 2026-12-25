@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "Odrzuć",
   "approvals.attention.overdue": "Termin kroku zatwierdzania minął.",
   "approvals.attention.today": "Termin kroku zatwierdzania upływa dziś.",
+  "approvals.attention.question": "Zatwierdzić „{title}”?",
   "approvals.error.selfLink": "Wniosek nie może odwoływać się do samego siebie.",
   "approvals.error.attachment": "Wybierz plik do załączenia.",
   "approvals.error.requestMissing": "Nie znaleziono wniosku o zatwierdzenie lub nie masz do niego dostępu.",

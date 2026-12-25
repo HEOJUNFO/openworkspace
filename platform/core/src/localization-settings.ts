@@ -13,6 +13,7 @@ export const localizationSettingKeys = {
   followDevice: "localization.followDevice",
   allowedUiLocales: "localization.allowedUiLocales",
   currencyDisplay: "localization.currencyDisplay",
+  defaultCurrency: "localization.defaultCurrency",
 } as const;
 
 type PreferenceValues = Required<Pick<LocalizationPreferences, "uiLocale" | "formatLocale" | "timeZone">> & { followDevice: boolean };

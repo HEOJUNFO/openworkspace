@@ -75,6 +75,7 @@ async function setup(authorization?: Authorization) {
   const whoCanByPrivilege = new Map<string, string[]>();
   let emergencyStopped = false;
   let minGroupSize = 10;
+  let timeZone = "UTC";
 
   const emergencyStop: EmergencyStopPort = {
     async isActive() { return emergencyStopped; },
@@ -151,6 +152,10 @@ async function setup(authorization?: Authorization) {
 
   const pauses = new Map<string, number>();
   const engine = createAttentionEngine({
+    localization: {
+      resolve: async () => deriveContext({ uiLocale: "en-US", formatLocale: "en-US", timeZone }).context,
+      defaultLanguage: async () => ({ key: "localization.uiLocale", source: "default" }),
+    },
     pauses: {
       async pausedUntil(workspace, user) { return pauses.get(workspace + "/" + user); },
       async putPause(workspace, user, until) {
@@ -185,6 +190,7 @@ async function setup(authorization?: Authorization) {
     availabilityByUser, delegateByUser, deptByUser, delegatedAttentionAdmins, whoCanByPrivilege,
     setEmergencyStop: (v: boolean) => { emergencyStopped = v; },
     setMinGroupSize: (n: number) => { minGroupSize = n; },
+    setTimeZone: (zone: string) => { timeZone = zone; },
   };
 }
 
@@ -909,4 +915,76 @@ test("F1 regressions: (allowP0OutsideHours default false + opt-in true), P3 push
   const overridden = (await engine.createItem(ada, { kind: "notifications.notice", title: "Org-downgraded notice" })).items[0];
   assert.equal(overridden.baseLevel, "P3");
   assert.equal(overridden.level, "P3");
+});
+
+test("the day's summary counts the caller's own arrivals in their time zone and names what really interrupted", async () => {
+  const { engine, clock, repository, setTimeZone, service } = await setup();
+  const ada = as("ada");
+  setTimeZone("Asia/Shanghai");
+  // 23:30 the evening before in Shanghai, though the same day in UTC.
+  clock.now = Date.UTC(2026, 10, 23, 15, 30);
+  await engine.createItem(ada, { kind: "notifications.notice", title: "Yesterday", level: "P2" });
+  // 00:10, the first hour of Ada's day.
+  clock.now = Date.UTC(2026, 10, 23, 16, 10);
+  const first = (await engine.createItem(ada, { kind: "notifications.notice", title: "Shown", level: "P2" })).items[0];
+  await engine.present(ada, first.id);
+  // 09:05: one waits in the list, one a phone's push service took, one that was only mailed.
+  clock.now = Date.UTC(2026, 10, 24, 1, 5);
+  await engine.createItem(ada, { kind: "notifications.notice", title: "Waits", level: "P2" });
+  const pushed = (await engine.createItem(ada, { kind: "todos.task.due", title: "Pushed", level: "P1" })).items[0];
+  await repository.putDelivery({ notification: pushed.id, device: "phone", state: "sent", at: clock.now });
+  const mailed = (await engine.createItem(ada, { kind: "notifications.notice", title: "Mailed", level: "P2" })).items[0];
+  await repository.putDelivery({ notification: mailed.id, device: "mail", state: "sent", at: clock.now });
+  const lost = (await engine.createItem(ada, { kind: "notifications.notice", title: "Not taken", level: "P2" })).items[0];
+  await repository.putDelivery({ notification: lost.id, device: "phone", state: "failed", at: clock.now });
+  // A card put off for later interrupted all the same.
+  const snoozed = (await engine.createItem(ada, { kind: "notifications.notice", title: "Later", level: "P2" })).items[0];
+  await engine.present(ada, snoozed.id);
+  clock.now += 60_000;
+  await engine.snooze(ada, { id: snoozed.id, until: clock.now + 3_600_000 });
+  // Someone else's day is their own.
+  await engine.createItem(as("bob"), { kind: "notifications.notice", title: "Bob's", level: "P2" });
+  await service.notify(as("bob"), { app: "todos", category: "due", key: "t1", recipients: ["ada"], title: { id: "notifications.test.title" }, urgency: "normal" });
+
+  const day = await engine.summary(ada);
+  assert.equal(day.date, "2026-11-24");
+  assert.equal(day.timeZone, "Asia/Shanghai");
+  assert.deepEqual([day.total, day.interrupted, day.quiet], [7, 3, 4]);
+  assert.equal(day.hours.length, 24);
+  assert.deepEqual(day.hours.filter((hour) => hour.interrupted + hour.quiet > 0), [{ hour: 0, interrupted: 1, quiet: 0 }, { hour: 9, interrupted: 2, quiet: 4 }]);
+  assert.deepEqual(day.apps, [{ app: "notifications", interrupted: 2, quiet: 3 }, { app: "todos", interrupted: 1, quiet: 1 }]);
+  assert.deepEqual([(await engine.summary(as("bob"))).total, (await engine.summary(as("bob"))).interrupted], [1, 0]);
+
+  // Nothing yet on the next day.
+  clock.now = Date.UTC(2026, 10, 24, 16, 0);
+  const next = await engine.summary(ada);
+  assert.deepEqual([next.date, next.total, next.interrupted, next.quiet, next.apps, next.suggestion], ["2026-11-25", 0, 0, 0, [], undefined]);
+});
+
+test("the day's summary suggests silence for one kind that interrupts and is left alone, never for a decision", async () => {
+  const { engine } = await setup();
+  const ada = as("ada");
+  const show = async (kind: string, level: "P0" | "P1" | "P2") => {
+    const [item] = (await engine.createItem(ada, { kind, title: kind, level })).items;
+    await engine.present(ada, item.id);
+    return item;
+  };
+  // Two are not a habit yet.
+  await show("notifications.notice", "P2");
+  await show("notifications.notice", "P2");
+  for (let i = 0; i < 5; i++) await show("approvals.request.pending", "P1");
+  assert.equal((await engine.summary(ada)).suggestion, undefined);
+
+  // Waved away is left alone as well; opened is not.
+  const waved = await show("notifications.notice", "P2");
+  await engine.dismiss(ada, { id: waved.id });
+  const opened = await show("notifications.notice", "P2");
+  await engine.open(ada, opened.id);
+  assert.deepEqual((await engine.summary(ada)).suggestion, { kind: "notifications.notice", app: "notifications", interrupted: 4, ignored: 3 });
+
+  // Taken up, it is not suggested again. Taken back, it is.
+  await engine.muteKind(ada, { kind: "notifications.notice" });
+  assert.equal((await engine.summary(ada)).suggestion, undefined);
+  await engine.updatePreferences(ada, { mutedKinds: [] });
+  assert.equal((await engine.summary(ada)).suggestion?.kind, "notifications.notice");
 });

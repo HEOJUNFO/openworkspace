@@ -24,9 +24,6 @@ test("the same saved cover appears in Drive, recent files and linked project mat
     await page.route("**/workspace-api/files/" + book.id + "/cover", route => route.fulfill({ contentType: "image/png", body: png }));
     await page.goto("/#/");
     await expect(cell(page, "Budget").locator("img.file-cover")).toBeVisible();
-    await page.goto("/#/workbench");
-    const recent = page.getByRole("region", { name: "Recent files" });
-    await expect(recent.locator("img.file-cover")).toBeVisible();
     await page.goto("/#/projects/p/" + project.id);
     const cover = page.getByRole("listitem").filter({ hasText: "Budget" }).locator("img.file-cover");
     await expect(cover).toBeVisible();

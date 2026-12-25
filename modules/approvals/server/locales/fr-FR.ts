@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "Rejeter",
   "approvals.attention.overdue": "L’étape d’approbation est en retard.",
   "approvals.attention.today": "L’étape d’approbation arrive à échéance aujourd’hui.",
+  "approvals.attention.question": "Approuver « {title} » ?",
   "approvals.error.selfLink": "Une demande ne peut pas renvoyer à elle-même.",
   "approvals.error.attachment": "Choisissez le fichier à joindre.",
   "approvals.error.requestMissing": "Demande d’approbation introuvable ou accès refusé.",

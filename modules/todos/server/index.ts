@@ -70,6 +70,10 @@ export const todos: ServerModule = {
   manifest: {
     knowledge: { bindings: [{ type: "Todo", resource: "todos.item", events: ["todos.item.created", "todos.item.assigned", "todos.item.completed", "todos.item.reopened"] }] },
     id: "todos", version: "0.1.0", platform: PLATFORM_API, requires: [TODO_REPOSITORY, EVENTS],
+    widgets: [{
+      id: "todos.tasks", label: "Tasks", sizes: ["icon", "small", "medium", "large"], first: "small",
+      description: "The to-do to do now, today and the days after, with a check, a new date or a better title where it stands.",
+    }],
     provides: [MEETING_TODOS, PERSONAL_TASK_RULES, SPACE_TODOS, APPROVAL_TODOS_PORT], optional: [{ ...PROJECT_IDENTITY_PORT, lookup: "on-use" }, PASSAGE_SOURCES, TIME, AUTHORIZATION, CAPABILITIES, MEMBERSHIPS, LOCALIZATION, NOTIFICATIONS, TASKS, CONFIGURATION, BUSY_TIME, DIRECTORY, SERVER_SKILLS, PERSONAL_TODO_AGENT, RESOURCE_LINKS, { ...MEETING_MINUTES_SOURCE, lookup: "on-use" }, { ...LEARNING_CAPTURE, lookup: "on-use" }],
     resourceLinks: [todoResourceLinks],
     configuration: translateSettings(settings, settingsTranslations), events: Object.values(todoEvents),

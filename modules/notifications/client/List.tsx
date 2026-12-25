@@ -3,9 +3,9 @@ import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { Fragment, useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSession } from "@open-workspace/client-core/account";
 import { AgentAvatar } from "@open-workspace/client-core/AgentAvatar";
-import { appFor, appName, StaticIdentity, type AppIdentity } from "@open-workspace/client-core/apps";
+import { appFor, StaticIdentity, type AppIdentity } from "@open-workspace/client-core/apps";
 import { attentionText, openAttentionDetail } from "@open-workspace/client-core/attention";
-import { translate, useLocale, useT } from "@open-workspace/client-core/i18n";
+import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { activityCalendar, displayDateFormatter } from "@open-workspace/client-core/model";
 import { ProductIcon } from "@open-workspace/client-core/shell";
 import { UserText } from "@open-workspace/client-core/text";
@@ -15,7 +15,7 @@ import { Bell, Check, ChevronDown, Ellipsis, Mail, Undo2, X } from "@open-worksp
 import type { AgentOwnerBadge } from "@open-workspace/core/agent-face";
 import { isAttentionTodo } from "@open-workspace/core/attention";
 import type { AttentionItemView } from "@open-workspace/core/attention";
-import { addressOf, documentTarget, dismissAttention, listAttention, mark, refresh, restoreAttention, setUnread, useVersion, type AttentionFilterStatus } from "./data";
+import { addressOf, documentTarget, dismissAttention, listAttention, mark, refresh, restoreAttention, setUnread, sourceName, useVersion, type AttentionFilterStatus } from "./data";
 
 /*
  * Notifications are newest first. The to-do queue groups them by priority (K.2).
@@ -37,14 +37,6 @@ export function NotificationFilters({ status, onChange }: {
   </div>;
 }
 
-/** The name of the app a notification comes from: the installed app's, or the module's own text for what is no app. */
-export function sourceName(app: string, locale: string) {
-  const installed = appFor(app);
-  if (installed) return appName(installed, locale);
-  const known = translate(`notifications.source.${app}`, locale);
-  return known === `notifications.source.${app}` ? app : known;
-}
-
 const steps: [Intl.RelativeTimeFormatUnit, number][] = [["minute", 60], ["hour", 3600], ["day", 86_400], ["week", 604_800], ["month", 2_629_800], ["year", 31_557_600]];
 /** How long ago, in the reader's language: "now", "5 min. ago", "yesterday". */
 export function ago(at: number, locale: string, now = Date.now()) {
@@ -59,6 +51,7 @@ export function ago(at: number, locale: string, now = Date.now()) {
 interface ListProps {
   status: AttentionFilterStatus;
   kind?: string;
+  app?: string;
   limit: number;
   variant: "bell" | "page";
 }
@@ -68,14 +61,14 @@ export function NotificationList(props: ListProps) {
   return <Identity>{identity => <Rows key={identity?.id} {...props} identity={identity}/>}</Identity>;
 }
 
-function Rows({ status, kind, limit, variant, identity }: ListProps & { identity?: AppIdentity }) {
+function Rows({ status, kind, app, limit, variant, identity }: ListProps & { identity?: AppIdentity }) {
   const t = useT();
   const locale = useLocale();
   const session = useSession();
   const version = useVersion();
   // Keep the last result in place while a filter loads, without exposing stale actions.
-  const [result, setResult] = useState<{ status: AttentionFilterStatus; kind?: string; items: AttentionItemView[] }>();
-  const changing = result && (result.status !== status || result.kind !== kind);
+  const [result, setResult] = useState<{ status: AttentionFilterStatus; kind?: string; app?: string; items: AttentionItemView[] }>();
+  const changing = result && (result.status !== status || result.kind !== kind || result.app !== app);
   const list = useRef<HTMLUListElement>(null);
   const [loadMore, setLoadMore] = useState<() => void>();
   const [scrollEnabled, setScrollEnabled] = useState(false);
@@ -85,7 +78,7 @@ function Rows({ status, kind, limit, variant, identity }: ListProps & { identity
   useEffect(() => {
     setScrollEnabled(false);
     setFailure("");
-  }, [status, kind]);
+  }, [status, kind, app]);
 
   useEffect(() => {
     let current = true;
@@ -96,12 +89,19 @@ function Rows({ status, kind, limit, variant, identity }: ListProps & { identity
       setLoadingMore(Boolean(before));
       setLoadMore(undefined);
       try {
-        const page = await listAttention({ limit, before, status, ...(kind ? { kind } : {}) });
+        const read = (from?: string) => listAttention({ limit: app ? 100 : limit, before: from, status, ...(kind ? { kind } : {}) });
+        let page = await read(before);
+        // The server filters by kind, not by app: one app's part is picked here, from longer pages.
+        // So many at a time, and none for a reader who has gone on.
+        for (let more = 4; more && current && app && page.next && !page.items.some(item => item.app === app); more--) page = await read(page.next);
+        const found = app ? page.items.filter(item => item.app === app) : page.items;
         if (!current) return;
         setResult(previous => ({
-          status, kind, items: before && previous ? [...previous.items, ...page.items] : page.items,
+          status, kind, app, items: before && previous ? [...previous.items, ...found] : found,
         }));
         if (page.next) setLoadMore(() => () => void load(page.next));
+        // Scrolling goes on by itself only while it brings something.
+        if (before && !found.length) setScrollEnabled(false);
         setUnread(page.unread);
         setFailure("");
       } catch (error) {
@@ -113,7 +113,7 @@ function Rows({ status, kind, limit, variant, identity }: ListProps & { identity
     }
     void load();
     return () => { current = false; };
-  }, [version, status, kind, limit, identity?.id, identity?.name]);
+  }, [version, status, kind, app, limit, identity?.id, identity?.name]);
 
   // Only observe the last row after the reader has asked for more in this filter.
   useEffect(() => {
@@ -148,8 +148,9 @@ function Rows({ status, kind, limit, variant, identity }: ListProps & { identity
     if (result.status === "todo") message = t("notifications.noTasks");
     if (result.status === "unread") message = t("notifications.noneUnread");
     return <>
-      {changing && <LoadingBar label={t("notifications.loading")}/>}
+      {(changing || loadingMore) && <LoadingBar label={t("notifications.loading")}/>}
       <p className="nt-empty" aria-busy={changing}><Bell size={48} aria-hidden/>{message}</p>
+      {loadMore && !changing && <button type="button" className="nt-more" onClick={loadMore}>{t("notifications.showMore")}</button>}
     </>;
   }
   // The task queue is ordered by priority, so dates do not form contiguous groups there.
@@ -165,7 +166,7 @@ function Rows({ status, kind, limit, variant, identity }: ListProps & { identity
     : undefined;
   return <>
     {changing && <LoadingBar label={t("notifications.loading")}/>}
-    <ul key={`${result.status}:${result.kind ?? ""}`} ref={list} className="nt-list" aria-busy={changing} inert={changing} aria-label={t("notifications.title")}>
+    <ul key={`${result.status}:${result.kind ?? ""}:${result.app ?? ""}`} ref={list} className="nt-list" aria-busy={changing} inert={changing} aria-label={t("notifications.title")}>
       {entries.map((entry, index) => {
         const active = isAttentionTodo(entry.state);
         const heading = grouped && (!index || section(entry.at) !== section(entries[index - 1].at));

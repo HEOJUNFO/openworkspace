@@ -43,6 +43,18 @@ Meet includes twelve photographs originally published on Unsplash under [CC0 1.0
 | mist | [Mist around a forest](https://commons.wikimedia.org/wiki/File%3AMist_around_a_forest_%28Unsplash%29.jpg) | Austin Schmid |
 | dawn | [Sunrise at Saxon Switzerland](https://commons.wikimedia.org/wiki/File%3ASunrise_at_Saxon_Switzerland_%28Unsplash%29.jpg) | Artem Sapegin |
 
+The Workbench desk includes seven photographs from the same source and under the same dedication. The files under `modules/workbench/client/desk/backdrops/` are 16:10 WebP versions with metadata removed and their colors toned pale, 1920 × 1200 and 320 × 200, and one of 480 × 300 that is blurred.
+
+| File stem | Source | Photographer |
+| --- | --- | --- |
+| alps | [Matterhorn sunset 2016](https://commons.wikimedia.org/wiki/File%3AMatterhorn_sunset_2016_%28Unsplash%29.jpg) | Sam Ferrara |
+| dunes | [Desert Dunes](https://commons.wikimedia.org/wiki/File%3ADesert_Dunes_%28Unsplash%29.jpg) | Joe Mania |
+| dusk | [Beautiful mountain reflection](https://commons.wikimedia.org/wiki/File%3ABeautiful_mountain_reflection_%28Unsplash%29.jpg) | Johannes Plenio |
+| fjord | [Idyllic Icelandic lake](https://commons.wikimedia.org/wiki/File%3AIdyllic_Icelandic_lake_%28Unsplash%29.jpg) | Garrett Sears |
+| lake | [Reflection 1](https://commons.wikimedia.org/wiki/File%3AReflection_1_%28Unsplash%29.jpg) | Brigitta Schneiter |
+| peak | [Mountain peak in a lake](https://commons.wikimedia.org/wiki/File%3AMountain_peak_in_a_lake_%28Unsplash%29.jpg) | Orlova Maria |
+| sea | [Ocean sunset in the distance](https://commons.wikimedia.org/wiki/File%3AOcean_sunset_in_the_distance_%28Unsplash%29.jpg) | Levi Bare |
+
 Meet uses [MediaPipe Tasks Vision 0.10.35](https://www.npmjs.com/package/@mediapipe/tasks-vision/v/0.10.35) (Apache-2.0) for browser person segmentation. The camera loads its worker, JavaScript loader and WebAssembly runtime only when a background is requested.
 
 Chat's searchable emoji catalog derives from the [Unicode Emoji 16.0 keyboard data](https://www.unicode.org/Public/emoji/16.0/emoji-test.txt) and [CLDR 46.1 English and Chinese annotations](https://github.com/unicode-org/cldr-json/tree/46.1.0/cldr-json), under [Unicode License v3](../public/emoji/LICENSE.txt). Run `node scripts/chat-emoji.ts` to refresh the checked-in index. It loads on opening the picker (about 71 kB gzip). The page needs no external service, font download or additional package for emoji.

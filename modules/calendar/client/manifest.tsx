@@ -38,6 +38,7 @@ export const calendar: AppManifest = {
   icon: CalendarDays,
   description: "Calendars, events, availability and invitations.",
   startPage: true,
+  widgets: { "calendar.agenda": { View: lazy(() => import("./AgendaWidget")) }, "calendar.focus": { View: lazy(() => import("./FocusWidget")) } },
   Page: CalendarPage,
   Schedule: lazy(() => import("./Calendar").then(module => ({ default: module.InlineSchedule }))),
   meetingScheduler: { requires: ["meet"], Dialog: lazy(() => import("./MeetingScheduler")) },
@@ -72,6 +73,7 @@ export const tasks: AppManifest = {
   icon: ListChecks,
   description: "Personal and shared to-dos, due dates and task lists.",
   startPage: true,
+  widgets: { "todos.tasks": { View: lazy(() => import("./TasksWidget")) } },
   Page: CalendarPage,
   resourceLinks: [
     {

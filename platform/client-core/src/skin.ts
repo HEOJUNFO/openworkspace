@@ -103,7 +103,7 @@ export const skinClasses: readonly string[] = [
   "ow-ui-tab", "ow-ui-tabs", "ow-ui-tabs-list", "ow-ui-tabs-panel", "ow-ui-textarea",
   "ow-ui-tooltip", "ow-ui-tooltip-positioner",
   "ow-voice", "ow-voice-install", "ow-voice-meter", "ow-voice-mic",
-  "ow-voice-send", "ow-voice-settings", "ow-voice-status", "ow-voice-time", "ow-voice-words", "own", "panel-button",
+  "ow-voice-send", "ow-voice-settings", "ow-voice-status", "ow-voice-time", "ow-voice-words", "ow-widget-problem", "own", "panel-button",
   "panel-expanded", "panel-open", "parts-ask", "parts-list", "parts-name",
   "pc-action", "pc-actions", "pc-bio", "pc-card", "pc-chip", "pc-chip-name", "pc-departed", "pc-detail", "pc-email", "pc-face", "pc-fact", "pc-facts", "pc-head", "pc-heading", "pc-holder", "pc-item",
   "pc-label", "pc-line", "pc-link", "pc-mark", "pc-member",
@@ -136,7 +136,7 @@ export const skinClasses: readonly string[] = [
   "sign-in-pillars", "sign-in-shell", "sign-in-showcase", "sign-in-stage", "sign-in-staged", "sign-in-tagline",
   "sign-in-text", "sign-in-ways", "small",
   "source-contact", "source-directory", "source-external", "source-group", "source-label", "source-other",
-  "sr-only", "starred", "styled", "template-cover-inset", "text-button", "toast", "univer-host", "univer-mount", "whole", "with-arrow", "workspace-help",
+  "sr-only", "starred", "styled", "template-cover-inset", "text-button", "toast", "univer-host", "univer-mount", "wd-body", "wd-tile", "whole", "with-arrow", "wk", "wk-check", "wk-do", "wk-empty", "wk-field", "wk-figure", "wk-head", "wk-kicker", "wk-note", "wk-part", "wk-rings", "wk-row", "wk-spin", "wk-text", "wk-title", "wk-track", "wk-words", "workspace-help",
   "ws-actions", "ws-apps", "ws-ask", "ws-chip", "ws-chip-row", "ws-choice", "ws-copy", "ws-empty", "ws-filters", "ws-group",
   "ws-heading", "ws-hit", "ws-kind", "ws-knowledge", "ws-options", "ws-query",
   "ws-result-badge", "ws-result-card", "ws-result-head", "ws-result-meta", "ws-result-snippet", "ws-search-close", "ws-search-page",
@@ -147,7 +147,7 @@ export const skinClasses: readonly string[] = [
  * The data attributes a skin may select on: the form factor and the print restriction the frames set, and the states
  * the behavior kit (Base UI) sets on its parts.
  */
-export const skinAttributes: readonly string[] = ["data-active", "data-after", "data-app", "data-axis", "data-before", "data-between", "data-checked", "data-compact", "data-copy", "data-disabled", "data-dual", "data-edge", "data-empty", "data-ending-style", "data-form-factor", "data-frame", "data-highlighted", "data-initial", "data-launcher-size", "data-outside", "data-ow-pending", "data-padded", "data-panel", "data-panel-expanded", "data-phone-review", "data-picked", "data-popup-open", "data-preview", "data-print-restricted", "data-rail-collapsed", "data-selected", "data-shell-mode", "data-size", "data-starting-style", "data-state", "data-template", "data-theme", "data-tone", "data-tool", "data-tools-only", "data-variant", "data-width"];
+export const skinAttributes: readonly string[] = ["data-active", "data-after", "data-app", "data-axis", "data-before", "data-between", "data-checked", "data-compact", "data-copy", "data-disabled", "data-dual", "data-edge", "data-empty", "data-ending-style", "data-flush", "data-form-factor", "data-frame", "data-highlighted", "data-initial", "data-launcher-size", "data-lines", "data-outside", "data-ow-pending", "data-padded", "data-panel", "data-panel-expanded", "data-phone-review", "data-picked", "data-popup-open", "data-preview", "data-print-restricted", "data-rail-collapsed", "data-selected", "data-shell-mode", "data-size", "data-starting-style", "data-state", "data-surface", "data-template", "data-theme", "data-tone", "data-tool", "data-tools-only", "data-variant", "data-width"];
 
 /** The rule preludes of a stylesheet: what stands before each block, without comments and quoted text. */
 function preludes(css: string): string[] {

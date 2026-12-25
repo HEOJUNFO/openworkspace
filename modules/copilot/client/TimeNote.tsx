@@ -2,6 +2,7 @@ import { usePendingAction } from "@open-workspace/client-core/ui/usePendingActio
 import { useT } from "@open-workspace/client-core/i18n";
 import { displayFormats } from "@open-workspace/client-core/localization";
 import { Clock3 } from "@open-workspace/client-core/ui/icons";
+import { addDays } from "@open-workspace/intl/time";
 import { pendingTime, type RunView, type TimeValue } from "@open-workspace/copilot-contracts";
 
 /*
@@ -16,7 +17,11 @@ function shown(value: TimeValue): string {
   const formats = displayFormats();
   const day = (date: string) => formats?.plainDate(date, { weekday: "short", year: "numeric", month: "short", day: "numeric" }) ?? date;
   if (value.kind === "date") return day(value.date);
-  if (value.kind === "range") return `${day(value.start)} – ${day(value.end)}`;
+  if (value.kind === "range") {
+    // `end` is the day after the last one: next week ends on its Sunday, not on the Monday that follows.
+    const last = addDays(value.end, -1);
+    return last <= value.start ? day(value.start) : `${day(value.start)} – ${day(last)}`;
+  }
   if (value.kind === "time") return formats?.plainTime(value.time) ?? value.time;
   return `${formats?.localDateTime(value.local, { weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) ?? value.local} (${value.timeZone})`;
 }

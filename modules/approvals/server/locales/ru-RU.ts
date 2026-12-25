@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "Отклонить",
   "approvals.attention.overdue": "Срок шага согласования истёк.",
   "approvals.attention.today": "Срок шага согласования истекает сегодня.",
+  "approvals.attention.question": "Одобрить «{title}»?",
   "approvals.error.selfLink": "Заявка не может ссылаться на саму себя.",
   "approvals.error.attachment": "Выберите файл для вложения.",
   "approvals.error.requestMissing": "Заявка на согласование не найдена или у вас нет права на просмотр.",

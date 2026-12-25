@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\nDe la memòria d’aquest espai.",
   "chat.answer.offTopic": "Potser aquesta pregunta encaixa millor a «{spaceName}»: {link}",
   "chat.answer.unknown": "No trobo la resposta a les fonts d’aquest espai.",
+  "chat.approvalCard.message": "Aprovació sol·licitada: {title}\n{summary}\nObre a Aprovacions: {link}",
+  "chat.approvalCard.sender": "Aprovacions",
   "chat.cardKind.base": "Taules intel·ligents",
   "chat.cardKind.board": "Pissarres",
   "chat.cardKind.doc": "Documents",

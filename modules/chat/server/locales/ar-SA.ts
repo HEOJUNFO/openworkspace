@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\nمن ذاكرة هذه المساحة.",
   "chat.answer.offTopic": "قد يكون الأنسب طرح السؤال في «{spaceName}»: {link}",
   "chat.answer.unknown": "لم أجد الإجابة في مصادر هذه المساحة.",
+  "chat.approvalCard.message": "طلب موافقة: {title}\n{summary}\nالفتح في «الموافقات»: {link}",
+  "chat.approvalCard.sender": "الموافقات",
   "chat.cardKind.base": "الجداول الذكية",
   "chat.cardKind.board": "السبورات",
   "chat.cardKind.doc": "المستندات",

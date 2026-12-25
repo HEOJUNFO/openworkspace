@@ -1,4 +1,5 @@
 export default {
+  "flows.event.workbench.desk.changed": "Mon bureau du tableau de bord a changé",
   "flows.event.organization.starterpack.sharing": "Paramètres de partage de la démo modifiés",
   "flows.event.rtc.phone.configured": "Paramètres de téléphonie professionnelle modifiés",
   "flows.event.rtc.phone.ended": "Appel professionnel terminé",
@@ -944,6 +945,7 @@ export default {
   "flows.event.calendar.calendar.deleted": "Agenda supprimé",
   "flows.event.calendar.calendar.updated": "Agenda mis à jour",
   "flows.event.calendar.event.created": "Événement d’agenda créé",
+  "flows.event.calendar.event.invited": "Personnes invitées à un événement",
   "flows.event.calendar.event.deleted": "Événement d’agenda supprimé",
   "flows.event.calendar.event.responded": "Un invité a répondu à une invitation",
   "flows.event.calendar.event.updated": "Événement d’agenda modifié",

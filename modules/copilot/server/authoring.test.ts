@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authoringGuide, officeGuideRequest, workspaceResearch } from "./authoring.ts";
+import { asksOwnWork, authoringGuide, officeGuideRequest, workspaceResearch } from "./authoring.ts";
 
 test("evidence requests preserve explicit search limits and the destination's format", () => {
   for (const prompt of ["跨文件汇总", "根据已有文件生成报告", "查阅《甲》和《乙》", "Search across files for a decision", "Create a report using existing documents"]) {
@@ -46,4 +46,20 @@ test("authoring reads only the task-specific CLI reference and respects explicit
   assert.equal(officeGuideRequest("把流程图放在演示文稿里")?.unit, "slide");
   assert.equal(officeGuideRequest("Update the title", "slide")?.unit, "slide");
   assert.equal(officeGuideRequest("Ordinary question"), undefined);
+});
+
+test("a question about the person's own work in a period is recognized, and one about others or a plan is not", () => {
+  for (const prompt of [
+    "总结我这周做了什么", "我上周完成了哪些任务？", "我这个月批了多少审批", "帮我写周报", "工作总结",
+    "帮我总结一下我本周的工作", "总结一下这周的工作", "回顾我上个月的工作成果", "把本周的工作汇总一下", "梳理过去两周的进展",
+    "Summarize what I did this week", "What have I finished in November?", "Recap my week", "Draft my monthly report",
+    "List what I've finished since Monday", "写一份工作总结", "总结一下这周做了什么", "Write my weekly report for my manager",
+  ]) assert.equal(asksOwnWork(prompt), true, prompt);
+  for (const prompt of [
+    "我们这周做了什么决定", "Ada 上周做了什么", "帮我安排下周的工作", "这份合同写了什么",
+    "总结我们本周的工作", "总结一下小李本周的工作", "总结这份工作计划", "总结本周的会议纪要", "总结这个文档",
+    "本月报销了多少", "今日报价单在哪里", "总结小李的周报", "把这份周报翻译成英文", "我的同事做了什么", "我经理上周做了什么", "我想知道他完成了没有", "帮我看看小李做了什么", "写一份销售月报",
+    "Write a monthly report on sales for the board", "Translate my weekly report into French", "Summarize Lee's weekly report",
+    "What did Ada do last week?", "Plan my week", "What should I do today?", "Explain what I should do next", "Summarize this document",
+  ]) assert.equal(asksOwnWork(prompt), false, prompt);
 });

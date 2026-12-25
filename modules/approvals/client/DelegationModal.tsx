@@ -1,7 +1,7 @@
 import { CoverScope } from "./CoverFields";
 import type { ApprovalCover } from "@open-workspace/core/approvals";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
-import { displayMoney, displayTimeZone } from "@open-workspace/client-core/localization";
+import { defaultCurrency, displayMoney, displayTimeZone } from "@open-workspace/client-core/localization";
 import { activityCalendar } from "@open-workspace/client-core/model";
 import { addDays, createTimeService, epochMilliseconds } from "@open-workspace/intl/time";
 import { useEffect, useId, useState } from "react";
@@ -12,13 +12,15 @@ import { X } from "@open-workspace/client-core/ui/icons";
 import { Checkbox } from "@open-workspace/client-core/ui/Checkbox";
 import { IconButton } from "@open-workspace/client-core/ui/IconButton";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
-import type {
-  ApprovalAgentDelegationView,
-  ApprovalDelegateView,
-  ApprovalTemplateView,
+import {
+  limitCurrency,
+  type ApprovalAgentDelegationView,
+  type ApprovalDelegateView,
+  type ApprovalTemplateView,
 } from "@open-workspace/core/approvals";
 import { savedStarterText } from "@open-workspace/core/approval-starters";
 import { DateField } from "./DateField";
+import { startOf } from "./drafts";
 import { approvalsApi } from "./api";
 
 interface DelegationModalProps {
@@ -45,7 +47,11 @@ export function DelegationModal({ templates, onClose }: DelegationModalProps) {
   const [allowApprove, setAllowApprove] = useState(true);
   const [allowDecline, setAllowDecline] = useState(false);
   const [maxAmount, setMaxAmount] = useState("1000");
-  const [currency, setCurrency] = useState("USD");
+  // Until someone types one, it follows the template: a limit in a currency its requests are never in would not apply.
+  const [typedCurrency, setCurrency] = useState<string>();
+  const template = published.find(item => item.id === agentTemplateId);
+  const startCurrency = template ? limitCurrency(template.formSchema, startOf(template)) : defaultCurrency();
+  const currency = typedCurrency ?? startCurrency;
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -135,7 +141,7 @@ export function DelegationModal({ templates, onClose }: DelegationModalProps) {
         allowApprove,
         allowDecline,
         maxAmount: maxAmount.trim() === "" ? null : Number(maxAmount),
-        currency: currency.trim() || "USD",
+        currency: currency.trim() || startCurrency,
         active: true,
       });
       await load();

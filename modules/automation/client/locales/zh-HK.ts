@@ -1,4 +1,5 @@
 export default {
+  "flows.event.workbench.desk.changed": "我的工作台佈局已調整",
   "flows.event.organization.starterpack.sharing": "示範分享設定已變更",
   "flows.event.rtc.phone.configured": "商務電話設定已變更",
   "flows.event.rtc.phone.ended": "商務通話已結束",
@@ -944,6 +945,7 @@ export default {
   "flows.event.calendar.calendar.deleted": "日曆已刪除",
   "flows.event.calendar.calendar.updated": "日曆已更新",
   "flows.event.calendar.event.created": "已建立日曆活動",
+  "flows.event.calendar.event.invited": "已邀請參加者",
   "flows.event.calendar.event.deleted": "日曆活動已刪除",
   "flows.event.calendar.event.responded": "受邀者已回覆邀請",
   "flows.event.calendar.event.updated": "日曆活動已更改",

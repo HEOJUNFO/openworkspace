@@ -607,6 +607,21 @@ export const calendarEvents = {
   eventCreated: changedEvent("calendar.event.created", "An event was made in a calendar, by a person, a program or an import."),
   eventUpdated: changedEvent("calendar.event.updated", "An event, one of its occurrences, or its following occurrences changed."),
   eventDeleted: changedEvent("calendar.event.deleted", "An event, or one or more of its occurrences, was deleted."),
+  // Its own event, about the event itself: the ones above are about the calendar, which an invitee may not read, and
+  // name nobody. The names stay with whoever invited, since an event can hide its guest list.
+  eventInvited: {
+    type: "calendar.event.invited", version: 1, resource: "calendar.event", audience: "actor", flowSubjectRead: true,
+    // An invitation to one occurrence is not among the event's own attendees, so reading the event is the whole check.
+    attention: { people: ["to"], read: { capability: "calendar.event.get", argument: "event" } },
+    description: "Someone invited people to a calendar event or meeting, or added them as guests later, to every occurrence or to one.",
+    data: {
+      type: "object", additionalProperties: false, required: ["calendar", "event", "to"],
+      properties: {
+        calendar: calendarId, event: eventId, to: { type: "array", items: { type: "string" }, description: "Who was newly invited, by id." },
+        recurrenceId: { type: "string", description: "The occurrence they are invited to; absent, all of the event." },
+      },
+    },
+  },
   eventResponded: {
     type: "calendar.event.responded", version: 1, resource: calendarResource, description: "An invitee answered an invitation, for the whole event or for one occurrence.",
     data: {

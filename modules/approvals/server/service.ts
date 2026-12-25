@@ -3,8 +3,11 @@ import { isDeepStrictEqual } from "node:util";
 import { createTimeService, epochMilliseconds } from "@open-workspace/intl/time";
 import { peopleCapabilities, type PeopleSearchResult } from "@open-workspace/core/people";
 import { fileRef } from "@open-workspace/core/files";
-import { savedStarterText, starterSchema, starterText } from "@open-workspace/core/approval-starters";
-import { formatMoney, formatters } from "@open-workspace/intl/format";
+import { defaultCurrencyOf } from "@open-workspace/core/localization";
+import { savedStarterText, starterInCurrency, starterSchema, starterText } from "@open-workspace/core/approval-starters";
+import type { AttentionFigure } from "@open-workspace/core/attention";
+import { formatMoney, formatters, type Formatters } from "@open-workspace/intl/format";
+import { createTextService } from "@open-workspace/intl/text";
 import { moduleMessages, productLocalization, type LocalizationService } from "@open-workspace/server-core/localization";
 import { approvalManagement } from "./management.ts";
 import { classificationOf, categoryMatches } from "./classification.ts";
@@ -18,11 +21,16 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   APPROVAL_REQUEST_RESOURCE,
   APPROVAL_TEMPLATE_RESOURCE,
+  answersInCurrency,
+  changedFormInCurrency,
   approvalFormFieldsOf,
   approvalsEvents,
   approvalStarterTemplates,
   defaultSpecialCases,
   defaultTimeoutConfig,
+  formInCurrency,
+  limitCurrency,
+  startCurrency,
   normalizeSpecialCases,
   validateApprovalFormStructure,
   type ApprovalDesign,
@@ -836,10 +844,10 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
     if (!effectiveFields.length) {
       throw new WorkspaceError("invalid_input", await message(context, "approvals.error.fields"));
     }
-    const normalizedFormSchema: ApprovalFormSchema = {
+    const normalizedFormSchema: ApprovalFormSchema = formInCurrency({
       ...input.formSchema,
       fields: effectiveFields,
-    };
+    }, defaultCurrencyOf(context.localization));
     const explain = await approvalMessages(context);
     const formStructureIssues = validateApprovalFormStructure(normalizedFormSchema, (issue, params) => explain(`approvals.structure.${issue}`, params));
     if (formStructureIssues.length) {
@@ -1008,7 +1016,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       if (!effectiveFields.length) {
         throw new WorkspaceError("invalid_input", await message(context, "approvals.error.fields"));
       }
-      nextFormSchema = { ...input.formSchema, fields: effectiveFields };
+      nextFormSchema = changedFormInCurrency({ ...input.formSchema, fields: effectiveFields }, existing.formSchema, defaultCurrencyOf(context.localization));
       const explain = await approvalMessages(context);
       const structureIssues = validateApprovalFormStructure(nextFormSchema, (issue, params) => explain(`approvals.structure.${issue}`, params));
       if (structureIssues.length) {
@@ -1165,6 +1173,14 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
     return templateViewOf(updated);
   }
 
+  /** In which currency a template's new request starts for the caller, given the limits the organization's roles have. */
+  async function startCurrencies(context: ExecutionContext) {
+    const roles = await options.orgRoles?.()?.listRoles(context.workspace).catch(() => []) ?? [];
+    const currencies = [...new Set(roles.flatMap(({ approvalLimit }) => approvalLimit?.currency ?? []))];
+    return ({ formSchema, chainSpec }: Pick<EffectiveTemplateRules, "formSchema" | "chainSpec">) =>
+      startCurrency(formSchema, defaultCurrencyOf(context.localization), { chainSpec, currencies });
+  }
+
   async function listTemplates(
     context: ExecutionContext,
     filter: { status?: ApprovalTemplateStatus; category?: string; includeAll?: boolean } = {},
@@ -1216,6 +1232,18 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       const active = published.get(t.id);
       if (active) t.publishedCategory = effective(active);
     }
+    // By the rules a request of the caller's would follow: those published, for their department.
+    const asking = out.filter(({ formSchema }) => formSchema.currencyFieldId);
+    if (asking.length) {
+      const start = await startCurrencies(context);
+      const departments = await memberships?.departmentChain?.(context.workspace, { user: context.actor.id }).catch(() => []) ?? [];
+      const stored = new Map(all.map((template) => [template.id, template]));
+      await Promise.all(asking.map(async (t) => {
+        const template = stored.get(t.id)!;
+        const version = template.activeVersion > 0 ? await repository.getTemplateVersion(context.workspace, t.id, template.activeVersion) : undefined;
+        t.requestCurrency = start(resolveEffectiveTemplateConfig(template, version, departments));
+      }));
+    }
     return filter.category ? out.filter(t => t.category === filter.category) : out;
   }
 
@@ -1254,8 +1282,9 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
     return { template: view, versions: versions.map(templateVersionViewOf) };
   }
 
-  function listStarterTemplates() {
-    return approvalStarterTemplates.map((s) => ({ ...s }));
+  function listStarterTemplates(context: ExecutionContext) {
+    const currency = defaultCurrencyOf(context.localization);
+    return approvalStarterTemplates.map((s) => ({ ...s, formSchema: starterInCurrency(s.formSchema, currency) }));
   }
 
   // ---------------------------------------------------------------------------
@@ -1310,19 +1339,20 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       context.workspace,
       context.actor.id,
       rules,
-      input.formValues ?? {},
+      answersInCurrency(rules.formSchema, input.formValues ?? {}, (await startCurrencies(context))(rules)),
     );
   }
 
   // ---------------------------------------------------------------------------
   // Notifications, AP3 phone/link, Chat cards, Todos & BP54 Capture helpers
 
-  function summaryTextOf(request: StoredApprovalRequest, templateName?: string | null): string {
+  /** With a reader's formats the amount is written for them. Without, it keeps the form that request facts are read from. */
+  function summaryTextOf(request: StoredApprovalRequest, templateName?: string | null, display?: Formatters): string {
     const parts: string[] = [];
     if (templateName) parts.push(templateName);
     const amount = typeof request.resolvedChain.amount === "number" ? request.resolvedChain.amount : undefined;
     const currency = typeof request.resolvedChain.currency === "string" ? request.resolvedChain.currency : undefined;
-    if (amount !== undefined) parts.push(`${currency ? `${currency} ` : ""}${amount}`);
+    if (amount !== undefined) parts.push(display ? formatMoney(display, amount, currency ?? "") : `${currency ? `${currency} ` : ""}${amount}`);
     return parts.join(" · ") || request.title;
   }
 
@@ -1363,35 +1393,53 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
     if (!recipients.length) return;
     const people = await peopleMap(request.workspaceId, [request.requesterId, ...recipients]);
     const requesterName = nameOf(people, request.requesterId);
-    const summary = summaryTextOf(request, templateName);
     const link = `/#/approvals/${request.id}`;
 
     // Plain-text actions and phone confirmations use the recipient's language. Batch deliveries by language.
     type Delivery = {
+      name: string | null | undefined;
       t: Awaited<ReturnType<typeof approvalMessages>>;
       label: string;
       summary: string;
+      /** The amount asked for, in the reader's format. */
+      figure?: AttentionFigure;
       users: string[];
     };
+    const { amount, currency } = request.resolvedChain;
+    // The first long answer of the form is where people write why. It stands beside the question.
+    const asked = request.templateId && request.templateVersion
+      ? await repository.getTemplateVersion(request.workspaceId, request.templateId, request.templateVersion).catch(() => undefined) : undefined;
+    const reason = asked && approvalFormFieldsOf(asked.formSchema).filter(({ type }) => type === "paragraph")
+      .map(({ id }) => request.formValues[id]).find((value): value is string => typeof value === "string" && !!value.trim());
+    const because = reason && createTextService().truncate(reason.trim().replace(/\s+/g, " "), 300);
     const deliveries = new Map<string, Delivery>();
     const byUser = new Map<string, Delivery>();
+    // Two readers of one language can still write numbers differently.
+    const formats = new Map<string, Formatters>();
     for (const user of recipients) {
       const localization = await options.localization?.resolve({ workspace: request.workspaceId, user }).catch(() => undefined)
         ?? context.localization;
       const locale = localization?.uiLocale ?? "";
-      let delivery = deliveries.get(locale);
+      const display = formatters(localization ?? productLocalization);
+      const value = typeof amount === "number" && Number.isFinite(amount)
+        ? formatMoney(display, amount, typeof currency === "string" ? currency : "", Number.isInteger(amount) ? { maximumFractionDigits: 0 } : {}) : undefined;
+      const kind = `${locale}\n${value ?? ""}`;
+      let delivery = deliveries.get(kind);
       if (!delivery) {
         const name = templateSlug && templateName ? savedStarterText(templateSlug, "name", templateName, locale) : templateName;
         delivery = {
+          name,
           t: await approvalMessages({ localization }),
           label: displayStep({ localization }, request, step, templateSlug),
           summary: summaryTextOf(request, name),
+          ...(value === undefined ? {} : { figure: { value, label: name || request.title } }),
           users: [],
         };
-        deliveries.set(locale, delivery);
+        deliveries.set(kind, delivery);
       }
       delivery.users.push(user);
       byUser.set(user, delivery);
+      formats.set(user, display);
     }
 
     // 1. Issue per-approver AP3 confirmation requests so every approver (including `"all"`-mode & dynamically added approvers)
@@ -1485,32 +1533,34 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
     if (chatCards) {
       try {
         if (await chatCards.available(request.workspaceId)) {
-          // Never attach another approver's AP3 request ID onto a shared multi-approver Chat card.
-          const singleRecipientAp3 = recipients.length === 1 ? ap3ByUser.get(recipients[0]) : undefined;
-          const delivered = await chatCards.postApprovalCard({
-            workspace: request.workspaceId,
-            recipients,
-            requestId: request.id,
-            stepId: step.id,
-            title: request.title,
-            requesterId: request.requesterId,
-            requesterName,
-            summary,
-            link,
-            ...(step.dueAt ? { dueAt: step.dueAt } : {}),
-            ...(singleRecipientAp3 ? { ap3RequestId: singleRecipientAp3 } : {}),
-          });
-          const at = now();
-          for (const d of delivered.deliveries) {
-            await repository.putChatCard({
-              workspaceId: request.workspaceId,
-              messageId: d.messageId,
-              conversationId: d.conversationId,
+          // One card a person: the summary is in their language and the AP3 request ID is their own.
+          for (const uid of recipients) {
+            const ap3RequestId = ap3ByUser.get(uid);
+            const delivered = await chatCards.postApprovalCard({
+              workspace: request.workspaceId,
+              recipients: [uid],
               requestId: request.id,
               stepId: step.id,
-              recipientUserId: d.userId,
-              createdAt: at,
+              title: request.title,
+              requesterId: request.requesterId,
+              requesterName,
+              summary: summaryTextOf(request, byUser.get(uid)!.name, formats.get(uid)),
+              link,
+              ...(step.dueAt ? { dueAt: step.dueAt } : {}),
+              ...(ap3RequestId ? { ap3RequestId } : {}),
             });
+            const at = now();
+            for (const d of delivered.deliveries) {
+              await repository.putChatCard({
+                workspaceId: request.workspaceId,
+                messageId: d.messageId,
+                conversationId: d.conversationId,
+                requestId: request.id,
+                stepId: step.id,
+                recipientUserId: d.userId,
+                createdAt: at,
+              });
+            }
           }
         }
       } catch {
@@ -1534,7 +1584,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       const dueTodayOrOverdue = typeof step.dueAt === "number" && step.dueAt <= endOfTodayUtc;
       const approveInput = { id: request.id, stepId: step.id, decision: "approved" as const };
       const rejectInput = { id: request.id, stepId: step.id, decision: "declined" as const };
-      for (const { users, t, label, summary } of deliveries.values()) {
+      for (const { users, t, label, summary, figure } of deliveries.values()) {
         await notifications.notify(context, {
           recipients: users,
           includeActor: true,
@@ -1578,6 +1628,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
             ],
             ...(step.dueAt ? { deadlineAt: step.dueAt } : {}),
             account: `${label} — ${summary}`,
+            effect: { canUndo: false, question: t("approvals.attention.question", { title: request.title }), ...(figure && { figure }), ...(because && { because }) },
             secondLevelLinks: [{ kind: "approval", label: t("approvals.attention.open"), href: link }],
             canUndo: false,
           },
@@ -1601,7 +1652,14 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
     }
   }
 
-  async function completeTodosForUsers(workspaceId: string, requestId: string, userIds: string[]): Promise<void> {
+  /** The step no longer waits for these people: neither their to-do nor the decision in their notifications stays open. Whoever decided sees their own decision there. */
+  async function settleForUsers(workspaceId: string, requestId: string, userIds: string[], decided?: { by: ExecutionContext["actor"]; action: "approve" | "reject" | "return" }): Promise<void> {
+    const system: ExecutionContext = { workspace: workspaceId, actor: SYSTEM_ACTOR, scopes: [], channel: "automation", requestId: randomUUID() };
+    for (const uid of userIds) {
+      const own = decided?.by.id === uid ? decided : undefined;
+      await notifications?.resolveDecision?.(own ? { ...system, actor: own.by } : system, uid, "approvals.request.assigned",
+        { type: APPROVAL_REQUEST_RESOURCE, id: requestId }, own?.action ?? "superseded").catch(() => undefined);
+    }
     const todos = options.todos?.();
     if (!todos) return;
     for (const uid of userIds) {
@@ -1920,7 +1978,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       context.workspace,
       context.actor.id,
       rules,
-      input.formValues ?? {},
+      answersInCurrency(rules.formSchema, input.formValues ?? {}, (await startCurrencies(context))(rules)),
     );
 
     if (preview.blockingErrors.length > 0) {
@@ -2506,7 +2564,8 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
     if (cover?.transferPending && cover.startsAt <= at && cover.endsAt >= at) {
       await refreshPending(context, request.requesterId);
     }
-    await completeTodosForUsers(context.workspace, request.id, stepDone ? activeStep.assignedUserIds : [context.actor.id]);
+    await settleForUsers(context.workspace, request.id, stepDone ? activeStep.assignedUserIds : [context.actor.id],
+      { by: context.actor, action: input.decision === "approved" ? "approve" : "reject" });
 
     if (nextActiveStep) {
       await notifyStepAssigned(context, updatedRequest, nextActiveStep, versionSnap?.name ?? template?.name, template?.slug);
@@ -2629,7 +2688,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       comment,
     );
     await withdrawStepAp3Requests(context.workspace, activeStep, `Returned to submitter: ${comment}`);
-    await completeTodosForUsers(context.workspace, request.id, activeStep.assignedUserIds);
+    await settleForUsers(context.workspace, request.id, activeStep.assignedUserIds, { by: context.actor, action: "return" });
 
     if (notifications) {
       await notifications.notify(context, {
@@ -2917,7 +2976,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
         input.reason?.trim(),
       );
       await withdrawStepAp3Requests(context.workspace, s, "Withdrawn by submitter.");
-      await completeTodosForUsers(context.workspace, request.id, s.assignedUserIds);
+      await settleForUsers(context.workspace, request.id, s.assignedUserIds);
     }
 
     return buildRequestDetail(context, updated, steps, template);
@@ -3743,7 +3802,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       for (const m of removed) {
         if (m.ap3RequestId) await requests?.withdraw(workspace, m.ap3RequestId, "Approval reassigned").catch(() => undefined);
       }
-      await completeTodosForUsers(workspace, request.id, removed.map(m => m.userId));
+      await settleForUsers(workspace, request.id, removed.map(m => m.userId));
       await notifyStepAssigned(context, request, updated, version.name, undefined, added);
     }
     return changed;
@@ -3862,6 +3921,14 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
 
     const at = now();
     const existing = await repository.getAgentDelegation(context.workspace, context.actor.id, input.templateId);
+    const maxAmount = input.maxAmount ?? null;
+    let currency = input.currency?.trim() ? input.currency.trim().toUpperCase() : null;
+    // A limit without a word about its currency: a changed one keeps what it had, a new one starts where requests do.
+    if (input.currency === undefined && maxAmount !== null) {
+      const rules = await loadRulesForRequest(context.workspace, template, template.activeVersion, context.actor.id);
+      currency = existing && existing.maxAmount !== null ? existing.currency
+        : limitCurrency(rules.formSchema, (await startCurrencies(context))(rules)).toUpperCase();
+    }
     const stored: StoredApprovalAgentDelegation = {
       id: existing?.id ?? randomUUID(),
       workspaceId: context.workspace,
@@ -3870,8 +3937,8 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       agentId: input.agentId ?? null,
       allowApprove: input.allowApprove ?? true,
       allowDecline: input.allowDecline ?? false,
-      maxAmount: input.maxAmount !== undefined ? input.maxAmount : null,
-      currency: input.currency?.trim() ? input.currency.trim().toUpperCase() : null,
+      maxAmount,
+      currency,
       expiresAt: input.expiresAt !== undefined ? input.expiresAt : null,
       active: true,
       createdAt: existing?.createdAt ?? at,
@@ -4065,7 +4132,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
           if (!changed) continue;
           await advanceBackingFlowStep(sysContext, req, active.id, "expired", undefined, "SLA timeout expired");
           await withdrawStepAp3Requests(workspaceId, active, "Approval request expired after SLA timeout.");
-          await completeTodosForUsers(workspaceId, req.id, active.assignedUserIds);
+          await settleForUsers(workspaceId, req.id, active.assignedUserIds);
           expired++;
         } else {
           // Escalate to active, non-submitter, non-SoD next-level manager or template admins (Finding #13)
@@ -4119,7 +4186,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
             });
             if (!changed) continue;
             await withdrawStepAp3Requests(workspaceId, active, `Escalated after ${tc.escalateAfterHours}h SLA timeout.`);
-            await completeTodosForUsers(workspaceId, req.id, active.assignedUserIds);
+            await settleForUsers(workspaceId, req.id, active.assignedUserIds);
             await notifyStepAssigned(sysContext, req, reassigned, ver?.name ?? tmpl?.name, tmpl?.slug);
             escalated++;
           }
@@ -4199,7 +4266,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
         stepId: card.stepId,
         title: req.title,
         requesterName: nameOf(people, req.requesterId),
-        summary: summaryTextOf(req, templateName),
+        summary: summaryTextOf(req, templateName, formatters(context.localization ?? productLocalization)),
         status: req.status,
         canDecide,
         link: `/#/approvals/${req.id}`,

@@ -1,3 +1,4 @@
+import type { WidgetSize } from "@open-workspace/core/desk";
 import type { NotificationSource, NotificationView } from "@open-workspace/core/notification";
 import type { IconComponent } from "./ui/symbol";
 import type { ComponentType, ReactNode } from "react";
@@ -344,7 +345,30 @@ export interface DraftUpload {
   expiresAt: number;
 }
 
+/** What the Workbench desk gives a widget to draw itself with (decision 0141). */
+export interface WidgetProps {
+  size: WidgetSize;
+  /** Six, or four where the page is narrow. The largest size is upright on four. */
+  columns: 4 | 6;
+  /** On a phone: smaller cells, and all of them square. */
+  compact: boolean;
+  /** Shown in the dialog for adding: draw sample content and ask for nothing. */
+  preview?: true;
+}
+export interface WidgetView {
+  View: ComponentType<WidgetProps>;
+  /** Left out: the app's own. */
+  icon?: IconComponent;
+  /** The color its inks and tints come from. Left out: the app's own. */
+  color?: string;
+}
+
 export interface AppManifest {
+  /**
+   * How the app draws the widgets its module declares on the server (`ModuleManifest.widgets`), by the widget's id,
+   * each wrapped in `lazy`. One that no app draws is not offered on the page.
+   */
+  widgets?: Readonly<Record<string, WidgetView>>;
   notificationFeed?: NotificationFeed;
   notificationReview?: { resourceType: string; Content: ComponentType<NotificationReviewProps> };
   NotificationStream?: ComponentType<NotificationStreamProps>;

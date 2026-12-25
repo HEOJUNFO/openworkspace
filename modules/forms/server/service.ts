@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
+import { defaultCurrencyOf } from "@open-workspace/core/localization";
 import { administers } from "@open-workspace/core/organization";
 import {
   baseFieldTypeForQuestion,
@@ -21,6 +22,7 @@ import {
   gradeQuizResponse,
   localizeStarter,
   starterCatalog,
+  questionInCurrency,
   questionTypesForField,
   sanitizeResponseForRespondent,
   templateById,
@@ -844,7 +846,11 @@ export function createFormsService(options: FormsServiceOptions) {
     async listTemplates(context: ExecutionContext) {
       requireMemberOrAdminService(context, "list form templates");
       const catalog = await starterCatalog(context.localization?.uiLocale);
-      return (await visibleStarters(context)).map(template => localizeStarter(template, catalog));
+      const currency = defaultCurrencyOf(context.localization);
+      return (await visibleStarters(context)).map(template => {
+        const localized = localizeStarter(template, catalog);
+        return { ...localized, questions: localized.questions.map(question => questionInCurrency(question, currency)) };
+      });
     },
     async searchTemplates(context: ExecutionContext, { query, offset = 0, limit = 5 }: { query: string; offset?: number; limit?: number }) {
       requireMemberOrAdminService(context, "search form templates");
@@ -908,7 +914,8 @@ export function createFormsService(options: FormsServiceOptions) {
       const sections: FormSection[] = input.sections?.length
         ? input.sections
         : tpl?.sections ?? defaults.sections;
-      const questions = input.questions ?? tpl?.questions ?? defaults.questions;
+      const currency = defaultCurrencyOf(context.localization);
+      const questions = (input.questions ?? tpl?.questions ?? defaults.questions).map(question => questionInCurrency(question, currency));
       if (!input.baseFileId && questions.some((q) => q.linkedField)) {
         throw new WorkspaceError("invalid_input", words.invalidBinding);
       }
@@ -1159,7 +1166,15 @@ export function createFormsService(options: FormsServiceOptions) {
       // An autosave can finish while the author is still editing a new question.
       // Keep the assigned column by question ID even if the next draft predates that response.
       const savedQuestions = new Map(existing.questions.map((q) => [q.id, q]));
-      const nextQuestions = input.questions?.map((q) => {
+      const nextQuestions = input.questions?.map((question) => {
+        // A question that was already about money and names no currency is in USD; only one that is new to it gets a default.
+        // Sent back without its currency, it keeps the one it was saved with.
+        const before = savedQuestions.get(question.id);
+        const q = before?.type !== question.type ? questionInCurrency(question, defaultCurrencyOf(context.localization)) : {
+          ...question,
+          ...(!question.currencyCode && before.currencyCode ? { currencyCode: before.currencyCode } : {}),
+          ...(!question.lineItemCurrency && before.lineItemCurrency ? { lineItemCurrency: before.lineItemCurrency } : {}),
+        };
         if (!existing.publishing.mappedFieldsOnly) return q;
         const saved = savedQuestions.get(q.id);
         if (!saved?.baseFieldId || (q.baseFieldId && q.baseFieldId !== saved.baseFieldId)) return q;

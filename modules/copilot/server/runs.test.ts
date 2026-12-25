@@ -2062,6 +2062,35 @@ test("a filename match does not authorize changing a prior draft when creating a
   assert.deepEqual(invoked, []);
 });
 
+test("a question about the person's own week is offered their record of work at once, in a crowded catalog", async t => {
+  const provider = scripted(async () => ({ state: "done", answer: "Done." }));
+  const offered: { system: string; names: string[] }[] = [];
+  const runs = createRuns({
+    repository: memoryCopilot(), contexts, profiles, settings,
+    registry: registry([
+      catalogTool("workbench.activity.summary", "workbench"), catalogTool("calendar.event.list", "calendar"),
+      ...Array.from({ length: 40 }, (_, i) => catalogTool("mail.message.read" + i, "mail")),
+    ]),
+    provider: {
+      ...provider, toolDiscovery: true,
+      start(task, tools, hooks) {
+        offered.push({ system: task.system, names: task.initialTools ?? [] });
+        return provider.start(task, tools, hooks);
+      },
+    },
+  });
+  t.after(() => runs.close());
+  for (const prompt of ["\u603b\u7ed3\u6211\u8fd9\u5468\u505a\u4e86\u4ec0\u4e48", "Summarize what I did this week", "Plan my week"]) {
+    const run = await runs.start({ prompt }, ada);
+    for await (const _event of runs.follow(run.id, 0, ada, AbortSignal.timeout(10_000))) { /* to its end */ }
+  }
+  for (const { system, names } of offered.slice(0, 2)) {
+    assert.match(system, /workbench_activity_summary/);
+    for (const name of ["workbench_activity_summary", "calendar_event_list"]) assert.ok(names.includes(name), name);
+  }
+  assert.doesNotMatch(offered[2].system, /workbench_activity_summary/);
+});
+
 const reviewCases = [
   ["notice", "notifications.notice.list", "p/notifications.notices", "马上给全公司发一条紧急公告", "发布一则全员公告", "Send an urgent announcement to everyone", "帮我写公告"],
   ["service", "workspace.module.list", "p/console.apps", "给当前组织停用云端硬盘", "关闭组织的云端硬盘服务", "Disable Drive for this organization", "从我的首页移除云端硬盘"],

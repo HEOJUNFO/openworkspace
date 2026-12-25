@@ -67,8 +67,8 @@ export const mailApi = {
   saveVacation: (input: VacationUpdate) => callCapability<VacationReply>("mail.vacation.update", input),
   status: shareRead(() => callCapability<MailStatus>("mail.status.get")),
   mailboxes: shareRead(async () => (await callCapability<{ mailboxes: Mailbox[] }>("mail.mailbox.list")).mailboxes),
-  search: (mailbox: string, query: SearchQuery & { folder?: MailFolder; label?: string }, position = 0) =>
-    callCapability<MailPageAnswer>("mail.message.search", { mailbox, ...query, limit: PAGE_SIZE, position }),
+  search: (mailbox: string, query: SearchQuery & { folder?: MailFolder; label?: string }, position = 0, limit = PAGE_SIZE) =>
+    callCapability<MailPageAnswer>("mail.message.search", { mailbox, ...query, limit, position }),
   thread: (mailbox: string, message: string) => callCapability<ThreadAnswer>("mail.thread.get", { mailbox, message }),
   resolveAnchor: (input: { mailbox: string; message: string; mimePart: string; startOffset: number; quote?: PassageAnchorQuote; revision?: string }) =>
     callCapability<AnchorResolutionResult>("mail.anchor.resolve", input),

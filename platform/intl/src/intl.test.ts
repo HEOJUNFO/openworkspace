@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import { FALLBACK_LANGUAGE, interfaceLanguages, localizationContextSchema } from "@open-workspace/core/localization";
+import { currencies, currencyCode, currencyOfLocale } from "./currency.ts";
 import { deriveContext, directionOf, isTimeZone } from "./context.ts";
 import { formatInputNumber, formatMoney, formatters } from "./format.ts";
 import { acceptedLanguages, canonicalize, fallbackChain, negotiate } from "./negotiate.ts";
@@ -186,4 +187,17 @@ test("GLB-039: currency and precision stay independent of language and format re
   assert.equal(formatMoney(display, 0.000015, "USD", { maximumFractionDigits: 6 }), display.number(0.000015, { style: "currency", currency: "USD", maximumFractionDigits: 6 }));
   assert.equal(formatMoney(display, 1000, "legacy"), "1.000 legacy");
   assert.equal(formatMoney(display, 0, ""), "0");
+});
+
+test("GLB-039: a format region names the currency its amounts start in, and one without a country names none", () => {
+  const expected = {
+    "zh-CN": "CNY", "zh-HK": "HKD", "zh-TW": "TWD", "en-US": "USD", "en-GB": "GBP", "de-DE": "EUR", "ja-JP": "JPY",
+    "hr-HR": "EUR", "bg-BG": "EUR", zh: "CNY", "es-419": undefined, "en-001": undefined, "not a tag!": undefined,
+  };
+  for (const [tag, currency] of Object.entries(expected)) assert.equal(currencyOfLocale(tag), currency, tag);
+  for (const { tag } of interfaceLanguages) assert.ok(currencyOfLocale(tag), tag);
+  assert.equal(new Set(currencies).size, currencies.length);
+  for (const code of currencies) assert.equal(currencyCode(code), code);
+  assert.equal(currencyCode(" cny "), "CNY");
+  for (const other of ["", "YUAN", "HRK", "XAU", "constructor"]) assert.equal(currencyCode(other), undefined, other);
 });

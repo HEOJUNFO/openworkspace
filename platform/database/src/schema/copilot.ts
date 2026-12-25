@@ -273,6 +273,9 @@ export const copilotMigrations: Migration[] = [
   // The time a run reads its prompt in and the expressions it worked out (G8, GLB-051): JSON text, read with the run.
   // Runs kept before this step have none, which is what a run that names no time is.
   { id: 206, name: "the time a Copilot run reads its prompt in", sqlite: "ALTER TABLE copilot_runs ADD COLUMN run_time TEXT;", postgres: "ALTER TABLE copilot_runs ADD COLUMN run_time TEXT;" },
+  // Nobody can tell who wrote the notes kept before this step: a connected app may have. They stay information for the
+  // agent until their person has it follow them (WSA-030).
+  { id: 883, name: "whether a Workspace Agent follows a note as its person's rule", sqlite: "ALTER TABLE copilot_agent_notes ADD COLUMN followed INTEGER NOT NULL DEFAULT 0;", postgres: "ALTER TABLE copilot_agent_notes ADD COLUMN followed INTEGER NOT NULL DEFAULT 0;" },
   { id: 301, name: "original recordings of private agent messages", sqlite: "ALTER TABLE copilot_runs ADD COLUMN voice_blob TEXT;", postgres: "ALTER TABLE copilot_runs ADD COLUMN voice_blob TEXT;" },
   { id: 306, name: "restore each personal agent account's committed profile name", sqlite: reconcileAgentNames, postgres: reconcileAgentNames },
   // AP3, step 6: what a person's agent proposes is a request of the request service, with a task that waits for it
@@ -307,9 +310,9 @@ export const agentRow = (row: AgentRow): StoredAgent => ({
   workspace: row.workspace_id, person: row.person_id, id: row.id, name: row.name, persona: row.persona as AgentPersona, face: JSON.parse(row.face) as AgentFace,
   version: Number(row.version), createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
 });
-export interface NoteRow { workspace_id: string; id: string; person_id: string; text: string; created_at: number | string; updated_at: number | string }
+export interface NoteRow { workspace_id: string; id: string; person_id: string; text: string; followed: number | string; created_at: number | string; updated_at: number | string }
 export const noteRow = (row: NoteRow): StoredNote => ({
-  workspace: row.workspace_id, person: row.person_id, id: row.id, text: row.text, createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
+  workspace: row.workspace_id, person: row.person_id, id: row.id, text: row.text, followed: Number(row.followed) === 1, createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
 });
 
 export interface PlaceMemoryRow {

@@ -115,6 +115,7 @@ export const chat: AppManifest = {
   startPage: true,
   offered: chatOffered,
   Page: lazy(() => import("./Chat")),
+  widgets: { "chat.messages": { View: lazy(() => import("./MessagesWidget")) } },
   recentShortcuts: lazy(() => import("./RecentConversations")),
   voiceRecorder: lazy(() => import("./VoiceRecorder")),
   companyHome: lazy(() => import("./CompanyAgents")),

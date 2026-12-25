@@ -1,4 +1,5 @@
 export default {
+  "flows.event.workbench.desk.changed": "업무 홈의 내 데스크가 변경됨",
   "flows.event.organization.starterpack.sharing": "데모 공유 설정 변경됨",
   "flows.event.rtc.phone.configured": "업무용 전화 설정이 변경됨",
   "flows.event.rtc.phone.ended": "업무용 전화 통화 종료됨",
@@ -944,6 +945,7 @@ export default {
   "flows.event.calendar.calendar.deleted": "캘린더 삭제됨",
   "flows.event.calendar.calendar.updated": "캘린더 업데이트됨",
   "flows.event.calendar.event.created": "캘린더 일정 생성됨",
+  "flows.event.calendar.event.invited": "일정에 참석자가 초대됨",
   "flows.event.calendar.event.deleted": "캘린더 일정 삭제됨",
   "flows.event.calendar.event.responded": "참석자가 초대에 응답함",
   "flows.event.calendar.event.updated": "캘린더 일정 변경됨",

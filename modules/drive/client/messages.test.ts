@@ -9,7 +9,7 @@ test("Drive's Chinese catalog has every message, with its English source's argum
   assert.deepEqual(await compareCatalogs(english, own), []);
   // The others translate names whose English is in a manifest: the app's, its kinds of file and its Admin page's.
   for (const [id, text] of Object.entries(chinese).filter(([id]) => !(id in english))) {
-    assert.match(id, /^drive\.(app|kind|admin)\./);
+    assert.match(id, /^drive\.(app|kind|widget|admin)\./);
     assert.equal((await argumentsOf(text)).size, 0, id);
   }
 });

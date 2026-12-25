@@ -1,7 +1,7 @@
 {
   "engine": "postgres",
-  "lastMigrationId": 882,
-  "migrationCount": 380,
+  "lastMigrationId": 883,
+  "migrationCount": 381,
   "migrations": {
     "1": {
       "name": "files",
@@ -1522,9 +1522,13 @@
     "882": {
       "name": "organization phone settings and participant history",
       "sha256": "e5b3bd835025559cef4e32623aad091215beab0be9e3c1a0f0af8a23e333cb39"
+    },
+    "883": {
+      "name": "whether a Workspace Agent follows a note as its person's rule",
+      "sha256": "720b10e45755a47c603e5d436316ec325de4ea0924a1824974298ca70bb25f95"
     }
   },
-  "migrationsHash": "a3378ea261c21045b22d43bd382ecffdfcb95f4c8390d16fabe70f66f2f33597",
+  "migrationsHash": "ded8befbc2b392162468e30b4e97bc217e93e0213812d072fb997d2a12e2a58b",
   "schemaVersion": 1,
   "tables": {
     "account_links": {
@@ -16789,6 +16793,13 @@
           "notNull": true,
           "primaryKey": 0,
           "type": "bigint"
+        },
+        "followed": {
+          "default": "0",
+          "generated": false,
+          "notNull": true,
+          "primaryKey": 0,
+          "type": "integer"
         },
         "id": {
           "default": null,

@@ -83,6 +83,10 @@ export const projects: ServerModule = {
     id: "projects",
     version: "0.1.0",
     platform: PLATFORM_API,
+    widgets: [{
+      id: "projects.progress", label: "Projects", sizes: ["icon", "small", "medium", "xlarge"], first: "small",
+      description: "How far your projects are, where each stands, and the next three months of their milestones.",
+    }],
     requires: [PROJECT_RECORDS_REPOSITORY, EVENTS, PROJECT_MATERIALS, BLOB_STORAGE],
     provides: [
       PROJECT_IDENTITY_PORT,

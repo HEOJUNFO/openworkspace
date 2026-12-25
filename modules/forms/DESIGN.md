@@ -26,6 +26,12 @@ Existing `headerImageUrl` values take precedence in the editor, response and con
 6. **Anonymous internal forms** require sign-in, store `respondent_user_id = NULL`, and enforce one-response-per-person via a per-form sealed HMAC-SHA256 key (`forms_dedup_keys`).
 7. **Record-level edit locking** invokes Univer Bases record permissions (`record.getPermission().setReadOnly()`) and persists lock state on graded quizzes and closed forms (restricting editing only, never reading).
 
+## Currencies
+
+A currency question holds `currencyCode` and a table of lines `lineItemCurrency`; an answer is saved with its currency. A question saved without one is shown, prefilled and checked in USD (GLB-039).
+
+A new question starts in the organization's currency ([decision 0143](../../docs/decisions/0143-organization-currency.md), **prepare**): `questionInCurrency` fills a missing one in the builder, when a smart table's money column becomes a question, for starters, and on the server in `forms.form.create`, `forms.form.update` and AI drafts and suggestions. The model is told the currency and may use another the author names. On an update only a question that is new, or newly about money, is filled. A question sent back without its currency keeps the one it was saved with. One saved without a currency stays in USD, and so does a copy of it or an import into another form.
+
 ## Existing fields (FRM-BP-001, FRM-BP-004, FRM-BP-008)
 
 An editor reads `forms.form.fields` with `baseFileId` and optionally `tableId`. The response contains table names and IDs, the selected table's columns and their choice labels. Creation and updates use the existing capabilities and events. A question with `linkedField: true` names its original column by `baseFieldId`. The flag lives in the existing question JSON on both databases and is omitted from respondent views. A new file without a saved snapshot gets a stable primary field ID during selection. Only a successful binding saves its initial snapshot.

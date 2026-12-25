@@ -29,6 +29,7 @@ export const copilot: AppManifest = {
   embeddedPages: { skills: lazy(() => import("./Skills").then((m) => ({ default: m.SkillsPage }))) },
   AgentFace: AgentFaceView,
   AgentIdentityFields: lazy(() => import("./AgentIdentityFields")),
+  widgets: { "copilot.secretary": { View: lazy(() => import("./SecretaryWidget")) } },
   requestIdentity: request => request.asker.kind === "service" && request.asker.face ? OrganizationRequestIdentity : undefined,
   memberWelcome: lazy(() => import("./MemberIntroduction")),
   personalOnboarding: {

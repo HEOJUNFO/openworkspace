@@ -94,7 +94,6 @@ export const formTemplates: readonly FormTemplateDefinition[] = [
       { id: "q-date", sectionId: "sec-order", order: 1, type: "date", title: "Expense date", required: true },
       {
         id: "q-items", sectionId: "sec-order", order: 2, type: "line_items", title: "Expense line items", required: true,
-        lineItemCurrency: "USD",
         lineItemColumns: [
           { id: "description", label: "Item description", type: "text", required: true },
           { id: "quantity", label: "Qty", type: "number", required: true },

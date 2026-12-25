@@ -530,6 +530,12 @@ export function eventCapabilities(options: {
       series: record.series, organizer: record.createdBy, attendees: recurrenceId ? invitedTo(record, recurrenceId) : record.attendees,
       ...(recurrenceId ? { recurrenceId } : {}), ...(record.description ? { description: record.description } : {}), ...(record.location ? { location: record.location } : {}),
     }, recipients.filter(id => !id.startsWith("google-guest:")));
+  /** Published with the change, whether or not notifications are installed: what wakes the agents of the newly invited. */
+  const publishInvited = async (context: ExecutionContext, record: EventRecord, people: string[], recurrenceId?: string) => {
+    const to = people.filter(id => id !== context.actor.id && !id.startsWith("google-guest:"));
+    if (to.length) await events.publish(context, calendarEvents.eventInvited.type,
+      { calendar: record.calendar, event: record.id, to, ...(recurrenceId ? { recurrenceId } : {}) }, { subject: record.id });
+  };
   const both = (left: string[], right: string[]) => left.filter((person) => right.includes(person));
   const without = (left: string[], right: string[]) => left.filter((person) => !right.includes(person));
 
@@ -767,6 +773,7 @@ export function eventCapabilities(options: {
       await saveReminder(store, context, record.id, input.reminderMinutes);
       await recordFiles?.();
       await publish(context, calendarEvents.eventCreated.type, record, { event: record.id, version: 1 });
+      await publishInvited(context, record, record.attendees);
       await tellMentions(context, undefined, record);
       await declineExistingOnOoo(store, events, time, context, record);
       await invite();
@@ -1159,7 +1166,8 @@ export function eventCapabilities(options: {
         const when = changedTime?.time ?? occurrenceTime(nextSeries, rid);
         // Who had this occurrence hears its new time; whoever is new to it is invited to it alone (RFC 5546, RECURRENCE-ID).
         const changed = changedTime ? await tell(context, "changed", next, [...before.attendees, ...previous.filter((person) => extras.includes(person))], when, rid) : async () => {};
-        const invite = await tell(context, "new", next, extras.filter((person) => !previous.includes(person)), when, rid);
+        const added = without(extras, previous);
+        const invite = await tell(context, "new", next, added, when, rid);
         await repository.atomically(async (store) => {
           await checkEventVersion(store, before);
           if (changedTime && next.resources?.length) {
@@ -1180,6 +1188,7 @@ export function eventCapabilities(options: {
           await syncMeeting(context, next);
           await saveReminder(store, context, next.id, input.reminderMinutes);
           await publish(context, calendarEvents.eventUpdated.type, next, { event: next.id, version: next.version, scope, recurrenceId, fields: [...changedTime ? ["time"] : [], ...attendees ? ["attendees"] : []] });
+          await publishInvited(context, next, added, rid);
           await declineExistingOnOoo(store, events, time, context, next);
           await changed();
           await invite();
@@ -1255,6 +1264,7 @@ export function eventCapabilities(options: {
           await publish(context, calendarEvents.eventUpdated.type, earlier, { event: earlier.id, version: earlier.version, scope, recurrenceId, fields: ["recurrence"] });
           await recordFiles?.();
           await publish(context, calendarEvents.eventCreated.type, later, { event: later.id, version: 1 });
+          await publishInvited(context, later, without(later.attendees, before.attendees));
           await tellMentions(context, before, later);
           await declineExistingOnOoo(store, events, time, context, later);
           await moved();
@@ -1311,6 +1321,7 @@ export function eventCapabilities(options: {
         await saveReminder(store, context, after.id, input.reminderMinutes);
         await recordFiles?.();
         await publish(context, calendarEvents.eventUpdated.type, after, { event: after.id, version: after.version, scope: "all", fields });
+        await publishInvited(context, after, without(after.attendees, before.attendees));
         await tellMentions(context, before, after);
         if (target) await publish(context, calendarEvents.eventDeleted.type, before, { event: before.id, version: after.version });
         await declineExistingOnOoo(store, events, time, context, after);

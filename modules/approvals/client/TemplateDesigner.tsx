@@ -6,7 +6,8 @@ import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { Button } from "@open-workspace/client-core/ui/Button";
 import { IconButton } from "@open-workspace/client-core/ui/IconButton";
 import { Checkbox } from "@open-workspace/client-core/ui/Checkbox";
-import { displayMoney } from "@open-workspace/client-core/localization";
+import { FALLBACK_CURRENCY } from "@open-workspace/core/localization";
+import { defaultCurrency, displayMoney } from "@open-workspace/client-core/localization";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
@@ -14,7 +15,9 @@ import { ArrowUp, ArrowDown, Archive, Check, Play, GitBranch, Sparkles, Layers, 
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import {
   approvalFormFieldsOf,
+  asksForMoney,
   defaultSpecialCases,
+  formInCurrency,
   normalizeSpecialCases,
   formQuestionTypes,
   normalizeFieldOptions,
@@ -118,6 +121,22 @@ function decodeBranch(val: string): FormBranchTarget {
   return { kind: "continue" };
 }
 
+/** What a saved draft began from, without what the organization's currency put in it, so that changing the currency drops no draft. */
+function originOf(original: string) {
+  const { formSchema, ...rest } = JSON.parse(original) as { formSchema: ApprovalFormSchema };
+  const { defaultCurrency: _, ...form } = formSchema;
+  return JSON.stringify({ ...rest, form: { ...form, fields: form.fields.map(field =>
+    field.id === form.currencyFieldId ? { ...field, options: undefined } : field) } });
+}
+
+/**
+ * An amount saved without a currency is in USD, on the screen and in its rules. What becomes a new template, a copy or a
+ * draft from before organizations had a currency of their own, has to say so: the server would give it the organization's.
+ */
+function inUsdWhenNew<Draft extends { id: string; formSchema: ApprovalFormSchema }>(draft: Draft): Draft {
+  return draft.id ? draft : { ...draft, formSchema: formInCurrency(draft.formSchema, FALLBACK_CURRENCY) };
+}
+
 function createEmptyDraft(t: ReturnType<typeof useT>) {
   return {
     id: "" as string,
@@ -180,12 +199,16 @@ export function TemplateDesigner({ categories, templates, starters: originals, c
   const [draftError, setDraftError] = useState(false);
   const [restored, setRestored] = useState(false);
   const baseline = useRef("");
-  function begin(original: typeof draft, source: string, detailed: boolean) {
+  const [hadMoney, setHadMoney] = useState(false);
+  function begin(from: typeof draft, source: string, detailed: boolean) {
+    const original = inUsdWhenNew(from);
     const key = scope && scope + ".template." + source;
     const saved = readDraft<{ original: string; draft: typeof draft; advanced: boolean }>(key);
     baseline.current = JSON.stringify(original);
-    const current = saved?.original === baseline.current ? saved : undefined;
-    setDraft(current?.draft ?? original);
+    const current = saved && originOf(saved.original) === originOf(baseline.current) ? saved : undefined;
+    const next = current ? inUsdWhenNew(current.draft) : original;
+    setDraft(next);
+    setHadMoney(asksForMoney(next.formSchema));
     setDraftSource(source);
     setAdvanced(current?.advanced ?? detailed);
     setRestored(!!current);
@@ -196,6 +219,11 @@ export function TemplateDesigner({ categories, templates, starters: originals, c
     setEditing(true);
   }
   const changed = editing && JSON.stringify(draft) !== baseline.current;
+  // The first amount of a form starts in the organization's currency, however it got there: by hand or from a plan.
+  const needsCurrency = editing && !hadMoney && draft.formSchema.defaultCurrency === undefined && asksForMoney(draft.formSchema);
+  useEffect(() => {
+    if (needsCurrency) setDraft(prev => ({ ...prev, formSchema: formInCurrency(prev.formSchema, defaultCurrency()) }));
+  }, [needsCurrency]);
   useEffect(() => {
     if (!editing) return;
     if (!changed) {

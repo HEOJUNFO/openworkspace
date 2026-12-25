@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\nZ pamäte tohto priestoru.",
   "chat.answer.offTopic": "Táto otázka sa možno viac hodí do priestoru „{spaceName}“: {link}",
   "chat.answer.unknown": "V zdrojoch tohto priestoru som nenašiel odpoveď.",
+  "chat.approvalCard.message": "Žiadosť o schválenie: {title}\n{summary}\nOtvoriť v aplikácii Schválenia: {link}",
+  "chat.approvalCard.sender": "Schválenia",
   "chat.cardKind.base": "Inteligentné tabuľky",
   "chat.cardKind.board": "Tabule",
   "chat.cardKind.doc": "Dokumenty",

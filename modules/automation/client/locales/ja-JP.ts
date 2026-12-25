@@ -1,4 +1,5 @@
 export default {
+  "flows.event.workbench.desk.changed": "ワークベンチの自分のデスクが変更されました",
   "flows.event.organization.starterpack.sharing": "デモの共有設定を変更しました",
   "flows.event.rtc.phone.configured": "ビジネス電話の設定が変更されました",
   "flows.event.rtc.phone.ended": "ビジネス電話の通話が終了しました",
@@ -944,6 +945,7 @@ export default {
   "flows.event.calendar.calendar.deleted": "カレンダーが削除された",
   "flows.event.calendar.calendar.updated": "カレンダーが更新された",
   "flows.event.calendar.event.created": "カレンダーの予定が作成された",
+  "flows.event.calendar.event.invited": "予定にゲストが招待された",
   "flows.event.calendar.event.deleted": "カレンダーの予定が削除された",
   "flows.event.calendar.event.responded": "ゲストが招待に返信した",
   "flows.event.calendar.event.updated": "カレンダーの予定が変更された",

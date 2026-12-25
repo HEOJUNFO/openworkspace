@@ -137,7 +137,7 @@ The capabilities and events each app offers, by the requirements above. Names ar
 | Docs, Sheets, Slides | `office.document.read`, `office.sheet.range.read`, `write`, `office.document.export`, comments | `office.document.changed`, `office.comment.added` | [decision 0002](decisions/0002-document-tools.md), DOC |
 | Chat | `chat.message.send`, `chat.thread.reply`, `chat.room.create`, members | `chat.message.posted`, `edited`, `removed`, `chat.mention.app` | CHAT-080 to CHAT-084 |
 | Mail | `mail.message.send`, `list`, `get`, `mail.mailbox.list`, shared mailbox members | `mail.message.received`, `sent`, `bounced` | [requirements-mail.md](requirements-mail.md) |
-| Calendar | `calendar.event.create`, `list`, free and busy | `calendar.event.created`, `changed`, `responded` | COM-07 |
+| Calendar | `calendar.event.create`, `list`, free and busy | `calendar.event.created`, `changed`, `invited`, `responded` | COM-07 |
 | To-dos (Tasks in Calendar) | `todos.item.create`, `list`, `update`, `complete`, `schedule`, `unschedule`, `confirm`, `dismiss` | `todos.item.created`, `confirmed`, `dismissed`, `changed`, `scheduled`, `unscheduled`, `completed`, `reopened` | [requirements-calendar-todos.md](requirements-calendar-todos.md) |
 | Contacts | `contacts.contact.search`, `create` | `contacts.contact.changed` | COM-06 |
 | Meet and calls | `meet.meeting.create`, `join`, `chat.call.start`, recordings, transcripts | `meet.meeting.started`, `ended`, `rtc.recording.ready`, `transcription.ready` | RTC |

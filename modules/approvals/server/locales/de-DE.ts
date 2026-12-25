@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "Ablehnen",
   "approvals.attention.overdue": "Der Genehmigungsschritt ist überfällig.",
   "approvals.attention.today": "Der Genehmigungsschritt ist heute fällig.",
+  "approvals.attention.question": "„{title}“ genehmigen?",
   "approvals.error.selfLink": "Ein Antrag kann nicht auf sich selbst verweisen.",
   "approvals.error.attachment": "Wählen Sie eine Datei zum Anhängen.",
   "approvals.error.requestMissing": "Genehmigungsantrag nicht gefunden oder keine Leseberechtigung.",
