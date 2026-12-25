@@ -56,7 +56,7 @@ Compared with Google Slides, whose menu structure was read from the live product
 | Slide | Move slide | Available | `moveSlide` | Verified |
 | Slide | Change background | Available | `slide.operation.contextmenu.open-background-panel` (solid color, gradient, picture, presentation backdrop) | Verified |
 | Slide | Transition | Available | The same as "Motion" | |
-| Slide | Change theme | Available | The native gallery selects a presentation theme. Explicit fills and strokes take precedence over theme defaults. | The saved presentation and gallery both showed Gallery after reopening. |
+| Slide | Change theme | Available | The native gallery selects a presentation theme. Explicit fills and strokes take precedence over theme defaults. | The gallery measured 464 × 388 px in Chrome at 1440 × 900. The saved presentation and gallery both showed Gallery after reopening. |
 | Slide | Skip slide, Apply layout | Disabled | Not in the SDK | |
 | Arrange | Order › bring to front, bring forward, send backward, send to back | Available | `slide.operation.arrange-drawing`; requires at least 1 selected object | The command succeeds |
 | Arrange | Align | Available | Aligns selected object(s) to the page edge (`align_horizontal_left` icon); requires at least 1 selected object | Verified |

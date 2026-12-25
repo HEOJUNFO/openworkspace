@@ -52,7 +52,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | Show › Gridlines | Available | `ToggleGridlinesCommand` | Verified |
 | Show › Protected ranges | Available | `sheet-permission.operation.openPanel` | The protection panel opens and lists the sheet's protected ranges, answered by the workspace (PP1) |
 | Show › Crosshair highlight | Added | `sheet.operation.toggle-crosshair-highlight`. Not at Google; follows the reading mode of WPS | `getCrosshairHighlightEnabled()` is true |
-| Show › Crosshair highlight color | Added | The SDK palette uses the active theme. Choosing a color enables the crosshair. | The Show menu reflected the enabled state. |
+| Show › Crosshair highlight color | Added | The SDK palette uses the active theme. Choosing a color enables the crosshair. | In Chrome at 1170 × 720 with Simplified Chinese menus, the 16 colors fit in 244 × 80 px in Google light and 246 × 82 px in Google dark and both Slack themes. The Show menu reflected the enabled state. |
 | Show › Formula bar, Formulas | Disabled | The SDK has no switch at run time | |
 | Freeze | Available | Facade `setFrozenRows`, `setFrozenColumns`, and `SetSelectionFrozenCommand` | Verified |
 | Group › group and ungroup rows and columns | Available | `sheet.command.outline-selected-rows` and three more commands | A group line appears left of the row numbers and goes after ungrouping |
