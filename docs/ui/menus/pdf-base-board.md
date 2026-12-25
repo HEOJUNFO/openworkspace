@@ -26,15 +26,17 @@ The menu structure follows this application's Docs and Slides, plus the SDK's PD
 | Insert | Table | Available | Interactive `TableGridPicker` panel (`11×5` up to `20×20`) calling `PdfInsertTableCommand` | Inserts table with chosen dimensions |
 | Insert | Page | Available | `PdfInsertPageCommand` | Pages 1 → 2 |
 | Format | Align › Left, Center, Right, Justified | Available (selection-gated) | Aligns selected text boxes (`textAnchor` + paragraph `align`; Left/Center/Right) and story-backed paragraphs, lists, and table cells (`UPDATE_PARAGRAPH_STYLE`; all four) | Verified |
+| Format | Table › Table theme, Vertical alignment and Cell background | Available | The SDK theme gallery acts on the selected table. Alignment and fill require a selected cell. | Header theme, bottom alignment and red fill persist |
 | Format | Image › Rotate clockwise 90°, Rotate counter-clockwise 90°, Flip horizontally, Flip vertically | Available (image selection-gated) | `pdf.command.rotate-image-selection`, `pdf.command.flip-selection`; disabled when no editable image is selected | Verified |
 | Arrange | Order › Bring forward, Send backward | Available (overlay selection-gated) | `pdf.command.arrange-selection` | Disabled when no editable overlay object is selected |
 | Arrange | Flip › Flip horizontally, Flip vertically | Available (selection-gated) | `pdf.command.flip-selection` | Disabled when no editable image or overlay object is selected |
-| Tools | Select, Highlight, Underline, Strikethrough, Draw | Available | `pdf.command.set-tool-mode` switches tools on the canvas. The tools are disabled while organizing pages. | |
+| Tools | Select, Text mode, View mode, Highlight, Underline, Strikethrough, Draw | Available | `pdf.command.set-tool-mode` switches tools on the canvas. The tools are disabled while organizing pages. | |
+| Tools | Ink color | Available on the canvas | The color picker sets the ink and activates Draw. | A new stroke retains the chosen color |
 | Tools | Clear drawings on this page | Available | `pdf.command.clear-active-page-ink` | Verified |
 | Tools | Notification settings | Available (needs the workspace server) | Shared `FileNotificationDialog` | |
 | Tools | Accessibility | Disabled | Not in the SDK | |
 
-Toolbar: undo, redo, print | zoom, organize pages | select, highlight, underline, strikethrough, draw | text box, image, page | align.
+Toolbar: undo, redo, print | zoom, organize pages | select, text mode, view mode, highlight, underline, strikethrough, draw | text box, image, page | align.
 
 At 1440 × 900 in Chrome with Simplified Chinese labels, Organize pages measured 80 × 30 px. The organizer fills the editor below the toolbar. It keeps the SDK's thumbnail actions for copying, moving, rotating and deleting pages.
 

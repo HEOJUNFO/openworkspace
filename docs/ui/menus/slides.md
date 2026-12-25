@@ -21,6 +21,7 @@ Compared with Google Slides, whose menu structure was read from the live product
 | View | Presenter view | Available | `slide.operation.presentation.start-dual-screen`; the audience window hides editor chrome when opened with `?playMode=1` | Verified |
 | View | Motion | Available | `slide.operation.contextmenu.open-transition-panel` | The transition panel opens |
 | View | Comments | Available | `slide.operation.open-comment-panel` | The comment panel opens |
+| View | Slide size | Available to editors | The presentation Facade applies the native Standard (4:3) or Widescreen (16:9) preset. | Both ratios survive a reload |
 | View | Show ruler | Available | `slide.operation.contextmenu.toggle-ruler` | The command succeeds |
 | View | Show speaker notes | Available | `slide.operation.contextmenu.open-speaker-notes-dialog` | The speaker notes dialog opens |
 | View | Objects on this slide | Added | `slide.operation.contextmenu.open-object-list-panel`, the SDK's layer panel | The layer panel opens |
@@ -36,6 +37,7 @@ Compared with Google Slides, whose menu structure was read from the live product
 | Insert | Comment | Available | `slide.operation.start-comment-placement`; the place is then picked on the canvas | The command succeeds |
 | Insert | New slide | Available | `appendSlide` | End-to-end test |
 | Insert | SmartArt | Adapted | The SDK layout gallery replaces Diagram. `slide.operation.insert.smart-art` inserts an editable shape on the active slide and retains the chosen category. | [Editor test](../../../tests/editors.spec.ts) |
+| Insert | Symbol, Emoji | Available | Choose a character in the SDK picker, then click the slide to place the text. | Both text boxes survive a reload |
 | Insert | Word art, Video, Audio, Slide numbers | Disabled | Not in the SDK | |
 | Format | Text › bold, italic, underline, strikethrough, font size | Available | `setBold` and the like on selected text shapes, or `SetInlineFormat*` while editing text; activates when text is selected or edited | Verified |
 | Format | Align & indent | Available | `setHorizontalAlign`, `setVerticalAlign` (and `Align*Command` while editing text); activates when text is selected or edited | Verified |
@@ -43,7 +45,8 @@ Compared with Google Slides, whose menu structure was read from the live product
 | Format | Bullets & numbering | Available | The document list commands; activates while editing text inside a shape | Verified |
 | Format | Format options | Available | `slide.operation.contextmenu.open-shape-panel`; activates when an object is selected | The shape panel has fill and position |
 | Format | Table, Borders & lines, Clear formatting | Disabled | Not in the SDK | |
-| Format | Image | Disabled | Planned; the SDK can crop pictures | |
+| Format | Image › Crop | Available for one selected image | Drag the crop handles and click the blank page margin to finish. | The snapshot retains the left crop |
+| Format | SmartArt | Available for one selected diagram | The SDK supplies the node actions, selection restrictions and galleries. The workspace opens each gallery from a vertical submenu. | A changed layout, color, style and added node survive a reload |
 | Slide | New slide, Create a slide | Available | `appendSlide`, 8 built-in layouts | Verified |
 | Slide | Duplicate slide | Available | `AddSlidePageCommand`, copying the current slide's data | Slides 1 → 2, and the copy has the original's 2 objects |
 | Slide | Delete slide | Available | `RemoveSlidePageCommand`; the last slide stays | The slide is back after delete and undo |
@@ -64,6 +67,8 @@ Compared with Google Slides, whose menu structure was read from the live product
 | Tools | Protect masters and layouts | Available | `slide.operation.open-permission-panel` opens who may change the masters and layouts. A slide and an object are protected from their own menus | Not in Google Slides; ours (PP1, [protected parts](../editor.md#protected-parts-pp1)) |
 | Tools | Accessibility | Disabled | Not in the SDK | |
 | Top level | Extensions | Absent | Google's own | |
+
+The SmartArt design submenu measured 260 × 479 px at both 1440 × 900 and 1000 × 620 in Chrome, with 32 px rows. It scrolls vertically when space is tight. The last command, Convert to shapes, is visible at 1000 × 620.
 
 The SmartArt picker uses the SDK's own previews and category names in all three editors. At 1440 × 900 in Chrome, the submenu measured 704 × 448 px in the light theme and 706 × 450 px with the dark theme's border.
 

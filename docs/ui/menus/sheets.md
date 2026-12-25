@@ -65,6 +65,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | Tables | Available | `sheet.operation.open-table-selector` | "Select table range" appears |
 | Chart | Available | Opens `SheetChartDialog` pre-filled with the selected or auto-expanded continuous data range and 45 distinct multi-color miniature chart thumbnails driven by Univer Pro's `ChartThemeService` palette across the full categorized `CHART_TYPE_CATALOG`; inserts via `sheet.command.insert-chart` and opens the native Chart Editor sidebar (`sheet.operation.open-chart-panel`) | Verified |
 | Pivot table | Available | `sheet.operation.open-pivot-table-range-selector-panel` | "Insert pivot table" appears |
+| Pivot chart | Available | With pivot table opens the SDK range and placement dialog. Chart only uses the selected range on the current sheet. | The pivot chart editor shows the selected fields and both chart types persist |
 | Sparkline | Added | `sheet.operation.open-sparkline-selector`. Google uses the `SPARKLINE` function; this follows Excel's entry | The sparkline range selector appears |
 | Image › in cell, over cells | Available | `sheet.command.insert-cell-image`, `sheet.command.insert-float-image` | After a file is chosen `getImages()` is 1, and the cell's data holds the picture |
 | Drawing | Adapted | Opens Univer Pro's categorized shape gallery (`ShapePickerPanel`) via `sheet.command.menu-insert-shape` | Verified |

@@ -138,16 +138,16 @@ Import and export of Office and PDF files need the workspace server.
 
 Docs and Smart Docs are two products because the SDK's switch between the paged and the pageless format drops headers, footers and other paged content. Footnotes, breaks and headers exist only in Docs; columns only in Smart Docs.
 
-### Desktop controls still missing from the workspace menus
+### Desktop controls backed by Univer
 
-The workspace replaces the native ribbon in these editors. This comparison covers the top menus and toolbar in Univer `1.7.0-alpha.2`. Context menus, floating controls and phone layouts have separate entry points.
+The workspace replaces the native ribbon. These entries use Univer `1.7.0-alpha.2` commands, galleries and editors. The comparison covers the desktop menus and toolbar. Context menus, floating controls and phone layouts have separate entry points.
 
-| Editor | SDK controls without a matching workspace entry | SDK reference |
+| Editor | Workspace entries | Verification in [the editor tests](../../tests/editors.spec.ts) |
 | --- | --- | --- |
-| [Sheets](menus/sheets.md) | Insert a pivot chart. The existing Pivot table action creates a table. | `sheet.command.menu-insert-pivot-chart` |
-| [Docs and Smart Docs](menus/docs.md) | Symbol and emoji pickers, calculated formula editor. Equation opens the LaTeX editor. | `doc.menu.insert-symbol`, `doc.menu.insert-emoji`, `docs-formula.operation.open-editor` |
-| [Slides](menus/slides.md) | Page size, symbols and emoji. Format › Image is disabled. The SmartArt gallery inserts diagrams, but the design ribbon for changing their layout and style is absent. | `slide.command.set-slide-page-size`, `slide.menu.insert.symbol`, `slide.menu.insert.emoji`, `slide.operation.open-image-crop`, SmartArt ribbon |
-| [PDF](menus/pdf-base-board.md) | Ink color, Text and View tool modes, table themes, vertical cell alignment and cell fill | `pdf.menu.tool.ink-options`, `pdf.command.set-tool-mode`, `pdf.menu.table.theme`, `pdf.menu.table.vertical-align`, `pdf.menu.table.fill` |
+| [Sheets](menus/sheets.md) | Insert › Pivot chart | The saved chart references a table or an independent pivot cache. |
+| [Docs and Smart Docs](menus/docs.md) | Insert › SmartArt, Symbol, Emoji, Content controls and Data formula | Reopen the file and check the diagram, characters, control type or formula and calculated value. Data formula requires local storage. The collaboration runtime rejects the formula resource mutation. |
+| [Slides](menus/slides.md) | Insert › SmartArt, Symbol and Emoji, Format › SmartArt and Image › Crop, View › Slide size | Check the layout, style, color, node count, characters, crop and page size after reopening. |
+| [PDF](menus/pdf-base-board.md) | Organize pages, Text and View modes, Ink color, table theme, vertical alignment and cell background | Check the page count, pending text, selected mode, ink and table cell styles. |
 
 ## The menu rule
 
