@@ -34,6 +34,24 @@
   color: var(--ow-color-on-surface);
 }
 
+.office-smart-art-actions {
+  min-inline-size: 260px;
+  padding-block: 6px;
+  max-block-size: var(--available-height);
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.office-native-panel, .office-gallery-panel {
+  box-sizing: border-box;
+  max-inline-size: calc(100vw - 24px);
+  max-block-size: var(--available-height);
+  overflow: auto;
+}
+.office-native-panel {
+  padding: 8px;
+}
+
 .office-shape-gallery {
   box-sizing: border-box;
   inline-size: 352px;

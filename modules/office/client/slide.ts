@@ -10,11 +10,11 @@ import {
 } from "@univerjs/core";
 import { UnitAction } from "@univerjs/protocol";
 import { FUniver } from "@univerjs/core/facade";
-import { isConnectorShape, ShapeArrowTypeEnum, ShapeFillEnum, ShapeLineTypeEnum, ShapeTypeEnum } from "@univerjs-pro/engine-shape";
+import { isConnectorShape, isSmartArtShapeData, ShapeArrowTypeEnum, ShapeFillEnum, ShapeLineTypeEnum, ShapeTypeEnum } from "@univerjs-pro/engine-shape";
 import { UniverLicensePlugin } from "@univerjs-pro/license";
 import {
   AddSlidePageCommand, createSlideByLayout, RemoveSlidePageCommand, setSlidePermissionValue, SetSlideZoomRatioOperation,
-  PageElementTypeEnum, PlaceholderTypeEnum, resolveSlideElementTextDocument, SlidePageLayoutTypeEnum, UniverSlidesPlugin, type ISlideData,
+  PageElementTypeEnum, PlaceholderTypeEnum, resolveSlideElementTextDocument, SlidePageLayoutTypeEnum, SlidePageSizePresetEnum, UniverSlidesPlugin, type ISlideData,
 } from "@univerjs-pro/slides";
 import type { FSlide } from "@univerjs-pro/slides/facade";
 import { UniverSlidesChartPlugin } from "@univerjs-pro/slides-chart";
@@ -274,6 +274,10 @@ export interface SlideSession extends EditorSession {
   /** Runs an SDK operation that takes the active slide as its target, such as opening one of its panels. */
   onSlide: (operation: string) => unknown;
   // Selection state on the active slide, used to enable/disable context-dependent menus and toolbar controls.
+  pageSizePreset: () => SlidePageSizePresetEnum | undefined;
+  setPageSize: (preset: SlidePageSizePresetEnum) => void;
+  selectedImage: () => { unitId: string; subUnitId: string; drawingId: string } | undefined;
+  hasSmartArt: () => boolean;
   selectedCount: () => number;
   selectedGroupCount: () => number;
   isEditingText: () => boolean;
@@ -464,6 +468,10 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
     function selectedElements() {
       const slide = deck.getActiveSlide();
       return slide ? selectedIds().flatMap((id) => slide.getElementById(id) ?? []) : [];
+    }
+    function selectedElement() {
+      const ids = selectedIds();
+      if (ids.length === 1) return deck.getActiveSlide()?.getData().elements[ids[0]];
     }
     function selectedTexts() {
       const slide = deck.getActiveSlide();
@@ -815,6 +823,26 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
           ? "slide.operation.presentation.start-dual-screen"
           : "slide.operation.presentation.start";
         return api.executeCommand(operation, { unitId: file.id, fromBeginning });
+      },
+      pageSizePreset: () => {
+        const { width, height } = deck.getPageSize();
+        const ratio = width / height;
+        if (Math.abs(ratio - 16 / 9) < 1e-6) return SlidePageSizePresetEnum.WideScreen16By9;
+        if (Math.abs(ratio - 4 / 3) < 1e-6) return SlidePageSizePresetEnum.Standard4By3;
+      },
+      setPageSize: (preset) => {
+        prepareSave();
+        deck.setPageSize({ preset });
+      },
+      selectedImage: () => {
+        const slide = deck.getActiveSlide();
+        if (slide && selectedElement()?.type === PageElementTypeEnum.Image) {
+          return { unitId: file.id, subUnitId: slide.getId(), drawingId: selectedIds()[0] };
+        }
+      },
+      hasSmartArt: () => {
+        const element = selectedElement();
+        return element?.type === PageElementTypeEnum.Shape && isSmartArtShapeData(element.shapeData);
       },
       selectedCount: () => selectedIds().length,
       selectedGroupCount,

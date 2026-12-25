@@ -45,7 +45,7 @@ test("every Office menu and submenu action declares an icon and a Chinese label"
   const hasIcon = (id: string) => iconIds.has(id) || prefixIcons.some((prefix) => id.startsWith(prefix));
   const menuRecord = menus as Record<string, string>;
 
-  const menuFiles = ["shared.ts", "sheet.menus.ts", "doc.menus.ts", "slide.menus.ts", "base.ts", "board.ts", "pdf.ts"];
+  const menuFiles = ["shared.ts", "sheet.menus.ts", "doc.menus.ts", "slide.menus.ts", "NativeMenu.tsx", "SmartArtGallery.tsx", "SlideSmartArtMenu.tsx", "base.ts", "board.ts", "pdf.ts"];
   const topMenus = new Set(["file", "edit", "view", "insert", "format", "data", "slide", "arrange", "tools", "help"]);
   const literalLists = [
     /^file\.language\./, /^view\.zoom\./, /^format\.size\./, /^format\.text\.size\.\d/,

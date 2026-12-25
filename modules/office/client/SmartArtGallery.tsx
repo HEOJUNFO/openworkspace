@@ -4,6 +4,7 @@ import type { Injector } from "@univerjs/core";
 import { MessageType } from "@univerjs/design";
 import { connectInjector, IMessageService } from "@univerjs/ui";
 import { SmartArtLayoutGallery, type SMART_ART_LAYOUT_GALLERY_CATALOG } from "@univerjs-pro/shape-editor-ui";
+import { PickerPanel } from "./NativeMenu";
 import type { EditorContext, EditorSession } from "./session";
 
 type Layout = (typeof SMART_ART_LAYOUT_GALLERY_CATALOG)[number];
@@ -16,7 +17,7 @@ export function smartArtEntry<S extends EditorSession & { injector: Injector }>(
   return {
     id: "insert.diagram", label: "SmartArt", reason: "plugin",
     panel: session.commands.has(command)
-      ? ({ session: current, locale }, close) => <Gallery onSelect={async (layout) => {
+      ? ({ session: current, locale }, close) => <PickerPanel><Gallery onSelect={async (layout) => {
         close();
         current.prepareSave?.();
         const params = parameters(layout, current);
@@ -25,7 +26,7 @@ export function smartArtEntry<S extends EditorSession & { injector: Injector }>(
             type: MessageType.Warning, content: translate("workspace.thisActionIsUnavailableForThe", locale),
           });
         }
-      }}/>
+      }}/></PickerPanel>
       : undefined,
   };
 }

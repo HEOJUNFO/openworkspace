@@ -22,11 +22,14 @@ import {
   SetInlineFormatUnderlineCommand, SetParagraphNamedStyleCommand,
 } from "@univerjs/docs-ui";
 import { DocumentEditArea } from "@univerjs/engine-render";
+import { OpenDocFormulaEditorOperation } from "@univerjs-pro/docs-formula-ui";
+import { InsertSdtCommand, type InsertableSdtKind } from "@univerjs-pro/docs-sdt-ui";
 import { createSmartArtDataFromLayout, parseSmartArtCategory, ShapeTypeEnum } from "@univerjs-pro/engine-shape";
 import type { MenuEntry, MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
 import type { DocSession } from "./doc";
 import type { EditorContext } from "./session";
+import { characterEntries } from "./NativeMenu";
 import { ShapeGallery } from "./ShapeGallery";
 import { smartArtEntry } from "./SmartArtGallery";
 import { TableGridPicker } from "./TableGridPicker";
@@ -83,10 +86,11 @@ const alignIcons = {
   justify: AlignJustify,
 } as const;
 const sameSpacing = (current: number | undefined, target: number) => current !== undefined && Math.abs(current - target) < 0.02;
-// Content controls of the SDK, disabled until the SDK provides full inline editing support.
-const controls = [
+const controls: { kind: InsertableSdtKind; label: string }[] = [
   { kind: "text", label: "Plain text" }, { kind: "richText", label: "Rich text" }, { kind: "checkbox", label: "Checkbox" },
   { kind: "dropDownList", label: "Dropdown" }, { kind: "date", label: "Date" }, { kind: "picture", label: "Picture" },
+  { kind: "comboBox", label: "Combo box" }, { kind: "repeatingSection", label: "Repeating section" },
+  { kind: "group", label: "Group" }, { kind: "docPartObj", label: "Building block" },
 ];
 
 // Commands of the feature plugins, by ID.
@@ -226,8 +230,8 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
         command("insert.blocks.code", "Code block", commands.code),
         command("insert.blocks.quote", "Quote", commands.quote),
       ] },
-      { id: "insert.controls", label: "Content controls", reason: "unsupported", children: controls.map(({ kind, label }) =>
-        unavailable<Context>(`insert.controls.${kind}`, label, "unsupported")) },
+      { id: "insert.controls", label: "Content controls", children: controls.map(({ kind, label }) =>
+        command(`insert.controls.${kind}`, label, InsertSdtCommand, { params: { kind } })) },
       command("insert.link", "Link", commands.link, { shortcut: "Mod+K" }),
       // Univer's categorized shape gallery covers Google Docs' drawing insertion.
       {
@@ -265,6 +269,11 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
       }),
       command("insert.chart", "Chart", commands.chart),
       command("insert.equation", "Equation", commands.equation),
+      // The collaboration runtime rejects docs-formula.mutation.set-resource and leaves the whole edit pending.
+      session.collaboration
+        ? unavailable("insert.formula", "Data formula", "unsupported")
+        : command("insert.formula", "Data formula", OpenDocFormulaEditorOperation),
+      ...characterEntries(session, "doc.command.insert-special-character", value => ({ value })),
       "separator",
       command("insert.line", "Horizontal line", HorizontalLineCommand),
       { id: "insert.break", label: "Break", children: [

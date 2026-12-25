@@ -6,13 +6,16 @@ import {
   Baseline, Bold, Image, ImagePlus, Italic, Link, MessageSquarePlus, PaintRoller, Play, Plus, Presentation, Printer,
   SlidersHorizontal, Slideshow, Square, TransitionSlide, Type, Underline, UnfoldVertical, Upload,
 } from "@open-workspace/client-core/ui/icons";
-import { SlideCopySelectionOperation, SlideCutSelectionOperation } from "@univerjs-pro/slides-ui";
+import { SlidePageSizePresetEnum } from "@univerjs-pro/slides";
+import { OpenSlideImageCropOperation, SlideCopySelectionOperation, SlideCutSelectionOperation } from "@univerjs-pro/slides-ui";
 import { BulletListCommand, CheckListCommand, OrderListCommand } from "@univerjs/docs-ui";
 import { PasteCommand } from "@univerjs/ui";
 import type { MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
 import type { EditorContext } from "./session";
+import { characterEntries } from "./NativeMenu";
 import { ShapeGallery } from "./ShapeGallery";
+import { smartArtDesignEntry } from "./SlideSmartArtMenu";
 import { smartArtEntry } from "./SmartArtGallery";
 import { TableGridPicker } from "./TableGridPicker";
 import {
@@ -142,6 +145,14 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
       command("view.comments", "Comments", commands.commentPanel),
       "separator",
       unavailable("view.grid", "Grid view", "unsupported", "Mod+Alt+1"),
+      { id: "view.slide-size", label: "Slide size", blocked: ({ file }) => !can(file, "canEdit") && "access", children: [
+        { id: "view.slide-size.wide", label: "Widescreen (16:9)",
+          checked: ({ session }) => session.pageSizePreset() === SlidePageSizePresetEnum.WideScreen16By9,
+          run: ({ session }) => session.setPageSize(SlidePageSizePresetEnum.WideScreen16By9) },
+        { id: "view.slide-size.standard", label: "Standard (4:3)",
+          checked: ({ session }) => session.pageSizePreset() === SlidePageSizePresetEnum.Standard4By3,
+          run: ({ session }) => session.setPageSize(SlidePageSizePresetEnum.Standard4By3) },
+      ] },
       command("view.ruler", "Show ruler", commands.ruler),
       unavailable("view.guides", "Guides", "unsupported"),
       "separator",
@@ -170,6 +181,7 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
         }),
       },
       smartArtEntry(session, commands.smartArt, (layout) => ({ value: layout.galleryId })),
+      ...characterEntries(session, "slide.operation.insert.text-box", text => ({ text, fontSize: 18, fitToContent: true })),
       {
         id: "insert.table", label: "Table",
         panel: ({ session: current }, close) => createElement(TableGridPicker, {
@@ -241,7 +253,16 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
       ] },
       "separator",
       unavailable("format.table", "Table", "unsupported"),
-      unavailable("format.image", "Image", "planned"),
+      {
+        id: "format.image", label: "Image", blocked: ({ session }) => !session.selectedImage() && "selection",
+        children: [{
+          id: "format.image.crop", label: "Crop", reason: "plugin",
+          run: session.commands.has(OpenSlideImageCropOperation.id)
+            ? ({ session }) => session.commands.execute(OpenSlideImageCropOperation.id, session.selectedImage())
+            : undefined,
+        }],
+      },
+      smartArtDesignEntry(session),
       unavailable("format.borders", "Borders & lines", "unsupported"),
       "separator",
       command("format.options", "Format options", commands.formatOptions, needsSelection),
