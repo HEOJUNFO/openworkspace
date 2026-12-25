@@ -18,6 +18,23 @@ async function reopen(page: Page) {
   return downloadSnapshot(page);
 }
 
+for (const product of ["Docs", "Smart Docs", "Sheets", "Slides", "Smart Tables", "Whiteboard"]) {
+  test(`${product} opens and closes the localized Comments panel without changing the SDK sidebar snapshot`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await blank(page, product);
+    const comments = page.getByRole("button", { name: /^(Open )?comments$/i }).first();
+    const header = page.locator('[data-u-comp="sidebar"] header');
+    await comments.click();
+    await expect(header.getByText("Comments", { exact: true })).toBeVisible();
+    await header.getByRole("button").first().click();
+    await expect(header).toBeHidden();
+    await comments.click();
+    await expect(header.getByText("Comments", { exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const product of ["Docs", "Smart Docs"]) {
   test(`${product} enables SmartArt tools for the selected diagram and saves the design and nodes`, async ({ page }, info) => {
     await blank(page, product);
@@ -293,6 +310,35 @@ test("Sheets keeps shrink to fit, opens print layout and reapplies and clears a 
   expect((await criteria()).cachedFilteredOut).toEqual([1]);
   await menu(page, "Data", "Clear filter conditions");
   expect(await criteria()).toMatchObject({ filterColumns: [], cachedFilteredOut: [] });
+});
+
+test("Sheets extends a table when typing below it and keeps the new row after reopening", async ({ page }) => {
+  await blank(page, "Sheets");
+  const grid = page.locator('.univer-host canvas[id^="univer-sheet-main-canvas_"]');
+  await grid.click({ position: { x: 76, y: 35 } });
+  for (const city of ["City", "Rome", "Paris"]) {
+    await page.keyboard.type(city);
+    await page.keyboard.press("Enter");
+  }
+  await grid.click({ position: { x: 76, y: 35 } });
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("Shift+ArrowDown");
+  await menu(page, "Format", "Convert to table");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: /OK|Confirm/ }).click();
+  await expect(dialog).toBeHidden();
+  const address = page.locator('.univer-host [data-u-comp="defined-name"] input');
+  await address.fill("A4");
+  await address.press("Enter");
+  await expect(address).not.toBeFocused();
+  await page.keyboard.type("Berlin");
+  await page.keyboard.press("Enter");
+  await expect(address).toHaveValue("A5");
+  const snapshot = await reopen(page);
+  const id = snapshot.data.sheetOrder[0];
+  expect(snapshot.data.sheets[id].cellData[3][0].v).toBe("Berlin");
+  expect(JSON.parse(resource(snapshot, "SHEET_TABLE_PLUGIN"))[id].tables[0].range)
+    .toMatchObject({ startRow: 0, endRow: 3, startColumn: 0, endColumn: 0 });
 });
 
 for (const timeline of [false, true]) {
