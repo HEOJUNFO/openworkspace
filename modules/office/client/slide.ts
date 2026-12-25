@@ -10,7 +10,7 @@ import {
 } from "@univerjs/core";
 import { UnitAction } from "@univerjs/protocol";
 import { FUniver } from "@univerjs/core/facade";
-import { isConnectorShape, isSmartArtShapeData, ShapeArrowTypeEnum, ShapeFillEnum, ShapeLineTypeEnum, ShapeTypeEnum } from "@univerjs-pro/engine-shape";
+import { isConnectorShape, ShapeArrowTypeEnum, ShapeFillEnum, ShapeLineTypeEnum, ShapeTypeEnum } from "@univerjs-pro/engine-shape";
 import { UniverLicensePlugin } from "@univerjs-pro/license";
 import {
   AddSlidePageCommand, createSlideByLayout, RemoveSlidePageCommand, setSlidePermissionValue, SetSlideZoomRatioOperation,
@@ -278,7 +278,6 @@ export interface SlideSession extends EditorSession, SelectionTools {
   pageSizePreset: () => SlidePageSizePresetEnum | undefined;
   setPageSize: (preset: SlidePageSizePresetEnum) => void;
   selectedImage: () => { unitId: string; subUnitId: string; drawingId: string } | undefined;
-  hasSmartArt: () => boolean;
   selectedCount: () => number;
   selectedGroupCount: () => number;
   isEditingText: () => boolean;
@@ -843,10 +842,6 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
         if (slide && selectedElement()?.type === PageElementTypeEnum.Image) {
           return { unitId: file.id, subUnitId: slide.getId(), drawingId: selectedIds()[0] };
         }
-      },
-      hasSmartArt: () => {
-        const element = selectedElement();
-        return element?.type === PageElementTypeEnum.Shape && isSmartArtShapeData(element.shapeData);
       },
       selectedCount: () => selectedIds().length,
       selectedGroupCount,

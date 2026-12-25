@@ -31,23 +31,31 @@ export function smartArtEntry<S extends EditorSession & { injector: Injector }>(
   };
 }
 
+export const diagramTools = {
+  layout: { id: "format.smart-art.layout", label: "Layout" },
+  colors: { id: "format.smart-art.colors", label: "Change colors" },
+  styles: { id: "format.smart-art.styles", label: "SmartArt styles" },
+  reset: { id: "format.smart-art.reset", label: "Reset graphic" },
+  convert: { id: "format.smart-art.convert", label: "Convert to shapes" },
+};
+
 type Design = Pick<ISmartArtRibbonControlProps, "data" | "onSelectLayout" | "onSelectColor" | "onSelectStyle">;
 
 export function designGalleries<S extends EditorSession>(props: Design, close: () => void): MenuAction<EditorContext<S>>[] {
   const { data } = props;
   return [
     {
-      id: "format.smart-art.layout", label: "Layout",
+      ...diagramTools.layout,
       panel: () => <PickerPanel><SmartArtLayoutGallery selectedLayoutId={data.layout.id} selectedCategory={data.layout.category}
         onSelect={layout => { close(); props.onSelectLayout(layout); }}/></PickerPanel>,
     },
     {
-      id: "format.smart-art.colors", label: "Change colors",
+      ...diagramTools.colors,
       panel: () => <PickerPanel><SmartArtColorGallery selectedColorStyleId={data.style.colorStyleId}
         onSelect={color => { close(); props.onSelectColor(color); }}/></PickerPanel>,
     },
     {
-      id: "format.smart-art.styles", label: "SmartArt styles",
+      ...diagramTools.styles,
       panel: () => <PickerPanel><SmartArtQuickStyleGallery selectedStyleId={data.style.quickStyleId}
         onSelect={style => { close(); props.onSelectStyle(style); }}/></PickerPanel>,
     },
