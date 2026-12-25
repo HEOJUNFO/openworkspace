@@ -36,15 +36,15 @@ const put = `
 
 export function postgresFiles(database: PostgresDatabase): FilesRepository {
   const reads = ["access", "config", "organization"];
-  const files = catalog(database, reads);
-  const checklist = catalog(database, [...reads, "identity", "models", "setup"], true);
-  const minutes = catalog(database, [...reads, "identity", "minutes", "recording", "transcription"], true);
+  const canSearchUnicode = unicodeSearch();
+  const files = catalog(database, canSearchUnicode, reads);
+  const checklist = catalog(database, canSearchUnicode, [...reads, "identity", "models", "setup"], true);
+  const minutes = catalog(database, canSearchUnicode, [...reads, "identity", "minutes", "recording", "transcription"], true);
   return { ...files, checklistTransaction: checklist.atomically, minutesDocumentTransaction: minutes.atomically };
 }
 
 /** Only a checklist commit also holds the stores behind the registered setup probes, in the standard lock order. */
-function catalog(database: PostgresDatabase, reads: string[], bounded = false): FilesRepository {
-  const canSearchUnicode = unicodeSearch();
+function catalog(database: PostgresDatabase, canSearchUnicode: ReturnType<typeof unicodeSearch>, reads: string[], bounded = false): FilesRepository {
   return repositoryOf<FilesRepository & Required<Pick<FilesRepository, "catalogForReader" | "pooledBytes">>>(database, {
     async firstDayOwners(on, workspace, after, limit) {
       return (await on.query<{ user_id: string }>(`SELECT f.user_id FROM drive_first_day_files f
@@ -187,10 +187,17 @@ function catalog(database: PostgresDatabase, reads: string[], bounded = false): 
       "SELECT * FROM files WHERE workspace_id = $1 AND owner = $2 ORDER BY created_at, id", [workspace, owner])).rows.map(fileEntry),
     async catalogIds(on, workspace, after, limit, match) {
       if (match) {
-        const name = await canSearchUnicode(on) ? 'name COLLATE pg_catalog."und-x-icu"' : "name";
-        return (await on.query<{ id: string }>(
-          `SELECT id FROM files WHERE workspace_id=$1 AND id>$2 AND strpos(lower(${name}),$3)>0 AND ($4::text IS NULL OR kind=$4) ORDER BY id LIMIT $5`,
-          [workspace, after, match.query.toLowerCase(), match.type ?? null, limit])).rows.map(row => row.id);
+        const term = match.query.toLowerCase();
+        if (await canSearchUnicode(on)) {
+          return (await on.query<{ id: string }>(
+            `SELECT id FROM files WHERE workspace_id=$1 AND id>$2 AND strpos(lower(name COLLATE pg_catalog."und-x-icu"),$3)>0 AND ($4::text IS NULL OR kind=$4) ORDER BY id LIMIT $5`,
+            [workspace, after, term, match.type ?? null, limit])).rows.map(row => row.id);
+        }
+        // As in SQLite, retain names with non-ASCII letters until after the exact case check, and only then apply the limit.
+        const { rows } = await on.query<{ id: string; name: string }>(
+          `SELECT id, name FROM files WHERE workspace_id=$1 AND id>$2 AND (strpos(lower(name COLLATE "C"),$3)>0 OR octet_length(name)<>length(name)) AND ($4::text IS NULL OR kind=$4) ORDER BY id`,
+          [workspace, after, term, match.type ?? null]);
+        return rows.filter(row => row.name.toLowerCase().includes(term)).slice(0, limit).map(row => row.id);
       }
       return (await on.query<{ id: string }>("SELECT id FROM files WHERE workspace_id=$1 AND id>$2 ORDER BY id LIMIT $3", [workspace, after, limit])).rows.map(row => row.id);
     },

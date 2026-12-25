@@ -13,8 +13,8 @@ import pg from "pg";
  */
 
 export interface TestPostgres {
-  /** The address of a new, empty database. */
-  database(): Promise<string>;
+  /** The address of a new, empty database, in the server's locale or in "C", where lower() folds ASCII only. */
+  database(locale?: "C"): Promise<string>;
   /** Drop the databases made by this fixture while keeping its server available. */
   clear(): Promise<void>;
   stop(): Promise<void>;
@@ -68,9 +68,9 @@ export async function startTestPostgres(given = process.env.WORKSPACE_TEST_DATAB
     }
   }
   return {
-    async database() {
+    async database(locale) {
       const name = `workspace_test_${randomBytes(6).toString("hex")}`;
-      await run(admin, `CREATE DATABASE ${name}`);
+      await run(admin, `CREATE DATABASE ${name}${locale ? ` TEMPLATE template0 ENCODING 'UTF8' LOCALE '${locale}'` : ""}`);
       made.add(name);
       const url = new URL(admin);
       url.pathname = `/${name}`;

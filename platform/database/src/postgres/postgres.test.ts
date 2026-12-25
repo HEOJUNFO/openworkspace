@@ -187,6 +187,22 @@ filesRepositoryContract("postgres", async () => {
   await database.pool.query("INSERT INTO workspaces (id, name, created_at, created_by) VALUES ('other', 'Other', 1, 'test')");
   return postgresFiles(database);
 });
+
+test("postgres: without ICU, keyword candidates still ignore the case of accented letters", async () => {
+  const database = await openPostgres(await server.database("C"), workspaceMigrations);
+  opened.push(database);
+  // A server built without ICU has no such collation.
+  await database.pool.query('DROP COLLATION IF EXISTS pg_catalog."und-x-icu"');
+  const files = postgresFiles(database);
+  for (const [id, name] of [["a", "Übersicht 2026"], ["b", "Ökonomie"], ["c", "ÜBERSICHT alt"], ["d", "Report"], ["e", "übersicht neu"]]) {
+    await files.put("default", "ada", { id, name, kind: "doc", parentId: null, createdAt: 1, modifiedAt: 1 });
+  }
+  for (const query of ["Übersicht", "übersicht"]) {
+    assert.deepEqual(await files.catalogIds("default", "", 2, { query, type: "doc" }), ["a", "c"]);
+    assert.deepEqual(await files.catalogIds("default", "c", 2, { query, type: "doc" }), ["e"]);
+  }
+  assert.deepEqual(await files.catalogIds("default", "", 5, { query: "REPORT" }), ["d"]);
+});
 accessRepositoryContract("postgres", async () => {
   const database = await fresh();
   await database.pool.query("INSERT INTO workspaces (id, name, created_at, created_by) VALUES ('other', 'Other', 1, 'test')");
