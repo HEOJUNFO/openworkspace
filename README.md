@@ -544,7 +544,7 @@ Open Workspace is licensed under [Apache 2.0](LICENSE).
 
 ### Univer Office SDK
 
-[Univer](https://github.com/dream-num/univer) provides a free license for Open Workspace on `localhost`, `127.*`, `10.*`, `172.*`, and `192.*`.
+[Univer](https://github.com/dream-num/univer) provides a free license for Open Workspace on `localhost`, `127.*`, `10.*`, `172.*`, and `192.*` under its [free license for designated products](https://univer.ai/legal/free-license-designated-products/).
 
 The license is issued and renewed automatically, with no manual setup required.
 
