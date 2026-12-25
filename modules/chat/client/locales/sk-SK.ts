@@ -588,6 +588,7 @@ export default {
   "chat.searchResults": "Výsledky vyhľadávania",
   "chat.searchWords": "Slová",
   "chat.send": "Poslať správu",
+  "chat.sendFiles": "{count, plural, =0 {Odoslať súbory} one {Odoslať # súbor} few {Odoslať # súbory} other {Odoslať # súborov}}",
   "chat.sendAnyway": "Odoslať bez zdieľania",
   "chat.sending": "Odosiela sa…",
   "chat.shareAndSend": "Zdieľať a odoslať",

@@ -588,6 +588,7 @@ export default {
   "chat.searchResults": "検索結果",
   "chat.searchWords": "語句",
   "chat.send": "メッセージを送信",
+  "chat.sendFiles": "{count, plural, =0 {ファイルを送信} other {# 件のファイルを送信}}",
   "chat.sendAnyway": "共有せずに送信",
   "chat.sending": "送信中…",
   "chat.shareAndSend": "共有して送信",

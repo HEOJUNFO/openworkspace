@@ -588,6 +588,7 @@ export default {
   "chat.searchResults": "Kết quả tìm kiếm",
   "chat.searchWords": "Từ",
   "chat.send": "Gửi tin nhắn",
+  "chat.sendFiles": "{count, plural, =0 {Gửi tệp} other {Gửi # tệp}}",
   "chat.sendAnyway": "Gửi mà không chia sẻ",
   "chat.sending": "Đang gửi…",
   "chat.shareAndSend": "Chia sẻ và gửi",

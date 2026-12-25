@@ -588,6 +588,7 @@ export default {
   "chat.searchResults": "Resultados da pesquisa",
   "chat.searchWords": "Palavras",
   "chat.send": "Enviar mensagem",
+  "chat.sendFiles": "{count, plural, =0 {Enviar arquivos} one {Enviar # arquivo} other {Enviar # arquivos}}",
   "chat.sendAnyway": "Enviar sem compartilhar",
   "chat.sending": "Enviando…",
   "chat.shareAndSend": "Compartilhar e enviar",

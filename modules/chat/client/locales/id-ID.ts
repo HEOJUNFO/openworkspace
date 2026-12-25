@@ -588,6 +588,7 @@ export default {
   "chat.searchResults": "Hasil penelusuran",
   "chat.searchWords": "Kata",
   "chat.send": "Kirim pesan",
+  "chat.sendFiles": "{count, plural, =0 {Kirim file} other {Kirim # file}}",
   "chat.sendAnyway": "Kirim tanpa membagikan",
   "chat.sending": "Mengirim…",
   "chat.shareAndSend": "Bagikan dan kirim",

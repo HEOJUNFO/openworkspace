@@ -588,6 +588,7 @@ export default {
   "chat.searchResults": "검색 결과",
   "chat.searchWords": "단어",
   "chat.send": "메시지 보내기",
+  "chat.sendFiles": "{count, plural, =0 {파일 전송} other {파일 #개 전송}}",
   "chat.sendAnyway": "공유하지 않고 보내기",
   "chat.sending": "보내는 중…",
   "chat.shareAndSend": "공유 및 전송",

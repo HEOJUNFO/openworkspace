@@ -254,6 +254,7 @@ export default {
   "chat.addButton": "添加",
   "chat.addEmoji": "添加表情符号",
   "chat.addFromDrive": "从云端硬盘添加",
+  "chat.sendFiles": "{count, plural, =0 {发送文件} other {发送 # 个文件}}",
   "chat.addPeople": "添加成员",
   "chat.addPeopleField": "按姓名或电子邮件地址添加成员",
   "chat.addReaction": "添加回应",

@@ -588,6 +588,7 @@ export default {
   "chat.searchResults": "搜尋結果",
   "chat.searchWords": "字詞",
   "chat.send": "傳送訊息",
+  "chat.sendFiles": "{count, plural, =0 {傳送檔案} other {傳送 # 個檔案}}",
   "chat.sendAnyway": "直接傳送，不分享",
   "chat.sending": "正在傳送…",
   "chat.shareAndSend": "分享並傳送",

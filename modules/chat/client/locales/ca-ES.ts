@@ -588,6 +588,7 @@ export default {
   "chat.searchResults": "Resultats de cerca",
   "chat.searchWords": "Paraules",
   "chat.send": "Envia un missatge",
+  "chat.sendFiles": "{count, plural, =0 {Envia fitxers} one {Envia # fitxer} other {Envia # fitxers}}",
   "chat.sendAnyway": "Envia sense compartir",
   "chat.sending": "S’està enviant…",
   "chat.shareAndSend": "Comparteix i envia",

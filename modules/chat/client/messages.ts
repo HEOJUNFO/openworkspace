@@ -251,6 +251,7 @@ export default {
   "chat.addButton": "Add",
   "chat.addEmoji": "Add emoji",
   "chat.addFromDrive": "Add from Drive",
+  "chat.sendFiles": "{count, plural, =0 {Send files} one {Send # file} other {Send # files}}",
   "chat.addPeople": "Add people",
   "chat.addPeopleField": "Add people by name or email",
   "chat.addReaction": "Add reaction",
