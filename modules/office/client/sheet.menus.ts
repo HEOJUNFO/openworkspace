@@ -79,6 +79,7 @@ const commands = {
   deleteNote: "sheet.command.delete-note",
   chart: "sheet.command.menu-insert-chart",
   pivot: "sheet.operation.open-pivot-table-range-selector-panel",
+  pivotChart: "sheet.command.menu-insert-pivot-chart",
   sparkline: "sheet.operation.open-sparkline-selector",
   shape: "sheet.command.menu-insert-shape",
   floatImage: "sheet.command.insert-float-image",
@@ -265,6 +266,10 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
         : undefined,
     },
     { id: "insert.pivot", label: "Pivot table", reason: "plugin", run: openSelector(session, commands.pivot) },
+    { id: "insert.pivot-chart", label: "Pivot chart", children: [
+      command("insert.pivot-chart.with-table", "With pivot table", commands.pivotChart, { params: { mode: "withPivotTable" } }),
+      command("insert.pivot-chart.only", "Chart only", commands.pivotChart, { params: { mode: "chartOnly" } }),
+    ] },
     { id: "insert.sparkline", label: "Sparkline", reason: "plugin", run: openSelector(session, commands.sparkline) },
     { id: "insert.image", label: "Image", children: [
       command("insert.image.cell", "Insert image in cell", commands.cellImage),
