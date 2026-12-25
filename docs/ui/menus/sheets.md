@@ -36,7 +36,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | --- | --- | --- | --- |
 | Undo, Redo | Available | Facade `undo`, `redo` | Verified |
 | Cut, Copy, Paste | Available | `CutCommand`, Facade `copy`, `paste` | ⚠ A headless browser has no clipboard permission |
-| Paste special › Values only, Format only, Column widths only, All except borders | Available | The four SDK clipboard commands | ⚠ The same |
+| Paste special › Values only, Format only, Column widths only, All except borders | Available | The four SDK clipboard commands | With a controlled HTML clipboard, Column widths only changed the width to 172 px without inserting a value. All except borders pasted bold text and left out the border. |
 | Delete › Values, rows, columns, Cells and shift up/left | Available | `ClearSelectionContentCommand` and four more commands | Verified |
 | Delete › Notes | Available | `sheet.command.delete-note` | Notes 1 → 0 |
 | Find and replace | Available | `ui.operation.open-replace-dialog` | The dialog has the find and the replace input |

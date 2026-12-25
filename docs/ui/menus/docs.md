@@ -77,7 +77,7 @@ Compared with Google Docs, whose menu structure was read from the live product o
 | Tools | Protect sections | Available | `doc.operation.open-permission-panel` opens the list of sections, each with who may change it. A paragraph is protected from its own menu | Not in Google Docs' menus; ours (PP1, [protected parts](../editor.md#protected-parts-pp1)) |
 | Tools | Compare documents, Voice typing and others | Absent | Google's own, or nothing to map to | |
 
-In Chrome at 1440 × 900, the header and footer submenu measured 240 × 208 px and Equation measured 240 × 364 px. The SDK filters the groups and actions. The workspace uses its existing Format menu and the same 32 px rows as Slides. SmartArt has no direct Google Docs equivalent.
+In Chrome at 1440 × 900, the header and footer submenu measured 240 × 208 px and Equation measured 240 × 364 px. For a single diagram, the Simplified Chinese SmartArt menu measured 240 × 221 px in the Google pack and 240 × 205 px in the Slack pack. The SDK filters the groups and actions. The workspace uses its existing Format menu and the same 32 px rows as Slides. SmartArt has no direct Google Docs equivalent.
 
 ## Toolbar
 
