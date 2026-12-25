@@ -4,6 +4,7 @@
  * (platform/core/src/file-sending.ts).
  */
 import type { FilePickerOptions } from "@open-workspace/core/file-sending";
+import { fileTypeOf } from "@open-workspace/core/file-query";
 import { isContainer, trashedIds, type FileAccess, type WorkspaceFile as Entry } from "@open-workspace/core/files";
 
 /** A file as the page has it (model.ts): from the server, with whose it is and whether it was shared. */
@@ -79,6 +80,12 @@ const newest = (file: WorkspaceFile) => file.openedAt ?? file.savedAt ?? file.mo
 const byName = (left: WorkspaceFile, right: WorkspaceFile) => left.name.localeCompare(right.name);
 /** Folders first, then by name, as Drive lists a folder. */
 const inFolderOrder = (left: WorkspaceFile, right: WorkspaceFile) => Number(right.kind === "folder") - Number(left.kind === "folder") || byName(left, right);
+
+/** Filter before taking the recent-file limit. Keep containers navigable when browsing a place. */
+export function filterByType(files: WorkspaceFile[], type: string | undefined, searching: boolean) {
+  if (!type) return files;
+  return files.filter(file => isContainer(file.kind) ? !searching : fileTypeOf(file) === type);
+}
 
 /**
  * The rows of a tab, in `folder` when one is open. Recent is the person's files by when they last opened or changed

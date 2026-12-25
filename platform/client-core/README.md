@@ -27,6 +27,8 @@ Header panels and contextual actions that watch availability events also recheck
 
 ## Offers to others
 
+- `files/PickerControls` supplies the search field, file type chips, cover card and grid navigation shared by Meet and the [Drive picker](../../docs/ui/drive.md#the-shared-picker-od3) (OD3, discuss). `FilePicker` defaults to the list. Callers can enable previews and supply a separate confirmation action for selected files.
+
 For PEO-002, an app can register a `Fact` and `Action` together through `registerPersonSection`. They appear in the details list and action bar of a resolved directory card. The app owns availability and keeps both in sync with the viewer's permissions.
 
 Use `ui/DateRangeField` for calendar-day selection (G3, G5, prepare). `DateRangeField` keeps each native input and its label together with the shared calendar. Use `DateRangeFields` for paired filters. The picker returns ordered civil dates and tracks a draft locally until selection is complete. A host supplies bounds, the initial mode and, for appointments, a duration summary. See [date selection](../../docs/ui/calendar.md#date-selection).

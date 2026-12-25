@@ -37,10 +37,11 @@ export const skinClasses: readonly string[] = [
   "editor-titlerow", "editor-toast", "editor-tool", "editor-view-only", "emb-back", "emb-canvas", "emb-editor", "emb-file",
   "emb-files", "emb-message", "emb-picker", "emb-primary", "emb-search", "emb-tabs", "error", "expanded", "file-cover",
   "file-cover-icon",
-  "fp-access", "fp-actions", "fp-again", "fp-body", "fp-check", "fp-choices", "fp-close", "fp-count", "fp-dialog", "fp-error", "fp-folder", "fp-foot",
-  "fp-head", "fp-icon", "fp-lacking", "fp-link", "fp-list", "fp-name", "fp-note", "fp-open", "fp-over", "fp-path",
-  "fp-primary", "fp-radio", "fp-role", "fp-row", "fp-search", "fp-sent", "fp-status", "fp-tab", "fp-tabs", "fp-text", "fp-tone-doc", "fp-tone-media", "fp-tone-sheet", "fp-tone-slide",
-  "fp-upload", "fp-warning", "fp-when", "fp-where", "fp-why",
+  "fp-access", "fp-actions", "fp-again", "fp-body", "fp-card", "fp-card-check", "fp-card-name", "fp-check", "fp-choice", "fp-choices",
+  "fp-count", "fp-cover", "fp-dialog", "fp-error", "fp-folder", "fp-foot", "fp-grid", "fp-head", "fp-icon", "fp-lacking",
+  "fp-link", "fp-list", "fp-name", "fp-note", "fp-open", "fp-over", "fp-path", "fp-primary", "fp-query", "fp-radio",
+  "fp-role", "fp-row", "fp-selected", "fp-sent", "fp-status", "fp-tab", "fp-tabs", "fp-text", "fp-tone-doc", "fp-tone-media",
+  "fp-tone-sheet", "fp-tone-slide", "fp-tools", "fp-types", "fp-upload", "fp-warning", "fp-when", "fp-where", "fp-why",
   "gc-card", "gc-count", "gc-description", "gc-hidden", "gc-member", "gc-members", "gc-name", "group", "icon-button", "is-chosen", "is-disabled", "is-dragging", "label", "labeled", "list", "me", "mention-notice", "mention-notice-text", "mention-notice-undo", "menus-hidden", "message", "move-list",
   "move-place", "nested", "ob-avatar-actions", "ob-avatar-panel", "ob-avatar-preview", "ob-badge", "ob-button",
   "ob-button-danger", "ob-email", "ob-field", "ob-guest-banner", "ob-header-meta", "ob-lock-badge",
@@ -146,7 +147,7 @@ export const skinClasses: readonly string[] = [
  * The data attributes a skin may select on: the form factor and the print restriction the frames set, and the states
  * the behavior kit (Base UI) sets on its parts.
  */
-export const skinAttributes: readonly string[] = ["data-active", "data-after", "data-app", "data-axis", "data-before", "data-between", "data-checked", "data-compact", "data-copy", "data-disabled", "data-dual", "data-edge", "data-empty", "data-ending-style", "data-form-factor", "data-frame", "data-highlighted", "data-initial", "data-launcher-size", "data-outside", "data-ow-pending", "data-panel", "data-panel-expanded", "data-phone-review", "data-picked", "data-popup-open", "data-preview", "data-print-restricted", "data-rail-collapsed", "data-selected", "data-shell-mode", "data-size", "data-starting-style", "data-state", "data-template", "data-theme", "data-tone", "data-tool", "data-tools-only", "data-variant", "data-width"];
+export const skinAttributes: readonly string[] = ["data-active", "data-after", "data-app", "data-axis", "data-before", "data-between", "data-checked", "data-compact", "data-copy", "data-disabled", "data-dual", "data-edge", "data-empty", "data-ending-style", "data-form-factor", "data-frame", "data-highlighted", "data-initial", "data-launcher-size", "data-outside", "data-ow-pending", "data-padded", "data-panel", "data-panel-expanded", "data-phone-review", "data-picked", "data-popup-open", "data-preview", "data-print-restricted", "data-rail-collapsed", "data-selected", "data-shell-mode", "data-size", "data-starting-style", "data-state", "data-template", "data-theme", "data-tone", "data-tool", "data-tools-only", "data-variant", "data-width"];
 
 /** The rule preludes of a stylesheet: what stands before each block, without comments and quoted text. */
 function preludes(css: string): string[] {
