@@ -13,6 +13,7 @@ import type { MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
 import type { EditorContext } from "./session";
 import { ShapeGallery } from "./ShapeGallery";
+import { smartArtEntry } from "./SmartArtGallery";
 import { TableGridPicker } from "./TableGridPicker";
 import {
   accessibilityEntry, commandEntry, driveImageEntry, driveImageTool, exportEntry, noExport, notificationSettingsEntry,
@@ -62,6 +63,7 @@ const commands = {
   commentPanel: "slide.operation.open-comment-panel",
   comment: "slide.operation.start-comment-placement",
   chart: "slide.operation.insert.open-chart-dialog",
+  smartArt: "slide.operation.insert.smart-art",
   link: "shape-text.operation.show-hyper-link-edit-popup",
   paragraph: "sidebar.operation.doc-paragraph-setting-panel",
   paintFormat: "ui.operation.activate-format-painter",
@@ -167,7 +169,7 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
           onSelect: (shape) => void current.addShape(shape),
         }),
       },
-      unavailable("insert.diagram", "Diagram", "planned"),
+      smartArtEntry(session, commands.smartArt, (layout) => ({ value: layout.galleryId })),
       {
         id: "insert.table", label: "Table",
         panel: ({ session: current }, close) => createElement(TableGridPicker, {

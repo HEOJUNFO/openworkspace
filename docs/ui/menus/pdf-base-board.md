@@ -15,7 +15,8 @@ The menu structure follows this application's Docs and Slides, plus the SDK's PD
 | Edit | Cut, Copy, Paste | Available | `CutCommand`, `CopyCommand`, `PasteCommand` (handled by `PdfClipboardService`, allowing cross-page cut/paste) | Verified |
 | Edit | Delete | Available (selection-gated) | `pdf.command.delete-selection` | Disabled when nothing is selected |
 | Edit | Find and replace | Disabled | `pdf.operation.open-search` is a stub in the SDK | |
-| View | Page thumbnails, Annotations, Continuous scrolling | Available | `pdf.operation.toggle-view` (checked reflects live view state) | The command succeeds |
+| View | Organize pages | Available | The menu and toolbar call `pdf.command.set-page-view` to commit the active edit before opening the SDK page organizer. The same controls return to the canvas. | [Editor test](../../../tests/editors.spec.ts) |
+| View | Annotations, Continuous scrolling | Available | `pdf.operation.toggle-view` (checked reflects live view state) | The command succeeds |
 | View | Properties panel | Available | `pdf.operation.toggle-inspector` (checked reflects live panel state) | The panel shows the selected object's line width, position and layer |
 | View | Zoom | Available | `pdf.operation.set-zoom-ratio` | The command succeeds |
 | View | Comments | Disabled | The SDK has no comment interface for PDF | |
@@ -28,12 +29,14 @@ The menu structure follows this application's Docs and Slides, plus the SDK's PD
 | Format | Image › Rotate clockwise 90°, Rotate counter-clockwise 90°, Flip horizontally, Flip vertically | Available (image selection-gated) | `pdf.command.rotate-image-selection`, `pdf.command.flip-selection`; disabled when no editable image is selected | Verified |
 | Arrange | Order › Bring forward, Send backward | Available (overlay selection-gated) | `pdf.command.arrange-selection` | Disabled when no editable overlay object is selected |
 | Arrange | Flip › Flip horizontally, Flip vertically | Available (selection-gated) | `pdf.command.flip-selection` | Disabled when no editable image or overlay object is selected |
-| Tools | Select, Highlight, Underline, Strikethrough, Draw | Available | `pdf.operation.set-tool-mode` (checked reflects active mode, with menu icons) | All five modes switch |
+| Tools | Select, Highlight, Underline, Strikethrough, Draw | Available | `pdf.command.set-tool-mode` switches tools on the canvas. The tools are disabled while organizing pages. | |
 | Tools | Clear drawings on this page | Available | `pdf.command.clear-active-page-ink` | Verified |
 | Tools | Notification settings | Available (needs the workspace server) | Shared `FileNotificationDialog` | |
 | Tools | Accessibility | Disabled | Not in the SDK | |
 
-Toolbar: undo, redo, print | zoom | select, highlight, underline, strikethrough, draw | text box, image, page | align.
+Toolbar: undo, redo, print | zoom, organize pages | select, highlight, underline, strikethrough, draw | text box, image, page | align.
+
+At 1440 × 900 in Chrome with Simplified Chinese labels, Organize pages measured 80 × 30 px. The organizer fills the editor below the toolbar. It keeps the SDK's thumbnail actions for copying, moving, rotating and deleting pages.
 
 An existing PDF opens after the workspace server has converted it. Without the server only a new blank PDF can be edited.
 

@@ -28,6 +28,7 @@ Compared with Google Docs, whose menu structure was read from the live product o
 | Insert | Smart chips | Disabled | Shown as disabled "Content controls" submenu until the SDK provides full inline editing support | |
 | Insert | Link | Available | `doc.operation.show-hyper-link-edit-popup`. Text has to be selected first; the SDK does not insert a link at the cursor | With 5 characters selected, `url: https://example.com` is written |
 | Insert | Drawing | Adapted | Univer Pro's full categorized shape gallery (`ShapePickerPanel`) calling `doc.command.menu-insert-shape` | Verified |
+| Insert | SmartArt | Added | Docs and Smart Docs use the [Slides gallery](slides.md). The drawing command inserts an inline SmartArt shape at the cursor. It scales down to the content width and, in paged documents, the section height. | [Editor test](../../../tests/editors.spec.ts) |
 | Insert | Chart | Available | `doc.operation.open-doc-chart-insert-dialog` | The chart editor dialog opens |
 | Insert | Equation | Available | `docs-latex.operation.open-formula-popup` | The LaTeX input opens |
 | Insert | Horizontal line | Available | `HorizontalLineCommand` | One more paragraph |
@@ -42,7 +43,8 @@ Compared with Google Docs, whose menu structure was read from the live product o
 | Insert | Page elements › Footnote, Endnote | Available | `docs.operation.insert-footnote`, `insert-endnote`, paged format only | `customRanges` grows by 1 each |
 | Insert | Comment | Available | `docs.operation.start-add-comment`. Text has to be selected first | The comment "Looks good" is in the comment resource |
 | Insert | Bookmark | Disabled | Not in the SDK | |
-| Insert | Audio buttons, eSignature, Symbols, Tab | Absent | Google's own, or nothing to map to | |
+| Insert | Symbols | Absent | The SDK has a symbol picker. The workspace menu has no entry for it yet. | |
+| Insert | Audio buttons, eSignature, Tab | Absent | Google's own, or nothing to map to | |
 | Format | Text › bold, italic, underline, strikethrough, superscript, subscript, size | Available | `SetInlineFormat*Command` with selection checkmarks, plus Increase/Decrease font size | Bold verified |
 | Format | Paragraph styles | Available | `SetParagraphNamedStyleCommand`: normal text, title, subtitle, heading 1 to 5 (with selection checkmarks and shortcuts) | Verified |
 | Format | Align & indent › the four alignments | Available | `Align*Command` with selection checkmarks | Verified |

@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { UniverPdfsExchangeClientPlugin } from "@univerjs-pro/pdfs-exchange-client";
 import "@univerjs-pro/pdfs-exchange-client/facade";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, FilePlus2, Highlighter, ImagePlus, MousePointer2, Pencil, Printer,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, FilePlus2, Highlighter, ImagePlus, LayoutGrid, MousePointer2, Pencil, Printer,
   Strikethrough, Type, Underline,
 } from "@open-workspace/client-core/ui/icons";
 import {
@@ -700,7 +700,8 @@ type Context = EditorContext<PdfSession>;
 // Commands of the PDF plugins, by ID.
 const commands = {
   print: "pdf.operation.print",
-  toolMode: "pdf.operation.set-tool-mode",
+  toolMode: "pdf.command.set-tool-mode",
+  pageView: "pdf.command.set-page-view",
   toggleView: "pdf.operation.toggle-view",
   inspector: "pdf.operation.toggle-inspector",
   insertImage: "pdf.command.insert.image",
@@ -747,6 +748,10 @@ const alignIcons = {
 
 const execute = (command: { id: string }, params?: object) => ({ session }: Context) => session.commands.execute(command.id, params);
 
+// The organizer still accepts page changes, but there is no active canvas to edit.
+const organizing = ({ session }: Context) => session.viewFlag("showOrganizer");
+const needsCanvas = (context: Context) => organizing(context) && "selection" as const;
+
 // Google has no PDF editor, so the menus keep the arrangement of Docs and Slides and add the SDK's PDF tools.
 export function menus(session: PdfSession): MenuGroup<Context>[] {
   const command = (id: string, label: string, target: CommandRef, extra?: Parameters<typeof commandEntry<PdfSession>>[4]) =>
@@ -781,9 +786,9 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
       unavailable("edit.find", "Find and replace", "unsupported", "Mod+Shift+H"),
     ] },
     { id: "view", label: "View", entries: [
-      command("view.organizer", "Page thumbnails", commands.toggleView, { params: { key: "showOrganizer" }, checked: ({ session: current }) => current.viewFlag("showOrganizer") }),
-      command("view.annotations", "Annotations", commands.toggleView, { params: { key: "showAnnotations" }, checked: ({ session: current }) => current.viewFlag("showAnnotations") }),
-      command("view.continuous", "Continuous scrolling", commands.toggleView, { params: { key: "continuousScroll" }, checked: ({ session: current }) => current.viewFlag("continuousScroll") }),
+      command("view.organizer", "Organize pages", commands.pageView, { checked: organizing }),
+      command("view.annotations", "Annotations", commands.toggleView, { params: { key: "showAnnotations" }, blocked: needsCanvas, checked: ({ session: current }) => current.viewFlag("showAnnotations") }),
+      command("view.continuous", "Continuous scrolling", commands.toggleView, { params: { key: "continuousScroll" }, blocked: needsCanvas, checked: ({ session: current }) => current.viewFlag("continuousScroll") }),
       command("view.inspector", "Properties panel", commands.inspector),
       unavailable("view.comments", "Comments", "unsupported"),
       "separator",
@@ -791,13 +796,13 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
       fullScreen<PdfSession>(),
     ] },
     { id: "insert", label: "Insert", entries: [
-      { id: "insert.image", label: "Image", children: [
+      { id: "insert.image", label: "Image", blocked: needsCanvas, children: [
         command("insert.image.upload", "Upload from computer", commands.insertImage),
         driveImageEntry<PdfSession>((current, part) => current.addImage(part, true)),
       ] },
-      command("insert.text", "Text box", PdfInsertTextBoxCommand),
-      command("insert.paragraph", "Paragraph", PdfInsertParagraphCommand),
-      { id: "insert.list", label: "List", children: [
+      command("insert.text", "Text box", PdfInsertTextBoxCommand, { blocked: needsCanvas }),
+      command("insert.paragraph", "Paragraph", PdfInsertParagraphCommand, { blocked: needsCanvas }),
+      { id: "insert.list", label: "List", blocked: needsCanvas, children: [
         {
           id: "insert.list.bullet", label: "Bulleted list", layout: "grid",
           run: session.commands.has(PdfInsertListCommand.id) ? execute(PdfInsertListCommand, { value: PdfListPresetId.UNORDERED_DISC }) : undefined,
@@ -817,7 +822,7 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
         },
       ] },
       {
-        id: "insert.table", label: "Table", reason: "plugin",
+        id: "insert.table", label: "Table", reason: "plugin", blocked: needsCanvas,
         panel: session.commands.has(PdfInsertTableCommand.id)
           ? ({ session: current }, close) => createElement(TableGridPicker, {
             onClose: close,
@@ -825,7 +830,7 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
           })
           : undefined,
       },
-      command("insert.divider", "Horizontal line", PdfInsertDividerCommand),
+      command("insert.divider", "Horizontal line", PdfInsertDividerCommand, { blocked: needsCanvas }),
       "separator",
       command("insert.page", "Page", PdfInsertPageCommand),
     ] },
@@ -857,10 +862,10 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
     ] },
     { id: "tools", label: "Tools", entries: [
       ...modes.map(({ mode, label }) => command(`tools.mode.${mode}`, label, commands.toolMode, {
-        params: { mode },
-        checked: ({ session: current }) => current.toolMode() === mode,
+        params: { mode }, blocked: needsCanvas,
+        checked: (context) => !organizing(context) && context.session.toolMode() === mode,
       })),
-      command("tools.clear-ink", "Clear drawings on this page", commands.clearInk),
+      command("tools.clear-ink", "Clear drawings on this page", commands.clearInk, { blocked: needsCanvas }),
       "separator",
       notificationSettingsEntry<PdfSession>(),
       accessibilityEntry<PdfSession>(),
@@ -882,15 +887,19 @@ export function toolbar(session: PdfSession): ToolEntry<Context>[] {
     { type: "button", id: "tool.print", label: "Print", icon: Printer, run: run(commands.print) },
     "separator",
     zoomTool<PdfSession>(),
+    {
+      type: "button", id: "tool.organizer", label: "Organize pages", icon: LayoutGrid, showLabel: true,
+      active: organizing, run: run(commands.pageView), reason: "plugin",
+    },
     "separator",
     ...modes.map(({ mode, label, icon }): ToolEntry<Context> => ({
       type: "button", id: `tool.mode.${mode}`, label, icon,
-      active: ({ session: current }) => current.toolMode() === mode,
+      active: (context) => !organizing(context) && context.session.toolMode() === mode, blocked: needsCanvas,
       run: run(commands.toolMode, { mode }),
     })),
     "separator",
-    { type: "button", id: "tool.text", label: "Text box", icon: Type, showLabel: true, run: execute(PdfInsertTextBoxCommand) },
-    { type: "button", id: "tool.image", label: "Image", icon: ImagePlus, showLabel: true, run: run(commands.insertImage) },
+    { type: "button", id: "tool.text", label: "Text box", icon: Type, showLabel: true, run: execute(PdfInsertTextBoxCommand), blocked: needsCanvas },
+    { type: "button", id: "tool.image", label: "Image", icon: ImagePlus, showLabel: true, run: run(commands.insertImage), blocked: needsCanvas },
     { type: "button", id: "tool.page", label: "Page", icon: FilePlus2, showLabel: true, run: execute(PdfInsertPageCommand) },
     "separator",
     {

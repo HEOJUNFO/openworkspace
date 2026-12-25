@@ -127,16 +127,27 @@ The seven editors share a title bar (product icon, file name, star, move, save s
 | Product | Works | Missing |
 | --- | --- | --- |
 | Sheets | Excel, CSV and TSV import and export, cell editing and formulas, sort, filter, data validation, conditional formatting, find and replace, links, images, comments, notes, tables, charts, pivot tables, sparklines, row and column groups, shapes, slicers, protected ranges, named ranges, alternating colors, print | Collaboration and version history. Border line styles |
-| Docs | Paged documents. Word import and export, paragraph styles, lists, tables, images, links, shapes, charts, LaTeX formulas, calculated formulas, callouts, code blocks, quotes, content controls, table of contents, footnotes and endnotes, breaks, headers and footers, page setup, comments, find and replace, word count, print | Collaboration and version history |
+| Docs | Paged documents. Word import and export, paragraph styles, lists, tables, images, links, shapes, SmartArt, charts, LaTeX equations, callouts, code blocks, quotes, table of contents, footnotes and endnotes, breaks, headers and footers, page setup, comments, find and replace, word count, print | The Insert menu lacks calculated formulas. Content controls are disabled |
 | Smart Docs | Pageless documents with the same editor and menus as Docs, showing only what does not need pages, plus columns. A Word file can be imported as a smart doc | Table of contents, footnotes, breaks, headers and footers and page setup need pages and are not offered |
-| Slides | Layouts, text boxes, shapes, images, tables, charts, themes, backgrounds, transitions, speaker notes, comments, aligning, distributing, rotating, flipping and ordering objects, duplicating and deleting slides, slideshow, print, PowerPoint import and export | Collaboration and version history. Presenter view, SmartArt, line spacing |
+| Slides | Layouts for new slides, text boxes, shapes, SmartArt, images, tables, charts, backgrounds, transitions, speaker notes, comments, line spacing, aligning, distributing, rotating, flipping and ordering objects, duplicating and deleting slides, slideshow, presenter view, print, PowerPoint import and export | Changing the theme or applying a layout to an existing slide |
 | Smart Tables | The SDK's Base interface: tables, views, fields, filter, group, sort, dashboards, comments and version history. The application adds a compact single-row title bar (inline title, linked Form action, Share, and a More actions menu with watermark and Excel/CSV import and export) | The SDK has no print |
 | Whiteboard | The SDK's full-bleed Board interface: shapes and text, mind maps, tables, charts, ink, comments, version history, print and PNG/JPEG export. The application adds a floating top-start capsule (logo menu to exit and run workspace actions including PowerPoint export, inline title rename, save status and Share) | The SDK imports no Office files |
-| PDF | A new blank PDF; text boxes, paragraphs, lists, tables, rules, images and pages; annotation tools (highlight, underline, strikethrough, freehand); properties; zoom; print. An existing PDF can be edited after the server imports it | The SDK has no comments or version history for PDF |
+| PDF | A new blank PDF, text boxes, paragraphs, lists, tables, rules, images, page organization, annotation tools (highlight, underline, strikethrough, freehand), properties, zoom and print. An existing PDF can be edited after the server imports it | The SDK has no comments or version history for PDF |
 
 Import and export of Office and PDF files need the workspace server.
 
 Docs and Smart Docs are two products because the SDK's switch between the paged and the pageless format drops headers, footers and other paged content. Footnotes, breaks and headers exist only in Docs; columns only in Smart Docs.
+
+### Desktop controls still missing from the workspace menus
+
+The workspace replaces the native ribbon in these editors. This comparison covers the top menus and toolbar in Univer `1.7.0-alpha.2`. Context menus, floating controls and phone layouts have separate entry points.
+
+| Editor | SDK controls without a matching workspace entry | SDK reference |
+| --- | --- | --- |
+| [Sheets](menus/sheets.md) | Insert a pivot chart. The existing Pivot table action creates a table. | `sheet.command.menu-insert-pivot-chart` |
+| [Docs and Smart Docs](menus/docs.md) | Symbol and emoji pickers, calculated formula editor. Equation opens the LaTeX editor. | `doc.menu.insert-symbol`, `doc.menu.insert-emoji`, `docs-formula.operation.open-editor` |
+| [Slides](menus/slides.md) | Page size, symbols and emoji. Format › Image is disabled. The SmartArt gallery inserts diagrams, but the design ribbon for changing their layout and style is absent. | `slide.command.set-slide-page-size`, `slide.menu.insert.symbol`, `slide.menu.insert.emoji`, `slide.operation.open-image-crop`, SmartArt ribbon |
+| [PDF](menus/pdf-base-board.md) | Ink color, Text and View tool modes, table themes, vertical cell alignment and cell fill | `pdf.menu.tool.ink-options`, `pdf.command.set-tool-mode`, `pdf.menu.table.theme`, `pdf.menu.table.vertical-align`, `pdf.menu.table.fill` |
 
 ## The menu rule
 

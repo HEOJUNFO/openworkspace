@@ -341,6 +341,38 @@ test("renders Google Docs visual list grids, skips empty lines in lists, and exp
   }
 });
 
+for (const product of ["Docs", "Smart Docs", "Slides"] as const) {
+  test(`${product} inserts editable SmartArt from the layout gallery and keeps it after reopening`, async ({ page }) => {
+    await openProduct(page, product);
+    await page.getByRole("button", { name: /^Blank / }).click();
+    await saved(page, 30_000);
+    await menu(page, "Insert", "SmartArt");
+    const gallery = page.locator(".ow-menu-panel");
+    await gallery.getByRole("button", { name: "Process", exact: true }).click();
+    await gallery.getByRole("button", { name: "Basic Process", exact: true }).click();
+    await expect(gallery).toBeHidden();
+    await saved(page, 30_000);
+    // Slides selects the diagram on insertion. In both document formats, select its first box on the canvas.
+    if (product !== "Slides") await page.mouse.click(450, 275);
+    const firstNode = page.locator("[data-smart-art-text-node-id] input").first();
+    await firstNode.fill("Review");
+    await expect(firstNode).toHaveValue("Review");
+    await saved(page, 30_000);
+    await page.reload();
+    await saved(page, 30_000);
+    const snapshot = await downloadSnapshot(page);
+    const { data } = snapshot;
+    const shapes = product === "Slides"
+      ? Object.values(data.slides[data.slideOrder[0]].elements)
+      : JSON.parse(resource(snapshot, "DOC_SHAPE_PLUGIN"));
+    const shape = shapes.find((item: { shapeData?: { smartArt?: object } }) => item.shapeData?.smartArt);
+    const diagram = shape?.shapeData.smartArt;
+    expect(diagram?.layout).toMatchObject({ category: "process", id: expect.stringMatching(/\/process1$/) });
+    expect(diagram.nodes[diagram.rootNodeIds[0]].text.text).toBe("Review");
+    if (product !== "Slides") expect(data.body.customBlocks).toContainEqual(expect.objectContaining({ blockId: shape.id }));
+  });
+}
+
 test("writes a smart doc on one page without page-only entries", async ({ page }) => {
   await openProduct(page, "Smart Docs");
   await expect(page).toHaveTitle("Smart Docs");
@@ -1027,6 +1059,40 @@ function minimalScannedPdf(): Buffer {
 }
 
 const RED_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGO4IyeHFTEMLQkAid1GAXiz9RcAAAAASUVORK5CYII=", "base64");
+
+test("Organize pages commits the active PDF edit and switches between the toolbar and View menu", async ({ page }) => {
+  await openProduct(page, "PDF");
+  await page.getByRole("button", { name: /Blank PDF/ }).click();
+  await saved(page, 30_000);
+  await page.getByRole("button", { name: "Text box", exact: true }).click();
+  await page.keyboard.type("Keep this edit");
+  const organize = page.getByRole("button", { name: "Organize pages", exact: true });
+  await organize.click();
+  const pages = page.getByRole("region", { name: "Organize pages", exact: true });
+  await expect(pages).toBeVisible();
+  await expect(organize).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Text box", exact: true })).toBeDisabled();
+  await pages.getByRole("button", { name: "Insert blank page" }).click();
+  await expect(pages.locator("[data-pdf-organizer-page-id]")).toHaveCount(2);
+  await menu(page, "View");
+  const entry = page.getByRole("menuitemcheckbox", { name: "Organize pages", exact: true });
+  await expect(entry).toHaveAttribute("aria-checked", "true");
+  await entry.click();
+  await expect(pages).toBeHidden();
+  await expect(organize).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Text box", exact: true })).toBeEnabled();
+  await saved(page, 30_000);
+  await page.reload();
+  await saved(page, 30_000);
+  await menu(page, "View", "Organize pages");
+  await expect(pages.locator("[data-pdf-organizer-page-id]")).toHaveCount(2);
+  await organize.click();
+  await expect(pages).toBeHidden();
+  const { data } = await downloadSnapshot(page);
+  const overlays = Object.values(data.editState.overlayObjects) as Array<{ object: { type: string; runs?: { text: string }[] } }>;
+  const textBox = overlays.find(({ object }) => object.type === "textBox");
+  expect(textBox?.object.runs?.map(run => run.text).join("")).toBe("Keep this edit");
+});
 
 test("PDF menus provide icons, text alignment, table grid picker, list style presets, active-page image insertion, image rotation gating, and scanned PDF import/export", async ({ page }) => {
   test.setTimeout(120_000);

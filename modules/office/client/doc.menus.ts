@@ -8,6 +8,7 @@ import {
   RemoveFormatting, SlidersHorizontal, Underline, UnfoldVertical, Upload,
 } from "@open-workspace/client-core/ui/icons";
 import { NamedStyleType, PresetListType, SectionType } from "@univerjs/core";
+import { DocSelectionManagerService, getSectionContentWidth } from "@univerjs/docs";
 import {
   AlignCenterCommand, AlignJustifyCommand, AlignLeftCommand, AlignRightCommand, BulletListCommand, CheckListCommand,
   CreateDocTableCommand, DeleteLeftCommand, DocCopyCommand, DocCutCommand,
@@ -21,11 +22,13 @@ import {
   SetInlineFormatUnderlineCommand, SetParagraphNamedStyleCommand,
 } from "@univerjs/docs-ui";
 import { DocumentEditArea } from "@univerjs/engine-render";
+import { createSmartArtDataFromLayout, parseSmartArtCategory, ShapeTypeEnum } from "@univerjs-pro/engine-shape";
 import type { MenuEntry, MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
 import type { DocSession } from "./doc";
 import type { EditorContext } from "./session";
 import { ShapeGallery } from "./ShapeGallery";
+import { smartArtEntry } from "./SmartArtGallery";
 import { TableGridPicker } from "./TableGridPicker";
 import { createWordCountDialog } from "./WordCountDialog";
 import {
@@ -245,6 +248,21 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
           })
           : undefined,
       },
+      smartArtEntry(session, commands.shape, (layout, current) => {
+        const smartArt = createSmartArtDataFromLayout(layout.id, parseSmartArtCategory(layout.category));
+        if (!smartArt?.viewport) return;
+        // Smart Docs has a content width but no page breaks. Keep the layout's internal coordinates intact.
+        const { width, height } = smartArt.viewport;
+        const range = current.injector.get(DocSelectionManagerService).getActiveTextRange();
+        const section = range && current.document.getSectionAt(range.startOffset);
+        const content = section?.getEffectivePageSetup().contentSize;
+        const available = content?.width ?? getSectionContentWidth(current.document.getDocumentDataModel().getDocumentStyle(), undefined);
+        const scale = Math.min(1, available > 0 ? available / width : 1, content ? content.height / height : 1);
+        return {
+          value: ShapeTypeEnum.SmartArt, shapeData: { shapeType: ShapeTypeEnum.SmartArt, smartArt },
+          width: width * scale, height: height * scale,
+        };
+      }),
       command("insert.chart", "Chart", commands.chart),
       command("insert.equation", "Equation", commands.equation),
       "separator",
