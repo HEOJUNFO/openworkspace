@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "Vrstvy",
   "office.menu.view.show": "Zobraziť",
   "office.menu.view.show.crosshair": "Krížové zvýraznenie",
+  "office.menu.view.show.crosshair-color": "Farba krížového zvýraznenia",
   "office.menu.view.show.formula-bar": "Riadok vzorcov",
   "office.menu.view.show.formulas": "Vzorce",
   "office.menu.view.show.gridlines": "Mriežka",

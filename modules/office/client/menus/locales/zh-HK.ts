@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "圖層",
   "office.menu.view.show": "顯示",
   "office.menu.view.show.crosshair": "十字標示",
+  "office.menu.view.show.crosshair-color": "十字醒目提示顏色",
   "office.menu.view.show.formula-bar": "公式列",
   "office.menu.view.show.formulas": "公式",
   "office.menu.view.show.gridlines": "格線",

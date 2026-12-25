@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "Calques",
   "office.menu.view.show": "Afficher",
   "office.menu.view.show.crosshair": "Surlignage en croix",
+  "office.menu.view.show.crosshair-color": "Couleur du surlignage en croix",
   "office.menu.view.show.formula-bar": "Barre de formule",
   "office.menu.view.show.formulas": "Formules",
   "office.menu.view.show.gridlines": "Quadrillage",

@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "レイヤー",
   "office.menu.view.show": "表示",
   "office.menu.view.show.crosshair": "十字ハイライト",
+  "office.menu.view.show.crosshair-color": "十字ハイライトの色",
   "office.menu.view.show.formula-bar": "数式バー",
   "office.menu.view.show.formulas": "数式",
   "office.menu.view.show.gridlines": "グリッド線",

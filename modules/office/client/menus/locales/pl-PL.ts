@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "Warstwy",
   "office.menu.view.show": "Pokaż",
   "office.menu.view.show.crosshair": "Wyróżnienie krzyżowe",
+  "office.menu.view.show.crosshair-color": "Kolor wyróżnienia krzyżowego",
   "office.menu.view.show.formula-bar": "Pasek formuły",
   "office.menu.view.show.formulas": "Formuły",
   "office.menu.view.show.gridlines": "Linie siatki",

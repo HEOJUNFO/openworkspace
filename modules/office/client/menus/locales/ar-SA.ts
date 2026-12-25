@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "الطبقات",
   "office.menu.view.show": "عرض",
   "office.menu.view.show.crosshair": "تمييز متقاطع",
+  "office.menu.view.show.crosshair-color": "لون تمييز التقاطع",
   "office.menu.view.show.formula-bar": "شريط الصيغة",
   "office.menu.view.show.formulas": "الصيغ",
   "office.menu.view.show.gridlines": "خطوط الشبكة",

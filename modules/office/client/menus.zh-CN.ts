@@ -617,6 +617,7 @@ export default {
   "office.menu.view.shape-objects": "图层",
   "office.menu.view.show": "显示",
   "office.menu.view.show.crosshair": "十字高亮",
+  "office.menu.view.show.crosshair-color": "十字高亮颜色",
   "office.menu.view.show.formula-bar": "编辑栏",
   "office.menu.view.show.formulas": "公式",
   "office.menu.view.show.gridlines": "网格线",

@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "레이어",
   "office.menu.view.show": "표시",
   "office.menu.view.show.crosshair": "십자 강조 표시",
+  "office.menu.view.show.crosshair-color": "십자선 강조 색상",
   "office.menu.view.show.formula-bar": "수식 입력줄",
   "office.menu.view.show.formulas": "수식",
   "office.menu.view.show.gridlines": "눈금선",

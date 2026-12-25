@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "Слои",
   "office.menu.view.show": "Показать",
   "office.menu.view.show.crosshair": "Перекрёстная подсветка",
+  "office.menu.view.show.crosshair-color": "Цвет подсветки перекрестия",
   "office.menu.view.show.formula-bar": "Строка формул",
   "office.menu.view.show.formulas": "Формулы",
   "office.menu.view.show.gridlines": "Линии сетки",

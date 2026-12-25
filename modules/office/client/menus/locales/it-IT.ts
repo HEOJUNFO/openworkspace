@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "Livelli",
   "office.menu.view.show": "Mostra",
   "office.menu.view.show.crosshair": "Evidenziazione a croce",
+  "office.menu.view.show.crosshair-color": "Colore di evidenziazione a croce",
   "office.menu.view.show.formula-bar": "Barra della formula",
   "office.menu.view.show.formulas": "Formule",
   "office.menu.view.show.gridlines": "Griglia",

@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "Lớp",
   "office.menu.view.show": "Hiện",
   "office.menu.view.show.crosshair": "Tô sáng hàng và cột",
+  "office.menu.view.show.crosshair-color": "Màu tô sáng chữ thập",
   "office.menu.view.show.formula-bar": "Thanh công thức",
   "office.menu.view.show.formulas": "Công thức",
   "office.menu.view.show.gridlines": "Đường lưới",

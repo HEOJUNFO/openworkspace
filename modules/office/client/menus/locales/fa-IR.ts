@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "لایه‌ها",
   "office.menu.view.show": "نمایش",
   "office.menu.view.show.crosshair": "برجسته‌سازی متقاطع",
+  "office.menu.view.show.crosshair-color": "رنگ برجسته‌سازی متقاطع",
   "office.menu.view.show.formula-bar": "نوار فرمول",
   "office.menu.view.show.formulas": "فرمول‌ها",
   "office.menu.view.show.gridlines": "خطوط شبکه",

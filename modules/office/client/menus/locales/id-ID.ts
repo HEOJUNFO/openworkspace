@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "Lapisan",
   "office.menu.view.show": "Tampilkan",
   "office.menu.view.show.crosshair": "Sorotan silang",
+  "office.menu.view.show.crosshair-color": "Warna sorotan silang",
   "office.menu.view.show.formula-bar": "Bilah rumus",
   "office.menu.view.show.formulas": "Formula",
   "office.menu.view.show.gridlines": "Garis kisi",

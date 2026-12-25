@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "Capes",
   "office.menu.view.show": "Mostra",
   "office.menu.view.show.crosshair": "Ressaltat en creu",
+  "office.menu.view.show.crosshair-color": "Color de ressaltat de la creu",
   "office.menu.view.show.formula-bar": "Barra de fórmules",
   "office.menu.view.show.formulas": "Fórmules",
   "office.menu.view.show.gridlines": "Línies de quadrícula",

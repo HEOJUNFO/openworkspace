@@ -615,6 +615,7 @@ export default {
   "office.menu.view.shape-objects": "Ebenen",
   "office.menu.view.show": "Anzeigen",
   "office.menu.view.show.crosshair": "Kreuzmarkierung",
+  "office.menu.view.show.crosshair-color": "Farbe der Fadenkreuzhervorhebung",
   "office.menu.view.show.formula-bar": "Formelleiste",
   "office.menu.view.show.formulas": "Formeln",
   "office.menu.view.show.gridlines": "Gitternetzlinien",
