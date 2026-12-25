@@ -777,7 +777,8 @@ const execute = (command: { id: string }, params?: object) => ({ session }: Cont
 const organizing = ({ session }: Context) => session.viewFlag("showOrganizer");
 const needsCanvas = (context: Context) => organizing(context) && "selection" as const;
 
-const needsEdit = ({ session }: Context) => session.toolMode() === PdfEditorToolMode.VIEW && "selection" as const;
+const needsEdit = ({ session, file }: Context) => !can(file, "canEdit") ? "access" as const
+  : session.toolMode() === PdfEditorToolMode.VIEW && "selection" as const;
 const needsEditableCanvas = (context: Context) => needsCanvas(context) || needsEdit(context);
 const needsCell = (context: Context) => needsEditableCanvas(context) || (!context.session.selectedTable()?.cell && "selection" as const);
 
