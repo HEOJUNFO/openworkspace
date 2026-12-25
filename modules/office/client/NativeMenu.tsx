@@ -8,7 +8,7 @@ import type { EditorContext, EditorSession } from "./session";
 type NativeSession = EditorSession & { injector: Injector };
 
 /** Keep Univer's nested popovers in the same menu so the shell treats a selection inside one as an inside click. */
-export function PanelHost({ children }: { children: ReactNode }) {
+function PanelHost({ children }: { children: ReactNode }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const config = useContext(ConfigContext);
   return <ConfigProvider {...config} mountContainer={host}>
