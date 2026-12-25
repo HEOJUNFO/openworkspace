@@ -1741,7 +1741,7 @@ test("CAT-15 to CAT-18: a card is restricted to who may open it, granted to the 
     await ada.getByRole("button", { name: "Add", exact: true }).click();
     await ada.getByRole("button", { name: "Add from Drive" }).click();
     await ada.getByRole("dialog", { name: "Add from Drive" }).getByRole("option", { name }).click();
-    await ada.getByRole("dialog", { name: "Add from Drive" }).getByRole("button", { name: "Insert" }).click();
+    await ada.getByRole("dialog", { name: "Add from Drive" }).getByRole("button", { name: "Add to message" }).click();
   };
   // Ada adds the document from Drive; before it goes she is told who cannot open it, and sends it without sharing.
   await openConversation(ada, room.id);
@@ -1929,7 +1929,7 @@ test("CAT-26 and CAT-30 to CAT-33: guests in a space that allows them, what they
     await ada.getByRole("button", { name: "Add", exact: true }).click();
     await ada.getByRole("button", { name: "Add from Drive" }).click();
     await ada.getByRole("dialog", { name: "Add from Drive" }).getByRole("option", { name: /Rates/ }).click();
-    await ada.getByRole("dialog", { name: "Add from Drive" }).getByRole("button", { name: "Insert" }).click();
+    await ada.getByRole("dialog", { name: "Add from Drive" }).getByRole("button", { name: "Add to message" }).click();
     await send(ada, "Our rates");
     const warning = ada.getByRole("dialog", { name: "Sharing with people outside your organization" });
     await expect(warning.getByRole("alert")).toContainText("people outside your organization");

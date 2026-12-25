@@ -111,7 +111,9 @@ The title and cover of a file in Chat open a new tab. The file keeps its return 
 
 The Add (+) menu groups Upload from device, Add from Drive and Add a video meeting card. The two file actions appear only in this menu at every width. The meeting card links to Meet and can be removed before sending. The separate camera button records a video message.
 
-Add from Drive opens the workspace's one picker ([drive.md](drive.md#the-shared-picker-od3)) with Upload into the conversation's folder, and the question before sending files some members cannot open is the platform's dialog with Chat's words and its two ways of sharing. Neither was measured against Google Chat's own picker, which is Google's file picker.
+Add from Drive opens the [shared picker](drive.md#the-shared-picker-od3) with Meet's cover grid, a list alternative, type filters and a name search across locations. Upload still saves into the conversation's folder. In Chat, Enter and Space toggle a file. Selection survives filtering, and each selected name at the bottom can be removed even when its card is hidden.
+
+Both actions stay disabled until a file is selected and uploads finish. **Add to message** keeps the files with the current draft. **Send files** shows the count and sends only the selection to the current conversation or thread. The draft, its attachments and reply target stay in place. Both paths use the existing access check before sending. The dialog and cards follow the shared Drive and Meet references. A live Google Chat picker comparison is still outstanding.
 
 ## Desktop message actions, checked on 2026-11-30
 

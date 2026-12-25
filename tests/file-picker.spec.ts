@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { api, call, closeAccounts, make, prepareAccounts, visit } from "./support/accounts";
+import { expectContrast, expectReadableHover } from "./support/contrast";
+import { clickOnceWhilePending } from "./support/pending-action";
+import { expectSingleFocusRing } from "./support/workspace";
 
 /*
  * The workspace's one Drive picker and its dialog of who cannot open a file (OD3, decision 0093, points 5 to 7), from
@@ -76,8 +79,8 @@ test("OD3-AT-01 to OD3-AT-06: Chat chooses from each tab and uploads with the sh
   await expect(picker.getByText("5 selected")).toBeVisible();
   await test.info().attach("od3-picker", { body: await picker.screenshot(), contentType: "image/png" });
   // The action reads on its color, whatever the app around the dialog says of its own buttons.
-  await expect(picker.getByRole("button", { name: "Insert" })).toHaveCSS("color", "rgb(255, 255, 255)");
-  await picker.getByRole("button", { name: "Insert" }).click();
+  await expect(picker.getByRole("button", { name: "Send 5 files" })).toHaveCSS("color", "rgb(255, 255, 255)");
+  await picker.getByRole("button", { name: "Add to message" }).click();
   await expect(picker).toHaveCount(0);
   const files = await (await ada.request.get(api("files"))).json() as Entry[];
   const uploaded = files.find((entry) => entry.name === `minutes-${stamp}.txt`)!;
@@ -157,7 +160,8 @@ test("OD3-AT-01, OD3-AT-05: by the keyboard alone, a file in a folder is found, 
   await expect(picker.getByRole("tab", { name: "Upload" })).toBeFocused();
   await ada.keyboard.press("Home");
   await ada.keyboard.press("ArrowRight");
-  await ada.keyboard.press("Tab");
+  await picker.getByRole("button", { name: "List view" }).press("Enter");
+  await search.press("ArrowDown");
   await ada.keyboard.press("Home");
   const row = (name: string) => picker.getByRole("option", { name: new RegExp(`${name} ${stamp}`) });
   await expect(picker.getByRole("option").first()).toBeFocused();
@@ -178,13 +182,15 @@ test("OD3-AT-01, OD3-AT-05: by the keyboard alone, a file in a folder is found, 
   await expect(picker.getByRole("status").filter({ hasText: "1 selected" })).toBeVisible();
   await ada.keyboard.press("Space");
   await expect(row("Deep")).toHaveAttribute("aria-selected", "false");
-  // From the search, down goes to what it found; Enter chooses it and ends the choice.
+  // From the search, down goes to what it found; Enter selects without sending.
   await search.focus();
   await ada.keyboard.type(`Draft ${stamp}`);
   await expect(picker.getByRole("option")).toHaveCount(1);
   await ada.keyboard.press("ArrowDown");
   await expect(row("Draft")).toBeFocused();
   await ada.keyboard.press("Enter");
+  await expect(row("Draft")).toHaveAttribute("aria-selected", "true");
+  await picker.getByRole("button", { name: "Add to message" }).press("Enter");
   await expect(picker).toHaveCount(0);
 
   // One file and one person who cannot open it, as a mention is: share with a role Ada may give, go on, or cancel.
@@ -265,7 +271,7 @@ test("OD3: a folder found by search opens where it is, a long list is drawn as o
   await search.fill(`Minutes ${stamp}`);
   const folder = picker.getByRole("option", { name: new RegExp(`Minutes ${stamp}`) });
   // Folders look as they do in Drive: filled, in the color of text that is not the point.
-  await expect(folder.locator(".fp-folder")).toBeVisible();
+  await expect(folder.locator(".fp-card-name .fp-folder")).toBeVisible();
   await folder.click();
   await expect(picker.getByRole("tab", { name: "Shared drives" })).toHaveAttribute("aria-selected", "true");
   await expect(path.getByRole("button")).toHaveText(["Shared drives", `Board ${stamp}`, `Minutes ${stamp}`]);
@@ -293,19 +299,33 @@ test("OD3: a folder found by search opens where it is, a long list is drawn as o
   // The server cannot take an upload for a moment: the row says why, and it goes by trying again.
   await picker.getByRole("tab", { name: "Upload" }).click();
   const uploads = picker.getByRole("list", { name: "Uploads" });
-  await ada.route("**/workspace-api/**", (route) => route.request().method() !== "GET" && /\/files(\/|\?|$)|uploads?/.test(new URL(route.request().url()).pathname) ? route.abort() : route.continue());
+  const failUploads = () => ada.route("**/workspace-api/**", (route) => route.request().method() !== "GET" && /\/files(\/|\?|$)|uploads?/.test(new URL(route.request().url()).pathname) ? route.abort() : route.continue());
+  await failUploads();
   const name = `notes-with-a-name-longer-than-the-row-is-wide-so-that-it-has-to-be-cut-${stamp}.txt`;
   await picker.locator('input[type="file"]').setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from("notes") });
   const again = uploads.getByRole("button", { name: `Upload ${name} again` });
   await expect(again).toBeVisible();
   await expect(uploads).toContainText("The server couldn't be reached. Check your connection and try again.");
-  await expect(picker.getByRole("button", { name: "Insert" })).toBeDisabled();
+  await expect(picker.getByRole("button", { name: "Add to message" })).toBeDisabled();
   await test.info().attach("od3-upload-failed", { body: await picker.screenshot(), contentType: "image/png" });
   await ada.unroute("**/workspace-api/**");
   await again.click();
   await expect(uploads).toContainText("Uploaded");
   await expect(again).toHaveCount(0);
   await expect(picker.getByText("1 selected")).toBeVisible();
+  // A partial upload must not silently send the successful subset, even from a different tab.
+  await failUploads();
+  await picker.locator('input[type="file"]').setInputFiles({ name: "failed.txt", mimeType: "text/plain", buffer: Buffer.from("second") });
+  const remove = uploads.getByRole("button", { name: "Remove failed upload failed.txt" });
+  await expect(remove).toBeVisible();
+  await ada.unroute("**/workspace-api/**");
+  await picker.getByRole("tab", { name: "Recent" }).click();
+  const send = picker.getByRole("button", { name: "Send 1 file" });
+  await expect(send).toBeDisabled();
+  await expect(picker.getByRole("button", { name: "Add to message" })).toBeDisabled();
+  await picker.getByRole("button", { name: "Retry or remove failed uploads" }).click();
+  await remove.click();
+  await expect(send).toBeEnabled();
   await picker.getByRole("button", { name: "Cancel" }).click();
 });
 
@@ -323,6 +343,8 @@ test("OD3 at a phone's width: the picker takes the window, and the dialog of who
   };
   const long = `A plan with a name much longer than a phone is wide, kept whole for whoever reads it ${stamp}`;
   await make(ada, "doc", long);
+  const folder = await make(ada, "folder", `Landscape ${stamp}`);
+  await make(ada, "doc", `Inside ${stamp}`, folder);
   try {
     await ada.setViewportSize({ width: 360, height: 640 });
     await visit(ada, `#/chat/c/${room.id}`);
@@ -335,11 +357,18 @@ test("OD3 at a phone's width: the picker takes the window, and the dialog of who
     await expect(file).toHaveAttribute("aria-selected", "true");
     const inside = (locator: ReturnType<Page["locator"]>) => locator.evaluate((element) => element.scrollWidth <= element.clientWidth);
     expect(await inside(picker.locator(".fp-body"))).toBe(true);
-    const insert = (await picker.getByRole("button", { name: "Insert" }).boundingBox())!;
+    const insert = (await picker.getByRole("button", { name: "Add to message" }).boundingBox())!;
     expect(insert.x + insert.width).toBeLessThanOrEqual(360);
     expect(insert.y + insert.height).toBeLessThanOrEqual(640);
     await test.info().attach("od3-picker-phone", { body: await ada.screenshot(), contentType: "image/png" });
-    await picker.getByRole("button", { name: "Insert" }).click();
+    await ada.setViewportSize({ width: 667, height: 375 });
+    await picker.getByRole("searchbox").fill(`Landscape ${stamp}`);
+    await picker.getByRole("option").click();
+    await expect(picker.getByRole("option", { name: new RegExp(`Inside ${stamp}`) })).toBeInViewport();
+    await expect(picker.getByRole("button", { name: "Send 1 file" })).toBeInViewport({ ratio: 1 });
+    await test.info().attach("od3-picker-landscape", { body: await ada.screenshot(), contentType: "image/png" });
+    await ada.setViewportSize({ width: 360, height: 640 });
+    await picker.getByRole("button", { name: "Add to message" }).click();
     const field = ada.getByRole("textbox", { name: "Message", exact: true });
     await field.fill(`From a phone ${stamp}`);
     await ada.getByRole("button", { name: "Send message" }).click();
@@ -366,9 +395,107 @@ test("OD3 at a phone's width: the picker takes the window, and the dialog of who
     await expect(inChinese.getByRole("list", { name: "上传" })).toContainText("已上传");
     expect(await inside(inChinese.locator(".fp-body"))).toBe(true);
     await test.info().attach("od3-upload-phone-zh", { body: await ada.screenshot(), contentType: "image/png" });
-    await inChinese.getByRole("button", { name: "取消" }).click();
+    await inChinese.getByRole("button", { name: "取消", exact: true }).click();
   } finally {
     await speak();
     await ada.setViewportSize(size);
   }
 });
+
+for (const pack of ["google", "slack"]) {
+  test(`OD3, CHAT-151: ${pack} filters Drive previews and sends only confirmed files, keeping the draft`, async ({}, info) => {
+    test.setTimeout(120_000);
+    const [, ada, grace] = accounts;
+    const stamp = Date.now();
+    const room = await call<Conversation>(ada, "chat.conversation.create", { kind: "space", name: `Covers ${stamp}`, people: [await idOf(grace)] });
+    const query = `Report ${stamp}`;
+    const notes = `${query} notes`, budget = `${query} budget`;
+    await make(ada, "doc", notes);
+    const sheet = await call<Entry>(ada, "office.document.create", { kind: "sheet", name: budget, rows: [["Budget", 120]] });
+    const size = ada.viewportSize()!;
+    try {
+      await visit(ada, `?pack=${pack}#/chat/c/${room.id}`);
+      const field = ada.getByRole("textbox", { name: "Message", exact: true });
+      await field.fill("Finish this later");
+      await ada.locator('input[type="file"][aria-label="Upload from device"]').setInputFiles("tests/fixtures/prices.xlsx");
+      const queue = ada.getByRole("list", { name: "Queued attachments" });
+      await expect(queue).toContainText("prices.xlsx");
+      await ada.getByRole("button", { name: "Add", exact: true }).click();
+      await ada.getByRole("button", { name: "Add from Drive" }).click();
+      const picker = ada.getByRole("dialog", { name: "Add from Drive" });
+      const search = picker.getByRole("searchbox");
+      const types = picker.getByRole("group", { name: "File type" });
+      const sheets = types.getByRole("button", { name: "Spreadsheets" });
+      const send = picker.getByRole("button", { name: /^Send/ });
+      const add = picker.getByRole("button", { name: "Add to message" });
+      const card = picker.getByRole("option", { name: new RegExp(budget) });
+      await expect(send).toBeDisabled();
+      await expect(add).toBeDisabled();
+      await expectSingleFocusRing(search);
+      await search.fill(query);
+      await expect(picker.getByRole("option")).toHaveCount(2);
+      await search.press("ArrowDown");
+      await ada.keyboard.press("ArrowRight");
+      await expect(picker.getByRole("option").last()).toBeFocused();
+      await picker.evaluate(element => { element.dir = "rtl"; });
+      await ada.keyboard.press("ArrowRight");
+      await expect(picker.getByRole("option").first()).toBeFocused();
+      await picker.evaluate(element => { element.removeAttribute("dir"); });
+      await picker.getByRole("option", { name: new RegExp(notes) }).click();
+      await sheets.click();
+      await expect(picker.getByRole("option")).toHaveCount(1);
+      await expect(card.locator(".fp-cover")).toBeVisible();
+      if ((await (await ada.request.get(api("server"))).json()).modules.covers?.ready) {
+        await expect(card.locator("img.file-cover")).toBeVisible({ timeout: 30_000 });
+      } else {
+        await expect(card.locator(".file-cover-icon")).toBeVisible();
+      }
+      await card.press("Enter");
+      await expect(send).toHaveAccessibleName("Send 2 files");
+      await picker.getByRole("button", { name: `Deselect ${notes}` }).click();
+      await expect(send).toHaveAccessibleName("Send 1 file");
+      for (const width of [1440, 390]) {
+        await ada.setViewportSize({ width, height: 844 });
+        for (const theme of ["light", "dark"]) {
+          await ada.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+          await sheets.hover();
+          await expectContrast(sheets);
+          await card.hover();
+          await expectContrast(card.locator("bdi"));
+          await expectContrast(card.locator("small"));
+          await add.hover();
+          await expectContrast(add);
+          await expectReadableHover(send);
+          await expect(send).toBeInViewport({ ratio: 1 });
+          expect(await picker.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+          await info.attach(`chat-drive-${width}-${theme}`, { body: await picker.screenshot(), contentType: "image/png" });
+        }
+      }
+      await picker.getByRole("button", { name: "List view" }).click();
+      await expect(card).toHaveAttribute("aria-selected", "true");
+      await expect(timeline(ada)).not.toContainText(budget);
+      await ada.route(api("capabilities/chat.file.check"), route => route.abort(), { times: 1 });
+      await send.click();
+      await expect(picker.getByRole("alert")).toBeVisible();
+      await expect(card).toHaveAttribute("aria-selected", "true");
+      await clickOnceWhilePending(send, "chat.file.check", async () => { await expect(add).toBeDisabled(); });
+      const access = ada.getByRole("dialog", { name: "Some people can't open these files" });
+      await expect(access).toContainText(budget);
+      await expect(access).not.toContainText(notes);
+      await expect(timeline(ada)).not.toContainText(budget);
+      await access.getByRole("radio", { name: /Share with this conversation/ }).check();
+      await access.getByRole("button", { name: "Share and send" }).click();
+      await expect(access).toHaveCount(0);
+      await expect(field).toContainText("Finish this later");
+      await expect(queue).toContainText("prices.xlsx");
+      await visit(grace, `#/chat/c/${room.id}`);
+      await expect(timeline(grace)).toContainText(budget);
+      await expect(timeline(grace)).not.toContainText("Finish this later");
+      await expect(timeline(grace)).not.toContainText("prices.xlsx");
+      expect((await grace.request.get(api(`files/${sheet.id}`))).ok()).toBe(true);
+    } finally {
+      await ada.setViewportSize(size);
+      await call(ada, "chat.conversation.delete", { conversation: room.id });
+    }
+  });
+}
