@@ -389,9 +389,11 @@ for (const kind of ["sheet", "pdf"]) {
       const entries = kind === "sheet"
         ? [label, "Add background image", "Calculation options", "Data bar", "Icon set", "Date & time"]
         : [label];
+      // Start searching immediately after Escape. The closing Insert menu must not take focus back.
       for (const entry of entries) {
         await search.fill(entry);
         await expect(viewer.getByRole("option").filter({ hasText: entry }).first()).toBeDisabled();
+        await expect(search).toBeFocused();
         await search.press("Enter");
         await expect(viewer.locator(".ow-menu-panel")).toHaveCount(0);
       }

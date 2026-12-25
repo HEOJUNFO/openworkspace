@@ -98,6 +98,22 @@ function MenuBarGroup<C>({ group, context, run, locale, messages, done, onGroupO
   </Menu.Root>;
 }
 
+// A closing popup can unmount after focus has already moved, for example from Escape straight to menu search.
+function focusAfterMenu(reason: string, back: () => HTMLElement | false, menubar: boolean) {
+  const target = consumeEditorFocusClaim();
+  if (reason === "item-press" || reason === "imperative-action") {
+    if (target) return target;
+  } else if (reason !== "escape-key" && reason !== "outside-press") {
+    // Base UI moves focus itself when the next menu takes over.
+    return !menubar || (reason !== "sibling-open" && reason !== "list-navigation" && reason !== "trigger-hover");
+  }
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active !== document.body && !active.closest(menubar ? ".ow-menubar, .ow-layer" : ".ow-layer")) {
+    return false;
+  }
+  return back();
+}
+
 /** A menu bar in the Google editors' arrangement: click or arrow keys open, hover switches, Escape closes. */
 export function MenuBar<C>({ groups, context, run, label, messages, onActive }: {
   groups: MenuGroup<C>[]; context: C; run: Run; label: string;
@@ -108,25 +124,9 @@ export function MenuBar<C>({ groups, context, run, label, messages, onActive }: 
 }) {
   const locale = useLocale();
   const { remember, back } = useEditorFocus();
-  // Why the last menu closed. Moving along the bar closes one menu to open the next, and focus must stay in the bar
-  // for that; an entry that ran, Escape or a click elsewhere ends the visit, and focus goes back to the editor unless
-  // the action already moved focus to a target of its own (such as File › Rename focusing the file name input).
   const closed = useRef("");
   const opened = useRef(0);
-  function done() {
-    const reason = closed.current;
-    if (reason === "item-press" || reason === "imperative-action") {
-      const target = consumeEditorFocusClaim();
-      if (target) return target;
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && active !== document.body && !active.closest(".ow-menubar, .ow-layer")) return false;
-      return back();
-    }
-    consumeEditorFocusClaim();
-    if (reason === "escape-key" || reason === "outside-press") return back();
-    // Base UI moves focus itself when the next menu takes over.
-    return reason === "sibling-open" || reason === "list-navigation" || reason === "trigger-hover" ? false : true;
-  }
+  const done = () => focusAfterMenu(closed.current, back, true);
   function onGroupOpenChange(open: boolean, reason: string) {
     if (!open) closed.current = reason;
     // Moving along the bar opens the next menu before the last one reports closed, so the count never dips to zero.
@@ -181,19 +181,7 @@ export function MenuButton<C>({
   const actions = useRef<MenuRootActions | null>(null);
   const closed = useRef("");
   const entries = flattenMenuGroups(groups, leading);
-  function done() {
-    const reason = closed.current;
-    if (reason === "item-press" || reason === "imperative-action") {
-      const target = consumeEditorFocusClaim();
-      if (target) return target;
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && active !== document.body && !active.closest(".ow-layer")) return false;
-      return back();
-    }
-    consumeEditorFocusClaim();
-    if (reason === "escape-key" || reason === "outside-press") return back();
-    return true;
-  }
+  const done = () => focusAfterMenu(closed.current, back, false);
   return <Menu.Root modal={false} actionsRef={actions} onOpenChange={(open, details) => {
     if (!open) closed.current = details.reason;
     onActive?.(open);
