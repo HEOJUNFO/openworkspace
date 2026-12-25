@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, type ComponentType, type ReactNode } from "react";
 import type { MenuAction, MenuEntry } from "@open-workspace/client-core/ui/menu";
 import { applySmartArtOperation, isSmartArtShapeData, SmartArtDirectionEnum, SmartArtInsertPositionEnum, SmartArtOperationTypeEnum, type SmartArtOperation } from "@univerjs-pro/engine-shape";
-import type { ISmartArtRibbonControlProps } from "@univerjs-pro/shape-editor-ui";
+import { getSmartArtNodeEditState, type ISmartArtRibbonControlProps } from "@univerjs-pro/shape-editor-ui";
 import { canEditSlideTargets, getSlideElementEditPermissionObjectIds, ISlideDrawingService, PageElementTypeEnum, PageTypeEnum, UpdateSlideDrawingCommand } from "@univerjs-pro/slides";
 import { IPermissionService } from "@univerjs/core";
 import { ISlideDrawingStateService } from "@univerjs-pro/slides-ui";
@@ -10,16 +10,22 @@ import { designGalleries, diagramTools } from "./SmartArtGallery";
 import type { EditorContext } from "./session";
 import type { SlideSession } from "./slide";
 
-const nodeTools = {
-  add: { id: "format.smart-art.add", label: "Add shape" },
-  remove: { id: "format.smart-art.remove", label: "Delete item" },
-  promote: { id: "format.smart-art.promote", label: "Promote" },
-  demote: { id: "format.smart-art.demote", label: "Demote" },
-  up: { id: "format.smart-art.up", label: "Move up" },
-  down: { id: "format.smart-art.down", label: "Move down" },
-  direction: { id: "format.smart-art.direction", label: "Right to left" },
-  text: { id: "format.smart-art.text", label: "Text pane" },
-};
+function nodeTools(props: Partial<ISmartArtRibbonControlProps>) {
+  const needs = (allowed?: boolean) => () => allowed === false && "selection" as const;
+  return {
+    add: { id: "format.smart-art.add", label: "Add shape" },
+    after: { id: "format.smart-art.add.after", label: "Add shape after", blocked: needs(props.canAddAfter) },
+    below: { id: "format.smart-art.add.below", label: "Add shape below", blocked: needs(props.canAddBelow) },
+    assistant: { id: "format.smart-art.add.assistant", label: "Add assistant", blocked: needs(props.canAddAssistant) },
+    remove: { id: "format.smart-art.remove", label: "Delete item", blocked: needs(props.canDelete) },
+    promote: { id: "format.smart-art.promote", label: "Promote", blocked: needs(props.canPromote) },
+    demote: { id: "format.smart-art.demote", label: "Demote", blocked: needs(props.canDemote) },
+    up: { id: "format.smart-art.up", label: "Move up", blocked: needs(props.canMoveUp) },
+    down: { id: "format.smart-art.down", label: "Move down", blocked: needs(props.canMoveDown) },
+    direction: { id: "format.smart-art.direction", label: "Right to left" },
+    text: { id: "format.smart-art.text", label: "Text pane" },
+  };
+}
 
 type Context = EditorContext<SlideSession>;
 type SmartArtControl = ComponentType<{ ControlComponent: ComponentType<ISmartArtRibbonControlProps> }>;
@@ -69,7 +75,22 @@ export function smartArtDesignEntry(session: SlideSession): MenuAction<Context> 
   return {
     id: "format.smart-art", label: "SmartArt", reason: "plugin",
     blocked: ({ session }) => !selectedDiagram(session) && "selection",
-    panelItems: () => [...Object.values(diagramTools), ...Object.values(nodeTools)],
+    panelItems: () => {
+      const selected = selectedDiagram(session);
+      if (!selected) return [];
+      const { focusedPart } = session.injector.get(ISlideDrawingStateService).getSnapshot();
+      const { smartArt } = selected.shape;
+      const node = focusedPart?.drawingId === selected.target.drawingId ? focusedPart.nodeId : smartArt.rootNodeIds[0];
+      const state = getSmartArtNodeEditState(smartArt, node);
+      const tools = nodeTools({
+        ...state,
+        canPromote: !!state.selectedNode?.parentId,
+        canMoveUp: !!state.previousSibling,
+        canMoveDown: !!state.nextSibling,
+        canDelete: !!state.selectedNode,
+      });
+      return [...Object.values(diagramTools), ...Object.values(tools)];
+    },
     panel: control
       ? (_, close, renderEntries) => <DesignPanel control={control} session={session}
         render={props => renderEntries(designItems(props, session, close))}/>
@@ -81,7 +102,7 @@ function designItems(props: ISmartArtRibbonControlProps, session: SlideSession, 
   const { data } = props;
   const drawings = session.injector.get(ISlideDrawingStateService);
   const { selectedIds, smartArtTextPaneDrawingId } = drawings.getSnapshot();
-  const needs = (allowed?: boolean) => () => allowed === false && "selection" as const;
+  const tools = nodeTools(props);
   return [
     ...designGalleries<SlideSession>({
       ...props,
@@ -89,25 +110,20 @@ function designItems(props: ISmartArtRibbonControlProps, session: SlideSession, 
       onSelectStyle: style => applyDesign(session, selectedIds[0], { type: SmartArtOperationTypeEnum.SetQuickStyle, quickStyleId: style.id }),
     }, close),
     "separator",
-    { ...nodeTools.add, children: [
-      { id: "format.smart-art.add.after", label: "Add shape after", blocked: needs(props.canAddAfter),
-        run: () => props.onAddNode(SmartArtInsertPositionEnum.After) },
-      { id: "format.smart-art.add.below", label: "Add shape below", blocked: needs(props.canAddBelow),
-        run: () => props.onAddNode(SmartArtInsertPositionEnum.Below) },
-      { id: "format.smart-art.add.assistant", label: "Add assistant", blocked: needs(props.canAddAssistant),
-        run: () => props.onAddNode(SmartArtInsertPositionEnum.Assistant) },
+    { ...tools.add, children: [
+      { ...tools.after, run: () => props.onAddNode(SmartArtInsertPositionEnum.After) },
+      { ...tools.below, run: () => props.onAddNode(SmartArtInsertPositionEnum.Below) },
+      { ...tools.assistant, run: () => props.onAddNode(SmartArtInsertPositionEnum.Assistant) },
     ] },
-    { ...nodeTools.remove, blocked: needs(props.canDelete), run: props.onDeleteNode },
-    { ...nodeTools.promote, blocked: needs(props.canPromote), run: props.onPromoteNode },
-    { ...nodeTools.demote, blocked: needs(props.canDemote), run: props.onDemoteNode },
-    { ...nodeTools.up, blocked: needs(props.canMoveUp),
-      run: () => props.onMoveNode(SmartArtInsertPositionEnum.Before) },
-    { ...nodeTools.down, blocked: needs(props.canMoveDown),
-      run: () => props.onMoveNode(SmartArtInsertPositionEnum.After) },
+    { ...tools.remove, run: props.onDeleteNode },
+    { ...tools.promote, run: props.onPromoteNode },
+    { ...tools.demote, run: props.onDemoteNode },
+    { ...tools.up, run: () => props.onMoveNode(SmartArtInsertPositionEnum.Before) },
+    { ...tools.down, run: () => props.onMoveNode(SmartArtInsertPositionEnum.After) },
     "separator",
-    { ...nodeTools.direction,
+    { ...tools.direction,
       checked: () => data.direction === SmartArtDirectionEnum.RightToLeft, run: props.onToggleDirection },
-    { ...nodeTools.text, checked: () => smartArtTextPaneDrawingId === selectedIds[0],
+    { ...tools.text, checked: () => smartArtTextPaneDrawingId === selectedIds[0],
       run: () => drawings.toggleSmartArtTextPane(selectedIds[0]) },
     "separator",
     { ...diagramTools.reset, run: props.onReset },
