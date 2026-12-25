@@ -407,6 +407,8 @@ for (const [label, kind] of [
     await page.getByRole("button", { name: /Blank document/ }).click();
     await saved(page, 30_000);
     await menu(page, "Insert", "Content controls", label);
+    if (kind === "date") await menu(page, "Format", "Content control", "Date format", "yyyy/MM/dd");
+    if (kind === "checkbox") await menu(page, "Format", "Content control", "Checkbox style", "Round");
     // Download flushes pending document operations before the save indicator catches up.
     await downloadSnapshot(page);
     await saved(page, 30_000);
@@ -414,6 +416,8 @@ for (const [label, kind] of [
     await saved(page, 30_000);
     const { data } = await downloadSnapshot(page);
     expect(data.body.customRanges.map((range: { properties: { kind: string } }) => range.properties.kind)).toContain(kind);
+    if (kind === "date") expect(data.body.customRanges[0].properties.date.format).toBe("yyyy/MM/dd");
+    if (kind === "checkbox") expect(data.body.customRanges[0].properties.checkbox.checkedState.value).toBe("25CF");
   });
 }
 
@@ -812,7 +816,7 @@ test("Docs menus support rename focus, table grid, shape gallery, page elements,
   await menu(page, "Format");
   await expect(page.getByRole("menuitem", { name: "Table", exact: true })).not.toHaveAttribute("aria-disabled", "true");
   await page.getByRole("menuitem", { name: "Table", exact: true }).hover();
-  await expect(page.locator(".ow-menu.nested .ow-menu-item .ow-menu-mark svg")).toHaveCount(7);
+  await expect(page.locator(".ow-menu.nested .ow-menu-item .ow-menu-mark svg")).toHaveCount(8);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
