@@ -12,7 +12,7 @@ import {
 import { looksLikeContactsTable, neutralizeFormulaCell, parseContactsTable, parseCsvRows } from "./contacts-table.ts";
 import { parseIcsEvents, unfoldIcsLines } from "./ics.ts";
 import { exportImportRepositoryContract, memoryExportImports } from "./repository.ts";
-import { readXlsxRows } from "./xlsx.ts";
+import { readXlsxRows, savedXlsxCells } from "./xlsx.ts";
 import { readArchiveSafely, sanitizeRelativeImportPath } from "./zip.ts";
 
 /** Builds a raw ZIP entry without path normalization so security tests can craft malicious ZIPs (zip-slip, symlinks, zip bombs). */
@@ -283,6 +283,25 @@ test("ics parser: unfolds CRLF+space/tab, handles UTC, TZID, Windows TZ alias, f
   const stress = parseIcsEvents(`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:stress\r\nSUMMARY:Big\r\n${hugeDesc}\r\nDTSTART:20261210T090000Z\r\nEND:VEVENT\r\nEND:VCALENDAR`, time);
   assert.equal(stress.events[0].description?.length, 100_000);
   assert.ok(Date.now() - start < 2000);
+});
+
+test("saved XLSX values keep sheet relationships, sparse coordinates and explicit false results", () => {
+  const workbook = createZipArchive([
+    { path: "xl/workbook.xml", data: Buffer.from('<sheets><sheet name="A &amp; B" r:id="r2"/><sheet name="Totals" r:id="r1"/></sheets>') },
+    { path: "xl/_rels/workbook.xml.rels", data: Buffer.from('<Relationships>' +
+      '<Relationship Id="r1" Target="/xl/worksheets/sheet1.xml"/><Relationship Id="r2" Target="worksheets/sheet3.xml"/></Relationships>') },
+    { path: "xl/sharedStrings.xml", data: Buffer.from("<sst><si><t>Saved</t></si></sst>") },
+    { path: "xl/worksheets/sheet3.xml", data: Buffer.from('<row r="9"><c r="C9" t="s"><v>0</v></c><c t="b"><f>TRUE()</f></c></row>' +
+      '<row/><row><c t="b"><v>0</v></c><c r="XFD11"><v>42</v></c></row>') },
+    { path: "xl/worksheets/sheet1.xml", data: Buffer.from('<row><c r="A4" t="str"><f>CONCAT(A2,A3)</f><v>A &amp; B</v></c></row>') },
+  ]);
+  assert.deepEqual([...savedXlsxCells(readArchiveSafely(workbook))], [
+    { sheet: "A & B", row: 8, column: 2, value: "Saved" },
+    { sheet: "A & B", row: 10, column: 0, value: false },
+    { sheet: "A & B", row: 10, column: 16383, value: "42" },
+    { sheet: "Totals", row: 3, column: 0, value: "A & B" },
+  ]);
+  assert.deepEqual(readXlsxRows(workbook), [["", "", "Saved", ""], ["FALSE"]]);
 });
 
 test("contacts table & xlsx parser: parses Feishu/DingTalk Chinese and English headers with OWASP formula neutralization", () => {
