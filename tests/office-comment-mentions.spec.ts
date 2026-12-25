@@ -49,6 +49,8 @@ async function openComments(page: Page) {
 async function reply(thread: Locator, text: string) {
   await thread.getByText(text).first().click();
   await thread.locator("canvas").last().click();
+  // The canvas can receive the click before Univer transfers input to its reply editor.
+  await expect(thread.page().locator('[data-u-comp="editor"][id*="COMMENT_EDITOR"][contenteditable="true"]:focus')).toBeAttached();
 }
 
 let accounts: Page[];
