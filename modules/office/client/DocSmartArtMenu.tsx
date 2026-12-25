@@ -32,14 +32,6 @@ function selectedDiagram({ injector }: DocSession) {
   return { unitId, shapeId: drawingId, shape };
 }
 
-// A recursive merge cannot remove an old effect (for example, a 3D extrusion).
-function removesProperty(before: unknown, after: unknown): boolean {
-  if (before === after || !before || typeof before !== "object" || Array.isArray(before)) return false;
-  if (!after || typeof after !== "object" || Array.isArray(after)) return false;
-  return Object.entries(before).some(([key, value]) =>
-    !Object.hasOwn(after, key) || removesProperty(value, Reflect.get(after, key)));
-}
-
 // The SDK's SmartArt command replaces the whole drawing. For independent color and style edits,
 // let the document shape command merge only the properties the engine changed.
 function applyDesign(session: DocSession, target: { unitId: string; shapeId: string }, operation: SmartArtOperation) {
@@ -49,12 +41,17 @@ function applyDesign(session: DocSession, target: { unitId: string; shapeId: str
   if (operation.type !== SmartArtOperationTypeEnum.SetColorStyle && operation.type !== SmartArtOperationTypeEnum.SetQuickStyle) return replace();
   const before = selected.shape.smartArt;
   const next = applySmartArtOperation(before, operation);
-  if (removesProperty(before.presentationShapes, next.presentationShapes)) return replace();
   const presentationShapes: Record<string, unknown> = {};
   for (const [id, part] of Object.entries(next.presentationShapes)) {
     const previous = before.presentationShapes[id];
     if (!previous) return replace();
     if (part === previous) continue;
+    // Fill and line choices change independently. Replacing a quick style with existing
+    // effects needs the SDK's full operation to clear nested properties such as extrusion.
+    if (operation.type === SmartArtOperationTypeEnum.SetQuickStyle) {
+      const { scene3d, shape3d, outerShadow, glow, reflection, softEdge } = previous.shapeData;
+      if (scene3d || shape3d || outerShadow || glow || reflection || softEdge) return replace();
+    }
     const changes = Object.entries(part.shapeData).filter(([key, value]) => Reflect.get(previous.shapeData, key) !== value);
     presentationShapes[id] = { shapeData: Object.fromEntries(changes) };
   }
