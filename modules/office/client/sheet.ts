@@ -15,6 +15,7 @@ import { commandBridge, packLanguage, univerLocale, watermarkControl } from "./c
 import { watchPermissionAlerts } from "./permission-alerts";
 import { editorLocale, markContentLanguage } from "./locale";
 import { editorTheme, syncEditorTheme } from "./theme";
+import { selectionTools, type SelectionTools } from "./SelectionMenu";
 import type { EditorSession, MountEditor } from "./session";
 import { capability, providerId } from "@open-workspace/client-core/surface";
 import { IDrawingManagerService } from "@univerjs/drawing";
@@ -44,7 +45,7 @@ function scrollToCell(sheet: ReturnType<Workbook["getActiveSheet"]>, row: number
   }
 }
 
-export interface SheetSession extends EditorSession {
+export interface SheetSession extends EditorSession, SelectionTools {
   workbook: Workbook;
   injector: Injector;
   /** Whether the current selection is eligible for Format › Convert to table. */
@@ -247,6 +248,7 @@ export const mount: MountEditor<SheetSession> = async (container, file, data, op
     };
 
     const session: SheetSession = {
+      ...selectionTools(injector),
       api: univerAPI, workbook, injector, commands: commandBridge(univer),
       canConvertToTable,
       alternatingColors,
