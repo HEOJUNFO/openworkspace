@@ -56,7 +56,7 @@ export interface MenuAction<C> {
   preview?: readonly [string, string, string];
   children?: MenuEntry<C>[];
   /** Entries a panel can reveal in search without mounting the panel or its pickers. */
-  panelItems?: (context: C) => Pick<MenuAction<C>, "id" | "label" | "literal">[];
+  panelItems?: (context: C) => Pick<MenuAction<C>, "id" | "label" | "literal" | "blocked">[];
   /** Custom interactive panel shown as the submenu popup (for example, a table grid or shape gallery). */
   panel?: (context: C, close: () => void, renderEntries: (entries: MenuEntry<C>[]) => ReactNode) => ReactNode;
 }

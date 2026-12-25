@@ -190,13 +190,17 @@ function flatten<C>(menus: MenuGroup<C>[], context: C, messages: string, locale:
     for (const entry of entries) {
       if (entry === "separator") continue;
       const label = entryLabel(messages, entry, locale, context);
-      // Search skips the submenu trigger, so its restrictions must travel with its actions.
-      if (entry.run || entry.panel || !entry.children) {
-        const action = parentBlock ? { ...entry, blocked: () => parentBlock } : entry;
+      // Search can go straight to a child. Retain every restriction along its path.
+      const action = parentBlock ? { ...entry, blocked: () => parentBlock } : entry;
+      const children = entry.children;
+      if (children && !entry.run && !entry.panel) {
+        found.push({ action: { ...action, panel: (_, __, render) => render(children) }, label, path });
+      } else {
         found.push({ action, label, path });
         if (entry.panel && entry.panelItems && isAvailable(action, context)) {
           for (const item of entry.panelItems(context)) {
-            found.push({ action, label: entryLabel(messages, item, locale, context), path: `${path} › ${label}`, target: item.id });
+            const target = item.blocked ? { ...action, blocked: item.blocked } : action;
+            found.push({ action: target, label: entryLabel(messages, item, locale, context), path: `${path} › ${label}`, target: item.id });
           }
         }
       }
@@ -205,6 +209,18 @@ function flatten<C>(menus: MenuGroup<C>[], context: C, messages: string, locale:
   };
   for (const group of menus) walk(group.entries, groupLabel(messages, group, locale));
   return found;
+}
+
+// A panel can advertise nested actions. Check the live menu again when it mounts.
+function panelTarget<C>(entries: MenuGroup<C>["entries"], id: string, context: C): MenuAction<C> | undefined {
+  for (const entry of entries) {
+    if (entry === "separator") continue;
+    if (entry.id === id) return entry;
+    if (entry.children && isAvailable(entry, context)) {
+      const child = panelTarget(entry.children, id, context);
+      if (child) return child;
+    }
+  }
 }
 
 /** The "Menus" box at the left end of Google's toolbars: type a few letters and run the entry (Alt+/). */
@@ -285,8 +301,8 @@ function MenuSearch<C>({ menus, locale, messages, context, run, t, back }: Share
               const render = (entries: typeof items) => <Entries entries={entries} context={context} run={run}
                 close={close} locale={locale} messages={messages}/>;
               if (!opened.target) return render(items);
-              const target = items.find(item => item !== "separator" && item.id === opened.target);
-              if (!target || target === "separator") return null;
+              const target = panelTarget(items, opened.target, context);
+              if (!target) return null;
               if (!isAvailable(target, context)) return render([target]);
               if (target.panel) return target.panel(context, close, render);
               return render(target.children ?? [target]);
