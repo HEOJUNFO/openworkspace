@@ -486,6 +486,41 @@ test("Slides fits SmartArt design commands in a narrow window and saves the sele
   } } });
 });
 
+test("Slides exposes design actions only for a single SmartArt selection", async ({ page }, info) => {
+  await openProduct(page, "Slides");
+  await page.getByRole("button", { name: /^Blank / }).click();
+  await saved(page, 30_000);
+  const actions = page.locator(".office-smart-art-actions");
+  const checkDisabled = async (state: string) => {
+    await menu(page, "Format");
+    await expect(page.getByRole("menuitem", { name: "SmartArt", exact: true })).toBeDisabled();
+    await expect(actions).toHaveCount(0);
+    const format = page.getByRole("menu", { name: "Format", exact: true });
+    await info.attach(state, { body: await format.screenshot(), contentType: "image/png" });
+    await page.keyboard.press("Escape");
+  };
+  await checkDisabled("empty-selection");
+  await page.getByRole("button", { name: "Shape", exact: true }).click();
+  await menu(page, "Edit", "Select all");
+  await checkDisabled("ordinary-shape");
+
+  await menu(page, "Insert", "SmartArt");
+  await page.getByRole("button", { name: "Basic Process", exact: true }).click();
+  await menu(page, "Format", "SmartArt");
+  await expect(actions.locator(".ow-menu-label").first()).toHaveText("Layout");
+  await expect(actions.getByRole("menuitem", { name: "Change colors" })).toBeVisible();
+  await expect(actions.getByRole("menuitem", { name: "SmartArt styles" })).toBeVisible();
+  await expect(actions.getByRole("menuitem", { name: "Add shape", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  await menu(page, "Edit", "Select all");
+  await menu(page, "Arrange");
+  await expect(page.getByRole("menuitem", { name: "Group", exact: true })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await checkDisabled("mixed-selection");
+});
+
 test("Slides saves both standard and widescreen slide sizes", async ({ page }) => {
   await openProduct(page, "Slides");
   await page.getByRole("button", { name: /^Blank / }).click();
