@@ -197,7 +197,7 @@ test("builds a paged document with a table, a code block and a word count", asyn
   // Formula is removed from Docs Insert while Equation remains available.
   await menu(page, "Insert");
   await expect(page.locator('.ow-menu:not(.nested) .ow-menu-label').getByText("Equation", { exact: true })).toBeVisible();
-  await expect(page.locator('.ow-menu:not(.nested) .ow-menu-label').getByText("Formula", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Data formula", exact: true })).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -339,6 +339,246 @@ test("renders Google Docs visual list grids, skips empty lines in lists, and exp
   } finally {
     await resetPreferences({ request });
   }
+});
+
+for (const mode of ["With pivot table", "Chart only"]) {
+  test(`Sheets saves a pivot chart from a range using ${mode}`, async ({ page }) => {
+    await openProduct(page, "Sheets");
+    await page.getByRole("button", { name: /Blank spreadsheet/ }).click();
+    await saved(page, 30_000);
+    const grid = page.locator('.univer-host canvas[id^="univer-sheet-main-canvas_"]');
+    await grid.click({ position: { x: 76, y: 35 } });
+    for (const [region, sales] of [["Region", "Sales"], ["North", "10"], ["West", "20"]]) {
+      await page.keyboard.type(region);
+      await page.keyboard.press("Tab");
+      await page.keyboard.type(sales);
+      await page.keyboard.press("Enter");
+    }
+    await grid.click({ position: { x: 76, y: 35 } });
+    for (const key of ["Shift+ArrowRight", "Shift+ArrowDown", "Shift+ArrowDown"]) await page.keyboard.press(key);
+    await menu(page, "Insert", "Pivot chart", mode);
+    if (mode === "With pivot table") await page.getByRole("button", { name: "OK", exact: true }).click();
+    const sidebar = page.getByRole("complementary", { name: "Sidebar panel" });
+    await expect(sidebar.getByText("Pivot chart editor", { exact: true })).toBeVisible();
+    await expect(sidebar.getByText("Region", { exact: true })).toBeVisible();
+    await expect(sidebar.getByText("Sales", { exact: true })).toBeVisible();
+    await sidebar.locator('[data-u-comp="checkbox"]').first().click();
+    await sidebar.locator('[data-u-comp="checkbox"]').nth(1).click();
+    await saved(page, 30_000);
+    await page.reload();
+    await saved(page, 30_000);
+    const book = await downloadSnapshot(page);
+    const { charts } = JSON.parse(resource(book, "SHEET_PIVOT_CHART_PLUGIN"));
+    const [chart] = charts[book.data.sheetOrder.at(-1)];
+    expect(book.data.sheetOrder).toHaveLength(mode === "With pivot table" ? 2 : 1);
+    if (mode === "With pivot table") expect(chart.pivotTableRef.pivotTableId).toBeTruthy();
+    else expect(chart.cacheRef.pivotCacheId).toBeTruthy();
+  });
+}
+
+for (const product of ["Docs", "Smart Docs", "Slides"]) {
+  test(`${product} inserts a symbol and an emoji and keeps both after reopening`, async ({ page }) => {
+    await openProduct(page, product);
+    await page.getByRole("button", { name: /^Blank / }).click();
+    await saved(page, 30_000);
+    for (const [picker, choice, x] of [["Symbol", "≠", 685], ["Emoji", "grinning face", 950]] as const) {
+      await menu(page, "Insert", picker);
+      await page.getByRole("button", { name: choice, exact: true }).first().click();
+      // Slides enters the native text placement tool. Click below the title and body placeholders.
+      if (product === "Slides") await page.mouse.click(x, 745);
+      await saved(page, 30_000);
+    }
+    await page.reload();
+    await saved(page, 30_000);
+    const { data } = await downloadSnapshot(page);
+    const text = product === "Slides" ? JSON.stringify(data.slides) : data.body.dataStream;
+    expect(text).toContain("≠");
+    expect(text).toContain("😀");
+  });
+}
+
+for (const [label, kind] of [
+  ["Plain text", "text"], ["Rich text", "richText"], ["Checkbox", "checkbox"], ["Dropdown", "dropDownList"],
+  ["Date", "date"], ["Picture", "picture"], ["Combo box", "comboBox"], ["Repeating section", "repeatingSection"],
+  ["Group", "group"], ["Building block", "docPartObj"],
+]) {
+  test(`Docs keeps the ${label} content control after reopening`, async ({ page }) => {
+    await openProduct(page, "Docs");
+    await page.getByRole("button", { name: /Blank document/ }).click();
+    await saved(page, 30_000);
+    await menu(page, "Insert", "Content controls", label);
+    // Download flushes pending document operations before the save indicator catches up.
+    await downloadSnapshot(page);
+    await saved(page, 30_000);
+    await page.reload();
+    await saved(page, 30_000);
+    const { data } = await downloadSnapshot(page);
+    expect(data.body.customRanges.map((range: { properties: { kind: string } }) => range.properties.kind)).toContain(kind);
+  });
+}
+
+for (const kind of ["doc", "smartdoc"]) {
+  test(`A local ${kind} saves the data formula and its calculated value`, async ({ page }) => {
+    await page.route("**/workspace-api/**", route => route.abort());
+    await page.goto(`/#/${kind}`);
+    await page.locator(".ph-template").first().click();
+    const status = page.locator(".save-status");
+    await expect(status).toContainText("Saved locally", { timeout: 30_000 });
+    await menu(page, "Insert", "Data formula");
+    const editor = page.getByRole("dialog", { name: "Formula" });
+    await editor.getByRole("textbox").fill("=2+3");
+    await editor.getByRole("button", { name: "Confirm" }).click();
+    await expect(editor).toBeHidden();
+    await expect(status).toContainText("Saved locally");
+    await page.reload();
+    await expect(status).toContainText("Saved locally", { timeout: 30_000 });
+    const { formulas } = JSON.parse(resource(await downloadSnapshot(page), "DOC_FORMULA_PLUGIN"));
+    expect(Object.values(formulas)).toMatchObject([{ formula: "=2+3", lastValue: { v: 5 } }]);
+  });
+}
+
+test("Slides fits SmartArt design commands in a narrow window and saves the selected design", async ({ page }, info) => {
+  await openProduct(page, "Slides");
+  await page.getByRole("button", { name: /^Blank / }).click();
+  await saved(page, 30_000);
+  await menu(page, "Format");
+  await expect(page.getByRole("menuitem", { name: "SmartArt" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await menu(page, "Insert", "SmartArt");
+  await page.getByRole("button", { name: "Basic Process", exact: true }).click();
+  await menu(page, "Format");
+  const design = page.getByRole("menuitem", { name: "SmartArt", exact: true });
+  await design.focus();
+  await design.press("ArrowRight");
+  const layout = page.getByRole("menuitem", { name: "Layout", exact: true });
+  await expect(layout).toBeFocused();
+  await layout.press("ArrowRight");
+  const gallery = page.locator(".office-gallery-panel");
+  await expect(gallery.getByRole("button", { name: "All", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(gallery.getByRole("button", { name: "List", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(layout).toBeFocused();
+  await layout.click();
+  await gallery.getByRole("button", { name: "Step Up Process", exact: true }).click();
+  await menu(page, "Format", "SmartArt", "SmartArt styles");
+  await page.getByRole("button", { name: "White Outline", exact: true }).click();
+  await menu(page, "Format", "SmartArt", "Change colors");
+  await page.getByRole("button", { name: "Color scheme 2", exact: true }).first().click();
+  await page.setViewportSize({ width: 1000, height: 620 });
+  await menu(page, "Format", "SmartArt");
+  const actions = page.locator(".office-smart-art-actions");
+  await expect(actions.getByRole("menuitem", { name: "Convert to shapes" })).toBeInViewport({ ratio: 1 });
+  await expect(actions.getByRole("menuitem", { name: "Promote", exact: true })).toBeDisabled();
+  expect(await actions.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await info.attach("smartart-design", { body: await actions.screenshot(), contentType: "image/png" });
+  await actions.getByRole("menuitem", { name: "Add shape", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Add shape after" }).click();
+  await saved(page, 30_000);
+  await page.reload();
+  await saved(page, 30_000);
+  const { data } = await downloadSnapshot(page);
+  const [element] = Object.values(data.slides[data.slideOrder[0]].elements);
+  expect(element).toMatchObject({ shapeData: { smartArt: {
+    layout: { id: expect.stringMatching(/\/StepUpProcess$/) },
+    style: { quickStyleId: expect.stringMatching(/\/simple2$/), colorStyleId: expect.stringMatching(/\/accent0_2$/) },
+    rootNodeIds: [expect.any(String), expect.any(String), expect.any(String), expect.any(String)],
+  } } });
+});
+
+test("Slides saves both standard and widescreen slide sizes", async ({ page }) => {
+  await openProduct(page, "Slides");
+  await page.getByRole("button", { name: /^Blank / }).click();
+  await saved(page, 30_000);
+  for (const [name, ratio] of [["Standard (4:3)", 4 / 3], ["Widescreen (16:9)", 16 / 9]] as const) {
+    await menu(page, "View", "Slide size", name);
+    await saved(page, 30_000);
+    await page.reload();
+    await saved(page, 30_000);
+    const { width, height } = (await downloadSnapshot(page)).data.defaultPageSize;
+    expect(width / height).toBeCloseTo(ratio);
+  }
+});
+
+test("Slides crops an uploaded image and keeps the crop after reopening", async ({ page }) => {
+  await openProduct(page, "Slides");
+  await page.getByRole("button", { name: /^Blank / }).click();
+  await saved(page, 30_000);
+  const search = page.getByRole("combobox", { name: "Search the menus" });
+  await search.fill("Crop");
+  await expect(page.getByRole("option", { name: /Crop/ })).toBeDisabled();
+  await search.press("Escape");
+  const buffer = await page.screenshot({ clip: { x: 68, y: 160, width: 260, height: 180 } });
+  const choosing = page.waitForEvent("filechooser");
+  await menu(page, "Insert", "Image", "Upload from computer");
+  await (await choosing).setFiles({ name: "slide.png", mimeType: "image/png", buffer });
+  // Select the uploaded image when it has reached the canvas.
+  await expect(async () => {
+    await page.mouse.click(515, 320);
+    await menu(page, "Format");
+    const image = page.getByRole("menuitem", { name: "Image", exact: true });
+    const enabled = await image.isEnabled();
+    await page.keyboard.press("Escape");
+    expect(enabled).toBe(true);
+  }).toPass({ timeout: 15_000 });
+  await menu(page, "Format", "Image", "Crop");
+  await page.mouse.move(385, 325);
+  await page.mouse.down();
+  await page.mouse.move(453, 325, { steps: 10 });
+  await page.mouse.up();
+  // Finish on the blank margin below the body placeholder.
+  await page.mouse.click(816, 759);
+  await downloadSnapshot(page);
+  await saved(page, 30_000);
+  await page.reload();
+  await saved(page, 30_000);
+  const { data } = await downloadSnapshot(page);
+  const images = Object.values(data.slides[data.slideOrder[0]].elements) as { crop?: { left: number } }[];
+  expect(images[0].crop?.left).toBeGreaterThan(0);
+});
+
+test("PDF tool modes, colored ink and table formatting use the active canvas and cell", async ({ page }) => {
+  await openProduct(page, "PDF");
+  await page.getByRole("button", { name: /Blank PDF/ }).click();
+  await saved(page, 30_000);
+  await menu(page, "Tools", "View mode");
+  await expect(page.getByRole("button", { name: "View mode", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Text box", exact: true })).toBeDisabled();
+  const search = page.getByRole("combobox", { name: "Search the menus" });
+  await search.fill("Upload from computer");
+  await expect(page.getByRole("option", { name: /Upload from computer/ })).toBeDisabled();
+  await search.press("Escape");
+  await menu(page, "Tools", "Text mode");
+  await expect(page.getByRole("button", { name: "Text mode", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await menu(page, "Insert", "Table");
+  await page.locator('.office-table-cell[data-row="3"][data-col="4"]').click();
+  await menu(page, "Format", "Table", "Table theme");
+  await page.getByRole("button", { name: "Best match 2", exact: true }).click();
+  await page.mouse.click(688, 470);
+  await menu(page, "Format", "Table", "Vertical alignment", "Bottom");
+  await menu(page, "Format", "Table", "Cell background");
+  const red = page.getByRole("button", { name: "#F05252", exact: true }).first();
+  await red.click();
+  await menu(page, "Tools", "Ink color");
+  await red.click();
+  await expect(page.getByRole("button", { name: "Draw", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.move(655, 250);
+  await page.mouse.down();
+  await page.mouse.move(877, 378, { steps: 9 });
+  await page.mouse.up();
+  await saved(page, 30_000);
+  await page.reload();
+  await saved(page, 30_000);
+  const { data } = await downloadSnapshot(page);
+  const overlays = Object.values(data.editState.overlayObjects) as { object: { type: string } }[];
+  const objects = overlays.map(({ object }) => object);
+  expect(objects.find(object => object.type === "table")).toMatchObject({
+    styleId: "univerPrimaryHeader",
+    cells: expect.arrayContaining([expect.objectContaining({ style: { verticalAlign: "bottom", fill: { color: "#f05252" } } })]),
+  });
+  expect(objects.find(object => object.type === "annotation")).toMatchObject({
+    annotationType: "ink", ink: { stroke: { color: "#f05252" } },
+  });
 });
 
 for (const product of ["Docs", "Smart Docs", "Slides"] as const) {
@@ -506,11 +746,11 @@ test("Docs menus support rename focus, table grid, shape gallery, page elements,
   await expect(page.getByRole("menuitem", { name: "Watermark", exact: true })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
 
-  // 4, 6, 8. Insert > Image has a 2-level submenu (no stray top-level Image from Drive), Content controls is disabled, Formula is absent.
+  // 4, 6, 8. Insert > Image has a 2-level submenu (no stray top-level Image from Drive), and data formulas require local storage.
   await menu(page, "Insert");
   await expect(page.locator('.ow-menu:not(.nested) .ow-menu-label').getByText("Image from Drive", { exact: true })).toHaveCount(0);
   await expect(page.locator('.ow-menu:not(.nested) .ow-menu-label').getByText("Formula", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Content controls", exact: true })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("menuitem", { name: "Content controls", exact: true })).toBeEnabled();
   await page.getByRole("menuitem", { name: "Image", exact: true }).hover();
   await expect(page.locator(".ow-menu.nested .ow-menu-item .ow-menu-label")).toHaveText(["Upload from computer", "Image from Drive"]);
   await expect(page.locator(".ow-menu.nested .ow-menu-item .ow-menu-mark svg")).toHaveCount(2);
