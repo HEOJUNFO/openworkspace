@@ -311,6 +311,11 @@ for (const kind of ["doc", "slide"] as const) {
   });
 }
 
+async function selectDocDiagram(page: Page) {
+  await page.mouse.click(450, 275);
+  await expect(page.getByText("Text pane", { exact: true })).toBeVisible();
+}
+
 for (const { kind, effects } of [{ kind: "doc", effects: false }, { kind: "doc", effects: true }, { kind: "slide", effects: false }]) {
   test(`two editors keep independent SmartArt color and style changes in a ${kind}${effects ? " with 3D effects" : ""}`, async () => {
     test.setTimeout(120_000);
@@ -325,11 +330,14 @@ for (const { kind, effects } of [{ kind: "doc", effects: false }, { kind: "doc",
       await downloadSnapshot(owner);
       await saved(owner, 30_000);
       if (effects) {
-        await owner.mouse.click(450, 275);
+        await selectDocDiagram(owner);
         await menu(owner, "Format", "SmartArt", "SmartArt styles");
         await owner.getByRole("button", { name: "Brick Scene", exact: true }).click();
         const initial = await downloadSnapshot(owner);
         expect(JSON.parse(resource(initial, "DOC_SHAPE_PLUGIN"))[0].shapeData.smartArt.style.quickStyleId).toMatch(/\/3d5$/);
+        await saved(owner, 30_000);
+        // Start both clients with the saved 3D shape and no active text pane.
+        await owner.reload();
         await saved(owner, 30_000);
       }
       await visit(editor, `#/file/${id}`);
@@ -337,7 +345,7 @@ for (const { kind, effects } of [{ kind: "doc", effects: false }, { kind: "doc",
       // Both galleries must start on the same revision.
       for (const page of [owner, editor]) {
         if (kind === "slide") await menu(page, "Edit", "Select all");
-        else await page.mouse.click(450, 275);
+        else await selectDocDiagram(page);
         await menu(page, "Format", "SmartArt", page === owner ? "Change colors" : "SmartArt styles");
       }
       await Promise.all([
