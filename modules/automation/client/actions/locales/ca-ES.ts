@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "Comprova l’esborrany i compta els destinataris sense enviar l’avís.",
   "flows.actionDescription.rtc.phone.history": "Enumera les trucades telefòniques recents que pots veure i que es van fer abans de la data i l’hora indicades.",
   "flows.actionDescription.rtc.phone.prepare": "Mostra el número de destinació permès i el de qui truca per revisar-los sense fer la trucada.",
   "flows.actionDescription.rtc.phone.status": "Mostra la teva extensió, les línies disponibles i les trucades entrants o en curs.",

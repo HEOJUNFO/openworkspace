@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "پیش‌نویس را بررسی و تعداد گیرندگان را بدون ارسال اطلاعیه محاسبه می‌کند.",
   "flows.actionDescription.rtc.phone.history": "تماس‌های تلفنی اخیر پیش از زمان تعیین‌شده را که مجاز به دیدنشان هستید فهرست می‌کند.",
   "flows.actionDescription.rtc.phone.prepare": "شمارهٔ مقصد مجاز و شمارهٔ تماس‌گیرنده را برای بررسی نشان می‌دهد و تماسی برقرار نمی‌کند.",
   "flows.actionDescription.rtc.phone.status": "شماره داخلی شما، خط‌های موجود و تماس‌های در حال زنگ خوردن یا در حال انجام را نشان می‌دهد.",

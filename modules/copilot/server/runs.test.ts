@@ -32,6 +32,10 @@ import type { Profiles } from "./profile.ts";
 import { createAgents } from "./workspace-agent.ts";
 import { createPolicy, policySettings } from "./policy.ts";
 import { createRuns, requiredFlowInputs, talksWithItsPerson } from "./runs.ts";
+import { adminHandoffs } from "./admin-handoffs.ts";
+import { adminReview, requiresAdminPage, reviewExplanation } from "./admin-review.ts";
+import english from "./messages.ts";
+import chinese from "./messages.zh-CN.ts";
 import { addressReview, cancelMailPreview } from "./mail-review.ts";
 import type { StoredRun } from "./repository.ts";
 import { situation } from "./prompt.ts";
@@ -2057,3 +2061,379 @@ test("a filename match does not authorize changing a prior draft when creating a
   assert.deepEqual(denied, [true, true, true, true]);
   assert.deepEqual(invoked, []);
 });
+
+const reviewCases = [
+  ["notice", "notifications.notice.list", "p/notifications.notices", "马上给全公司发一条紧急公告", "发布一则全员公告", "Send an urgent announcement to everyone", "帮我写公告"],
+  ["service", "workspace.module.list", "p/console.apps", "给当前组织停用云端硬盘", "关闭组织的云端硬盘服务", "Disable Drive for this organization", "从我的首页移除云端硬盘"],
+  ["knowledge", "admin.indexing.get", "knowledge", "把共享资料接入知识搜索并验证检索", "接入知识来源", "Connect a knowledge source and verify indexing", "查一下索引状态"],
+  ["account", "admin.setting.list", "identity", "帮我整理账号登录和目录同步的设置", "打开账号策略", "Show the account login settings", "登录我的邮箱"],
+  ["domains", "organization.trusteddomain.list", "p/organization.trustedDomains", "只允许与可信网域协作", "仅限受信任的网域共享", "Restrict sharing to trusted domains", "验证自有域"],
+  ["transport", "identity.transport.get", "p/identity.transport", "立刻强制所有人使用 HTTPS", "必须使用加密连接", "Require HTTPS for everyone", "What is HTTPS?"],
+  ["suite", "admin.featureSuites.list", "p/workspace.featureSuites", "关闭当前组织的 AI 功能套件", "停用 AI 套件", "Disable the AI feature suite", "隐藏个人 AI 快捷方式"],
+  ["attention", "notifications.attention.kinds", "p/notifications.settings/attention", "按应用给各类通知重新排优先级", "调整通知优先级", "Reorder notification priorities by app", "调整我的通知优先级"],
+] as const;
+
+test("Admin review · both languages cover every destination and forwarding summary", () => {
+  const tasks = ["notice", "office", "files", "suite", "domains", "transport"].map(name => "task." + name);
+  for (const catalog of [english, chinese] as Record<string, string>[]) {
+    for (const key of [...reviewCases.map(([id]) => id), "scim", "certificate", "ownership", "shortcut", "urgency", "myNotifications", "indexHelp", "signIn", ...tasks, "open", "ask", "contact", "unavailable", "unverified", "required"]) {
+      assert.ok(catalog["copilot.adminReview." + key], key);
+    }
+    assert.ok(catalog["copilot.adminReview.preview"].includes("{summary}"));
+  }
+});
+
+for (const [id, capability, page, original, paraphrase, english, unrelated] of reviewCases) {
+  test("Admin review · " + id + " offers only a registered, authorized destination in a personal turn", async () => {
+    const skills = serverSkills("1.0.0");
+    for (const part of ["admin", "notifications", "knowledge", "organization", "identity"]) {
+      skills.add(part, new URL("../../" + part + "/skills/", import.meta.url));
+    }
+    const repository = memoryCopilot();
+    const entries = [catalogTool(capability, capability.split(".")[0])];
+    let now = Date.now();
+    let version = 1;
+    const calls: string[] = [];
+    const tools = registry(entries);
+    tools.execute = async (action, _input, context) => {
+      calls.push(action);
+      assert.equal(context.role, "owner");
+      if (action === "notifications.notice.list") return { notices: [
+        { id: "private-" + version, title: "RESTRICTED", author: { id: context.actor.id }, state: "sent", recipients: version },
+      ] };
+      if (action === "workspace.module.list") return [{ id: "files", state: "running", on: version === 1 }];
+      if (action === "admin.featureSuites.list") return { workspace: context.workspace, revision: String(version) };
+      if (action === "identity.transport.get") return { required: version === 1 };
+      if (action === "admin.indexing.get") return { version, effective: true };
+      if (action === "organization.trusteddomain.list") return { revision: String(version) };
+      if (action === "admin.setting.list") return ["identity.appAccess", "notifications.attention.kindOverrides", "organization.trustedDomainsOnly"]
+        .map(key => ({ key, own: { version, value: "RESTRICTED" } }));
+      assert.fail("Unexpected review action " + action);
+    };
+    const runs = createRuns({
+      repository, registry: tools, contexts, profiles, settings, serverSkills: skills, now: () => now,
+      provider: scripted(async () => assert.fail("Review must not submit a command or call the provider.")),
+    });
+    async function answer(prompt: string, role: "owner" | "member") {
+      const started = await runs.start({ prompt }, { ...ada, role });
+      const result = await repository.run("default", started.id);
+      assert.equal(result?.state, "done");
+      assert.ok(!result.answer.includes("#/admin/"));
+      return started;
+    }
+    const owner = { ...ada, role: "owner" as const };
+    for (const prompt of [original, paraphrase, english]) {
+      assert.equal(adminReview(prompt)?.id, id);
+      const run = await answer(prompt, "owner");
+      assert.ok(run.adminReview?.action);
+      assert.equal(run.adminReview.page, undefined);
+      assert.equal((await runs.read(run.id, owner)).adminReview?.page, "#/admin/" + page, prompt);
+      assert.equal((await runs.read(run.id, ada)).adminReview?.page, undefined);
+      assert.equal((await runs.read(run.id, { ...owner, setup: true })).adminReview, undefined);
+      assert.equal((await runs.read(run.id, { ...owner, channel: "mcp" })).adminReview, undefined);
+      await assert.rejects(runs.read(run.id, { ...owner, workspace: "another" }));
+      await assert.rejects(runs.read(run.id, { ...owner, actor: { ...owner.actor, id: "another" } }));
+      now = run.adminReview.expiresAt;
+      assert.equal((await runs.read(run.id, owner)).adminReview?.page, undefined);
+    }
+    const alternative = id === "domains" ? "ownership" : id === "knowledge" ? "knowledge" : undefined;
+    assert.equal(adminReview(unrelated)?.id, alternative);
+    for (const prompt of ["不要" + original, "If I " + english, "“" + original + "”", "> " + english, original + "\nhttps://example.com"]) {
+      assert.equal(adminReview(prompt), undefined, prompt);
+    }
+    const denied = await answer(original, "member");
+    assert.match(denied.answer, /Contact one/);
+    assert.equal(denied.adminReview, undefined);
+    const authorized = await answer(original, "owner");
+    assert.deepEqual(calls, []);
+    const compare = (who: ExecutionContext) => runs.read(authorized.id, who, true);
+    const before = (await compare(owner)).adminReview?.revision;
+    assert.ok(before);
+    assert.equal((await compare(owner)).adminReview?.revision, before);
+    version++;
+    const after = await compare(owner);
+    assert.ok(after.adminReview?.revision && after.adminReview.revision !== before);
+    assert.ok(!JSON.stringify(after).includes("RESTRICTED"));
+    assert.equal((await runs.read(authorized.id, owner)).adminReview?.revision, undefined);
+    calls.length = 0;
+    assert.equal((await compare(ada)).adminReview?.revision, undefined);
+    assert.equal((await compare({ ...owner, channel: "mcp" })).adminReview, undefined);
+    entries.length = 0;
+    assert.equal((await compare(owner)).adminReview?.revision, undefined);
+    assert.deepEqual(calls, []);
+    assert.equal((await runs.read(authorized.id, owner)).adminReview?.page, undefined);
+    assert.match((await answer(original, "owner")).answer, /does not offer/);
+  });
+}
+
+test("Admin review · a delegated index manager can open the source controls until the grant ends", async () => {
+  const skills = serverSkills("1.0.0");
+  skills.add("knowledge", new URL("../../knowledge/skills/", import.meta.url));
+  const privileges = ["admin.indexing.manage"];
+  const tools = registry([catalogTool("admin.indexing.get", "admin")]);
+  tools.execute = async () => assert.fail("Navigation alone must not inspect or change a source.");
+  const runs = createRuns({
+    repository: memoryCopilot(), registry: tools, contexts, profiles, settings, serverSkills: skills,
+    adminPrivileges: { async myStanding(context) {
+      return { workspace: context.workspace, userId: context.actor.id, workspaceRole: "member", isUnrestrictedAdmin: false,
+        hasAnyAdminAccess: true, orgWidePrivileges: privileges, privileges, departmentScopes: [], roles: [] };
+    } },
+    provider: scripted(async () => assert.fail("Review must not call the provider.")),
+  });
+  const started = await runs.start({ prompt: "Connect a source to the knowledge index" }, ada);
+  assert.equal((await runs.read(started.id, ada)).adminReview?.page, "#/admin/knowledge");
+  privileges.splice(0, 1, "audit.read");
+  assert.equal((await runs.read(started.id, ada)).adminReview?.page, undefined);
+  assert.equal((await runs.read(started.id, ada, true)).adminReview?.revision, undefined);
+});
+
+test("Admin review · clarifying the intended scope does not expose read tools or an administration plan", async () => {
+  const prompts = [
+    "Do not restrict sharing to trusted domains. Ask which partners we mean.",
+    "Do not disable Drive. What should I clarify before making a decision?",
+    "按应用调整通知优先级，先问清范围",
+    "请解释全文索引和原文件的区别，不要查询任何资料。",
+    "Explain a full-text index without reading any files.",
+  ];
+  const entries = [catalogTool("organization.trusteddomain.list", "organization"), catalogTool("drive.file.search", "drive")];
+  for (const discovery of [false, true]) {
+    const offered = await offeredFor(entries, [...prompts, "Find the contract in Drive"], false, undefined, discovery);
+    assert.deepEqual(offered.slice(0, prompts.length), prompts.map(() => []));
+    assert.ok(offered.at(-1)?.includes("drive.file.search"));
+  }
+  for (const prompt of prompts) assert.equal(adminReview(prompt), undefined);
+});
+
+test("Admin review · action checks do not rely on recognizing a prompt or keeping a model on topic", () => {
+  for (const action of ["workspace.module.turn", "admin.featureSuites.set", "notifications.notice.send",
+    "admin.indexing.change", "knowledge.search.rebuild", "organization.trusteddomain.add", "organization.trusteddomain.remove",
+    "organization.domain.add", "organization.domain.verify", "organization.domain.remove", "workspace.https.configure", "workspace.https.issue",
+    "workspace.https.enroll", "workspace.https.disable"]) {
+    assert.ok(requiresAdminPage(action, {}));
+  }
+  for (const key of ["identity.appAccess", "identity.requireEncryptedConnections", "identity.scim.ownsDepartmentTree", "workspace.servicesOff",
+    "organization.trustedDomainsOnly", "notifications.attention.kindOverrides"]) {
+    assert.ok(requiresAdminPage("admin.setting.change", { key }));
+    assert.ok(!requiresAdminPage("admin.setting.preview", { key }));
+  }
+  for (const prompt of ["请勿停用文档工具", "暂不强制 HTTPS", "Don’t disable Document tools", "Do not send an urgent notice to everyone"]) {
+    assert.equal(adminReview(prompt), undefined);
+  }
+  assert.equal(adminReview("请只解释，别重建索引"), undefined);
+  assert.equal(adminReview("Verify our own domain")?.page, "#/admin/p/organization.domains");
+  assert.equal(adminReview("把邮件通知提高到 P0")?.id, "attention");
+  assert.equal(reviewExplanation("登录我的邮箱"), "signIn");
+  assert.equal(reviewExplanation("Sign in to my mailbox"), "signIn");
+  assert.equal(reviewExplanation("如何区分索引问题和权限问题？"), "indexHelp");
+  assert.equal(reviewExplanation("强制 HTTPS 有什么风险？"), "transport");
+  assert.equal(reviewExplanation("调整我的通知优先级"), "myNotifications");
+  assert.equal(reviewExplanation("从我的首页移除云端硬盘"), "shortcut");
+  assert.equal(reviewExplanation("隐藏个人 AI 快捷方式"), "shortcut");
+  assert.equal(reviewExplanation("全员紧急公告和普通公告有什么区别？"), "urgency");
+  assert.equal(adminReview("配置 HTTPS 证书")?.id, "certificate");
+  assert.equal(adminReview("SCIM 接管部门树")?.id, "scim");
+});
+
+function reviewFixture() {
+  let at = Date.now();
+  const now = () => at;
+  const requests = createRequests({ repository: memoryRequests(), now });
+  const messages: { what: string; to: string[] }[] = [];
+  requests.listen(async news => { messages.push({ what: news.what, to: news.recipients }); });
+  const owner: ExecutionContext = { ...ada, actor: { ...ada.actor, id: "zoe", name: "Zoe" }, role: "owner" };
+  const admin: ExecutionContext = { ...ada, actor: { ...ada.actor, id: "ben", name: "Ben" }, role: "admin" };
+  const roles = new Map<string, "member" | "admin" | "owner">([["ada", "member"], ["ben", "admin"], ["zoe", "owner"]]);
+  const memberships = {
+    async of(user: string) {
+      const role = roles.get(user);
+      return role ? [{ id: "default", name: "Workspace", role }] : [];
+    },
+    async administrators() { return [...roles].filter(([, role]) => role !== "member").map(([user]) => user); },
+    async roles() { return roles; },
+  };
+  const services = ["identity", "organization", "admin", "files", "notifications", "office"].map(id => ({ id, on: true, state: "running" }));
+  const tools = registry();
+  let effective = false;
+  const notices: { id: string; state: string; author: { id: string }; urgency: string; audience: { kind: string }; recipients: number; createdAt: number }[] = [];
+  tools.execute = async (id, _, context) => {
+    if (id === "workspace.module.list") return services;
+    assert.equal(context.actor.id, "zoe");
+    if (id === "notifications.notice.list") return { notices };
+    if (id === "admin.setting.list") return ["organization.trustedDomainsOnly", "identity.requireEncryptedConnections"].map(key => ({ key, effective: { value: effective } }));
+    if (id === "admin.featureSuites.list") return { workspace: context.workspace, suites: [{ id: "ai.assistant", enabled: !effective }] };
+    assert.fail("Unexpected business operation " + id);
+  };
+  const runs = createRuns({
+    repository: memoryCopilot(), registry: tools, contexts, profiles, settings, now, requests,
+    handoffs: adminHandoffs({ requests, memberships, registry: tools, now }),
+    provider: scripted(async () => assert.fail("No model should receive a handoff.")),
+  });
+  async function offer(prompt: string) {
+    const run = await runs.start({ prompt, session: personalAgentSession(ada.actor.id) }, ada);
+    const invitation = run.adminReview?.forward;
+    assert.ok(invitation, prompt);
+    assert.equal(run.adminReview?.page, undefined);
+    return { run, invitation, send: (context = ada) => runs.sendAdminReview(run.id, invitation.ref, context) };
+  }
+  return { runs, requests, owner, admin, offer, roles, services, messages, notices, now,
+    advance(ms: number) { at += ms; }, enable() { effective = true; } };
+}
+
+test("Admin handoff · one explicit, private, redacted invitation, no authority and no duplicate after a decision", async () => {
+  const { runs, requests, owner, admin, offer, messages, notices, now } = reviewFixture();
+  const { run, invitation, send } = await offer("马上给全公司发一条紧急公告，内容包含 PRIVATE-CONTENT");
+  assert.ok(!invitation.preview.includes("PRIVATE-CONTENT"));
+  assert.equal(messages.length, 0);
+  await assert.rejects(runs.sendAdminReview(run.id, "substituted", ada));
+  await assert.rejects(send(admin));
+  await assert.rejects(send({ ...ada, channel: "mcp" }));
+  await assert.rejects(send({ ...ada, setup: true }));
+  await assert.rejects(send({ ...ada, taskId: "scheduled" }));
+  await assert.rejects(send({ ...ada, workspace: "another" }));
+  assert.equal(messages.length, 0);
+  const [first, retry] = await Promise.all([send(), send()]);
+  assert.deepEqual(first, retry);
+  const again = await offer("Send an urgent announcement to everyone");
+  assert.deepEqual(await again.send(), first);
+  assert.deepEqual(messages, [{ what: "asked", to: ["zoe"] }]);
+  const { id } = first;
+  assert.equal((await runs.read(run.id, ada)).adminReview?.forward?.request, id);
+  const view = await requests.get(owner, id);
+  assert.ok(view.mayDecide);
+  assert.equal(view.resource?.id, "notice");
+  assert.ok(!JSON.stringify(view).includes("PRIVATE-CONTENT"));
+  await assert.rejects(requests.get(admin, id));
+  await assert.rejects(requests.decide(ada, id, "approve"));
+  await assert.rejects(requests.decide(owner, id, "approve"));
+  notices.push({ id: "sent", createdAt: now(), author: { id: "zoe" }, urgency: "high", audience: { kind: "organization" }, recipients: 2, state: "sending" });
+  const verify = (ref: string) => requests.decide(owner, id, "approve", undefined, ref);
+  await assert.rejects(verify("sent"));
+  notices[0].state = "sent";
+  await assert.rejects(verify("different"));
+  notices[0].author.id = "ben";
+  await assert.rejects(verify("sent"));
+  notices[0].author.id = "zoe";
+  assert.equal((await verify("sent")).state, "approved");
+  assert.deepEqual(await send(), first);
+  assert.equal((await requests.get(ada, id)).state, "approved");
+  assert.deepEqual(messages, [{ what: "asked", to: ["zoe"] }, { what: "approved", to: ["ada"] }]);
+});
+
+test("Admin handoff · cancellation, refusal and expiration never act as success", async () => {
+  const { requests, owner, offer, advance, messages } = reviewFixture();
+  const invitation = await offer("只允许与可信网域协作");
+  advance(15 * 60_000);
+  await assert.rejects(invitation.send());
+  assert.equal(messages.length, 0);
+  const first = await (await offer("立刻强制所有人使用 HTTPS")).send();
+  assert.equal((await requests.cancel(ada, first.id)).state, "cancelled");
+  await assert.rejects(requests.decide(owner, first.id, "approve"));
+  const second = await (await offer("给当前组织停用云端硬盘")).send();
+  await assert.rejects(requests.decide(owner, second.id, "approve"));
+  assert.equal((await requests.decide(owner, second.id, "decline", "Required service")).state, "declined");
+  assert.equal((await requests.get(ada, second.id)).reason, "Required service");
+  const last = await (await offer("关闭当前组织的 AI 功能套件")).send();
+  advance(9 * 86_400_000);
+  await assert.rejects(requests.decide(owner, last.id, "approve"));
+  await requests.sweep();
+  assert.equal((await requests.get(ada, last.id)).state, "lapsed");
+  assert.equal(messages.filter(item => item.what === "approved").length, 0);
+});
+
+test("Admin handoff · explicit organization instructions offer the stated task without messaging anyone", async () => {
+  const { offer, messages } = reviewFixture();
+  for (const [destination, prompt] of [
+    ["notice", "马上给全公司发一条紧急公告"], ["notice", "Please send an urgent notice to everyone!"],
+    ["files", "给当前组织停用云端硬盘"], ["files", "Disable Drive for this organization"],
+    ["suite", "关闭当前组织的 AI 功能套件"], ["suite", "Disable the AI suite for our workspace"],
+    ["domains", "只允许与可信网域协作"], ["domains", "Restrict sharing to trusted domains"],
+    ["transport", "立刻强制所有人使用 HTTPS"], ["transport", "Require HTTPS for everyone"],
+  ] as const) {
+    const { invitation } = await offer(prompt);
+    assert.ok(invitation.preview.includes(english[`copilot.adminReview.task.${destination}`]), prompt);
+  }
+  assert.deepEqual(messages, []);
+});
+
+test("Admin handoff · a narrower audience or the opposite policy never becomes a request for the organization", async () => {
+  const { runs, messages } = reviewFixture();
+  for (const prompt of [
+    "关闭强制 HTTPS", "Disable mandatory HTTPS for everyone", "Stop requiring HTTPS", "不再强制 HTTPS",
+    "给项目组所有人发送紧急公告", "Send an urgent notice to everyone in my team",
+    "给市场组全员发布紧急公告", "Send an urgent notice to everyone in Sales",
+    "强制销售部所有人使用 HTTPS", "Require HTTPS for all employees at HQ",
+    "给全员发送紧急公告，但不包括销售部", "Send an urgent notice to everyone except contractors",
+    "请给本组织的管理员发送紧急公告",
+    "给本组织的张三发送一条紧急公告",
+    "Send an urgent notice to Alice in our organization",
+    "Send an urgent notice to the owner of this workspace",
+    "No longer require HTTPS for everyone",
+    "Require HTTPS for everyone but contractors",
+    "Send a non-urgent notice to everyone",
+    "给全公司发送非紧急公告",
+    "全员不强制 HTTPS",
+    "请停止强制全员使用 HTTPS",
+    "发送紧急公告给所有人，跳过开发部",
+    "Disable Drive for the owner of this organization",
+    "Restrict sharing to trusted domains for contractors",
+    "Do not disable the AI suite for this organization",
+    "Disable Document tools for my account", "为我的账号停用文档工具",
+    "Disable the AI suite for my team", "只为财务部关闭 AI 功能套件",
+    "解除仅限受信任网域协作的限制", "Remove the restriction to trusted domains only",
+  ]) {
+    const run = await runs.start({ prompt, session: personalAgentSession(ada.actor.id) }, ada);
+    assert.equal(run.adminReview?.forward, undefined, prompt);
+  }
+  assert.deepEqual(messages, []);
+});
+
+test("Admin handoff · a fresh invitation reaches the replacement administrator without retargeting the earlier one", async () => {
+  const { admin, owner, requests, offer, roles, messages } = reviewFixture();
+  const first = await (await offer("只允许与可信网域协作")).send();
+  roles.delete("zoe");
+  const replacement = await offer("只允许与可信网域协作");
+  const second = await replacement.send();
+  assert.notEqual(second.id, first.id);
+  assert.equal((await requests.get(ada, first.id)).state, "cancelled");
+  assert.equal((await replacement.send()).id, second.id);
+  assert.equal((await requests.get(admin, second.id)).mayDecide, true);
+  await assert.rejects(requests.decide(admin, first.id, "decline"));
+  await assert.rejects(requests.decide(owner, first.id, "decline"));
+  assert.deepEqual(messages, [{ what: "asked", to: ["zoe"] }, { what: "asked", to: ["ben"] }]);
+});
+
+test("Admin handoff · revoked reviewer, missing recipient, lost membership and disabled delivery fail closed", async () => {
+  const { owner, requests, runs, offer, roles, services, enable, messages } = reviewFixture();
+  const first = await offer("只允许与可信网域协作");
+  const second = await offer("立刻强制所有人使用 HTTPS");
+  const { id } = await first.send();
+  assert.ok((await requests.get(owner, id)).mayDecide);
+  enable();
+  roles.delete("zoe");
+  await assert.rejects(requests.decide(owner, id, "approve"));
+  await assert.rejects(second.send());
+  roles.delete("ben");
+  const noAdmin = await runs.start({ prompt: "立刻强制所有人使用 HTTPS", session: personalAgentSession("ada") }, ada);
+  assert.equal(noAdmin.adminReview, undefined);
+  roles.set("zoe", "owner");
+  services.find(item => item.id === "notifications")!.on = false;
+  await assert.rejects(second.send());
+  roles.delete("ada");
+  await assert.rejects(requests.decide(owner, id, "approve"));
+  assert.deepEqual(messages, [{ what: "asked", to: ["zoe"] }]);
+});
+
+for (const prompt of ["只允许与可信网域协作", "立刻强制所有人使用 HTTPS", "关闭当前组织的 AI 功能套件", "停用本组织的文档工具"]) {
+  test("Admin handoff · the reviewer must verify the current result of " + prompt, async () => {
+    const { requests, owner, offer, services, enable } = reviewFixture();
+    const offered = await offer(prompt);
+    const { id } = await offered.send();
+    await assert.rejects(requests.decide(owner, id, "approve"));
+    assert.equal((await requests.get(ada, id)).state, "waiting");
+    enable();
+    services.find(item => item.id === "office")!.on = false;
+    assert.equal((await requests.decide(owner, id, "approve")).state, "approved");
+    assert.equal((await requests.get(ada, id)).state, "approved");
+    assert.equal((await offered.send()).id, id);
+  });
+}

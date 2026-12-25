@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "Nie wykryto zmian podczas sprawdzania.",
+  "copilot.review.changed": "Wykryto zmianę. Sprawdź wynik w panelu administracyjnym.",
+  "copilot.handoff.waiting": "Oczekuje na decyzję",
+  "copilot.handoff.approved": "Wynik potwierdzony",
+  "copilot.handoff.declined": "Odrzucono",
+  "copilot.handoff.lapsed": "Nikt nie podjął decyzji na czas, więc wniosek wygasł.",
+  "copilot.handoff.cancelled": "Wycofano",
   "copilot.suggest.adminPage": "Wyjaśnij ustawienia na tej stronie.",
   "copilot.suggest.adminAi": "Które funkcje AI nadal wymagają modelu?",
   "copilot.suggest.adminReview": "Które ustawienia organizacji warto sprawdzić najpierw?",

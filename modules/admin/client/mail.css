@@ -10,3 +10,10 @@
 .om-form .ad-field { flex: 0 0 auto; max-width: 720px; }
 .om-form textarea.ad-input { height: auto; min-height: 120px; padding: 8px 12px; max-width: none; }
 .om-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.om-form fieldset.ad-compose { flex-flow: column nowrap; min-width: 0; gap: 16px; }
+.ad-compose + .om-actions { align-items: center; justify-content: space-between; overflow-wrap: anywhere; background: var(--ow-color-surface); }
+@media (min-height: 620px) {
+  .ad-compose + .om-actions { position: sticky; bottom: 0; padding-block: 8px; border-top: 1px solid var(--ow-color-outline-variant); }
+  .ad-compose :is(input, textarea, button, select) { scroll-margin-block-end: 128px; }
+}

@@ -46,7 +46,11 @@ test("an organization's administrators see and change what their organization ma
   await assert.rejects(async () => list.run({ scope: "deployment" }, as("owner")), { code: "forbidden" });
   await assert.rejects(async () => list.run({ scope: "organization" }, as("member")), { code: "forbidden" });
 
-  const changed = await capability("admin.setting.change").run({ key: "files.maxUploadMegabytes", value: 10, expectedVersion: 0 }, as("admin")) as { effective: unknown };
+  const input = { key: "files.maxUploadMegabytes", value: 10, expectedVersion: 0 };
+  const reader: ExecutionContext = { ...as("owner"), scopes: ["read", "admin"] };
+  await capability("admin.setting.preview").run(input, reader);
+  await assert.rejects(async () => capability("admin.setting.change").run(input, reader), { code: "forbidden" });
+  const changed = await capability("admin.setting.change").run(input, as("admin")) as { effective: unknown };
   assert.deepEqual(changed.effective, { key: "files.maxUploadMegabytes", value: 10, source: "organization" });
   await assert.rejects(async () => capability("admin.setting.change").run({ key: "files.maxUploadMegabytes", value: 20, expectedVersion: 1 }, as("member")), { code: "forbidden" });
 });

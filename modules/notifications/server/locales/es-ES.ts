@@ -1,4 +1,9 @@
 export default {
+  "notifications.notice.delivery.upgrade": "El envío se detuvo tras la actualización. No se puede verificar la lista original. Comprueba quién recibió el aviso antes de reenviarlo.",
+  "notifications.notice.delivery.audience": "Los destinatarios han cambiado. Vuelve a revisar el aviso.",
+  "notifications.notice.delivery.author": "El autor ya no tiene permiso para enviar avisos.",
+  "notifications.notice.delivery.cancelled": "Se canceló el envío.",
+  "notifications.notice.delivery.stopped": "Envío detenido. Revisa los permisos y el aviso antes de volver a intentarlo.",
   "notifications.request.review": "{who} ha solicitado que se revisen los cambios en «{name}»",
   "notifications.attention.custom": "{text}",
   "notifications.attention.handover.title": "Transferido: {title}",

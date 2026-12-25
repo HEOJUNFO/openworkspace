@@ -605,7 +605,7 @@ test(database + ": the workspace's own mail leaves only as the organization chos
 });
 
 test(database + ": a notice reaches a group in each reader's language, in their list and by mail through the organization's server, over HTTP and MCP", async (context) => {
-  const { tool, confirmed, ok, capability, person, app, hedy, set, verify, database: store } = await workspace(context, database);
+  const { tool, confirmed, ok, capability, mcp, person, app, hedy, set, verify, database: store } = await workspace(context, database);
   const bob = await person("bob", "member");
   const carol = await person("carol", "member");
   const dan = await person("dan", "member");
@@ -629,9 +629,20 @@ test(database + ": a notice reaches a group in each reader's language, in their 
   ]);
 
   // Written once, in English, over HTTP; the words around it are each reader's.
-  const notice = await ok<NoticeView>("notifications.notice.send", {
+  const draft = {
     audience: { kind: "group", id: sales.id }, title: "Office closed on Friday", text: "The office is closed on Friday for maintenance.", channels: ["bell", "mail"],
-  }, hedy);
+  };
+  const preview = await ok<{ id: string; count: number; digest: string; submission: string }>("notifications.notice.preview", draft, hedy);
+  assert.equal(preview.count, 2);
+  assert.equal((await capability("notifications.notice.preview", draft, bob)).status, 403);
+  const approved = { ...draft, expectedReview: preview.digest };
+  const sender = { ...hedy, "idempotency-key": preview.submission };
+  assert.equal((await capability("notifications.notice.send", { ...approved, channels: ["push"] }, sender)).status, 409);
+  assert.equal((await capability("notifications.notice.send", { ...approved, audience: { kind: "organization" } }, sender)).status, 409);
+  assert.equal((await capability("notifications.notice.send", approved, { ...hedy, "idempotency-key": "other-submission" })).status, 409);
+  const notice = await ok<NoticeView>("notifications.notice.send", approved, sender);
+  assert.equal(notice.id, preview.id);
+  assert.equal((await ok<NoticeView>("notifications.notice.send", approved, sender)).id, notice.id);
   assert.deepEqual([notice.state, notice.audience, notice.channels, notice.author.id], ["sending", { kind: "group", id: sales.id, name: "Sales" }, ["bell", "mail"], "hedy"]);
   const bobs = await until(() => ok<NotificationPage>("notifications.notification.list", {}, bob), (page) => page.notifications.length === 1);
   assert.match(bobs.notifications[0].title, /^.+：Office closed on Friday$/u);
@@ -652,6 +663,8 @@ test(database + ": a notice reaches a group in each reader's language, in their 
   const assistant = await app("Hedy's assistant", hedy, "read write administer");
   const pushed = await confirmed<NoticeView>("notifications_notice_send", { audience: { kind: "person", id: "dan" }, title: "Your laptop is ready", text: "Collect it at the desk.", channels: ["push"], urgency: "high" }, assistant.headers, hedy);
   assert.equal(pushed.isError, undefined, JSON.stringify(pushed.value));
+  const original = await tool<{ notices: NoticeView[] }>("notifications_notice_list", { id: preview.id }, assistant.headers);
+  assert.deepEqual(original.value.notices, sent.notices);
   assert.deepEqual([pushed.value.audience.name, pushed.value.urgency], ["dan", "high"]);
   const listed = await until(() => tool<{ notices: NoticeView[] }>("notifications_notice_list", { limit: 1 }, assistant.headers), (answer) => answer.value.notices[0]?.state === "sent");
   assert.equal(listed.value.notices[0].recipients, 1);
@@ -671,6 +684,25 @@ test(database + ": a notice reaches a group in each reader's language, in their 
   assert.equal(events.filter((event) => event.type === "notifications.notice.sent").length, 2);
   assert.equal(JSON.stringify(events.filter((event) => event.type.startsWith("notifications.notice."))).includes("Friday"), false);
   const audited = await store.work.audit.list({ workspace: "default", capability: "notifications.notice.send", limit: 20 });
-  assert.deepEqual(audited.filter((record) => record.outcome === "done").map((record) => record.actor.id), ["hedy", "hedy"]);
+  // The idempotent HTTP replay also has an audit entry, but created only one notice.
+  assert.deepEqual(audited.filter((record) => record.outcome === "done").map((record) => record.actor.id), ["hedy", "hedy", "hedy"]);
+
+  // The signed-in person's approval names an exact draft and set of people, even through the same grant.
+  const ask = async (input: object) => {
+    const reply = await mcp("tools/call", { name: "notifications_notice_send", arguments: input }, assistant.headers);
+    const request = reply.body.result?.structuredContent?.detail?.request;
+    assert.ok(reply.body.result?.isError && request?.id);
+    return request.id as string;
+  };
+  const next = { ...draft, title: "Next Friday", channels: ["bell"] };
+  const approval = await ask(next);
+  await ok("workspace.request.decide", { id: approval, decision: "approve" }, hedy);
+  const changed = await ask({ ...next, channels: ["bell", "mail"] });
+  assert.notEqual(changed, approval);
+  await ok("organization.group.remove", { id: support.id, kind: "user", member: "carol" }, hedy);
+  await ok("organization.group.add", { id: support.id, kind: "user", member: "dan" }, hedy);
+  const again = await tool("notifications_notice_send", next, assistant.headers);
+  assert.equal(again.isError, true);
+  assert.equal((await ok<{ notices: NoticeView[] }>("notifications.notice.list", {}, hedy)).notices.length, 2);
 });
 }

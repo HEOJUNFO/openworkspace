@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "확인한 범위에서 변경 사항이 없습니다.",
+  "copilot.review.changed": "변경 사항이 감지되었습니다. 관리 페이지에서 결과를 확인하세요.",
+  "copilot.handoff.waiting": "결정 대기 중",
+  "copilot.handoff.approved": "결과 확인됨",
+  "copilot.handoff.declined": "거부됨",
+  "copilot.handoff.lapsed": "기한 내에 아무도 결정하지 않아 요청이 만료되었습니다.",
+  "copilot.handoff.cancelled": "철회됨",
   "copilot.suggest.adminPage": "이 페이지의 설정을 설명해 주세요.",
   "copilot.suggest.adminAi": "아직 모델이 필요한 AI 기능은 무엇인가요?",
   "copilot.suggest.adminReview": "어떤 조직 설정을 먼저 검토해야 하나요?",

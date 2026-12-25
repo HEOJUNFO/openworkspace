@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "Memeriksa draf dan jumlah penerima tanpa mengirim pengumuman.",
   "flows.actionDescription.rtc.phone.history": "Menampilkan panggilan telepon terbaru sebelum waktu yang ditentukan yang dapat Anda lihat.",
   "flows.actionDescription.rtc.phone.prepare": "Menampilkan pratinjau nomor tujuan yang diizinkan dan nomor penelepon tanpa melakukan panggilan.",
   "flows.actionDescription.rtc.phone.status": "Menampilkan ekstensi Anda, saluran yang tersedia, serta panggilan yang sedang berdering atau berlangsung.",

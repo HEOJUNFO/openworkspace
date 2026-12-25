@@ -10,7 +10,7 @@
 .rq-page h1 { font-size: clamp(26px, 3.1vw, 36px); line-height: 1.22; }
 .rq-page h2 { font-size: 21px; line-height: 1.35; }
 .rq-page a { color: var(--ow-color-primary); }
-.rq-page :is(a, button, input, summary):focus-visible { outline: 3px solid var(--ow-color-primary); outline-offset: 3px; }
+.rq-page :is(a, button, input, select, summary):focus-visible { outline: 3px solid var(--ow-color-primary); outline-offset: 3px; }
 .rq-page svg { flex: none; }
 .rq-back, .rq-file-link, .rq-actor, .rq-source, .rq-byline, .rq-actions, .rq-badge { display: inline-flex; align-items: center; gap: 8px; }
 .rq-page .rq-back { min-height: 40px; margin-bottom: 14px; color: var(--ow-color-on-surface-variant); text-decoration: none; font-weight: 500; }
@@ -58,6 +58,11 @@
 .rq-decision { margin-top: 16px; }
 .rq-decision h2 { font-size: 18px; }
 .rq-decision > p { margin: 5px 0 18px; color: var(--ow-color-on-surface-variant); font-size: 14px; }
+.rq-decision h2:has(+ .rq-controls) { margin-bottom: 16px; }
+.rq-notice-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-block: 16px; font-weight: 500; }
+.rq-notice-picker select { width: 100%; min-width: 0; min-height: 44px; text-overflow: ellipsis; }
+.rq-notice-content { background: var(--ow-color-surface-tonal); padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; }
+.rq-notice-content p { margin-top: 4px; white-space: pre-wrap; }
 .rq-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px 20px; }
 .rq-reason { flex: 1 1 12rem; }
 .rq-reason summary { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; list-style: none; cursor: pointer; }

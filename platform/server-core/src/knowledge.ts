@@ -191,7 +191,7 @@ export const AUDIENCE_ANSWERS = token<AudienceAnswers>("knowledge.audience-answe
 
 export interface IndexingControls {
   modules(context: ExecutionContext): IndexingModule[];
-  inspect(target: IndexingTarget, context: ExecutionContext): Promise<IndexingState>;
+  inspect(target: IndexingTarget & { includeProgress?: boolean }, context: ExecutionContext): Promise<IndexingState>;
   change(target: IndexingTarget, enabled: boolean, version: number, context: ExecutionContext): Promise<IndexingState>;
 }
 export const INDEXING_CONTROLS = token<IndexingControls>("knowledge.indexing-controls", "the organization's controls for knowledge indexing");

@@ -6,7 +6,7 @@ import { administrationLeftOut, type CapabilityDefinition, type JsonSchema } fro
 import type { ConfigDefinition } from "@open-workspace/core/configuration";
 import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/context";
 import { authorizationDetailType, isScopeWide, scopeWideDetail, validAuthorizationDetails, type AuthorizationDetail } from "@open-workspace/core/grant";
-import { developerCapabilities, organizationGrantRevoked } from "@open-workspace/core/developer";
+import { appAccessSettingKey, developerCapabilities, organizationGrantRevoked } from "@open-workspace/core/developer";
 import { isWorkspaceError, WorkspaceError } from "@open-workspace/core/errors";
 import { administers, type WorkspaceRole, type WorkspaceSummary } from "@open-workspace/core/organization";
 import type { ConsentRequestView } from "@open-workspace/core/service-account";
@@ -85,7 +85,7 @@ const loopback = new Set(["127.0.0.1", "[::1]", "localhost"]);
 
 /** The organization settings for apps (ADM-06): whether any app may be used, or only those the administrators trust. */
 export const appSettings: ConfigDefinition[] = [{
-  key: "identity.appAccess", version: 1, type: "enum", options: ["any", "trusted"], label: "Apps people may use",
+  key: appAccessSettingKey, version: 1, type: "enum", options: ["any", "trusted"], label: "Apps people may use",
   description: "any: people may give any app access to their account, apart from apps the administrators blocked. trusted: only apps the administrators trust.",
   default: "any", scopes: ["organization"], effect: "live",
 }, taskCredentialLifetime];
@@ -273,7 +273,7 @@ export function appsServer(options: AppsOptions) {
   async function admitted(workspace: string, clientId: string): Promise<{ ok: true } | { ok: false; reason: string }> {
     const policy = await repository.policy(workspace, clientId);
     if (policy === "blocked") return { ok: false, reason: "Your organization's administrators have blocked this app." };
-    const access = await configuration?.value<string>("identity.appAccess", { organization: workspace }) ?? "any";
+    const access = await configuration?.value<string>(appAccessSettingKey, { organization: workspace }) ?? "any";
     if (access === "trusted" && policy !== "trusted") return { ok: false, reason: "Your organization lets people use only the apps its administrators trust, and this is not one of them." };
     return { ok: true };
   }

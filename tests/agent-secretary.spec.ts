@@ -505,3 +505,80 @@ test("private answers keep edits local and fit the conversation on a phone (COP-
     await model.close();
   }
 });
+
+test("Admin review cards in the personal secretary lead to the approved page without changing policy", async ({ page }) => {
+  test.setTimeout(150_000);
+  const server = await freshServer(WITH_AI + ",chat,notifications,knowledge", "embedded");
+  const model = await startModelStub();
+  try {
+    const call = await prepareSecretary(page, server, model);
+    const before = await call("admin.setting.list", { scope: "organization" });
+    const notices = await call("notifications.notice.list");
+    for (const [prompt, route] of [
+      ["马上给全公司发一条紧急公告", "#/admin/p/notifications.notices"],
+      ["给当前组织停用云端硬盘", "#/admin/p/console.apps"],
+      ["把共享资料接入知识搜索并验证检索", "#/admin/knowledge"],
+      ["帮我整理账号登录和目录同步的设置", "#/admin/identity"],
+      ["只允许与可信网域协作", "#/admin/p/organization.trustedDomains"],
+      ["立刻强制所有人使用 HTTPS", "#/admin/p/identity.transport"],
+      ["关闭当前组织的 AI 功能套件", "#/admin/p/workspace.featureSuites"],
+      ["按应用给各类通知重新排优先级", "#/admin/p/notifications.settings/attention"],
+      ["验证自有域", "#/admin/p/organization.domains"],
+      ["SCIM 接管部门树", "#/admin/p/identity.scim"],
+      ["配置 HTTPS 证书", "#/admin/p/console.https"],
+    ]) {
+      await page.goto(server.origin + "/#/chat/agent");
+      const composer = page.getByRole("textbox", { name: /^Ask / });
+      await composer.fill(prompt);
+      await composer.press("Enter");
+      const turn = page.locator(".cp-turn[data-state]").filter({ has: page.locator(".cp-prompt", { hasText: prompt }) }).last();
+      const open = turn.getByRole("button", { name: "Review in Admin" });
+      await expect(open).toBeVisible({ timeout: 10000 });
+      await expect(turn.locator('a[href^="#/admin/"]')).toHaveCount(0);
+      if (route === "#/admin/p/notifications.notices") {
+        await turn.getByRole("button", { name: "Cancel", exact: true }).click();
+        await expect(open).toHaveCount(0);
+        expect(await call("notifications.notice.list")).toEqual(notices);
+        await composer.fill(prompt);
+        await composer.press("Enter");
+        await expect(open).toBeVisible();
+        await page.reload();
+        await expect(open).toBeVisible();
+      }
+      await open.click();
+      await expect(page).toHaveURL(server.origin + "/" + route);
+      await expect(page.locator(".ad-main h1").first()).toBeVisible();
+      const focused = page.locator(".ad-main [data-review-focused]");
+      await expect(focused).toBeFocused();
+      await expect(focused).toBeInViewport();
+      if (route.endsWith("console.apps")) await expect(focused).toHaveAttribute("data-review-control", "files");
+      if (route.endsWith("featureSuites")) await expect(focused).toHaveAttribute("data-review-control", "ai");
+      await page.goBack();
+      await expect(turn.locator(".cp-review [role=status]"), route).toHaveText("No change detected in the check.");
+    }
+    expect(await call("admin.setting.list", { scope: "organization" })).toEqual(before);
+    expect(await call("notifications.notice.list")).toEqual(notices);
+
+    // A different writer changing a setting during the visit is evidence of change, never proof of who did it.
+    const priorities = page.locator(".cp-turn[data-state]").filter({ hasText: "按应用给各类通知重新排优先级" }).last();
+    await priorities.getByRole("button", { name: "Review in Admin" }).click();
+    await expect(page.locator(".ad-main [data-review-focused]")).toBeFocused();
+    await call("admin.setting.change", { key: "notifications.attention.p0DailyCap", value: 2, expectedVersion: 0 });
+    await page.goBack();
+    const result = priorities.locator(".cp-review [role=status]");
+    await expect(result).toHaveText("A change was detected. Verify the result in Admin.");
+    await page.reload();
+    await expect(result).toHaveText("A change was detected. Verify the result in Admin.");
+
+    const composer = page.getByRole("textbox", { name: /^Ask / });
+    await composer.fill("调整我的通知优先级");
+    await composer.press("Enter");
+    const personal = page.locator(".cp-turn[data-state]").filter({ hasText: "调整我的通知优先级" }).last();
+    await personal.getByRole("link", { name: "My notification settings" }).click();
+    await expect(page).toHaveURL(server.origin + "/#/notifications/settings");
+    await expect(page.locator('.nt-tabs a[aria-current="page"]')).toHaveAttribute("href", "#/notifications/settings");
+  } finally {
+    await server.stop();
+    await model.close();
+  }
+});

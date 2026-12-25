@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "Aucun changement détecté lors de la vérification.",
+  "copilot.review.changed": "Un changement a été détecté. Vérifiez le résultat dans l’administration.",
+  "copilot.handoff.waiting": "En attente de décision",
+  "copilot.handoff.approved": "Résultat vérifié",
+  "copilot.handoff.declined": "Refusé",
+  "copilot.handoff.lapsed": "Personne ne s’est prononcé à temps. La demande a expiré.",
+  "copilot.handoff.cancelled": "Demande retirée",
   "copilot.suggest.adminPage": "Explique les paramètres de cette page.",
   "copilot.suggest.adminAi": "Quelles fonctionnalités d’IA nécessitent encore un modèle ?",
   "copilot.suggest.adminReview": "Quels paramètres de l’organisation dois-je vérifier en premier ?",

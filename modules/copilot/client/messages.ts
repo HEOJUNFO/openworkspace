@@ -1,5 +1,12 @@
 // Copilot's messages in English, their source (ICU MessageFormat).
 export default {
+  "copilot.review.unchanged": "No change detected in the check.",
+  "copilot.review.changed": "A change was detected. Verify the result in Admin.",
+  "copilot.handoff.waiting": "Waiting for a decision",
+  "copilot.handoff.approved": "Result verified",
+  "copilot.handoff.declined": "Declined.",
+  "copilot.handoff.lapsed": "Nobody decided it in time, so it lapsed.",
+  "copilot.handoff.cancelled": "Taken back",
   "copilot.skillValidation.frontmatter": "A SKILL.md starts with its frontmatter between --- lines.",
   "copilot.skillValidation.name": "A skill needs a name.",
   "copilot.skillValidation.nameLength": "A skill’s name is at most {limit, number} characters.",

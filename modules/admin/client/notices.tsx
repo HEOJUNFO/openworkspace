@@ -1,13 +1,17 @@
+import { focusAdminReview } from "@open-workspace/client-core/surface";
+import { useSession } from "@open-workspace/client-core/account";
+import { useNoticeDraft, type Review } from "./NoticeDraft";
+import { ImpactDialog } from "./ImpactDialog";
 import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { displayFormats } from "@open-workspace/client-core/localization";
 import { displayDate } from "@open-workspace/client-core/model";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { callCapability as capability } from "@open-workspace/client-core/capabilities";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { callCapability as capability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
-import type { NoticeChannel, NoticeView } from "@open-workspace/core/notification";
+import type { NoticeChannel, NoticeRequest, NoticeView } from "@open-workspace/core/notification";
 import "./mail.css";
 
 /*
@@ -20,8 +24,13 @@ import "./mail.css";
 
 interface Member { userId: string; name: string; email?: string; role: string; state: string }
 interface Group { id: string; name: string }
-type Kind = "organization" | "group" | "person";
 const CHANNELS: NoticeChannel[] = ["bell", "push", "mail"];
+
+function matchesSubmission(notice: NoticeView, review: Review) {
+  if (!notice || notice.id !== review.id || notice.title !== review.draft.title || notice.text !== review.draft.text) return false;
+  return notice.state === "sending" || notice.state === "failed"
+    || (notice.state === "sent" && Number.isInteger(notice.recipients));
+}
 
 /** Directory › Notices. */
 export default function Notices() {
@@ -30,15 +39,17 @@ export default function Notices() {
   const [members, setMembers] = useState<Member[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [notices, setNotices] = useState<NoticeView[]>();
-  const [kind, setKind] = useState<Kind>("organization");
-  const [target, setTarget] = useState("");
-  const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
-  const [channels, setChannels] = useState<NoticeChannel[]>(["bell"]);
-  const [urgent, setUrgent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState("");
-  const [said, setSaid] = useState("");
+  const workspace = useSession()?.principal?.workspace;
+  const {
+    kind, setKind, uncertain, setUncertain,
+    target, setTarget, title, setTitle,
+    text, setText, channels, setChannels,
+    urgent, setUrgent, busy, setBusy,
+    failure, setFailure, said, setSaid,
+  } = useNoticeDraft();
+  const [review, setReview] = useState<Review>();
+  const previewButton = useRef<HTMLButtonElement>(null);
+  const sending = useRef(false);
   const when = (at: number) => displayDate(at, locale, { dateStyle: "medium", timeStyle: "short" });
 
   const load = useCallback(() => capability<{ notices: NoticeView[] }>("notifications.notice.list", { limit: 50 })
@@ -56,41 +67,109 @@ export default function Notices() {
   }, [notices, load]);
 
   const toggle = (channel: NoticeChannel, on: boolean) => setChannels((current) => on ? CHANNELS.filter((entry) => entry === channel || current.includes(entry)) : current.filter((entry) => entry !== channel));
-  const ready = title.trim() && text.trim() && channels.length && (kind === "organization" || target);
+  const ready = kind && title.trim() && text.trim() && channels.length && (kind === "organization" || target);
 
   function channelNames(channels: readonly NoticeChannel[]) {
     const labels = channels.map((channel) => t(`admin.notices.channel.${channel}`));
     return displayFormats()?.list(labels) ?? labels.join(", ");
   }
 
-  async function send(event: FormEvent) {
+  async function preview(event: FormEvent) {
     event.preventDefault();
+    if (!kind || !ready || busy || uncertain || review) return;
     setBusy(true);
-    setSaid("");
     setFailure("");
+    setSaid("");
     try {
-      await capability("notifications.notice.send", {
-        audience: kind === "organization" ? { kind } : { kind, id: target }, title: title.trim(), text: text.trim(), channels, ...(urgent ? { urgency: "high" } : {}),
-      });
-      setSaid(t("admin.notices.sent"));
-      setTitle("");
-      setText("");
+      const draft: NoticeRequest = {
+        audience: kind === "organization" ? { kind } : { kind, id: target }, title: title.trim(), text: text.trim(), channels, urgency: urgent ? "high" : "normal",
+      };
+      const snapshot = await capability<Omit<Review, "draft">>("notifications.notice.preview", draft);
+      if (!snapshot.id || !snapshot.digest || !snapshot.submission || !snapshot.count) throw new Error(t("admin.notices.uncertain"));
+      const current = snapshot.audience;
+      if (current?.kind !== kind || (current.kind !== "organization" && current.id !== target)) throw new Error(t("admin.notices.uncertain"));
+      const name = current.name;
+      if (current.kind === "group" && name) {
+        setGroups(list => list.map(group => group.id === current.id ? { ...group, name } : group));
+      }
+      if (current.kind === "person" && name) {
+        setMembers(list => list.map(person => person.userId === current.id ? { ...person, name } : person));
+      }
+      setReview({ draft, ...snapshot });
+    } catch (error) { setFailure(errorText(error)); }
+    finally { setBusy(false); }
+  }
+
+  function received(notice: NoticeView) {
+    setUncertain(undefined);
+    setFailure("");
+    if (notice.state === "failed") {
+      setFailure(notice.detail || t("admin.notices.state.failed"));
+      return;
+    }
+    setSaid(notice.state === "sent" ? t("admin.notices.state.sent", { count: notice.recipients ?? 0 }) : t("admin.notices.sent"));
+    setKind(undefined);
+    setTarget("");
+    setTitle("");
+    setText("");
+    setChannels(["bell"]);
+    setUrgent(false);
+  }
+
+  // A recent notice with the same title is not evidence that this submission went through.
+  async function reconcile(submission: Review) {
+    setBusy(true);
+    setFailure("");
+    setUncertain({ review: submission, missing: false });
+    try {
+      const result = await capability<{ notices: NoticeView[] }>("notifications.notice.list", { id: submission.id });
+      const match = result.notices.find(item => matchesSubmission(item, submission));
+      if (match) received(match);
+      else if (!result.notices.length) setUncertain({ review: submission, missing: true });
+    } catch (error) { setFailure(errorText(error)); }
+    finally {
       await load();
-    } catch (error) {
-      setFailure(errorText(error));
-    } finally {
       setBusy(false);
     }
   }
 
+  async function send() {
+    if (!review || busy || sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setFailure("");
+    setUncertain(undefined);
+    try {
+      const notice = await capability<NoticeView>("notifications.notice.send", {
+        ...review.draft, expectedReview: review.digest,
+      }, { idempotencyKey: review.submission });
+      if (!matchesSubmission(notice, review)) return await reconcile(review);
+      received(notice);
+    } catch (error) {
+      if (!(error instanceof CapabilityRefusal) || error.code === "internal") return await reconcile(review);
+      setFailure(errorText(error));
+    } finally {
+      sending.current = false;
+      setReview(undefined);
+      setBusy(false);
+    }
+    await load();
+  }
+
+  const draftRecipient = kind === "organization" ? t("admin.notices.everyone")
+    : kind === "group" ? groups.find(group => group.id === target)?.name
+    : kind === "person" ? members.find(person => person.userId === target)?.name : undefined;
+  const recipient = !review ? "" : review.audience.kind === "organization" ? t("admin.notices.everyone")
+    : review.audience.name ?? review.audience.id;
   const audience = (notice: NoticeView) => notice.audience.kind === "organization" ? t("admin.notices.everyone")
     : t(`admin.notices.audience.${notice.audience.kind}`, { name: notice.audience.name ?? notice.audience.id });
   return <>
     <h1>{t("admin.notices.title")}</h1>
     <p className="ad-lead">{t("admin.notices.lead")}</p>
-    <form className="om-form" aria-label={t("admin.notices.write")} onSubmit={(event) => void send(event)}>
+    <form className="om-form" aria-label={t("admin.notices.write")} onSubmit={(event) => void preview(event)}>
+      <fieldset disabled={busy || Boolean(review || uncertain)} className="ad-compose">
       <fieldset>
-        <legend>{t("admin.notices.to")}</legend>
+        <legend ref={focusAdminReview} tabIndex={-1}>{t("admin.notices.to")}</legend>
         {(["organization", "group", "person"] as const).map((entry) => <label key={entry} className="ad-switch">
           <input type="radio" name="notice-audience" checked={kind === entry} onChange={() => { setKind(entry); setTarget(""); }}/>
           {t(`admin.notices.kind.${entry}`)}
@@ -120,11 +199,27 @@ export default function Notices() {
       </fieldset>
       {channels.includes("mail") && <p className="ad-hint">{t("admin.notices.mailNote")} <a href="#/admin/p/outbound.settings">{t("admin.notices.mailSettings")}</a></p>}
       <label className="ad-switch"><input type="checkbox" checked={urgent} onChange={(event) => setUrgent(event.target.checked)}/>{t("admin.notices.urgent")}</label>
-      <div className="om-actions"><button type="submit" className="ad-button primary" disabled={busy || !ready}>{t("admin.notices.send")}</button></div>
+      </fieldset>
+      <div className="om-actions">
+        <span>{draftRecipient ?? t("admin.notices.choose")} · {channelNames(channels)} · {t(urgent ? "admin.notices.urgent" : "admin.notices.normal")}</span>
+        <button ref={previewButton} type="submit" className="ad-button primary" disabled={busy || !ready || Boolean(uncertain || review)}>{t("admin.notices.preview")}</button>
+      </div>
+      {uncertain && <p role="alert">{t("admin.notices.uncertain")}
+        <button type="button" className="ad-button" disabled={busy} onClick={() => void reconcile(uncertain.review)}>{t("admin.review.reload")}</button>
+        {uncertain.missing && <button type="button" className="ad-button" disabled={busy} onClick={() => setReview(uncertain.review)}>{t("admin.notices.preview")}</button>}
+      </p>}
       {failure && <p className="ad-error" role="alert">{failure}</p>}
       {said && <p className="ad-message" role="status">{said}</p>}
     </form>
 
+    {review && <ImpactDialog title={t("admin.review.title", { name: workspace?.name ?? t("admin.notices.title") })}
+      action={t("admin.notices.confirm", { name: review.audience.kind === "organization" ? (workspace?.name ?? "") + " · " + recipient : recipient })}
+      busy={busy} onCancel={() => { setReview(undefined); requestAnimationFrame(() => previewButton.current?.focus()); }} onConfirm={() => void send()}>
+      <p>{recipient} · {t("admin.notices.count", { count: review.count })} · {channelNames(review.draft.channels)} · {t(review.draft.urgency === "high" ? "admin.notices.urgent" : "admin.notices.normal")}</p>
+      <strong>{review.draft.title}</strong>
+      <p className="ad-notice-body">{review.draft.text}</p>
+      <p>{t("admin.notices.irreversible")}</p>
+    </ImpactDialog>}
     <section className="ad-section" aria-labelledby="nt-sent">
       <h2 id="nt-sent">{t("admin.notices.list")}</h2>
       {!notices && <LoadingBar label={t("admin.loading")}/>}
@@ -144,6 +239,7 @@ export default function Notices() {
             <span className={`ad-status${notice.state === "sent" ? "" : notice.state === "failed" ? " refused" : " task-running"}`}>
               {notice.state === "sent" ? t("admin.notices.state.sent", { count: notice.recipients ?? 0 }) : t(`admin.notices.state.${notice.state}`)}
             </span>
+            {notice.state !== "sent" && notice.recipients !== undefined && <p className="ad-hint">{t("admin.notices.state.sent", { count: notice.recipients })}</p>}
             {notice.detail && <p className="ad-hint">{notice.detail}</p>}
           </td>
         </tr>)}</tbody>

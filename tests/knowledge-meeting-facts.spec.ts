@@ -27,6 +27,10 @@ test("an organizer enables meeting extraction and opens a cited decision at its 
     const session = () => page.request.get(server.origin + "/workspace-api/session").then(r => r.json());
     await expect.poll(async () => Boolean((await session()).principal?.workspace?.id)).toBe(true);
     const { principal } = await session();
+    // Let the browser initialize its catalog before the recording creates the first Drive file.
+    const advanced = page.getByRole("button", { name: /Advanced settings · OCR/ });
+    await page.goto(server.origin + "/#/admin/knowledge");
+    await expect(advanced).toBeVisible();
     await configureMinutes(capability, models);
     const { id: connection } = await call("models.connection.create", { name: "Private meeting model", private: true, preset: "openai-compatible", address: models.url, key: models.key });
     expect((await call("models.connection.test", { id: connection })).ok).toBe(true);
@@ -50,6 +54,7 @@ test("an organizer enables meeting extraction and opens a cited decision at its 
     await call("todos.item.confirm", { item: proposal.id, title: "Staffing forecast follow-up" });
     await script(model, { text: JSON.stringify({ observations: [{ point: 3, kind: "Decision", quote: decision, confidence: 0.93 }] }) });
     await page.goto(server.origin + "/#/admin/knowledge");
+    await advanced.click();
     const setting = page.getByRole("region", { name: "Extract decisions and actions from meeting minutes" });
     await setting.getByRole("button", { name: "Change" }).click();
     await setting.getByRole("switch").check();

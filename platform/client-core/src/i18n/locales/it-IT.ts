@@ -1,4 +1,6 @@
 export default {
+  "workspace.capability.notifications.notice.preview": "Verifica avviso e destinatari",
+  "workspace.capability.copilot.adminreview.send": "Invia una richiesta di verifica a un amministratore",
   "workspace.capability.organization.starterpack.share": "Condividi area di lavoro demo",
   "workspace.capability.rtc.phone.configure": "Configura la telefonia aziendale",
   "workspace.capability.rtc.phone.control": "Gestisci una telefonata",

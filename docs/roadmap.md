@@ -36,6 +36,12 @@ The package tables give prerequisites, acceptance criteria and evidence. Use the
 | Interface | U1, tokens; MW1, Drive on a phone | the stylesheets, `interfaces/`, `modules/drive/client` | U2 to U4 |
 | Reports | M1.0, the verification for Chat; the Google screens still to capture | Nothing in the code | M1, and the measures of the interfaces |
 
+## Admin usability
+
+| Id | Package | Area | Needs | Must pass | Status |
+| --- | --- | --- | --- | --- | --- |
+| ADMIN-P0 | Review organization changes across eight Admin tasks | admin, organization, identity, notifications, knowledge, copilot, api, core, client-core, server-core | Admin console, roles and requests | [Review scenarios](ui/admin.md#review-organization-changes-admin-p0) | In progress ([#1773](https://github.com/dream-num/openworkspace/issues/1773)) |
+
 ## The first enterprise release
 
 The [enterprise requirements](requirements-enterprise-release.md) cover a department's shared files, failed saves and moves, revocation across all access paths, [protected files in approved browsers](decisions/0044-protected-files-in-approved-browsers.md) and [restore procedures](decisions/0045-restore-keeps-revocations.md).

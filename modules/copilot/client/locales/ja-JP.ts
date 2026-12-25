@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "確認した範囲に変更はありません。",
+  "copilot.review.changed": "変更が検出されました。管理画面で結果を確認してください。",
+  "copilot.handoff.waiting": "決定待ち",
+  "copilot.handoff.approved": "結果を確認済み",
+  "copilot.handoff.declined": "拒否済み",
+  "copilot.handoff.lapsed": "期限内に判断されなかったため、申請は失効しました。",
+  "copilot.handoff.cancelled": "取り下げ済み",
   "copilot.suggest.adminPage": "このページの設定を説明してください。",
   "copilot.suggest.adminAi": "まだモデルが必要な AI 機能はどれですか？",
   "copilot.suggest.adminReview": "組織のどの設定を先に確認すべきですか？",

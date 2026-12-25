@@ -98,6 +98,9 @@ for (const engine of ["sqlite", "postgres"] as const) {
 
     // Enable encrypted connections for the organization via trusted proxy HTTPS.
     const httpsHeaders = (base: Headers): Headers => ({ ...base, "x-forwarded-proto": "https" });
+    const unsafe = { key: transportSettingKeys.requireEncrypted, value: true, expectedVersion: 0 };
+    assert.equal((await cap("admin.setting.change", unsafe, ada)).status, 403);
+    assert.equal((await cap("admin.setting.change", unsafe, httpsHeaders(ada))).status, 403);
     const changed = await cap("admin.setting.change", { key: transportSettingKeys.requireEncrypted, value: true, expectedVersion: 0 }, httpsHeaders(ada), TRUSTED_PROXY);
     assert.equal(changed.status, 200, JSON.stringify(changed.body));
 

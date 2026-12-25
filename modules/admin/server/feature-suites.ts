@@ -69,6 +69,7 @@ const resolvedSuitesResponseSchema: JsonSchema = {
   additionalProperties: false,
   properties: {
     workspace: { type: "string", description: "Organization workspace ID." },
+    revision: { type: "string", description: "Use as expectedRevision after reviewing linked changes." },
     modelsConfigured: { type: "boolean", description: "Whether at least one enabled AI model is configured for the workspace." },
     enabledSuites: {
       type: "array",
@@ -106,7 +107,7 @@ const listDefinition: CapabilityDefinition = {
   idempotent: true,
   requires: { scopes: ["read"] },
   acts: [{ act: "read", resource: "admin.setting" }],
-  description: "Lists the 8 canonical workspace Feature Suites with their resolved ON/OFF state, dependency tree, and effective visibility (accounting for whether an AI model is configured).",
+  description: "Lists the organization's workspace Feature Suites with their resolved ON/OFF state, dependency tree, and effective visibility (accounting for whether an AI model is configured).",
   input: {
     type: "object",
     additionalProperties: false,
@@ -123,13 +124,14 @@ const setDefinition: CapabilityDefinition = {
   idempotent: true,
   requires: { scopes: ["write"] },
   acts: [{ act: "change", resource: "workspace.setting" }],
-  description: "Enables or disables a workspace Feature Suite for the caller's organization, enforcing dependency integrity (turning off projects.core cascades off dependent suites; turning on a dependent enables its prerequisite) and emitting admin.featureSuites.updated.",
+  description: "Enables or disables a workspace Feature Suite for the caller's organization, enforcing dependency integrity (disabling a suite disables its dependents and enabling a suite enables its prerequisites) and emitting admin.featureSuites.updated.",
   input: {
     type: "object",
     required: ["suiteId", "enabled"],
     additionalProperties: false,
     properties: {
       suiteId: suiteIdSchema,
+      expectedRevision: { type: "string", description: "Revision from admin.featureSuites.list. Required over MCP." },
       enabled: { type: "boolean", description: "True to enable the suite, false to disable it." },
     },
   },
@@ -176,7 +178,10 @@ export function featureSuitesCapabilities(options: {
         if (!isFeatureSuiteId(suiteId)) {
           throw new WorkspaceError("invalid_input", `Unknown feature suite: ${String(suiteId)}.`);
         }
-        const updated = await service.set(context.workspace, suiteId as FeatureSuiteId, enabled, context.actor.id);
+        if (context.channel === "mcp" && !input.expectedRevision) {
+          throw new WorkspaceError("conflict", "Review admin.featureSuites.list and supply its revision before changing suites.");
+        }
+        const updated = await service.set(context.workspace, suiteId as FeatureSuiteId, enabled, context.actor.id, { expectedRevision: input.expectedRevision as string | undefined });
         await events?.publish(
           context,
           featureSuitesUpdatedEvent.type,

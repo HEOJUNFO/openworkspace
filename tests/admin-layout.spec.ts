@@ -56,11 +56,20 @@ test("service switches and record actions fit a compact Admin pane", async ({ pa
   await filter.clear();
   await expect(service).toBeVisible();
 
+  await page.goto("/#/admin/p/notifications.settings/attention");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1, name: "Notifications and attention" })).toBeVisible();
+  const group = main.locator(".nt-kind-group").first();
+  await group.locator("summary").click();
+  await group.getByRole("button").first().click();
+  const editor = group.locator(".nt-kind-editor");
+  await expect(editor).toBeVisible();
+  for (const panel of [main, group, editor]) await expectToFit(panel);
+
   for (const [id, heading] of [
     ["region.operations", "Operations"],
     ["console.storage", "Storage"],
     ["localization.packs", "Language packs"],
-    ["notifications.settings/attention", "Notifications and attention"],
   ]) {
     await test.step(id, async () => {
       await page.goto(`/#/admin/p/${id}`);

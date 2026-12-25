@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "در بررسی تغییری مشاهده نشد.",
+  "copilot.review.changed": "تغییری مشاهده شد. نتیجه را در صفحه مدیریت بررسی کنید.",
+  "copilot.handoff.waiting": "در انتظار تصمیم",
+  "copilot.handoff.approved": "نتیجه تأیید شد",
+  "copilot.handoff.declined": "رد شد",
+  "copilot.handoff.lapsed": "هیچ‌کس به‌موقع تصمیم نگرفت و درخواست منقضی شد.",
+  "copilot.handoff.cancelled": "پس گرفته شد",
   "copilot.suggest.adminPage": "تنظیمات این صفحه را توضیح بده.",
   "copilot.suggest.adminAi": "کدام قابلیت‌های هوش مصنوعی هنوز به مدل نیاز دارند؟",
   "copilot.suggest.adminReview": "کدام تنظیمات سازمان را اول بررسی کنم؟",

@@ -1,4 +1,9 @@
 export default {
+  "notifications.notice.delivery.upgrade": "升級後無法核對原有收件人名單，已停止發送。再次發送前請確認哪些人已收到公告。",
+  "notifications.notice.delivery.audience": "收件範圍已更改，請重新核對公告。",
+  "notifications.notice.delivery.author": "發件人已無權發送公告。",
+  "notifications.notice.delivery.cancelled": "公告發送已取消。",
+  "notifications.notice.delivery.stopped": "已停止發送，請檢查權限並重新核對公告。",
   "notifications.request.review": "{who} 已提交「{name}」的變更申請",
   "notifications.attention.custom": "{text}",
   "notifications.attention.handover.title": "已轉交：{title}",

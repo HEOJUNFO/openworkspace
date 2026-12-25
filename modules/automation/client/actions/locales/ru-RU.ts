@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "Проверяет черновик и считает получателей без отправки объявления.",
   "flows.actionDescription.rtc.phone.history": "Показывает доступные вам недавние телефонные звонки до указанного момента.",
   "flows.actionDescription.rtc.phone.prepare": "Показывает разрешённый номер назначения и номер звонящего для проверки, не совершая звонок.",
   "flows.actionDescription.rtc.phone.status": "Показывает ваш добавочный номер, доступные линии, входящие и текущие телефонные звонки.",

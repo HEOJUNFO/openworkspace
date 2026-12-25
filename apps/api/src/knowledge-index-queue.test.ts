@@ -93,7 +93,7 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": a retryab
     },
   };
   const pg = engine === "postgres" ? await startTestPostgres() : undefined;
-  const site = await accountsServer(t, { WORKSPACE_TESTING: "1", WORKSPACE_MODULES: "organization,authorization,knowledge,indexfixture",
+  const site = await accountsServer(t, { WORKSPACE_TESTING: "1", WORKSPACE_MODULES: "organization,authorization,admin,knowledge,indexfixture",
     WORKSPACE_WORKER: "off", ...(pg && { WORKSPACE_DATABASE: engine, WORKSPACE_DATABASE_URL: await pg.database() }) },
   [...installed, probe], { taskClock: () => clock }).catch(async error => { await pg?.stop(); throw error; });
   if (pg) t.after(pg.stop);
@@ -102,7 +102,14 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": a retryab
   const enqueue = (id: string) => tasks.enqueue("knowledge.resource.index", { workspace: "default", type, id },
     { workspace: "default", actor: SYSTEM_ACTOR, scopes: ["read"], channel: "automation", requestId: id },
     { idempotencyKey: id, priority: "interactive" });
+  const owner = await site.person("operator", "owner");
+  const progress = async () => {
+    const response = await site.capability("admin.indexing.get", { module: "indexfixture", includeProgress: true }, owner);
+    assert.equal(response.status, 200);
+    return response.body.progress;
+  };
   const job = await enqueue("recover");
+  assert.deepEqual(await progress(), { pending: 1, completed: 0, failed: 0 });
   for (let i = 1; i <= 6; i++) {
     await tasks.tick();
     await tasks.idle();
@@ -111,6 +118,7 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": a retryab
     assert.equal(waiting?.runAfter, clock + 30_000);
     clock += 30_000;
   }
+  assert.deepEqual(await progress(), { pending: 1, completed: 0, failed: 0 });
   unavailable = false;
   await tasks.tick();
   await tasks.idle();
@@ -122,6 +130,9 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": a retryab
   await tasks.tick();
   await tasks.idle();
   assert.equal((await tasks.get(denied.id))?.state, "failed");
+  assert.deepEqual(await progress(), {
+    pending: 0, completed: 1, failed: 1, lastCompleted: (await tasks.get(job.id))?.endedAt,
+  });
 });
 
 for (const engine of ["sqlite", "postgres"] as const) test(engine + ": an upgrade withdraws legacy passages and rebuilds an unchanged sheet once", async t => {

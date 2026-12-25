@@ -74,7 +74,7 @@ const presentation = [
 ].join("\n");
 
 /** The part that does not change between runs of the same person, so that it can be cached. */
-export function instructions(profile: ProfileInEffect, context: ExecutionContext, agent?: AgentSelf, asked?: string, includePersonalInstructions = true, setup = false, purpose: "general" | "evidence" | "lookup" | "recap" | "linked" | "authoring" | "project" = "general"): string {
+export function instructions(profile: ProfileInEffect, context: ExecutionContext, agent?: AgentSelf, asked?: string, includePersonalInstructions = true, setup = false, purpose: "general" | "evidence" | "lookup" | "recap" | "linked" | "authoring" | "project" | "clarify" | "explain" = "general"): string {
   // A name the person wrote in their own agent.md stands, as C1 has it; otherwise the agent's own name, which its person
   // gives it (WSA-001), comes before a name the organization gave every assistant. Two places name it: DESIGN.md, Open.
   const name = (profile.items.name.source === "person" ? profile.items.name.value : undefined) ?? agent?.name ?? profile.items.name.value ?? "Copilot";
@@ -86,6 +86,8 @@ export function instructions(profile: ProfileInEffect, context: ExecutionContext
       : `Answer in the language of the person's message${context.localization ? `; where it shows none, in ${context.localization.uiLocale}` : ""}.`;
   const planning = purpose === "lookup";
   const parts = [
+    purpose === "explain" ? "Give a concise general explanation in plain text. No tools or workspace records are available. Do not infer the configuration or contents of this workspace." :
+    purpose === "clarify" ? "Ask one short, neutral question for the missing target or scope. Use plain text and keep the original subject. Do not assume any current state, chosen action or desired outcome." :
     purpose === "evidence" ? "Verify facts for the person who asked. Reply directly and concisely, with no introduction or suggestions." :
     planning ? "Select the required reads. Output tool calls only. The application renders verified results."
       : purpose === "project" ? `You are ${name}, answering ${context.actor.name} privately about selected projects. Your name is already displayed. Answer directly using the supplied evidence. No tools or actions are available in this turn.`

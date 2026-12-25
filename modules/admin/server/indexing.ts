@@ -27,9 +27,11 @@ export function indexingCapabilities(controls: IndexingControls | undefined, lab
     async (_input, context) => (await controls.modules(context)).map((item) => ({
       ...item, ...(labels?.[item.module] ? { display: labels[item.module] } : {}),
     }))),
-    entry<IndexingTarget>({ ...read, id: "admin.indexing.get", description: "Reads one indexing switch, its effective state including parent scopes, and the version for editing.",
+    entry<IndexingTarget & { includeProgress?: boolean }>({ ...read, id: "admin.indexing.get", description: "Reads one indexing switch, its effective state including parent scopes, and the version for editing.",
     acts: [{ act: "read", resource: "admin.indexing" }],
-      input: object(indexingTargetProperties, ["module"]), output: indexingStateSchema }, controls.inspect),
+      input: object({ ...indexingTargetProperties, includeProgress: {
+        type: "boolean", description: "Include recent indexing work on resources visible to the signed-in administrator.",
+      } }, ["module"]), output: indexingStateSchema }, controls.inspect),
     entry<IndexingTarget & { enabled: boolean; expectedVersion: number; expectedWorkspace: string }>({ ...base, kind: "command", effect: "write", requires: { scopes: ["write"] },
       id: "admin.indexing.change", description: "Changes indexing for one module or place. Turning it off removes its indexed text and vectors immediately.",
       acts: [{ act: "set_policy", resource: "admin.indexing" }],

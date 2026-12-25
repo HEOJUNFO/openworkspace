@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "Tidak ada perubahan yang terdeteksi saat diperiksa.",
+  "copilot.review.changed": "Perubahan terdeteksi. Verifikasi hasilnya di Admin.",
+  "copilot.handoff.waiting": "Menunggu keputusan",
+  "copilot.handoff.approved": "Hasil terverifikasi",
+  "copilot.handoff.declined": "Ditolak",
+  "copilot.handoff.lapsed": "Permintaan kedaluwarsa karena tidak ada yang mengambil keputusan tepat waktu.",
+  "copilot.handoff.cancelled": "Ditarik kembali",
   "copilot.suggest.adminPage": "Jelaskan setelan di halaman ini.",
   "copilot.suggest.adminAi": "Fitur AI mana yang masih memerlukan model?",
   "copilot.suggest.adminReview": "Setelan organisasi mana yang perlu saya tinjau lebih dulu?",

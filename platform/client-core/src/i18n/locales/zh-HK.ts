@@ -1,4 +1,6 @@
 export default {
+  "workspace.capability.notifications.notice.preview": "預覽公告及收件範圍",
+  "workspace.capability.copilot.adminreview.send": "向管理員轉交審核要求",
   "workspace.capability.organization.starterpack.share": "分享示範工作區",
   "workspace.capability.rtc.phone.configure": "設定企業電話",
   "workspace.capability.rtc.phone.control": "控制電話通話",

@@ -1,4 +1,6 @@
 export default {
+  "workspace.capability.notifications.notice.preview": "공지 및 수신자 미리보기",
+  "workspace.capability.copilot.adminreview.send": "관리자에게 검토 요청 보내기",
   "workspace.capability.organization.starterpack.share": "데모 작업공간 공유",
   "workspace.capability.rtc.phone.configure": "기업 전화 구성",
   "workspace.capability.rtc.phone.control": "전화 통화 제어",

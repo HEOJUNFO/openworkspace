@@ -1,4 +1,6 @@
 export default {
+  "workspace.capability.notifications.notice.preview": "Pratinjau pengumuman dan penerima",
+  "workspace.capability.copilot.adminreview.send": "Kirim permintaan peninjauan ke administrator",
   "workspace.capability.organization.starterpack.share": "Bagikan ruang kerja demo",
   "workspace.capability.rtc.phone.configure": "Konfigurasikan telepon bisnis",
   "workspace.capability.rtc.phone.control": "Kendalikan panggilan telepon",

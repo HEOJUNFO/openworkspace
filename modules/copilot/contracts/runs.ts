@@ -148,6 +148,8 @@ export interface RunView {
   attachments?: RunAttachment[];
   /** A private Flow draft saved in this turn, opened in its permission-checked editor. */
   flowDraft?: string;
+  /** Navigation only. Only a fresh read of the owner's run can resolve the destination. */
+  adminReview?: { action: string; expiresAt: number; page?: string; focus?: "office" | "files" | "ai"; revision?: string; forward?: { preview: string; ref: string; request?: string } };
   /** The answer as far as it is written. */
   answer: string;
   target?: RunTarget;
@@ -198,7 +200,7 @@ export type RunEvent =
   | RunEventOf<"steered", { text: string; input?: "voice" }>
   | RunEventOf<"state", { state: RunState }>
   | RunEventOf<"feedback.submitted", { feedbackId: string; outputId: string; verdict: "good" | "bad" | "problem"; reasons?: string[]; channel?: string }>
-  | RunEventOf<"run.finished", { searchSources?: true; state: "done" | "failed" | "cancelled"; error?: string; flowDraft?: string; identityProposal?: IdentityProposal; slideParagraphs?: string[][] }>;
+  | RunEventOf<"run.finished", { searchSources?: true; state: "done" | "failed" | "cancelled"; error?: string; adminReview?: RunView["adminReview"]; flowDraft?: string; identityProposal?: IdentityProposal; slideParagraphs?: string[][] }>;
 export type RunEventType = RunEvent["type"];
 
 /**
@@ -515,7 +517,7 @@ export interface StartRun {
 export interface CopilotRuns {
   supports(): AgentSupports;
   start(input: StartRun, context: ExecutionContext): Promise<RunView>;
-  read(run: string, context: ExecutionContext): Promise<RunView>;
+  read(run: string, context: ExecutionContext, checkReview?: boolean): Promise<RunView>;
   /** The events after `after`, and whether the run has ended. */
   events(run: string, after: number, context: ExecutionContext): Promise<{ events: RunEvent[]; ended: boolean }>;
   /** The events after `after` as they come, until the run ends or `signal` stops it. */

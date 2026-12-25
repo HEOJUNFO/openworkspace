@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "本次檢查未發現變更。",
+  "copilot.review.changed": "偵測到變更，請在管理頁面確認結果。",
+  "copilot.handoff.waiting": "等待決定",
+  "copilot.handoff.approved": "已核對結果",
+  "copilot.handoff.declined": "已拒絕",
+  "copilot.handoff.lapsed": "期限內無人做出決定，申請已失效。",
+  "copilot.handoff.cancelled": "已撤回",
   "copilot.suggest.adminPage": "說明這個頁面上的設定。",
   "copilot.suggest.adminAi": "哪些 AI 功能還需要設定模型？",
   "copilot.suggest.adminReview": "我應該先檢查哪些機構設定？",

@@ -58,7 +58,48 @@ test("an administrator limits sharing and guest invitations to trusted domains, 
 
     const only = hedy.getByRole("switch", { name: /Limit external sharing, guest invitations and outside messaging to trusted domains/ });
     await expect(only).not.toBeChecked();
-    await only.check();
+    await only.click();
+    const sample = hedy.getByRole("textbox", { name: "Test an external domain" });
+    const confirm = hedy.getByRole("button", { name: "Restrict external collaboration" });
+    await sample.fill("*.partner.example");
+    await expect(confirm).toBeDisabled();
+    await sample.fill("partner.example");
+    await expect(hedy.getByText("Allowed · trusted partner")).toHaveCount(3);
+    await sample.fill("other.example");
+    await expect(hedy.getByText("Blocked · no match")).toHaveCount(3);
+    await expect(only).not.toBeChecked();
+    await hedy.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(only).toBeFocused();
+    await expect(only).not.toBeChecked();
+
+    // The list can change in a second session after the trial. Never reuse the old decision.
+    await hedy.setViewportSize({ width: 390, height: 844 });
+    await only.press("Space");
+    await expect(sample).toBeFocused();
+    await sample.fill("partner.example");
+    await expect(confirm).toBeEnabled();
+    await call(hedy, "organization.trusteddomain.remove", { domain: "partner.example" });
+    await confirm.click();
+    await expect(hedy.getByRole("alert")).toContainText(/changed/i);
+    await expect(only).not.toBeChecked();
+    await expect(sample).toBeHidden();
+    await only.press("Space");
+    await expect(sample).toHaveValue("");
+    await expect(confirm).toBeDisabled();
+    await sample.fill("partner.example");
+    await expect(hedy.getByText("Blocked · no match")).toHaveCount(3);
+    await hedy.getByRole("button", { name: "Cancel", exact: true }).click();
+    const trial = await call<{ only: boolean; domains: unknown[] }>(hedy, "organization.trusteddomain.list", {});
+    expect(trial.only).toBe(false);
+    expect(trial.domains).toEqual([]);
+
+    await call(hedy, "organization.trusteddomain.add", { domain: "partner.example", note: "Design partner" });
+    await hedy.reload();
+    await expect(partnerRow).toContainText("Design partner");
+    await only.click();
+    await sample.fill("partner.example");
+    await expect(hedy.getByText("Allowed · trusted partner")).toHaveCount(3);
+    await confirm.click();
     await expect(hedy.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
     await expect(only).toBeChecked();
 

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import {
   getFeatureSuiteDefinition,
@@ -42,7 +43,7 @@ export interface FeatureSuitesService {
     suiteId: FeatureSuiteId,
     enabled: boolean,
     actorId: string,
-    options?: { modelsConfigured?: boolean },
+    options?: { modelsConfigured?: boolean; expectedRevision?: string },
   ): Promise<ResolvedFeatureSuitesState>;
 }
 
@@ -103,8 +104,11 @@ export function createFeatureSuitesService(options: {
     modelsConfigured: boolean,
     changedSuites?: FeatureSuiteId[],
   ): ResolvedFeatureSuitesState {
+    const dependencies = suites.map(suite => [suite.id, suite.enabled, suite.updatedAt, suite.requires, suite.requiresModel, suite.locked]);
+    const revision = createHash("sha256").update(JSON.stringify([workspace, modelsConfigured, dependencies])).digest("hex");
     return {
       workspace,
+      revision,
       modelsConfigured,
       enabledSuites: suites.filter((suite) => suite.effectiveVisible).map((suite) => suite.id),
       suites,
@@ -155,6 +159,9 @@ export function createFeatureSuitesService(options: {
       const { refreshed, changedSuites } = await repository.atomically(async (tx) => {
         const existing = await tx.list(workspace);
         const current = resolveFeatureSuites(existing, { modelsConfigured });
+        if (opts?.expectedRevision !== undefined && opts.expectedRevision !== buildState(workspace, current, modelsConfigured).revision) {
+          throw new WorkspaceError("conflict", "The organization, feature suites or model availability changed. Review the new impact.");
+        }
         const planned = planFeatureSuiteToggle(current, suiteId, enabled);
         const at = now();
         const toStore: FeatureSuiteOverride[] = planned.map((entry) => ({

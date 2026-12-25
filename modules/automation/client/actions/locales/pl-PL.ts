@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "Sprawdza szkic i liczbę odbiorców bez wysyłania ogłoszenia.",
   "flows.actionDescription.rtc.phone.history": "Wyświetla widoczne dla Ciebie ostatnie połączenia telefoniczne sprzed wskazanego momentu.",
   "flows.actionDescription.rtc.phone.prepare": "Pokazuje do sprawdzenia dozwolony numer docelowy i numer dzwoniącego bez nawiązywania połączenia.",
   "flows.actionDescription.rtc.phone.status": "Wyświetla Twój numer wewnętrzny, dostępne linie oraz połączenia przychodzące i trwające.",

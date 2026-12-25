@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { openAdminPage } from "./support/admin";
 import { call, closeAccounts, prepareAccounts, visit } from "./support/accounts";
+import { clearAttention } from "./support/workspace";
 
 /*
  * Calendar (L1), as Google Calendar lays it out (docs/ui/calendar.md): the week grid and its measures, making,
@@ -31,6 +32,7 @@ async function move(page: Page, name: string) {
 }
 
 test.beforeEach(async ({ request }) => {
+  await clearAttention(request);
   await clear(request, "2026-11-08T00:00:00.000Z", "2026-12-14T00:00:00.000Z");
   await clear(request, "2026-03-01T00:00:00.000Z", "2026-03-15T00:00:00.000Z");
 });

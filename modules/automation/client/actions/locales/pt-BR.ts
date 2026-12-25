@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "Verifica o rascunho e conta os destinatários sem enviar o aviso.",
   "flows.actionDescription.rtc.phone.history": "Lista as chamadas telefônicas recentes que você pode ver e que ocorreram antes da data e hora indicadas.",
   "flows.actionDescription.rtc.phone.prepare": "Mostra uma prévia do número de destino permitido e do número de quem liga, sem fazer a chamada.",
   "flows.actionDescription.rtc.phone.status": "Mostra seu ramal, as linhas disponíveis e as chamadas que estão tocando ou em andamento.",

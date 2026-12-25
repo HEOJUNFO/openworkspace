@@ -1,3 +1,4 @@
+import { ImpactDialog } from "./ImpactDialog";
 import { useEffect, useState, type ReactNode } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { useT } from "@open-workspace/client-core/i18n";
@@ -34,6 +35,7 @@ export default function SearchBackend({ deployment, mode, children }: {
   const [state, setState] = useState<KnowledgeSearchBackend>();
   const [result, setResult] = useState("");
   const [ocr, setOcr] = useState("");
+  const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const load = () => callCapability<KnowledgeSearchBackend>("knowledge.searchbackend.status").then(setState, reason => setError(errorText(reason)));
@@ -44,7 +46,7 @@ export default function SearchBackend({ deployment, mode, children }: {
       await callCapability("knowledge.search.rebuild");
       await load();
     } catch (reason) { setError(errorText(reason)); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setReview(false); }
   }
   async function test() {
     setBusy(true); setError(""); setResult("");
@@ -68,7 +70,10 @@ export default function SearchBackend({ deployment, mode, children }: {
       docs: state.local.docs, lag: state.local.lag, bytes: state.local.diskBytes,
     })}</p>}</div>
     <div className="ad-setting-body"><div className="ad-actions"><button type="button" className="ad-button" disabled={busy} onClick={() => { setResult(""); void load(); }}>{t("admin.searchBackend.refresh")}</button>
-    {state?.local && state.local.state !== "fallback_database" && <button type="button" className="ad-button" disabled={busy || state.local.state === "catching_up"} onClick={() => void rebuild()}>{t("admin.searchBackend.rebuild")}</button>}
+    {state?.local && state.local.state !== "fallback_database" && <button type="button" className="ad-button" disabled={busy || state.local.state === "catching_up"} onClick={() => setReview(true)}>{t("admin.searchBackend.rebuild")}</button>}
+    {review && <ImpactDialog title={t("admin.searchBackend.rebuild")} action={t("admin.indexing.rebuild")} busy={busy} onCancel={() => setReview(false)} onConfirm={() => void rebuild()}>
+      <p>{t("admin.indexing.rebuildHint")}</p>
+    </ImpactDialog>}
     {deployment && <button type="button" className="ad-button" disabled={busy} onClick={() => void test()}>{t("admin.searchBackend.test")}</button>}</div>
     {result && <p role="status">{t(`admin.searchBackend.result.${result}`)}</p>}
     {error && <p role="alert">{error}</p>}</div>

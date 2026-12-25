@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "لم يظهر أي تغيير عند التحقق.",
+  "copilot.review.changed": "رُصد تغيير. تحقّق من النتيجة في صفحة الإدارة.",
+  "copilot.handoff.waiting": "في انتظار القرار",
+  "copilot.handoff.approved": "تم التحقق من النتيجة",
+  "copilot.handoff.declined": "تم الرفض",
+  "copilot.handoff.lapsed": "انتهت صلاحية الطلب لعدم اتخاذ أحد قرارًا في الوقت المحدد.",
+  "copilot.handoff.cancelled": "تم السحب",
   "copilot.suggest.adminPage": "اشرح الإعدادات في هذه الصفحة.",
   "copilot.suggest.adminAi": "ما ميزات الذكاء الاصطناعي التي لا تزال بحاجة إلى نموذج؟",
   "copilot.suggest.adminReview": "ما إعدادات المؤسسة التي يجب أن أراجعها أولًا؟",

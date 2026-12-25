@@ -28,6 +28,11 @@ export interface TrustedDomainsView {
   only: boolean;
   /** The organization's trusted partner domains, sorted by domain name. */
   domains: TrustedDomain[];
+  /** Exact domains allowed by the existing verified-owner exception. */
+  verified?: string[];
+  revision?: string;
+  /** External-domain check only. Does not infer an account's membership or perform a delivery. */
+  trial?: { domain: string; source: "verified" | "partner" | "blocked" };
 }
 
 const DOMAIN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,58}[a-z0-9])$/;
@@ -71,12 +76,18 @@ export const trustedDomainCapabilities = {
     ...common, id: "organization.trusteddomain.list", kind: "query", effect: "none", idempotent: true, audited: true, requires: { scopes: ["read"] },
     acts: [{ act: "read", resource: TRUSTED_DOMAIN_RESOURCE }],
     description: "Lists the organization's trusted partner domains and whether external sharing, guest invitations and outside messaging are currently limited to them. For the organization's administrators. Use organization.trusteddomain.add and organization.trusteddomain.remove to manage the allowlist, and admin.setting.change on organization.trustedDomainsOnly to enforce it.",
-    input: { type: "object", additionalProperties: false, properties: {} },
+    input: { type: "object", additionalProperties: false, properties: {
+      trialDomain: { type: "string", minLength: 1, maxLength: 253, description: "Check one exact external domain against this snapshot without contacting it." },
+    } },
     output: {
       type: "object", additionalProperties: false, required: ["only", "domains"],
       properties: {
         only: { type: "boolean", description: "Whether external sharing, guest invitations and outside messaging are limited to trusted domains." },
         domains: { type: "array", items: domainEntrySchema },
+        verified: { type: "array", items: { type: "string" } }, revision: { type: "string" },
+        trial: { type: "object", additionalProperties: false, required: ["domain", "source"], properties: {
+          domain: { type: "string" }, source: { enum: ["verified", "partner", "blocked"] },
+        } },
       },
     },
   },

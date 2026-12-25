@@ -17,6 +17,7 @@ test("local keyword search stays available during a rebuild and reports database
     const find = async () => (await invoke("knowledge.search", { query: "Cinnabar", ranking: "keyword" })).passages[0]?.resource.id;
     await expect.poll(find, { timeout: 20_000 }).toBe(created.id);
     await page.goto(site.origin + "/#/admin/knowledge");
+    await page.getByRole("button", { name: /Advanced settings · OCR/ }).click();
     const connection = page.getByRole("region", { name: "Search index connection" });
     const rebuild = connection.getByRole("button", { name: "Rebuild local index" });
     await expect(connection).toContainText("pending resource");
@@ -36,6 +37,7 @@ test("local keyword search stays available during a rebuild and reports database
       await expect(current).toPass({ timeout: 20_000 });
       const requested = page.waitForResponse(response => response.url().endsWith("/knowledge.search.rebuild"));
       await rebuild.click();
+      await page.getByRole("button", { name: "Confirm rebuild" }).click();
       expect((await requested).ok()).toBeTruthy();
       expect(await find()).toBe(created.id);
       await expect(current).toPass({ timeout: 20_000 });

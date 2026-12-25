@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "Controlla la bozza e conta i destinatari senza inviare l’avviso.",
   "flows.actionDescription.rtc.phone.history": "Elenca le telefonate recenti che puoi visualizzare e che precedono la data e l’ora indicate.",
   "flows.actionDescription.rtc.phone.prepare": "Mostra in anteprima il numero di destinazione consentito e quello del chiamante senza effettuare la chiamata.",
   "flows.actionDescription.rtc.phone.status": "Mostra il tuo interno, le linee disponibili e le chiamate in arrivo o in corso.",

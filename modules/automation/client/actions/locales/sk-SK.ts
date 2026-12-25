@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "Overí koncept a počet príjemcov bez odoslania oznamu.",
   "flows.actionDescription.rtc.phone.history": "Zobrazí vám dostupné nedávne telefonické hovory pred zadaným časom.",
   "flows.actionDescription.rtc.phone.prepare": "Zobrazí povolené cieľové číslo a číslo volajúceho na kontrolu bez uskutočnenia hovoru.",
   "flows.actionDescription.rtc.phone.status": "Zobrazí vašu klapku, dostupné linky a prichádzajúce alebo prebiehajúce hovory.",

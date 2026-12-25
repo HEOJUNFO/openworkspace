@@ -103,7 +103,7 @@ export default function KnowledgeConflicts({ workspace }: { workspace: string })
     <section className="ad-section ad-conflicts" aria-label={t("admin.conflicts.title")}>
       <div className="ad-onto-head">
         <div>
-          <h2>{t("admin.conflicts.title")}</h2>
+          <h2>{t("admin.conflicts.title")}{!loading && !failure && filter === "open" && " · " + (conflicts.length === 100 ? "100+" : displayNumber(conflicts.length))}</h2>
           <p className="ad-lead">{t("admin.conflicts.lead")}</p>
         </div>
         <div className="ad-conflicts-controls">

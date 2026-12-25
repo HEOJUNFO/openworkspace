@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "Vérifie le brouillon et compte les destinataires sans envoyer l’annonce.",
   "flows.actionDescription.rtc.phone.history": "Liste les appels téléphoniques récents que vous pouvez consulter et qui précèdent la date et l’heure indiquées.",
   "flows.actionDescription.rtc.phone.prepare": "Affiche le numéro de destination autorisé et le numéro de l’appelant pour vérification, sans passer d’appel.",
   "flows.actionDescription.rtc.phone.status": "Affiche votre poste, les lignes disponibles et les appels qui sonnent ou sont en cours.",

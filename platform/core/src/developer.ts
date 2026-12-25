@@ -4,6 +4,9 @@ import type { EventDefinition } from "./event.ts";
 /** A registered event type and its availability in this organization. */
 export interface CatalogEvent extends EventDefinition { module: string; on: boolean }
 
+/** The organization default applied alongside each registered app’s access policy. */
+export const appAccessSettingKey = "identity.appAccess";
+
 /** Public facts about one person's active grant. Credential material never enters the developer catalog. */
 export interface OrganizationAppGrant {
   id: string;

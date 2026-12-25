@@ -44,7 +44,7 @@ import { tantivy } from "./tantivy.ts";
 import { knowledgeAnswers, sharedRead } from "./answer.ts";
 import { audienceAnswers, passageReader } from "./audience.ts";
 import { KNOWLEDGE_REPOSITORY, type GraphFact } from "./repository.ts";
-import { indexingControls } from "./controls.ts";
+import { indexingControls, recentIndexing } from "./controls.ts";
 import { businessContext } from "./business-context.ts";
 import { knowledgeGraph } from "./graph.ts";
 import { ontologyOf } from "./ontology.ts";
@@ -610,7 +610,7 @@ export const knowledge: ServerModule = {
       if (enabled) {
         for (const [type, source] of types) if (source.module === target.module) await backfill(context.workspace, type, "scope:" + version);
       }
-    }, adminPrivileges));
+    }, adminPrivileges, (target, context) => recentIndexing(tasks, types, target, context)));
     tasks.define({ kind: "knowledge.extraction.clear", queue: "knowledge.index", description: "Withdraw model observations after the organization turns extraction off.",
       async run({ version, type = "minutes.summary" }: { version: string; type?: string }, { context }) {
         if (context.actor.kind !== "system") throw new WorkspaceError("forbidden", "Only the knowledge worker withdraws observations.");

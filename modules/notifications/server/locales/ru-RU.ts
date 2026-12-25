@@ -1,4 +1,9 @@
 export default {
+  "notifications.notice.delivery.upgrade": "После обновления отправка остановлена. Проверить исходный список невозможно. Перед повторной отправкой проверьте, кто уже получил объявление.",
+  "notifications.notice.delivery.audience": "Список получателей изменился. Проверьте объявление еще раз.",
+  "notifications.notice.delivery.author": "Автор больше не может отправлять объявления.",
+  "notifications.notice.delivery.cancelled": "Отправка отменена.",
+  "notifications.notice.delivery.stopped": "Отправка остановлена. Перед повторной попыткой проверьте права и объявление.",
   "notifications.request.review": "Запрос от {who} на рассмотрение изменений в «{name}»",
   "notifications.attention.custom": "{text}",
   "notifications.attention.handover.title": "Передано: {title}",

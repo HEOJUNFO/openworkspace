@@ -12,7 +12,7 @@ import { checkExtensionId, extensionInstallations } from "@open-workspace/server
 import { developerCapabilities } from "@open-workspace/core/developer";
 import { readFileSync } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Agent as HttpAgent, type IncomingMessage } from "node:http";
 import { Agent as HttpsAgent } from "node:https";
 import type { Socket } from "node:net";
@@ -1143,6 +1143,12 @@ export async function compose(config: Config, available: ServerModule[] = instal
     id: "", version: 1, module: "workspace", kind: "query", effect: "none", idempotent: true, openWorld: false,
     channels: ["http", "mcp", "cli"], execution: "inline", requires: { scopes: ["read"] }, description: "", input: { type: "object", properties: {} }, output: {},
   };
+  // Include every provider and consumer, including a service hidden by the current list filter.
+  function serviceRevision(workspace: string, version: number) {
+    const graph = all.map(({ manifest }) => [manifest.id, manifest.version, manifest.essential,
+      manifest.requires?.map(entry => entry.key), manifest.provides?.map(entry => entry.key)]);
+    return createHash("sha256").update(JSON.stringify([workspace, version, graph])).digest("hex");
+  }
   const own: Capability[] = [{
     definition: {
       ...hostQuery, id: "workspace.status.get", acts: [{ act: "read", resource: "workspace.deployment" }],
@@ -1165,6 +1171,7 @@ export async function compose(config: Config, available: ServerModule[] = instal
             name: { type: "string", description: "The service's English display name." },
             translations: { type: "object", additionalProperties: { type: "string" }, description: "Localized display names by language tag." },
             state: { type: "string", enum: ["running", "not_loaded", "planned"], description: "not_loaded: this deployment left it out (WORKSPACE_MODULES). planned: its plan is written and it is not built yet." },
+            revision: { type: "string" },
             requires: { type: "array", items: { type: "string" } }, provides: { type: "array", items: { type: "string" } },
             events: { type: "array", items: { type: "string" }, description: "The types of event it declares." },
             on: { type: "boolean", description: "Whether the caller's organization has it: false when its administrators turned it off." },
@@ -1174,9 +1181,11 @@ export async function compose(config: Config, available: ServerModule[] = instal
       },
     },
     run: async (_input, context) => {
-      const off = await modulesOff(context.workspace);
+      const { version } = await configuration.stored("workspace.servicesOff", "organization", { organization: context.workspace });
+      const off = await modulesOff(context.workspace, { fresh: true });
+      const revision = serviceRevision(context.workspace, version);
       return [...available, ...(hasAccounts ? accounts : [localAgents])].map(({ manifest }) => ({
-        id: manifest.id, version: manifest.version, ...serviceLabels[manifest.id],
+        id: manifest.id, version: manifest.version, revision, ...serviceLabels[manifest.id],
         state: manifest.state === "planned" ? "planned" : host.started.some(({ module }) => module.manifest.id === manifest.id) ? "running" : "not_loaded",
         requires: (manifest.requires ?? []).map((entry) => entry.key), provides: (manifest.provides ?? []).map((entry) => entry.key),
         events: (manifest.events ?? []).map((event) => event.type),
@@ -1203,7 +1212,7 @@ export async function compose(config: Config, available: ServerModule[] = instal
       description: "Turns one of the deployment's services on or off for the caller's organization. The turn grant covers both directions. Off, its capabilities are refused, its apps leave the launcher and its tasks stop at their next step; what it already did stays done. The services every other one stands on cannot be turned off.",
       input: {
         type: "object", required: ["module", "on"], additionalProperties: false,
-        properties: { module: { type: "string", description: "The module's id, as workspace.module.list names it." }, on: { type: "boolean" } },
+        properties: { module: { type: "string", description: "The module's id, as workspace.module.list names it." }, on: { type: "boolean" }, expectedRevision: { type: "string", description: "Revision from workspace.module.list. Required over MCP." } },
       },
       output: { type: "object", required: ["module", "on"], properties: { module: { type: "string" }, on: { type: "boolean" } } },
     },
@@ -1216,10 +1225,16 @@ export async function compose(config: Config, available: ServerModule[] = instal
         throw new WorkspaceError("forbidden", `${module} cannot be turned off: every other service stands on it.`);
       }
       const at = { organization: context.workspace };
+      const { version } = await configuration.stored("workspace.servicesOff", "organization", at);
+      if (context.channel === "mcp" && !input.expectedRevision) {
+        throw new WorkspaceError("conflict", "Review workspace.module.list and supply its revision before changing services.");
+      }
+      if (input.expectedRevision !== undefined && input.expectedRevision !== serviceRevision(context.workspace, version)) {
+        throw new WorkspaceError("conflict", "The organization or its services changed. Review the impact again.");
+      }
       const current = await configuration.value<string[]>("workspace.servicesOff", at) ?? [];
       const next = on ? current.filter((id) => id !== module) : [...new Set([...current, module])];
       if (next.length !== current.length) {
-        const { version } = await configuration.stored("workspace.servicesOff", "organization", at);
         await configuration.change("workspace.servicesOff", "organization", at, { value: next, expectedVersion: version, actor: context.actor.id });
       }
       return { module, on };

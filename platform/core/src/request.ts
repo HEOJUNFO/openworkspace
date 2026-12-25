@@ -21,6 +21,23 @@ import type { EventDefinition } from "./event.ts";
 
 /** The resource type of a request, in events, grants and the audit. */
 export const REQUEST_RESOURCE = "workspace.request";
+
+/** An administrator verifies an outcome already visible in Admin. No grant or command is attached. */
+export const ADMIN_REVIEW = "copilot.adminreview.send";
+export const ADMIN_REVIEW_DUTY = "copilot.adminreview";
+export const adminReviewPages = {
+  notice: "#/admin/p/notifications.notices",
+  service: "#/admin/p/console.apps",
+  suite: "#/admin/p/workspace.featureSuites",
+  domains: "#/admin/p/organization.trustedDomains",
+  transport: "#/admin/p/identity.transport",
+} as const;
+export type AdminReviewTarget = keyof typeof adminReviewPages;
+
+export function adminReviewTarget(request?: Pick<WorkspaceRequest, "capability" | "resource" | "kind" | "action">) {
+  const id = request?.resource?.id;
+  if (request?.capability === ADMIN_REVIEW && appliesOnApproval(request) && id && Object.hasOwn(adminReviewPages, id)) return id as AdminReviewTarget;
+}
 /** Single human sign-off. The registered module applies the stored comparison and finishes the request in one transaction. */
 export const APPLY_ON_APPROVAL = "applyOnApproval";
 export function appliesOnApproval(request: Pick<WorkspaceRequest, "kind" | "action">) {
@@ -438,6 +455,7 @@ export const requestOperations = {
       properties: {
         id: { type: "string", minLength: 1, maxLength: 200 }, decision: { enum: ["approve", "decline"] },
         reason: { type: "string", maxLength: 1000, description: "Why it is declined, for whoever asked." },
+        resultRef: { type: "string", minLength: 1, maxLength: 128, description: "An existing result for the application to verify. Never treated as an authorization or shown to the requester." },
       },
     },
     output: requestSchema,

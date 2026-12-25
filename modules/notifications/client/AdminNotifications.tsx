@@ -1,27 +1,22 @@
 import { displayNumber } from "@open-workspace/client-core/localization";
-import { useOrganizationAdminLink } from "@open-workspace/client-core/admin";
+import { adminDraft, useOrganizationAdminLink } from "@open-workspace/client-core/admin";
 import { displayDate } from "@open-workspace/client-core/model";
-import { attentionKindName } from "@open-workspace/client-core/attention";
-import { useCallback, useEffect, useState } from "react";
-import { callCapability } from "@open-workspace/client-core/capabilities";
+import { KindOverrides } from "./KindOverrides";
+import { useSession } from "@open-workspace/client-core/account";
+import { Activity, useCallback, useEffect, useState } from "react";
+import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
-import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import {
   ATTENTION_CARDS_SETTING,
-  attentionLevels,
   CARD_COLLAPSE_SECONDS_SETTING,
   DEFAULT_CARD_COLLAPSE_SECONDS,
   DEFAULT_P0_DAILY_CAP,
   DEFAULT_P0_ESCALATION_MINUTES,
-  formatAttentionKindOverrides,
   KIND_OVERRIDES_SETTING,
   P0_DAILY_CAP_SETTING,
   P0_ESCALATION_MINUTES_SETTING,
-  parseAttentionKindOverrides,
   type AttentionKindDeclaration,
-  type AttentionKindOverride,
-  type AttentionLevel,
   type AttentionMetricsResponse,
   type AttentionP0CapAlertView,
 } from "@open-workspace/core/attention";
@@ -47,6 +42,8 @@ function formatDuration(ms: number | null): string {
   return `${displayNumber(min / 60, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}h`;
 }
 
+const useNumberDrafts = adminDraft<Record<string, { text: string; version: number }>>({});
+
 export default function AdminNotifications({ panel }: { panel?: string }) {
   const diagnosticsLink = useOrganizationAdminLink("#/admin/p/notifications.push");
   const t = useT();
@@ -55,14 +52,16 @@ export default function AdminNotifications({ panel }: { panel?: string }) {
   const [kinds, setKinds] = useState<AttentionKindDeclaration[]>([]);
   const [alerts, setAlerts] = useState<AttentionP0CapAlertView[]>([]);
   const [metrics, setMetrics] = useState<AttentionMetricsResponse>();
-  const [p0Cap, setP0Cap] = useState(String(DEFAULT_P0_DAILY_CAP));
-  const [p0EscMin, setP0EscMin] = useState(String(DEFAULT_P0_ESCALATION_MINUTES));
-  const [collapseSec, setCollapseSec] = useState(String(DEFAULT_CARD_COLLAPSE_SECONDS));
-  const [mentionDelay, setMentionDelay] = useState(String(DEFAULT_MENTION_DELAY_SECONDS));
+  const [drafts, setDrafts] = useNumberDrafts();
+  const numberValue = (key: string, fallback: number) => drafts[key]?.text ?? String(settings?.get(key)?.effective.value ?? fallback);
+  const p0Cap = numberValue(P0_DAILY_CAP_SETTING, DEFAULT_P0_DAILY_CAP);
+  const p0EscMin = numberValue(P0_ESCALATION_MINUTES_SETTING, DEFAULT_P0_ESCALATION_MINUTES);
+  const collapseSec = numberValue(CARD_COLLAPSE_SECONDS_SETTING, DEFAULT_CARD_COLLAPSE_SECONDS);
+  const mentionDelay = numberValue(MENTION_DELAY_SETTING, DEFAULT_MENTION_DELAY_SECONDS);
   const [cardsOn, setCardsOn] = useState(true);
   /** Whether the organization's settings were read: until then the switch shows no state of theirs and cannot be flipped. */
   const [loaded, setLoaded] = useState(false);
-  const [overrides, setOverrides] = useState<Record<string, { level: string; escalationMinutes: string }>>({});
+  const workspace = useSession()?.principal?.workspace;
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -74,26 +73,9 @@ export default function AdminNotifications({ panel }: { panel?: string }) {
       const byKey = new Map(settingList.map((s) => [s.key, s]));
       setSettings(byKey);
 
-      const capVal = Number(byKey.get(P0_DAILY_CAP_SETTING)?.effective.value ?? DEFAULT_P0_DAILY_CAP);
-      const escVal = Number(byKey.get(P0_ESCALATION_MINUTES_SETTING)?.effective.value ?? DEFAULT_P0_ESCALATION_MINUTES);
-      const colVal = Number(byKey.get(CARD_COLLAPSE_SECONDS_SETTING)?.effective.value ?? DEFAULT_CARD_COLLAPSE_SECONDS);
-      setP0Cap(String(capVal));
-      setP0EscMin(String(escVal));
-      setCollapseSec(String(colVal));
-      setMentionDelay(String(Number(byKey.get(MENTION_DELAY_SETTING)?.effective.value ?? DEFAULT_MENTION_DELAY_SECONDS)));
       setCardsOn(byKey.get(ATTENTION_CARDS_SETTING)?.effective.value !== false);
       setLoaded(true);
 
-      const rawOverrides = byKey.get(KIND_OVERRIDES_SETTING)?.effective.value;
-      const parsed = parseAttentionKindOverrides(Array.isArray(rawOverrides) ? rawOverrides as string[] : []);
-      const draft: Record<string, { level: string; escalationMinutes: string }> = {};
-      for (const [kindId, rule] of parsed.entries()) {
-        draft[kindId] = {
-          level: rule.level ?? "",
-          escalationMinutes: rule.escalationMinutes !== undefined ? String(rule.escalationMinutes) : "",
-        };
-      }
-      setOverrides(draft);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -101,7 +83,7 @@ export default function AdminNotifications({ panel }: { panel?: string }) {
 
   useEffect(() => { void load(); }, [load]);
   const [revision, setRevision] = useState(0);
-  const [filter, setFilter] = useState("");
+
   useEffect(() => {
     let current = true;
     function failed(cause: unknown) {
@@ -113,6 +95,16 @@ export default function AdminNotifications({ panel }: { panel?: string }) {
     return () => { current = false; };
   }, [panel, revision]);
 
+  function editNumber(key: string, text?: string) {
+    const version = settings?.get(key)?.own?.version ?? 0;
+    setDrafts(current => {
+      const next = { ...current };
+      if (text === undefined) delete next[key];
+      else next[key] = { text, version: current[key]?.version ?? version };
+      return next;
+    });
+  }
+
   async function saveNumberSetting(key: string, raw: string, min: number, max: number) {
     const val = Number(raw);
     if (!Number.isInteger(val) || val < min || val > max) {
@@ -123,12 +115,16 @@ export default function AdminNotifications({ panel }: { panel?: string }) {
     setError("");
     setStatus("");
     try {
-      const version = settings?.get(key)?.own?.version ?? 0;
-      await callCapability("admin.setting.change", { key, value: val, expectedVersion: version });
+      const version = drafts[key]?.version ?? settings?.get(key)?.own?.version ?? 0;
+      const changed = await callCapability<Omit<SettingEntry, "key">>("admin.setting.change", { key, value: val, expectedVersion: version, expectedWorkspace: workspace?.id });
+      editNumber(key);
+      setSettings(previous => new Map(previous).set(key, { key, ...changed }));
       setStatus(t("notifications.admin.policySaved"));
-      await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      if (cause instanceof CapabilityRefusal && cause.code === "conflict") {
+        await load();
+        setError(t("admin.conflict"));
+      } else setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy("");
     }
@@ -142,34 +138,6 @@ export default function AdminNotifications({ panel }: { panel?: string }) {
     try {
       await callCapability("admin.setting.change", { key: ATTENTION_CARDS_SETTING, value: on, expectedVersion: settings?.get(ATTENTION_CARDS_SETTING)?.own?.version ?? 0 });
       setStatus(t("notifications.admin.policySaved"));
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setBusy("");
-    }
-  }
-
-  async function saveKindOverrides() {
-    setBusy(KIND_OVERRIDES_SETTING);
-    setError("");
-    setStatus("");
-    try {
-      const entries: AttentionKindOverride[] = [];
-      for (const [kind, draft] of Object.entries(overrides)) {
-        const level = (attentionLevels as readonly string[]).includes(draft.level) ? draft.level as AttentionLevel : undefined;
-        const escNum = draft.escalationMinutes.trim() ? Number(draft.escalationMinutes.trim()) : NaN;
-        const escalationMinutes = Number.isInteger(escNum) && escNum >= 1 && escNum <= 240 ? escNum : undefined;
-        if (!level && escalationMinutes === undefined) continue;
-        entries.push({ kind, ...(level ? { level } : {}), ...(escalationMinutes !== undefined ? { escalationMinutes } : {}) });
-      }
-      const version = settings?.get(KIND_OVERRIDES_SETTING)?.own?.version ?? 0;
-      await callCapability("admin.setting.change", {
-        key: KIND_OVERRIDES_SETTING,
-        value: formatAttentionKindOverrides(entries),
-        expectedVersion: version,
-      });
-      setStatus(t("notifications.admin.overridesSaved"));
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -235,10 +203,11 @@ export default function AdminNotifications({ panel }: { panel?: string }) {
         <label className="nt-admin-policy-card">
           <span>{t("notifications.admin.mentionDelaySeconds", { most: MOST_MENTION_DELAY_SECONDS })}</span>
           <div className="nt-admin-policy-row">
-            <input type="number" className="ad-input" min={0} max={MOST_MENTION_DELAY_SECONDS} value={mentionDelay} onChange={(e) => setMentionDelay(e.target.value)} data-testid="admin-mention-delay"/>
+            <input type="number" className="ad-input" min={0} max={MOST_MENTION_DELAY_SECONDS} value={mentionDelay} disabled={!loaded || !!busy} onChange={(e) => editNumber(MENTION_DELAY_SETTING, e.target.value)} data-testid="admin-mention-delay"/>
             <button type="button" className="ad-button primary" disabled={busy !== ""} onClick={() => void saveNumberSetting(MENTION_DELAY_SETTING, mentionDelay, 0, MOST_MENTION_DELAY_SECONDS)}>
               {t("notifications.admin.save")}
             </button>
+            {drafts[MENTION_DELAY_SETTING] && <button type="button" className="ad-button" disabled={!!busy} onClick={() => editNumber(MENTION_DELAY_SETTING)}>{t("admin.cancel")}</button>}
           </div>
           <small className="ad-note">{t("notifications.admin.mentionDelayNote")}</small>
         </label>
@@ -253,93 +222,44 @@ export default function AdminNotifications({ panel }: { panel?: string }) {
     </section>}
 
     {/* 1. Attention Policy */}
-    {panel === "attention" && <section className="ad-section" aria-labelledby="nt-admin-policy">
+    {(panel === "attention" || kinds.length > 0) && <Activity mode={panel === "attention" ? "visible" : "hidden"}><section className="ad-section" aria-labelledby="nt-admin-policy">
       <h2 id="nt-admin-policy">{t("notifications.admin.policyHeading")}</h2>
-      <p className="ad-note">{t("notifications.admin.policyLead")}</p>
-      <div className="nt-admin-policy-grid">
+      <p className="ad-note">{workspace?.name} · {t("notifications.admin.policyLead")}</p>
+      <div className="nt-admin-policy-grid nt-priority-defaults">
         <label className="nt-admin-policy-card">
           <span>{t("notifications.admin.p0DailyCap")}</span>
           <div className="nt-admin-policy-row">
-            <input type="number" className="ad-input" min={1} max={50} value={p0Cap} onChange={(e) => setP0Cap(e.target.value)} data-testid="admin-attention-p0cap"/>
-            <button type="button" className="ad-button primary" disabled={busy !== ""} onClick={() => void saveNumberSetting(P0_DAILY_CAP_SETTING, p0Cap, 1, 50)}>
+            <input type="number" className="ad-input" min={1} max={50} value={p0Cap} disabled={!loaded || !!busy} onChange={(e) => editNumber(P0_DAILY_CAP_SETTING, e.target.value)} data-testid="admin-attention-p0cap"/>
+            <button type="button" className="ad-button primary" disabled={!!busy || !settings?.has(P0_DAILY_CAP_SETTING) || Number(p0Cap) === (settings.get(P0_DAILY_CAP_SETTING)?.effective.value ?? DEFAULT_P0_DAILY_CAP)} onClick={() => void saveNumberSetting(P0_DAILY_CAP_SETTING, p0Cap, 1, 50)}>
               {t("notifications.admin.save")}
             </button>
+            {drafts[P0_DAILY_CAP_SETTING] && <button type="button" className="ad-button" disabled={!!busy} onClick={() => editNumber(P0_DAILY_CAP_SETTING)}>{t("admin.cancel")}</button>}
           </div>
         </label>
         <label className="nt-admin-policy-card">
           <span>{t("notifications.admin.p0EscalationMinutes")}</span>
           <div className="nt-admin-policy-row">
-            <input type="number" className="ad-input" min={1} max={240} value={p0EscMin} onChange={(e) => setP0EscMin(e.target.value)} data-testid="admin-attention-escalation"/>
-            <button type="button" className="ad-button primary" disabled={busy !== ""} onClick={() => void saveNumberSetting(P0_ESCALATION_MINUTES_SETTING, p0EscMin, 1, 240)}>
+            <input type="number" className="ad-input" min={1} max={240} value={p0EscMin} disabled={!loaded || !!busy} onChange={(e) => editNumber(P0_ESCALATION_MINUTES_SETTING, e.target.value)} data-testid="admin-attention-escalation"/>
+            <button type="button" className="ad-button primary" disabled={!!busy || !settings?.has(P0_ESCALATION_MINUTES_SETTING) || Number(p0EscMin) === (settings.get(P0_ESCALATION_MINUTES_SETTING)?.effective.value ?? DEFAULT_P0_ESCALATION_MINUTES)} onClick={() => void saveNumberSetting(P0_ESCALATION_MINUTES_SETTING, p0EscMin, 1, 240)}>
               {t("notifications.admin.save")}
             </button>
+            {drafts[P0_ESCALATION_MINUTES_SETTING] && <button type="button" className="ad-button" disabled={!!busy} onClick={() => editNumber(P0_ESCALATION_MINUTES_SETTING)}>{t("admin.cancel")}</button>}
           </div>
         </label>
         <label className="nt-admin-policy-card">
           <span>{t("notifications.admin.cardCollapseSeconds")}</span>
           <div className="nt-admin-policy-row">
-            <input type="number" className="ad-input" min={5} max={300} value={collapseSec} onChange={(e) => setCollapseSec(e.target.value)} data-testid="admin-attention-collapse"/>
-            <button type="button" className="ad-button primary" disabled={busy !== ""} onClick={() => void saveNumberSetting(CARD_COLLAPSE_SECONDS_SETTING, collapseSec, 5, 300)}>
+            <input type="number" className="ad-input" min={5} max={300} value={collapseSec} disabled={!loaded || !!busy} onChange={(e) => editNumber(CARD_COLLAPSE_SECONDS_SETTING, e.target.value)} data-testid="admin-attention-collapse"/>
+            <button type="button" className="ad-button primary" disabled={!!busy || !settings?.has(CARD_COLLAPSE_SECONDS_SETTING) || Number(collapseSec) === (settings.get(CARD_COLLAPSE_SECONDS_SETTING)?.effective.value ?? DEFAULT_CARD_COLLAPSE_SECONDS)} onClick={() => void saveNumberSetting(CARD_COLLAPSE_SECONDS_SETTING, collapseSec, 5, 300)}>
               {t("notifications.admin.save")}
             </button>
+            {drafts[CARD_COLLAPSE_SECONDS_SETTING] && <button type="button" className="ad-button" disabled={!!busy} onClick={() => editNumber(CARD_COLLAPSE_SECONDS_SETTING)}>{t("admin.cancel")}</button>}
           </div>
         </label>
       </div>
-
-      <h3 className="nt-admin-subhead">{t("notifications.admin.kindOverridesHeading")}</h3>
-      <p className="ad-note">{t("notifications.admin.kindOverridesLead")}</p>
-      <input className="ad-input" type="search" aria-label={t("notifications.admin.findKind")} placeholder={t("notifications.admin.findKind")} value={filter} onChange={event => setFilter(event.target.value)}/>
-      <div className="ad-scroll"><table className="ad-table ad-records" aria-label={t("notifications.admin.kindOverridesHeading")}>
-        <thead>
-          <tr>
-            <th>{t("notifications.admin.colKind")}</th>
-            <th>{t("notifications.admin.colDefaultLevel")}</th>
-            <th>{t("notifications.admin.colOverrideLevel")}</th>
-            <th>{t("notifications.admin.colOverrideEscalation")}</th>
-            <th>{t("notifications.admin.colP0Criteria")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {kinds.filter(kind => attentionKindName(t, kind.id, kind.description).toLocaleLowerCase(locale).includes(filter.trim().toLocaleLowerCase(locale))).map((kind) => {
-            const draft = overrides[kind.id] ?? { level: "", escalationMinutes: "" };
-            const name = attentionKindName(t, kind.id, kind.description);
-            return <tr key={kind.id}>
-              <td className="ad-record-title" title={kind.id}>{name}</td>
-              <td data-label={t("notifications.admin.colDefaultLevel")}>{kind.defaultLevel}</td>
-              <td data-label={t("notifications.admin.colOverrideLevel")}>
-                <SelectControl
-                  className="ad-input nt-admin-override-select"
-                  aria-label={t("notifications.admin.overrideLevelFor", { kind: name })}
-                  value={draft.level}
-                  onChange={(e) => setOverrides((prev) => ({ ...prev, [kind.id]: { ...draft, level: e.target.value } }))}
-                >
-                  <option value="">{t("notifications.admin.useDefault")}</option>
-                  {attentionLevels.map((lvl) => <option key={lvl} value={lvl}>{lvl}</option>)}
-                </SelectControl>
-              </td>
-              <td data-label={t("notifications.admin.colOverrideEscalation")}>
-                <input
-                  type="number"
-                  className="ad-input nt-admin-override-num"
-                  min={1}
-                  max={240}
-                  placeholder={p0EscMin}
-                  aria-label={t("notifications.admin.overrideEscalationFor", { kind: name })}
-                  value={draft.escalationMinutes}
-                  onChange={(e) => setOverrides((prev) => ({ ...prev, [kind.id]: { ...draft, escalationMinutes: e.target.value } }))}
-                />
-              </td>
-              <td data-label={t("notifications.admin.colP0Criteria")}>{kind.p0Criteria}</td>
-            </tr>;
-          })}
-        </tbody>
-      </table></div>
-      <div className="ad-actions">
-        <button type="button" className="ad-button primary" disabled={busy !== ""} onClick={() => void saveKindOverrides()} data-testid="admin-attention-save-overrides">
-          {t("notifications.admin.saveOverrides")}
-        </button>
-      </div>
-    </section>}
+      <KindOverrides key={workspace?.id} workspace={workspace?.id} kinds={kinds} setting={settings?.get(KIND_OVERRIDES_SETTING)}
+        onRead={entry => setSettings(previous => new Map(previous).set(entry.key, entry))} busy={!!busy} setBusy={setBusy}/>
+    </section></Activity>}
 
     {/* 2. P0 Cap Breach Alerts */}
     {panel === "alerts" && <section className="ad-section" aria-labelledby="nt-admin-capalerts" data-testid="admin-attention-capalerts">

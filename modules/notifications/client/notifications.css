@@ -252,3 +252,23 @@ body.panel-open .nt-at-card { inset-inline-end: clamp(16px, calc(var(--side-pane
 
 .nt-muted-chips:has(.nt-kind-toggle) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 8px 16px; }
 .nt-kind-toggle { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+
+@container admin-content (max-width: 740px) {
+  .nt-priority-defaults { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
+  .nt-priority-defaults .nt-admin-policy-card { display: grid; grid-template-columns: 1fr minmax(155px, 48%); align-items: center; padding: 8px 10px; }
+  .nt-priority-defaults .nt-admin-policy-row { gap: 6px; }
+}
+@container admin-content (max-width: 305px) {
+  .nt-priority-defaults .nt-admin-policy-card { grid-template-columns: 1fr; }
+}
+.nt-kind-filter { position: sticky; top: 0; z-index: 1; background: var(--ow-color-surface); display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-block: 12px; }
+.nt-kind-filter .ad-input { flex: 1 1 240px; min-width: 0; height: 40px; }
+.nt-kind-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 0 12px; }
+.nt-kind-group[open] { grid-column: 1 / -1; }
+.nt-kind-group { min-width: 0; overflow-wrap: anywhere; border-bottom: 1px solid var(--ow-color-outline-variant); }
+.nt-kind-group summary { padding: 10px 0; min-height: 48px; cursor: pointer; }
+.nt-kind-group summary span { display: block; color: var(--ow-color-on-surface-variant); font-size: var(--ow-font-size-12); }
+.nt-kind-group .ad-button { white-space: normal; height: auto; min-height: 40px; text-align: start; }
+.nt-kind-editor { display: grid; gap: 12px; padding: 16px; background: var(--ow-color-surface); }
+.nt-kind-editor label { display: grid; gap: 4px; }
+.nt-kind-editor .ad-input { width: 100%; }

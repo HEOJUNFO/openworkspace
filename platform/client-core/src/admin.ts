@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ComponentType, type ReactNode } from "react";
 import { SUPER_ADMIN_ROLE_ID, type AdminPrivilegeId } from "@open-workspace/core/admin-privileges";
 import type { AdminRoleAssignment } from "@open-workspace/core/admin-roles";
 import type { AdminScope } from "@open-workspace/core/departments";
@@ -23,6 +23,19 @@ export const adminSections: readonly AdminSection[] = ["directory", "devices", "
 
 /** What an Admin page is given: the address after `#/admin/p/<id>`, if any. */
 export interface AdminPageProps { route: string; panel?: string; settingsRevision?: number; settings?: ReactNode; delegatedScopes?: AdminScope[]; roleAssignments?: AdminRoleAssignment[] }
+
+/** In-memory editor state is scoped to the mounted console, never to the browser or module singleton. */
+export const AdminPageMemory = createContext<Map<symbol, unknown> | undefined>(undefined);
+
+export function adminDraft<T>(initial: T) {
+  const key = Symbol();
+  return function useAdminDraft() {
+    const memory = useContext(AdminPageMemory);
+    const [value, setValue] = useState<T>(() => memory?.has(key) ? memory.get(key) as T : initial);
+    useLayoutEffect(() => { memory?.set(key, value); }, [memory, value]);
+    return [value, setValue] as const;
+  };
+}
 
 /** Resolves the signed-in member's active delegated department admin scopes and BP57 admin role assignments. */
 export function useDelegatedAdminScopes(identity?: string, route = "") {

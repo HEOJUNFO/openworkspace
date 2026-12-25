@@ -87,6 +87,7 @@ import { createContexts } from "./context.ts";
 import { POLICY, createProfiles, profileSettings } from "./profile.ts";
 import { piProvider } from "./providers/pi.ts";
 import { createMentionRuns } from "./mention-runs.ts";
+import { adminHandoffs } from "./admin-handoffs.ts";
 import { CHAT_USE, createRuns } from "./runs.ts";
 import { COPILOT_REPOSITORY } from "./repository.ts";
 import { AGENT_RESOURCE, workCapabilities, workEvents } from "./work-capabilities.ts";
@@ -524,6 +525,8 @@ export const copilot: ServerModule = {
     services.provide(INSIDE_AGENT_FEED, agentFeed({ repository, policy, work, configuration, ...(requests ? { requests } : {}) }));
     const recordings = storage && voiceFiles(repository, storage.area("agent-voice"));
     const runs = createRuns({
+      handoffs: requests?.registerApplication && requests.registerBeforeDecide && memberships && notifications
+        ? adminHandoffs({ requests, memberships, registry, now: Date.now }) : undefined,
       voiceFiles: recordings,
       repository, registry, provider: piProvider(models), memberChat: models.memberChat, learningCapture: services.find(LEARNING_CAPTURE), learningGovernance: () => services.find(LEARNING_GOVERNANCE), contexts, profiles, events, memberships, delegation: services.find(IDENTITY)?.delegation, isOn, agents,
       tasks, audit: services.find(AUDIT_LOG), ...(requests ? { requests } : {}), pendingChanges: pendingChanges.port, reviewReferences: pendingChanges.reviewReferences, aiFeedback: aiFeedback.port, taskModel: (context) => models.available(CHAT_USE, context),

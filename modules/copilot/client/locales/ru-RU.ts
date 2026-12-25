@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "Проверка не выявила изменений.",
+  "copilot.review.changed": "Обнаружено изменение. Проверьте результат в разделе администрирования.",
+  "copilot.handoff.waiting": "Ожидается решение",
+  "copilot.handoff.approved": "Результат подтверждён",
+  "copilot.handoff.declined": "Отклонено",
+  "copilot.handoff.lapsed": "Никто не принял решение вовремя, и срок действия запроса истёк.",
+  "copilot.handoff.cancelled": "Отозвано",
   "copilot.suggest.adminPage": "Объясни настройки на этой странице.",
   "copilot.suggest.adminAi": "Каким функциям ИИ ещё нужна модель?",
   "copilot.suggest.adminReview": "Какие настройки организации стоит проверить в первую очередь?",

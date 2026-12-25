@@ -1,3 +1,4 @@
+import { focusAdminReview } from "@open-workspace/client-core/surface";
 import { displayDate, displayDateTime } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
@@ -146,7 +147,7 @@ export default function PublicHttps() {
     provider !== (state.provider ?? "cloudflare") || provider === "alidns" && account !== (state.account ?? "") || credential));
   const busy = pending || Boolean(state?.busy);
   return <div className="ad-https">
-    <h1 id="https-title">{t("admin.admin.console.https.name")}</h1>
+    <h1 id="https-title" ref={focusAdminReview} tabIndex={-1}>{t("admin.admin.console.https.name")}</h1>
     <WorkspaceAddress/>
     {error && <p className="ad-error" role="alert">{error}</p>}
     {!state && !error && <LoadingBar label={t("admin.loading")}/>}

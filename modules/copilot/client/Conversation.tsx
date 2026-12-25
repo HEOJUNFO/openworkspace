@@ -1,15 +1,17 @@
 import { pendingButton, usePendingAction } from "@open-workspace/client-core/ui/usePendingAction";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Answer, CodeBlock, CopyText, InsertReply } from "./Answer";
 import { OutputFile } from "./OutputFile";
-import { sessionScope, useSession } from "@open-workspace/client-core/account";
+import { currentSession, sessionScope, useSession } from "@open-workspace/client-core/account";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { Button } from "@open-workspace/client-core/ui/Button";
 import { Card } from "@open-workspace/client-core/ui/Card";
 import { useProjectIdentity } from "@open-workspace/client-core/project-identity";
 import { useMeetingScheduler } from "@open-workspace/client-core/meeting-scheduler";
 import { appById, appName } from "@open-workspace/client-core/apps";
+import { useLiveEvents } from "@open-workspace/client-core/live";
+import { ADMIN_REVIEW, adminReviewTarget, requestEvents, requestOperations, requestPage, type WorkspaceRequest } from "@open-workspace/core/request";
 import { configLayers } from "@open-workspace/core/configuration";
 import { CONTEXT_MAX_RESOURCES } from "@open-workspace/core/surface";
 import { PROJECT_CAPABILITIES, type ProjectRecord } from "@open-workspace/core/projects";
@@ -17,10 +19,10 @@ import { knowledgeCapabilities } from "@open-workspace/core/knowledge";
 import { composing, UserText } from "@open-workspace/client-core/text";
 import { callCapability, capabilityLabel } from "@open-workspace/client-core/capabilities";
 import { useT } from "@open-workspace/client-core/i18n";
-import { isContainer, type WorkspaceFile } from "@open-workspace/client-core/model";
+import { displayDateTime, isContainer, type WorkspaceFile } from "@open-workspace/client-core/model";
 import { errorText } from "@open-workspace/client-core/shell";
 import { pastedContent, pastedFileName } from "@open-workspace/client-core/clipboard";
-import { ADMIN_CONTEXT_PROVIDER, clearSecretaryFocus, consumeSecretaryPrompt, describeSurface, insertSurfaceDraft, providerId, surfaceDraftTarget, surfaceGeneration, watchSecretaryRequests, watchSurface } from "@open-workspace/client-core/surface";
+import { ADMIN_CONTEXT_PROVIDER, clearSecretaryFocus, consumeSecretaryPrompt, describeSurface, insertSurfaceDraft, openAdminReview, providerId, surfaceDraftTarget, surfaceGeneration, watchSecretaryRequests, watchSurface } from "@open-workspace/client-core/surface";
 import { AiFeedbackControls } from "@open-workspace/client-core/AiFeedbackControls";
 import { AiFeedbackRequestBar } from "@open-workspace/client-core/AiFeedbackRequestBar";
 import { recordImplicitFeedbackSignal } from "@open-workspace/client-core/ai-feedback";
@@ -308,6 +310,126 @@ function Step({ step, labelKey, scoped = false }: { step: RunStep; labelKey?: st
  * The button under an answer that reads it aloud, and stops the reading (VOI-022). Where nothing may read, it is
  * shown disabled with the reason. While it reads, it says what is reading: a speech model, or this device's voice.
  */
+function AdminReviewReceipt({ id }: { id: string }) {
+  const t = useT();
+  const scope = sessionScope(useSession());
+  const [state, setState] = useState<WorkspaceRequest["state"] | "unavailable">();
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => setRevision(value => value + 1), []);
+  useLiveEvents(requestEvents.map(event => event.type), event => {
+    if (event.subject === id) refresh();
+  }, refresh);
+  useEffect(() => {
+    let live = true;
+    setState(undefined);
+    void callCapability<WorkspaceRequest>(requestOperations.get.id, { id }).then(result => {
+      if (!live || scope !== sessionScope(currentSession())) return;
+      const principal = currentSession()?.principal;
+      if (result.id !== id || result.workspace !== principal?.workspace?.id || result.asker.id !== principal.user.id || !adminReviewTarget(result)) {
+        setState("unavailable");
+        return;
+      }
+      setState(result.state);
+    }, () => { if (live) setState("unavailable"); });
+    window.addEventListener("focus", refresh);
+    return () => { live = false; window.removeEventListener("focus", refresh); };
+  }, [id, scope, revision, refresh]);
+
+  return <>
+    {state && <p role="status">{t(state === "unavailable" ? "copilot.adminControls.outcome.unavailable" : `copilot.handoff.${state}`)}</p>}
+    {state !== "unavailable" && <a className="cp-chip" href={requestPage(id).slice(1)}>{t("copilot.ask.open")}</a>}
+  </>;
+}
+
+// At most one return trip per tab. Keep only the server's opaque comparison token, never a setting or a notice.
+const reviewTrip = "ows.adminReview";
+function rememberReview(id: string, card: NonNullable<RunView["adminReview"]>) {
+  try {
+    sessionStorage.setItem(reviewTrip, JSON.stringify({ id, until: card.expiresAt, revision: card.revision }));
+  } catch { /* Session storage is optional. The page still opens. */ }
+}
+
+function useReviewReturn(id: string, card: NonNullable<RunView["adminReview"]>, scope: string | undefined) {
+  const [outcome, setOutcome] = useState<"unchanged" | "changed" | "unavailable">();
+  useEffect(() => {
+    if (card.forward) return;
+    let current = true;
+    const check = async () => {
+      if (location.hash.startsWith("#/admin/")) return;
+      let previous: { id: string; until: number; revision?: string };
+      try {
+        const item = sessionStorage.getItem(reviewTrip);
+        if (!item) return;
+        previous = JSON.parse(item);
+        if (previous?.id !== id || previous.until !== card.expiresAt || previous.until <= Date.now()) return;
+      } catch { return; }
+      const fresh = await callCapability<{ run: RunView }>("copilot.run.read", { id, checkReview: true }).catch(() => undefined);
+      if (!current || scope !== sessionScope(currentSession()) || location.hash.startsWith("#/admin/")) return;
+      const result = fresh?.run.adminReview;
+      if (!previous.revision || !result?.revision || !result.page || result.expiresAt !== previous.until || fresh?.run.id !== id) {
+        setOutcome("unavailable");
+      } else {
+        setOutcome(result.revision === previous.revision ? "unchanged" : "changed");
+      }
+    };
+    void check();
+    window.addEventListener("hashchange", check);
+    return () => { current = false; window.removeEventListener("hashchange", check); };
+  }, [id, card.expiresAt, card.forward, scope]);
+  return outcome;
+}
+
+/** Read the original private turn again before navigating. */
+function AdminReview({ run, card }: { run: RunView; card: NonNullable<RunView["adminReview"]> }) {
+  const t = useT();
+  const who = useSession();
+  const [state, setState] = useState<"ready" | "preview" | "opening" | "cancelled" | "unavailable">("ready");
+  const [request, setRequest] = useState(card.forward?.request);
+  const outcome = useReviewReturn(run.id, card, sessionScope(who));
+  const [expired, setExpired] = useState(() => Date.now() >= card.expiresAt);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setExpired(true), Math.max(0, card.expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [card.expiresAt]);
+
+  async function open() {
+    const scope = sessionScope(who);
+    const from = location.hash;
+    if (card.forward && state === "ready") { setState("preview"); return; }
+    setState("opening");
+    try {
+      if (card.forward) {
+        const { id } = await callCapability<{ id: string }>(ADMIN_REVIEW, { id: run.id, ref: card.forward.ref },
+          { idempotencyKey: card.forward.ref });
+        if (scope === sessionScope(currentSession())) setRequest(id);
+        return;
+      }
+      const result = await callCapability<{ run: RunView }>("copilot.run.read", { id: run.id, checkReview: true });
+      const fresh = result.run.adminReview;
+      if (result.run.id === run.id && result.run.state === "done" && fresh?.page?.startsWith("#/admin/") &&
+        fresh.expiresAt === card.expiresAt && scope === sessionScope(currentSession()) && from === location.hash) {
+        setState("ready");
+        rememberReview(run.id, fresh);
+        openAdminReview(fresh.page, fresh.focus);
+        return;
+      }
+    } catch { /* Never fall back to a destination from a previous session. */ }
+    setState("unavailable");
+  }
+
+  const status = state === "cancelled" ? "copilot.cancelled" : expired ? "copilot.daily.expired"
+    : state === "unavailable" ? "copilot.adminControls.outcome.unavailable" : undefined;
+  return <Card className="cp-notice-card cp-review">
+    <p className="cp-notice-title"><ShieldCheck size={20} aria-hidden/>{who?.principal?.workspace?.name} · {displayDateTime(run.startedAt)}</p>
+    <div className="cp-text">{state === "preview" && card.forward ? card.forward.preview : run.answer}</div>
+    {outcome && !status && <p role="status">{t(outcome === "unavailable" ? "copilot.adminControls.outcome.unavailable" : `copilot.review.${outcome}`)}</p>}
+    {request ? <AdminReviewReceipt id={request}/> : status ? <p role="status">{t(status)}</p> : <div className="cp-card-actions">
+      <Button variant="filled" {...pendingButton(state === "opening", state === "opening")} onClick={() => void open()}>{state === "preview" ? t("copilot.reminder.send") : card.action}</Button>
+      <Button disabled={state === "opening"} onClick={() => setState("cancelled")}>{t("copilot.daily.cancel")}</Button>
+    </div>}
+  </Card>;
+}
+
 function ReadAloud({ run, owner }: { run: RunView; owner: symbol }) {
   const t = useT();
   const reading = useReading();
@@ -445,7 +567,7 @@ function TurnView({ turn, target, store, sourceLabels, showFeedbackRequest }: { 
     {working && target && run.target?.name && <p className="cp-target" role="status">{t("copilot.workingOn", { name: run.target.name })}</p>}
     <TimeNote run={run} onChoose={(text) => say(text, "text")}/>
     <div className="cp-answer">
-      {turn.parts.map((part, index) => part.kind === "step"
+      {run.adminReview ? <AdminReview run={run} card={run.adminReview}/> : turn.parts.map((part, index) => part.kind === "step"
         ? <ul key={part.step.call} className="cp-steps" aria-label={t("copilot.steps")}><Step step={part.step} labelKey={part.labelKey} scoped={scoped}/></ul>
         : dismissed || preview ? null : <div key={part.message + index} className="cp-text">{review ? <span className="cp-passage">{part.text}</span> : <Answer text={part.text} prompt={run.prompt} attachments={run.attachments} outputs={outputs} scoped={scoped} complete={run.state === "done"}/>}</div>)}
       {showOutputs && <div className="cp-outputs" data-multiple={savedOutputs.length > 1 || undefined}>

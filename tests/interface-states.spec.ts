@@ -274,6 +274,7 @@ for (const pack of ["google", "slack"]) {
     await page.goto(`/?pack=${pack}#/admin/p/office.document-management`);
     await expectSingleFocusRing(page.getByRole("searchbox", { name: "Search templates" }));
     await page.goto(`/?pack=${pack}#/admin/knowledge`);
+    await page.getByRole("button", { name: /Advanced settings · OCR/ }).click();
     await page.getByRole("button", { name: "Add entity type" }).click();
     await expectSingleFocusRing(page.getByRole("searchbox", { name: "Find a term" }));
   });

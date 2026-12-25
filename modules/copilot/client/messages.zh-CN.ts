@@ -1,5 +1,12 @@
 // Copilot's messages in Simplified Chinese.
 export default {
+  "copilot.review.unchanged": "本次核对未发现变化。",
+  "copilot.review.changed": "检测到变化，请在管理页核实结果。",
+  "copilot.handoff.waiting": "等待决定",
+  "copilot.handoff.approved": "已核实结果",
+  "copilot.handoff.declined": "已拒绝",
+  "copilot.handoff.lapsed": "无人按时决定，已失效。",
+  "copilot.handoff.cancelled": "已撤回",
   "copilot.skillValidation.frontmatter": "SKILL.md 文件开头的元数据必须放在两行 --- 之间。",
   "copilot.skillValidation.name": "请填写技能名称。",
   "copilot.skillValidation.nameLength": "技能名称最多可包含 {limit, number} 个字符。",

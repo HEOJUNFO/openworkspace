@@ -10,6 +10,12 @@ metadata:
 
 Open Workspace {{version}}. Use this when people's phones get no notifications, when the organization's mobile apps are set up, or when an administrator wants to change what reaches people by mail or how long their notifications are kept. Every notification shows in the person's list behind the bell; besides, it goes to their phones through each phone's push service, and by mail where the app asks for it. A push service sends only for the organization's own mobile app, with the keys that app's developer account issued: each service's keys are settings of the organization, in Admin › Apps › Notifications. Sending notices to people is Admin › Directory › Notices.
 
+## Page review in a private conversation
+
+Drafting a notice is writing text only. For a send request, explain that delivery cannot be recalled and offer `#/admin/p/notifications.notices` to review the audience, text, urgency and channels. Never select everyone or send from chat. The page uses `capability:notifications.notice.preview` and a single reviewed submission. If the response is lost, check the original id with `capability:notifications.notice.list` before offering a retry. Only reuse the reviewed submission when no matching record exists. Never infer delivery from a matching title. For organization-wide notification priorities open `#/admin/p/notifications.settings/attention`. Even one type changes a versioned list. Never compose or write that list in chat. Explain the P0 cap first. Personal preferences are separate.
+
+Offer only accessible pages. If the role or scope is unclear, ask for clarification or suggest contacting an authorized administrator. Opening the page proves no change. Do not forward the request or its contents to another tool.
+
 ## Rules
 
 1. **Never ask for a secret, and never repeat one.** Do not ask the administrator to type a password, a token, a key or a client secret into this conversation, and never pass one to a capability yourself. Send them to the Admin field that takes it, named below, and go on once the state says it is set. A capability whose answer shows a secret once is the administrator's to run, in Admin or in their own terminal; if one reaches you anyway, do not repeat it.
@@ -73,4 +79,4 @@ In **Admin → Apps → Mobile push**, start with the ordinary credentials for t
 
 - A setting changed with no `value` gives up the organization's own; a secret given up is forgotten. `capability:admin.setting.history` has the value before.
 - Turning `setting:notifications.push.enabled` off stops all pushes at once and keeps the keys.
-- Notices sent (`capability:notifications.notice.send`) cannot be taken back: ask before sending one, and say to whom it goes.
+- Notices sent (`capability:notifications.notice.send`) cannot be taken back: the administrator reviews and sends them on the page.

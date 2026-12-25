@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "No s’ha detectat cap canvi en la comprovació.",
+  "copilot.review.changed": "S’ha detectat un canvi. Comprova el resultat a Administració.",
+  "copilot.handoff.waiting": "Pendent de decisió",
+  "copilot.handoff.approved": "Resultat verificat",
+  "copilot.handoff.declined": "Rebutjat",
+  "copilot.handoff.lapsed": "Ningú no va prendre cap decisió a temps i la sol·licitud ha caducat.",
+  "copilot.handoff.cancelled": "Sol·licitud retirada",
   "copilot.suggest.adminPage": "Explica la configuració d’aquesta pàgina.",
   "copilot.suggest.adminAi": "Quines funcions d’IA encara necessiten un model?",
   "copilot.suggest.adminReview": "Quins paràmetres de l’organització hauria de revisar primer?",

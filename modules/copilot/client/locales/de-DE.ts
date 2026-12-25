@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "Bei der Prüfung wurde keine Änderung erkannt.",
+  "copilot.review.changed": "Eine Änderung wurde erkannt. Prüfe das Ergebnis in der Verwaltung.",
+  "copilot.handoff.waiting": "Entscheidung ausstehend",
+  "copilot.handoff.approved": "Ergebnis bestätigt",
+  "copilot.handoff.declined": "Abgelehnt",
+  "copilot.handoff.lapsed": "Die Anfrage ist abgelaufen, da niemand rechtzeitig entschieden hat.",
+  "copilot.handoff.cancelled": "Zurückgezogen",
   "copilot.suggest.adminPage": "Erkläre die Einstellungen auf dieser Seite.",
   "copilot.suggest.adminAi": "Welche KI-Funktionen benötigen noch ein Modell?",
   "copilot.suggest.adminReview": "Welche Organisationseinstellungen sollte ich zuerst prüfen?",

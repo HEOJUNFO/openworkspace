@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "Kiểm tra bản nháp và đếm người nhận mà không gửi thông báo.",
   "flows.actionDescription.rtc.phone.history": "Liệt kê các cuộc gọi điện thoại gần đây mà bạn được phép xem trước mốc thời gian đã chỉ định.",
   "flows.actionDescription.rtc.phone.prepare": "Hiển thị trước số đích được phép gọi và số của người gọi mà không thực hiện cuộc gọi.",
   "flows.actionDescription.rtc.phone.status": "Hiển thị số máy lẻ của bạn, các đường dây khả dụng, cuộc gọi đang đổ chuông và cuộc gọi đang diễn ra.",

@@ -793,6 +793,7 @@ export default {
   "flows.actionDescription.notifications.mention.pending": "查看本人发出、仍在等待通知对方的提及。",
   "flows.actionDescription.notifications.mention.undo": "在通知发出前撤回本人的一次提及。",
   "flows.actionDescription.notifications.notice.list": "查看组织管理员已发送的公告及投递情况。",
+  "flows.actionDescription.notifications.notice.preview": "核对公告草稿和当前收件人数，不发送公告。",
   "flows.actionDescription.notifications.notice.send": "以管理员身份向全体成员、群组或个人发布公告。",
   "flows.actionDescription.notifications.notification.count": "统计当前账号尚未阅读的通知。",
   "flows.actionDescription.notifications.notification.list": "按时间从新到旧读取通知，使用接收者的语言。",

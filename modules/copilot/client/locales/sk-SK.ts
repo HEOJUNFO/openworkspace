@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "Pri kontrole sa nezistila žiadna zmena.",
+  "copilot.review.changed": "Zistila sa zmena. Overte výsledok v správe.",
+  "copilot.handoff.waiting": "Čaká sa na rozhodnutie",
+  "copilot.handoff.approved": "Výsledok overený",
+  "copilot.handoff.declined": "Zamietnuté",
+  "copilot.handoff.lapsed": "Nikto nerozhodol včas, preto žiadosť stratila platnosť.",
+  "copilot.handoff.cancelled": "Stiahnuté",
   "copilot.suggest.adminPage": "Vysvetli nastavenia na tejto stránke.",
   "copilot.suggest.adminAi": "Ktoré funkcie AI ešte potrebujú model?",
   "copilot.suggest.adminReview": "Ktoré nastavenia organizácie mám skontrolovať ako prvé?",

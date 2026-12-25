@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { CapabilityDefinition } from "@open-workspace/core/capability";
 import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError, type Resolution } from "@open-workspace/core/errors";
@@ -101,6 +102,8 @@ export interface RequestDraft {
    * however soon it follows: a request taken back and asked anew in the same millisecond is still found as the new one.
    */
   after?: number;
+  /** For personal invitations, reuse a live assignment or its decision. A new recipient supersedes a pending assignment. */
+  reuseSince?: number;
 }
 
 /** Module-registered hook invoked before committing a matching AP3 decision or cancellation. */
@@ -119,7 +122,7 @@ export function inPlaceReview(request: Pick<RequestRecord, "kind" | "payload">):
 }
 
 /** The resource owns the transaction. Finish the single approval inside it, so withdrawal or a competing decision rolls back the write. */
-export type RequestApplication = (request: RequestRecord, context: ExecutionContext, input: Record<string, unknown>, finish: () => Promise<void>) => Promise<void>;
+export type RequestApplication = (request: RequestRecord, context: ExecutionContext, input: Record<string, unknown>, finish: () => Promise<void>, resultRef?: string) => Promise<void>;
 
 export interface Requests {
   registerApplication?(capability: string, apply: RequestApplication): void;
@@ -187,7 +190,7 @@ export interface Requests {
   fromPersonalAgent(workspace: string, person: string, agent: string, ids: string[]): Promise<string[]>;
   get(context: ExecutionContext, id: string): Promise<WorkspaceRequest>;
   list(context: ExecutionContext, input: { role?: "asker" | "decider" | "decided"; inPlace?: boolean; states?: RequestState[]; limit?: number }): Promise<WorkspaceRequest[]>;
-  decide(context: ExecutionContext, id: string, decision: "approve" | "decline", reason?: string): Promise<WorkspaceRequest>;
+  decide(context: ExecutionContext, id: string, decision: "approve" | "decline", reason?: string, resultRef?: string): Promise<WorkspaceRequest>;
   cancel(context: ExecutionContext, id: string): Promise<WorkspaceRequest>;
   /**
    * Takes a waiting request back as the workspace, with the reason, where what it asks can no longer happen: an act
@@ -520,7 +523,7 @@ export function createRequests(options: RequestsOptions): Requests {
     listen(listener) { listeners.push(listener); },
 
     async ask(context, draft) {
-      const { route, after, reviewInput, expiresAt, escalateToAdministrators, requiredApprovals, ...rest } = draft;
+      const { route, after, reuseSince, reviewInput, expiresAt, escalateToAdministrators, requiredApprovals, ...rest } = draft;
       const needed = requiredApprovals ?? 1;
       if (!Number.isInteger(needed) || needed < 1 || needed > 20) {
         throw new WorkspaceError("invalid_input", "requiredApprovals must be an integer between 1 and 20.");
@@ -536,11 +539,27 @@ export function createRequests(options: RequestsOptions): Requests {
         ...(context.taskId ? { task: context.taskId } : {}),
         ...(needed > 1 ? { requiredApprovals: needed, approvals: [] } : {}),
       };
+      let replaced: RequestRecord | undefined;
       const kept = await repository.atomically(async (store) => {
+        if (reuseSince !== undefined) {
+          const prior = await store.latest(context.workspace, record.key);
+          if (prior?.state === "waiting") {
+            if (prior.expiresAt > at && isDeepStrictEqual(prior.route, record.route)) return prior;
+            // A fresh invitation to another administrator must never silently return an orphaned request.
+            if (!askedBy(prior, context) || prior.capability !== record.capability) {
+              throw new WorkspaceError("forbidden", "Only the original requester can replace a pending invitation.");
+            }
+            replaced = await store.end(prior.id, { state: "cancelled", at });
+            if (!replaced) throw new WorkspaceError("conflict", "This request changed. Check the current decision.");
+            await publish(context, "cancelled", replaced);
+            record.createdAt = Math.max(record.createdAt, prior.createdAt + 1);
+          } else if (prior && (prior.decidedAt ?? prior.createdAt) >= reuseSince) return prior;
+        }
         const added = await store.add(record, reviewInput);
         if (added.id === record.id) await publish(context, "created", added);
         return added;
       });
+      if (replaced) await wake(replaced);
       if (kept.id === record.id) await tell("asked", kept);
       return kept;
     },
@@ -768,7 +787,7 @@ export function createRequests(options: RequestsOptions): Requests {
       }));
     },
 
-    async decide(context, id, decision, reason) {
+    async decide(context, id, decision, reason, resultRef) {
       const { request, keys } = await visible(context, id);
       const wanted = decision === "approve" ? "approved" : "declined";
       // Approving twice is one approval: the request answers as it stands (AGP-031).
@@ -913,7 +932,7 @@ export function createRequests(options: RequestsOptions): Requests {
         await application(request, context, input, async () => {
           ended = await commit();
           if (!ended) throw new WorkspaceError("conflict", "This request is no longer waiting.");
-        });
+        }, resultRef);
       } else {
         ended = access?.withDecision ? await access.withDecision(request, context, decision, commit) : await commit();
       }

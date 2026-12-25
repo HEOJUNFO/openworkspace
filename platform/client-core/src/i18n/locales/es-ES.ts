@@ -1,4 +1,6 @@
 export default {
+  "workspace.capability.notifications.notice.preview": "Revisar el aviso y sus destinatarios",
+  "workspace.capability.copilot.adminreview.send": "Enviar una solicitud de revisión al administrador",
   "workspace.capability.organization.starterpack.share": "Compartir un espacio de demostración",
   "workspace.capability.rtc.phone.configure": "Configurar la telefonía de empresa",
   "workspace.capability.rtc.phone.control": "Controlar una llamada telefónica",

@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "送信せずに下書きと宛先の人数を確認します。",
   "flows.actionDescription.rtc.phone.history": "指定した日時より前の最近の通話履歴のうち、自分が閲覧できるものを表示します。",
   "flows.actionDescription.rtc.phone.prepare": "発信可能な宛先番号と発信者番号をプレビューします。実際には発信しません。",
   "flows.actionDescription.rtc.phone.status": "自分の内線番号、利用可能な回線、着信中および通話中の電話を表示します。",

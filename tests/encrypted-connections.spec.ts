@@ -2,14 +2,9 @@ import { expect, test } from "@playwright/test";
 import { openAdminPage } from "./support/admin";
 import { api, call, closeAccounts, prepareAccounts, visit, workIn } from "./support/accounts";
 
-/*
- * Encrypted connections (BP18; ADP-030), as an administrator enables it in Admin › Security › Encrypted connections
- * and as unencrypted calls in that organization are refused with the reason. Uses an isolated organization so the
- * test server's default organization remains reachable over plain HTTP for other tests. The full proxy, OAuth, MCP
- * and HSTS matrix on both databases is apps/api/src/encrypted-connections.test.ts.
- */
+// ADP-030: plain HTTP cannot cut off administration. The API suite covers the trusted HTTPS path.
 
-test("an administrator requires encrypted connections in Admin, and an unencrypted API call is refused with the reason", async ({ browser }) => {
+test("the administrator must verify HTTPS before enforcing encrypted connections", async ({ browser }) => {
   test.setTimeout(120_000);
   const pages = await prepareAccounts(browser);
   const [hedy] = pages;
@@ -29,19 +24,35 @@ test("an administrator requires encrypted connections in Admin, and an unencrypt
 
     const toggle = hedy.getByRole("switch", { name: /Require encrypted connections/ });
     await expect(toggle).not.toBeChecked();
-    await toggle.check();
-    await expect(hedy.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-    await expect(toggle).toBeChecked();
-
-    // Unencrypted capability and file API calls in this organization are now refused with the reason.
-    const expected = "Your organization requires encrypted connections (HTTPS). Connect over TLS and try again.";
-    const refusedCap = await hedy.request.post(api("capabilities/drive.file.list"), { data: {} });
-    expect(refusedCap.status()).toBe(403);
-    expect((await refusedCap.json() as { message: string }).message).toBe(expected);
-
-    const refusedFiles = await hedy.request.get(api("files"));
-    expect(refusedFiles.status()).toBe(403);
-    expect((await refusedFiles.json() as { message: string }).message).toBe(expected);
+    await expect(toggle).toBeDisabled();
+    await hedy.getByRole("button", { name: "Check administrator connection" }).click();
+    await expect(hedy.getByText(/No verified HTTPS path/)).toBeVisible();
+    await hedy.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await expect(hedy.getByText(/No verified HTTPS path/)).toHaveCount(0);
+    const renewed = hedy.waitForResponse(response => response.url().endsWith("/capabilities/identity.transport.get"));
+    await hedy.evaluate(() => window.dispatchEvent(new Event("focus")));
+    expect((await renewed).ok()).toBe(true);
+    await expect(hedy.getByText(/No verified HTTPS path/)).toBeVisible();
+    await expect(toggle).toBeDisabled();
+    // The policy can change between the two reads. A failed refresh must clear old proxy details and the old review.
+    const verify = hedy.getByRole("button", { name: "Check administrator connection" });
+    await hedy.route("**/capabilities/identity.transport.get", async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), required: true } });
+    }, { times: 1 });
+    await verify.click();
+    await expect(hedy.locator(".ad-main [role=alert]")).toContainText("could not be confirmed");
+    await expect(posture).toHaveCount(0);
+    await expect(toggle).toHaveCount(0);
+    await verify.click();
+    await expect(posture).toContainText("Not encrypted (plain HTTP)");
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toBeDisabled();
+    const refused = await hedy.request.post(api("capabilities/admin.setting.change"), {
+      data: { key: "identity.requireEncryptedConnections", expectedVersion: 0, value: true },
+    });
+    expect(refused.status()).toBe(403);
+    expect(await call(hedy, "identity.transport.get", {})).toMatchObject({ required: false });
   } finally {
     await closeAccounts(pages);
   }

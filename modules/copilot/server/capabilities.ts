@@ -1,3 +1,4 @@
+import { ADMIN_REVIEW } from "@open-workspace/core/request";
 import { namesAgent } from "@open-workspace/core/agent-delegation";
 import { createHash } from "node:crypto";
 import { WorkspaceError } from "@open-workspace/core/errors";
@@ -177,6 +178,13 @@ const run: JsonSchema = {
       } },
       moduleId: { type: "string" }, surfaceId: { type: "string" }, providerId: { type: "string" }, identityProposal: identityProposalSchema, slideParagraphs: { type: "array", items: { type: "array", items: { type: "string" } } }, sight: { type: "string", enum: ["content", "file", "page"] }, note: { type: "string" }, resources: { type: "array", items: ref } } },
     profileVersion: { type: "string" }, provider: { type: "string" }, use: { type: "string" }, startedAt: { type: "number" }, endedAt: { type: "number" },
+    adminReview: { type: "object", required: ["action", "expiresAt"], properties: {
+      forward: { type: "object", required: ["ref", "preview"], properties: {
+        ref: { type: "string" }, preview: { type: "string" }, request: { type: "string" },
+      } },
+      focus: { type: "string", enum: ["office", "files", "ai"] }, revision: { type: "string" },
+      action: { type: "string" }, expiresAt: { type: "number" }, page: { type: "string", description: "Available only after checking the current caller on a fresh read." },
+    } },
     flowDraft: { type: "string", description: "The private Flow draft saved for its owner to preview." },
     error: { type: "string" }, steps: { type: "array", items: step }, ask,
     skills: { type: "array", items: usedSkillSchema, description: "The caller's skills the run was given: named with @ or given, then those whose line fitted." },
@@ -400,13 +408,25 @@ export function copilotCapabilities({ calls, media, runs, contexts, profiles, mo
       },
     }, ({ conversation }, call) => runs.uploadFolder(conversation, call)),
 
-    define<{ id: string; after?: number }>({
+    define<{ id: string; ref: string }>({
+      ...command, id: ADMIN_REVIEW, channels: ["http"], idempotent: true,
+      leftOut: { automation: "Only the sender of a private conversation can request a review.", mcp: "A person must review the summary in private chat.", cli: "The member confirms in private chat." },
+      acts: [{ act: "edit", resource: "copilot.run" }],
+      description: "Sends the reviewed, redacted summary from one personal chat turn to one current administrator. Grants no access and performs no administrative operation.",
+      input: { type: "object", required: ["id", "ref"], additionalProperties: false, properties: { id, ref: { type: "string", minLength: 1, maxLength: 100 } } },
+      output: { type: "object", required: ["id"], properties: { id: { type: "string", description: "The private review request id." } } },
+    }, ({ id, ref }, call) => runs.sendAdminReview(id, ref, call), {
+      authorizeResult: async ({ id }, caller) => { await runs.read(id, caller); },
+    }),
+
+    define<{ id: string; after?: number; checkReview?: boolean }>({
       ...query, id: "copilot.run.read", acts: [{ act: "read", resource: "copilot.run" }],
       description: "Reads one of the caller's runs: its state (running, waiting, done, failed, cancelled), its answer as far as it is written, its target, the calls it made with how each ended, and the question it waits on; with after, also the events it said since that number, while it is kept in this server's memory.",
-      input: { type: "object", required: ["id"], additionalProperties: false, properties: { id, after: { type: "integer", minimum: 0, description: "The number of the last event already seen." } } },
+      input: { type: "object", required: ["id"], additionalProperties: false, properties: { id, after: { type: "integer", minimum: 0, description: "The number of the last event already seen." },
+        checkReview: { type: "boolean", description: "Recheck the visible policy on a personal Admin card. No policy value is returned." } } },
       output: { type: "object", required: ["run", "events", "ended"], properties: { run, events: { type: "array", items: event }, ended: { type: "boolean" } } },
-    }, async ({ id: runId, after }, call) => {
-      const view = await runs.read(runId, call);
+    }, async ({ id: runId, after, checkReview }, call) => {
+      const view = await runs.read(runId, call, checkReview);
       const said = after === undefined ? { events: [], ended: ["done", "failed", "cancelled"].includes(view.state) } : await runs.events(runId, after, call);
       return { run: view, ...said };
     }),

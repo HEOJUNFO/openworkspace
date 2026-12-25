@@ -153,7 +153,12 @@ for (const engine of ["sqlite", "postgres"] as const) {
     assert.equal((listedHttp.body as TrustedDomainsView).only, false);
     assert.equal((listedHttp.body as TrustedDomainsView).domains.length, 1);
 
-    const listedMcp = await tool(trustedDomainCapabilities.list.id, {}, connected.headers);
+    const trial = (domain: string) => capability(trustedDomainCapabilities.list.id, { trialDomain: domain }, ada);
+    assert.equal((await trial("*.partner.example")).status, 400);
+    assert.deepEqual((await trial("sub.partner.example")).body.trial, { domain: "sub.partner.example", source: "blocked" });
+    assert.equal((await capability(trustedDomainCapabilities.list.id, { trialDomain: "partner.example" }, bob.headers)).status, 403);
+    const listedMcp = await tool(trustedDomainCapabilities.list.id, { trialDomain: "Partner.Example" }, connected.headers);
+    assert.deepEqual((listedMcp.body as TrustedDomainsView).trial, { domain: "partner.example", source: "partner" });
     assert.equal(listedMcp.refused, false, JSON.stringify(listedMcp.body));
     assert.equal((listedMcp.body as TrustedDomainsView).domains[0].domain, "partner.example");
 
@@ -161,7 +166,11 @@ for (const engine of ["sqlite", "postgres"] as const) {
     assert.ok(events.some((event) => event.type === trustedDomainEvents.changed.type && event.data.domain === "partner.example" && event.data.action === "added"));
 
     // Turn on trusted-domain enforcement.
-    assert.equal((await capability("admin.setting.change", { key: trustedDomainSettingKeys.only, value: true, expectedVersion: 0 }, ada)).status, 200);
+    const restriction = { key: trustedDomainSettingKeys.only, value: true, expectedVersion: 0 };
+    assert.equal((await capability("admin.setting.change", { ...restriction, expectedDomains: "obsolete" }, ada)).status, 409);
+    const reviewed = (await capability(trustedDomainCapabilities.list.id, {}, ada)).body as TrustedDomainsView;
+    assert.ok(reviewed.revision);
+    assert.equal((await capability("admin.setting.change", { ...restriction, expectedDomains: reviewed.revision }, ada)).status, 200);
 
     // 1. File sharing: internal member and trusted guest succeed; untrusted guest is refused with the reason.
     const doc = await capability("drive.folder.create", { name: "Partner Folder" }, ada);

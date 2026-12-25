@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "檢查公告草稿與收件人數，不傳送公告。",
   "flows.actionDescription.rtc.phone.history": "列出指定時間之前你可查看的近期電話記錄。",
   "flows.actionDescription.rtc.phone.prepare": "預覽允許撥打的目標號碼和外撥顯示號碼，不會實際撥號。",
   "flows.actionDescription.rtc.phone.status": "顯示你的分機、可用線路、正在響鈴的來電及進行中的通話。",

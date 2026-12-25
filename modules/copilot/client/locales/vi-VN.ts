@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "Không phát hiện thay đổi khi kiểm tra.",
+  "copilot.review.changed": "Đã phát hiện thay đổi. Hãy xác minh kết quả trên trang quản trị.",
+  "copilot.handoff.waiting": "Đang chờ quyết định",
+  "copilot.handoff.approved": "Đã xác minh kết quả",
+  "copilot.handoff.declined": "Đã từ chối",
+  "copilot.handoff.lapsed": "Không ai quyết định kịp thời nên yêu cầu đã hết hạn.",
+  "copilot.handoff.cancelled": "Đã rút lại",
   "copilot.suggest.adminPage": "Giải thích các chế độ cài đặt trên trang này.",
   "copilot.suggest.adminAi": "Những tính năng AI nào vẫn cần mô hình?",
   "copilot.suggest.adminReview": "Tôi nên xem lại những cài đặt nào của tổ chức trước?",

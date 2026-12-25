@@ -1,4 +1,5 @@
 export default {
+  "flows.actionDescription.notifications.notice.preview": "Prüft den Entwurf und zählt die Empfänger, ohne die Mitteilung zu senden.",
   "flows.actionDescription.rtc.phone.history": "Listet die letzten Telefonanrufe vor dem angegebenen Zeitpunkt auf, die du sehen darfst.",
   "flows.actionDescription.rtc.phone.prepare": "Zeigt die zulässige Zielrufnummer und die Anrufernummer zur Prüfung an, ohne einen Anruf zu starten.",
   "flows.actionDescription.rtc.phone.status": "Zeigt deine Durchwahl, verfügbare Leitungen sowie eingehende und laufende Telefonanrufe an.",

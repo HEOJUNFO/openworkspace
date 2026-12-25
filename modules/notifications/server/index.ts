@@ -20,6 +20,7 @@ import { PLATFORM_API, type ServerModule } from "@open-workspace/server-core/mod
 import { ATTENTION_METRICS_PORT, MENTION_ALERTS, MENTION_DELAY, NOTIFICATIONS, NOTIFICATION_PAUSES } from "@open-workspace/server-core/notifications";
 import { OUTBOUND_MAIL } from "@open-workspace/server-core/outbound-mail";
 import { MINIMUM_GROUP_SIZE } from "@open-workspace/server-core/privacy";
+import { SERVER_SKILLS } from "@open-workspace/server-core/server-skills";
 import { TASKS } from "@open-workspace/server-core/tasks";
 import { attentionCapabilities, createAttentionEngine } from "./attention.ts";
 import { notificationCapabilities } from "./capabilities.ts";
@@ -56,6 +57,7 @@ export const notifications: ServerModule = {
     id: "notifications", version: "0.1.0", platform: PLATFORM_API,
     requires: [NOTIFICATIONS_REPOSITORY, CONFIGURATION, TASKS],
     optional: [
+      SERVER_SKILLS,
       NOTIFICATION_PAUSES,
       EVENTS, LOCALIZATION, MEMBERSHIPS, IDENTITY, AUTHORIZATION, OUTBOUND_MAIL, CAPABILITIES, REQUESTS, INSIDE_AGENT_FEED,
       { ...CALENDAR_OOO_PORT, lookup: "on-use" },
@@ -139,6 +141,10 @@ export const notifications: ServerModule = {
     ],
   },
   async start({ config, app, isOn, now, modules = [] }, services) {
+    // Outbound registers the shared notification guides when installed. In-app notices also work without mail.
+    if (!modules.some(item => item.id === "outbound")) {
+      services.find(SERVER_SKILLS)?.add("notifications", new URL("../skills/", import.meta.url));
+    }
     const configuration = services.get(CONFIGURATION);
     const events = services.find(EVENTS);
     const requests = services.find(REQUESTS);

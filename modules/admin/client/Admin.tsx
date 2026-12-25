@@ -1,9 +1,11 @@
+import { NoticeDraftProvider } from "./NoticeDraft";
 import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { ensurePanelOpen, useAssistantAvailable } from "@open-workspace/client-core/panels";
-import { Activity, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
+import { Activity, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { frequencies, parseRepeatInterval, repeatIntervalLabel, type Frequency } from "@open-workspace/intl/recurrence";
 import { intlZoneRules } from "@open-workspace/intl/time";
 import { routes } from "@open-workspace/core/api";
+import { appAccessSettingKey } from "@open-workspace/core/developer";
 import { localizationSettingKeys } from "@open-workspace/core/localization-settings";
 import type { ConfigLayer, ConfigValue, EffectiveSetting, GroupExceptionOrder, ServiceDisplay, SettingTranslation, StoredSettingState } from "@open-workspace/core/configuration";
 import { departmentCapabilities, departmentSettingKeys, type Department } from "@open-workspace/core/departments";
@@ -11,9 +13,13 @@ import { administers, type Group } from "@open-workspace/core/organization";
 import { AgentEntryMark } from "@open-workspace/client-core/AgentEntryMark";
 import { isSuiteEnabled, refreshSession, sessionScope, useSession } from "@open-workspace/client-core/account";
 import {
-  AdminGrantsContext, administersOrganization, adminPages, adminSections, holdsPrivilege, holdsPrivilegeSomewhere, mayOpenAdminPage,
-  useDelegatedAdminScopes, type AdminGrants, type AdminPage,
+  AdminGrantsContext, AdminPageMemory, administersOrganization, adminPages, adminSections, holdsPrivilege, holdsPrivilegeSomewhere, mayOpenAdminPage,
+  useAdminGrants, useDelegatedAdminScopes, type AdminGrants, type AdminPage,
 } from "@open-workspace/client-core/admin";
+import { transportSettingKeys } from "@open-workspace/core/transport";
+import { trustedDomainSettingKeys } from "@open-workspace/core/trusted-domains";
+import { KIND_OVERRIDES_SETTING } from "@open-workspace/core/attention";
+import { ImpactDialog } from "./ImpactDialog";
 import { FEATURE_SUITES } from "@open-workspace/core/feature-suites";
 import { adminPrivilegeIds } from "@open-workspace/core/admin-privileges";
 import { aiopsCapabilities, type SettingExplanation } from "@open-workspace/core/aiops";
@@ -24,7 +30,7 @@ import { PageSurface, SurfaceSearchBox } from "@open-workspace/client-core/frame
 import { localeNames, locales, pickLocalized, useLocale, useT, type Locale } from "@open-workspace/client-core/i18n";
 import { displayFormats, displayNumber, formatRegionChoices, refreshLocalization } from "@open-workspace/client-core/localization";
 import { errorText } from "@open-workspace/client-core/shell";
-import { askSecretary, provideAdminSurface } from "@open-workspace/client-core/surface";
+import { askSecretary, focusAdminReview, provideAdminSurface } from "@open-workspace/client-core/surface";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { ArrowLeft, ChevronRight, Layers, Lock, Menu, Pencil, Search } from "@open-workspace/client-core/ui/icons";
 import { Tabs } from "@open-workspace/client-core/ui/Tabs";
@@ -327,6 +333,97 @@ function moduleLabel(id: string, display: ServiceDisplay | undefined, locale: Lo
   return pickLocalized(english, display?.translations, locale, `admin.module.${id}`);
 }
 
+function identityGroup(key: string) {
+  if (/^identity\.scim\./.test(key)) return "directory";
+  if (/^identity\.platform\./.test(key)) return "delivery";
+  if (/^identity\.(grant|app|terminalTrust|taskCredential|signingKey)/.test(key)) return "apps";
+  if (/^identity\.(password|credential|recovery|administratorLink)/.test(key)) return "credentials";
+  if (/^identity\.(memberCan|defaultAvatar)/.test(key)) return "profile";
+  return "signIn";
+}
+
+interface IdentityDraft { value: string; version: number }
+interface IdentityMemory { query: string; group: string; drafts: Map<string, IdentityDraft> }
+
+/** Mount editors on demand. A filtered-out draft keeps its original version until saved or discarded. */
+function IdentitySettings({ settings, memory, appAccess, ...row }: Omit<ComponentProps<typeof SettingRow>, "setting"> & { settings: Setting[]; memory: IdentityMemory; appAccess?: AdminPage }) {
+  const t = useT();
+  const locale = useLocale();
+  const [query, setQuery] = useState(memory.query);
+  const [active, setActive] = useState(memory.group);
+  const [dirty, setDirty] = useState(() => new Set(memory.drafts.keys()));
+  useLayoutEffect(() => {
+    memory.query = query;
+    memory.group = active;
+  }, [memory, query, active]);
+  const container = useRef<HTMLDivElement>(null);
+  const words = query.trim().toLocaleLowerCase(locale);
+  const groups = ["signIn", "credentials", "apps", "delivery", "directory", "profile"];
+  const matched = settings.filter(setting => !words || matchesSetting(setting, locale, words)
+    || t(`admin.identity.${identityGroup(setting.key)}`).toLocaleLowerCase(locale).includes(words));
+  function moveGroup(event: KeyboardEvent<HTMLButtonElement>) {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
+    const buttons = Array.from(container.current?.querySelectorAll<HTMLButtonElement>(".ad-identity-section:not([hidden]) > .ad-identity-group") ?? []);
+    const index = buttons.indexOf(event.currentTarget);
+    if (index < 0) return;
+    event.preventDefault();
+    const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+      : (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+    buttons[next].focus();
+  }
+  function focusFirst() {
+    const first = Array.from(container.current?.querySelectorAll<HTMLElement>(".ad-setting") ?? []).find(item => item.getClientRects().length);
+    first?.querySelector<HTMLElement>("button, a")?.focus();
+    first?.scrollIntoView({ block: "center" });
+  }
+  const track = useCallback((key: string, changed: boolean, draft?: IdentityDraft) => {
+    if (draft) memory.drafts.set(key, draft);
+    else memory.drafts.delete(key);
+    setDirty(previous => {
+      if (previous.has(key) === changed) return previous;
+      const next = new Set(previous);
+      if (changed) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, [memory]);
+  return <div className="ad-settings-list" ref={container}>
+    <div className="ad-setting-filter ad-identity-search">
+      <div className="ad-filter-input">
+        <Search size={20}/>
+        <TextField inputRef={focusAdminReview} type="search" aria-label={t("admin.filterSettings")} placeholder={t("admin.identity.find")} value={query}
+          onChange={event => setQuery(event.target.value)}
+          onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); focusFirst(); } }}/>
+      </div>
+      <span aria-live="polite">{t("admin.identity.count", { count: matched.length, edited: dirty.size })}</span>
+    </div>
+    {!matched.length && <p role="status">{t("admin.noSettings")}</p>}
+    {groups.map(group => {
+      const items = settings.filter(item => identityGroup(item.key) === group);
+      if (!items.length) return null;
+      const hits = items.filter(item => matched.includes(item));
+      const open = words ? hits.length > 0 : active === group;
+      const title = t(`admin.identity.${group}`);
+      return <div className="ad-identity-section" key={group} hidden={!hits.length}>
+        <button type="button" className="ad-button ad-identity-group" aria-expanded={open} onKeyDown={moveGroup} onClick={() => { setQuery(""); setActive(open && !words ? "" : group); }}>
+          {title} · {t("admin.identity.count", { count: hits.length, edited: items.filter(item => dirty.has(item.key)).length })}
+        </button>
+        <div className="ad-setting-rows" hidden={!open}>
+          {items.map(setting => {
+            const visible = open && hits.includes(setting);
+            if (!visible && !dirty.has(setting.key)) return null;
+            return <Activity key={setting.key} mode={visible ? "visible" : "hidden"}>
+              <SettingRow key={setting.own?.version} {...row} setting={setting} context={title} relatedPage={setting.key === appAccessSettingKey ? appAccess : undefined}
+                onDraft={track} restored={memory.drafts.get(setting.key)}
+                onFailure={() => { setQuery(current => current === query ? current : ""); setActive(group); }}/>
+            </Activity>;
+          })}
+        </div>
+      </div>;
+    })}
+  </div>;
+}
+
 function settingCategory(page: string | undefined, key: string) {
   if (page === "workspace") {
     if (/^workspace\.(database|data|s3|storage|searchEngine)/.test(key)) return "admin.category.storage";
@@ -471,9 +568,13 @@ function SettingRow(props: Omit<ComponentProps<typeof SettingEditor>, "installat
   </>;
 }
 
-function SettingEditor({ context, setting, installation, onSaved, workspace, departmentId, groupId, departmentsById, groupsById, allGroups, page, onSelect }: {
+function SettingEditor({ context, relatedPage, setting, installation, onSaved, onDraft, restored, onFailure, workspace, departmentId, groupId, departmentsById, groupsById, allGroups, page, onSelect }: {
   installation?: boolean;
+  onDraft?: (key: string, changed: boolean, draft?: IdentityDraft) => void;
+  restored?: IdentityDraft;
+  onFailure?: () => void;
   context?: string;
+  relatedPage?: AdminPage;
   setting: Setting;
   onSaved: () => void;
   workspace?: string;
@@ -489,7 +590,10 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
   const locale = useLocale();
   const assistant = useAssistantAvailable();
   const headingId = useId();
-  const [editing, setEditing] = useState(false);
+  // Keep only scalar policy choices in this console. Secrets, free text, lock reasons and deployment settings stay in the editor.
+  const remember = !installation && !setting.deployment && ["number", "integer", "enum", "boolean"].includes(setting.type);
+  const [original, setOriginal] = useState(() => remember ? restored : undefined);
+  const [editing, setEditing] = useState(Boolean(original));
   const changeButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
   useLayoutEffect(() => {
@@ -500,13 +604,15 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
   }, [editing]);
   function cancel() {
     returnFocus.current = true;
+    setOriginal(undefined);
     setEditing(false);
     setError(undefined);
     setText(asText(setting));
+    if (conflict) onSaved();
   }
-  const [text, setText] = useState(() => asText(setting));
+  const [text, setText] = useState(() => original?.value ?? asText(setting));
   const [lock, setLock] = useState<string | undefined>(setting.own?.lock ?? undefined);
-  const [error, setError] = useState<{ code: string; message: string }>();
+  const [error, setError] = useState<{ code: string; message: string; current?: EffectiveSetting }>();
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<EffectiveSetting & {
     impact?: { evaluated: number; changed: number; sample: { name: string; before: EffectiveSetting; after: EffectiveSetting }[] };
@@ -518,6 +624,12 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
   const { effective, own } = setting;
   const localization = setting.module === "localization";
   const services = setting.key === workspaceSettingKey("servicesOff");
+  const [reviewServices, setReviewServices] = useState(false);
+  const grants = useAdminGrants();
+  const target = setting.key === transportSettingKeys.requireEncrypted ? "#/admin/p/identity.transport"
+    : setting.key === trustedDomainSettingKeys.only ? "#/admin/p/organization.trustedDomains"
+    : setting.key === KIND_OVERRIDES_SETTING ? "#/admin/p/notifications.settings" : undefined;
+  const pageAvailable = target && adminPages().some(item => "#/admin/p/" + item.id === target && (!grants || mayOpenAdminPage(item, grants)));
   const languages = setting.key === localizationSettingKeys.allowedUiLocales;
   const { choices, pending, failed, retry } = useSettingChoices(setting.key,
     editing || Boolean(history) || (Array.isArray(effective.value) && effective.value.length > 0), Boolean(groupId));
@@ -527,6 +639,18 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
   };
   const missingLanguage = languages && !listItems(text).some(tag => locales.includes(tag));
   const invalid = pending || missingLanguage || (lock !== undefined && !lock.trim()) || (setting.key === workspaceSettingKey("startPage") && !text);
+  const modified = text !== asText(setting) || lock !== (own?.lock ?? undefined);
+  const version = own?.version ?? 0;
+  const stale = editing && original !== undefined && original.version !== version;
+  const conflict = stale || (Boolean(onDraft) && error?.code === "conflict");
+  const latest = stale ? effective : error?.current;
+  useLayoutEffect(() => {
+    if (!onDraft) return;
+    const changed = editing && (modified || stale);
+    const draft = changed && remember && lock === (own?.lock ?? undefined)
+      ? { value: text, version: original?.version ?? version } : undefined;
+    onDraft(setting.key, changed, draft);
+  }, [onDraft, setting.key, editing, modified, stale, remember, text, lock, own?.lock, original, version]);
   const changeText = (value: string) => { setText(value); setPreview(undefined); };
   const scope = installation ? "installation" : departmentId ? "department" : groupId ? "group" : "organization";
   const lockedHere = Boolean(effective.locked) && effective.locked!.by === scope
@@ -544,6 +668,7 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
     return description(setting, locale);
   }
   const blocked = !installation && setting.deployment?.allowed === false;
+  const dedicated = scope === "organization" && target;
   const editable = Boolean(own) && setting.scopes.includes(scope) && (!effective.locked || lockedHere);
   const assistantSetting = setting.module === "copilot" && scope === "organization" && setting.scopes.includes(scope);
   const personalDefault = assistantSetting && setting.scopes.includes("user") && !setting.narrows;
@@ -556,11 +681,21 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
     setError(undefined);
     try {
       await capability("admin.setting.change", { key: setting.key, ...targetParams, ...change, expectedVersion: own?.version ?? 0, expectedWorkspace: workspace });
+      setOriginal(undefined);
       setEditing(false);
       onSaved();
       // Re-resolve the administrator's own preferences before displaying an inherited change.
       if (localization) void refreshLocalization({ languageChange: true }).catch(() => undefined);
     } catch (failure) {
+      onFailure?.();
+      if (onDraft && failure instanceof Refusal && failure.code === "conflict" && setting.type !== "secret") {
+        const listed = await capability<Setting[]>("admin.setting.list", { scope: "organization" }).catch(() => []);
+        const item = listed.find(entry => entry.key === setting.key);
+        const current = installation ? item?.deployment?.effective : item?.effective;
+        setPreview(undefined);
+        setError({ code: failure.code, message: failure.message, current });
+        return;
+      }
       setError(failure instanceof Refusal ? { code: failure.code, message: failure.message } : { code: "internal", message: errorText(failure) });
     } finally {
       setBusy(false);
@@ -583,10 +718,11 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
   }
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (busy || invalid) return;
+    if (busy || invalid || conflict) return;
     // An empty secret field leaves the secret as it is.
     if (setting.type === "secret" && !text) { cancel(); return; }
-    void save(draft());
+    if (services && scope === "organization") setReviewServices(true);
+    else void save(draft());
   };
 
   const provenanceLabel = () => {
@@ -658,8 +794,10 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
           </span>}
         </div>
         <div className="ad-actions">
-          {editable && !blocked && <button ref={changeButton} type="button" className="ad-button" disabled={busy} onClick={() => { if (!installation) onSelect?.(setting); setText(services && groupId && !kept ? "" : asText(setting)); setLock(own?.lock ?? undefined); setError(undefined); setPreview(undefined); setEditing(true); }}><Pencil size={16}/>{t("admin.change")}</button>}
-          {editable && kept && <button type="button" className="ad-button" disabled={busy} onClick={() => void save(own?.lock ? { lock: null } : {})}>{t(own?.lock ? "admin.unlockAndInherit" : "admin.inherit")}</button>}
+          {editable && dedicated && pageAvailable && !blocked && <a className="ad-button" href={dedicated + (setting.key === KIND_OVERRIDES_SETTING ? "/attention" : "")}>{t("admin.change")}</a>}
+          {editable && !dedicated && !blocked && <button ref={changeButton} type="button" className="ad-button" disabled={busy} onClick={() => { if (!installation) onSelect?.(setting); setText(services && groupId && !kept ? "" : asText(setting)); setLock(own?.lock ?? undefined); setError(undefined); setPreview(undefined); setEditing(true); }}><Pencil size={16}/>{t("admin.change")}</button>}
+          {relatedPage && <a className="ad-button" href={"#/admin/p/" + relatedPage.id}>{entryName(relatedPage)}</a>}
+          {editable && !dedicated && kept && <button type="button" className="ad-button" disabled={busy} onClick={() => void save(own?.lock ? { lock: null } : {})}>{t(own?.lock ? "admin.unlockAndInherit" : "admin.inherit")}</button>}
           {(departmentId || groupId) && <button type="button" className="ad-button" disabled={busy} aria-expanded={Boolean(history)}
             onClick={() => history ? setHistory(undefined) : void inspect("history")}>{t("admin.groupHistory")}</button>}
           {groupId && !setting.floor && allGroups && groupsById && <button type="button" className="ad-button" disabled={busy} aria-expanded={showOrder}
@@ -714,6 +852,11 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
           {change.lock && <span> · {change.lock}</span>}
         </li>)}</ol> : <p>{t("admin.noGroupHistory")}</p>)}
       </>}
+      {reviewServices && <ImpactDialog title={t("admin.review.title", { name })} busy={busy} action={t("admin.save")}
+        onCancel={() => setReviewServices(false)} onConfirm={() => { setReviewServices(false); void save(draft()); }}>
+        <p>{display(effective.value)} → {display(listItems(text))}</p>
+        <p>{t("admin.review.jobs")}</p>
+      </ImpactDialog>}
       {editing && <form className="ad-edit" onSubmit={submit} onKeyDown={event => {
         if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && !busy) {
           event.stopPropagation();
@@ -747,16 +890,17 @@ function SettingEditor({ context, setting, installation, onSaved, workspace, dep
             {name} · {display(before.value)} {before.locked?.reason} → {display(after.value)} {after.locked?.reason}
           </div>)}
         </div>}
-        {preview && <p role="status">{t("admin.previewValue", { value: display(preview.value) })}</p>}
+        {latest && <p role="status">{t("admin.identity.latest", { value: display(latest.value) })}</p>}
+        {!conflict && preview && <p role="status">{t("admin.previewValue", { value: display(preview.value) })}</p>}
         <div className="ad-actions">
-          {(departmentId || groupId || (workspace && canLock && setting.type !== "secret")) && <button type="button" className="ad-button" disabled={busy || invalid} onClick={() => void inspect("preview")}>{t("admin.previewGroupPolicy")}</button>}
+          {(departmentId || groupId || (workspace && canLock && setting.type !== "secret")) && <button type="button" className="ad-button" disabled={busy || invalid || conflict} onClick={() => void inspect("preview")}>{t("admin.previewGroupPolicy")}</button>}
           <button type="button" className="ad-button" disabled={busy} onClick={cancel}>{t("admin.cancel")}</button>
-          <button type="submit" className="ad-button primary" disabled={busy || invalid}>{t("admin.save")}</button>
+          <button type="submit" className="ad-button primary" disabled={busy || invalid || conflict || (!!onDraft && !modified)}>{t("admin.save")}</button>
         </div>
       </form>}
-      {error && <div className="ad-error" role="alert">
-        {error.code === "conflict" ? t("admin.conflict") : error.message}
-        {error.code === "conflict" && <button type="button" className="ad-button" onClick={onSaved}>{t("admin.reload")}</button>}
+      {(error || stale) && <div className="ad-error" role="alert">
+        {stale || error?.code === "conflict" ? t("admin.conflict") : error?.message}
+        {(stale || error?.code === "conflict") && <button type="button" className="ad-button" onClick={onDraft ? cancel : onSaved}>{t("admin.reload")}</button>}
       </div>}
     </div>
   </section>;
@@ -914,7 +1058,7 @@ function AssistantStatus({ offers, canSetUp }: { offers: (href: string) => boole
   </div>;
 }
 
-function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: AdminGrants }) {
+function OrganizationConsole({ app, route, files, grants }: AppPageProps & { grants?: AdminGrants }) {
   const t = useT();
   const locale = useLocale();
   const [settingsRevision, setSettingsRevision] = useState(0);
@@ -932,8 +1076,8 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
   useEffect(() => { setFocusedSetting(undefined); }, [route]);
 
   const assigned = Boolean(grants);
-  // What the server lists follows the privileges, so a role changed while the console is open reads the settings again.
-  const held = grants && JSON.stringify(grants.roleAssignments.map((entry) => [entry.id, entry.effectivePrivileges]));
+  const pageMemory = useMemo(() => new Map<symbol, unknown>(), []);
+  const identityMemory = useMemo<IdentityMemory>(() => ({ query: "", group: "", drafts: new Map() }), []);
   const settingsRequest = useRef(0);
   const load = useCallback(() => {
     const request = ++settingsRequest.current;
@@ -951,10 +1095,15 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
         setFailure(error instanceof Refusal && (error.code === "forbidden" || error.code === "unauthenticated")
           ? t("admin.notAdministrator") : error instanceof Refusal && error.code === "internal" ? t("admin.noServer") : errorText(error));
       });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, locale]);
+  }, [assigned, t]);
   useEffect(load, [load]);
+  const lastModule = useRef(module);
+  useEffect(() => {
+    if (module === "identity" && lastModule.current !== module && identityMemory.drafts.size) load();
+    lastModule.current = module;
+  }, [module, load, identityMemory]);
 
+  const delegatedIndexing = holdsPrivilege(grants, adminPrivilegeIds.adminIndexingManage);
   const displayByModule = useMemo(() => {
     const map = new Map<string, ServiceDisplay>();
     for (const setting of settings ?? []) {
@@ -963,10 +1112,12 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
     return map;
   }, [settings]);
   const moduleName = useCallback((id: string) => {
+    if (id === "identity") return t("admin.identity.title");
+    if (id === "knowledge" && delegatedIndexing && !displayByModule.has(id)) return t("admin.indexing.title");
     if (id === "copilot") return t("admin.assistant.title");
     if (id === "nextcloud") return t("admin.externalDrives");
     return moduleLabel(id, displayByModule.get(id), locale);
-  }, [displayByModule, locale, t]);
+  }, [displayByModule, locale, t, delegatedIndexing]);
 
   const settingGroup = useSettingGroup(settings);
 
@@ -976,8 +1127,10 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
     // A suite-hidden settings page must not reappear as an automatic module link.
     const ids = [...new Set((settings ?? []).map((setting) => settingGroup(setting.module)))]
       .filter((id) => id !== "projects" || projectsEnabled);
+    // Index controls are a separate grant and need no organization settings.
+    if (delegatedIndexing && !ids.includes("knowledge")) ids.push("knowledge");
     return ids.sort((left, right) => moduleName(left).localeCompare(moduleName(right), locale));
-  }, [settings, locale, moduleName, settingGroup, projectsEnabled]);
+  }, [settings, locale, moduleName, settingGroup, projectsEnabled, delegatedIndexing]);
   // A page for the deployment's administrators is not offered to an organization's; pages requiring a model are hidden when none is configured.
   const principal = who?.principal;
   const deployment = Boolean(principal?.scopes.includes("admin"));
@@ -1050,6 +1203,13 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
   };
 
   const routeQuery = route.includes("?") ? route.slice(route.indexOf("?")) : "";
+  const advanced = new URLSearchParams(routeQuery).get("advanced") === "1";
+  function toggleAdvanced() {
+    const params = new URLSearchParams(routeQuery);
+    if (advanced) params.delete("advanced");
+    else params.set("advanced", "1");
+    location.hash = "#" + routePath + (params.size ? "?" + params.toString() : "");
+  }
   const pageSubpath = routePath.split("/").slice(4).join("/");
   const pageRoute = pageSubpath + routeQuery;
   const panel = currentPanel(contributed, pageRoute);
@@ -1062,7 +1222,9 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
     </div>;
   }
 
-  const matches = words ? pages.filter((entry) => name(entry).toLocaleLowerCase(locale).includes(words)) : [];
+  const matches = words ? pages.filter(entry => name(entry).toLocaleLowerCase(locale).includes(words)
+    || (entry.href === "#/admin/identity" && moduleLabel("identity", displayByModule.get("identity"), locale).toLocaleLowerCase(locale).includes(words))
+    || (entry.href === "#/admin/knowledge" && t("admin.indexing.title").toLocaleLowerCase(locale).includes(words))) : [];
   const navigation = <Navigation key={current?.id} pages={pages} name={name} current={words ? undefined : current} home={!module && !words}/>;
   const offers = (href: string) => contributedPages.some((entry) => `#/admin/p/${entry.id}` === href);
   const formModule = contributed && settingsModuleOf(contributed);
@@ -1074,7 +1236,7 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
     settings={fields}
     onSaved={() => { setSettingsRevision(value => value + 1); load(); }} workspace={principal?.workspace?.id} page={contributed.id} onSelect={setFocusedSetting}/> : undefined;
   const nonAdminKnowledgeReview = module === "knowledge" && !words && !pageId && Boolean(principal?.workspace)
-    && (settings ? assigned && !listed.length : forbiddenSettings);
+    && !delegatedIndexing && (settings ? assigned && !listed.length : forbiddenSettings);
   return <ConsoleShell app={app} page={routePath} search={{ label: t("admin.searchSettings"), value: query, onChange: setQuery }} navigation={navigation}>
     {failure && (!pageId || words) && !nonAdminKnowledgeReview && <p className="ad-message" role="alert">{failure}</p>}
     {!failure && !settings && (!pageId || words) && <LoadingBar label={t("admin.loading")}/>}
@@ -1095,7 +1257,8 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
           count={(id) => settings.filter((setting) => settingGroup(setting.module) === id).length}/>)}
       </div>
     </>}
-    <Activity mode={words ? "hidden" : "visible"}>
+    <AdminPageMemory.Provider value={pageMemory}>
+    <NoticeDraftProvider><Activity mode={words ? "hidden" : "visible"}>
       {employeePage && <><h1>{t("admin.assistant.title")}</h1><EmployeeTabs value={employeePage} settings={!!employeeSettings}/></>}
       {pageId && !policyPage && (contributed ? <><PanelHeading page={contributed} panel={panel}/><contributed.Page route={pageRoute} panel={panel} settings={contributed.settingsInPage ? moduleSettings : undefined} settingsRevision={settingsRevision} delegatedScopes={grants?.scopes} roleAssignments={grants?.roleAssignments}/></>
         : hiddenByNoModel ? <section className="ad-section" data-testid="admin-no-model-page">
@@ -1136,34 +1299,37 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
           </div>
         </>}
         {module === "knowledge" && principal?.workspace && <div key={principal.workspace.id}>
-          {/* The index and the organization's ontology are its administrators' own; a role reaches the settings. */}
+          {(delegatedIndexing || (!grants && listed.length > 0)) && <Indexing workspace={principal.workspace.id} files={files} standalone={delegatedIndexing && !displayByModule.has(module)}/>}
           {listed.length > 0 && !grants && <>
-            <nav className="ad-knowledge-jump" aria-label={t("admin.mappings.jump")}>
-              <button type="button" className="ad-button" onClick={() => document.getElementById("knowledge-ontology")?.focus()}>
-                <Layers size={18}/>{t("admin.ontology.title")}
-              </button>
-              <button type="button" className="ad-button" onClick={() => document.getElementById("ontology-mappings")?.focus()}>
-                <Pencil size={18}/>{t("admin.mappings.edit")}
-              </button>
-            </nav>
-            <Indexing workspace={principal.workspace.id}/><SearchBackend key={searchVersion} deployment={deployment} mode={ocrMode}>
-              {ocrFields.flatMap(key => listed.filter(setting => setting.key === key))
-                .map(setting => <SettingRow key={setting.key + ":" + setting.own?.version} setting={setting} onSaved={load}
-                  workspace={principal.workspace?.id} page={module} onSelect={setFocusedSetting}/>)}
-            </SearchBackend>
-            <Ontology
-              workspace={principal.workspace.id}
-              revision={ontologyRevision}
-              onOpenMapping={(termId, kind, createFromSource) => setOntologyFocus((prev) => ({ termId, kind, ...(createFromSource ? { createFromSource } : {}), seq: (prev?.seq ?? 0) + 1 }))}
-              onDraftCreated={(rev) => { setOntologyRevision(rev); setOntologyExternalRevision(rev); }}
-            />
-            <OntologyMappings
-              workspace={principal.workspace.id}
-              onPublished={setOntologyRevision}
-              suggestions={settings.some(setting => setting.key === ontologySuggestionSetting && setting.effective.value === true)}
-              focusRequest={ontologyFocus}
-              externalRevision={ontologyExternalRevision}
-            />
+            <button type="button" className="ad-button" aria-expanded={advanced} onClick={toggleAdvanced}>{t("admin.indexing.advanced")}</button>
+            {advanced && <>
+              <nav className="ad-knowledge-jump" aria-label={t("admin.mappings.jump")}>
+                <button type="button" className="ad-button" onClick={() => document.getElementById("knowledge-ontology")?.focus()}>
+                  <Layers size={18}/>{t("admin.ontology.title")}
+                </button>
+                <button type="button" className="ad-button" onClick={() => document.getElementById("ontology-mappings")?.focus()}>
+                  <Pencil size={18}/>{t("admin.mappings.edit")}
+                </button>
+              </nav>
+              <SearchBackend key={searchVersion} deployment={deployment} mode={ocrMode}>
+                {ocrFields.flatMap(key => listed.filter(setting => setting.key === key))
+                  .map(setting => <SettingRow key={setting.key + ":" + setting.own?.version} setting={setting} onSaved={load}
+                    workspace={principal.workspace?.id} page={module} onSelect={setFocusedSetting}/>)}
+              </SearchBackend>
+              <Ontology
+                workspace={principal.workspace.id}
+                revision={ontologyRevision}
+                onOpenMapping={(termId, kind, createFromSource) => setOntologyFocus((prev) => ({ termId, kind, ...(createFromSource ? { createFromSource } : {}), seq: (prev?.seq ?? 0) + 1 }))}
+                onDraftCreated={(rev) => { setOntologyRevision(rev); setOntologyExternalRevision(rev); }}
+              />
+              <OntologyMappings
+                workspace={principal.workspace.id}
+                onPublished={setOntologyRevision}
+                suggestions={settings.some(setting => setting.key === ontologySuggestionSetting && setting.effective.value === true)}
+                focusRequest={ontologyFocus}
+                externalRevision={ontologyExternalRevision}
+              />
+            </>}
           </>}
           <KnowledgeConflicts workspace={principal.workspace.id}/>
         </div>}
@@ -1172,11 +1338,14 @@ function OrganizationConsole({ app, route, grants }: AppPageProps & { grants?: A
           <a className="ad-link" href="#/admin/p/copilot.agents/pending">{t("admin.pendingPolicy")}</a>
         </p>}
         {module === "workspace" && <p className="ad-lead">{t("admin.serverLead")}</p>}
-        <SettingsList key={module} settings={listed.filter(({ key }) => module !== "knowledge" || grants || !ocrFields.includes(key))}
+        {module === "identity" ? <IdentitySettings settings={listed} memory={identityMemory} appAccess={contributedPages.find(entry => entry.id === "security.apps")}
           onSaved={load} workspace={principal?.workspace?.id} page={module} onSelect={setFocusedSetting}/>
-        {!listed.length && <p className="ad-message">{t("admin.noSettings")}</p>}
+          : <SettingsList key={module} settings={listed.filter(({ key }) => module !== "knowledge" || grants || (!ocrFields.includes(key) && (advanced || !searchSettings.includes(key))))}
+          onSaved={load} workspace={principal?.workspace?.id} page={module} onSelect={setFocusedSetting}/>}
+        {!listed.length && !(module === "knowledge" && delegatedIndexing) && <p className="ad-message">{t("admin.noSettings")}</p>}
       </>}
-    </Activity>
+    </Activity></NoticeDraftProvider>
+    </AdminPageMemory.Provider>
     {settings && words && <>
       <h1>{t("admin.searchResults")}</h1>
       {matches.length > 0 && <ul className="ad-page-results">
@@ -1362,8 +1531,10 @@ function AssignedConsole({ identity, workspace, ...props }: AppPageProps & { ide
   useEffect(() => { if (read) setKnown(read); }, [read]);
   const latest = read ?? known;
   const organization = latest && administersOrganization(latest) ? latest : undefined;
+  // Drop the previous settings, search results and drafts before loading a different set of grants.
+  const held = organization && JSON.stringify(organization.roleAssignments.map(entry => [entry.id, entry.version, entry.effectivePrivileges]));
   return <AdminGrantsContext.Provider value={organization ?? read}>
-    {organization ? <OrganizationConsole {...props} grants={organization}/>
+    {organization ? <OrganizationConsole key={held} {...props} grants={organization}/>
       : <DelegatedConsole {...props} identity={identity} workspace={workspace} grants={read}/>}
   </AdminGrantsContext.Provider>;
 }
@@ -1375,7 +1546,7 @@ export default function Admin(props: AppPageProps) {
   if (who === undefined) return <PageSurface mode="workspace" app={props.app} className="ph ad-shell"><LoadingBar label={t("admin.loading")}/></PageSurface>;
   const principal = who?.principal;
   if (!who || principal?.scopes.includes("admin") || administers(principal?.workspace?.role))
-    return <OrganizationConsole key={principal?.workspace?.id} {...props}/>;
+    return <OrganizationConsole key={sessionScope(who)} {...props}/>;
   const workspace = principal?.workspace;
   const identity = workspace?.role !== "guest" ? sessionScope(who) : undefined;
   return <AssignedConsole key={identity} {...props} identity={identity} workspace={workspace?.id}/>;

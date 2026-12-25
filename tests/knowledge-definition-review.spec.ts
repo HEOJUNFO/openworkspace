@@ -13,6 +13,7 @@ test("a type owner requests a change and the organization administrator sees the
     const state = () => call<OntologyMappingState>(admin, "knowledge.ontology.settings");
     await call(admin, "knowledge.ontology.change", { expectedWorkspace: workspace, expectedRevision: 0, action: "draft", mappings: [mapping] });
     await visit(admin, "#/admin/knowledge");
+    await admin.getByRole("button", { name: /Advanced settings · OCR/ }).click();
     await admin.getByRole("combobox", { name: "Type owner (optional)" }).fill("Grace");
     await admin.getByRole("option").filter({ hasText: "Grace Hopper" }).first().click();
     await admin.getByRole("button", { name: "Save mapping draft" }).click();

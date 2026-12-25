@@ -1,4 +1,9 @@
 export default {
+  "notifications.notice.delivery.upgrade": "Po aktualizacji wysyłka została zatrzymana. Nie można zweryfikować pierwotnej listy. Przed ponowną wysyłką sprawdź, kto już otrzymał ogłoszenie.",
+  "notifications.notice.delivery.audience": "Lista odbiorców uległa zmianie. Sprawdź ogłoszenie ponownie.",
+  "notifications.notice.delivery.author": "Autor nie może już wysyłać ogłoszeń.",
+  "notifications.notice.delivery.cancelled": "Anulowano wysyłkę.",
+  "notifications.notice.delivery.stopped": "Wysyłka zatrzymana. Przed ponowną próbą sprawdź uprawnienia i ogłoszenie.",
   "notifications.request.review": "Prośba od {who} o sprawdzenie zmian w „{name}”",
   "notifications.attention.custom": "{text}",
   "notifications.attention.handover.title": "Przekazano: {title}",

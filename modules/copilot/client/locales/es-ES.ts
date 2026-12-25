@@ -1,4 +1,11 @@
 export default {
+  "copilot.review.unchanged": "No se detectaron cambios en la comprobación.",
+  "copilot.review.changed": "Se detectó un cambio. Comprueba el resultado en Administración.",
+  "copilot.handoff.waiting": "Pendiente de decisión",
+  "copilot.handoff.approved": "Resultado verificado",
+  "copilot.handoff.declined": "Rechazado",
+  "copilot.handoff.lapsed": "Nadie tomó una decisión a tiempo y la solicitud caducó.",
+  "copilot.handoff.cancelled": "Solicitud retirada",
   "copilot.suggest.adminPage": "Explica los ajustes de esta página.",
   "copilot.suggest.adminAi": "¿Qué funciones de IA aún necesitan un modelo?",
   "copilot.suggest.adminReview": "¿Qué ajustes de la organización debería revisar primero?",

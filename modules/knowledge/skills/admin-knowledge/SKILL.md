@@ -10,6 +10,12 @@ metadata:
 
 Open Workspace {{version}}. Use this when an administrator wants the workspace's search and answers to find content, or to keep some of it out: a folder of sensitive files, a confidential space. The content index takes passages from Drive's names, Office documents' text and Chat's messages as they change, and every result is checked against the reader's access at that moment: indexing never shows anyone something they could not open. What is administered is what is indexed at all, and where its text may be sent for search by meaning. Admin › Apps › Knowledge holds both, with **Content indexing** on the same page.
 
+## Page review in a private conversation
+
+To connect a source use `#/admin/knowledge`. Choose a readable sample, check indexing, then verify the original with `capability:knowledge.search` as the reader. A status question never starts indexing. A rebuild or scope change requires a separate review by the administrator on the page. Index managers can check their source switches without opening backend diagnostics or advanced settings. Check samples with the reader’s own file permissions. Never use an operator role to retrieve private examples.
+
+Offer only accessible pages. If the role or scope is unclear, ask for clarification or suggest contacting an authorized administrator. Opening the page proves no change. Do not forward the request or its contents to another tool.
+
 ## Rules
 
 1. **Never ask for a secret, and never repeat one.** Do not ask the administrator to type a password, a token, a key or a client secret into this conversation, and never pass one to a capability yourself. Send them to the Admin field that takes it, named below, and go on once the state says it is set. A capability whose answer shows a secret once is the administrator's to run, in Admin or in their own terminal; if one reaches you anyway, do not repeat it.
@@ -20,6 +26,7 @@ Open Workspace {{version}}. Use this when an administrator wants the workspace's
 
 ## Check first
 
+- When a file is missing, check that the reader can open the original before diagnosing indexing. Never rebuild an index to diagnose a permission issue.
 - `capability:admin.indexing.modules`: the installed content sources whose indexing the organization controls.
 - `capability:admin.indexing.get` with a `module`, and a `place` for one folder, shared drive or space: whether it is indexed, whether a containing folder, drive or the whole source turned it off, and the version to change it against.
 - `capability:admin.setting.list` with scope `organization`: `setting:knowledge.privateEmbeddings`, its value and version.
@@ -33,7 +40,7 @@ Open Workspace {{version}}. Use this when an administrator wants the workspace's
 
 ## Local keyword search
 
-The deployment setting `setting:workspace.searchEngine` (`WORKSPACE_SEARCH_ENGINE`) defaults to `tantivy`. Use `database` to disable the local index and restart the server. Check `capability:knowledge.searchbackend.status` for the local state and pending resources. If a rebuild is needed, run `capability:knowledge.search.rebuild` and check the status again. Search remains available while the index catches up.
+The deployment setting `setting:workspace.searchEngine` (`WORKSPACE_SEARCH_ENGINE`) defaults to `tantivy`. Use `database` to disable the local index and restart the server. Check `capability:knowledge.searchbackend.status` for the local state and pending resources. For a rebuild, the administrator reviews `capability:knowledge.search.rebuild` on the page and checks status again. Search remains available while the index catches up.
 
 ## Optional OpenSearch ranking
 

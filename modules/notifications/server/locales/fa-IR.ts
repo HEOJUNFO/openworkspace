@@ -1,4 +1,9 @@
 export default {
+  "notifications.notice.delivery.upgrade": "ارسال پس از ارتقا متوقف شد چون فهرست اصلی گیرندگان قابل تأیید نیست. پیش از ارسال مجدد بررسی کنید چه کسانی اطلاعیه را دریافت کرده‌اند.",
+  "notifications.notice.delivery.audience": "فهرست گیرندگان تغییر کرد. اطلاعیه را دوباره بررسی کنید.",
+  "notifications.notice.delivery.author": "نویسنده دیگر مجاز به ارسال اطلاعیه نیست.",
+  "notifications.notice.delivery.cancelled": "ارسال لغو شد.",
+  "notifications.notice.delivery.stopped": "ارسال متوقف شد. پیش از تلاش دوباره مجوزها و اطلاعیه را بررسی کنید.",
   "notifications.request.review": "{who} درخواست بررسی تغییرات «{name}» را فرستاد",
   "notifications.attention.custom": "{text}",
   "notifications.attention.handover.title": "واگذار شد: {title}",

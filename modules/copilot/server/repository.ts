@@ -23,6 +23,11 @@ import type { SelectedRunSources } from "./selected-sources.ts";
 
 export interface StoredSession { id: string; workspace: string; user: string; title: string; createdAt: number; updatedAt: number }
 
+type StoredReview = {
+  destination: string; action: string; expiresAt: number;
+  forward?: { preview: string; ref: string; request?: string; recipient: string; summary: string };
+};
+
 export interface StoredRun {
   id: string;
   session: string;
@@ -37,7 +42,8 @@ export interface StoredRun {
   target?: RunTarget;
   /** Task-only source receipts and turn attachments share the stored context JSON with ordinary runs' editor context. Absence means unknown. */
   context?: ((NonNullable<RunView["context"]> & { attachments?: RunAttachment[] }) | { attachments: RunAttachment[] }
-    | { historyFiles: string[] } | { mentionRead: ResourceRef[] } | SelectedRunSources | { searchPassages: SelectedRunSources["passages"] }) & {
+    | { adminReview: StoredReview } | { historyFiles: string[] } | { mentionRead: ResourceRef[] } | SelectedRunSources | { searchPassages: SelectedRunSources["passages"] }) & {
+      adminReview?: StoredReview;
       historyFiles?: string[];
       searchPassages?: SelectedRunSources["passages"];
     };
