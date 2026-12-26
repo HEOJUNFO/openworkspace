@@ -106,7 +106,8 @@ export interface ClusterRepository {
   setNodeState(id: string, state: NodeState, at: number): Promise<NodeRecord | undefined>;
   /**
    * Keeps what one process serves, as it is now: its rows for those roles written with the time, its rows for other
-   * roles gone. Rows of any process silent since `forgetBefore` are forgotten.
+   * roles gone. A reader finds the roles it goes on serving at every moment, since the way in sends requests by them.
+   * Rows of any process silent since `forgetBefore` are forgotten.
    */
   serve(node: string, process: string, entries: { role: EndpointRecord["role"]; address: string }[], state: EndpointRecord["state"], at: number, forgetBefore: number): Promise<void>;
   /** Forgets what one process serves: it stopped. */

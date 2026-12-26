@@ -19,8 +19,9 @@ export function sqliteCluster(database: SqliteDatabase): ClusterRepository {
   const heartbeat = sql("UPDATE cluster_nodes SET heartbeat_at = ?, load = ? WHERE id = ? AND state IN ('active', 'draining')");
   const setRelease = sql("UPDATE cluster_nodes SET version = ?, features = ? WHERE id = ? AND state IN ('active', 'draining')");
   const setState = sql("UPDATE cluster_nodes SET state = ?, changed_at = ? WHERE id = ? AND state <> 'removed'");
-  const forget = sql("DELETE FROM cluster_endpoints WHERE (node_id = ? AND process = ?) OR heartbeat_at < ?");
-  const addEndpoint = sql("INSERT INTO cluster_endpoints (node_id, process, role, address, state, heartbeat_at) VALUES (?, ?, ?, ?, ?, ?)");
+  const forget = sql("DELETE FROM cluster_endpoints WHERE (node_id = ? AND process = ? AND role NOT IN (SELECT value FROM json_each(?))) OR heartbeat_at < ?");
+  const putEndpoint = sql(`INSERT INTO cluster_endpoints (node_id, process, role, address, state, heartbeat_at) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT (node_id, process, role) DO UPDATE SET address = excluded.address, state = excluded.state, heartbeat_at = excluded.heartbeat_at`);
   const withdraw = sql("DELETE FROM cluster_endpoints WHERE node_id = ? AND process = ?");
   const endpoints = sql("SELECT * FROM cluster_endpoints ORDER BY node_id, role, process");
   const addToken = sql(`INSERT INTO cluster_tokens (${tokenColumns}) VALUES (${marks(tokenColumns)})`);
@@ -62,8 +63,9 @@ export function sqliteCluster(database: SqliteDatabase): ClusterRepository {
       return oneNode(node.get(id));
     },
     serve: (node, process, entries, state, at, forgetBefore) => {
-      forget.run(node, process, forgetBefore);
-      for (const entry of entries) addEndpoint.run(node, process, entry.role, entry.address, state, at);
+      // Written over before the rest is forgotten, so that another process never reads the roster without this one.
+      for (const entry of entries) putEndpoint.run(node, process, entry.role, entry.address, state, at);
+      forget.run(node, process, JSON.stringify(entries.map((entry) => entry.role)), forgetBefore);
     },
     withdraw: (node, process) => void withdraw.run(node, process),
     endpoints: () => (endpoints.all() as unknown as EndpointRow[]).map(endpointRow),

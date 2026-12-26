@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { createSocket } from "node:dgram";
+import { once } from "node:events";
 import { existsSync } from "node:fs";
+import { createServer } from "node:net";
 import { test } from "node:test";
 import { supportedCodecs } from "@open-workspace/core/call-signaling";
 import { MEDIA_LEASE_LIMIT, type MediaRtpCapabilities, type MediaRtpCodec } from "@open-workspace/core/media-service";
 import { observer, type types, workerBin } from "mediasoup";
 import { createLoopbackCascade, createMediasoupEngine } from "./mediasoup.ts";
 import { createMediaService, MediaRpcError } from "./registry.ts";
+import { mediaPorts } from "./testing.ts";
 
 /*
  * The registry on mediasoup itself: a real worker, Router, WebRTC transports, producers and consumers, with the RTP
@@ -33,8 +37,18 @@ const without = (router: MediaRtpCapabilities, ...mimes: string[]): MediaRtpCapa
   return { ...router, codecs: (router.codecs ?? []).filter((codec: MediaRtpCodec) => !mimes.includes(codec.mimeType) && !gone.includes(codec.parameters?.apt)) };
 };
 
+test("a test's media ports are ones nobody holds and the system gives to nobody else", async (context) => {
+  const first = await mediaPorts(1);
+  const tcp = createServer().listen(first + 1, "127.0.0.1"), udp = createSocket("udp4").bind(first + 4, "127.0.0.1");
+  context.after(() => { tcp.close(); udp.close(); });
+  await Promise.all([once(tcp, "listening"), once(udp, "listening")]);
+  const pair = await mediaPorts(2);
+  assert.ok(pair > first + 4, `${pair} and the next are free, after ${first + 1} and ${first + 4} were taken`);
+  assert.ok(pair + 1 < 32_768, "below the ports Linux chooses by itself");
+});
+
 test("on mediasoup: negotiation in order, objects made once, and codecs decided by the router (RAT-13, RAT-14)", { skip: existsSync(workerBin) ? false : "the mediasoup worker binary is not installed" }, async (context) => {
-  const port = 42000 + Math.floor(Math.random() * 2000);
+  const port = await mediaPorts(1);
   const engine = await createMediasoupEngine({ workers: 1, listenIp: "127.0.0.1", ports: port, sharedUdpReceiveBytes: 131072 });
   const media = createMediaService({ engine, nodeId: "node-a" });
   context.after(() => media.close());
@@ -111,7 +125,7 @@ test("a camera crossing local workers negotiates retransmission on the pipe itse
   }
   observer.on("newworker", observe);
   t.after(() => { observer.off("newworker", observe); });
-  const port = 44000 + Math.floor(Math.random() * 2000);
+  const port = await mediaPorts(2);
   const engine = await createMediasoupEngine({ workers: 2, listenIp: "127.0.0.1", ports: port });
   const media = createMediaService({ engine: { ...engine, available: (worker, receiving) =>
     worker === (receiving ? 1 : 0) && engine.available?.(worker, receiving) !== false }, nodeId: "node-a", singleRouterReceivers: 0 });
@@ -134,7 +148,7 @@ test("a camera crossing local workers negotiates retransmission on the pipe itse
 });
 
 for (const cascade of [false, true]) test((cascade ? "two SFUs" : "two workers") + " share a pipe per source and release it after the last listener", { skip: existsSync(workerBin) ? false : "the mediasoup worker binary is not installed" }, async t => {
-  const port = 44000 + Math.floor(Math.random() * 2000);
+  const port = await mediaPorts(2);
   const engine = cascade ? await createLoopbackCascade(port) : await createMediasoupEngine({ workers: 2, listenIp: "127.0.0.1", ports: port });
   const media = createMediaService({ engine, nodeId: "node-a", singleRouterReceivers: 1, consumersPerWorker: 3 });
   t.after(() => media.close());
@@ -170,7 +184,7 @@ for (const cascade of [false, true]) test((cascade ? "two SFUs" : "two workers")
 });
 
 test("leased SFUs pin an encrypted peer, share a pipe and release both sides on expiry", { skip: !existsSync(workerBin) }, async t => {
-  const first = 42000 + Math.floor(Math.random() * 1500);
+  const first = await mediaPorts(2);
   let now = 0;
   async function start(role: "origin" | "edge", ports: number) {
     const engine = await createMediasoupEngine({ workers: 1, listenIp: "127.0.0.1", ports });

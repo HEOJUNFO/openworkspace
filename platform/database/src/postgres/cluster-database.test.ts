@@ -22,6 +22,7 @@ import { postgresAutomation } from "./automation.ts";
 import { defaultSpaceSettings } from "@open-workspace/chat-contracts";
 import type { StoredConversation } from "@open-workspace/chat-server/repository";
 import { postgresChat } from "./chat.ts";
+import { postgresCluster } from "./cluster.ts";
 import { postgresKnowledge } from "./knowledge.ts";
 import { contactBook } from "@open-workspace/contacts-server/repository";
 import { postgresContacts } from "./contacts.ts";
@@ -1978,4 +1979,25 @@ test("postgres: configuration snapshots overlap but hold settings and membership
   } finally {
     release.open();
   }
+});
+
+test("a process that says again what it serves stays in the roster meanwhile (N5)", { timeout: LIMIT }, async () => {
+  const { database } = await fresh();
+  const reader = postgresCluster(database);
+  const roster: string[] = [];
+  // Another machine may read the roster after any statement of a heartbeat, as a gateway does every two seconds.
+  const primary = { query: async (...input: Parameters<Queryable["query"]>) => {
+    const answer = await database.primary.query(...input);
+    roster.push((await reader.endpoints()).map((entry) => `${entry.role} ${entry.state}`).join(", "));
+    return answer;
+  } } as Queryable;
+  const writer = postgresCluster({ ...database, primary });
+  const entries = (["api", "collab"] as const).map((role) => ({ role, address: "10.0.0.1:3010" }));
+  await writer.serve("n1", "p1", entries, "ready", 10, 0);
+  roster.length = 0;
+  await writer.serve("n1", "p1", entries, "ready", 20, 0);
+  assert.deepEqual([...new Set(roster)], ["api ready, collab ready"]);
+  // A heartbeat and a notice of a change may both write at once.
+  await Promise.all([30, 31, 32].map((at) => reader.serve("n1", "p1", entries, "ready", at, 0)));
+  assert.deepEqual((await reader.endpoints()).map((entry) => entry.role), ["api", "collab"]);
 });
