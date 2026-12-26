@@ -135,7 +135,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node scripts/docs.mjs
+      - run: |
+          if [ -n "$PR_BASE_SHA" ] && ! git cat-file -e "$PR_BASE_SHA^{commit}" 2>/dev/null; then
+            if git rev-parse --verify -q HEAD^2 >/dev/null; then
+              export PR_BASE_SHA="$(git rev-parse HEAD^1)"
+            else
+              git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
+            fi
+          fi
+          node scripts/docs.mjs
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       # A matrix-only edit still needs the runtime catalog and real test titles. Code changes run this in the static job.
@@ -479,7 +487,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.pr_shards || (github.event_name == 'push' && '[1,2,3,4,5,6]') || '[1,2,3]') }}
+        # External fork PRs skip capacity widening; match unit's 8-shard floor instead of the 3-shard scheduled matrix.
+        shard: ${{ fromJSON(needs.changes.outputs.pr_shards || (github.event_name == 'pull_request' && '[1,2,3,4,5,6,7,8]') || (github.event_name == 'push' && '[1,2,3,4,5,6]') || '[1,2,3]') }}
         storage: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["local","s3"]' || '["local"]') }}
     services:
       postgres:

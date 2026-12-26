@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "Rebutja",
   "approvals.attention.overdue": "El pas d’aprovació ha vençut.",
   "approvals.attention.today": "El pas d’aprovació venç avui.",
+  "approvals.attention.question": "Vols aprovar «{title}»?",
   "approvals.error.selfLink": "Una sol·licitud no es pot enllaçar amb si mateixa.",
   "approvals.error.attachment": "Tria un fitxer per adjuntar.",
   "approvals.error.requestMissing": "No s’ha trobat la sol·licitud d’aprovació o no tens permís per veure-la.",

@@ -43,6 +43,7 @@ export const mail: AppManifest = {
   icon: Mail,
   description: "Email for your organization: conversations, labels and search.",
   startPage: true,
+  widgets: { "mail.inbox": { View: lazy(() => import("./InboxWidget")) } },
   offered: async () => {
     const { mailApi, canAddMailbox } = await import("./api");
     // A connected or shared mailbox remains useful even when adding new accounts is disabled.

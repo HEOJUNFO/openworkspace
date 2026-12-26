@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {Заблокировано вашим отделом.} group {Заблокировано групповой политикой.} other {Заблокировано вашей организацией.}} {reason}",
   "localization.inherit": "Использовать настройку организации",
   "localization.source.default": "Унаследовано от продукта",
+  "localization.source.language": "По языку интерфейса",
   "localization.source.deployment": "Унаследовано от развёртывания",
   "localization.source.department": "Унаследовано от вашего отдела",
   "localization.source.group": "Унаследовано от ваших групп",

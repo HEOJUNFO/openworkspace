@@ -18,6 +18,7 @@ Compared with Google Docs, whose menu structure was read from the live product o
 | Edit | Undo, Redo, Cut, Copy, Paste, Select all, Delete | Available | The Facade and `Doc*Command` | Select all and undo verified |
 | Edit | Find and replace | Available | `ui.operation.open-replace-dialog` | The command succeeds ⚠ The dialog's content was not checked |
 | Edit | Paste without formatting | Available | `DocPasteSpecialCommand` with `{ value: "text" }` (`Mod+Shift+V`) | Verified |
+| View | Object list | Available | The drawing plugin opens the Layers panel. | Checked with an empty document. |
 | View | Comments | Available | `docs.operation.toggle-comment-panel` | The comment panel opens |
 | View | Watermark | Disabled | Univer Docs does not support document-level page watermarks yet (removed from Docs plugin registration) | |
 | View | Mode, Show print layout, Show ruler, Show non-printing characters | Disabled | Not in the SDK | |
@@ -25,14 +26,16 @@ Compared with Google Docs, whose menu structure was read from the live product o
 | Insert | Image | Available | Two-level submenu: Upload from computer (`doc.command.insert-float-image`, stored as a file part) and Image from Drive (`DriveImage` / `FilePicker`) | Verified |
 | Insert | Table | Available | Interactive Google Docs-style table grid selector (11×5 expandable up to 20×20) calling `CreateDocTableCommand` | `tables` is 1 |
 | Insert | Building blocks | Adapted | Univer's three blocks in place of Google's templates: callout, code block, quote | `blockRanges` is 1, 2, 3 in turn |
-| Insert | Smart chips | Disabled | Shown as disabled "Content controls" submenu until the SDK provides full inline editing support | |
+| Insert | Content controls | Adapted | The SDK inserts plain text, rich text, checkbox, dropdown, date, picture, combo box, repeating section, group and building block controls. These are structured document tags. | The saved range retains its kind |
 | Insert | Link | Available | `doc.operation.show-hyper-link-edit-popup`. Text has to be selected first; the SDK does not insert a link at the cursor | With 5 characters selected, `url: https://example.com` is written |
 | Insert | Drawing | Adapted | Univer Pro's full categorized shape gallery (`ShapePickerPanel`) calling `doc.command.menu-insert-shape` | Verified |
+| Insert | SmartArt | Added | Docs and Smart Docs use the [Slides gallery](slides.md). The drawing command inserts an inline SmartArt shape at the cursor. It scales down to the content width and, in paged documents, the section height. | [Editor test](../../../tests/editors.spec.ts) |
 | Insert | Chart | Available | `doc.operation.open-doc-chart-insert-dialog` | The chart editor dialog opens |
 | Insert | Equation | Available | `docs-latex.operation.open-formula-popup` | The LaTeX input opens |
+| Insert | Data formula | Available locally | The formula editor stores the expression and result. On a server the menu is disabled because the collaboration runtime rejects `docs-formula.mutation.set-resource` and leaves the document waiting for acknowledgement. | Reopened local files retain `=2+3` and 5 |
 | Insert | Horizontal line | Available | `HorizontalLineCommand` | One more paragraph |
 | Insert | Break › Column break | Available | `docs.operation.insert-column-break`, paged format only | Written |
-| Insert | Break › Section break (next page, continuous) | Available | `docs.operation.insert-section-break`, paged format only | `sectionBreaks` goes from 1 to 3 |
+| Insert | Break › Section break (next page, continuous, next column, even page, odd page) | Available | `docs.operation.insert-section-break`, paged format only | The additional three break types survive a reload. |
 | Insert | Break › Page break | Disabled | Not in the SDK | |
 | Insert | Page elements › Table of contents | Available | Automatic (`doc.operation.insert-table-of-contents`) and Custom (`doc.operation.open-table-of-contents-dialog`), paged format only | Verified |
 | Insert | Page elements › Header, Footer | Available | `doc.command.open-header-footer-panel`, paged format only | `headers` and `footers` are 1 each |
@@ -42,7 +45,8 @@ Compared with Google Docs, whose menu structure was read from the live product o
 | Insert | Page elements › Footnote, Endnote | Available | `docs.operation.insert-footnote`, `insert-endnote`, paged format only | `customRanges` grows by 1 each |
 | Insert | Comment | Available | `docs.operation.start-add-comment`. Text has to be selected first | The comment "Looks good" is in the comment resource |
 | Insert | Bookmark | Disabled | Not in the SDK | |
-| Insert | Audio buttons, eSignature, Symbols, Tab | Absent | Google's own, or nothing to map to | |
+| Insert | Symbol, Emoji | Available | Univer pickers insert a special character at the cursor. | Both characters survive a reload in Docs and Smart Docs |
+| Insert | Audio buttons, eSignature, Tab | Absent | Google's own, or nothing to map to | |
 | Format | Text › bold, italic, underline, strikethrough, superscript, subscript, size | Available | `SetInlineFormat*Command` with selection checkmarks, plus Increase/Decrease font size | Bold verified |
 | Format | Paragraph styles | Available | `SetParagraphNamedStyleCommand`: normal text, title, subtitle, heading 1 to 5 (with selection checkmarks and shortcuts) | Verified |
 | Format | Align & indent › the four alignments | Available | `Align*Command` with selection checkmarks | Verified |
@@ -58,15 +62,22 @@ Compared with Google Docs, whose menu structure was read from the live product o
 | Format | Table › insert rows and columns, delete rows and columns, delete table | Available (when cursor is inside a table) | `DocTable*Command`; disabled with `selection` reason when the cursor is outside a table | Verified |
 | Format | Image | Available | `sidebar.operation.doc-image` | The picture panel opens |
 | Format | Clear formatting | Available | `ui.command.clear-formatting` | The command succeeds ⚠ The format was not read back |
+| Format | SmartArt | One selected diagram | Layout, Change colors and SmartArt styles use the same galleries as Slides. Add and edit shapes uses the document plugin's node selection and text pane. Reset and conversion use document commands. | In both document formats, reloading retains the layout, color, style and fourth node. |
+| Format | Content control | Selected control | The SDK supplies the settings for the selected kind, including properties, appearance, locking, date format and checkbox style. | Checked the saved lock, appearance, date and checkbox. |
+| Format | Shape | Selected drawing | Quick styles, Change shape, text, wrapping and arrangement follow the active drawing. | The saved replacement keeps its fill. |
+| Format | Table › Table options | Active table | The table plugin supplies fill, borders, alignment, merge, distribution, sorting, column types and header options. | Checked the table menu and background picker. |
+| Format | Equation, Header & footer options, Table of contents | Active editing context | The SDK supplies the formula galleries, header and footer controls, and update and remove commands. Page-only tools stay out of Smart Docs. | Checked with an open equation, a header and a generated table of contents. |
 | Format | Borders & lines | Disabled | Not in the SDK | |
 | Tools | Word count | Available | Google Docs-style modal dialog (`Mod+Shift+C`) showing Pages, Words, Characters, Characters excluding spaces (with selection breakdown) and a live floating word count pill while typing | Verified |
 | Tools | Spelling and grammar | Available (needs workspace server and edit access) | Opens non-modal right-side `ProofreadPanel` backed by `office.doc.proofread`, drawing red/blue wavy underlines and active highlights on the Univer Docs canvas with per-item Accept/Ignore and Accept all | Verified |
-| Tools | Citations | Available (paged format only) | Submenu for Univer Docs references: insert citation, manage sources, insert bibliography, mark index entry, insert index and update references | Verified |
+| Tools | Citations | Paged documents | Set the paragraph’s level in the table of contents, navigate and configure footnotes and endnotes, choose the citation style, select or add sources and insert a bibliography, Works Cited, an index or a table of authorities. Update references lists each table separately and follows the SDK’s field locks. | A level 1 paragraph and the IEEE citation style survived reopening. Checked navigation and footnote settings. Works Cited survived reopening. The bibliography menu was disabled in a footnote. |
 | Tools | Notification settings | Available (needs workspace server) | Opens Google Docs-aligned `FileNotificationDialog` backed by `notifications.subscription.get`/`set` (per-file Comments: All / For you / None; Edits: Added or removed content / None), shared across all seven editors and Drive | Verified |
 | Tools | Accessibility | Disabled | Univer Docs canvas does not expose screen-reader, braille or magnifier modes | |
 | Tools | Translate document | Available when the organization offers translation and the caller may duplicate the document | Target language dropdown, optional searchable organization glossary dropdown (hidden when no glossaries exist) and admin-only AI model settings link; queues a translated copy in Drive | See [Translate](../editor.md#translate) |
 | Tools | Protect sections | Available | `doc.operation.open-permission-panel` opens the list of sections, each with who may change it. A paragraph is protected from its own menu | Not in Google Docs' menus; ours (PP1, [protected parts](../editor.md#protected-parts-pp1)) |
 | Tools | Compare documents, Voice typing and others | Absent | Google's own, or nothing to map to | |
+
+In Chrome at 1440 × 900, the header and footer submenu measured 240 × 208 px and Equation measured 240 × 364 px. For a single diagram, the Simplified Chinese SmartArt menu measured 240 × 221 px in the Google pack and 240 × 205 px in the Slack pack. The SDK filters the groups and actions. The workspace uses its existing Format menu and the same 32 px rows as Slides. SmartArt has no direct Google Docs equivalent.
 
 ## Toolbar
 

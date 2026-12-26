@@ -14,7 +14,7 @@ import { isConnectorShape, ShapeArrowTypeEnum, ShapeFillEnum, ShapeLineTypeEnum,
 import { UniverLicensePlugin } from "@univerjs-pro/license";
 import {
   AddSlidePageCommand, createSlideByLayout, RemoveSlidePageCommand, setSlidePermissionValue, SetSlideZoomRatioOperation,
-  PageElementTypeEnum, PlaceholderTypeEnum, resolveSlideElementTextDocument, SlidePageLayoutTypeEnum, UniverSlidesPlugin, type ISlideData,
+  PageElementTypeEnum, PlaceholderTypeEnum, resolveSlideElementTextDocument, SlidePageLayoutTypeEnum, SlidePageSizePresetEnum, UniverSlidesPlugin, type ISlideData,
 } from "@univerjs-pro/slides";
 import type { FSlide } from "@univerjs-pro/slides/facade";
 import { UniverSlidesChartPlugin } from "@univerjs-pro/slides-chart";
@@ -55,8 +55,10 @@ import "@univerjs-pro/slides-table/facade";
 import "@univerjs-pro/slides-print/facade";
 import { UniverSlidesExchangeClientPlugin } from "@univerjs-pro/slides-exchange-client";
 import "@univerjs-pro/slides-exchange-client/facade";
-import { dressComments } from "./comment-look";
+import { commentSidebar, dressComments } from "./comment-look";
 import { localTemplate, templateStyles } from "./templates";
+import { prepareStarter, starterLocale } from "./starter-locale";
+import { loadSlideTexts } from "./slide-texts";
 import { resolveLicense } from "./license";
 import { registerExchangeClient } from "./pro";
 import { commandBridge, packLanguage, univerLocale } from "./commands";
@@ -65,6 +67,7 @@ import { watchPermissionAlerts } from "./permission-alerts";
 import { editorLocale, markContentLanguage } from "./locale";
 import { editorTheme, syncEditorTheme } from "./theme";
 import { capability, providerId } from "@open-workspace/client-core/surface";
+import { selectionTools, type SelectionTools } from "./SelectionMenu";
 import type { EditorSession, MountEditor } from "./session";
 import { shapeTexts } from "./mention-shapes";
 import { phoneFor, registerForPhone } from "./phone";
@@ -251,7 +254,7 @@ export const localePacks = {
 
 export { SlidePageLayoutTypeEnum };
 
-export interface SlideSession extends EditorSession {
+export interface SlideSession extends EditorSession, SelectionTools {
   injector: Injector;
   /** The text of every slide, a blank line between slides. */
   text: () => string;
@@ -272,6 +275,9 @@ export interface SlideSession extends EditorSession {
   /** Runs an SDK operation that takes the active slide as its target, such as opening one of its panels. */
   onSlide: (operation: string) => unknown;
   // Selection state on the active slide, used to enable/disable context-dependent menus and toolbar controls.
+  pageSizePreset: () => SlidePageSizePresetEnum | undefined;
+  setPageSize: (preset: SlidePageSizePresetEnum) => void;
+  selectedImage: () => { unitId: string; subUnitId: string; drawingId: string } | undefined;
   selectedCount: () => number;
   selectedGroupCount: () => number;
   isEditingText: () => boolean;
@@ -336,7 +342,7 @@ export function registerSlideCanvas(univer: import("@univerjs/core").Univer, con
   // The license goes first: Pro plugins that depend on it would otherwise register it without a key.
   univer.registerPlugin(UniverLicensePlugin, { license: editorLicense });
   univer.registerPlugin(UniverRenderEnginePlugin);
-  univer.registerPlugin(UniverUIPlugin, { container, header: false, headerMenu: false, toolbar: false, footer: false });
+  univer.registerPlugin(UniverUIPlugin, { container, header: false, headerMenu: false, toolbar: false, footer: false, override: commentSidebar });
   univer.registerPlugin(UniverDocsPlugin);
   univer.registerPlugin(UniverDocsUIPlugin, { toc: false });
   // A collaborated file keeps its pictures on the server: the collaboration client takes their storage over.
@@ -399,7 +405,11 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
     const template = localTemplate(file.templateId, locale);
     const templatePages = !together && !data && template?.kind === "slide"
       ? template.slides?.map(({ title }) => createSlideByLayout({ layoutType: SlidePageLayoutTypeEnum.Blank, name: title }))
-        ?? await (await import("./slide-starters")).starterSlides(template.id)
+        ?? await prepareStarter(locale, async () => {
+          const { uiLocale } = await starterLocale(file.id, locale);
+          const [starters, text] = await Promise.all([import("./slide-starters"), loadSlideTexts(uiLocale)]);
+          return starters.starterSlides(template.id, text);
+        })
       : undefined;
     const initial = data ? rebindSnapshotUnitId(data as ISlideData, file.id) : undefined;
     const deck = loaded || api.createPresentation({
@@ -458,6 +468,10 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
     function selectedElements() {
       const slide = deck.getActiveSlide();
       return slide ? selectedIds().flatMap((id) => slide.getElementById(id) ?? []) : [];
+    }
+    function selectedElement() {
+      const ids = selectedIds();
+      if (ids.length === 1) return deck.getActiveSlide()?.getData().elements[ids[0]];
     }
     function selectedTexts() {
       const slide = deck.getActiveSlide();
@@ -605,7 +619,9 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
       },
     };
 
+    const tools = selectionTools(injector);
     const session: SlideSession = {
+      selectionTab: tools.selectionTab,
       api, injector: univer.__getInjector(), commands: commandBridge(univer),
       proofread,
       overlay: ({ file: currentFile, flush }) => createElement(SlideSpellingPanel, { file: currentFile, flush, session, controls: proofread }),
@@ -698,6 +714,7 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
       text: () => deck.getSlides().map((slide) => slide.getElements().flatMap((element) =>
         "getText" in element ? [element.getText().getPlainText() ?? ""] : []).filter(Boolean).join("\n")).join("\n\n") + "\n",
       watchSelection(listener) {
+        const stopTools = tools.watchSelection(listener);
         let lastKey = "";
         const drawingSub = drawings.state$.subscribe((snapshot) => {
           const key = `${snapshot.context?.subUnitId ?? ""}|${snapshot.selectedIds.join(",")}|${snapshot.focusedId ?? ""}|${snapshot.activeEditingId ?? ""}`;
@@ -708,7 +725,7 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
         const textSub = docSelections.textSelection$.subscribe(() => {
           if (isEditingText()) listener();
         });
-        return () => { drawingSub.unsubscribe(); textSub.unsubscribe(); };
+        return () => { stopTools(); drawingSub.unsubscribe(); textSub.unsubscribe(); };
       },
       preview: () => (deck.getSlideByIndex(0)?.getElements().flatMap((element) =>
         "getText" in element ? [element.getText().getPlainText() ?? ""] : []) ?? []).filter(Boolean).join("\n").slice(0, 300),
@@ -809,6 +826,22 @@ export const mount: MountEditor<SlideSession> = async (container, file, data, op
           ? "slide.operation.presentation.start-dual-screen"
           : "slide.operation.presentation.start";
         return api.executeCommand(operation, { unitId: file.id, fromBeginning });
+      },
+      pageSizePreset: () => {
+        const { width, height } = deck.getPageSize();
+        const ratio = width / height;
+        if (Math.abs(ratio - 16 / 9) < 1e-6) return SlidePageSizePresetEnum.WideScreen16By9;
+        if (Math.abs(ratio - 4 / 3) < 1e-6) return SlidePageSizePresetEnum.Standard4By3;
+      },
+      setPageSize: (preset) => {
+        prepareSave();
+        deck.setPageSize({ preset });
+      },
+      selectedImage: () => {
+        const slide = deck.getActiveSlide();
+        if (slide && selectedElement()?.type === PageElementTypeEnum.Image) {
+          return { unitId: file.id, subUnitId: slide.getId(), drawingId: selectedIds()[0] };
+        }
       },
       selectedCount: () => selectedIds().length,
       selectedGroupCount,

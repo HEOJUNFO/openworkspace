@@ -45,7 +45,7 @@ test("every Office menu and submenu action declares an icon and a Chinese label"
   const hasIcon = (id: string) => iconIds.has(id) || prefixIcons.some((prefix) => id.startsWith(prefix));
   const menuRecord = menus as Record<string, string>;
 
-  const menuFiles = ["shared.ts", "sheet.menus.ts", "doc.menus.ts", "slide.menus.ts", "base.ts", "board.ts", "pdf.ts"];
+  const menuFiles = ["shared.ts", "sheet.menus.ts", "doc.menus.ts", "slide.menus.ts", "NativeMenu.tsx", "SmartArtGallery.tsx", "SlideSmartArtMenu.tsx", "DocSmartArtMenu.tsx", "SelectionMenu.tsx", "base.ts", "board.ts", "pdf.ts"];
   const topMenus = new Set(["file", "edit", "view", "insert", "format", "data", "slide", "arrange", "tools", "help"]);
   const literalLists = [
     /^file\.language\./, /^view\.zoom\./, /^format\.size\./, /^format\.text\.size\.\d/,
@@ -61,8 +61,14 @@ test("every Office menu and submenu action declares an icon and a Chinese label"
     const found = new Set<string>();
     for (const m of src.matchAll(/\bid:\s*"([a-z][a-z0-9-]*\.[a-z0-9.-]+)"/g)) found.add(m[1]);
     for (const m of src.matchAll(/\b(?:command|commandEntry|unavailable)\([^,]*,\s*"([a-z][a-z0-9-]*\.[a-z0-9.-]+)"/g)) found.add(m[1]);
-    for (const m of src.matchAll(/\b(?:command|unavailable)\(\s*"([a-z][a-z0-9-]*\.[a-z0-9.-]+)"/g)) found.add(m[1]);
+    for (const m of src.matchAll(/\b(?:command|unavailable|sectionBreak)\(\s*"([a-z][a-z0-9-]*\.[a-z0-9.-]+)"/g)) found.add(m[1]);
 
+    for (const m of src.matchAll(/\bselectionMenu(?:<\w+>)?\("([a-z][a-z0-9.-]+)"/g)) found.add(m[1]);
+    // Ribbon entries use the SDK's own translations unless the workspace supplies a label.
+    for (const [, id, label] of src.matchAll(/\b(?:ribbon|reference)\("([a-z][a-z0-9.-]+)", [^,)]+(?:, "([^"]+)")?\)/g)) {
+      if (label) found.add(id);
+      else if (!hasIcon(id)) missingIcons.push(`${file}: ${id}`);
+    }
     for (const id of found) {
       if (topMenus.has(id) || id.startsWith("tool.") || id.startsWith("action.")) continue;
       if (literalLists.some((pattern) => pattern.test(id))) continue;

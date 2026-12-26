@@ -12,6 +12,7 @@ import type { EventDefinition } from "@open-workspace/core/event";
 import type { LocalizationContext } from "@open-workspace/core/localization";
 import type { KnowledgeDeclaration } from "@open-workspace/core/ontology";
 import type { ResourceLinkDeclaration } from "@open-workspace/core/resource-links";
+import type { WidgetDeclaration } from "@open-workspace/core/desk";
 import type { SetupStepDeclaration } from "@open-workspace/core/setup";
 import type { Config } from "./config.ts";
 import type { ServerConfigDefinition } from "./config/values.ts";
@@ -215,6 +216,11 @@ export interface ModuleManifest {
    * their states are kept by the admin module (setup.ts).
    */
   setup?: SetupStepDeclaration[];
+  /**
+   * What it can show on the Workbench desk (decision 0141), each under an id that starts with its id. Checked when the
+   * server starts; Workbench offers the widgets of the modules an organization has on, and the module's app draws them.
+   */
+  widgets?: readonly WidgetDeclaration[];
   /**
    * `planned`: the module's place is made and its plan written (its README), and it does nothing yet. The server
    * lists it and never starts it, and a deployment cannot load it.

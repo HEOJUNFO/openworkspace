@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name}（AI）",
+  "office.starter.pending": "編集者がテンプレートからファイルを作成しています。しばらくしてからもう一度お試しください。",
   "office.author.app": "{name}（アプリ）",
   "office.author.delegated": "{person}（{app} 経由、AI）",
   "office.covers.browser": "表紙サービスには Chromium ブラウザが必要です（`pnpm covers`）。",

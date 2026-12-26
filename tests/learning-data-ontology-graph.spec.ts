@@ -227,6 +227,7 @@ test("Admin uses Ontology Graph View to inspect Core, Module and org. types, fil
   const contract = `org.Contract${suffix}`;
   const renewal = `org.Renewal${suffix}`;
   await page.goto("/#/admin/knowledge");
+  await page.getByRole("button", { name: /Advanced settings · OCR/ }).click();
   const graph = page.getByRole("region", { name: "Ontology graph view" });
   const editor = page.getByRole("region", { name: "Organization ontology mappings" });
 

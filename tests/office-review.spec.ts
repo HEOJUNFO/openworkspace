@@ -225,7 +225,7 @@ test("Sheets review items 1–10 in Simplified Chinese: New, Rename, Chart, Draw
 
   // Toolbar dropdown icons check (Borders dropdown).
   await page.getByRole("button", { name: "边框", exact: true }).click();
-  await expect(page.locator(".ow-list .ow-list-item .ow-list-mark svg")).toHaveCount(10);
+  await expect(page.locator(".office-native-panel button[aria-pressed] svg")).toHaveCount(15);
   await shot(page, info, "07-sheets-toolbar-borders-icons-zh");
   await page.keyboard.press("Escape");
 

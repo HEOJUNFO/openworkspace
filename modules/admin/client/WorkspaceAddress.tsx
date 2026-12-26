@@ -106,7 +106,7 @@ export function WorkspaceAddress() {
                 <textarea className="ad-input" rows={3} dir="ltr" spellCheck={false} value={proxies} disabled={state.proxiesManaged} onChange={e => setProxies(e.target.value)}/>
               </label>
             </div>
-            <p className="ad-hint">{t("admin.address.checkHint")} <a href="#/admin/p/rtc.settings">{t("admin.https.mediaPorts")}</a></p>
+            <p className="ad-hint">{t("admin.address.checkHint")} <a href="#/admin/p/rtc.settings/network">{t("admin.https.mediaPorts")}</a></p>
           </details>
         </fieldset>
         <div className="ad-address-actions">

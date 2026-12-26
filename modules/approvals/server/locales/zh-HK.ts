@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "拒絕",
   "approvals.attention.overdue": "審批步驟已逾期。",
   "approvals.attention.today": "審批步驟今日到期。",
+  "approvals.attention.question": "要批准「{title}」嗎？",
   "approvals.error.selfLink": "申請不能連結至自身。",
   "approvals.error.attachment": "請選擇要附加的檔案。",
   "approvals.error.requestMissing": "找不到審批申請，或你沒有權限查看。",

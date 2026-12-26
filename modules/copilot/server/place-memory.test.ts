@@ -83,7 +83,7 @@ function makeFixture(overrides: {
 
 test("strict separation: personal notes never enter place memory, and place memory never enters personal notes or personal runs (AGH-012, AGH-015, HAT-10)", async () => {
   const { repository, placeMemory } = makeFixture();
-  await repository.putNote({ workspace: "ws1", person: "ada", id: "n1", text: "PERSONAL SECRET: salary review Friday", createdAt: 1, updatedAt: 1 });
+  await repository.putNote({ workspace: "ws1", person: "ada", id: "n1", text: "PERSONAL SECRET: salary review Friday", followed: true, createdAt: 1, updatedAt: 1 });
   const spaceNote = await placeMemory.add(ada, { placeKind: "space", placeId: "space-a", category: "rule", text: "SPACE RULE: two reviewers required" });
   const seriesNote = await placeMemory.add(ada, { placeKind: "meeting_series", placeId: "series-a", category: "decision", text: "SERIES DECISION: release Thursdays" });
 
@@ -120,7 +120,7 @@ test("strict separation: personal notes never enter place memory, and place memo
     agents: {
       acting: async () => ({ id: "agent-ada", name: "Mochi · Ada's agent" }),
       ensure: async () => ({ name: "Mochi", persona: "cheerful" }),
-      remembered: async () => (await repository.notes("ws1", "ada")).map((n) => n.text),
+      remembered: async () => (await repository.notes("ws1", "ada")),
       prepare: async () => undefined,
     } as unknown as RunsOptions["agents"],
     placeMemory: placeMemory.port,

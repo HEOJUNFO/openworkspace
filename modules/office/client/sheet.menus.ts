@@ -8,7 +8,7 @@ import {
   Merge, MessageSquarePlus, PaintBucket, PaintRoller, Percent, Pi, Printer, RemoveFormatting, Rotate90Ccw, Rotate90Cw, RotateCw, Sigma, Strikethrough,
   TextClip, TextOverflow, TextRotateUp, TextRotationDown, TextRotationNone, Type, WrapText,
 } from "@open-workspace/client-core/ui/icons";
-import { BorderStyleTypes, BorderType, WrapStrategy } from "@univerjs/core";
+import { WrapStrategy } from "@univerjs/core";
 import {
   ClearSelectionContentCommand, ClearSelectionFormatCommand, CutCommand, DeleteRangeMoveLeftConfirmCommand,
   DeleteRangeMoveUpConfirmCommand, InsertColAfterCommand, InsertColBeforeCommand,
@@ -18,8 +18,10 @@ import {
 } from "@univerjs/preset-sheets-core";
 import type { MenuAction, MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
+import { ribbonActions, selectionMenu } from "./SelectionMenu";
 import type { EditorContext } from "./session";
 import { ShapeGallery } from "./ShapeGallery";
+import { sheetBorders } from "./SheetBorders";
 import { SheetChartDialog } from "./SheetChartDialog";
 import { checkboxValidationRule, defaultDropdownValidationRule } from "./sheet-validation";
 import {
@@ -50,13 +52,6 @@ const numberFormats = [
   { id: "datetime", label: "Date time", pattern: "yyyy-mm-dd hh:mm:ss", icon: CalendarDays },
 ];
 const functions = ["SUM", "AVERAGE", "COUNT", "MAX", "MIN"];
-const borders = [
-  { type: BorderType.ALL, label: "All borders", icon: Grid2X2 }, { type: BorderType.INSIDE, label: "Inner borders", icon: Grid2X2 },
-  { type: BorderType.HORIZONTAL, label: "Horizontal borders", icon: Grid2X2 }, { type: BorderType.VERTICAL, label: "Vertical borders", icon: Grid2X2 },
-  { type: BorderType.OUTSIDE, label: "Outer borders", icon: Grid2X2 }, { type: BorderType.LEFT, label: "Left border", icon: Grid2X2 },
-  { type: BorderType.TOP, label: "Top border", icon: Grid2X2 }, { type: BorderType.RIGHT, label: "Right border", icon: Grid2X2 },
-  { type: BorderType.BOTTOM, label: "Bottom border", icon: Grid2X2 }, { type: BorderType.NONE, label: "Clear borders", icon: RemoveFormatting },
-];
 const rotations = [
   { id: "none", label: "None", angle: 0, icon: TextRotationNone }, { id: "up", label: "Tilt up", angle: 45, icon: TextRotateUp },
   { id: "down", label: "Tilt down", angle: -45, icon: TextRotationDown },
@@ -79,6 +74,7 @@ const commands = {
   deleteNote: "sheet.command.delete-note",
   chart: "sheet.command.menu-insert-chart",
   pivot: "sheet.operation.open-pivot-table-range-selector-panel",
+  pivotChart: "sheet.command.menu-insert-pivot-chart",
   sparkline: "sheet.operation.open-sparkline-selector",
   shape: "sheet.command.menu-insert-shape",
   floatImage: "sheet.command.insert-float-image",
@@ -184,6 +180,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
   const command = (id: string, label: string, target: CommandRef, extra?: Parameters<typeof commandEntry<SheetSession>>[4]) =>
     commandEntry(session, id, label, target, extra);
 
+  const ribbon = ribbonActions(session);
   const edit: MenuGroup<Context> = { id: "edit", label: "Edit", entries: [
     ...undoRedo<SheetSession>(),
     "separator",
@@ -193,6 +190,8 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
     { id: "edit.paste-special", label: "Paste special", children: [
       command("edit.paste.values", "Values only", SheetPasteValueCommand, { shortcut: "Mod+Shift+V" }),
       command("edit.paste.format", "Format only", SheetPasteFormatCommand, { shortcut: "Mod+Alt+V" }),
+      command("edit.paste.width", "Column widths only", "sheet.command.paste-col-width"),
+      command("edit.paste.no-borders", "All except borders", "sheet.command.paste-besides-border"),
     ] },
     "separator",
     { id: "edit.delete", label: "Delete", children: [
@@ -208,6 +207,9 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
   ] };
 
   const view: MenuGroup<Context> = { id: "view", label: "View", entries: [
+    ...ribbon("view.print-grid", "sheet.operation.open-print-grid-sidebar"),
+    ...ribbon("view.background", "sheet.menu.worksheet-background-image"),
+    command("view.shape-objects", "Object list", "sheet.operation.open-shape-object-list-panel"),
     { id: "view.show", label: "Show", children: [
       unavailable("view.show.formula-bar", "Formula bar", "unsupported"),
       command("view.show.gridlines", "Gridlines", ToggleGridlinesCommand, { checked: (context) => !sheet(context).hasHiddenGridLines() }),
@@ -215,6 +217,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
       command("view.show.protected", "Protected ranges", commands.protection, { params: { showDetail: false } }),
       command("view.show.crosshair", "Crosshair highlight", commands.crosshair,
         { checked: ({ session }) => session.api.getCrosshairHighlightEnabled() }),
+      ...ribbon("view.show.crosshair-color", commands.crosshair, "Crosshair highlight color"),
     ] },
     { id: "view.freeze", label: "Freeze", children: [
       { id: "view.freeze.rows.0", label: "No rows", run: freezeRows(0) },
@@ -265,6 +268,10 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
         : undefined,
     },
     { id: "insert.pivot", label: "Pivot table", reason: "plugin", run: openSelector(session, commands.pivot) },
+    { id: "insert.pivot-chart", label: "Pivot chart", children: [
+      command("insert.pivot-chart.with-table", "With pivot table", commands.pivotChart, { params: { mode: "withPivotTable" } }),
+      command("insert.pivot-chart.only", "Chart only", commands.pivotChart, { params: { mode: "chartOnly" } }),
+    ] },
     { id: "insert.sparkline", label: "Sparkline", reason: "plugin", run: openSelector(session, commands.sparkline) },
     { id: "insert.image", label: "Image", children: [
       command("insert.image.cell", "Insert image in cell", commands.cellImage),
@@ -305,6 +312,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
     ] },
     command("insert.link", "Link", commands.link, { shortcut: "Mod+K" }),
     "separator",
+    ...ribbon("insert.date", "sheet.menu.quick-date"),
     command("insert.checkbox", "Checkbox", commands.quickValidation, { params: { rule: checkboxValidationRule() } }),
     {
       id: "insert.dropdown", label: "Dropdown", reason: "plugin",
@@ -324,6 +332,8 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
     { id: "format.text.strikethrough", label: "Strikethrough", shortcut: "Mod+Shift+X", checked: ({ format }) => Boolean(format.strikethrough), run: toggles.strikethrough },
   ];
   const format: MenuGroup<Context> = { id: "format", label: "Format", entries: [
+    selectionMenu("format.shape", "Shape", "sheets-shape-ui.ribbon.shape-format"),
+    selectionMenu("format.slicer", "Slicer", "sheets-slicer-ui.ribbon.slicer-format"),
     unavailable("format.theme", "Theme", "unsupported"),
     "separator",
     { id: "format.number", label: "Number", children: [
@@ -345,6 +355,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
     { id: "format.wrapping", label: "Wrapping", children: [
       { id: "format.wrap.overflow", label: "Overflow", run: wrap(WrapStrategy.OVERFLOW) },
       { id: "format.wrap.wrap", label: "Wrap", checked: ({ format }) => Boolean(format.wrap), run: wrap(WrapStrategy.WRAP) },
+      ...ribbon("format.wrap.shrink", "sheet.command.set-shrink-to-fit"),
       { id: "format.wrap.clip", label: "Clip", run: wrap(WrapStrategy.CLIP) },
     ] },
     { id: "format.rotation", label: "Rotation", children: rotations.map(({ id, label, angle }) => (
@@ -361,6 +372,8 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
       blocked: ({ session: current }) => !current.canConvertToTable() ? "selection" : false,
       run: openSelector(session, commands.table),
     },
+    ...ribbon("format.data-bar", "sheet.command.add-data-bar-conditional-rule"),
+    ...ribbon("format.icon-set", "sheet.command.add-icon-set-conditional-rule"),
     command("format.conditional", "Conditional formatting", commands.conditionalFormatting, { params: conditionalFormattingRules }),
     {
       id: "format.alternating", label: "Alternating colors", reason: "unsupported",
@@ -384,8 +397,11 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
     "separator",
     command("data.filter", "Create a filter", commands.filter,
       { labelFor: (context) => sheet(context).getFilter() ? { key: "remove", label: "Remove filter" } : { key: "create", label: "Create a filter" } }),
+    ...ribbon("data.filter.clear", "sheet.command.clear-filter-criteria"),
+    ...ribbon("data.filter.reapply", "sheet.command.re-calc-filter"),
     unavailable("data.filter-view", "Create filter view", "unsupported"),
-    command("data.slicer", "Add a slicer", commands.slicer),
+    ...ribbon("data.slicer", commands.slicer, "Add a slicer"),
+    ...ribbon("data.timeline", "sheet.menu.insert-timeline"),
     "separator",
     command("data.protect", "Protect sheets and ranges", commands.protection, { params: { showDetail: false } }),
     command("data.named-ranges", "Named ranges", commands.namedRanges, { params: { value: "open" } }),
@@ -400,6 +416,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
       blocked: ({ file, server }) => !server || !sharingHere() ? "offline" : !can(file, "canEdit") && "access",
       run: ({ session: current }) => current.proofread.open(),
     },
+    ...ribbon("tools.calculation", "sheets-formula-ui.operation.calculation-options"),
     notificationSettingsEntry<SheetSession>(),
     translateEntry("sheet", "Translate spreadsheet"),
     accessibilityEntry<SheetSession>(),
@@ -420,6 +437,7 @@ export function menus(session: SheetSession): MenuGroup<Context>[] {
 
 // The order and the entries follow the Google Sheets toolbar. Underline is in the Format menu only, as there.
 export function toolbar(session: SheetSession): ToolEntry<Context>[] {
+  const borders = sheetBorders(session);
   const run = (target: CommandRef, params?: object) => commandRun(session, target, params);
   return [
     ...historyTools<SheetSession>(),
@@ -452,9 +470,9 @@ export function toolbar(session: SheetSession): ToolEntry<Context>[] {
     { type: "color", id: "tool.fill", label: "Fill color", icon: PaintBucket,
       run: (context, color) => range(context)?.setBackground(color) ?? false,
       reset: { label: "Reset", run: ({ session }) => session.commands.execute(ResetBackgroundColorCommand.id) } },
-    { type: "menu", id: "tool.borders", label: "Borders", icon: Grid2X2, entries: borders.map(({ type, label, icon }) => ({
-      id: `tool.borders.${type}`, label, icon, run: (context: Context) => range(context)?.setBorder(type, BorderStyleTypes.THIN) ?? false,
-    })) },
+    { type: "menu", id: "tool.borders", label: "Borders", icon: Grid2X2,
+      blocked: ({ file }) => !can(file, "canEdit") ? "access" : !borders && "plugin",
+      panel: (_, close) => borders?.(close) },
     { type: "menu", id: "tool.merge", label: "Merge cells", icon: Merge, primary: merges[0].run,
       entries: merges.map(({ id, label, icon, run }) => ({ id: `tool.merge.${id}`, label, icon, run })) },
     "separator",

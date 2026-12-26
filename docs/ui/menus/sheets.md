@@ -36,7 +36,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | --- | --- | --- | --- |
 | Undo, Redo | Available | Facade `undo`, `redo` | Verified |
 | Cut, Copy, Paste | Available | `CutCommand`, Facade `copy`, `paste` | ⚠ A headless browser has no clipboard permission |
-| Paste special › Values only, Format only | Available | `SheetPasteValueCommand`, `SheetPasteFormatCommand` | ⚠ The same |
+| Paste special › Values only, Format only, Column widths only, All except borders | Available | The four SDK clipboard commands | With a controlled HTML clipboard, Column widths only changed the width to 172 px without inserting a value. All except borders pasted bold text and left out the border. |
 | Delete › Values, rows, columns, Cells and shift up/left | Available | `ClearSelectionContentCommand` and four more commands | Verified |
 | Delete › Notes | Available | `sheet.command.delete-note` | Notes 1 → 0 |
 | Find and replace | Available | `ui.operation.open-replace-dialog` | The dialog has the find and the replace input |
@@ -46,9 +46,13 @@ Compared with Google Sheets, whose menu structure was read from the live product
 
 | Google's entry | Verdict | How, or why not | Verified |
 | --- | --- | --- | --- |
+| Object list | Available | The drawing plugin opens the Layers panel. | Panel opens |
+| Print layout | Editable spreadsheet | Opens the print grid sidebar supplied by Univer. | The sidebar showed paper size, margins, orientation and repeated rows and columns. |
+| Background image | Editable worksheet | Add or delete the background through the native drawing commands. | The image survived reopening. Deleting it cleared the saved background. |
 | Show › Gridlines | Available | `ToggleGridlinesCommand` | Verified |
 | Show › Protected ranges | Available | `sheet-permission.operation.openPanel` | The protection panel opens and lists the sheet's protected ranges, answered by the workspace (PP1) |
 | Show › Crosshair highlight | Added | `sheet.operation.toggle-crosshair-highlight`. Not at Google; follows the reading mode of WPS | `getCrosshairHighlightEnabled()` is true |
+| Show › Crosshair highlight color | Added | The SDK palette uses the active theme. Choosing a color enables the crosshair. | In Chrome at 1170 × 720 with Simplified Chinese menus, the 16 colors fit in 244 × 80 px in Google light and 246 × 82 px in Google dark and both Slack themes. The Show menu reflected the enabled state. |
 | Show › Formula bar, Formulas | Disabled | The SDK has no switch at run time | |
 | Freeze | Available | Facade `setFrozenRows`, `setFrozenColumns`, and `SetSelectionFrozenCommand` | Verified |
 | Group › group and ungroup rows and columns | Available | `sheet.command.outline-selected-rows` and three more commands | A group line appears left of the row numbers and goes after ungrouping |
@@ -65,6 +69,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | Tables | Available | `sheet.operation.open-table-selector` | "Select table range" appears |
 | Chart | Available | Opens `SheetChartDialog` pre-filled with the selected or auto-expanded continuous data range and 45 distinct multi-color miniature chart thumbnails driven by Univer Pro's `ChartThemeService` palette across the full categorized `CHART_TYPE_CATALOG`; inserts via `sheet.command.insert-chart` and opens the native Chart Editor sidebar (`sheet.operation.open-chart-panel`) | Verified |
 | Pivot table | Available | `sheet.operation.open-pivot-table-range-selector-panel` | "Insert pivot table" appears |
+| Pivot chart | Available | With pivot table opens the SDK range and placement dialog. Chart only uses the selected range on the current sheet. | The pivot chart editor shows the selected fields and both chart types persist |
 | Sparkline | Added | `sheet.operation.open-sparkline-selector`. Google uses the `SPARKLINE` function; this follows Excel's entry | The sparkline range selector appears |
 | Image › in cell, over cells | Available | `sheet.command.insert-cell-image`, `sheet.command.insert-float-image` | After a file is chosen `getImages()` is 1, and the cell's data holds the picture |
 | Drawing | Adapted | Opens Univer Pro's categorized shape gallery (`ShapePickerPanel`) via `sheet.command.menu-insert-shape` | Verified |
@@ -73,6 +78,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | Link | Available | `sheet.operation.insert-hyper-link-toolbar` | The link panel opens |
 | Checkbox | Available | `data-validation.command.insert-quick-rule` with explicit `operator: undefined, formula1: undefined, formula2: undefined` (`sheet-validation.ts`) | Verified: toggling produces no validation error |
 | Dropdown | Available | `data-validation.command.addRuleAndOpen` with explicit `operator: undefined`, localized default options and `CUSTOM` render mode (`sheet-validation.ts`) | Verified: selecting options produces no validation error |
+| Date | Added | Date and Date & time use the quick validation rules from Univer. | Reopened the workbook and checked the date rules and time flag. |
 | Comment | Available | `sheet.operation.show-comment-modal` | The comment input appears |
 | Note | Available | `sheet.operation.add-note-popup` | 1 note |
 | Create a canvas, Emoji, Smart chips | Absent | Google's own | |
@@ -81,11 +87,15 @@ Compared with Google Sheets, whose menu structure was read from the live product
 
 | Google's entry | Verdict | How, or why not | Verified |
 | --- | --- | --- | --- |
+| Shape | Selected drawing | Quick styles, Change shape, text and arrangement follow the SDK selection. | Reopened the changed shape and checked its fill. |
+| Slicer | Selected slicer or timeline | The SDK supplies the style gallery, settings and connections for the selected object. | Checked the gallery on a table slicer. |
 | Number › 9 common formats | Available | Facade `setNumberFormat` | Verified |
 | Number › Custom number format | Available | `sheet.operation.open.numfmt.panel` | The number format panel opens |
 | Text, Alignment, Wrapping, Rotation, Font size, Merge cells | Available | Facade methods. Vertical alignment shows its check as well | Verified |
+| Wrapping › Shrink to fit | Editable cell | The SDK supplies the current toggle and `sheet.command.set-shrink-to-fit`. | The saved style includes `stf: 1`. |
 | Convert to table | Available | `sheet.operation.open-table-selector` (`format.convert-to-table`); context-aware disabled with `selection` reason when the range is empty, single-row, merged, or overlaps an existing table or pivot table; cancelling the selector clears without error | Verified |
 | Conditional formatting | Available | `sheet.operation.open.conditional.formatting.panel` | The rule manager opens |
+| Data bar, Icon set | Added | The conditional formatting plugin supplies presets, custom rules and removal by rule type. | Applied both types and checked the saved rules after reopening. |
 | Alternating colors | Available | Opens Google Sheets-style non-modal right-side `AlternatingColorsPanel` (Apply to range, Header/Footer toggles, 12 visual 2×6 palettes, custom color pickers, Remove/Reset); supports both ordinary ranges (`RangeThemeStyle`) and Univer Sheet Tables (`TableManager`, `SetSheetTableCommand`, `AddTableThemeCommand`) | Verified |
 | Clear formatting | Available | `ClearSelectionFormatCommand` | Verified |
 | Theme | Disabled | Not in the SDK | |
@@ -98,7 +108,9 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | Sort range › A to Z, Z to A | Available | `sheet.command.sort-range-asc`, `-desc` | Column A becomes apple, fig, kiwi, pear |
 | Sort range › Advanced range sorting options | Available | `sheet.command.sort-range-custom` | The custom sort dialog ⚠ Only the command's success was confirmed |
 | Create a filter | Available | `sheet.command.smart-toggle-filter`. With a filter in place the label reads "Remove filter" | The filter's range is `A1:C5`, and it is removed when run again |
-| Add a slicer | Available | `sheet.operation.open-slicer-insert-dialog`. The SDK refuses when the selection is not inside a table or a pivot table, and the application says that the selection cannot be used | ⚠ Only the refusal was verified |
+| Clear and recalculate filter conditions | Active criteria | Univer decides when the current filter can be cleared or recalculated. | Recalculation kept Rome hidden. Clearing restored the row and kept the filter range. |
+| Add a slicer | Table or pivot table | Opens the SDK’s field picker for a slicer. | A City slicer linked to a table survived reopening. |
+| Timeline | Eligible date field in a pivot table | Uses the timeline variant of the same field picker. | Disabled on an ordinary range. A Date timeline retained its pivot link after reopening. |
 | Protect sheets and ranges | Available | `sheet-permission.operation.openPanel` | The protection panel opens; a protection made there is kept by the workspace and holds for every way in (PP1; [compared with Google Sheets](../editor.md#protected-parts-pp1)) |
 | Named ranges | Available | `sidebar.operation.defined-name` | The defined names panel opens |
 | Data validation | Available | `data-validation.operation.open-validation-panel` | The rule list panel opens |
@@ -111,6 +123,7 @@ Compared with Google Sheets, whose menu structure was read from the live product
 | Google's entry | Verdict | How, or why not |
 | --- | --- | --- |
 | Spelling | Available (needs workspace server and edit access) | Opens non-modal right-side `SheetSpellingPanel` backed by `office.sheet.proofread` with cell jump, Accept/Ignore and Accept all |
+| Calculation options | Editable spreadsheet | The native dialog configures iteration, maximum iterations and maximum change for this workbook. | Enabled iteration from menu search and reopened the workbook. |
 | Notification settings | Available (needs workspace server) | Opens `FileNotificationDialog` backed by `notifications.subscription.get`/`set` |
 | Translate spreadsheet | Available (needs workspace server and duplicate access) | Opens `TranslateDialog` |
 | Accessibility | Disabled | Not in the SDK |
@@ -126,4 +139,4 @@ The entries and their order are Google Sheets': undo, redo, print, paint format 
 - Both color palettes add "Custom" below Google's 10×8 swatches, which opens the system's color picker.
 - Underline is only under Format › Text, as at Google, with Ctrl/⌘+U.
 
-Short of Google: borders have no line style or color. For paint format only the command's success was confirmed, not the result on another cell ⚠.
+Borders opens Univer’s 15 presets, including diagonal borders, plus Border color and Border style. A thick red outline retained the chosen style and color on all four edges after reopening. For paint format only the command's success was confirmed, not the result on another cell ⚠.

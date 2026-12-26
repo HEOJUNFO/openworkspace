@@ -41,6 +41,29 @@ export function workspaceResearch(prompt: string) {
   return /跨(?:多个?)?(?:文档|文件|应用)|知识图谱|工作(?:区|空间)[中内里]|全局检索|(?:参考|读取|查找|搜索|检索|基于|根据|结合|汇总|对比|查阅|整合|从).{0,80}(?:《|已有|现有|云盘|工作区|知识库|文件|资料库|记录中|多份|两份)|\b(?:knowledge graph|across (?:my |our )?(?:files|documents|apps)|(?:search|read|using|from|based on|combine|compare|summarize)\b.{0,80}\b(?:files?|workspace|existing|documents|drive|knowledge base|reports))\b/iu.test(prompt);
 }
 
+const chineseReview = "\u603b\u7ed3|\u56de\u987e|\u6c47\u603b|\u68b3\u7406|\u76d8\u70b9|\u590d\u76d8", chinesePeriod = "(?:\u8fd9|\u672c|\u4e0a)(?:\u4e00|\u4e2a|\u8fd9)?(?:\u5929|\u65e5|\u5468|\u661f\u671f|\u793c\u62dc|\u6708|\u5b63\u5ea6)|[\u4eca\u6628][\u5929\u65e5]|\u6700\u8fd1|\u8fc7\u53bb[^\u3002\uff1f\\n]{0,4}[\u5929\u5468\u6708]";
+const chineseMine = "(?:\u6211|\u81ea\u5df1|\u672c\u4eba)";
+const chineseWorkReview = new RegExp([
+  // "What did I finish last week": their own doing, not that of a colleague, nor what someone is asked to do for them.
+  `(?<![\u5e2e\u7ed9\u66ff\u8ddf]|\u544a\u8bc9|\u8ba9)${chineseMine}(?!\u7684(?!\u5de5\u4f5c))(?:(?![\u4ed6\u5979\u5b83\u8c01\u8ab0\u4eec\u5011]|\u5927\u5bb6|\u7ecf\u7406|\u7ecf\u7406|\u8001\u677f|\u540c\u4e8b|\u9886\u5bfc|\u5ba2\u6237|\u56e2\u961f|\u90e8\u95e8|\u4e0b\u5c5e|\u7ec4\u5458|\u5bf9\u65b9)[^\u3002\uff1f\\n]){0,16}(?:[\u505a\u5e72\u5fd9\u5b8c\u5904\u6279]\u6210?\u7406?\u4e86|\u5de5\u4f5c(?:\u603b\u7ed3|\u56de\u987e|\u8bb0\u5f55|\u60c5\u51b5))`,
+  `(?:^|(?:${chineseReview})(?:\u4e00\u4e0b|\u4e0b)?)(?:${chinesePeriod})\u90fd?[\u505a\u5e72\u5fd9\u5b8c]\u6210?\u4e86`,
+  // A report by its name alone is their own. One of a colleague or on a topic, and one to send or translate, is a document.
+  `(?:^|[\u5199\u5beb\u51fa\u505a\u53d1\u8d77\u8349\u751f\u6210\u6574\u7406\u51c6\u5907])(?:\u4e00?[\u4efd\u7bc7\u4e0b\u4e2a])?${chineseMine}?\u7684?(?:${chinesePeriod})?\u7684?(?:(?:\u5de5\u4f5c)?[\u65e5\u5468\u6708]\u62a5|\u5de5\u4f5c(?:\u603b\u7ed3|\u56de\u987e|\u5c0f\u7ed3))(?=$|[\\s\\p{P}])`,
+].join("|"), "u");
+/** "Sum up my work of this week" and "this week's work, summed up", unless somebody else stands before the period. */
+const chinesePeriodReview = new RegExp(
+  `(?:${chineseReview})(?:\u4e00\u4e0b|\u4e0b)?${chineseMine}?\u7684?(?:${chinesePeriod})[^\u3002\uff1f\\n]{0,6}(?:\u5de5\u4f5c|\u6210\u679c|\u8fdb\u5c55|\u4ea7\u51fa)|(?<!\u4eec)(?:${chinesePeriod})\u7684?\u5de5\u4f5c[^\u3002\uff1f\\n]{0,6}(?:${chineseReview})`, "u");
+/** A person asking what they themselves did: a review of a day, a week or a month, or a report of their work. */
+export const asksOwnWork = (prompt: string) => chineseWorkReview.test(prompt.trim()) || chinesePeriodReview.test(prompt)
+  || /\bwhat (?:did|have) i (?:do|done|work(?:ed)? on|finish(?:ed)?|complete[d]?|get done|gotten done|achieved?|accomplish(?:ed)?)\b|\bwhat i(?:['\u2019]ve| have)? (?:did|done|worked on|finished|completed|got(?:ten)? done|achieved|accomplished)\b|\b(?:review|recap|summari[sz]e|sum up) my (?:day|week|month|work)\b(?! on\b)|\b(?:draft|write|prepare|create|generate|give me|show me|do) (?:a |my |the )?(?:daily|weekly|monthly) (?:report|review|recap|summary)\b(?!\s+(?:on|about|of|from|by|for (?:the|our)|to)\b)/iu.test(prompt);
+export const ownWorkGuide = [
+  "For what the person did in a period call workbench_activity_summary once with that period before answering. It is their own record of finished tasks, files, approvals and chats.",
+  "Answer in this form and nothing before or after it. First line: the period from firstDay to lastDay as the result gives them. The end you passed is the day after the last one, so never write it.",
+  "Then one part for each kind of work, tasks and approvals first: its name with the count, and under it the titles in latest with their links, tasks and approvals one to a line, files and chats in one line. They are done, so write \"- [title](link)\" and never the checkbox \"- [ ]\" or \"- [x]\". Join a series such as Follow up 1 to 9 into one line, without a subtotal. Give no number for a group you made yourself.",
+  "When earlier is above 0 close that part with a line such as \"and 6 earlier ones\" with exactly that number. The only numbers in the answer are count and earlier, copied from the result: never count, add or subtract. Name a source in partial as incomplete, and say so when nothing was recorded.",
+  "Write plain sentences without emoji, symbols, field names, praise or judgment, and add nothing the record does not show. Read calendar_event_list only when they ask about meetings.",
+].join(" ");
+
 export const researchTools = ["knowledge.search", "knowledge.graph.context", "knowledge.passage.get", "drive.file.lookup"];
 
 export const researchGuide = [

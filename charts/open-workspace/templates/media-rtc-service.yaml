@@ -1,0 +1,30 @@
+{{- if and .Values.media.enabled .Values.media.rtcService.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "open-workspace.media.fullname" . }}-rtc
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: media
+  {{- with .Values.media.rtcService.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.media.rtcService.type }}
+  {{- if .Values.media.rtcService.externalTrafficPolicy }}
+  externalTrafficPolicy: {{ .Values.media.rtcService.externalTrafficPolicy }}
+  {{- end }}
+  ports:
+    {{- range .Values.media.ports }}
+    - name: {{ .name }}
+      port: {{ .port }}
+      targetPort: {{ .port }}
+      protocol: {{ .protocol | default "UDP" }}
+      {{- with .nodePort }}
+      nodePort: {{ . }}
+      {{- end }}
+    {{- end }}
+  selector:
+    {{- include "open-workspace.componentSelector" (dict "root" . "component" "media") | nindent 4 }}
+{{- end }}

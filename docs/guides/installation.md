@@ -174,7 +174,7 @@ Drive and SDK file bytes use the selected store with either database. SQLite kee
 
 ## Automatic Office license
 
-The free Univer license covers `localhost`, `127.*`, `10.*`, `172.*` and `192.*`. These are license patterns. The [LAN HTTPS listener](#https-on-a-private-ipv4-address) accepts private addresses in `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16` ([RFC 1918](https://www.rfc-editor.org/rfc/rfc1918#section-3)). Each device's `localhost` and `127.*` point back to itself. Several people can edit together through one collaboration server. A multi-node license is needed when multiple collaboration servers share editing sessions.
+The free Univer license covers `localhost`, `127.*`, `10.*`, `172.*` and `192.*`. These are license patterns. The [LAN HTTPS listener](#https-on-a-private-ipv4-address) accepts private addresses in `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16` ([RFC 1918](https://www.rfc-editor.org/rfc/rfc1918#section-3)). Each device's `localhost` and `127.*` point back to itself. Several people can edit together through one collaboration server. A multi-node license is needed when multiple collaboration servers share editing sessions. The other terms are in [Univer's free license for designated products](https://univer.ai/legal/free-license-designated-products/), including one free real-time collaboration instance per deployment.
 
 Office uses the host's license first, then the license uploaded in **Admin › Apps › Univer Office settings**. Without either, the server contacts `https://univer.ai/universer-api/license/derivatives/enroll` with the bundled product manifest, a generated public key and a signed proof. It sends no documents or account details. Office saves the installation credentials and license encrypted in the workspace database. It checks for renewal at the time Univer specifies, through the same service's `refresh` endpoint.
 
@@ -271,7 +271,9 @@ Set these variables on the deployment before it starts. Admin › Account › La
 | Variable | Value |
 | --- | --- |
 | `WORKSPACE_I18N_DEFAULT_UI_LOCALE` | The default language of menus and messages. It defaults to `en-US`. |
-| `WORKSPACE_I18N_DEFAULT_FORMAT_LOCALE` | A BCP 47 format locale supported by the runtime, such as `de-DE`. It defaults to `en-US`. |
+| `WORKSPACE_I18N_DEFAULT_FORMAT_LOCALE` | A BCP 47 format locale supported by the runtime, such as `de-DE`. Without it, dates and numbers follow each person's interface language until an administrator or the person chooses a region. |
+| `WORKSPACE_I18N_CURRENCY_DISPLAY` | How amounts show their currency: `symbol`, `narrowSymbol`, `code` or `name`. It defaults to `symbol`. |
+| `WORKSPACE_I18N_DEFAULT_CURRENCY` | The ISO 4217 code new requests, forms and approval templates start with, such as `CNY`. Without it, it follows the format region: `de-DE` gives `EUR`. Existing amounts keep their currency. |
 | `WORKSPACE_TIME_DEFAULT_ZONE` | An IANA time zone, such as `Asia/Tokyo`. It defaults to `UTC`. |
 | `WORKSPACE_I18N_SUPPORTED_UI_LOCALES` | A comma-separated list of interface languages the deployment offers, such as `en-US,zh-CN`. At least one needs a usable pack. |
 | `WORKSPACE_I18N_FALLBACK_UI_LOCALE` | A fallback language with a complete pack. It defaults to `en-US`. |
@@ -332,17 +334,17 @@ The image holds every feature; `docker build --build-arg WORKSPACE_FEATURES=offi
 
 Both examples open the port on the machine itself only. A workspace without accounts (`WORKSPACE_AUTH=local`) lets whoever reaches it in as its owner, so a server for other people sets up accounts first ([accounts.md](accounts.md)), sits behind a proxy with TLS, and uses the [workspace address](#workspace-address) its recipients can reach.
 
-### Publishing images to Aliyun Container Registry
+### Publishing images to a container registry
 
-The manual workflow [`.github/workflows/acr-images.yml`](../../.github/workflows/acr-images.yml) builds and pushes chosen images to Alibaba Cloud Container Registry (ACR). In **Actions › Build and push images to Aliyun ACR › Run workflow**, tick the images to build and enter the tag, or leave it empty for the first seven characters of the commit; each chosen image builds and pushes in a job of its own, so they run in parallel. The images are `open-workspace` from the root `Dockerfile`, and the optional `open-workspace-covers`, `open-workspace-media`, `open-workspace-recorder`, `open-workspace-llm` and `open-workspace-call-voice` from their Dockerfiles under `services/`. Images are built for `linux/amd64` and pushed to `<ACR_REGISTRY>/<ACR_NAMESPACE>/<image>:<tag>`. The run's summary page lists each chosen image, whether it was pushed or its build failed, and the digest of each pushed image. PostgreSQL, Tuwunel and coturn are pulled from upstream and are not built there.
+The manual workflow [`.github/workflows/acr-images.yml`](../../.github/workflows/acr-images.yml) builds and pushes chosen images to a registry. In **Actions › Build and push images › Run workflow**, choose **acr** or **github**, tick the images to build and enter the tag, or leave it empty for the first seven characters of the commit; each chosen image builds and pushes in a job of its own, so they run in parallel. The images are `open-workspace` from the root `Dockerfile`, and the optional `open-workspace-covers`, `open-workspace-media`, `open-workspace-recorder`, `open-workspace-llm` and `open-workspace-call-voice` from their Dockerfiles under `services/`. Images are built for `linux/amd64`. The **acr** target pushes to `<ACR_REGISTRY>/<ACR_NAMESPACE>/<image>:<tag>` and then dispatches the deployment; it needs the ACR settings below. The **github** target pushes to `ghcr.io/<repository owner>/<image>:<tag>` with the workflow's built-in token and does not deploy. The run's summary page lists each chosen image, whether it was pushed or its build failed, and the digest of each pushed image. PostgreSQL, Tuwunel and coturn are pulled from upstream and are not built there.
 
-Set these repository secrets and variables before the first run:
+Set these repository secrets and variables before the first ACR run:
 
 | Name | Kind | Value |
 | --- | --- | --- |
-| `ACR_USERNAME`, `ACR_PASSWORD` | Secret | The ACR credentials |
-| `ACR_REGISTRY` | Variable | The registry host, such as `registry.cn-hangzhou.aliyuncs.com`, without a scheme |
-| `ACR_NAMESPACE` | Variable | The ACR namespace that holds the image repositories |
+| `ACR_USERNAME`, `ACR_PASSWORD` | Secret | The ACR credentials, for the ACR target |
+| `ACR_REGISTRY` | Variable | The registry host, such as `registry.cn-hangzhou.aliyuncs.com`, without a scheme, for the ACR target |
+| `ACR_NAMESPACE` | Variable | The ACR namespace that holds the image repositories, for the ACR target |
 | `FFMPEG_URL`, `FFMPEG_SHA256` | Variable | The LGPL FFmpeg archive and its SHA-256, needed only by the recorder image. Its build also fetches Cisco's OpenH264 module and license from Cisco, with pinned digests. |
 | `VITE_UNIVER_LICENSE` | Secret, optional | Browser license included in the client bundle. Omit it to use the bundled development license. |
 

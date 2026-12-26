@@ -59,11 +59,11 @@ test("a readable calendar approval shows the organization's current name and wai
     await page.reload();
     await expect(page.getByRole("heading", { level: 1, name: "Orion 提议安排日程" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Planning" })).toBeVisible();
-    // Changing the interface translates the label while the all-day date keeps its format region.
-    await expect(page.getByText(/Jan 12, 2027.*全天/)).toBeVisible();
-    await call("localization.preferences.update", { changes: { formatLocale: { value: "zh-CN", expectedVersion: preferences.formatLocale.version } } });
-    await page.reload();
+    // Until somebody chooses a format region the date follows the interface language. A chosen region stays (decision 0144).
     await expect(page.getByText(/2027年1月12日.*全天/)).toBeVisible();
+    await call("localization.preferences.update", { changes: { formatLocale: { value: "en-US", expectedVersion: preferences.formatLocale.version } } });
+    await page.reload();
+    await expect(page.getByText(/Jan 12, 2027.*全天/)).toBeVisible();
     await expect(page.getByText("拟定时间", { exact: true })).toBeVisible();
     await expect(page.getByText("Team", { exact: true })).toBeVisible();
     await expect(page.getByText(/RRULE|A human reviewer must approve/)).toHaveCount(0);

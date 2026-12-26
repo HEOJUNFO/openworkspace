@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: включена аварийная остановка для всей организации",
   "admin.notify.emergencyStop.activatedBody": "Остановку включил пользователь {actor}. Причина: {reason}. Проактивные запуски агента рабочего пространства и автоматические исправления AIOps приостановлены.",
   "admin.notify.emergencyStop.lifted": "Аварийная остановка для организации отменена",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "Остановку отменил пользователь {actor}{note}. Проактивные запуски агента рабочего пространства и проверки AIOps можно возобновить.",
   "admin.notify.incident.opened": "Сбой в работе ({severity}): {title}",
   "admin.notify.incident.openedBody": "Сбой компонента {component} направлен пользователям с правом {privilege}. Для диагностики откройте центр оповещений в консоли администратора.",

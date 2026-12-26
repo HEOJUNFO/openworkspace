@@ -23,7 +23,7 @@ async function callCap(id: string, input: object) {
   return { status: res.status, body: await res.json().catch(() => ({})) };
 }
 
-test("correlated incidents appear on Admin Home and Alert Center with diagnosis, confirmed remediation, and daily patrol", async ({ page }) => {
+test("correlated incidents appear on Admin Home and Alert Center with diagnosis, confirmed remediation, and daily patrol", async ({ page, request }) => {
   // Isolate from any incidents left open by earlier specs sharing the dev E2E server.
   const clearOpenIncidents = async () => {
     for (const state of ["open", "investigating", "mitigated"] as const) {
@@ -105,7 +105,21 @@ test("correlated incidents appear on Admin Home and Alert Center with diagnosis,
     await expect(row).toContainText("P0");
     await row.getByRole("button", { name: "Resolve" }).click();
     await expect(section).toContainText("Incident resolved.");
+
+    // A generated title follows the reader's language. A title supplied by the caller stays as written.
+    const batch = await callCap("admin.incident.correlate", {
+      signals: [
+        { kind: "mail.bounce_spike", title: "Bounce spike", severity: "p1", occurredAt: now },
+        { kind: "mail.tls_expiring", title: "Certificate expiry", severity: "p1", occurredAt: now },
+      ],
+    });
+    expect(batch.status).toBe(200);
+    await setLanguage(request, "ja-JP");
+    await page.reload();
+    await expect(section.locator(`tr[data-incident-id="${batch.body.incident.id}"]`)).toContainText("メール配信インシデント（関連シグナル: 2 件）");
+    await expect(qRow).toContainText("Transient worker backlog");
   } finally {
+    await resetPreferences({ request });
     await clearOpenIncidents();
   }
 });

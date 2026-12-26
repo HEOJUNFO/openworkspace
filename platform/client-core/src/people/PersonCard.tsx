@@ -94,8 +94,9 @@ export function PersonCard({ card, onOpenPerson, limited }: { limited?: boolean;
   const visibleActions = usePersonActions(limited || card.kind === "label" ? undefined : card as DirectoryCard, session);
   const sections = limited || card.kind === "label" ? [] : personSections(card as DirectoryCard, servicesOff);
 
-  const inline = sections.filter(section => !section.detail);
+  const inline = sections.filter(section => "Component" in section);
   const directory = !limited && card.kind === "person" && (!source || source === "directory");
+  const fields = directory && session?.principal ? sections.filter(section => "Fact" in section) : [];
   const links = directory && session?.principal && session.principal.user.id !== card.id
     ? sections.flatMap(({ id, detail }) => detail ? [{ id, ...detail }] : []) : [];
   const selected = links.find(section => section.id === detail?.id);
@@ -176,6 +177,7 @@ export function PersonCard({ card, onOpenPerson, limited }: { limited?: boolean;
         ? <li className="pc-fact">{translateParts("workspace.people.organization", { organization: <UserText key="org">{organizationName}</UserText> })}</li>
         : company && <li className="pc-fact">{translateParts("workspace.people.company", { company: <UserText key="company">{company}</UserText> })}</li>)}
       {phone && <li className="pc-fact">{translateParts("workspace.people.phone", { phone: <bdi key="phone">{phone}</bdi> })}</li>}
+      {fields.map(({ id, Fact }) => <Suspense key={id} fallback={null}><Fact card={card as DirectoryCard}/></Suspense>)}
       {!isErased && card.departmentPath && <li className="pc-fact">{translateParts("workspace.people.department", {
         department: departmentId && department
           ? <button key="department" type="button" className="pc-link" title={card.departmentPath} aria-expanded={!!detail?.department}
@@ -203,7 +205,7 @@ export function PersonCard({ card, onOpenPerson, limited }: { limited?: boolean;
     {inline.length > 0 && <div className="pc-sections">
       {inline.map((section) => <section.Component key={section.id} card={card as DirectoryCard}/>)}
     </div>}
-    {(groups.length > 0 || visibleActions.length > 0 || (!isFormer && email) || (!isFormer && source === "other" && contactId && !inPersonalContacts)) && <div className="pc-actions">
+    {(groups.length > 0 || visibleActions.length > 0 || fields.length > 0 || (!isFormer && email) || (!isFormer && source === "other" && contactId && !inPersonalContacts)) && <div className="pc-actions">
       {visibleActions.map((action) => {
         const Icon = action.icon;
         const label = t(action.label);
@@ -212,6 +214,7 @@ export function PersonCard({ card, onOpenPerson, limited }: { limited?: boolean;
           {Icon ? <Icon size={20}/> : label}
         </button>;
       })}
+      {fields.map(({ id, Action }) => <Suspense key={id} fallback={null}><Action card={card as DirectoryCard}/></Suspense>)}
       {!isFormer && source === "other" && contactId && !inPersonalContacts && <button type="button" className="pc-action" disabled={adding || added} onClick={() => void promoteOther()}
         aria-label={added ? t("workspace.people.addedToContacts") : t("workspace.people.addToContacts")}>
         {added ? <Check size={20}/> : <UserPlus size={20}/>}
@@ -225,7 +228,7 @@ export function PersonCard({ card, onOpenPerson, limited }: { limited?: boolean;
         onClick={() => { void navigator.clipboard?.writeText(email).then(() => setCopied(true), () => undefined); }}>
         {copied ? <Check size={20}/> : <Copy size={20}/>}
       </button>}
-      <span className="sr-only" role="status">{copied ? t("workspace.people.copied") : ""}</span>
+      {!isFormer && email && <span className="sr-only" role="status">{copied ? t("workspace.people.copied") : ""}</span>}
     </div>}
     {detail && <DetailPanel key={detail.department ?? detail.id} title={detail.title} back={back}>
       <Suspense fallback={<LoadingBar label={t("workspace.picker.loading")}/>}>
@@ -584,12 +587,13 @@ function PersonTrigger({ id, entry, label, embedded, onActivate, positionCard, f
 /**
  * A compact inline avatar + name trigger that opens the person's full card on click, hover, or keyboard activation.
  */
-export function PersonChip({ id = "", name, picture, email, size = 24, className = "", avatarOnly, defer, embedded }: {
+export function PersonChip({ id = "", name, picture, email, size = 24, className = "", avatarOnly, defer, embedded, positionCard }: {
   id?: string; name?: string; picture?: string; email?: string; size?: number; className?: string; avatarOnly?: boolean; defer?: boolean; embedded?: boolean;
+  positionCard?: PersonNameProps["positionCard"];
 }) {
   const entry = name || email ? { name: name || email!, picture, email } : undefined;
   const chipStyle = size !== 24 ? ({ "--pc-avatar-size": `${size}px` } as CSSProperties) : undefined;
-  return <PersonName id={id} entry={entry} defer={defer} embedded={embedded} chip={{ size, avatarOnly }}
+  return <PersonName id={id} entry={entry} defer={defer} embedded={embedded} positionCard={positionCard} chip={{ size, avatarOnly }}
     className={["pc-chip", avatarOnly && "pc-face", className].filter(Boolean).join(" ")} style={chipStyle}/>;
 }
 

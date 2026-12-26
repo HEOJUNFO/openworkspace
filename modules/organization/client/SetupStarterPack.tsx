@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { refreshSession, switchWorkspace, useSession } from "@open-workspace/client-core/account";
+import type { AdminPageProps } from "@open-workspace/client-core/admin";
 import { prepareFileCovers } from "@open-workspace/client-core/covers";
 import { ConfirmAction } from "@open-workspace/client-core/shell";
 import { Button } from "@open-workspace/client-core/ui/Button";
@@ -7,6 +8,7 @@ import { Checkbox } from "@open-workspace/client-core/ui/Checkbox";
 import { Building, Folder, ListChecks, Sparkles } from "@open-workspace/client-core/ui/icons";
 import { Select, SelectControl } from "@open-workspace/client-core/ui/Select";
 import { loadLocale, localeNames, useT } from "@open-workspace/client-core/i18n";
+import { displayTimeZone } from "@open-workspace/client-core/localization";
 import type { SetupStepProps } from "@open-workspace/client-core/setup";
 import { interfaceLanguages } from "@open-workspace/core/localization";
 import { localizationSettingKeys } from "@open-workspace/core/localization-settings";
@@ -22,6 +24,7 @@ import {
   starterPackComponents,
   starterTeamSize,
   type AppliedStarterPack,
+  type DemoShareStatus,
   type StarterPackComponent,
   type StarterPackId,
   type StarterPackLanguage,
@@ -29,6 +32,7 @@ import {
   type StarterPackPreview,
 } from "@open-workspace/core/starter-packs";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
+import DemoShare from "./DemoShare";
 import { CreateOrganization } from "./Organizations";
 import { CaseReview, ReviewFiles, reviewFiles, StarterPackDemo, StarterPackExample, StarterPackMarks, StarterTeamPanel } from "./StarterPackDemo";
 import { capability, Failure, Heading, useDate, useReader, useRefusal } from "./shared";
@@ -121,9 +125,11 @@ interface StarterPackSummaryRow {
   simulatedCompanyId?: string;
   counts: StarterPackPreview["counts"];
   applied?: AppliedStarterPack;
+  sharing?: DemoShareStatus;
 }
 
 interface StarterPackManagerProps {
+  fromCalls?: string;
   /** Present when rendered inside the first-run Setup frame. */
   onApplied?: (applied: AppliedStarterPack) => void;
   /** Optional "Later" handler from the Setup frame. */
@@ -162,8 +168,8 @@ function componentItemsFor(
 function totalTrackedCount(applied: AppliedStarterPack): number {
   const r = applied.resources;
   const team = r.team;
-  const teamItems = team ? team.memberIds.length + team.eventIds.length + team.directIds.length
-    + [team.spaceId, team.groupId, team.projectId, team.flowId].filter(Boolean).length : 0;
+  const teamItems = team ? team.memberIds.length + team.eventIds.length + team.directIds.length + (team.projectIds?.length ?? 0) + (team.requestIds?.length ?? 0)
+    + [team.spaceId, team.roomId, team.groupId, team.projectId, team.flowId].filter(Boolean).length : 0;
   return (
     teamItems
     + r.departmentIds.length
@@ -180,7 +186,7 @@ function totalTrackedCount(applied: AppliedStarterPack): number {
  * Reusable starter pack selector, live component previewer, and applied-pack cleanup panel.
  * Used both inside the Setup wizard (`SetupStarterPack`) and in Admin › Account › Starter packs.
  */
-export function StarterPackManager({ onApplied, later, inSetup = false }: StarterPackManagerProps) {
+export function StarterPackManager({ onApplied, later, inSetup = false, fromCalls }: StarterPackManagerProps) {
   const t = useT();
   const [defaultLocale, setDefaultLocale] = useState<string>(DEFAULT_STARTER_PACK_LOCALE);
   const [languageOverride, setLanguageOverride] = useState<string>();
@@ -358,7 +364,8 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
       const applied = await capability<AppliedStarterPack>(starterPackCapabilities.apply.id, {
         packId: effectivePackId,
         components: effectiveComponents,
-        ...(withTeam ? { withTeam } : {}),
+        // A new account has no time zone of its own yet; the sample's days are this device's.
+        ...(withTeam ? { withTeam, timeZone: displayTimeZone() } : {}),
         locale,
       });
       if (controller.signal.aborted) return;
@@ -625,6 +632,8 @@ export function StarterPackManager({ onApplied, later, inSetup = false }: Starte
                       })}
                     </small>
                   </div>
+                  {!inSetup && reader.administrator && pack.sharing && <DemoShare key={fromCalls} applied={record} sharing={pack.sharing}
+                    adminPage fromCalls={record.resources.team?.memberIds.find(id => id === fromCalls)}/>}
                   {active?.packId !== pack.id && reviewFiles(record, reader.id) && (
                     <Button onClick={() => {
                       setReviewId(pack.id);
@@ -884,15 +893,16 @@ export default function SetupStarterPack({ done, later }: SetupStepProps) {
 }
 
 /** Standalone Admin console page (Admin › Account › Starter packs) for applying or removing packs. */
-export function StarterPackAdminPage() {
+export function StarterPackAdminPage({ route }: AdminPageProps) {
   const t = useT();
+  const fromCalls = new URLSearchParams(route).get("fromCalls") ?? undefined;
   return (
     <>
       <Heading
         title={t("organization.setup.starterPack.title")}
         lead={t("organization.setup.starterPack.description")}
       />
-      <StarterPackManager/>
+      <StarterPackManager fromCalls={fromCalls}/>
     </>
   );
 }

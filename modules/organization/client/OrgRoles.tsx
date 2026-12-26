@@ -1,7 +1,7 @@
 import { DepartmentSelect } from "@open-workspace/client-core/people/DepartmentPicker";
 import { PeopleSelect } from "@open-workspace/client-core/people/PeoplePicker";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
-import { displayMoney } from "@open-workspace/client-core/localization";
+import { defaultCurrency, displayMoney } from "@open-workspace/client-core/localization";
 import { useEffect, useMemo, useState } from "react";
 import type { AdminPageProps } from "@open-workspace/client-core/admin";
 import { useT } from "@open-workspace/client-core/i18n";
@@ -362,7 +362,7 @@ function OrgRoleDialog({ role, onClose, onSaved }: {
   const [name, setName] = useState(role?.name ?? "");
   const [description, setDescription] = useState(role?.description ?? "");
   const [limitAmount, setLimitAmount] = useState(role?.approvalLimit ? String(role.approvalLimit.amount) : "");
-  const [limitCurrency, setLimitCurrency] = useState(role?.approvalLimit?.currency ?? "USD");
+  const [limitCurrency, setLimitCurrency] = useState(role?.approvalLimit?.currency ?? defaultCurrency());
 
   const parsedLimit = (): ApprovalLimit | null | undefined => {
     const trimmed = limitAmount.trim();

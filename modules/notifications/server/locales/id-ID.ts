@@ -1,4 +1,9 @@
 export default {
+  "notifications.notice.delivery.upgrade": "Pengiriman dihentikan setelah peningkatan karena daftar penerima semula tidak dapat diverifikasi. Periksa siapa yang sudah menerima pengumuman sebelum mengirim ulang.",
+  "notifications.notice.delivery.audience": "Penerima berubah. Tinjau kembali pengumuman.",
+  "notifications.notice.delivery.author": "Penulis tidak lagi dapat mengirim pengumuman.",
+  "notifications.notice.delivery.cancelled": "Pengiriman dibatalkan.",
+  "notifications.notice.delivery.stopped": "Pengiriman dihentikan. Periksa izin dan pengumuman sebelum mencoba lagi.",
   "notifications.request.review": "{who} meminta peninjauan perubahan pada “{name}”",
   "notifications.attention.custom": "{text}",
   "notifications.attention.handover.title": "Dialihkan: {title}",

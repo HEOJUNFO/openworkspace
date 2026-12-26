@@ -6,6 +6,7 @@ import { calendarDays } from "@open-workspace/intl/time";
 import type { ApprovalsServiceOptions } from "./service.ts";
 import type { StoredApprovalStep } from "./repository.ts";
 import { classificationOf, categoryMatches } from "./classification.ts";
+import { requestsWithSteps } from "./reading.ts";
 
 type Groups = Map<string, ApprovalMeasure>;
 function measure(id = "", name = ""): ApprovalMeasure {
@@ -105,13 +106,7 @@ export async function aggregateApprovals(
         dateFrom, dateTo, templateId: filter.templateId, status: filter.state, after, limit: 200,
       });
       if (!page.length) break;
-      const steps = new Map<string, StoredApprovalStep[]>();
-      for (const s of await repository.listStepsByRequests(workspace, page.map(r => r.id))) {
-        if (!steps.has(s.requestId)) steps.set(s.requestId, []);
-        steps.get(s.requestId)!.push(s);
-      }
-      for (const r of page) {
-        const chain = steps.get(r.id) ?? [];
+      for (const { request: r, steps: chain } of await requestsWithSteps(repository, workspace, page)) {
         record(classificationOf(r), r.requesterDepartmentId, r.status, r.createdAt, r.completedAt,
           chain.find(s => s.status === "active")?.dueAt, r.templateId ?? undefined, chain);
       }

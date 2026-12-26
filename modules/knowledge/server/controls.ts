@@ -1,14 +1,46 @@
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
-import type { IndexingTarget } from "@open-workspace/core/knowledge";
+import type { IndexingProgress, IndexingTarget } from "@open-workspace/core/knowledge";
 import { administers } from "@open-workspace/core/organization";
 import { grantedAdminPrivilege, stripAdminPrivilege, type AdminPrivilegeService } from "@open-workspace/server-core/admin-roles";
 import type { IndexedSource, IndexingControls } from "@open-workspace/server-core/knowledge";
 import type { Memberships } from "@open-workspace/server-core/memberships";
+import type { Tasks } from "@open-workspace/server-core/tasks";
 import type { KnowledgeRepository } from "./repository.ts";
 
+/** Inspect only the bounded recent queue window. Do not read the originals or expose worker errors or identities. */
+export async function recentIndexing(tasks: Tasks, sources: ReadonlyMap<string, IndexedSource>, target: IndexingTarget, context: ExecutionContext) {
+  const reader = stripAdminPrivilege(context);
+  if (!tasks.recentResourceWork || reader.actor.kind !== "person" || reader.actor.agent || reader.delegation ||
+    (!reader.scopes.includes("admin") && !administers(reader.role))) return;
+  const work = await tasks.recentResourceWork(reader.workspace, "knowledge.index", "knowledge.resource.index");
+  const progress: IndexingProgress = { completed: 0, failed: 0, pending: 0 };
+  for (const [type, source] of sources) {
+    if (source.module !== target.module || source.private) continue;
+    const jobs = work.filter(job => job.resource.type === type);
+    if (!jobs.length) continue;
+    const revisions = await source.readableRevisions(reader, jobs.map(job => job.resource), "candidate");
+    for (const [index, job] of jobs.entries()) {
+      if (!revisions[index]) continue;
+      const selected = target.place;
+      if (selected) {
+        const current = await source.metadata?.(job.resource);
+        if (!current || current.revision !== revisions[index] || !current.places.some(place =>
+          place.workspace === reader.workspace && place.type === selected.type && place.id === selected.id)) continue;
+      }
+      if (job.state === "done") {
+        progress.completed++;
+        if (job.endedAt) progress.lastCompleted = Math.max(progress.lastCompleted ?? 0, job.endedAt);
+      } else if (job.state === "failed") progress.failed++;
+      else if (job.state !== "cancelled") progress.pending++;
+    }
+  }
+  return progress;
+}
+
 export function indexingControls(store: KnowledgeRepository, sources: () => readonly Pick<IndexedSource, "module" | "indexingPlace">[], memberships: Memberships | undefined,
-  changed: (context: ExecutionContext, target: IndexingTarget, enabled: boolean, version: number) => Promise<void>, adminPrivileges?: AdminPrivilegeService): IndexingControls {
+  changed: (context: ExecutionContext, target: IndexingTarget, enabled: boolean, version: number) => Promise<void>, adminPrivileges?: AdminPrivilegeService,
+  progress?: (target: IndexingTarget, context: ExecutionContext) => Promise<IndexingProgress | undefined>): IndexingControls {
   function admin(context: ExecutionContext) {
     if (!context.scopes.includes("admin") && !administers(context.role)) throw new WorkspaceError("forbidden", "Only organization administrators manage indexing.");
   }
@@ -26,7 +58,9 @@ export function indexingControls(store: KnowledgeRepository, sources: () => read
   }
   const inspect: IndexingControls["inspect"] = async (input, context) => {
     const { scope, places } = await target(input, context);
-    return { ...await store.scopeState(scope), effective: await store.enabled(context.workspace, input.module, places) };
+    const effective = await store.enabled(context.workspace, input.module, places);
+    const recent = effective && input.includeProgress ? await progress?.(input, context) : undefined;
+    return { ...await store.scopeState(scope), effective, ...(recent ? { progress: recent } : {}) };
   };
   return {
     modules(context) {

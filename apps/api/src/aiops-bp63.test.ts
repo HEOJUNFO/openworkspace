@@ -465,8 +465,22 @@ copilotScenario(
     const svcLift = await capability(aiopsCapabilities.emergencyStopLift.id, {}, svcAdmin);
     assert.equal(svcLift.status, 403);
 
-    // Super admin lifts Emergency Stop.
-    const lifted = await ok<EmergencyStopState>(aiopsCapabilities.emergencyStopLift.id, { note: "All clear" }, ada);
+    // System text follows the recipient. Notes, even the former English default, belong to the author.
+    await ok("localization.preferences.update", { changes: { uiLocale: { value: "zh-CN", expectedVersion: 0 } } }, secAdmin);
+    const oldDefault = "Lifted from Admin Alert Center";
+    const lifted = await ok<EmergencyStopState>(aiopsCapabilities.emergencyStopLift.id, { note: oldDefault }, ada);
+    assert.equal(lifted.reason, oldDefault);
+    async function liftNotices() {
+      const inbox = await ok<{ notifications: { title: string; body: string }[] }>(
+        "notifications.notification.list", { limit: 20 }, secAdmin,
+      );
+      return inbox.notifications.filter(item => item.title === "组织级紧急停止已解除").map(item => item.body);
+    }
+    assert.ok((await liftNotices()).some(body => body.includes(`解除（${oldDefault}）。`)));
+    await ok(aiopsCapabilities.emergencyStopActivate.id, { reason: "Check empty note" }, ada);
+    const noNote = await ok<EmergencyStopState>(aiopsCapabilities.emergencyStopLift.id, { note: "  " }, ada);
+    assert.equal(noNote.reason, "Check empty note");
+    assert.ok((await liftNotices()).some(body => body.includes("解除。")));
     assert.equal(lifted.active, false);
     assert.equal(lifted.liftedBy, "ada");
 
@@ -561,6 +575,32 @@ copilotScenario(
     const notices = inbox.notifications.filter(item => item.app === "admin").map(item => item.title);
     assert.ok(notices.some(title => title.includes("运维事件") && title.includes("磁盘")), JSON.stringify(notices));
     assert.ok(notices.some(title => title.includes("运维预测") && title.includes("磁盘")), JSON.stringify(notices));
+
+    // An opening title follows the reader across list and detail, without rewriting the evidence or timeline.
+    const listed = await ok<Incident[]>(aiopsCapabilities.incidentList.id, { component: "storage" }, storageAdmin);
+    const disk = listed.find(item => item.evidence.some(signal => signal.kind === "disk.exhaustion_predicted"));
+    assert.ok(disk);
+    assert.match(disk.title, /磁盘/);
+    const read = async (id: string, who: Headers) => (await ok<{ incident: Incident }>(aiopsCapabilities.incidentGet.id, { id }, who)).incident;
+    const original = await read(disk.id, ada);
+    assert.equal(original.title, diskPred.title);
+    assert.equal((await read(disk.id, storageAdmin)).title, disk.title);
+    assert.deepEqual(disk.evidence, original.evidence);
+    assert.deepEqual(disk.timeline, original.timeline);
+
+    // Even a signal copying the patrol's source, title and metadata cannot opt in to title translation.
+    const literal = await ok<CorrelateSignalsResult>(aiopsCapabilities.incidentCorrelate.id, {
+      signals: [{
+        kind: "disk.exhaustion_predicted",
+        component: "storage",
+        correlationKey: "literal:disk",
+        source: "patrol",
+        title: original.title,
+        details: original.timeline[0].detail,
+      }],
+    }, ada);
+    assert.ok(literal.created);
+    assert.equal((await read(literal.incident.id, storageAdmin)).title, original.title);
 
     // Verify patrol history is persisted.
     const history = await ok<PatrolRun[]>(aiopsCapabilities.patrolList.id, { limit: 10 }, ada);

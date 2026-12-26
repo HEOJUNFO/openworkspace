@@ -224,6 +224,10 @@ for (const engine of ["sqlite", "postgres"] as const) {
 
     // Toggling `policies` ON unlocks `projects.policy.*`, then toggling back OFF blocks it again.
     await okHttp(FEATURE_SUITE_CAPABILITIES.set, { suiteId: "policies", enabled: true }, admin);
+    const stale = await ws.capability(FEATURE_SUITE_CAPABILITIES.set, {
+      suiteId: "policies", enabled: false, expectedRevision: listed0.revision,
+    }, admin);
+    assert.equal(stale.status, 409);
     const other = await okHttp<ResolvedFeatureSuitesState>(FEATURE_SUITE_CAPABILITIES.list, {}, adminB);
     assert.equal(suiteById(other, "policies").enabled, false);
     const policyOnRes = await okHttp<{ policies: unknown[] }>("projects.policy.inForce", {}, admin);

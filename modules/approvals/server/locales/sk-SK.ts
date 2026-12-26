@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "Zamietnuť",
   "approvals.attention.overdue": "Krok schválenia je po termíne.",
   "approvals.attention.today": "Termín kroku schválenia je dnes.",
+  "approvals.attention.question": "Schváliť „{title}“?",
   "approvals.error.selfLink": "Žiadosť nemôže odkazovať sama na seba.",
   "approvals.error.attachment": "Vyberte súbor na priloženie.",
   "approvals.error.requestMissing": "Žiadosť o schválenie sa nenašla alebo na jej zobrazenie nemáte právo.",

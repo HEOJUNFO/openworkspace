@@ -7,7 +7,8 @@ import type { EventDefinition } from "./event.ts";
 
 export const MIN_SEAT_LIMIT = 1;
 export const MAX_SEAT_LIMIT = 300;
-export const DEFAULT_SEAT_LIMIT = 300;
+// Zero means there is no administrator-defined limit. Positive values enable the capacity policy.
+export const DEFAULT_SEAT_LIMIT = 0;
 export const DEFAULT_SEAT_WARNING_PERCENT = 80;
 export const MIN_SEAT_WARNING_PERCENT = 50;
 export const MAX_SEAT_WARNING_PERCENT = 99;
@@ -39,7 +40,7 @@ export interface SeatOverview {
   enforcement: SeatEnforcement;
   warningPercent: number;
   activeSeats: number;
-  availableSeats: number;
+  availableSeats: number | null;
   overLimitBy: number;
   utilizationPercent: number;
   status: SeatStatus;
@@ -57,6 +58,7 @@ export interface SeatOverview {
 }
 
 export function seatStatusOf(activeSeats: number, limit: number, warningPercent: number): SeatStatus {
+  if (limit === 0) return "ok";
   if (activeSeats > limit) return "over_limit";
   if (activeSeats === limit) return "at_limit";
   const percent = limit > 0 ? Math.round((activeSeats / limit) * 100) : 100;
@@ -151,7 +153,7 @@ export const seatEvents: readonly EventDefinition[] = [{
     type: "object",
     required: ["limit", "enforcement", "warningPercent"],
     properties: {
-      limit: { type: "integer", description: "Configured licensed seat limit (1 to 300)." },
+      limit: { type: "integer", description: "Optional seat limit (0 for unlimited, 1 to 300 for a managed cap)." },
       enforcement: { enum: [...seatEnforcements], description: "Whether the seat cap blocks or warns." },
       warningPercent: { type: "integer", description: "Utilization threshold percentage for warnings." },
     },

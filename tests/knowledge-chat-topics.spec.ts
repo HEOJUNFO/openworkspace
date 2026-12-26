@@ -52,6 +52,7 @@ test("a member follows a Chat topic to its message and controls recommendations 
     const message = await call("chat.message.send", { conversation: space.id, text: quote });
     await expect.poll(async () => (await call("knowledge.entity.search", { type: "Topic", query: "Jasperite" })).entities.length).toBe(1);
     await page.goto(site.origin + "/#/admin/knowledge");
+    await page.getByRole("button", { name: /Advanced settings · OCR/ }).click();
     const catalog = page.getByRole("region", { name: "Knowledge ontology" });
     await catalog.getByLabel("Entity type or relation").selectOption("Topic");
     await catalog.getByLabel("Search your accessible examples").fill("Jasperite");
@@ -82,6 +83,7 @@ test("a member follows a Chat topic to its message and controls recommendations 
       await expect.poll(async () => (await call("knowledge.entity.search", { type: "Topic", query: "Jasperite" })).entities.length).toBe(messages.size);
     }
     await page.goto(site.origin + "/#/admin/knowledge");
+    await page.getByRole("button", { name: /Advanced settings · OCR/ }).click();
     const recurring = page.getByRole("region", { name: "Recurring topics", exact: true });
     await expect(recurring).toContainText("3 readable messages");
     const links = recurring.getByRole("link");
@@ -93,6 +95,7 @@ test("a member follows a Chat topic to its message and controls recommendations 
     await links.first().click();
     await expect(page.locator(`[data-message="${picked}"]`)).toContainText(messages.get(picked)!);
     await page.goto(site.origin + "/#/admin/knowledge");
+    await page.getByRole("button", { name: /Advanced settings · OCR/ }).click();
     await expect(recurring).toContainText("3 readable messages");
     await test.info().attach("recurring-topic-sources", { body: await recurring.screenshot(), contentType: "image/png" });
     await recurring.getByRole("button", { name: "Create type draft" }).click();

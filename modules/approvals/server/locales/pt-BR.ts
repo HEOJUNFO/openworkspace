@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "Rejeitar",
   "approvals.attention.overdue": "A etapa de aprovação está atrasada.",
   "approvals.attention.today": "A etapa de aprovação vence hoje.",
+  "approvals.attention.question": "Aprovar “{title}”?",
   "approvals.error.selfLink": "Uma solicitação não pode ser vinculada a si mesma.",
   "approvals.error.attachment": "Escolha um arquivo para anexar.",
   "approvals.error.requestMissing": "Solicitação de aprovação não encontrada ou sem permissão para visualizá-la.",

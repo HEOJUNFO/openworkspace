@@ -133,6 +133,14 @@ An organization may structure its members into a rooted tree of departments insi
   - Org chart & enhanced person card (`organization.orgchart.get`, `organization.people.get`, `PersonCard`, `OrgChart.tsx`): returns reporting chain up to root, peers, expandable direct reports, primary/secondary departments and department heads under `organization.directoryVisibility` and cross-org isolation.
   - CSV dry-run import (`organization.department.import.csv`) and SCIM 2.0 enterprise mapping (`mapScimDepartmentPath`, `mapScimEnterpriseUser`, `MEMBERSHIPS.applyScimEnterpriseUser`): guards against oversized CSVs and spreadsheet formula injection, previews exact creates/updates/moves/warnings/errors with zero writes on `dryRun: true`, applies atomically and idempotently on `dryRun: false` within delegated scopes, and maps SCIM 2.0 `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User` fields into the department tree and member profile.
 
+## Sample team sign-in (BP70, discuss)
+
+The installer grants sample members editor access to the three files it creates. It adds those IDs as internal attendees to the two sample events and as contributors on the project. Existing installations retain their grants. Identity asks the memberships port for the roster of the exact installed space before issuing a temporary password. The workspace uses its normal Chat, Calendar, project and Office services for all participants.
+
+Directory activation attaches the employee’s email to the same identity. Template cleanup checks the installed IDs against current membership and checks again inside the member removal transaction with `onlyIfUnclaimed`. It keeps activated employees and their direct chats. The case resources still follow their own removal rules.
+
+The administrative `organization.starterpack.share` command stores only the current administrator’s prompt preference. Loopback addresses allow manual sharing from Workbench and Admin without changing that preference. The Calls link selects an installed team by member ID. Only an explicit copy request issues a password. Saved extension assignments come from the administrator’s phone settings, even when that administrator has no extension. On other hosts, closing keeps a shortcut in Workbench and the conversation. Hiding removes both until reinstallation. The administrator can always reopen the dialog through Starter packs when workspace accounts are enabled. Identity handles issuance and revocation through its same-origin account route. No credentials enter the pack, a capability or its events.
+
 ## Open
 
 - **A dictionary for readings.** Readings are given by hand today. A dictionary could supply missing readings and initials. Whether to add one and which to use under decision 0019 remain open.

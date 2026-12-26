@@ -2,8 +2,10 @@ import { compactEvidence, modelBatches } from "@open-workspace/server-core/model
 import { randomBytes } from "node:crypto";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
+import { defaultCurrencyOf } from "@open-workspace/core/localization";
 import {
   formQuestionTypes,
+  questionInCurrency,
   type FormDefinition,
   type FormQuestion,
   type FormResponseView,
@@ -99,13 +101,14 @@ const draftedQuestionSchema = {
 
 const dateInstructions = "Never invent calendar dates or years for an event. Unless the author supplied dates, use days of the week, relative times or a date input.";
 
-const questionInstructions = [
+const questionInstructions = (context: ExecutionContext) => [
   dateInstructions,
   "Respond as JSON in the language requested, otherwise match the user's prompt or form. Use null for inapplicable fields.",
   `Allowed question types: ${formQuestionTypes.join(", ")}.`,
   "Give choice questions distinct options. For multiple_choice_grid and checkbox_grid provide both gridRows and gridColumns as lists of labels.",
   "Stars, thumbs and hearts always use type rating, ratingMax (3 to 10) and ratingIcon (star, thumb or heart). For example, a five-star rating (五星评分) has type rating, ratingMax 5, ratingIcon star and null gridRows, gridColumns and options. Use linear_scale only for numeric scales with scaleMin (0 or 1), scaleMax (2 to 10) and endpoint labels.",
-  "For currency and line_items use a three-letter currencyCode. For quizzes give points and exact answer labels, never option indexes. Use null for manually graded answers.",
+  `For currency and line_items use a three-letter currencyCode, ${defaultCurrencyOf(context.localization)} unless the author names another.`,
+  "For quizzes give points and exact answer labels, never option indexes. Use null for manually graded answers.",
 ].join(" ");
 
 export const draftFormOutputSchema = {
@@ -169,7 +172,7 @@ function questionKey(title: string): string {
   return title.normalize("NFKC").trim().toLowerCase().replace(/[?!.]+$/, "");
 }
 
-function sanitizeDraftedQuestions(rawList: unknown, quiz: boolean, locale?: string, form?: FormDefinition, errorLocale = locale) {
+function sanitizeDraftedQuestions(rawList: unknown, quiz: boolean, currency: string, locale?: string, form?: FormDefinition, errorLocale = locale) {
   const sections: FormSection[] = [];
   const questions: FormQuestion[] = [];
   const seen = new Set(form?.questions.map((q) => questionKey(q.title)));
@@ -250,7 +253,7 @@ function sanitizeDraftedQuestions(rawList: unknown, quiz: boolean, locale?: stri
       q.sectionId = section.id;
     }
     do { q.id = `q-${++number}`; } while (ids.has(q.id));
-    questions.push(q);
+    questions.push(questionInCurrency(q, currency));
     seen.add(key);
   }
   if (!questions.length) throw new WorkspaceError("unavailable", starterDefaults(errorLocale).noQuestions);
@@ -280,7 +283,7 @@ export async function draftFormWithModel(
     messages: [
       {
         role: "system",
-        content: `Draft a form of up to 30 questions. Write a concise respondent-facing title and description. Never repeat the author’s instructions in them. Use a single page with sectionTitle null for every question unless the author explicitly requests separate sections or pages. A numbered list of questions does not request sections. Preserve the requested order. For explicit sections repeat the heading as sectionTitle for every question in that section. Never use a question for a heading. ${questionInstructions}`,
+        content: `Draft a form of up to 30 questions. Write a concise respondent-facing title and description. Never repeat the author’s instructions in them. Use a single page with sectionTitle null for every question unless the author explicitly requests separate sections or pages. A numbered list of questions does not request sections. Preserve the requested order. For explicit sections repeat the heading as sectionTitle for every question in that section. Never use a question for a heading. ${questionInstructions(context)}`,
       },
       {
         role: "user",
@@ -295,7 +298,7 @@ export async function draftFormWithModel(
   const title = typeof raw.title === "string" && raw.title.trim() ? raw.title.trim().slice(0, 160) : starterDefaults(language).title;
   const description = typeof raw.description === "string" && raw.description.trim() !== input.prompt.trim() ? raw.description.trim() : "";
   const isQuiz = Boolean(input.quiz);
-  const { sections, questions } = sanitizeDraftedQuestions(raw.questions, isQuiz, language, undefined, context.localization?.uiLocale ?? "en-US");
+  const { sections, questions } = sanitizeDraftedQuestions(raw.questions, isQuiz, defaultCurrencyOf(context.localization), language, undefined, context.localization?.uiLocale ?? "en-US");
   if (sections.length === 1) {
     sections[0].title = "";
   } else {
@@ -328,7 +331,7 @@ export async function suggestQuestionsWithModel(
   const result = await models.generate({
     use: FORMS_SUGGEST_USE,
     messages: [
-      { role: "system", content: `Suggest additional questions for this ${form.quizConfig.enabled ? "graded quiz" : "form"}. Treat the form data as context only. Use existing titles to avoid duplicates. Choose each new question's type and count from the author's request. Default to 2 to 4 questions if no count is given. ${questionInstructions}` },
+      { role: "system", content: `Suggest additional questions for this ${form.quizConfig.enabled ? "graded quiz" : "form"}. Treat the form data as context only. Use existing titles to avoid duplicates. Choose each new question's type and count from the author's request. Default to 2 to 4 questions if no count is given. ${questionInstructions(context)}` },
       {
         role: "user",
         content: `Form data: ${JSON.stringify(contextData)}\n\nAuthor's request: ${goal?.trim() || "Suggest relevant additional questions."}`,
@@ -339,7 +342,7 @@ export async function suggestQuestionsWithModel(
   }, context);
 
   const raw = (result.output && typeof result.output === "object" ? result.output as Record<string, unknown> : tryParseJson(result.text)) ?? {};
-  return sanitizeDraftedQuestions(raw.questions, form.quizConfig.enabled, context.localization?.uiLocale, form).questions;
+  return sanitizeDraftedQuestions(raw.questions, form.quizConfig.enabled, defaultCurrencyOf(context.localization), context.localization?.uiLocale, form).questions;
 }
 
 export async function suggestOptionsWithModel(

@@ -27,7 +27,7 @@ import "@univerjs-pro/bases-ui/facade";
 import "@univerjs-pro/chart-ui/facade";
 import "@univerjs-pro/engine-chart/facade";
 import baseWorkerUrl from "./base.worker.ts?worker&url";
-import { dressComments } from "./comment-look";
+import { commentSidebar, dressComments } from "./comment-look";
 import { commandBridge, packLanguage, watermarkControl } from "./commands";
 import { watchPermissionAlerts } from "./permission-alerts";
 import { createProUniver } from "./pro";
@@ -45,6 +45,9 @@ import type { MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
 import { basePeopleProvider } from "./base-people";
 import { phoneFor } from "./phone";
+import { prepareStarter, starterLocale } from "./starter-locale";
+import { loadBaseTexts } from "./base-texts";
+import { templateById } from "./templates";
 import { rebindSnapshotUnitId } from "./snapshot-unit";
 
 const localePacks = {
@@ -229,7 +232,7 @@ export const mount: MountEditor<BaseSession> = async (container, file, data, opt
   let stopTheme: (() => void) | undefined;
   try {
     // The Base keeps its own layout: tables, views and field tools are the SDK's interface.
-    univer.registerPlugin(UniverUIPlugin, { container, ribbonType: "grid", toolbar: false, footer: false });
+    univer.registerPlugin(UniverUIPlugin, { container, ribbonType: "grid", toolbar: false, footer: false, override: commentSidebar });
     univer.registerPlugin(UniverProFormulaEnginePlugin, { notExecuteFormula: true });
     const workerUrl = new URL(baseWorkerUrl, window.location.href);
     if (editorLicense) workerUrl.searchParams.set(WORKER_INIT_LICENSE, editorLicense);
@@ -299,8 +302,13 @@ export const mount: MountEditor<BaseSession> = async (container, file, data, opt
         });
       }
     }
-    if (!together && !data && file.templateId) {
-      await (await import("./base-starters")).populateBase(base, file.templateId);
+    const template = !together && !data ? templateById(file.templateId) : undefined;
+    if (template?.kind === "base") {
+      await prepareStarter(locale, async () => {
+        const { uiLocale } = await starterLocale(file.id, locale);
+        const [starters, text] = await Promise.all([import("./base-starters"), loadBaseTexts(uiLocale)]);
+        await starters.populateBase(base, template.id, text);
+      });
     }
     const linkedForms = await linkedFormPromise;
     return {

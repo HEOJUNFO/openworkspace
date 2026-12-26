@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { CapabilityRefusal } from "@open-workspace/client-core/capabilities";
 import { useT } from "@open-workspace/client-core/i18n";
+import { defaultCurrency } from "@open-workspace/client-core/localization";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { Dialog } from "@open-workspace/client-core/ui/Dialog";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import { Search, Table } from "@open-workspace/client-core/ui/icons";
-import { questionTypesForField, type FormQuestion, type FormTableSchema } from "@open-workspace/forms-contracts";
+import { questionInCurrency, questionTypesForField, type FormQuestion, type FormTableSchema } from "@open-workspace/forms-contracts";
 import { formsApi } from "./api";
 import { useQuestionTypeLabel } from "./BuilderDialogs";
 
@@ -72,11 +73,11 @@ export function TableFieldsDialog({ baseFileId, tableId, existing, onClose }: Ta
     const questions: FormQuestion[] = [];
     for (const { field, reason, type } of rows) {
       if (reason || !type || !chosen.has(field.id)) continue;
-      questions.push({
+      questions.push(questionInCurrency({
         id: crypto.randomUUID(), order: questions.length, sectionId: existing?.sectionId ?? "sec-1",
         baseFieldId: field.id, linkedField: true, title: field.name, type, required: false,
         ...(field.options?.length ? { options: field.options.map((label) => ({ id: crypto.randomUUID(), label })) } : {}),
-      });
+      }, defaultCurrency()));
     }
     if (!questions.length) return;
     if (existing) {

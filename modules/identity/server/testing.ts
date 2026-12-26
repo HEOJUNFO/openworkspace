@@ -15,6 +15,18 @@ const ada: User = { id: "u-ada", name: "Ada", email: "ada@example.com" };
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value ?? null));
 
 export function accountsRepositoryContract(name: string, make: () => AccountsRepository | Promise<AccountsRepository>) {
+  test(`${name}: temporary password times include only requested unclaimed members with current access`, async () => {
+    const store = await make();
+    for (const id of ["recent", "expired", "claimed", "other"]) {
+      await store.putUser({ id, name: id }, 1);
+      await store.putPassword(id, "h1", id === "expired" ? 10 : 11);
+    }
+    await store.createOwnAccount("claimed@example.com", "claimed", 12);
+    const ids = ["recent", "expired", "claimed", "missing"];
+    assert.deepEqual([...(await store.temporaryPasswordTimes(ids, 10))], [["recent", 11]]);
+    await store.removePassword("recent", 13);
+    assert.equal((await store.temporaryPasswordTimes(ids, 10)).size, 0);
+  });
   test(`${name}: an address is answered with the accounts that hold it verified, whatever its letter case`, async () => {
     const store = await make();
     await store.putUser({ id: "u-addr-1", name: "Grace", email: "Grace@Example.com" }, 1, true);

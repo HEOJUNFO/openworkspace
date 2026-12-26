@@ -28,6 +28,11 @@ test("Hedy turns the Document tools off for the organization in Admin, and Ada's
     await expect(services.getByRole("switch", { name: "Turn Drive on or off for your organization" })).toBeDisabled();
 
     await office.click();
+    await hedy.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(office).toBeChecked();
+    await expect(office).toBeFocused();
+    await office.click();
+    await hedy.getByRole("button", { name: "Confirm disabling Document tools" }).click();
     await expect(office).not.toBeChecked();
     await expect(services.getByRole("row", { name: /Document tools/ })).toContainText("Off for everyone");
 

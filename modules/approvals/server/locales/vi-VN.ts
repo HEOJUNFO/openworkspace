@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "Từ chối",
   "approvals.attention.overdue": "Bước phê duyệt đã quá hạn.",
   "approvals.attention.today": "Bước phê duyệt đến hạn hôm nay.",
+  "approvals.attention.question": "Phê duyệt “{title}”?",
   "approvals.error.selfLink": "Yêu cầu không thể liên kết với chính nó.",
   "approvals.error.attachment": "Chọn tệp để đính kèm.",
   "approvals.error.requestMissing": "Không tìm thấy yêu cầu phê duyệt hoặc bạn không có quyền xem.",

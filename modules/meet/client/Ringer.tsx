@@ -6,10 +6,11 @@ import { useT } from "@open-workspace/client-core/i18n";
 import { useKept } from "@open-workspace/client-core/kept";
 import { useLiveEvents } from "@open-workspace/client-core/live";
 import { Button } from "@open-workspace/client-core/ui/Button";
+import { Snackbar } from "@open-workspace/client-core/ui/Snackbar";
 import { Phone, SupportAgent, Video } from "@open-workspace/client-core/ui/icons";
 import type { InvitationView } from "@open-workspace/core/call";
 import type { EventEnvelope } from "@open-workspace/core/event";
-import { mountPhone, usePhone } from "./call/phone";
+import { dismissCardError, mountPhone, usePhone } from "./call/phone";
 import { sessionScope, useSession } from "@open-workspace/client-core/account";
 import { errorText } from "@open-workspace/client-core/shell";
 import { answerInWindow } from "./CallWindow";
@@ -28,10 +29,18 @@ interface AttendingAvailability {
 const PhoneOverlay = lazy(() => import("./PhoneCall").then(module => ({ default: module.PhoneOverlay })));
 
 function PhonePresence() {
+  const t = useT();
   const scope = sessionScope(useSession());
-  const { call } = usePhone();
+  const { call, cardError, dialing } = usePhone();
   useEffect(() => scope ? mountPhone(scope) : undefined, [scope]);
-  return call ? <Suspense fallback={null}><PhoneOverlay/></Suspense> : null;
+  useEffect(() => {
+    if (!cardError) return;
+    const timer = setTimeout(dismissCardError, 6000);
+    return () => clearTimeout(timer);
+  }, [cardError]);
+  if (call) return <Suspense fallback={null}><PhoneOverlay/></Suspense>;
+  if (cardError || dialing) return <Snackbar className="meet-phone-notice" message={t(cardError ? `meet.phone.${cardError}` : "meet.phone.calling")}/>;
+  return null;
 }
 
 export default function Ringer() {

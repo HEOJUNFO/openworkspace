@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\nZ pamięci tego pokoju.",
   "chat.answer.offTopic": "To pytanie może bardziej pasować do pokoju „{spaceName}”: {link}",
   "chat.answer.unknown": "Nie znajduję odpowiedzi w materiałach tego pokoju.",
+  "chat.approvalCard.message": "Prośba o zatwierdzenie: {title}\n{summary}\nOtwórz w aplikacji Zatwierdzenia: {link}",
+  "chat.approvalCard.sender": "Zatwierdzenia",
   "chat.cardKind.base": "Inteligentne tabele",
   "chat.cardKind.board": "Tablice",
   "chat.cardKind.doc": "Dokumenty",

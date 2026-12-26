@@ -1322,11 +1322,16 @@ export const knowledgeEmbeddingUse = "knowledge.embedding";
 
 /** An administration target always uses the authenticated organization. */
 export interface IndexingTarget { module: string; place?: ResourceRef }
-export interface IndexingState { enabled: boolean; effective: boolean; version: number }
+/** Recent work on readable resources, never a count of all files in the organization. */
+export interface IndexingProgress { pending: number; failed: number; completed: number; lastCompleted?: number }
+export interface IndexingState { enabled: boolean; effective: boolean; version: number; progress?: IndexingProgress }
 export interface IndexingModule { module: string; display?: ServiceDisplay; placeTypes: string[] }
 
 export const indexingTargetProperties = { module: nonempty, place: resource };
-export const indexingStateSchema = object({ enabled: { type: "boolean" }, effective: { type: "boolean" }, version: offset });
+export const indexingStateSchema = object({
+  enabled: { type: "boolean" }, effective: { type: "boolean" }, version: offset,
+  progress: object({ pending: offset, failed: offset, completed: offset, lastCompleted: offset }, ["pending", "failed", "completed"]),
+}, ["enabled", "effective", "version"]);
 
 /*
  * Research notebooks (BP35; KNO-BP-002 to KNO-BP-004): a person collects workspace sources and pasted notes into a

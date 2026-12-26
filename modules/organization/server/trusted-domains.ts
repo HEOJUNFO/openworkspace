@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { ConfigDefinition } from "@open-workspace/core/configuration";
 import { WorkspaceError } from "@open-workspace/core/errors";
 import { administers } from "@open-workspace/core/organization";
@@ -58,19 +59,35 @@ export function createTrustedDomains(options: {
     }
   }
 
-  async function allowedDomains(workspace: string): Promise<Set<string>> {
+  function domainSources(verified: string[], partners: TrustedDomain[]) {
+    const sources = new Map<string, "verified" | "partner">();
+    for (const entry of partners) sources.set(entry.domain.toLowerCase(), "partner");
+    for (const domain of verified) sources.set(domain.toLowerCase(), "verified");
+    return sources;
+  }
+
+  async function allowedDomains(workspace: string) {
     try {
       const [own, trusted] = await Promise.all([repository.domains(workspace), repository.trustedDomains(workspace)]);
-      const allowed = new Set<string>();
-      for (const entry of own) if (entry.verifiedAt !== undefined) allowed.add(entry.domain.toLowerCase());
-      for (const entry of trusted) allowed.add(entry.domain.toLowerCase());
-      return allowed;
+      return domainSources(own.filter(entry => entry.verifiedAt !== undefined).map(entry => entry.domain), trusted);
     } catch {
       throw new WorkspaceError("unavailable", "The organization's trusted domains list could not be read right now. Try again.");
     }
   }
 
+  async function snapshot(workspace: string) {
+    const [domains, own] = await Promise.all([repository.trustedDomains(workspace), repository.domains(workspace)]);
+    const verified = own.filter(entry => entry.verifiedAt !== undefined).map(entry => entry.domain.toLowerCase()).sort();
+    const revision = createHash("sha256").update(JSON.stringify([workspace, domains, verified])).digest("hex");
+    return { domains, verified, revision };
+  }
+
   const port: TrustedDomains = {
+    async revision(workspace) {
+      const read = () => snapshot(workspace);
+      const current = await (repository.withTransactionReads ? repository.withTransactionReads(read) : read());
+      return current.revision;
+    },
     async verifiedDomains(workspace) {
       const own = await repository.domains(workspace);
       return own.filter((entry) => entry.verifiedAt !== undefined).map((entry) => entry.domain.toLowerCase());
@@ -124,10 +141,15 @@ export function createTrustedDomains(options: {
   const capabilities: Capability[] = [
     {
       definition: trustedDomainCapabilities.list,
-      async run(_input, context): Promise<TrustedDomainsView> {
+      async run(input, context): Promise<TrustedDomainsView> {
         checkAdmin(context);
-        const [only, domains] = await Promise.all([isRestricted(context.workspace), repository.trustedDomains(context.workspace)]);
-        return { only, domains };
+        const [only, view] = await Promise.all([isRestricted(context.workspace), snapshot(context.workspace)]);
+        const { trialDomain } = input as { trialDomain?: string };
+        if (trialDomain === undefined) return { only, ...view };
+        const domain = normalizeTrustedDomain(trialDomain);
+        if (!domain) throw new WorkspaceError("invalid_input", "Enter an exact external domain name.");
+        const source = domainSources(view.verified, view.domains).get(domain) ?? "blocked";
+        return { only, ...view, trial: { domain, source } };
       },
     },
     {

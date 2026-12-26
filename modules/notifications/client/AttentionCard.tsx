@@ -7,14 +7,12 @@ import { attentionComparison, attentionFacts, attentionDefaultText, attentionSou
 import { ProductIcon } from "@open-workspace/client-core/shell";
 import { Button } from "@open-workspace/client-core/ui/Button";
 import { IconButton } from "@open-workspace/client-core/ui/IconButton";
-import { callCapability } from "@open-workspace/client-core/capabilities";
 import { useLiveEvents } from "@open-workspace/client-core/live";
 import { useT } from "@open-workspace/client-core/i18n";
 import { composing, UserText } from "@open-workspace/client-core/text";
 import { Bell, BellOff, ChevronRight, Clock3, Moon, TriangleAlert, X } from "@open-workspace/client-core/ui/icons";
 import type { AgentOwnerBadge } from "@open-workspace/core/agent-face";
 import type { AttentionAction, AttentionItemView, AttentionNextCardResponse, NotificationPause } from "@open-workspace/core/attention";
-import { pendingChangeCapabilities } from "@open-workspace/core/pending-changes";
 import {
   actAttention,
   collapseAttention,
@@ -33,6 +31,7 @@ import {
   usePauseDialog,
   showOnDesktop,
   snoozeAttention,
+  undoAttention,
   useVersion,
 } from "./data";
 import { resumedCard, SHORT_SNOOZE_MINUTES, type ResumeWindow } from "./resume";
@@ -204,27 +203,10 @@ export default function AttentionCard() {
       const res = await actAttention({ id: item.id, actionId: action.id, via: "card" });
       notifyAttentionChanged();
       void refresh();
-      const undoTodo = res.item.canUndo && action.capability === "todos.item.complete" && typeof action.input?.item === "string";
-      const undoPending = res.item.canUndo && action.capability === pendingChangeCapabilities.confirm && typeof action.input?.id === "string";
+      const undo = undoAttention(res.item, action);
       showAttentionSnackbar({
         text: t("notifications.attention.actionDone", { action: attentionDefaultText(t, action.label) }),
-        ...(undoTodo
-          ? {
-            undoLabel: t("notifications.attention.undo"),
-            onUndo: async () => {
-              await callCapability("todos.item.reopen", { item: action.input!.item });
-              notifyAttentionChanged();
-            },
-          }
-          : undoPending
-            ? {
-              undoLabel: t("notifications.attention.undo"),
-              onUndo: async () => {
-                await callCapability(pendingChangeCapabilities.undo, { id: action.input!.id, kind: "pending_change" });
-                notifyAttentionChanged();
-              },
-            }
-            : {}),
+        ...(undo && { undoLabel: t("notifications.attention.undo"), onUndo: undo }),
       });
       await load();
     } finally {

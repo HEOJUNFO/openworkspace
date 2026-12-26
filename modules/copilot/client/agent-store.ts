@@ -1,5 +1,6 @@
-import { useEffect, useSyncExternalStore } from "react";
-import { session, sessionScope, useSession } from "@open-workspace/client-core/account";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { accountDisplayName, hasWorkspaceAccounts, session, sessionScope, useSession } from "@open-workspace/client-core/account";
+import { useT } from "@open-workspace/client-core/i18n";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { useLiveEvents } from "@open-workspace/client-core/live";
 import { agentArtworkSrc } from "@open-workspace/core/agent-face";
@@ -51,11 +52,20 @@ function refresh() {
   queueMicrotask(() => { scheduled = false; void loadAgent(true); });
 }
 export function useAgent() {
-  const key = sessionScope(useSession());
+  const t = useT();
+  const who = useSession();
+  const key = sessionScope(who);
   const snapshot = useSyncExternalStore(subscribe, read);
   useEffect(() => { void loadAgent(); }, [key]);
   useLiveEvents(key ? [agentProfileChanged] : [], refresh, refresh);
-  return key && key === scope ? snapshot : empty;
+  const view = key && key === scope ? snapshot : empty;
+  return useMemo(() => {
+    const { agent } = view;
+    if (!agent?.owner?.name) return view;
+    const person = accountDisplayName({ id: agent.person, name: agent.owner.name }, hasWorkspaceAccounts(who), t);
+    const label = t("workspace.agentAvatar.ownerOf", { agent: agent.name, person });
+    return { ...view, agent: { ...agent, label } };
+  }, [view, who, t]);
 }
 
 export async function changeAgent(change: Omit<AgentChange, "expectedVersion">, expectedVersion = current.agent?.version) {

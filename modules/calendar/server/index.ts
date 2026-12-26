@@ -424,6 +424,13 @@ export const calendar: ServerModule = {
     knowledge: { bindings: [{ type: "Event", resource: "calendar.event", events: ["calendar.event.created", "calendar.event.updated", "calendar.event.deleted"] }] },
     id: "calendar", version: "0.2.0", platform: PLATFORM_API, requires: [CALENDAR_REPOSITORY, EVENTS], optional: [TRUSTED_DOMAINS, { ...PROJECT_IDENTITY_PORT, lookup: "on-use" }, { ...DOCUMENTS, lookup: "on-use" }, CALENDAR_COEXISTENCE_REPOSITORY, SECRETS, { ...ADMIN_PRIVILEGES, lookup: "on-use" }, ADDRESS_BOOK, ADDRESS_BOOK_DIRECTORY, CONFIGURATION, PASSAGE_SOURCES, BITEMPORAL_KNOWLEDGE_PORT, ACCOUNT_ADDRESSES, IDENTITY, CAPABILITIES, MODELS, APPOINTMENT_MEETINGS, { ...MEET_ATTENDEE_SYNC, lookup: "on-use" }, { ...AGENT_ACCOUNTS, lookup: "on-use" }, { ...AGENT_DELEGATIONS, lookup: "on-use" }, OUTBOUND_MAIL, TIME, TASKS, AUTHORIZATION, MEMBERSHIPS, NOTIFICATIONS, LOCALIZATION, SERVER_SKILLS, DATA_EXPORTERS, REGION_POLICY, RESOURCE_LINKS], provides: [BUSY_TIME, CALL_EVENTS, CALENDAR_IMPORT_PORT, CALENDAR_OOO_PORT],
     resourceLinks: [calendarResourceLinks],
+    widgets: [{
+      id: "calendar.agenda", label: "Calendar", sizes: ["icon", "small", "medium", "large", "xlarge"], first: "small",
+      description: "Today's date and how much is left of the day, the next event with the time until it starts, the days ahead, the month, or the week as a timetable.",
+    }, {
+      id: "calendar.focus", label: "Focus time", sizes: ["small", "medium"], first: "small", general: true,
+      description: "How much uninterrupted time is left today, and one press to keep it free.",
+    }],
     configuration: translateSettings(calendarSettings, settingsTranslations),
     models: [{ id: schedulingUse, kind: "chat", needs: ["structured-output"], sends: ["typed", "documents"], label: "Calendar scheduling suggestions",
       description: "Recommends optimal meeting slots, rooms and drafts across attendees' joint openings, working hours and working locations." }],

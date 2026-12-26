@@ -1,8 +1,31 @@
 import { expect, test } from "@playwright/test";
 import type { ISlideData } from "@univerjs-pro/slides";
+import { resetPreferences, setLanguage } from "./support/localization";
 import { downloadSnapshot, openProduct, saved, startEmpty } from "./support/workspace";
 
 test.beforeEach(startEmpty);
+
+test("a Japanese deck keeps its headline, chart labels and notes when reopened in English", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  await setLanguage(request, "ja-JP");
+  try {
+    await page.goto("/#/slide");
+    await page.getByRole("button", { name: /^月次事業レビュー/ }).click();
+    await expect(page.locator(".save-status")).toContainText("ドライブに保存しました", { timeout: 45_000 });
+    await setLanguage(request, "en-US");
+    await page.reload();
+    await saved(page, 30_000);
+    const deck: ISlideData = (await downloadSnapshot(page)).data;
+    expect(deck.slideOrder).toHaveLength(5);
+    const [cover, , chart] = deck.slideOrder.map(id => deck.slides[id]);
+    expect(cover.elementOrder.map(id => cover.elements[id].name)).toEqual(expect.arrayContaining(["月次", "事業", "レビュー"]));
+    expect(cover.speakerNotes).toContain("9月の運営");
+    expect(chart.elementOrder.map(id => chart.elements[id].name)).toEqual(expect.arrayContaining(["尾根", "川沿い", "森林"]));
+    expect(chart.speakerNotes).toContain("午前8時");
+  } finally {
+    await resetPreferences({ request });
+  }
+});
 
 test("a presentation keeps the edited headline, image and speaker notes when reopened", async ({ page }) => {
   test.setTimeout(120_000);

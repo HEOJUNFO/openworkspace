@@ -1,4 +1,9 @@
 export default {
+  "notifications.notice.delivery.upgrade": "업그레이드 후 원래 수신자 목록을 확인할 수 없어 전송을 중지했습니다. 다시 보내기 전에 이미 공지를 받은 사람을 확인하세요.",
+  "notifications.notice.delivery.audience": "수신자가 변경되었습니다. 공지를 다시 검토하세요.",
+  "notifications.notice.delivery.author": "작성자에게 더 이상 공지를 보낼 권한이 없습니다.",
+  "notifications.notice.delivery.cancelled": "전송이 취소되었습니다.",
+  "notifications.notice.delivery.stopped": "전송이 중지되었습니다. 다시 시도하기 전에 권한과 공지를 확인하세요.",
   "notifications.request.review": "{who} 님이 ‘{name}’ 변경 사항의 검토를 요청했습니다",
   "notifications.attention.custom": "{text}",
   "notifications.attention.handover.title": "인계됨: {title}",

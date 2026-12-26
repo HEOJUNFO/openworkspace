@@ -354,5 +354,6 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: Organization Emergency Stop activated",
   "admin.notify.emergencyStop.activatedBody": "Activated by {actor}: {reason}. Proactive Workspace Agent wakes and automatic AIOps remediations are paused.",
   "admin.notify.emergencyStop.lifted": "Organization Emergency Stop lifted",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "Lifted by {actor}{note}. Proactive Workspace Agent wakes and AIOps patrols may resume.",
 };

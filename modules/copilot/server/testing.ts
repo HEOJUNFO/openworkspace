@@ -19,7 +19,7 @@ const agent = (person: string, change: Partial<StoredAgent> = {}): StoredAgent =
   workspace: "default", person, id: `agent-${person}`, name: "Mochi", persona: "cheerful", face: { shape: "mug", color: "#1a73e8", eyes: "#202124" },
   version: 1, createdAt: 100, updatedAt: 100, ...change,
 });
-const note = (id: string, change: Partial<StoredNote> = {}): StoredNote => ({ workspace: "default", person: "ada", id, text: "Reports go to Grace on Fridays.", createdAt: 100, updatedAt: 100, ...change });
+const note = (id: string, change: Partial<StoredNote> = {}): StoredNote => ({ workspace: "default", person: "ada", id, text: "Reports go to Grace on Fridays.", followed: true, createdAt: 100, updatedAt: 100, ...change });
 
 const work = (change: Partial<StoredWork> = {}): StoredWork => ({ workspace: "default", person: "ada", day: "2026-11-24", calls: 0, version: 1, ...change });
 const item = (id: string, at: number, change: Partial<StoredInboxItem> = {}): StoredInboxItem =>
@@ -165,8 +165,8 @@ export function copilotRepositoryContract(name: string, make: () => CopilotRepos
     assert.equal(await store.putNote(note("n2", { text: "Works 9 to 17.", updatedAt: 300 })), true);
     assert.equal(await store.putNote(note("n3", { person: "bob" })), true);
     assert.equal(await store.putNote(note("n1", { person: "bob", text: "Taken over" })), false, "another person's note is not touched");
-    assert.equal(await store.putNote(note("n1", { text: "Reports go to Grace on Thursdays.", createdAt: 999, updatedAt: 400 })), true);
-    assert.deepEqual(await store.notes("default", "ada"), [note("n1", { text: "Reports go to Grace on Thursdays.", updatedAt: 400 }), note("n2", { text: "Works 9 to 17.", updatedAt: 300 })]);
+    assert.equal(await store.putNote(note("n1", { text: "Reports go to Grace on Thursdays.", followed: false, createdAt: 999, updatedAt: 400 })), true);
+    assert.deepEqual(await store.notes("default", "ada"), [note("n1", { text: "Reports go to Grace on Thursdays.", followed: false, updatedAt: 400 }), note("n2", { text: "Works 9 to 17.", updatedAt: 300 })]);
     assert.equal(await store.removeNotes("default", "bob", "n1"), 0);
     assert.equal(await store.removeNotes("default", "ada", "n1"), 1);
     assert.equal(await store.removeNotes("default", "ada"), 1);

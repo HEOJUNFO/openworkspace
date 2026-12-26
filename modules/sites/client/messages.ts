@@ -79,6 +79,7 @@ export default {
   "sites.admin.release": "Release {number}, published {when}",
   "sites.admin.remove": "Remove",
   "sites.admin.removeItem": "Remove item {number}",
+  "sites.admin.cannotReadLogo": "The logo file could not be read.",
   "sites.admin.removeLogo": "Remove the logo",
   "sites.admin.removeNamed": "Remove {name}",
   "sites.admin.save": "Save",

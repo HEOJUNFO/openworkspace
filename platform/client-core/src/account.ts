@@ -6,7 +6,7 @@ import { conversationRoute, documentRoute } from "@open-workspace/core/navigatio
 import { enterInvitation, type InvitationAnswer, type InvitationDestination, type PendingInvitation } from "@open-workspace/core/organization";
 import { routes, SIGN_IN_ERROR, type Session, type SignInError, type SignInMethod } from "@open-workspace/core/api";
 
-export { hasWorkspaceAccounts } from "./self-identity.ts";
+export { accountDisplayName, hasWorkspaceAccounts } from "./self-identity.ts";
 
 /*
  * Who is using this browser, as the workspace server says (platform/server-core/src/identity.ts). A workspace of one's

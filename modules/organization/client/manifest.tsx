@@ -13,5 +13,6 @@ export const groups: AppManifest = {
   color: "#1a73e8",
   icon: Users,
   description: "Browse organization groups, discussions, collaborative inboxes, and manage owned groups.",
+  header: lazy(() => import("./DemoHeader")),
   Page: lazy(() => import("./GroupsApp")),
 };

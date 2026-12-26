@@ -1,4 +1,9 @@
 export default {
+  "notifications.notice.delivery.upgrade": "Zustellung nach dem Update gestoppt. Die ursprüngliche Empfängerliste lässt sich nicht prüfen. Vor erneutem Versand bisherige Empfänger prüfen.",
+  "notifications.notice.delivery.audience": "Der Empfängerkreis hat sich geändert. Mitteilung erneut prüfen.",
+  "notifications.notice.delivery.author": "Der Absender darf keine Mitteilungen mehr senden.",
+  "notifications.notice.delivery.cancelled": "Die Zustellung wurde abgebrochen.",
+  "notifications.notice.delivery.stopped": "Zustellung gestoppt. Vor dem erneuten Senden Berechtigungen und Mitteilung prüfen.",
   "notifications.request.review": "{who} hat die Prüfung der Änderungen an „{name}“ beantragt",
   "notifications.attention.custom": "{text}",
   "notifications.attention.handover.title": "Übergeben: {title}",

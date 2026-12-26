@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {Tu departamento lo ha bloqueado.} group {Bloqueado por una política de grupo.} other {Tu organización lo ha bloqueado.}} {reason}",
   "localization.inherit": "Usar el valor predeterminado de la organización",
   "localization.source.default": "Heredado del producto",
+  "localization.source.language": "Según el idioma de la interfaz",
   "localization.source.deployment": "Heredado de la implementación",
   "localization.source.department": "Heredado de tu departamento",
   "localization.source.group": "Heredado de tus grupos",

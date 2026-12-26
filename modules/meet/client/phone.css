@@ -15,9 +15,6 @@
 .mp-preview select, .mp-top select { max-width: 100%; padding: 8px 12px; background: var(--ow-color-surface); color: var(--ow-color-on-surface); border: 1px solid var(--ow-color-outline); border-radius: var(--ow-radius-12); }
 .mp-top select { min-width: 0; flex: 1; }
 .mh-history .mh-history-icon { flex: none; display: inline-grid; }
-.mh-people li:has(.mh-pill) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.mh-people li:has(.mh-pill) label { min-width: 0; overflow-wrap: anywhere; flex: 1; }
-.mh-people li .mh-pill { flex-shrink: 0; }
 
 .mp-phone-icon, .mp-call, .mp-call-actions .mc-mini-leave {
   display: inline-grid; flex: none; place-items: center; width: 44px; height: 44px;

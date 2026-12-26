@@ -269,6 +269,34 @@ for (const engine of ["sqlite", "postgres"] as const) {
     assert.equal((await published("calendar.calendar.deleted")).length, 1);
   });
 
+  test(`${engine}: whoever is newly invited, to all of an event or to one occurrence, is named once in an event only the inviter can read back`, async (t) => {
+    const { app, hedy, grace, ada, http, mcp, published } = await start(t);
+    const type = "calendar.event.invited";
+    const time = { kind: "zoned", start: "2032-11-02T09:00", end: "2032-11-02T09:30", timeZone: "UTC" };
+    const calendar = "primary:grace";
+    const alone = await http<EventView>("calendar.event.create", { title: "Focus", time });
+    assert.deepEqual(await published(type), [], "an event with nobody else invites nobody");
+    const weekly = await mcp<EventView>("calendar.event.create", { title: "Budget with the board", time, recurrence: "FREQ=WEEKLY;UNTIL=20321231T235959Z", attendees: ["ada", "grace"], guestPermissions: { modify: false, invite: false, seeList: false } });
+    const first = { calendar, event: weekly.id, to: ["ada"] };
+    assert.deepEqual(await published(type), [first], "without the inviter, and with no title or time");
+    const renamed = await http<{ event: EventView }>("calendar.event.update", { event: weekly.id, expectedVersion: 1, scope: "all", title: "Budget" });
+    assert.deepEqual(await published(type), [first], "another change invites nobody again");
+    const recurrenceId = "2032-11-09T09:00:00";
+    const once = await http<{ event: EventView }>("calendar.event.update", { event: weekly.id, expectedVersion: renamed.event.version, scope: "this", recurrenceId, attendees: ["ada", "grace", "hedy"] });
+    assert.deepEqual((await published(type)).at(-1), { calendar, event: weekly.id, to: ["hedy"], recurrenceId });
+    const later = await http<{ event: EventView }>("calendar.event.update", { event: weekly.id, expectedVersion: once.event.version, scope: "following", recurrenceId: "2032-11-23T09:00:00", attendees: ["ada", "grace", "hedy"] });
+    const all = await published(type);
+    assert.equal(all.length, 3);
+    assert.deepEqual(all[2], { calendar, event: later.event.id, to: ["hedy"] }, "the new series is what they are invited to");
+    assert.ok(!JSON.stringify(all).includes("Budget"));
+
+    // The guest list is hidden: only Grace, who invited, reads who was. The invited can read what they are invited to.
+    const history = async (who: Headers) => (await http<{ events: { type: string }[] }>("workspace.event.list", { types: [type] }, who)).events.length;
+    assert.deepEqual([await history(grace), await history(ada), await history(hedy)], [3, 0, 0]);
+    assert.equal((await http<EventView>("calendar.event.get", { event: weekly.id }, ada)).id, weekly.id);
+    assert.equal((await app.capability("calendar.event.get", { event: alone.id }, ada)).status, 404);
+  });
+
   test(`${engine}: GAT-14: all-day events and birthdays are the same dates in Tokyo and New York, opened there and exchanged as iCalendar`, async (t) => {
     const { hedy, grace, http, mcp, list } = await start(t);
     // Hedy, in Tokyo, keeps a birthday and a three-day offsite; Grace, in New York, reads her calendar.

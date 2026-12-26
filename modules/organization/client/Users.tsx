@@ -312,8 +312,10 @@ export default function Users() {
     {seats.answer && <div className="og-seat-banner" role="region" aria-label={t("organization.seats.title")}>
       <div className="og-seat-bar-head">
         <div className="og-seat-bar-lead">
+          {seats.answer.limit === 0 ? <span>{t("organization.seats.unlimited", { active: seats.answer.activeSeats })}</span> : <>
           <span>{t("organization.seats.usage", { active: seats.answer.activeSeats, limit: seats.answer.limit, percent: seats.answer.utilizationPercent })}</span>
           <span className={`ad-status og-seat-${seats.answer.status}`}>{t(`organization.seats.status.${seats.answer.status}`)}</span>
+          </>}
         </div>
         {reader.holds(adminPrivilegeIds.organizationDirectoryManage) && <a href="#/admin/p/organization.account" className="ad-button">{t("organization.seats.manage")}</a>}
       </div>
@@ -385,6 +387,7 @@ export default function Users() {
         const locked = (!reader.owner && member.role === "owner") || (!reader.whole && member.role === "admin");
         const manager = member.managerId ? membersById.get(member.managerId) : undefined;
         const sample = isStarterTeamMember(member);
+        const canActivate = own && sample && reader.administrator && member.role === "member" && member.state === "active";
         const isPendingActivation = own && !sample && member.state === "active" && unactivatedUserIds.has(member.userId);
         const userActivations = activationsByUser.get(member.userId) ?? [];
         const latestPendingCode = userActivations.find((entry) => entry.status === "pending");
@@ -446,9 +449,9 @@ export default function Users() {
           </td>
           <td className="og-joined" data-label={t("organization.joined")}>{date(member.joinedAt)}</td>
           {reader.administers && <td className="og-row-actions"><div className="og-users-actions">
-            {own && isPendingActivation && !locked && !self && member.email && (
+            {!locked && !self && (canActivate || (isPendingActivation && member.email)) && (
               <button type="button" className="ad-button" onClick={() => setActivating(member)}>
-                <KeyRound size={16}/>{t("organization.users.activationCode")}
+                <KeyRound size={16}/>{canActivate ? t("organization.activation.permanent") : t("organization.users.activationCode")}
               </button>
             )}
             {reader.holds(adminPrivilegeIds.adminRolesManage, adminPrivilegeIds.adminScopesManage) && member.role !== "guest" &&

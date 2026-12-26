@@ -12,6 +12,8 @@ import type { JsonSchema } from "./capability.ts";
 
 export const currencyDisplays = ["symbol", "code", "name", "narrowSymbol"] as const;
 export type CurrencyDisplay = typeof currencyDisplays[number];
+/** The currency where nothing says another, and of every amount saved without one. */
+export const FALLBACK_CURRENCY = "USD";
 
 /** A BCP 47 language tag, canonical: `en-US`, `zh-Hant-HK`. */
 export type LocaleTag = string;
@@ -102,6 +104,11 @@ export interface LocalizationContext {
   schemaVersion: 1;
   /** Optional for contexts saved before currency policies. */
   currencyDisplay?: CurrencyDisplay;
+  /**
+   * The organization's own currency (ISO 4217), which a new amount starts with. It says nothing about an amount that
+   * exists: that one keeps the currency it was saved with. Optional for contexts saved before it, like the display.
+   */
+  defaultCurrency?: string;
   uiLocale: LocaleTag;
   formatLocale: LocaleTag;
   timeZone: TimeZoneId;
@@ -115,9 +122,13 @@ export interface LocalizationContext {
   catalogRevision: string;
 }
 
+/** The currency a new amount starts with for whoever reads in this context. */
+export const defaultCurrencyOf = (context: Pick<LocalizationContext, "defaultCurrency"> | undefined): string =>
+  context?.defaultCurrency ?? FALLBACK_CURRENCY;
+
 /** Where one field's value came from, and why it is not what was asked for when it is not. */
 export interface ResolutionTrace {
-  field: keyof LocalizationPreferences | "direction" | "currencyDisplay";
+  field: keyof LocalizationPreferences | "direction" | "currencyDisplay" | "defaultCurrency";
   requestedValue?: unknown;
   effectiveValue: unknown;
   /** `user`, `installation`, `organization`, `deployment`, `product`, or `derived` from the format region. */
@@ -196,7 +207,7 @@ export const localizationContextSchema: JsonSchema = {
   type: "object", additionalProperties: false,
   required: ["schemaVersion", "uiLocale", "formatLocale", "timeZone", "calendar", "numberingSystem", "hourCycle", "firstDayOfWeek", "minimalDaysInFirstWeek", "direction", "configRevision", "catalogRevision"],
   properties: {
-    currencyDisplay: { enum: [...currencyDisplays] },
+    currencyDisplay: { enum: [...currencyDisplays] }, defaultCurrency: { type: "string", pattern: "^[A-Z]{3}$", examples: ["CNY"] },
     schemaVersion: { const: 1 }, uiLocale: localeTagSchema, formatLocale: localeTagSchema, timeZone: timeZoneSchema,
     calendar: { type: "string", examples: ["gregory"] }, numberingSystem: { type: "string", examples: ["latn"] }, hourCycle, firstDayOfWeek: weekDay,
     minimalDaysInFirstWeek: { type: "integer", minimum: 1, maximum: 7 }, direction: { type: "string", enum: ["ltr", "rtl"] },
@@ -209,7 +220,7 @@ export const resolutionTraceSchema: JsonSchema = {
   required: ["field", "effectiveValue", "source", "locked"],
   examples: [{ field: "uiLocale", effectiveValue: "en-US", source: "product", locked: false }],
   properties: {
-    field: { enum: [...Object.keys(preferenceProperties), "direction", "currencyDisplay"] },
+    field: { enum: [...Object.keys(preferenceProperties), "direction", "currencyDisplay", "defaultCurrency"] },
     requestedValue: {}, effectiveValue: {}, source: { type: "string" }, locked: { type: "boolean" },
     fallbackReason: { type: "string" },
     skipped: {

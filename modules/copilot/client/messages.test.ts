@@ -7,6 +7,7 @@ import {
 import { configLayers } from "@open-workspace/core/configuration";
 import { notebookNoteKinds } from "@open-workspace/core/knowledge";
 import { evaluateDetailReviewGate } from "@open-workspace/core/pending-changes";
+import { requestStates } from "@open-workspace/core/request";
 import { taskStates } from "@open-workspace/core/task";
 import { interfaceLanguages } from "@open-workspace/core/localization";
 import { readSkillMarkdown, SKILL_LIMITS, skillProblem, skillTemplateCategories, type SkillProblemMessage } from "@open-workspace/core/skills";
@@ -24,7 +25,7 @@ test("Copilot's Chinese catalog has every message, with its English source's arg
   assert.deepEqual(await compareCatalogs(english, own), []);
   // The others translate texts whose English is kept in code: the app's name and what it does, its Admin pages' names, and the skill's kind of file.
   for (const [id, text] of Object.entries(chinese).filter(([id]) => !(id in english))) {
-    assert.match(id, /^copilot\.(app|admin|kind)\./);
+    assert.match(id, /^copilot\.(app|admin|kind|widget)\./);
     assert.equal((await argumentsOf(text)).size, 0, id);
   }
 });
@@ -45,6 +46,8 @@ test("every language names Copilot reminders, next steps, outcomes, agent appear
     ...agentRuleKeys.map((key) => key.replace(/^copilot\./, "copilot.rule.")),
     ...[...actDecisions, ...appAccesses, ...autonomyLevels].map((value) => "copilot.rules.value." + value),
     ...[...taskStates, "suppressed"].map((state) => "copilot.scheduled.state." + state),
+    ...requestStates.map(state => "copilot.handoff." + state),
+    "copilot.review.changed", "copilot.review.unchanged",
     ...configLayers.map((layer) => "copilot.adminControls.layer." + layer),
     "copilot.adminControls.source", "copilot.adminControls.ready", "copilot.adminControls.off",
     ...["not_enabled", "not_configured", "unavailable", "unsupported"].map((state) => "copilot.adminControls.outcome." + state),

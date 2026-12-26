@@ -504,6 +504,9 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
   const canAttachFiles = !isEphemeral && !editing && shareFiles.allowed;
   const shareFilesReason = shareFiles.allowed ? undefined : t(`chat.why.${shareFiles.why}`);
   const postPermission = conversation.may.post ?? { allowed: true as const };
+  const canPickFiles = canAttachFiles && postPermission.allowed;
+  useEffect(() => { if (!canPickFiles) setPicking(false); }, [canPickFiles]);
+
   function addDriveFiles(files: WorkspaceFile[], oneTime = false) {
     setAttached(current => [
       ...current,
@@ -717,7 +720,12 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
       setError(t("chat.capture.loadFailed"));
     }
   }
-  const [videoChecking, setVideoChecking] = useState<Draft>();
+  async function needsFileAccess(files: string[]) {
+    const check = await chatApi.checkFiles(conversation.id, files);
+    return check.external || check.files.some(entry => entry.cannotOpen.length);
+  }
+
+  const [standaloneChecking, setStandaloneChecking] = useState<Draft>();
   // Not on a phone, where the microphone stands in Send's place and the row has no room, as for the captures.
   const videoMessages = form !== "mobile" && canAttachFiles && postPermission.allowed && Boolean(allowed?.videoMessage) && canRecord() && Boolean(navigator.mediaDevices?.getUserMedia);
   /** Uploads the recording to the sender's Drive as any upload is, then sends it as a video message from the composer. */
@@ -731,12 +739,24 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
     const draft: Draft = { text: "", files: [made.id], clip: { kind: "video", seconds: recording.seconds, width: recording.width, height: recording.height }, ...(quoteId ? { quote: quoteId } : {}) };
     // Who cannot open it, and whether people from outside are here, is asked as for any file (CHAT-041); the composer's
     // own text and attachments stay as they were.
-    const check = await chatApi.checkFiles(conversation.id, [made.id]);
+    const needsAccess = await needsFileAccess([made.id]);
     setVideoMessage(undefined);
-    if (check.external || check.files.some((entry) => entry.cannotOpen.length)) { setVideoChecking(draft); return; }
-    await sendVideoDraft(draft);
+    if (needsAccess) { setStandaloneChecking(draft); return; }
+    await sendStandaloneDraft(draft);
   }
-  async function sendVideoDraft(draft: Draft) {
+  // Only the files confirmed in the picker go out. The composer may hold an unfinished message.
+  async function sendDriveFiles(files: WorkspaceFile[]) {
+    const ids = files.map(file => file.id);
+    const draft: Draft = { text: "", files: ids };
+    if (await needsFileAccess(ids)) {
+      setStandaloneChecking(draft);
+    } else {
+      await onSend(draft);
+    }
+    setPicking(false);
+  }
+
+  async function sendStandaloneDraft(draft: Draft) {
     try {
       await onSend(draft);
       setQuoteId((current) => current === draft.quote ? undefined : current);
@@ -1028,8 +1048,7 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
       setBusy(true);
       try {
         for (const entry of attached) if (entry.staged) await saveAttachment(entry);
-        const check = await chatApi.checkFiles(conversation.id, filesToCheck);
-        if (check.external || check.files.some((entry) => entry.cannotOpen.length)) {
+        if (await needsFileAccess(filesToCheck)) {
           setChecking({ files: filesToCheck, draft, writing: sentText });
           return;
         }
@@ -1292,7 +1311,7 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
         {!isEphemeral && <PopoverPlacement side="top">
           <Popover className="ch-plus" label={t("chat.add")} icon={<Plus size={24}/>} align="start">
             <button type="button" disabled={!canAttachFiles} title={shareFilesReason} onClick={() => upload.current?.click()}><Paperclip size={20}/>{t("chat.uploadFromDevice")}</button>
-            <button type="button" disabled={!canAttachFiles} title={shareFilesReason} onClick={() => setPicking(true)}><FolderOpen size={20}/>{t("chat.addFromDrive")}</button>
+            <button type="button" disabled={!canPickFiles} title={shareFilesReason ?? postReason} onClick={() => setPicking(true)}><FolderOpen size={20}/>{t("chat.addFromDrive")}</button>
             {!editing && (onCreateTask || onCreateActivity) && <>
               <hr/>
               {onCreateTask && <button type="button" onClick={onCreateTask}><CircleCheck size={20}/>{t("chat.tasks.new")}</button>}
@@ -1356,14 +1375,17 @@ export function Composer({ workspace, activeSurface, appPicker, meetingPicker, o
     {VideoMessage && <VideoMessage maxSeconds={allowed?.videoMessageSeconds ?? VIDEO_MESSAGE_SECONDS} onSend={sendVideoMessage} onClose={() => setVideoMessage(undefined)}/>}
     {shot && <shot.Annotator image={shot.image} {...(shot.replaces ? {} : { confirmLabel: t("chat.capture.addToMessage") })} onDone={annotated} onCancel={() => { setShot(undefined); focusEditor(); }}/>}
     {/* The workspace's one picker (OD3): a message carries at most 20 files, those still uploading among them; uploads go to Chat/<conversation>. */}
-    {picking && <FilePicker title={t("chat.addFromDrive")} action={t("chat.insert")} multiple protectedFiles limit={Math.max(0, MAX_ATTACHMENTS - attached.filter((entry) => !entry.id).length)}
-      already={attached.flatMap((entry) => entry.id ? [entry.id] : [])} {...(shareFiles.allowed ? { uploadFolder: resolveUploadFolder } : {})}
+    {picking && canPickFiles && <FilePicker title={t("chat.addFromDrive")} previews multiple protectedFiles
+      action={t("chat.capture.addToMessage")} primaryAction={{ label: count => t("chat.sendFiles", { count }), run: sendDriveFiles }}
+      limit={Math.max(0, MAX_ATTACHMENTS - attached.filter(entry => !entry.id).length)}
+      already={attached.flatMap(entry => entry.id ? [entry.id] : [])} uploadFolder={resolveUploadFolder}
       onClose={() => setPicking(false)} onPick={({ files }) => {
-      setPicking(false);
-      addDriveFiles(files);
-    }}/>}
-    {videoChecking && <ConversationFileAccess conversation={conversation} files={videoChecking.files ?? []} onClose={() => setVideoChecking(undefined)}
-      onSend={async () => { const draft = videoChecking; setVideoChecking(undefined); await sendVideoDraft(draft); }}/>}
+        setPicking(false);
+        addDriveFiles(files);
+        requestAnimationFrame(focusEditor);
+      }}/>}
+    {standaloneChecking && <ConversationFileAccess conversation={conversation} files={standaloneChecking.files ?? []} onClose={() => setStandaloneChecking(undefined)}
+      onSend={async () => { const draft = standaloneChecking; setStandaloneChecking(undefined); await sendStandaloneDraft(draft); }}/>}
     {checking && <ConversationFileAccess conversation={conversation} files={checking.files} onClose={() => setChecking(undefined)}
       onSend={async () => { const { draft, writing: sentText } = checking; setChecking(undefined); await submit(draft, true, sentText); }}/>}
   </div>;

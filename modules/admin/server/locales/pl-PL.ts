@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: włączono zatrzymanie awaryjne w organizacji",
   "admin.notify.emergencyStop.activatedBody": "Zatrzymanie włącza {actor}. Powód: {reason}. Wstrzymano proaktywne uruchamianie agenta obszaru roboczego i automatyczne naprawy AIOps.",
   "admin.notify.emergencyStop.lifted": "Wyłączono zatrzymanie awaryjne w organizacji",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "Zatrzymanie wyłącza {actor}{note}. Można wznowić proaktywne uruchamianie agenta obszaru roboczego i kontrole AIOps.",
   "admin.notify.incident.opened": "Incydent operacyjny ({severity}): {title}",
   "admin.notify.incident.openedBody": "Problem ze składnikiem {component} przekazano osobom z uprawnieniem {privilege}. Aby go zdiagnozować, otwórz Centrum alertów w konsoli administracyjnej.",

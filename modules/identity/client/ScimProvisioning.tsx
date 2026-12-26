@@ -1,3 +1,4 @@
+import { focusAdminReview } from "@open-workspace/client-core/surface";
 import { displayDate } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
@@ -106,7 +107,7 @@ export default function ScimProvisioning() {
     </section>
 
     <section className="id-auth-card" aria-labelledby="id-scim-dept-title">
-      <h2 id="id-scim-dept-title">{t("identity.scim.deptOwnershipHeading")}</h2>
+      <h2 id="id-scim-dept-title" ref={focusAdminReview} tabIndex={-1}>{t("identity.scim.deptOwnershipHeading")}</h2>
       <p className="ad-lead">{t("identity.scim.deptOwnershipLead")}</p>
       <label htmlFor={ownsTreeId} className="ad-switch">
         <input

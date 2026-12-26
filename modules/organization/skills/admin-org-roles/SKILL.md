@@ -27,7 +27,7 @@ Open Workspace {{version}}. Use this when an administrator creates or maintains 
 
 ## Steps
 
-1. **Create or update an organization role:** call `capability:organization.role.create` with a unique `name`, optional `description`, optional `approvalLimit` (`{ amount, currency }`) and optional `attributes`; update later with `capability:organization.role.update` passing `expectedVersion`.
+1. **Create or update an organization role:** call `capability:organization.role.create` with a unique `name`, optional `description`, optional `approvalLimit` (`{ amount, currency }`) and optional `attributes`; update later with `capability:organization.role.update` passing `expectedVersion`. Write a new limit in the organization's own currency (`setting:localization.defaultCurrency`) unless the administrator names another: a route cannot compare a request with a limit in a different currency.
 2. **Delete an organization role:** confirm impact with the administrator, then call `capability:organization.role.delete` with `id`.
 3. **Assign or remove department holders:** call `capability:organization.role.holder.assign` with `roleId`, `userId`, `departmentId` (`null` for organization root default), and `scope` (`department_only` or `department_and_below`); remove an assignment with `capability:organization.role.holder.remove`. Active non-guest members only; multiple people may share a role in one department.
 4. **Manage Separation of Duties (SoD) rules:** call `capability:organization.role.conflict.add` with `roleAId`, `roleBId` and optional `reason` to prohibit any single person from holding both roles effectively in the same department (or root). Remove a conflict rule with `capability:organization.role.conflict.remove`.

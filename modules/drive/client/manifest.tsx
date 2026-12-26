@@ -54,6 +54,8 @@ export const drive: AppManifest = {
     discard: async upload => (await import("./resumable")).discardUpload(upload),
   },
   home: true,
+  // The desk already holds several blues; Drive's widget stands on a teal of its own.
+  widgets: { "drive.recent": { View: lazy(() => import("./RecentWidget")), color: "#0097a7" } },
   resourceLinks: [driveResourceLinks],
   startPage: true,
   // Where a file's address opens nothing for this person, Drive offers to ask whoever may share it (AGP-033).

@@ -44,6 +44,7 @@ Every document of the project, what it answers, and the rules for keeping them. 
 | How do decisions and workflows work across ERP, CRM and external automation systems | [guides/across-systems.md](guides/across-systems.md) | Three driver patterns, declared handovers, `traceparent` tracing, graded outcomes, stewards and circuit breakers (extends `external-automation.md`) |
 | What does the default client look like and why | [ui/](ui/README.md) (including [accessibility](ui/accessibility.md)) | Behavior of the default suite, WCAG 2.2 AA compliance and Univer canvas limits, and the measures taken from Google's products |
 | How do I work in this repository | [AGENTS.md](../AGENTS.md) | Rules for people and agents. `CLAUDE.md` points to it |
+| How do I review changes and pull requests | [CODE_REVIEW.md](../CODE_REVIEW.md) | Review guide for people and agents: verification, UI and database checks, priorities, and GitHub submission |
 | How do I run it | [README.md](../README.md) | Set-up, commands, settings |
 
 ## Decision records
@@ -197,6 +198,10 @@ A record number identifies a decision. Its context describes the system at that 
 | [0135](decisions/0135-meeting-visitors.md) | Shared links, personal invitations and call-only access for external visitors |
 | [0136](decisions/0136-private-review-references.md) | Private references for document review and exclusions from learning |
 | [0137](decisions/0137-native-phone-service.md) | Optional native Rust phone service for Meet calls, company extensions and SIP lines |
+| [0138](decisions/0138-industry-members.md) | Industry templates create ordinary memberships with temporary sign-in |
+| [0141](decisions/0141-workbench-desk.md) | Workbench becomes a desk of widgets that each app draws in up to five sizes, quiet by default and arranged by each person. A person can also say what to watch |
+| [0143](decisions/0143-organization-currency.md) | The organization's own currency follows its format region until somebody sets it |
+| [0144](decisions/0144-formats-follow-language.md) | Dates and numbers follow a person's interface language until somebody chooses a format region |
 
 ## Rules
 

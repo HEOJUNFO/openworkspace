@@ -1,4 +1,5 @@
 import { workspaceAccess, workspaceOrigin, workspacePage } from "@open-workspace/server-core/address";
+import { sampleWorkspace, temporaryMember } from "./sample-access.ts";
 import { personInPerson, startingLists } from "@open-workspace/core/agent-delegation";
 import { translateSettings } from "@open-workspace/core/configuration";
 import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/context";
@@ -327,6 +328,17 @@ export function accountModule(installation?: InstallationSessions): ServerModule
       services.provide(AGENT_ACCOUNTS, agents);
       const running = signIn.serve(context);
       const members = services.find(MEMBERSHIPS);
+      // A suspended or removed colleague must never regain a previously shared login on return.
+      members?.registerDuties?.({
+        async preview() { return []; },
+        async release(_context, id) {
+          if (!temporaryMember({ id })) return;
+          const bound = async () => Boolean(await accountsStore.ownAccountOf(id) || (await accountsStore.identitiesOf(id)).length);
+          if (await (members.withTransactionReads?.(bound) ?? bound())) return;
+          await accountsStore.removePassword(id, Date.now());
+          await accountsStore.removeSessionsOf(id);
+        },
+      });
       const shared = apps && members && !installation ? sharedAgents(apps, members, services.find(ADMIN_PRIVILEGES), services.find(EVENTS)) : undefined;
       if (shared) {
         context.app.addHook("onReady", async () => shared.link(services.find(AUTHORIZATION), services.find(HANDOVERS)));
@@ -705,7 +717,7 @@ export function accounts(config: Config, repository: AccountsRepository, members
   async function owedBy(holder: SessionHolder, now: number, organization?: string, active?: WorkspaceSummary[]): Promise<OwedAnswer> {
     if (installation || !own || holder.method === "provider" || holder.method === "setup") return undefined;
     const accountSince = await repository.ownAccountSince(holder.user.id);
-    if (accountSince === undefined) return undefined;
+    if (accountSince === undefined && !temporaryMember(holder.user)) return undefined;
     const organizations = active ?? await memberships.of(holder.user.id);
     // The organization the session works in, or the one an app is approved for from it (B1 of #1055's review).
     const workspaceId = organization ?? chosen(organizations, holder.workspace)?.id;
@@ -735,6 +747,11 @@ export function accounts(config: Config, repository: AccountsRepository, members
     // Select the same organization for expiry, sign-in requirements and this request's principal.
     // Installation admission below can change membership, so it always reads again after admission.
     const active = holder && !installation ? await memberships.of(holder.user.id) : undefined;
+    if (holder && temporaryMember(holder.user)) {
+      if (!own || !holder.workspace || holder.workspace !== await sampleWorkspace(repository, memberships, holder.user.id, active)) return;
+      const password = await repository.password(holder.user.id);
+      if (!password || password.changedAt > (holder.signedInAt ?? 0)) return;
+    }
     const over = holder ? await outlived(holder, now, active && chosen(active, holder.workspace)?.id) : false;
     if (holder && token && over) {
       // Signing in again is asked for: the session ends, and the page finds nobody signed in. Where the organization's
@@ -769,6 +786,8 @@ export function accounts(config: Config, repository: AccountsRepository, members
    */
   async function personOf(request: IncomingMessage | undefined) {
     const holder = await holderOf(request);
+    // Temporary sample sign-in cannot authorize persistent apps or enroll a trusted browser.
+    if (holder && temporaryMember(holder.user)) return;
     return holder && await selfKept?.setupSession(holder) ? undefined : holder;
   }
   const apps = extra.apps && appsServer({

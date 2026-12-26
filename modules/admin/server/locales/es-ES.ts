@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: Parada de emergencia de la organización activada",
   "admin.notify.emergencyStop.activatedBody": "{actor} ha activado la parada por este motivo: {reason}. Se han pausado el inicio proactivo del agente del espacio de trabajo y las correcciones automáticas de AIOps.",
   "admin.notify.emergencyStop.lifted": "Parada de emergencia de la organización desactivada",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "{actor} ha desactivado la parada{note}. Se pueden reanudar el inicio proactivo del agente del espacio de trabajo y las inspecciones de AIOps.",
   "admin.notify.incident.opened": "Incidencia operativa ({severity}): {title}",
   "admin.notify.incident.openedBody": "La incidencia del componente {component} se ha enviado a quienes tienen el privilegio {privilege}. Abre el centro de alertas de la consola de administración para diagnosticarla.",

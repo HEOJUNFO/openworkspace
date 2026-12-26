@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FileAccess, WorkspaceFile } from "@open-workspace/core/files";
-import { DRAWN, drawnFor, found, moved, offered, remaining, room, rowsOf, tabOf, toggle, trail, unchoosable, unreached, uploads, usable } from "./picker-logic.ts";
+import { DRAWN, drawnFor, filterByType, found, moved, offered, remaining, room, rowsOf, tabOf, toggle, trail, unchoosable, unreached, uploads, usable } from "./picker-logic.ts";
 
 type File = WorkspaceFile & Partial<FileAccess>;
 const me = { id: "ada", me: true };
@@ -35,6 +35,16 @@ test("the tabs show what Google's picker shows, without Trash", () => {
   assert.deepEqual(ids(rowsOf("recent", all, { kinds: ["upload"] })), ["photo"]);
   // Search: every tab at once.
   assert.deepEqual(ids(found(all, {}, (name) => /plan/i.test(name))), ["plan", "folder"]);
+});
+
+test("type filters use Drive's upload types, retain folders when browsing and apply before the Recent limit", () => {
+  const all = usable([...files, file("budget.xlsx", { kind: "upload" }), file("scan", { kind: "upload", mediaType: "application/pdf" })]);
+  const ids = (rows: File[]) => rows.map(entry => entry.id);
+  assert.deepEqual(ids(rowsOf("mine", filterByType(all, "sheet", false), {})), ["folder", "sheet", "budget.xlsx"]);
+  assert.deepEqual(ids(found(filterByType(all, "doc", true), {}, name => /plan/i.test(name))), ["plan"]);
+  const recent = Array.from({ length: 60 }, (_, index) => file(String(index), { openedAt: 100 }));
+  assert.deepEqual(ids(rowsOf("recent", filterByType([...recent, ...all], "pdf", false), {})), ["scan"]);
+  assert.equal(filterByType(all, undefined, true), all);
 });
 
 test("a folder opened from a search or Recent is shown on the tab its path belongs to", () => {

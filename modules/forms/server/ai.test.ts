@@ -164,6 +164,22 @@ test("currency keys require one numeric answer and generation errors respect the
   await assert.rejects(draftFormWithModel(undefined, context, { prompt: "Fees" }), /没有可用的 AI 模型服务/);
 });
 
+test("a drafted amount is in the organization's currency unless the author or the model names one (GLB-039)", async () => {
+  const context = { ...ctx, localization: { ...productLocalization, defaultCurrency: "CNY" } };
+  const asked: string[] = [];
+  const model = { async generate({ messages }: { messages: { content: string }[] }) {
+    asked.push(messages[0].content);
+    return { text: "", output: { questions: [
+      { title: "Fare", type: "currency" }, { title: "Hotel", type: "currency", currencyCode: "eur" }, { title: "Receipts", type: "line_items" },
+    ] } };
+  } } as unknown as ModelService;
+  const { questions } = await draftFormWithModel(model, context, { prompt: "Travel costs" });
+  assert.deepEqual(questions.map((q) => q.currencyCode ?? q.lineItemCurrency), ["CNY", "EUR", "CNY"]);
+  const suggested = await suggestQuestionsWithModel(model, ctx, { ...questions[0], questions: [], sections: [{ id: "s" }], quizConfig: { enabled: false } } as unknown as FormDefinition);
+  assert.deepEqual(suggested.map((q) => q.currencyCode ?? q.lineItemCurrency), ["USD", "EUR", "USD"]);
+  assert.match(asked[0], /currencyCode, CNY unless the author names another/);
+});
+
 test("invalid model output never invents a question or a successful summary", async () => {
   const model = modelReturning({ questions: [{ type: "checkbox_grid", title: "Missing axes" }] });
   await assert.rejects(draftFormWithModel(model, ctx, { prompt: "Grid" }), /no usable/i);

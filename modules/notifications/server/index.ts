@@ -20,6 +20,7 @@ import { PLATFORM_API, type ServerModule } from "@open-workspace/server-core/mod
 import { ATTENTION_METRICS_PORT, MENTION_ALERTS, MENTION_DELAY, NOTIFICATIONS, NOTIFICATION_PAUSES } from "@open-workspace/server-core/notifications";
 import { OUTBOUND_MAIL } from "@open-workspace/server-core/outbound-mail";
 import { MINIMUM_GROUP_SIZE } from "@open-workspace/server-core/privacy";
+import { SERVER_SKILLS } from "@open-workspace/server-core/server-skills";
 import { TASKS } from "@open-workspace/server-core/tasks";
 import { attentionCapabilities, createAttentionEngine } from "./attention.ts";
 import { notificationCapabilities } from "./capabilities.ts";
@@ -31,6 +32,7 @@ import { testEndpoints } from "./push/endpoints.ts";
 import { createFcm } from "./push/fcm.ts";
 import { createHonor, createHuawei, createOppo, createVivo, createXiaomi } from "./push/makers.ts";
 import { NOTICE_APP, noticeCapabilities } from "./notices.ts";
+import { REQUEST_RESOURCE } from "@open-workspace/core/request";
 import { REQUEST_APP, requestContext, requestNotification } from "./requests.ts";
 import { REQUESTS } from "@open-workspace/server-core/requests";
 import { createRenderer, loadRenderer } from "./render.ts";
@@ -56,6 +58,7 @@ export const notifications: ServerModule = {
     id: "notifications", version: "0.1.0", platform: PLATFORM_API,
     requires: [NOTIFICATIONS_REPOSITORY, CONFIGURATION, TASKS],
     optional: [
+      SERVER_SKILLS,
       NOTIFICATION_PAUSES,
       EVENTS, LOCALIZATION, MEMBERSHIPS, IDENTITY, AUTHORIZATION, OUTBOUND_MAIL, CAPABILITIES, REQUESTS, INSIDE_AGENT_FEED,
       { ...CALENDAR_OOO_PORT, lookup: "on-use" },
@@ -66,6 +69,13 @@ export const notifications: ServerModule = {
       MENTION_ALERTS,
     ],
     provides: [NOTIFICATIONS, ATTENTION_METRICS_PORT, MENTION_DELAY], configuration: translateSettings(notificationSettings, settingsTranslations), events: [...notificationEvents, ...mentionHoldEvents, ...noticeEvents, ...attentionEvents],
+    widgets: [{
+      id: "notifications.decisions", label: "Decisions", sizes: ["icon", "small", "medium", "large", "xlarge"], first: "medium",
+      description: "What waits for your decision: the figure it turns on, the question, and the buttons to decide it here.",
+    }, {
+      id: "notifications.statistics", label: "Notification statistics", sizes: ["icon", "small", "medium", "large"], first: "small", general: true,
+      description: "How often notifications interrupted you today, by hour and by app, and one suggestion to make it quieter.",
+    }],
     privileges: [
       {
         id: "notifications.gateway.read",
@@ -139,6 +149,10 @@ export const notifications: ServerModule = {
     ],
   },
   async start({ config, app, isOn, now, modules = [] }, services) {
+    // Outbound registers the shared notification guides when installed. In-app notices also work without mail.
+    if (!modules.some(item => item.id === "outbound")) {
+      services.find(SERVER_SKILLS)?.add("notifications", new URL("../skills/", import.meta.url));
+    }
     const configuration = services.get(CONFIGURATION);
     const events = services.find(EVENTS);
     const requests = services.find(REQUESTS);
@@ -213,8 +227,16 @@ export const notifications: ServerModule = {
     if (requests) {
       service.source(REQUEST_APP);
       requests.listen(async (news) => {
-        const notification = requestNotification(news);
-        if (notification) await service.notify(requestContext(news.request.workspace), notification);
+        const context = requestContext(news.request.workspace);
+        const { id, state, decidedBy, approvals } = news.request;
+        // Decided in another place, taken back or lapsed: it no longer waits in anybody's list. Whoever decided sees their decision.
+        for (const decider of news.deciders ?? []) {
+          const action = approvals?.some((vote) => vote.id === decider) || state === "approved" && decidedBy?.id === decider ? "approve"
+            : state === "declined" && decidedBy?.id === decider ? "decline" : "superseded";
+          await service.resolveDecision?.(context, decider, "notifications.request.pending", { type: REQUEST_RESOURCE, id }, action);
+        }
+        const notification = news.recipients.length ? requestNotification(news) : undefined;
+        if (notification) await service.notify(context, notification);
       });
     }
 

@@ -49,7 +49,18 @@ for (const engine of ["sqlite", "postgres"] as const) test(engine + ": Admin exc
   assert.equal((await capability("admin.indexing.change", { ...edit, expectedWorkspace: "elsewhere" }, owner)).status, 409);
   const indexed = await found("DistinctContent");
   assert.equal(indexed.resource.id, file.id);
+  const progress = { ...place(root.id), includeProgress: true };
+  await t.waitFor(async () => {
+    const recent = (await get(progress)).progress;
+    assert.ok(recent?.completed > 0 && recent.lastCompleted > 0);
+    assert.deepEqual(Object.keys(recent).sort(), ["completed", "failed", "lastCompleted", "pending"]);
+  }, { timeout: 12_000 });
+  assert.equal((await capability("admin.indexing.get", progress, member)).status, 403);
+  assert.equal((await capability("admin.indexing.get", progress, outside)).status, 400);
+  const second = await person("other-owner", "owner");
+  assert.deepEqual((await http("admin.indexing.get", progress, second)).progress, { completed: 0, failed: 0, pending: 0 });
   const off = await change(place(root.id), false, 0);
+  assert.equal((await get(progress)).progress, undefined);
   assert.ok(off.version > 0); assert.equal(off.effective, false);
   assert.equal((await get(place(child.id))).effective, false);
   assert.equal(await database.knowledge.passage("default", indexed.id), undefined);

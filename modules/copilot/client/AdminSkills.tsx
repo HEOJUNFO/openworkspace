@@ -261,7 +261,9 @@ export default function AdminSkills() {
             {entry.active.source === "organization" ? t("copilot.adminSkills.sourceOrg") : t("copilot.adminSkills.sourceShipped")}
           </span>
         </div>
-        <p className="cp-role-active"><strong>{entry.active.name}</strong> — {entry.active.description}</p>
+        <p className="cp-role-active">{entry.active.source === "organization"
+          ? <><strong>{entry.active.name}</strong> — {entry.active.description}</>
+          : entry.role === "host" ? t("copilot.adminSkills.roleHostDescription") : t("copilot.adminSkills.roleSpaceDescription")}</p>
         <details className="cp-role-preview">
           <summary>{t("copilot.adminSkills.viewInstructions")}</summary>
           <pre className="cp-role-instructions">{entry.active.instructions}</pre>

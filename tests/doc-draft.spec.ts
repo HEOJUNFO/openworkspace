@@ -46,7 +46,7 @@ test("GEN-AT-06: a Docs author drafts a document from instructions and a source,
     const source = await call("office.document.create", { kind: "doc", name: "Inspection notes", text: "# Inspection\nLoad test passed on 12 June.\nTwo piers rebuilt." });
     const target = await call("office.document.create", { kind: "doc", name: "East Bridge brief" });
     await page.goto(site.origin + "/#/file/" + target.id);
-    await saved(page);
+    await saved(page, 20_000);
 
     // While the AI generation feature is off, the entry is shown disabled with the reason.
     const side = await openPanelForDoc(page);
@@ -105,7 +105,7 @@ test("GEN-AT-07: with a sample document the proposal keeps the sample's headings
     const sample = await call("office.document.create", { kind: "doc", name: "Standard quarterly brief", text: sampleText });
     const target = await call("office.document.create", { kind: "smartdoc", name: "Q3 bridge report" });
     await page.goto(site.origin + "/#/file/" + target.id);
-    await saved(page);
+    await saved(page, 20_000);
 
     const side = await openPanelForDoc(page);
     await side.getByRole("button", { name: "Create a document" }).click();

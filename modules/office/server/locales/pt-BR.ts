@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name} (IA)",
+  "office.starter.pending": "Um editor precisa concluir a criação do arquivo com base no modelo. Tente novamente em instantes.",
   "office.author.app": "{name} (app)",
   "office.author.delegated": "{person} via {app} (IA)",
   "office.covers.browser": "O serviço de capas precisa de um navegador Chromium (`pnpm covers`).",

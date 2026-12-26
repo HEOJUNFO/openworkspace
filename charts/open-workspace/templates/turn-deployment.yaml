@@ -1,0 +1,138 @@
+{{- if .Values.turn.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "open-workspace.turn.fullname" . }}
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: turn
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "open-workspace.componentSelector" (dict "root" . "component" "turn") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "open-workspace.componentSelector" (dict "root" . "component" "turn") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      {{- if .Values.turn.hostNetwork }}
+      # The relay binds the node's ports, as compose publishes them: 3478, the
+      # TLS port and the relay range. Give it a node whose ports are free.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.turn.securityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: turn
+          image: {{ include "open-workspace.image" .Values.turn.image | quote }}
+          imagePullPolicy: {{ .Values.turn.image.pullPolicy }}
+          command:
+            - /bin/sh
+            - /etc/coturn/entrypoint.sh
+          ports:
+            - name: stun-udp
+              containerPort: {{ .Values.turn.ports.listening }}
+              protocol: UDP
+            - name: turn-tcp
+              containerPort: {{ .Values.turn.ports.listening }}
+              protocol: TCP
+            - name: turns
+              containerPort: {{ .Values.turn.ports.tls }}
+              protocol: TCP
+          env:
+            - name: WORKSPACE_RTC_TURN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_RTC_TURN_SECRET
+            - name: WORKSPACE_TURN_REALM
+              value: {{ .Values.turn.realm | quote }}
+            - name: WORKSPACE_TURN_CONTAINER_TLS_PORT
+              value: {{ .Values.turn.ports.tls | quote }}
+            - name: WORKSPACE_TURN_MIN_PORT
+              value: {{ .Values.turn.ports.relayMin | quote }}
+            - name: WORKSPACE_TURN_MAX_PORT
+              value: {{ .Values.turn.ports.relayMax | quote }}
+            - name: WORKSPACE_TURN_EXTERNAL_IP
+              value: {{ .Values.turn.externalIP | quote }}
+            - name: WORKSPACE_TURN_ALLOWED_PEER_IP
+              value: {{ .Values.turn.allowedPeerIP | quote }}
+            {{- if .Values.turn.tls.secretName }}
+            - name: WORKSPACE_TURN_CERT
+              value: {{ printf "/etc/coturn/certs/%s" .Values.turn.tls.certFile | quote }}
+            - name: WORKSPACE_TURN_KEY
+              value: {{ printf "/etc/coturn/certs/%s" .Values.turn.tls.keyFile | quote }}
+            {{- end }}
+          startupProbe:
+            tcpSocket:
+              port: turn-tcp
+            failureThreshold: 30
+            periodSeconds: 5
+            timeoutSeconds: 3
+          readinessProbe:
+            tcpSocket:
+              port: turn-tcp
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: turn-tcp
+            periodSeconds: 30
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.turn.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/coturn
+              readOnly: true
+            {{- if .Values.turn.tls.secretName }}
+            - name: certs
+              mountPath: /etc/coturn/certs
+              readOnly: true
+            {{- end }}
+          securityContext:
+            # coturn binds 3478 and the TLS port; keep the image's identity.
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "open-workspace.turn.fullname" . }}
+            defaultMode: 0444
+            items:
+              - key: turnserver.conf.template
+                path: turnserver.conf.template
+                mode: 0444
+              - key: entrypoint.sh
+                path: entrypoint.sh
+                mode: 0555
+        {{- if .Values.turn.tls.secretName }}
+        - name: certs
+          secret:
+            secretName: {{ .Values.turn.tls.secretName }}
+            defaultMode: 0400
+        {{- end }}
+      {{- with .Values.turn.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.turn.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.turn.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

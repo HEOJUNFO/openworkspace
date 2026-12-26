@@ -1,4 +1,5 @@
 import { BooleanNumber, generateRandomId, HorizontalAlign, ImageSourceType, VerticalAlign } from "@univerjs/core";
+import { baseDirection } from "@open-workspace/intl/text";
 import { applyShapeTextAlignment, applyShapeTextStyle, applyTextToShapeText, ShapeFillEnum, ShapeLineTypeEnum, ShapeTypeEnum } from "@univerjs-pro/engine-shape";
 import {
   createSlideByLayout, PageElementTypeEnum, SlideBackgroundTypeEnum, SlidePageLayoutTypeEnum, type ISlidePageElement,
@@ -57,11 +58,12 @@ export function slideLayout(name: string, background: string, notes: string) {
       doc.body.textRuns = [{ st: 0, ed: content.length, ts: font }];
     }
     const height = Math.ceil(size * 1.62) + 5;
+    const horizontalAlign = style.align ?? (baseDirection(content) === "rtl" ? HorizontalAlign.RIGHT : HorizontalAlign.LEFT);
     place({
       id, name: content, type: PageElementTypeEnum.Shape, transform: { left, top, width, height },
       shapeData: applyShapeTextAlignment({
         shapeType: ShapeTypeEnum.Rect, fill: { fillType: ShapeFillEnum.NoFill }, stroke: noLine, shapeText,
-      }, { horizontalAlign: style.align ?? HorizontalAlign.LEFT, verticalAlign: VerticalAlign.MIDDLE }),
+      }, { horizontalAlign, verticalAlign: VerticalAlign.MIDDLE }),
     });
   }
 

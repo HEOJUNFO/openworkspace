@@ -1,11 +1,11 @@
 import { WorkspaceError } from "@open-workspace/core/errors";
 import { EXPORT_IMPORT_MAX_CONTACTS_PER_FILE } from "@open-workspace/core/export-import";
-import { readArchiveSafely } from "./zip.ts";
+import { readArchiveSafely, type ExtractedZipEntry } from "./zip.ts";
 
 /*
- * Pure-TypeScript, XXE-proof OOXML (.xlsx) tabular reader for Feishu & DingTalk address book exports (BP53).
+ * Pure-TypeScript, XXE-proof OOXML (.xlsx) reader for contact imports and saved workbook values.
  *
- * Reads the first worksheet from a standard `.xlsx` package using our hardened ZIP extractor (`readArchiveSafely`)
+ * Reads worksheets from a standard `.xlsx` package using our hardened ZIP extractor (`readArchiveSafely`)
  * and a linear-time XML scanner without DTD expansion, external entity resolution, or third-party dependencies.
  */
 
@@ -136,44 +136,31 @@ function parseSharedStrings(xml: string): string[] {
   return strings;
 }
 
-/** Resolves the first worksheet entry path from workbook + rels, falling back to `xl/worksheets/sheet1.xml`. */
-function resolveFirstSheetPath(files: Map<string, Buffer>): string | undefined {
-  const workbookBuf = files.get("xl/workbook.xml");
-  const relsBuf = files.get("xl/_rels/workbook.xml.rels");
-  if (workbookBuf) assertNoXmlDtd(workbookBuf.toString("utf8"));
-  if (relsBuf) assertNoXmlDtd(relsBuf.toString("utf8"));
-  if (workbookBuf && relsBuf) {
-    const wb = workbookBuf.toString("utf8");
-    const rels = relsBuf.toString("utf8");
-    const sheetStart = wb.indexOf("<sheet ");
-    if (sheetStart >= 0) {
-      const sheetEnd = wb.indexOf(">", sheetStart);
-      if (sheetEnd > sheetStart) {
-        const attrs = wb.slice(sheetStart + 7, sheetEnd);
-        const relId = readAttr(attrs, "r:id");
-        if (relId) {
-          let pos = 0;
-          while (pos < rels.length) {
-            const relStart = rels.indexOf("<Relationship ", pos);
-            if (relStart < 0) break;
-            const relEnd = rels.indexOf(">", relStart);
-            if (relEnd < 0) break;
-            const relAttrs = rels.slice(relStart + 14, relEnd);
-            if (readAttr(relAttrs, "Id") === relId) {
-              const target = readAttr(relAttrs, "Target");
-              if (target) {
-                const clean = target.replace(/^\/+/, "");
-                const candidate = clean.startsWith("xl/") ? clean : `xl/${clean}`;
-                if (files.has(candidate)) return candidate;
-              }
-              break;
-            }
-            pos = relEnd + 1;
-          }
-        }
-      }
-    }
+/** A sheet's position, sheet id and part number can all differ. Follow its workbook relationship. */
+function* workbookSheets(files: Map<string, Buffer>) {
+  const workbook = files.get("xl/workbook.xml")?.toString("utf8") ?? "";
+  const rels = files.get("xl/_rels/workbook.xml.rels")?.toString("utf8") ?? "";
+  assertNoXmlDtd(workbook);
+  assertNoXmlDtd(rels);
+  const paths = new Map<string, string>();
+  for (const [, attrs] of rels.matchAll(/<Relationship\s([^<>]*)>/g)) {
+    const id = readAttr(attrs, "Id");
+    const target = readAttr(attrs, "Target");
+    if (!id || !target || readAttr(attrs, "TargetMode") === "External") continue;
+    const clean = target.replace(/^\/+/, "");
+    const path = clean.startsWith("xl/") ? clean : "xl/" + clean;
+    if (files.has(path)) paths.set(id, path);
   }
+  for (const [, attrs] of workbook.matchAll(/<sheet\s([^<>]*)>/g)) {
+    const name = readAttr(attrs, "name");
+    const path = paths.get(readAttr(attrs, "r:id") ?? "");
+    yield { name, path };
+  }
+}
+
+function resolveFirstSheetPath(files: Map<string, Buffer>): string | undefined {
+  const first = workbookSheets(files).next().value;
+  if (first?.path) return first.path;
   if (files.has("xl/worksheets/sheet1.xml")) return "xl/worksheets/sheet1.xml";
   for (const path of files.keys()) {
     if (path.startsWith("xl/worksheets/") && path.endsWith(".xml")) return path;
@@ -214,18 +201,50 @@ export function readXlsxRows(
     throw new WorkspaceError("invalid_input", "The .xlsx file does not contain a readable worksheet.");
   }
 
-  const sharedBuf = files.get("xl/sharedStrings.xml");
-  let sharedStrings: string[] = [];
-  if (sharedBuf) {
-    const sharedXml = sharedBuf.toString("utf8");
-    assertNoXmlDtd(sharedXml);
-    sharedStrings = parseSharedStrings(sharedXml);
-  }
-
-  const sheetXml = files.get(sheetPath)!.toString("utf8");
-  assertNoXmlDtd(sheetXml);
-
   const rows: string[][] = [];
+  for (const { cells } of worksheetRows(files.get(sheetPath)!, sharedStrings(files), MAX_XLSX_COLUMNS)) {
+    const row: string[] = [];
+    for (const [column, value] of cells) {
+      while (row.length < column) row.push("");
+      row[column] = typeof value === "boolean" ? String(value).toUpperCase() : value;
+    }
+    if (!row.some(cell => cell.trim())) continue;
+    if (rows.length >= maxRows) {
+      throw new WorkspaceError("invalid_input", `Spreadsheet exceeds maximum allowed row count (${maxRows} rows).`);
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** Iterate the values stored in an already checked archive, keeping zero-based worksheet coordinates. */
+export function* savedXlsxCells(entries: ExtractedZipEntry[]) {
+  const files = new Map(entries.map(entry => [entry.path, entry.data]));
+  const strings = sharedStrings(files);
+  const seen = new Set<string>();
+  for (const { name, path } of workbookSheets(files)) {
+    if (!name || !path || seen.has(path)) continue;
+    seen.add(path);
+    // XLSX worksheets have up to 16,384 columns. Keep sparse rows sparse.
+    for (const { row, cells } of worksheetRows(files.get(path)!, strings, 16_384)) {
+      for (const [column, value] of cells) {
+        if (value !== "") yield { sheet: name, row, column, value };
+      }
+    }
+  }
+}
+
+function sharedStrings(files: Map<string, Buffer>) {
+  const xml = files.get("xl/sharedStrings.xml")?.toString("utf8");
+  if (!xml) return [];
+  assertNoXmlDtd(xml);
+  return parseSharedStrings(xml);
+}
+
+function* worksheetRows(data: Buffer, sharedStrings: string[], maxColumns: number) {
+  const sheetXml = data.toString("utf8");
+  assertNoXmlDtd(sheetXml);
+  let nextRow = 0;
   let pos = 0;
   while (pos < sheetXml.length) {
     const rowStart = sheetXml.indexOf("<row", pos);
@@ -237,7 +256,10 @@ export function readXlsxRows(
     }
     const rowOpenEnd = sheetXml.indexOf(">", rowStart);
     if (rowOpenEnd < 0) break;
+    const rowNumber = Number(readAttr(sheetXml.slice(rowStart + 4, rowOpenEnd), "r"));
+    let row = rowNumber > 0 ? rowNumber - 1 : nextRow;
     if (sheetXml[rowOpenEnd - 1] === "/") {
+      nextRow = row + 1;
       pos = rowOpenEnd + 1;
       continue;
     }
@@ -246,7 +268,7 @@ export function readXlsxRows(
     const rowBody = sheetXml.slice(rowOpenEnd + 1, rowClose);
     pos = rowClose + 6;
 
-    const cells: string[] = [];
+    const cells = new Map<number, string | boolean>();
     let cPos = 0;
     let implicitCol = 0;
     while (cPos < rowBody.length) {
@@ -272,12 +294,16 @@ export function readXlsxRows(
       }
 
       const ref = readAttr(attrs, "r");
+      if (!rowNumber && !cells.size && ref) {
+        const number = Number(ref.match(/[0-9]+$/)?.[0]);
+        if (number > 0) row = number - 1;
+      }
       const colIndex = ref ? columnIndexFromCellRef(ref) : implicitCol;
       implicitCol = colIndex >= 0 ? colIndex + 1 : implicitCol + 1;
-      if (colIndex < 0 || colIndex >= MAX_XLSX_COLUMNS) continue;
+      if (colIndex < 0 || colIndex >= maxColumns) continue;
 
       const cellType = readAttr(attrs, "t") ?? "";
-      let value = "";
+      let value: string | boolean = "";
       if (cellType === "s") {
         const idxStr = extractValueTag(cellInner);
         const idx = idxStr !== undefined ? Number.parseInt(idxStr.trim(), 10) : -1;
@@ -285,22 +311,16 @@ export function readXlsxRows(
       } else if (cellType === "inlineStr") {
         value = extractTextRuns(cellInner);
       } else if (cellType === "b") {
-        value = extractValueTag(cellInner)?.trim() === "1" ? "TRUE" : "FALSE";
+        const saved = extractValueTag(cellInner)?.trim();
+        if (saved) value = saved === "1" || saved === "true";
       } else {
         value = extractValueTag(cellInner) ?? "";
       }
 
-      while (cells.length < colIndex) cells.push("");
-      cells[colIndex] = value;
+      cells.set(colIndex, value);
     }
 
-    if (cells.some((cell) => cell.trim().length > 0)) {
-      if (rows.length >= maxRows) {
-        throw new WorkspaceError("invalid_input", `Spreadsheet exceeds maximum allowed row count (${maxRows} rows).`);
-      }
-      rows.push(cells);
-    }
+    nextRow = row + 1;
+    yield { row, cells };
   }
-
-  return rows;
 }

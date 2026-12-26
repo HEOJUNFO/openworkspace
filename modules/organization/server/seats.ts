@@ -8,7 +8,7 @@ import {
   seatStatuses, type SeatEnforcement, type SeatOverview,
 } from "@open-workspace/core/directory-admin";
 import { WorkspaceError } from "@open-workspace/core/errors";
-import { administers, consumesSeat, isStarterTeamMember } from "@open-workspace/core/organization";
+import { administers, consumesSeat } from "@open-workspace/core/organization";
 import type { Capability } from "@open-workspace/server-core/capabilities";
 import type { ConfigurationService } from "@open-workspace/server-core/config/service";
 import type { Events } from "@open-workspace/server-core/events";
@@ -17,7 +17,7 @@ import type { OrganizationRepository } from "./repository.ts";
 /*
  * Business Plus 1–300 seat tenancy and license capacity management (BP38; ORG-BP-001).
  *
- * Guest, suspended and starter team memberships are excluded from licensed seats.
+ * Guest and suspended memberships are excluded from licensed seats.
  * Enforcement supports both `hard` (blocks new seats above `organization.seatLimit`) and `soft`
  * (permits overage while reporting `over_limit` status and emitting `organization.seats.threshold`).
  */
@@ -27,18 +27,17 @@ export const seatSettings: ConfigDefinition[] = [{
   version: 1,
   type: "integer",
   label: "Organization licensed seat limit",
-  description: "Maximum number of licensed members (1 to 300). Guests, suspended members and sample teammates use no seats.",
+  description: "Set 0 for unlimited members or 1 to 300 for a managed limit.",
   translations: {
     "zh-CN": {
       label: "组织授权席位上限",
-      description: "组织授权席位上限（1 至 300 席）。访客、已暂停成员和模拟同事不占用席位。",
+      description: "设为 0 时不限人数，设为 1 至 300 时按指定人数管理。",
     },
   },
   default: DEFAULT_SEAT_LIMIT,
-  minimum: MIN_SEAT_LIMIT,
+  minimum: 0,
   maximum: MAX_SEAT_LIMIT,
   scopes: ["organization"],
-  narrows: true,
   effect: "live",
 }, {
   key: seatSettingKeys.enforcement,
@@ -101,7 +100,7 @@ const seatOverviewSchema: JsonSchema = {
     enforcement: { enum: [...seatEnforcements] },
     warningPercent: { type: "integer" },
     activeSeats: { type: "integer" },
-    availableSeats: { type: "integer" },
+    availableSeats: { type: ["integer", "null"] },
     overLimitBy: { type: "integer" },
     utilizationPercent: { type: "integer" },
     status: { enum: [...seatStatuses] },
@@ -150,12 +149,12 @@ export function createSeatManagement(options: {
   async function policyOf(workspace: string): Promise<SeatPolicyConfig> {
     const at = { organization: workspace };
     const [rawLimit, rawEnforcement, rawWarning] = await Promise.all([
-      configuration?.value<number>(seatSettingKeys.limit, at).catch(() => undefined),
-      configuration?.value<string>(seatSettingKeys.enforcement, at).catch(() => undefined),
-      configuration?.value<number>(seatSettingKeys.warningPercent, at).catch(() => undefined),
+      configuration?.value<number>(seatSettingKeys.limit, at),
+      configuration?.value<string>(seatSettingKeys.enforcement, at),
+      configuration?.value<number>(seatSettingKeys.warningPercent, at),
     ]);
     const limit = typeof rawLimit === "number" && Number.isInteger(rawLimit)
-      ? Math.min(MAX_SEAT_LIMIT, Math.max(MIN_SEAT_LIMIT, rawLimit))
+      ? Math.min(MAX_SEAT_LIMIT, Math.max(0, rawLimit))
       : DEFAULT_SEAT_LIMIT;
     const enforcement: SeatEnforcement = rawEnforcement === "soft" ? "soft" : "hard";
     const warningPercent = typeof rawWarning === "number" && Number.isInteger(rawWarning)
@@ -181,7 +180,6 @@ export function createSeatManagement(options: {
     const deptCounts = new Map<string | null, number>();
 
     for (const member of members) {
-      if (isStarterTeamMember(member)) continue;
       if (member.state === "suspended") {
         suspendedMembers += 1;
         continue;
@@ -201,9 +199,9 @@ export function createSeatManagement(options: {
     const activeSeats = owners + admins + regularMembers;
     const activeInvitations = invitations.filter((inv) => inv.expiresAt > now);
     const pendingSeatInvitations = activeInvitations.filter((inv) => inv.role !== "guest").length;
-    const availableSeats = Math.max(0, policy.limit - activeSeats);
-    const overLimitBy = Math.max(0, activeSeats - policy.limit);
-    const utilizationPercent = policy.limit > 0 ? Math.round((activeSeats / policy.limit) * 100) : 100;
+    const availableSeats = policy.limit ? Math.max(0, policy.limit - activeSeats) : null;
+    const overLimitBy = policy.limit ? Math.max(0, activeSeats - policy.limit) : 0;
+    const utilizationPercent = policy.limit > 0 ? Math.round((activeSeats / policy.limit) * 100) : 0;
     const status = seatStatusOf(activeSeats, policy.limit, policy.warningPercent);
 
     const deptById = new Map(departments.map((d) => [d.id, d]));
@@ -251,11 +249,10 @@ export function createSeatManagement(options: {
     workspace: string,
     addingSeats: number,
     opts?: { includePendingInvitations?: boolean; ignoreInvitationEmail?: string },
-  ): Promise<{ policy: SeatPolicyConfig; projectedSeats: number; status: ReturnType<typeof seatStatusOf> }> {
+  ): Promise<void> {
+    if (addingSeats <= 0) return;
     const policy = await policyOf(workspace);
-    if (addingSeats <= 0) {
-      return { policy, projectedSeats: 0, status: "ok" };
-    }
+    if (!policy.limit || policy.enforcement !== "hard") return;
     const members = await store.members(workspace);
     const activeSeats = members.filter((m) => consumesSeat(m.role, m.state, m)).length;
     let reserved = 0;
@@ -266,23 +263,21 @@ export function createSeatManagement(options: {
       reserved = pending.filter((inv) => inv.expiresAt > now && inv.role !== "guest" && inv.email.toLowerCase() !== ignore).length;
     }
     const projectedSeats = activeSeats + reserved + addingSeats;
-    const status = seatStatusOf(projectedSeats, policy.limit, policy.warningPercent);
-    if (policy.enforcement === "hard" && projectedSeats > policy.limit) {
+    if (projectedSeats > policy.limit) {
       throw new WorkspaceError(
         "conflict",
         `Organization seat limit reached (${activeSeats}/${policy.limit} active licensed seats${reserved > 0 ? `, ${reserved} pending invitations` : ""}). Suspend or remove unused members, or raise the seat limit in Admin › Account › Account settings.`,
         {
           detail: { activeSeats, reserved, addingSeats, limit: policy.limit, enforcement: policy.enforcement },
-          hint: "Inspect current seat utilization with `organization.seats.get` or raise the limit (up to 300 seats) with `organization.seats.update`.",
+          hint: "Inspect current seat utilization with `organization.seats.get` or set a higher limit (0 for unlimited) with `organization.seats.update`.",
           hintCapabilities: ["organization.seats.get", "organization.seats.update"],
         },
       );
     }
-    return { policy, projectedSeats, status };
   }
 
   async function notifyThresholdIfNeeded(context: ExecutionContext, workspace: string): Promise<void> {
-    if (!events) return;
+    if (!events || !(await policyOf(workspace)).limit) return;
     const stats = await overview(workspace);
     if (stats.status !== "ok") {
       await events.publish(context, seatEvents[1].type, {
@@ -306,7 +301,7 @@ export function createSeatManagement(options: {
       channels: ["http", "mcp", "cli", "automation"],
       requires: { scopes: ["read"] },
       acts: [{ act: "read", resource: "organization.organization" }],
-      description: "Reads the organization's Business Plus seat capacity and utilization (1 to 300 licensed seats): active licensed seats, available seats, enforcement mode (hard or soft), warning threshold, status, suspended members, guests, pending invitations, role counts and department breakdown.",
+      description: "Reads the organization's Business Plus seat capacity and utilization (unlimited by default): active licensed seats, available seats, enforcement mode (hard or soft), warning threshold, status, suspended members, guests, pending invitations, role counts and department breakdown.",
       input: { type: "object", additionalProperties: false, properties: {} },
       output: seatOverviewSchema,
     } satisfies CapabilityDefinition,
@@ -329,12 +324,12 @@ export function createSeatManagement(options: {
       administrative: true,
       requires: { scopes: ["write"] },
       acts: [{ act: "set_policy", resource: "organization.organization" }],
-      description: "Updates the organization's licensed seat limit (1 to 300), enforcement mode (hard or soft) and warning threshold percentage. For organization administrators. Answers with the updated seat utilization overview.",
+      description: "Updates the organization's licensed seat limit (0 for unlimited, 1 to 300 for a managed limit), enforcement mode (hard or soft) and warning threshold percentage. For organization administrators. Answers with the updated seat utilization overview.",
       input: {
         type: "object",
         additionalProperties: false,
         properties: {
-          limit: { type: "integer", minimum: MIN_SEAT_LIMIT, maximum: MAX_SEAT_LIMIT, description: "Configured licensed seat limit (1 to 300)." },
+          limit: { type: "integer", minimum: 0, maximum: MAX_SEAT_LIMIT, description: "Configured licensed seat limit (0 for unlimited, 1 to 300 for a managed limit)." },
           enforcement: { enum: [...seatEnforcements], description: "hard blocks adding seats past the limit; soft allows overage with a warning." },
           warningPercent: { type: "integer", minimum: MIN_SEAT_WARNING_PERCENT, maximum: MAX_SEAT_WARNING_PERCENT, description: "Utilization percentage threshold for warning status (50 to 99)." },
         },
@@ -349,8 +344,8 @@ export function createSeatManagement(options: {
       const input = rawInput as { limit?: number; enforcement?: SeatEnforcement; warningPercent?: number };
       const changes: Record<string, number | string> = {};
       if (input.limit !== undefined) {
-        if (!Number.isInteger(input.limit) || input.limit < MIN_SEAT_LIMIT || input.limit > MAX_SEAT_LIMIT) {
-          throw new WorkspaceError("invalid_input", `Seat limit must be an integer between ${MIN_SEAT_LIMIT} and ${MAX_SEAT_LIMIT}.`);
+        if (!Number.isInteger(input.limit) || input.limit < 0 || input.limit > MAX_SEAT_LIMIT) {
+          throw new WorkspaceError("invalid_input", `Seat limit must be an integer between 0 and ${MAX_SEAT_LIMIT}.`);
         }
         changes[seatSettingKeys.limit] = input.limit;
       }

@@ -42,4 +42,5 @@ export const projects: AppManifest = {
   requiresSuite: FEATURE_SUITES.projectsCore,
   description: "Organize work, collaborate, submit approvals and review results in one project.",
   Page: lazy(() => import("./Projects")),
+  widgets: { "projects.progress": { View: lazy(() => import("./ProgressWidget")) } },
 };

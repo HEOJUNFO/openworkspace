@@ -1,4 +1,9 @@
 export default {
+  "notifications.notice.delivery.upgrade": "Enviament aturat després de l’actualització. No es pot verificar la llista original. Comprova qui ja ha rebut l’avís abans de reenviar-lo.",
+  "notifications.notice.delivery.audience": "Els destinataris han canviat. Torna a revisar l’avís.",
+  "notifications.notice.delivery.author": "L’autor ja no pot enviar avisos.",
+  "notifications.notice.delivery.cancelled": "S’ha cancel·lat l’enviament.",
+  "notifications.notice.delivery.stopped": "Enviament aturat. Revisa els permisos i l’avís abans de tornar-ho a provar.",
   "notifications.request.review": "{who} ha sol·licitat la revisió dels canvis a «{name}»",
   "notifications.attention.custom": "{text}",
   "notifications.attention.handover.title": "Transferit: {title}",

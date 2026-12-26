@@ -495,6 +495,7 @@ test.describe("UI polish, layout & interactive health audit", () => {
       await expect(hedy.getByRole("heading", { name: "Knowledge", exact: true })).toBeVisible();
       await expect(hedy.getByRole("heading", { name: "Conflicts", exact: true })).toBeVisible();
       await assertNoOverflowOrRawKeys(hedy, "Admin Knowledge");
+      await hedy.getByRole("button", { name: /Advanced settings · OCR/ }).click();
       const ocrBtn = hedy.getByRole("button", { name: /Test OCR/i });
       await expect(ocrBtn).toBeVisible();
       const ocrBox = await ocrBtn.boundingBox();

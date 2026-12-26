@@ -97,7 +97,7 @@ export function Management({ sources, me, files, query, clearQuery }: Props) {
   const filter = (id?: ManagementSource) => { select(id); setLimit(20); };
   return <main className="wb-main wb-management" aria-label={t("workbench.manage.title")}>
     <header className="wb-heading">
-      <a href="#/workbench" className="wb-back wb-return" aria-label={t("workbench.overview")} title={t("workbench.overview")}><ArrowLeft size={20}/></a>
+      <a href="#/workbench" className="wb-back wb-return" aria-label={t("workbench.desk.title")} title={t("workbench.desk.title")}><ArrowLeft size={20}/></a>
       <h1>{t("workbench.manage.title")}</h1>
       <button type="button" className="wb-refresh" disabled={loading} onClick={refresh}>
         <RefreshCw size={16} aria-hidden/>{t("workbench.refresh")}

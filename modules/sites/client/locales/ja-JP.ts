@@ -78,6 +78,7 @@ export default {
   "sites.admin.release": "公開版 {number}（{when} 公開）",
   "sites.admin.remove": "削除",
   "sites.admin.removeItem": "項目 {number} を削除",
+  "sites.admin.cannotReadLogo": "ロゴファイルを読み込めませんでした。",
   "sites.admin.removeLogo": "ロゴを削除",
   "sites.admin.removeNamed": "「{name}」を削除",
   "sites.admin.save": "保存",

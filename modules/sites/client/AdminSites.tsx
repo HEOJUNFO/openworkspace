@@ -4,7 +4,7 @@ import { displayDateTime } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { FILE_RESOURCE } from "@open-workspace/core/surface";
 import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
-import { useLocale, useT } from "@open-workspace/client-core/i18n";
+import { translate, useLocale, useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { ArrowDown, ArrowUp } from "@open-workspace/client-core/ui/icons";
@@ -55,7 +55,7 @@ function useSaving(onSaved: (settings: CompanyHomeSettings) => void) {
 const asBase64 = (file: File) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
-  reader.onerror = () => reject(reader.error ?? new Error("The file could not be read."));
+  reader.onerror = () => reject(new Error(translate("sites.admin.cannotReadLogo"), { cause: reader.error }));
   reader.readAsDataURL(file);
 });
 
@@ -136,10 +136,12 @@ function LookRow({ settings, onSaved }: { settings: CompanyHomeSettings; onSaved
     event.preventDefault();
     if (logo && logo.size > settings.logoBytes) { setProblem(t("sites.admin.logoTooLarge", { size: Math.floor(settings.logoBytes / 1024) })); return; }
     setProblem("");
-    const picture = logo ? { logo: { content: await asBase64(logo) } } : logo === null ? { logo: null } : {};
-    await save(() => callCapability<CompanyHomeSettings>("sites.home.update", {
-      name, theme: { primary, ...(surface ? { surface } : {}) }, expectedVersion: settings.version, ...picture,
-    }));
+    await save(async () => {
+      const picture = logo ? { logo: { content: await asBase64(logo) } } : logo === null ? { logo: null } : {};
+      return callCapability<CompanyHomeSettings>("sites.home.update", {
+        name, theme: { primary, ...(surface ? { surface } : {}) }, expectedVersion: settings.version, ...picture,
+      });
+    });
   }
   return <Row id="look" title={t("sites.admin.look")} hint={t("sites.admin.lookHint")}>
     {!editing && <>

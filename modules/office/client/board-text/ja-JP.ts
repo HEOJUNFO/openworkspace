@@ -1,0 +1,127 @@
+import type { BoardTexts } from "../board-texts.ts";
+
+export default {
+  sailboat: {
+    page: "ヨットの振り返り", title: "ヨットで振り返る", intro: "15分 / みんなで振り返る", destination: "目指す港",
+    invite: "最初の100チームを招待する", wind: "風", momentum: "前進を後押ししたものは？", demos: "毎日のデモ", reviews: "迅速なレビュー",
+    sun: "太陽", highlight: "一番うれしかった瞬間は？", signup: "初めての登録", thanks: "お礼の手紙", anchor: "いかり",
+    obstacle: "チームの足を引っ張ったものは？", trackers: "進捗表が2つ", briefs: "遅れた企画書", rocks: "岩礁", risk: "次にぶつかりそうな壁は？",
+    holiday: "休暇中の代役", imports: "遅いインポート",
+  },
+  blackbox: {
+    page: "障害の振り返り", title: "ブラックボックス", incident: "09 / 決済の中断", prompt: "証拠をたどり、修正ごとに担当者を決めよう。",
+    trigger: "きっかけ", cache: "キャッシュ縮小", changes: "変更履歴", peak: "ピーク時のデータで検証", signal: "兆候", errors: "エラー率が上昇",
+    orders: "注文の12%", alert: "2%で警告", impact: "影響", retries: "注文の再試行", chats: "チャット相談43件", notice: "お知らせを掲載",
+    response: "対応", undo: "リリース取り消し", ops: "運用当番", rollback: "切り戻し時間を計測", recovery: "復旧", cart: "カート復元",
+    queue: "キューが空に", refunds: "返金を全件確認", followup: "次の対応 / 金曜日の切り戻し訓練はMilaが担当。",
+  },
+  climb: {
+    page: "キックオフ", title: "頂上へ", intro: "ルートを選ぶ前に、目指す頂を決めよう。", camp: "ベースキャンプ", hikers: "登山者10人に聞く",
+    july: "7月 / Rae", ridge: "最初の尾根", trail: "登山地図を試す", august: "8月 / Finn", summit: "頂上",
+    locals: "地元の500人に公開", september: "9月 / Sol", help: "何が助けになる？", obstacles: "何が障害になりそう？",
+    success: "成果をどう確かめる？", partners: "登山道の協力者", permits: "許可の遅れ", visits: "再訪20回", trials: "週末の試行",
+    signal: "不安定な電波", walks: "共催の散策5回",
+  },
+  interviews: {
+    page: "乗り換えインタビュー", title: "乗り換えた理由は？", intro: "業務インタビュー / 30分", purpose: "出張中は、細かいことを忘れないうちに経費を共有したい。",
+    before: "乗り換える前", break: "何がきっかけだった？", receipts: "領収書の紛失", busy: "忙しい月", totals: "手計算の合計",
+    deadline: "期限超過", quotes: "本人の言葉", wording: "発言をそのまま記録する。", late: "いつも遅れていた", guess: "推測するしかなかった",
+    scan: "スキャンを試した", minute: "1分で済んだ", criteria: "判断基準", outcome: "何が決め手になった？", setup: "設定が短時間",
+    offline: "オフラインモード", log: "共有の記録", trust: "上司の信頼", test: "次の検証 / 出張者2人が1枚の領収書の金額をどう分けるか観察する。",
+  },
+  festival: {
+    page: "フェスの振り返り", title: "終演後に", intro: "野外フェス / 20分", vote: "丸印で投票", encore: "アンコール",
+    keep: "うまくいったことを残す。", sunset: "夕暮れの時間帯", vendors: "地元の出店者", break: "休憩", delay: "時間がかかったのは？",
+    bags: "手荷物検査", merch: "グッズ売り場の列", cut: "カット", drop: "不要な手順を1つ省く。", tickets: "紙のチケット", bands: "VIPリストバンド",
+    next: "次のシーズン", experiment: "小さな実験をする。", silent: "無音のステージ", kids: "子ども向け昼公演",
+  },
+  radial: {
+    page: "発売マップ", intro: "01 / 市場投入", title: "発売マップ", prompt: "枝を選び、付箋ごとに決定事項を1つ書こう。", app: "旅行アプリ",
+    audience: "対象者", hikers: "週末の登山者", residents: "新住民", promise: "提供価値", plan: "数分で計画", routes: "ルート比較",
+    channels: "告知先", clubs: "野外活動クラブ", news: "市の広報誌", milestones: "節目", beta: "5月にベータ版", launch: "6月に公開",
+  },
+  relay: {
+    page: "返品の流れ", title: "1件の返品、3つのチーム", intro: "引き継ぎを追う", customer: "顧客", support: "サポート", finance: "経理",
+    request: "返品を依頼", receipt: "領収書を共有", check: "注文を確認", confirm: "商品を確認", credit: "返金処理", notice: "通知を送信",
+    close: "対応を完了", prompt: "ワークショップ / 遅れた箇所に付箋を貼ろう。次の担当者は誰？",
+  },
+  fishbone: {
+    page: "原因分析", title: "注文が遅れるのはなぜ？", intro: "原因分析 / 25分", orders: "注文の遅延", people: "人員", gaps: "週末の人手不足",
+    starters: "新人", process: "工程", batch: "一括出荷", review: "追加確認", systems: "システム", scanner: "遅いスキャナー",
+    updates: "更新の消失", supplies: "資材", shortage: "箱不足", labels: "ラベル切れ", metrics: "指標", cutoff: "締め切りの誤り",
+    counts: "古い集計値", site: "現場", dock: "積み込み口が1つ", aisles: "狭い通路",
+  },
+  branching: {
+    page: "依頼の振り分け", title: "どのキューへ？", intro: "サポート / 振り分け図", request: "新規依頼", urgent: "緊急？",
+    onCall: "当番に連絡", refund: "返金？", billing: "請求担当へ", queue: "通常キュー", yes: "はい", no: "いいえ",
+    rule: "緊急 / チーム全員がアクセスできない、または本番サービスが停止。",
+  },
+  branches: {
+    page: "仕事の約束", title: "チームでの働き方", team: "ひとつのチーム", meetings: "会議", decision: "決めることを設定", recap: "要点を共有",
+    focus: "集中", mornings: "午前中を確保", quiet: "通知を切る時間を活用", feedback: "意見交換", ask: "状況に即して聞く",
+    revise: "修正案を出す", growth: "成長", pair: "毎週金曜にペア作業", rotate: "進行役を交代",
+  },
+  businessmodel: {
+    page: "ビジネスモデル", title: "ビジネスモデル", intro: "試行 / 地域の修理クラブ", partners: "協力者", shops: "自転車店",
+    libraries: "図書館", activities: "活動", repairs: "毎週の修理", resources: "資源", tools: "工具貸出所", value: "価値",
+    help: "地域の助け合い", waste: "ごみ削減", relationships: "顧客との関係", evenings: "夜間営業", channels: "告知先",
+    bulletin: "地域の掲示板", customers: "顧客", commuters: "通勤者", cyclists: "自転車初心者", costs: "費用の内訳", room: "会場費",
+    parts: "交換部品", insurance: "保険", revenue: "収入源", annual: "年間パス", day: "一日券", donations: "寄付",
+  },
+  quadrant: {
+    page: "効果と労力", title: "アイデアを絞る", intro: "効果と労力でアイデアを移動", now: "すぐやる", form: "短いフォーム", search: "高速検索",
+    filters: "絞り込み保存", plan: "計画する", billing: "チーム請求", offline: "オフライン利用", boards: "共有ボード", gap: "空きを埋める",
+    icons: "新アイコン", help: "ヘルプリンク", preview: "共有プレビュー", postpone: "保留", themes: "テーマ作成", editor: "新エディター",
+    video: "ビデオ通話", high: "高", low: "低", impact: "効果", lower: "労力が小さい", higher: "労力が大きい",
+  },
+  outcomes: {
+    page: "作業から変化へ", title: "傘を10,000本作りました。", subtitle: "雨をしのげた人は？", output: "生産量", units: "10,000本",
+    count: "生産数を集計", ledger: "生産台帳", reach: "配布先", people: "6,200人", check: "受取人を確認", receipts: "受取証",
+    outcome: "成果", users: "利用者4,100人", observe: "実際の利用を観察", survey: "雨の日の調査", impact: "効果",
+    trips: "濡れる外出は減った？", test: "違いを検証", routes: "経路を比較", next: "次の問い / 私たちがいなくても雨に濡れずに済んだ外出は何回？",
+  },
+  usecases: {
+    page: "技術評価", title: "試行する案を選ぶ", prompt: "チームを投入する前に根拠を評価しよう。", opportunity: "候補", time: "短縮時間",
+    evidence: "根拠", risk: "リスク", next: "次の一手", tickets: "依頼の振り分け", ticketTime: "週12時間", labels: "ラベル1,200件",
+    queue: "誤ったキュー", pilot: "運用班と試行", replies: "返信案の提示", replyTime: "週6時間", examples: "例文400件",
+    tone: "不適切な口調", draft: "下書きで検証", duplicates: "重複の検出", duplicateTime: "週3時間", baseline: "基準値なし",
+    orders: "注文の見落とし", sample: "標本を集める", decision: "決定 / 1つのキューで振り分けを試し、100件処理後に全員で誤りを確認する。",
+  },
+  delivery: {
+    page: "展覧会の開幕", title: "企画から開幕まで", duration: "8週間の計画", week: "第{week}週", brief: "要件", scope: "範囲を合意",
+    concept: "構想", layout: "配置を下書き", loans: "借用", agreements: "契約を確認", fabrication: "制作", displays: "展示台を製作",
+    promotion: "広報", campaign: "告知を開始", installation: "設営", hang: "作品を掛ける", opening: "開幕", launch: "開場",
+    shipping: "確認 01 / 発送前に借用契約を締結する。", lighting: "確認 02 / 開幕前に照明を確認する。",
+  },
+  journey: {
+    page: "新会員の体験", title: "体験参加から常連へ", intro: "顧客体験の流れ", notice: "気づく", share: "友人から講座の\nリンクが届く。",
+    fit: "私に合う？", compare: "比較する", browse: "講師と料金の\n段階を見る。", level: "どのレベル？", book: "予約する",
+    pay: "時間を選び\n支払う。", cancel: "キャンセル可能？", arrive: "到着する", meet: "入口で担当者に\n会う。", time: "間に合った？",
+    join: "参加する", try: "ペアで新しい技に\n挑戦する。", skill: "できたかな？", return: "再訪する", ask: "次の講座について\n尋ねる。",
+    teacher: "同じ先生？",
+  },
+  moodboard: {
+    page: "スタジオ作品集", title: "静かな室内", intro: "素材研究 / 01", forest: "森林色", sage: "セージ色", ochre: "黄土色",
+    clay: "赤土色", walnut: "くるみ色",
+  },
+  wireframes: {
+    page: "講座予約", title: "講座を予約する", intro: "モバイルの流れ / 5段階をタップで進む", discover: "発見", find: "講座を探す",
+    ceramics: "陶芸", painting: "絵画", pottery: "陶芸を見る", details: "詳細", basics: "陶芸の基礎", saturday: "土曜日",
+    price: "45分 / $30", dates: "日程を見る", reserve: "予約", time: "時間を選ぶ", morning: "午前10時", afternoon: "午後2時",
+    spot: "席を確保", review: "確認", seat: "1席", studio: "スタジオ3", total: "合計 $30", confirm: "確定", success: "完了",
+    booked: "予約完了！", date: "土曜 / 午前10時", calendar: "予定表に追加", ok: "完了",
+    test: "テスト / 初めての受講者が手助けなしで土曜午前の予約を取れるか？",
+  },
+  monsters: {
+    page: "生き物ラボ", title: "モンスター工房", intro: "アイスブレイク / 6分", parts: "01 パーツを選ぶ", face: "02 顔を作る",
+    drag: "顔に図形をドラッグしよう。", story: "03 物語を語る", prompt: "名前と得意なこと、\n好きなおやつを決めよう。",
+  },
+  chapters: {
+    page: "物語の展開", title: "物語の展開", intro: "短編小説 / 場面を並べ替える", hook: "つかみ", voice: "屋根裏の声", lives: "誰が住んでいる？",
+    call: "誘い", key: "消えた鍵", enter: "入る？待つ？", turn: "最初の転機", door: "扉が開く", tune: "懐かしい曲", climb: "高まり",
+    records: "壁一面のレコード", spins: "まだ1枚回っている", midpoint: "中間点", own: "彼女自身の声", future: "未来の日付", cost: "代償",
+    floor: "床が抜ける", trapped: "逃げ場がない", choice: "選択", save: "レコードを1枚救う", player: "それとも再生機を？", climax: "最高潮",
+    sing: "一緒に歌う彼女", shift: "部屋が動く", return: "帰還", sunlight: "日が差し込む", empty: "屋根裏は空っぽ", last: "最後の光景",
+    child: "子どもの鼻歌", same: "同じ旋律",
+  },
+} satisfies BoardTexts;

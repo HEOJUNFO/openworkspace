@@ -1539,6 +1539,60 @@ for (const app of ["Docs", "Drive"] as const) copilotScenario(app + " reads the 
   assert.doesNotMatch(JSON.stringify(events.body), /Warehouse Thursday 5421|x{30}|Dispatch reference 8619/);
 });
 
+copilotScenario("Admin review: removing Drive access hides an indexed document over HTTP, MCP and private secretary history", async (t, db) => {
+  const site = await accountsServer(t, {
+    ...db, WORKSPACE_TESTING: "1", WORKSPACE_MODULES: MODULES + ",exchange,knowledge",
+    WORKSPACE_WORKER: "embedded", WORKSPACE_WORKER_INTERVAL: "50",
+  });
+  const owner = await site.person("owner", "owner");
+  const viewer = await site.person("viewer", "member");
+  await site.database.accounts.addAdministrator("owner@example.com", Date.now());
+  await site.database.accounts.claimAdministrator("owner@example.com", "owner");
+  const cap = (id: string, input: object = {}) => site.capability(id, input, owner);
+  const via = { capability: (id: string, input: object = {}) => site.capability(id, input, viewer) };
+  await connect({ capability: cap });
+  const file = await cap("office.document.create", { kind: "doc", name: "Restricted packing note", text: "Jaspermint delivery goes to pier 7289." });
+  assert.equal(file.status, 200);
+  const subject = { kind: "user", id: "viewer" }, id = file.body.id;
+  assert.equal((await cap("drive.access.grant", { id, subject, role: "viewer" })).status, 200);
+  const program = await site.app("Viewer search", viewer, "read");
+  const query = { query: "Jaspermint", type: "drive.file" };
+  const search = async () => {
+    const found = await via.capability("knowledge.search", query);
+    assert.equal(found.status, 200);
+    return found.body.passages;
+  };
+  const tool = async (name: string, args: object) => (await site.mcp("tools/call", { name, arguments: args }, program.headers)).body.result;
+  await t.waitFor(async () => assert.ok((await search()).some((p: { resource: { id: string } }) => p.resource.id === id)), { timeout: 20_000 });
+  const passage = (await search())[0].id;
+  const mcp = await tool("knowledge_search", query);
+  assert.equal(mcp.isError, undefined, JSON.stringify(mcp));
+  assert.match(mcp.content[0].text, /pier 7289/);
+  const input = { prompt: "Where is Jaspermint delivered?", sourceSelection: [{ kind: "workspace", type: "drive.file" }] };
+  await script([{ toolCalls: [{ name: "knowledge_search", arguments: query }] }, { text: "Pier 7289." }]);
+  const started = await via.capability("copilot.run.start", input);
+  assert.equal(started.status, 200, JSON.stringify(started.body));
+  const reply = await until(via, started.body.id, ended);
+  assert.equal(reply.answer, "Pier 7289.", JSON.stringify(reply));
+  assert.equal(reply.sourceCitations[0].passage.resource.id, id);
+  assert.equal(reply.sourceCitations[0].passage.id, passage);
+  assert.match(reply.sourceCitations[0].passage.text, /pier 7289/);
+  assert.equal((await cap("drive.access.revoke", { id, subject })).status, 200);
+  assert.deepEqual(await search(), []);
+  const after = await tool("knowledge_search", query);
+  assert.equal(after.isError, undefined);
+  assert.deepEqual(JSON.parse(after.content[0].text).passages, []);
+  const original = await tool("knowledge_passage_get", { id: passage });
+  assert.equal(original.isError, true);
+  const run = await via.capability("copilot.run.read", { id: started.body.id, after: 0 });
+  const session = await via.capability("copilot.session.read", { id: reply.session });
+  assert.equal(run.status, 200);
+  assert.equal(session.status, 200);
+  assert.deepEqual([run.body.run.answer, run.body.run.sourceCitations], ["", []]);
+  assert.doesNotMatch(JSON.stringify([run.body, session.body, original, after]), /Restricted packing note|pier 7289|delivery goes/i);
+  assert.match(JSON.stringify((await cap("knowledge.search", query)).body), /pier 7289/);
+});
+
 copilotScenario("Chat summarizes the selected thread and attached Docs with current access, preserving unread positions", async (t, db) => {
   const { createHomeserver } = await import(new URL("../../../tests/support/matrix-homeserver.mjs", import.meta.url).href);
   const key = randomUUID();

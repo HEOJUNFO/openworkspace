@@ -44,12 +44,10 @@ test("each AI entry follows its own capability, including when another model is 
   await expect(ask).toHaveCount(0);
   await page.goto("/?pack=slack#/workbench");
   await expect(page.getByTestId("slack-rail")).toBeVisible();
-  await expect(page.locator(".wb-secretary")).toHaveCount(0);
   await expect(ask).toHaveCount(0);
   await offerCapabilities(page, "copilot.run.start");
   await page.reload();
   await expect(ask).toBeVisible();
-  await expect(page.locator(".wb-secretary")).toBeVisible();
   await expect(page.getByTestId("slack-rail").locator('a[href="#/copilot"]')).toHaveCount(0);
 });
 

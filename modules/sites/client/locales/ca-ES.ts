@@ -78,6 +78,7 @@ export default {
   "sites.admin.release": "Versió {number}, publicada el {when}",
   "sites.admin.remove": "Suprimeix",
   "sites.admin.removeItem": "Suprimeix l’element {number}",
+  "sites.admin.cannotReadLogo": "No s’ha pogut llegir el fitxer del logotip.",
   "sites.admin.removeLogo": "Suprimeix el logotip",
   "sites.admin.removeNamed": "Suprimeix {name}",
   "sites.admin.save": "Desa",

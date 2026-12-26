@@ -45,14 +45,14 @@ export const membershipStates: readonly MembershipState[] = ["active", "suspende
 
 type SeatIdentity = Pick<Member, "source" | "userId" | "email">;
 
-/** Only the credential-free accounts provisioned by a starter pack are exempt. */
+/** Only provisioned starter identities without a personal email are sample members. */
 export function isStarterTeamMember(member: SeatIdentity) {
   return member.source === "starter-team" && member.userId.startsWith("sample-") && !member.email;
 }
 
 /** Keep the PostgreSQL pooled storage count in sync with this membership rule. */
-export function consumesSeat(role: WorkspaceRole, state: MembershipState = "active", member?: SeatIdentity) {
-  return state === "active" && role !== "guest" && !(member && isStarterTeamMember(member));
+export function consumesSeat(role: WorkspaceRole, state: MembershipState = "active", _member?: SeatIdentity) {
+  return state === "active" && role !== "guest";
 }
 
 export interface Organization {

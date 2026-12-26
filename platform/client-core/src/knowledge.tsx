@@ -102,11 +102,12 @@ export function PassageLinks({ passages, files, name, newTab, highlight, action,
   })}</ol>;
 }
 
-interface NameMatch {
+export interface NameMatch {
   title: string;
   href: string;
   app: string;
-  badge: string;
+  /** What it is, where the name of its app does not say it. */
+  badge?: string;
   file?: WorkspaceFile;
 }
 
@@ -132,16 +133,23 @@ function Result({ file, app, title, href, badge, position, when, query, snippet,
   </li>;
 }
 
-function NameResults({ rows, query, newTab }: { rows: NameMatch[]; query: string; newTab?: boolean }) {
+function NameResults({ rows, query, newTab, first = 5 }: { rows: NameMatch[]; query: string; newTab?: boolean; first?: number }) {
   const t = useT(), locale = useLocale();
-  const [limit, setLimit] = useState(5);
+  const [limit, setLimit] = useState(first);
   return <section className="ws-group" aria-label={t("workspace.search.names")}>
     <div className="ws-heading"><h3>{t("workspace.search.names")}</h3><span>{displayNumber(rows.length)}</span></div>
     <ol className="ws-sources">{rows.slice(0, limit).map(row =>
-      <Result key={row.href} {...row} query={query} newTab={newTab}
+      <Result key={row.href} {...row} badge={row.badge ?? sourceLabel(row.app, "", t)} query={query} newTab={newTab}
         when={row.file && displayDate(row.file.modifiedAt, locale, { dateStyle: "medium" })}/>)}</ol>
     {rows.length > limit && <button type="button" className="text-button" onClick={() => setLimit(limit + 12)}>{t("workspace.search.moreNames")}</button>}
   </section>;
+}
+
+function NothingFound() {
+  const t = useT();
+  return <div className="ws-empty" role="status">
+    <Search size={48} aria-hidden/><strong>{t("workspace.search.empty")}</strong><span>{t("workspace.search.tryAgain")}</span>
+  </div>;
 }
 
 type Place = { place?: ResourceRef; module?: string; label: string };
@@ -372,9 +380,7 @@ function SearchBody({ files, initial = "", scope, name, newTab, zone = displayTi
         {results.nextCursor && <button type="button" className="text-button" disabled={Boolean(busy || !current)} onClick={() => void runSearch(results.nextCursor)}>{t("workspace.search.more")}</button>}
       </section>}
     </div>
-    {current && !rows.length && !passages.length && !results.nextCursor && !error && <div className="ws-empty" role="status">
-      <Search size={48} aria-hidden/><strong>{t("workspace.search.empty")}</strong><span>{t("workspace.search.tryAgain")}</span>
-    </div>}
+    {current && !rows.length && !passages.length && !results.nextCursor && !error && <NothingFound/>}
     {!query && !browse && fullPage && <p className="ws-empty">{t(drive && !filters.type ? "workspace.search.hint" : "workspace.search.enter")}</p>}
   </>;
 }
@@ -385,6 +391,16 @@ export function UnifiedSearch(props: Omit<SearchBodyProps, "inputRef">) {
   return <section className="ws-search-page" aria-label={t("workspace.search.title")}>
     <header><h2>{t(props.barSearch ? "workspace.searchResults" : "workspace.search.title")}</h2></header>
     <SearchBody {...props}/>
+  </section>;
+}
+
+/** The same page where an organization has no search of content: what the caller found by name, and nothing else to choose. */
+export function NameSearch({ rows, query, loading }: { rows: NameMatch[]; query: string; loading: boolean }) {
+  const t = useT();
+  return <section className="ws-search-page" aria-label={t("workspace.searchResults")}>
+    <header><h2>{t("workspace.searchResults")}</h2></header>
+    {rows.length > 0 ? <NameResults key={query} rows={rows} query={query} first={20}/>
+      : loading ? <LoadingBar label={t("workspace.search.loading")}/> : <NothingFound/>}
   </section>;
 }
 

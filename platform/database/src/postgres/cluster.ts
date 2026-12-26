@@ -47,10 +47,13 @@ export function postgresCluster(database: PostgresDatabase): ClusterRepository {
       return nodeOf(on, "SELECT * FROM cluster_nodes WHERE id = $1", [id]);
     },
     async serve(on, node, process, entries, state, at, forgetBefore) {
-      await on.query("DELETE FROM cluster_endpoints WHERE (node_id = $1 AND process = $2) OR heartbeat_at < $3", [node, process, forgetBefore]);
+      // Written over before the rest is forgotten: these are statements of their own, and another machine that reads
+      // the roster between them must still find this process.
       for (const entry of entries) {
-        await on.query("INSERT INTO cluster_endpoints (node_id, process, role, address, state, heartbeat_at) VALUES ($1, $2, $3, $4, $5, $6)", [node, process, entry.role, entry.address, state, at]);
+        await on.query(`INSERT INTO cluster_endpoints (node_id, process, role, address, state, heartbeat_at) VALUES ($1, $2, $3, $4, $5, $6)
+          ON CONFLICT (node_id, process, role) DO UPDATE SET address = excluded.address, state = excluded.state, heartbeat_at = excluded.heartbeat_at`, [node, process, entry.role, entry.address, state, at]);
       }
+      await on.query("DELETE FROM cluster_endpoints WHERE (node_id = $1 AND process = $2 AND role <> ALL($3::text[])) OR heartbeat_at < $4", [node, process, entries.map((entry) => entry.role), forgetBefore]);
     },
     async withdraw(on, node, process) {
       await on.query("DELETE FROM cluster_endpoints WHERE node_id = $1 AND process = $2", [node, process]);

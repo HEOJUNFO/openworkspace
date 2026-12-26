@@ -8,6 +8,7 @@ import {
   RemoveFormatting, SlidersHorizontal, Underline, UnfoldVertical, Upload,
 } from "@open-workspace/client-core/ui/icons";
 import { NamedStyleType, PresetListType, SectionType } from "@univerjs/core";
+import { DocSelectionManagerService, getSectionContentWidth } from "@univerjs/docs";
 import {
   AlignCenterCommand, AlignJustifyCommand, AlignLeftCommand, AlignRightCommand, BulletListCommand, CheckListCommand,
   CreateDocTableCommand, DeleteLeftCommand, DocCopyCommand, DocCutCommand,
@@ -21,11 +22,18 @@ import {
   SetInlineFormatUnderlineCommand, SetParagraphNamedStyleCommand,
 } from "@univerjs/docs-ui";
 import { DocumentEditArea } from "@univerjs/engine-render";
+import { OpenDocFormulaEditorOperation } from "@univerjs-pro/docs-formula-ui";
+import { InsertSdtCommand, type InsertableSdtKind } from "@univerjs-pro/docs-sdt-ui";
+import { createSmartArtDataFromLayout, parseSmartArtCategory, ShapeTypeEnum } from "@univerjs-pro/engine-shape";
 import type { MenuEntry, MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
 import type { DocSession } from "./doc";
+import { ribbonActions, selectionMenu } from "./SelectionMenu";
 import type { EditorContext } from "./session";
+import { characterEntries } from "./NativeMenu";
+import { docSmartArtEntry } from "./DocSmartArtMenu";
 import { ShapeGallery } from "./ShapeGallery";
+import { smartArtEntry } from "./SmartArtGallery";
 import { TableGridPicker } from "./TableGridPicker";
 import { createWordCountDialog } from "./WordCountDialog";
 import {
@@ -80,10 +88,11 @@ const alignIcons = {
   justify: AlignJustify,
 } as const;
 const sameSpacing = (current: number | undefined, target: number) => current !== undefined && Math.abs(current - target) < 0.02;
-// Content controls of the SDK, disabled until the SDK provides full inline editing support.
-const controls = [
+const controls: { kind: InsertableSdtKind; label: string }[] = [
   { kind: "text", label: "Plain text" }, { kind: "richText", label: "Rich text" }, { kind: "checkbox", label: "Checkbox" },
   { kind: "dropDownList", label: "Dropdown" }, { kind: "date", label: "Date" }, { kind: "picture", label: "Picture" },
+  { kind: "comboBox", label: "Combo box" }, { kind: "repeatingSection", label: "Repeating section" },
+  { kind: "group", label: "Group" }, { kind: "docPartObj", label: "Building block" },
 ];
 
 // Commands of the feature plugins, by ID.
@@ -108,8 +117,6 @@ const commands = {
   tableOfContents: "doc.operation.insert-table-of-contents",
   tableOfContentsDialog: "doc.operation.open-table-of-contents-dialog",
   referenceDialog: "docs.operation.open-reference-dialog",
-  bibliography: "docs.operation.insert-bibliography",
-  updateReference: "docs.operation.update-reference",
   footnote: "docs.operation.insert-footnote",
   endnote: "docs.operation.insert-endnote",
   callout: "docs-callout.command.insert",
@@ -126,6 +133,8 @@ const commands = {
 const execute = (command: { id: string }, params?: object) => ({ session }: Context) => session.commands.execute(command.id, params);
 // Univer offers page features (notes, breaks, headers, references) only with pages, and column blocks only without them.
 const needsPages = { blocked: ({ session }: Context) => session.pageless() && "pages" as const };
+const editReferences = { blocked: (context: Context) => needsPages.blocked(context)
+  || (context.file && !can(context.file, "canEdit") && "access" as const) };
 const needsPageless = { blocked: ({ session }: Context) => !session.pageless() && "pageless" as const };
 const needsTable = { blocked: ({ session }: Context) => !session.inTable() && "selection" as const };
 
@@ -159,6 +168,18 @@ export function menus(session: DocSession): MenuGroup<Context>[] {
 function allMenus(session: DocSession): MenuGroup<Context>[] {
   const command = (id: string, label: string, target: CommandRef, extra?: Parameters<typeof commandEntry<DocSession>>[4]) =>
     commandEntry(session, id, label, target, extra);
+  // A break changes the section following the caret. Keep it separate from the
+  // debounced text edits on either side, including the last edit before a reload.
+  const sectionBreak = (id: string, label: string, sectionType: SectionType): MenuEntry<Context> => ({
+    id, label, ...needsPages, reason: "plugin",
+    run: session.commands.has(commands.sectionBreak) ? async ({ session: current }) => {
+      current.prepareSave?.();
+      const inserted = await current.commands.execute(commands.sectionBreak, { sectionType });
+      if (inserted) current.prepareSave?.();
+      return inserted;
+    } : undefined,
+  });
+  const reference = ribbonActions(session);
   const canPageNumbers = session.commands.has(commands.headerFooter) && session.commands.has(commands.headerFooterField);
 
   return [
@@ -195,6 +216,7 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
     { id: "view", label: "View", entries: [
       unavailable("view.mode", "Mode", "unsupported"),
       command("view.comments", "Comments", commands.commentPanel),
+      command("view.shape-objects", "Object list", "doc.operation.open-shape-object-list-panel"),
       "separator",
       unavailable("view.print-layout", "Show print layout", "unsupported"),
       unavailable("view.ruler", "Show ruler", "unsupported"),
@@ -223,8 +245,8 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
         command("insert.blocks.code", "Code block", commands.code),
         command("insert.blocks.quote", "Quote", commands.quote),
       ] },
-      { id: "insert.controls", label: "Content controls", reason: "unsupported", children: controls.map(({ kind, label }) =>
-        unavailable<Context>(`insert.controls.${kind}`, label, "unsupported")) },
+      { id: "insert.controls", label: "Content controls", children: controls.map(({ kind, label }) =>
+        command(`insert.controls.${kind}`, label, InsertSdtCommand, { params: { kind } })) },
       command("insert.link", "Link", commands.link, { shortcut: "Mod+K" }),
       // Univer's categorized shape gallery covers Google Docs' drawing insertion.
       {
@@ -245,15 +267,38 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
           })
           : undefined,
       },
+      smartArtEntry(session, commands.shape, (layout, current) => {
+        const smartArt = createSmartArtDataFromLayout(layout.id, parseSmartArtCategory(layout.category));
+        if (!smartArt?.viewport) return;
+        // Smart Docs has a content width but no page breaks. Keep the layout's internal coordinates intact.
+        const { width, height } = smartArt.viewport;
+        const range = current.injector.get(DocSelectionManagerService).getActiveTextRange();
+        const section = range && current.document.getSectionAt(range.startOffset);
+        const content = section?.getEffectivePageSetup().contentSize;
+        const available = content?.width ?? getSectionContentWidth(current.document.getDocumentDataModel().getDocumentStyle(), undefined);
+        const scale = Math.min(1, available > 0 ? available / width : 1, content ? content.height / height : 1);
+        return {
+          value: ShapeTypeEnum.SmartArt, shapeData: { shapeType: ShapeTypeEnum.SmartArt, smartArt },
+          width: width * scale, height: height * scale,
+        };
+      }),
       command("insert.chart", "Chart", commands.chart),
       command("insert.equation", "Equation", commands.equation),
+      // The collaboration runtime rejects docs-formula.mutation.set-resource and leaves the whole edit pending.
+      session.collaboration
+        ? unavailable("insert.formula", "Data formula", "unsupported")
+        : command("insert.formula", "Data formula", OpenDocFormulaEditorOperation),
+      ...characterEntries(session, "doc.command.insert-special-character", value => ({ value })),
       "separator",
       command("insert.line", "Horizontal line", HorizontalLineCommand),
       { id: "insert.break", label: "Break", children: [
         { ...unavailable<Context>("insert.break.page", "Page break", "unsupported", "Mod+Enter"), ...needsPages },
         command("insert.break.column", "Column break", commands.columnBreak, needsPages),
-        command("insert.break.next-page", "Section break (next page)", commands.sectionBreak, { params: { sectionType: SectionType.NEXT_PAGE }, ...needsPages }),
-        command("insert.break.continuous", "Section break (continuous)", commands.sectionBreak, { params: { sectionType: SectionType.CONTINUOUS }, ...needsPages }),
+        sectionBreak("insert.break.next-page", "Section break (next page)", SectionType.NEXT_PAGE),
+        sectionBreak("insert.break.continuous", "Section break (continuous)", SectionType.CONTINUOUS),
+        sectionBreak("insert.break.next-column", "Section break (next column)", SectionType.NEXT_COLUMN),
+        sectionBreak("insert.break.even-page", "Section break (even page)", SectionType.EVEN_PAGE),
+        sectionBreak("insert.break.odd-page", "Section break (odd page)", SectionType.ODD_PAGE),
       ] },
       unavailable("insert.bookmark", "Bookmark", "unsupported"),
       { id: "insert.page-elements", label: "Page elements", children: [
@@ -402,6 +447,8 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
       command("format.orientation", "Page orientation", commands.pageSetup, needsPages),
       "separator",
       { id: "format.table", label: "Table", ...needsTable, children: [
+        selectionMenu("format.table.design", "Table options", "docs-table-ui.ribbon.table", ["docs-table-ui.ribbon.insert", "docs-table-ui.ribbon.delete"]),
+        "separator",
         command("format.table.row-above", "Insert row above", DocTableInsertRowAboveCommand),
         command("format.table.row-below", "Insert row below", DocTableInsertRowBellowCommand),
         command("format.table.column-left", "Insert column left", DocTableInsertColumnLeftCommand),
@@ -411,6 +458,14 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
         command("format.table.delete-column", "Delete column", DocTableDeleteColumnsCommand),
         command("format.table.delete", "Delete table", DocTableDeleteTableCommand),
       ] },
+      docSmartArtEntry(session),
+      selectionMenu("format.control", "Content control", "docs-sdt-ui.ribbon.contentControl"),
+      selectionMenu("format.shape", "Shape", "docs-shape-ui.ribbon.shape-format"),
+      selectionMenu("format.equation", "Equation", "docs-latex-ui.ribbon.formula"),
+      ...(session.pageless() ? [] : [
+        selectionMenu<DocSession>("format.header-tools", "Header & footer options", "docs-ui.ribbon.header-footer"),
+        selectionMenu<DocSession>("format.contents", "Table of contents", "ribbon.table-of-contents"),
+      ]),
       command("format.image", "Image", commands.imageOptions, { params: { value: "open" } }),
       unavailable("format.borders", "Borders & lines", "unsupported"),
       "separator",
@@ -427,14 +482,28 @@ function allMenus(session: DocSession): MenuGroup<Context>[] {
         run: ({ app, session: current }) => app.openDialog(createWordCountDialog(current.wordCount)),
       },
       { id: "tools.citations", label: "Citations", ...needsPages, children: [
-        command("tools.citations.insert", "Insert citation…", commands.referenceDialog, { params: { kind: "citation" }, ...needsPages }),
-        command("tools.citations.sources", "Manage sources…", commands.referenceDialog, { params: { kind: "sources" }, ...needsPages }),
-        command("tools.citations.bibliography", "Insert bibliography", commands.bibliography, needsPages),
+        ...reference("tools.citations.level", "docs-reference-ui.add-text", "Table of contents level"),
+        { id: "tools.citations.update", label: "Update references", children: [
+          ...reference("tools.citations.update-contents", "docs-reference-ui.update-contents", "Update table of contents"),
+          ...reference("tools.citations.update-figures", "docs-reference-ui.update-figures", "Update table of figures"),
+          ...reference("tools.citations.update-index", "docs-reference-ui.update-index"),
+          ...reference("tools.citations.update-authorities", "docs-reference-ui.update-authorities", "Update table of authorities"),
+        ] },
         "separator",
-        command("tools.citations.mark-index", "Mark index entry…", commands.referenceDialog, { params: { kind: "markIndex" }, ...needsPages }),
-        command("tools.citations.index", "Insert index…", commands.referenceDialog, { params: { kind: "index" }, ...needsPages }),
+        ...reference("tools.citations.next", "docs-reference-ui.next-note"),
+        ...reference("tools.citations.show", "docs-reference-ui.show-notes"),
+        ...reference("tools.citations.settings", "docs-reference-ui.note-settings"),
         "separator",
-        command("tools.citations.update", "Update references", commands.updateReference, needsPages),
+        ...reference("tools.citations.insert", "docs-reference-ui.insert-citation", "Insert citation…"),
+        command("tools.citations.sources", "Manage sources…", commands.referenceDialog, { params: { kind: "sources" }, ...editReferences }),
+        ...reference("tools.citations.style", "docs-reference-ui.style"),
+        ...reference("tools.citations.bibliography", "docs-reference-ui.bibliography"),
+        "separator",
+        command("tools.citations.mark-index", "Mark index entry…", commands.referenceDialog, { params: { kind: "markIndex" }, ...editReferences }),
+        command("tools.citations.index", "Insert index…", commands.referenceDialog, { params: { kind: "index" }, ...editReferences }),
+        "separator",
+        ...reference("tools.citations.mark-authority", "docs-reference-ui.mark-citation"),
+        ...reference("tools.citations.authorities", "docs-reference-ui.authorities"),
       ] },
       "separator",
       translateEntry("doc", "Translate document"),

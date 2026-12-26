@@ -1,0 +1,17 @@
+{{- if .Values.turn.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "open-workspace.turn.fullname" . }}
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: turn
+data:
+  # The template and the rendering script from the open-workspace repository's
+  # services/turn. The script renders the configuration at container start so
+  # the shared secret never reaches the image, a ConfigMap or the logs.
+  turnserver.conf.template: |-
+{{ .Files.Get "files/turn/turnserver.conf.template" | indent 4 }}
+  entrypoint.sh: |-
+{{ .Files.Get "files/turn/entrypoint.sh" | indent 4 }}
+{{- end }}

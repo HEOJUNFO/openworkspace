@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\nDari memori ruang ini.",
   "chat.answer.offTopic": "Pertanyaan ini mungkin lebih cocok di “{spaceName}”: {link}",
   "chat.answer.unknown": "Saya tidak menemukan jawabannya di sumber ruang ini.",
+  "chat.approvalCard.message": "Permintaan persetujuan: {title}\n{summary}\nBuka di Persetujuan: {link}",
+  "chat.approvalCard.sender": "Persetujuan",
   "chat.cardKind.base": "Tabel pintar",
   "chat.cardKind.board": "Papan tulis",
   "chat.cardKind.doc": "Dokumen",

@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {Ho ha bloquejat el teu departament.} group {Ho ha bloquejat una política de grup.} other {Ho ha bloquejat la teva organització.}} {reason}",
   "localization.inherit": "Utilitza el valor per defecte de l’organització",
   "localization.source.default": "Heretat del producte",
+  "localization.source.language": "Segons l’idioma de la interfície",
   "localization.source.deployment": "Heretat del desplegament",
   "localization.source.department": "Heretat del teu departament",
   "localization.source.group": "Heretat dels teus grups",

@@ -1,105 +1,106 @@
+import type { SlideTexts } from "./slide-texts";
 import { ShapeTypeEnum } from "@univerjs-pro/engine-shape";
 import { presentation } from "./slide-pages";
 
-export async function glow() {
+export async function glow({ glow: t }: SlideTexts) {
   const deck = presentation({
-    name: "Lumen    /    Third quarter", paper: "#fcf3e9", ink: "#492218", accent: "#af321e", tint: "#f7dfd4", face: "Arial",
+    name: t.series, paper: "#fcf3e9", ink: "#492218", accent: "#af321e", tint: "#f7dfd4", face: "Arial",
   });
-  const cover = deck.start("Quarterly sales", "#451e15", "Review the first full quarter of sales for the portable light range.");
+  const cover = deck.start(t.name, "#451e15", t.notes);
   await cover.photo("lamp", 0, 0, 960, 540);
   const ivory = { color: "#fff9ec", bold: true };
-  cover.text("LUMEN    /    Q3", 48, 32, 410, 13, ivory);
-  ["Quarterly", "sales", "report"].forEach((line, i) => cover.text(line, 43, 104 + i * 83, 551, 62, ivory));
+  cover.text(t.kicker, 48, 32, 410, 13, ivory);
+  t.title.forEach((line, i) => cover.text(line, 43, 104 + i * 83, 551, 62, ivory));
   cover.shape(50, 443, 380, 2, "#fec9a9");
-  cover.text("Portable lighting    /    July to September", 46, 456, 460, 14, { color: ivory.color });
+  cover.text(t.subtitle, 46, 456, 460, 14, { color: ivory.color });
 
-  await deck.metrics("More lamps sold at full price", "sofa", ["$480k", "3,200", "$150"], ["Revenue", "Units sold", "Average selling price"], "Compare the full range at the same point last year. Exclude returns and sales tax.");
-  deck.bars("The desk lamp made half of sales", "Net sales by collection   /   USD", [
-    ["Desk", 240, "$240k"],
-    ["Travel", 144, "$144k"],
-    ["Bedside", 96, "$96k"],
-  ], "Two in five sales came from the walnut and cherry finishes.", "Ask which finishes should stay in stock through winter.");
-  deck.list("From first visit to checkout", ["Stage", "Quarterly total", "Share of visits"], [
-    ["Product page", "80,000 visits", "100%"],
-    ["Added to basket", "12,000 visits", "15%"],
-    ["Started checkout", "6,400 visits", "8%"],
-    ["Bought a lamp", "3,200 visits", "4%"],
-  ], "Each final purchase contained one lamp. Count each stage once per visit.");
-  await deck.feature(["Let buyers", "compare light"], "lamp", "04    /    Next quarter", ["Shoot both brightness settings.", "Compare checkout completion.", "Review results on November 5."], "Ask Priya to own the photography test and Ben to report the conversion figures.", true);
+  await deck.metrics(t.sales, "sofa", [t.amount, "3,200", "$150"], [t.revenue, t.units, t.average], t.salesNotes);
+  deck.bars(t.breakdown, t.currency, [
+    [t.desk, 240, t.desks],
+    [t.travel, 144, t.portable],
+    [t.bedside, 96, t.beds],
+  ], t.finding, t.chartNotes);
+  deck.list(t.funnel, [t.stage, t.total, t.share], [
+    [t.product, t.visits, "100%"],
+    [t.added, t.carts, "15%"],
+    [t.checkout, t.checkouts, "8%"],
+    [t.purchase, t.buyers, "4%"],
+  ], t.tableNotes);
+  await deck.feature(t.action, "lamp", t.next, [t.photos, t.compare, t.review], t.closeNotes, true);
   return deck.pages;
 }
 
-export async function boldstudio() {
+export async function boldstudio({ boldstudio: t }: SlideTexts) {
   const deck = presentation({
-    name: "Turn Studio    /    Proposal", paper: "#ffe7ee", ink: "#431131", accent: "#ff623b", tint: "#f6bfdc", face: "Arial Black",
+    name: t.series, paper: "#ffe7ee", ink: "#431131", accent: "#ff623b", tint: "#f6bfdc", face: "Arial Black",
   });
-  const cover = deck.start("Service proposal", "#e7b1e1", "Introduce the proposed campaign for a neighbourhood bakery.");
+  const cover = deck.start(t.name, "#e7b1e1", t.notes);
   await cover.photo("maker", 0, 0, 453, 540);
   const type = { face: "Arial Black", color: "#410827", bold: true };
   cover.dot(416, 364, 76, "#98bbff");
   cover.dot(699, 44, 38, "#fc5632");
   cover.text("TURN STUDIO", 508, 43, 188, 13, type);
-  ["A brighter", "start to", "the day"].forEach((line, i) => cover.text(line, 506, 132 + i * 63, 427, 42, type));
-  cover.text("Brand proposal for Dawn Bakery", 510, 414, 398, 15, { color: type.color, bold: true });
+  t.title.forEach((line, i) => cover.text(line, 506, 132 + i * 63, 427, 42, type));
+  cover.text(t.subtitle, 510, 414, 398, 15, { color: type.color, bold: true });
 
-  await deck.feature(["A bakery", "people can find"], "swatch", "01    /    Our brief", ["The shop opens before sunrise.", "We will test the window sign", "from the bus stop at 6 am."], "Begin with the route new customers walk from the stop.");
-  await deck.strip("Three things we will make", [
-    ["swatch", "01    Identity", "Colour and lettering"],
-    ["desk", "02    Menu", "Two sizes for print"],
-    ["baristas", "03    Guide", "A handover for the team"],
-  ], "Point out the two rounds of revisions included in the fee.");
-  deck.list("Scope and estimate", ["Work", "Delivery", "Fee"], [
-    ["Identity", "Digital master files", "$2,400"],
-    ["Menu", "Print-ready layouts", "$950"],
-    ["Team guide", "Illustrated handbook", "$650"],
-    ["Project total", "Excludes printing", "$4,000"],
-  ], "Agree on a deposit of half the fee before starting artwork.");
-  deck.close(["Meet us at", "the bakery."], "Bring the current menu and the dimensions of the shop window.", "October 8    /    06:00    /    hello@turn.example", "Invite the owner and the person who updates the daily menu.");
+  await deck.feature(t.goal, "swatch", t.brief, [t.open, t.test[0], t.test[1]], t.goalNotes);
+  await deck.strip(t.work, [
+    ["swatch", t.branding, t.colors],
+    ["desk", t.print, t.sizes],
+    ["baristas", t.guide, t.handover],
+  ], t.workNotes);
+  deck.list(t.estimate, [t.task, t.delivery, t.fee], [
+    [t.identity, t.files, "$2,400"],
+    [t.menu, t.layouts, "$950"],
+    [t.team, t.handbook, "$650"],
+    [t.total, t.exclusions, "$4,000"],
+  ], t.tableNotes);
+  deck.close(t.action, t.bring, t.meeting, t.closeNotes);
   return deck.pages;
 }
 
-export async function swot() {
+export async function swot({ swot: t }: SlideTexts) {
   const deck = presentation({
-    name: "Cell One    /    Strategy", paper: "#111526", ink: "#eff4fe", accent: "#8da6ff", tint: "#242d48", face: "Arial",
+    name: t.series, paper: "#111526", ink: "#eff4fe", accent: "#8da6ff", tint: "#242d48", face: "Arial",
   });
-  const cover = deck.start("SWOT analysis", "#060a14", "Evaluate an expansion into small commercial solar installations.");
+  const cover = deck.start(t.name, "#060a14", t.notes);
   await cover.photo("panels", 0, 0, 960, 540);
   const blue = { color: "#93b6ff", face: "Arial Black", bold: true };
   cover.text("SWOT", 37, 165, 517, 73, blue);
-  cover.text("Analysis", 37, 257, 627, 73, blue);
-  cover.text("Rooftop solar for small businesses", 42, 399, 605, 17, { color: "#ffffff", bold: true });
-  cover.text("CELL ONE    /    MARKET REVIEW", 42, 459, 605, 11, { color: "#ffffff" });
+  cover.text(t.title, 37, 257, 627, 73, blue);
+  cover.text(t.subtitle, 42, 399, 605, 17, { color: "#ffffff", bold: true });
+  cover.text(t.kicker, 42, 459, 605, 11, { color: "#ffffff" });
 
-  deck.grid("Four factors shape the choice", [
-    ["Strength", "Installer teams already cover", "all three target districts."],
-    ["Weakness", "Only one engineer can sign off", "a commercial installation."],
-    ["Opportunity", "Nine shops asked for a quote", "during the pilot month."],
-    ["Threat", "A six-week equipment delay", "could push work into winter."],
-  ], "Separate the internal constraints from the market signals.");
-  deck.bars("Which jobs can start soon?", "Sites that passed the first survey", [
-    ["Neighbourhood shops", 6, "6 sites"],
-    ["Workshops", 4, "4 sites"],
-    ["Small offices", 2, "2 sites"],
-  ], "Shops represent six of the twelve viable roofs.", "The current list includes both inbound requests and outreach.");
-  deck.list("What we can change", ["Constraint", "Response", "Owner"], [
-    ["Limited sign-off", "Train a second engineer", "Rae"],
-    ["Supply lead time", "Reserve two small batches", "Jan"],
-    ["New customer group", "Run a shop-owner clinic", "Cam"],
-  ], "Ask each lead to confirm dates before committing to the trial.");
-  deck.close(["Pilot six roofs", "in one district."], "Confirm supply and sign-off capacity before accepting deposits.", "Operations council    /    August 7", "Return to the matrix if either condition fails.");
+  deck.grid(t.factors, [
+    [t.strength, t.coverage[0], t.coverage[1]],
+    [t.weakness, t.approval[0], t.approval[1]],
+    [t.opportunity, t.demand[0], t.demand[1]],
+    [t.threat, t.delay[0], t.delay[1]],
+  ], t.matrixNotes);
+  deck.bars(t.readiness, t.surveyed, [
+    [t.shops, 6, t.retail],
+    [t.workshops, 4, t.industrial],
+    [t.offices, 2, t.business],
+  ], t.finding, t.chartNotes);
+  deck.list(t.changes, [t.constraint, t.response, t.owner], [
+    [t.signoff, t.train, "Rae"],
+    [t.leadTime, t.reserve, "Jan"],
+    [t.customers, t.clinic, "Cam"],
+  ], t.tableNotes);
+  deck.close(t.action, t.deposits, t.council, t.closeNotes);
   return deck.pages;
 }
 
-export async function perspective() {
+export async function perspective({ perspective: t }: SlideTexts) {
   const deck = presentation({
-    name: "Reading lab    /    Lesson 03", paper: "#fff5df", ink: "#39251f", accent: "#ea8237", tint: "#f7dfac", face: "Georgia",
+    name: t.series, paper: "#fff5df", ink: "#39251f", accent: "#ea8237", tint: "#f7dfac", face: "Georgia",
   });
-  const cover = deck.start("Lesson plan", "#f1c465", "Teach point of view by changing who tells the same story.");
+  const cover = deck.start(t.name, "#f1c465", t.notes);
   const ink = "#362218";
-  cover.text("READING LAB     /     LESSON 03", 40, 43, 474, 12, { color: ink, bold: true });
-  cover.text("Whose story", 37, 178, 539, 49, { face: "Georgia", color: ink });
-  cover.text("is it?", 37, 247, 539, 49, { face: "Georgia", color: ink, italic: true });
-  cover.text("A lesson in point of view", 41, 386, 519, 17, { color: ink });
+  cover.text(t.kicker, 40, 43, 474, 12, { color: ink, bold: true });
+  cover.text(t.title[0], 37, 178, 505, 49, { face: "Georgia", color: ink });
+  cover.text(t.title[1], 37, 247, 505, 49, { face: "Georgia", color: ink, italic: true });
+  cover.text(t.subtitle, 41, 386, 501, 17, { color: ink });
   cover.shape(630, 76, 240, 356, "#fff0d2");
   cover.dot(586, 108, 111, "#ed7243");
   cover.shape(569, 229, 337, 195, ink, ShapeTypeEnum.RoundRect);
@@ -109,18 +110,18 @@ export async function perspective() {
     [0, 1, 2, 3].forEach(i => cover.shape(x + 24, 270 + i * 23, i === 3 ? 65 : 101, 4, ink));
   }
 
-  await deck.feature(["Two people.", "One suitcase."], "reading", "01    /    Read aloud", ["I found a suitcase by the door.", "The lock was broken.", "I knew who had been here."], "Ask the class which words reveal what the narrator believes.");
-  deck.grid("What do we actually know?", [
-    ["Observation", "There is a suitcase by a door.", "The lock has been broken."],
-    ["Assumption", "Someone else left it there.", "The owner wanted it locked."],
-    ["Missing detail", "Who owns the suitcase?", "When did the lock break?"],
-    ["New voice", "Let the owner tell the story.", "Keep the door and the lock."],
-  ], "Give pairs one minute to separate statements from inferences.");
-  deck.list("Rewrite the scene", ["Time", "Task", "Work with"], [
-    ["2 minutes", "Choose the second narrator", "Your partner"],
-    ["5 minutes", "Write three new sentences", "On your own"],
-    ["3 minutes", "Compare what each voice knows", "Your partner"],
-  ], "Leave the opening passage on the board throughout the exercise.");
-  await deck.feature(["Read both", "versions aloud"], "desk", "04    /    Exit ticket", ["Underline one changed detail.", "Explain why it changed.", "Bring both drafts next class."], "Collect one sentence that shows how a new narrator changes the story.", true);
+  await deck.feature(t.passage, "reading", t.reading, t.story, t.readingNotes);
+  deck.grid(t.facts, [
+    [t.observation, t.observed[0], t.observed[1]],
+    [t.assumption, t.assumed[0], t.assumed[1]],
+    [t.missing, t.questions[0], t.questions[1]],
+    [t.voice, t.rewrite[0], t.rewrite[1]],
+  ], t.gridNotes);
+  deck.list(t.scene, [t.time, t.task, t.partner], [
+    [t.chooseTime, t.choose, t.together],
+    [t.writeTime, t.write, t.alone],
+    [t.compareTime, t.compare, t.together],
+  ], t.tableNotes);
+  await deck.feature(t.action, "desk", t.exit, [t.underline, t.explain, t.bring], t.closeNotes, true);
   return deck.pages;
 }

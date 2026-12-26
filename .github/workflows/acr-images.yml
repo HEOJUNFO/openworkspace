@@ -1,22 +1,32 @@
-name: Build and push images to Aliyun ACR
-# Manual workflow. In "Run workflow", choose the images and, when wanted, the tag; an empty tag uses the first
-# seven characters of the commit. Every chosen image builds and pushes in a job of its own, so the images build in
-# parallel. The root Dockerfile is the workspace server and the page; the optional services have their own
+name: Build and push images
+# Manual workflow. In "Run workflow", choose the images, the registry and, when wanted, the tag; an empty tag uses
+# the first seven characters of the commit. Every chosen image builds and pushes in a job of its own, so the images
+# build in parallel. The root Dockerfile is the workspace server and the page; the optional services have their own
 # Dockerfiles. The upstream images (PostgreSQL, Tuwunel, coturn) are pulled, not built here.
 #
 # Repository setup before the first run:
-#   secrets   ACR_USERNAME, ACR_PASSWORD
-#   variables ACR_REGISTRY (host only, such as registry.cn-hangzhou.aliyuncs.com), ACR_NAMESPACE
+#   ACR target only:
+#     secrets   ACR_USERNAME, ACR_PASSWORD
+#     variables ACR_REGISTRY (host only, such as registry.cn-hangzhou.aliyuncs.com), ACR_NAMESPACE
 #   variables FFMPEG_URL, FFMPEG_SHA256 (the recorder image needs both)
 #   secret    VITE_UNIVER_LICENSE (optional browser license, visible in the built client)
 #
-# It pushes linux/amd64 images to <ACR_REGISTRY>/<ACR_NAMESPACE>/<image>:<tag>.
+# The ACR target pushes linux/amd64 images to <ACR_REGISTRY>/<ACR_NAMESPACE>/<image>:<tag> and then dispatches the
+# deployment. The GitHub target pushes them to ghcr.io/<repository owner>/<image>:<tag> with the workflow token and
+# does not deploy.
 # Aliyun ACR rejects the provenance and SBOM attestation manifests Buildx adds by default, so they are off.
 # The run's summary page lists the images pushed and those whose build failed, with each pushed digest.
-# docs/guides/installation.md, "Publishing images to Aliyun Container Registry".
+# docs/guides/installation.md, "Publishing images to a container registry".
 on:
   workflow_dispatch:
     inputs:
+      registry:
+        description: "Where to push the images: Aliyun ACR (also deploys) or GitHub Container Registry (no deploy)"
+        type: choice
+        options:
+          - acr
+          - github
+        default: acr
       workspace:
         description: "open-workspace: the workspace server and the built page"
         type: boolean
@@ -49,20 +59,23 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
-  # Fail before any image is built when nothing is chosen, the tag cannot be an OCI tag or the ACR settings are
-  # missing. The build jobs wait for this one and then run in parallel.
+  # Fail before any image is built when nothing is chosen, the tag cannot be an OCI tag or the chosen registry's
+  # settings are missing. The build jobs wait for this one and then run in parallel.
   plan:
     name: Check the selection
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.check.outputs.tag }}
+      image_prefix: ${{ steps.check.outputs.image_prefix }}
     steps:
-      - name: At least one image, a valid tag and the ACR settings
+      - name: At least one image, a valid tag and the registry settings
         id: check
         env:
+          REGISTRY_TARGET: ${{ inputs.registry }}
           WORKSPACE: ${{ inputs.workspace }}
           COVERS: ${{ inputs.covers }}
           MEDIA: ${{ inputs.media }}
@@ -71,11 +84,16 @@ jobs:
           CALL_VOICE: ${{ inputs.call_voice }}
           TAG: ${{ inputs.tag }}
           SHA: ${{ github.sha }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
           ACR_REGISTRY: ${{ vars.ACR_REGISTRY }}
           ACR_NAMESPACE: ${{ vars.ACR_NAMESPACE }}
           ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
           ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
         run: |
+          if [ "$REGISTRY_TARGET" != "acr" ] && [ "$REGISTRY_TARGET" != "github" ]; then
+            echo "::error::Choose the registry target acr or github."
+            exit 1
+          fi
           selected=''
           if [ "$WORKSPACE" = true ]; then selected="$selected open-workspace"; fi
           if [ "$COVERS" = true ]; then selected="$selected open-workspace-covers"; fi
@@ -92,16 +110,27 @@ jobs:
             echo "::error::'$TAG' is not a valid image tag."
             exit 1
           fi
-          if [ -z "$ACR_REGISTRY" ] || [ -z "$ACR_NAMESPACE" ]; then
-            echo "::error::Set the repository variables ACR_REGISTRY and ACR_NAMESPACE."
-            exit 1
-          fi
-          if [ -z "$ACR_USERNAME" ] || [ -z "$ACR_PASSWORD" ]; then
-            echo "::error::Set the repository secrets ACR_USERNAME and ACR_PASSWORD."
-            exit 1
+          if [ "$REGISTRY_TARGET" = "acr" ]; then
+            if [ -z "$ACR_REGISTRY" ] || [ -z "$ACR_NAMESPACE" ]; then
+              echo "::error::Set the repository variables ACR_REGISTRY and ACR_NAMESPACE."
+              exit 1
+            fi
+            if [ -z "$ACR_USERNAME" ] || [ -z "$ACR_PASSWORD" ]; then
+              echo "::error::Set the repository secrets ACR_USERNAME and ACR_PASSWORD."
+              exit 1
+            fi
+            image_prefix="$ACR_REGISTRY/$ACR_NAMESPACE"
+          else
+            owner="$(printf '%s' "$REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+            if [ -z "$owner" ]; then
+              echo "::error::The repository owner is empty."
+              exit 1
+            fi
+            image_prefix="ghcr.io/$owner"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Selected:$selected at tag $TAG"
+          echo "image_prefix=$image_prefix" >> "$GITHUB_OUTPUT"
+          echo "Selected:$selected at tag $TAG for $REGISTRY_TARGET ($image_prefix)"
 
   workspace:
     name: open-workspace
@@ -126,11 +155,19 @@ jobs:
           fi
           free -h
       - name: Login to Aliyun Container Registry (ACR)
+        if: inputs.registry == 'acr'
         uses: aliyun/acr-login@v1
         with:
           login-server: ${{ vars.ACR_REGISTRY }}
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
+      - name: Login to GitHub Container Registry (GHCR)
+        if: inputs.registry == 'github'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v3
       - id: build
         uses: docker/build-push-action@v6
@@ -141,7 +178,7 @@ jobs:
           push: true
           provenance: false
           sbom: false
-          tags: ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/open-workspace:${{ needs.plan.outputs.tag }}
+          tags: ${{ needs.plan.outputs.image_prefix }}/open-workspace:${{ needs.plan.outputs.tag }}
           build-args: |
             VITE_UNIVER_LICENSE=${{ secrets.VITE_UNIVER_LICENSE }}
           cache-from: type=gha,scope=open-workspace
@@ -158,11 +195,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Login to Aliyun Container Registry (ACR)
+        if: inputs.registry == 'acr'
         uses: aliyun/acr-login@v1
         with:
           login-server: ${{ vars.ACR_REGISTRY }}
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
+      - name: Login to GitHub Container Registry (GHCR)
+        if: inputs.registry == 'github'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v3
       - id: build
         uses: docker/build-push-action@v6
@@ -173,7 +218,7 @@ jobs:
           push: true
           provenance: false
           sbom: false
-          tags: ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/open-workspace-covers:${{ needs.plan.outputs.tag }}
+          tags: ${{ needs.plan.outputs.image_prefix }}/open-workspace-covers:${{ needs.plan.outputs.tag }}
           cache-from: type=gha,scope=open-workspace-covers
           cache-to: type=gha,mode=max,scope=open-workspace-covers
 
@@ -188,11 +233,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Login to Aliyun Container Registry (ACR)
+        if: inputs.registry == 'acr'
         uses: aliyun/acr-login@v1
         with:
           login-server: ${{ vars.ACR_REGISTRY }}
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
+      - name: Login to GitHub Container Registry (GHCR)
+        if: inputs.registry == 'github'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v3
       - id: build
         uses: docker/build-push-action@v6
@@ -203,7 +256,7 @@ jobs:
           push: true
           provenance: false
           sbom: false
-          tags: ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/open-workspace-media:${{ needs.plan.outputs.tag }}
+          tags: ${{ needs.plan.outputs.image_prefix }}/open-workspace-media:${{ needs.plan.outputs.tag }}
           build-args: |
             NODE_VERSION=24
           cache-from: type=gha,scope=open-workspace-media
@@ -229,11 +282,19 @@ jobs:
             exit 1
           fi
       - name: Login to Aliyun Container Registry (ACR)
+        if: inputs.registry == 'acr'
         uses: aliyun/acr-login@v1
         with:
           login-server: ${{ vars.ACR_REGISTRY }}
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
+      - name: Login to GitHub Container Registry (GHCR)
+        if: inputs.registry == 'github'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v3
       - id: build
         uses: docker/build-push-action@v6
@@ -244,7 +305,7 @@ jobs:
           push: true
           provenance: false
           sbom: false
-          tags: ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/open-workspace-recorder:${{ needs.plan.outputs.tag }}
+          tags: ${{ needs.plan.outputs.image_prefix }}/open-workspace-recorder:${{ needs.plan.outputs.tag }}
           build-args: |
             NODE_VERSION=24
             FFMPEG_URL=${{ vars.FFMPEG_URL }}
@@ -263,11 +324,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Login to Aliyun Container Registry (ACR)
+        if: inputs.registry == 'acr'
         uses: aliyun/acr-login@v1
         with:
           login-server: ${{ vars.ACR_REGISTRY }}
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
+      - name: Login to GitHub Container Registry (GHCR)
+        if: inputs.registry == 'github'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v3
       - id: build
         uses: docker/build-push-action@v6
@@ -278,7 +347,7 @@ jobs:
           push: true
           provenance: false
           sbom: false
-          tags: ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/open-workspace-llm:${{ needs.plan.outputs.tag }}
+          tags: ${{ needs.plan.outputs.image_prefix }}/open-workspace-llm:${{ needs.plan.outputs.tag }}
           cache-from: type=gha,scope=open-workspace-llm
           cache-to: type=gha,mode=max,scope=open-workspace-llm
 
@@ -293,11 +362,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Login to Aliyun Container Registry (ACR)
+        if: inputs.registry == 'acr'
         uses: aliyun/acr-login@v1
         with:
           login-server: ${{ vars.ACR_REGISTRY }}
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
+      - name: Login to GitHub Container Registry (GHCR)
+        if: inputs.registry == 'github'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v3
       - id: build
         uses: docker/build-push-action@v6
@@ -308,7 +385,7 @@ jobs:
           push: true
           provenance: false
           sbom: false
-          tags: ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/open-workspace-call-voice:${{ needs.plan.outputs.tag }}
+          tags: ${{ needs.plan.outputs.image_prefix }}/open-workspace-call-voice:${{ needs.plan.outputs.tag }}
           cache-from: type=gha,scope=open-workspace-call-voice
           cache-to: type=gha,mode=max,scope=open-workspace-call-voice
 
@@ -324,8 +401,7 @@ jobs:
       - name: Write the list of images
         env:
           TAG: ${{ needs.plan.outputs.tag }}
-          REGISTRY: ${{ vars.ACR_REGISTRY }}
-          NAMESPACE: ${{ vars.ACR_NAMESPACE }}
+          IMAGE_PREFIX: ${{ needs.plan.outputs.image_prefix }}
           WORKSPACE: ${{ needs.workspace.result }}
           COVERS: ${{ needs.covers.result }}
           MEDIA: ${{ needs.media.result }}
@@ -344,10 +420,10 @@ jobs:
             result="$2"
             digest="$3"
             case "$result" in
-              success) printf '| `%s/%s/%s:%s` | pushed | `%s` |\n' "$REGISTRY" "$NAMESPACE" "$image" "$TAG" "$digest" ;;
-              failure) printf '| `%s/%s/%s:%s` | failed | |\n' "$REGISTRY" "$NAMESPACE" "$image" "$TAG" ;;
+              success) printf '| `%s/%s:%s` | pushed | `%s` |\n' "$IMAGE_PREFIX" "$image" "$TAG" "$digest" ;;
+              failure) printf '| `%s/%s:%s` | failed | |\n' "$IMAGE_PREFIX" "$image" "$TAG" ;;
               skipped) ;;
-              *) printf '| `%s/%s/%s:%s` | %s | |\n' "$REGISTRY" "$NAMESPACE" "$image" "$TAG" "$result" ;;
+              *) printf '| `%s/%s:%s` | %s | |\n' "$IMAGE_PREFIX" "$image" "$TAG" "$result" ;;
             esac
           }
           {
@@ -362,3 +438,48 @@ jobs:
             write_row open-workspace-llm "$LLM" "$LLM_DIGEST"
             write_row open-workspace-call-voice "$CALL_VOICE" "$CALL_VOICE_DIGEST"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy
+    needs: [plan, workspace, covers, media, recorder, llm, call_voice]
+    if: ${{ always() && !cancelled() && needs.plan.result == 'success' && inputs.registry == 'acr' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Send a tag only for the images this run pushed, so the deployment keeps its current tags for the others.
+      # `tag` is the workspace image in helm-chart-private; `workspace_tag` carries the same value under the
+      # per-image name.
+      - name: Build the dispatch payload from the images pushed
+        id: payload
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+          WORKSPACE: ${{ needs.workspace.result }}
+          COVERS: ${{ needs.covers.result }}
+          MEDIA: ${{ needs.media.result }}
+          RECORDER: ${{ needs.recorder.result }}
+          LLM: ${{ needs.llm.result }}
+          CALL_VOICE: ${{ needs.call_voice.result }}
+        run: |
+          payload="$(jq -cn \
+            --arg tag "$TAG" \
+            --arg workspace "$WORKSPACE" \
+            --arg covers "$COVERS" \
+            --arg media "$MEDIA" \
+            --arg recorder "$RECORDER" \
+            --arg llm "$LLM" \
+            --arg call_voice "$CALL_VOICE" \
+            '{service: "openworkspace"}
+             + (if $workspace == "success" then {tag: $tag, workspace_tag: $tag} else {} end)
+             + (if $covers == "success" then {covers_tag: $tag} else {} end)
+             + (if $media == "success" then {media_tag: $tag} else {} end)
+             + (if $recorder == "success" then {recorder_tag: $tag} else {} end)
+             + (if $llm == "success" then {llm_tag: $tag} else {} end)
+             + (if $call_voice == "success" then {call_voice_tag: $tag} else {} end)')"
+          echo "payload=$payload" >> "$GITHUB_OUTPUT"
+          echo "$payload"
+      - uses: peter-evans/repository-dispatch@v2
+        with:
+          token: ${{ secrets.GH_TOKEN }}
+          repository: dream-num/helm-chart-private
+          event-type: dispatch
+          client-payload: ${{ steps.payload.outputs.payload }}

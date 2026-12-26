@@ -31,6 +31,8 @@ type Tool<C> = Exclude<ToolEntry<C>, "separator">;
 
 /** Every command an editor declared, by id. A command is a menu entry or a tool; submenus are commands too. */
 export interface CommandCatalog<C> {
+  /** Keep editor-owned trigger attributes when a pack rearranges the commands of a group. */
+  groups?: ReadonlyMap<string, MenuGroup<C>>;
   menu: ReadonlyMap<string, MenuAction<C>>;
   tool: ReadonlyMap<string, Tool<C>>;
   /** Ids declared more than once: the first declaration is the one the catalog keeps. */
@@ -58,7 +60,7 @@ export function commandCatalog<C>(menus: MenuGroup<C>[], toolbar: ToolEntry<C>[]
     if (tool.has(entry.id)) duplicates.add(entry.id);
     else tool.set(entry.id, entry);
   }
-  return { menu, tool, duplicates: [...duplicates] };
+  return { groups: new Map(menus.map(group => [group.id, group])), menu, tool, duplicates: [...duplicates] };
 }
 
 /** The arrangement an editor declared with its commands: Google's, for the editors of the default pack. */
@@ -117,7 +119,7 @@ export function arrange<C>(arrangement: EditorArrangement, catalog: CommandCatal
   const tools = (ids: string[], where: string): ToolEntry<C>[] =>
     tidy(ids.flatMap((id): ToolEntry<C>[] => id === SEPARATOR ? ["separator"] : [look(catalog.tool, id, where)].filter((tool) => tool !== undefined)));
   return {
-    menus: arrangement.menus.map((group) => ({ id: group.id, label: group.label, entries: place(group.entries, group.id) }))
+    menus: arrangement.menus.map((group) => ({ ...catalog.groups?.get(group.id), id: group.id, label: group.label, entries: place(group.entries, group.id) }))
       .filter((group) => group.entries.length > 0),
     toolbar: tools(arrangement.toolbar, "toolbar"),
     actions: tools(arrangement.actions, "actions"),

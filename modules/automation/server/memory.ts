@@ -114,7 +114,18 @@ export function memoryAutomation(): AutomationRepository {
       state.documentRuns.set(run.id, copy(run));
       return true;
     },
-    async putDocumentRun(run) { state.documentRuns.set(run.id, copy(run)); },
+    async putDocumentRun(run) {
+      const { input, ...rest } = copy(run);
+      const kept = state.documentRuns.get(run.id);
+      const given = kept ? kept.input : input;
+      state.documentRuns.set(run.id, { ...rest, ...(given === undefined ? {} : { input: given }) });
+    },
+    async setDocumentRunInput(workspace, id, input) {
+      const found = state.documentRuns.get(id);
+      if (found?.workspace !== workspace || ["done", "failed", "cancelled"].includes(found.state)) return false;
+      state.documentRuns.set(id, { ...found, input: copy(input) });
+      return true;
+    },
     async documentRun(workspace, id) { const found = state.documentRuns.get(id); return found?.workspace === workspace ? copy(found) : undefined; },
     async documentRuns(workspace, { flow, flows, state: wanted, after, before, actor, limit }) {
       return [...state.documentRuns.values()].filter((run) => run.workspace === workspace && (!flow || run.flow === flow) && (!flows || flows.includes(run.flow))

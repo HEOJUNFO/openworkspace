@@ -3,6 +3,7 @@ import { useT } from "@open-workspace/client-core/i18n";
 import { Modal } from "@open-workspace/client-core/shell";
 import { Check, Copy, Download } from "@open-workspace/client-core/ui/icons";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
+import { TextField } from "@open-workspace/client-core/ui/TextField";
 import {
   accountCapabilities,
   type ActivationEmailDelivery,
@@ -288,16 +289,18 @@ export function MemberActivationDialog({
     () => existingActivations.filter((entry) => entry.status === "pending"),
     [existingActivations],
   );
+  const [address, setAddress] = useState(() => member.email ?? pendingRecords[0]?.email ?? "");
+  const email = address.trim();
 
   async function issue() {
-    if (!member.email) return;
+    if (busy || !email) return;
     setBusy(true);
     setFailure("");
     try {
       const payload: IssueActivationBatchInput = {
         items: [{
           userId: member.userId,
-          email: member.email,
+          email,
           requireEmployeeId: hasEmployeeId && requireEmployeeId,
         }],
         expiresInHours,
@@ -344,15 +347,23 @@ export function MemberActivationDialog({
   return (
     <Modal className="file-dialog og-dialog" labelledBy={`${id}-title`} onClose={onClose}>
       <h2 id={`${id}-title`}>{t("organization.activation.memberTitle", { name: member.name })}</h2>
-      <p className="og-hint">
-        {member.email ?? "—"}
-        {hasEmployeeId && <> · {t("organization.departments.employeeId")}: <code className="ad-code">{member.employeeId}</code></>}
-      </p>
+      {(member.email || issued || hasEmployeeId) && <p className="og-hint">
+        {member.email ?? issued?.email}
+        {hasEmployeeId && <> {t("organization.departments.employeeId")}: <code className="ad-code">{member.employeeId}</code></>}
+      </p>}
       <Failure text={failure} />
 
       {!issued ? (
         <>
-          <p>{t("organization.activation.memberLead")}</p>
+          {member.email ? <p>{t("organization.activation.memberLead")}</p> : <>
+            <p id={`${id}-handover`} className="og-hint">{t("organization.activation.permanentHint")}</p>
+            <label className="og-field" htmlFor={`${id}-email`}>
+              {t("organization.email")}
+              <TextField id={`${id}-email`} type="email" autoComplete="off" required autoFocus
+                aria-describedby={`${id}-handover`} value={address} disabled={busy}
+                onChange={(event) => setAddress(event.target.value)}/>
+            </label>
+          </>}
 
           {pendingRecords.length > 0 && (
             <div className="og-activation-existing">
@@ -364,6 +375,7 @@ export function MemberActivationDialog({
                 {pendingRecords.map((record) => (
                   <li key={record.id} className="og-activation-existing-row">
                     <span>
+                      {!member.email && <strong>{record.email} </strong>}
                       {t("organization.activation.pendingRecordMeta", {
                         created: date(record.createdAt),
                         expires: date(record.expiresAt),
@@ -438,7 +450,7 @@ export function MemberActivationDialog({
             <button
               type="button"
               className="text-button"
-              disabled={busy || !member.email}
+              disabled={busy || !email || !!revokingId}
               onClick={() => void issue()}
             >
               {busy ? t("organization.csv.activation.generating") : t("organization.activation.generateOne")}

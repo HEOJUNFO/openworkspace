@@ -3,7 +3,7 @@ import { compareCatalogs } from "../platform/intl/src/messages.ts";
 type Catalog = Record<string, string>;
 
 // These labels have an English source beside the declaration or in the capability registry.
-const derived = /^[\w-]+\.(app|admin|kind|template|menu|watermark|sample)\.|^admin\.section\.|^flows\.(actionDescription|actionInput)\./;
+const derived = /^[\w-]+\.(app|admin|kind|template|menu|widget|watermark|sample)\.|^admin\.section\.|^flows\.(actionDescription|actionInput)\./;
 
 export async function catalogProblems(english: Catalog, chinese: Catalog): Promise<string[]> {
   const problems: string[] = [];

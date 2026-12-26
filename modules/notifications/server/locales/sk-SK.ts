@@ -1,4 +1,9 @@
 export default {
+  "notifications.notice.delivery.upgrade": "Odosielanie sa po aktualizácii zastavilo. Pôvodný zoznam sa nedá overiť. Pred ďalším odoslaním skontrolujte, kto už oznam dostal.",
+  "notifications.notice.delivery.audience": "Príjemcovia sa zmenili. Znova skontrolujte oznam.",
+  "notifications.notice.delivery.author": "Autor už nemôže odosielať oznamy.",
+  "notifications.notice.delivery.cancelled": "Odosielanie bolo zrušené.",
+  "notifications.notice.delivery.stopped": "Odosielanie zastavené. Pred ďalším pokusom overte oprávnenia a oznam.",
   "notifications.request.review": "Žiadosť od {who} o posúdenie zmien v položke „{name}“",
   "notifications.attention.custom": "{text}",
   "notifications.attention.handover.title": "Odovzdané: {title}",

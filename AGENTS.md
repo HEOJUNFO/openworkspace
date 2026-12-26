@@ -1,6 +1,6 @@
 # Repository guide
 
-For the people and the AI agents who work in this repository. Read this first, then the document for the part you are about to change. `CLAUDE.md` only points here.
+For the people and the AI agents who work in this repository. Read this first, then the document for the part you are about to change. `CLAUDE.md` only points here. When reviewing local changes or pull requests, follow [CODE_REVIEW.md](CODE_REVIEW.md).
 
 ## What is being built
 
@@ -264,4 +264,4 @@ Everything here is written in English, like the code.
 
 A vulnerability is not reported in an issue: it goes to the owner privately, and the fix's pull request says no more than it must until the fix is released.
 
-**Reviews.** The reviewer reads the description, runs what CI cannot, and checks the acceptance scenarios. A comment that does not block starts with `nit:`; one that blocks says what would make it right. The author answers every comment, by a commit or a reply, and does not resolve a reviewer's thread for them. A pull request is merged once CI passes and someone who did not build it approves.
+**Reviews.** Follow [CODE_REVIEW.md](CODE_REVIEW.md): the reviewer reads the description, runs what CI cannot, and checks the acceptance scenarios. A comment that does not block starts with `nit:`; one that blocks says what would make it right. The author answers every comment, by a commit or a reply, and does not resolve a reviewer's thread for them. A pull request is merged once CI passes and someone who did not build it approves.

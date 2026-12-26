@@ -1,3 +1,4 @@
+import { focusAdminReview } from "@open-workspace/client-core/surface";
 import { displayDate, displayDateTime } from "@open-workspace/client-core/model";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
@@ -146,7 +147,7 @@ export default function PublicHttps() {
     provider !== (state.provider ?? "cloudflare") || provider === "alidns" && account !== (state.account ?? "") || credential));
   const busy = pending || Boolean(state?.busy);
   return <div className="ad-https">
-    <h1 id="https-title">{t("admin.admin.console.https.name")}</h1>
+    <h1 id="https-title" ref={focusAdminReview} tabIndex={-1}>{t("admin.admin.console.https.name")}</h1>
     <WorkspaceAddress/>
     {error && <p className="ad-error" role="alert">{error}</p>}
     {!state && !error && <LoadingBar label={t("admin.loading")}/>}
@@ -180,7 +181,7 @@ export default function PublicHttps() {
         {state.busy && <p role="status">{t("admin.https.working")}</p>}
         {state.report && <p role="status">{t(state.report.operation === "staging" ? "admin.https.staging" : "admin.https.production")} · {displayDateTime(state.report.at)} · {t(`admin.https.result.${state.report.result}`)}</p>}
       </section>}
-      {state.configured && <p><a href="#/admin/p/rtc.settings">{t("admin.https.mediaPorts")}</a></p>}
+      {state.configured && <p><a href="#/admin/p/rtc.settings/network">{t("admin.https.mediaPorts")}</a></p>}
       {state.serving && <section><h3>{t("admin.https.live")}</h3>
         <p><code dir="ltr">https://{state.serving.domain}:{state.serving.port}</code></p>
         <p>{t("admin.https.expires", { when: displayDateTime(state.serving.expiresAt) })}</p>

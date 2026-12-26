@@ -6,6 +6,7 @@ import { administers } from "@open-workspace/core/organization";
 import {
   attentionActionSchema,
   attentionBusyReasons,
+  attentionDaySummarySchema,
   attentionDecidedVias,
   attentionEffectSchema,
   attentionEvidenceSchema,
@@ -31,7 +32,9 @@ import {
   resolveAttentionLevel,
   safeAttentionHref,
   type AttentionAction,
+  type AttentionAppCount,
   type AttentionBusyReason,
+  type AttentionDaySummary,
   type AttentionDecidedVia,
   type AttentionEffect,
   type AttentionEvidence,
@@ -48,11 +51,13 @@ import {
   type AttentionResumeWindow,
   type AttentionP0CapAlertView,
   type AttentionPreferencesView,
+  type AttentionQuietSuggestion,
   type AttentionSecondLevelLink,
   type AttentionState,
   type NotificationAttentionInput,
 } from "@open-workspace/core/attention";
 import type { NotificationRequest, NotificationView } from "@open-workspace/core/notification";
+import { calendarDays } from "@open-workspace/intl/time";
 import { pendingChangeComputedFactsSchema, pendingChangeProvenanceSchema, type PendingChangeComputedFacts, type PendingChangeProvenance } from "@open-workspace/core/pending-changes";
 import type { AdminPrivilegeService } from "@open-workspace/server-core/admin-roles";
 import type { EmergencyStopPort } from "@open-workspace/server-core/aiops";
@@ -74,7 +79,7 @@ import type {
   StoredNotification,
   StoredP0CapAlert,
 } from "./repository.ts";
-import type { PreparedNotificationAttention } from "./service.ts";
+import { MAIL_DELIVERY, type PreparedNotificationAttention } from "./service.ts";
 
 /*
  * Part K (K.1–K.9) Unified Attention Engine:
@@ -215,6 +220,8 @@ export interface AttentionEngine {
   ): Promise<void>;
   /** Only the to-do queue puts priority ahead of notification time. */
   list(context: ExecutionContext, input: { status?: "todo" | "done" | "all" | "dismissed" | "unread"; kind?: string; level?: AttentionLevel; limit?: number; before?: string }): Promise<{ items: AttentionItemView[]; unread: number; next?: string }>;
+  /** What arrived for the caller today, in their time zone, and how much of it interrupted them. */
+  summary(context: ExecutionContext): Promise<AttentionDaySummary>;
   get(context: ExecutionContext, id: string): Promise<{ item: AttentionItemView; history: AttentionHistoryEntry[] }>;
   nextCard(context: ExecutionContext, resume?: AttentionResumeWindow): Promise<AttentionNextCardResponse>;
   present(context: ExecutionContext, id: string): Promise<AttentionItemView>;
@@ -650,6 +657,27 @@ export function createAttentionEngine(options: AttentionEngineOptions): Attentio
     });
   }
 
+  /** Items are read newest first, so reading further ends at the first one from before. */
+  async function arrivedSince(workspace: string, userId: string, start: number): Promise<StoredAttentionItem[]> {
+    for (let limit = 200; ; limit *= 4) {
+      const items = await repository.listAttentionItems(workspace, userId, { limit });
+      if (items.length < limit || items[items.length - 1].createdAt < start) return items.filter((item) => item.createdAt >= start);
+    }
+  }
+
+  /** Whether an item came to its person: shown as a card, or taken by a push service for one of their phones. */
+  async function hasInterrupted(item: StoredAttentionItem): Promise<boolean> {
+    if (item.presentedAt !== undefined) return true;
+    // Snoozing clears when a card was shown. What happened stays in the history.
+    if (item.updatedAt > item.createdAt
+      && (await repository.listAttentionHistory(item.workspaceId, item.id)).some((entry) => entry.event === "presented")) return true;
+    const pushes = [item.id, ...(item.escalatedCount > 0 ? [`escalate:1:${item.id}`] : [])];
+    for (const id of pushes) {
+      if ((await repository.deliveries(id)).some((delivery) => delivery.state === "sent" && delivery.device !== MAIL_DELIVERY)) return true;
+    }
+    return false;
+  }
+
   async function adjustKindReaction(
     store: NotificationsRepository,
     workspace: string,
@@ -971,6 +999,46 @@ export function createAttentionEngine(options: AttentionEngineOptions): Attentio
         items: page,
         unread,
         ...(slice.length > limit && page.length ? { next: page[page.length - 1].id } : {}),
+      };
+    },
+
+    async summary(context) {
+      const userId = personOf(context);
+      const zone = (await options.localization?.resolve({ workspace: context.workspace, user: userId }).catch(() => undefined) ?? productLocalization).timeZone || "UTC";
+      const day = calendarDays(zone, now());
+      const start = day.start(day.today);
+      const arrived = await arrivedSince(context.workspace, userId, start);
+      const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, interrupted: 0, quiet: 0 }));
+      const apps = new Map<string, AttentionAppCount>();
+      const kinds = new Map<string, AttentionQuietSuggestion>();
+      const urgent = new Set<string>();
+      await Promise.all(arrived.map(async (item) => {
+        const loud = await hasInterrupted(item);
+        const app = apps.get(item.app) ?? { app: item.app, interrupted: 0, quiet: 0 };
+        apps.set(item.app, app);
+        const hour = hours[Math.floor(localDateAndMinutes(item.createdAt, zone).minutes / 60)];
+        for (const count of [app, hour]) count[loud ? "interrupted" : "quiet"] += 1;
+        if (item.level === "P0") urgent.add(item.kind);
+        if (!loud) return;
+        const kind = kinds.get(item.kind) ?? { kind: item.kind, app: item.app, interrupted: 0, ignored: 0 };
+        kinds.set(item.kind, kind);
+        kind.interrupted += 1;
+        // A dismissal marks the notification read as well, but it is a way of leaving it alone.
+        const read = item.state !== "dismissed" && (await repository.get(context.workspace, item.id))?.readAt !== undefined;
+        if (item.openedAt === undefined && item.decidedAt === undefined && !read) kind.ignored += 1;
+      }));
+      const muted = new Set(parseJson<string[]>((await loadPrefs(repository, context.workspace, userId)).mutedKindsJson, []));
+      // Someone waits for a decision, and an outage cannot wait: neither is offered for silence.
+      const suggestion = [...kinds.values()]
+        .filter((entry) => entry.ignored >= REACTION_LOWER_THRESHOLD && entry.ignored * 2 > entry.interrupted
+          && !muted.has(entry.kind) && !urgent.has(entry.kind)
+          && !kindMap.get(entry.kind)?.decision && kindMap.get(entry.kind)?.defaultLevel !== "P0")
+        .sort((a, b) => b.ignored - a.ignored || a.kind.localeCompare(b.kind))[0];
+      const interrupted = hours.reduce((sum, hour) => sum + hour.interrupted, 0);
+      return {
+        date: day.today, timeZone: zone, total: arrived.length, interrupted, quiet: arrived.length - interrupted, hours,
+        apps: [...apps.values()].sort((a, b) => b.interrupted - a.interrupted || b.quiet - a.quiet || a.app.localeCompare(b.app)),
+        ...(suggestion ? { suggestion } : {}),
       };
     },
 
@@ -2281,6 +2349,15 @@ export function attentionCapabilities(engine: AttentionEngine): Capability[] {
         },
       },
     }, (input, ctx) => engine.list(ctx, input)),
+
+    define({
+      ...query,
+      id: "notifications.attention.summary",
+      acts: [{ act: "read", resource: "notifications.attention" }],
+      description: "Counts the caller's own notifications of today in their time zone: how many arrived by hour and by app, how many interrupted them (shown as a card or pushed to a phone) and how many only went to the list. Suggests at most one kind that interrupts often and is mostly left alone, which notifications.attention.mutekind sends to the list only.",
+      input: obj({}),
+      output: attentionDaySummarySchema,
+    }, (_input, ctx) => engine.summary(ctx)),
 
     define<{ id: string }>({
       ...query,

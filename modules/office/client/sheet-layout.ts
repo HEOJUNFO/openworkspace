@@ -1,3 +1,4 @@
+import type { Formatters } from "@open-workspace/intl/format";
 import { HorizontalAlign, mergeWorksheetSnapshotWithDefault, VerticalAlign, type IStyleData, type IWorkbookData } from "@univerjs/core";
 import type { SheetSession } from "./sheet";
 
@@ -76,9 +77,8 @@ export function sheetLayout(name: string, accent: string, widths: number[]) {
       });
     });
   }
-  const monthFormat = Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
-  function month(i: number) {
-    return monthFormat.format(Date.UTC(2026, i, 1));
+  function month(dates: Formatters, i: number) {
+    return dates.plainDate(`2026-${String(i + 1).padStart(2, "0")}-01`, { month: "short" });
   }
   const initial: Partial<IWorkbookData> = { sheetOrder: [sheet.id], sheets: { [sheet.id]: sheet }, styles };
   // Charts are drawings attached to the active unit, with live ranges in this copy of the workbook.

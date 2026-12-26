@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name} (ИИ)",
+  "office.starter.pending": "Редактор должен завершить создание файла из шаблона. Повторите попытку чуть позже.",
   "office.author.app": "{name} (приложение)",
   "office.author.delegated": "{person} через {app} (ИИ)",
   "office.covers.browser": "Для службы обложек нужен браузер Chromium (`pnpm covers`).",

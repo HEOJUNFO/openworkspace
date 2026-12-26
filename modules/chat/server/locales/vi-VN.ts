@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\nTừ bộ nhớ của không gian này.",
   "chat.answer.offTopic": "Câu hỏi này có thể phù hợp hơn với “{spaceName}”: {link}",
   "chat.answer.unknown": "Tôi không tìm thấy câu trả lời trong các nguồn của không gian này.",
+  "chat.approvalCard.message": "Yêu cầu phê duyệt: {title}\n{summary}\nMở trong Phê duyệt: {link}",
+  "chat.approvalCard.sender": "Phê duyệt",
   "chat.cardKind.base": "Bảng thông minh",
   "chat.cardKind.board": "Bảng trắng",
   "chat.cardKind.doc": "Tài liệu",

@@ -4,7 +4,7 @@ import type { AdminPage } from "@open-workspace/client-core/admin";
 import { adminPrivilegeIds as ids } from "@open-workspace/core/admin-privileges";
 import { registerMessages } from "@open-workspace/client-core/i18n";
 import { MENTION_DELAY_SETTING } from "@open-workspace/core/mention";
-import { Bell } from "@open-workspace/client-core/ui/icons";
+import { Bell, ChartColumn, FactCheck } from "@open-workspace/client-core/ui/icons";
 import {
   ATTENTION_CARDS_SETTING,
   CARD_COLLAPSE_SECONDS_SETTING,
@@ -70,6 +70,10 @@ export const notifications: AppManifest = {
   NotificationStream: lazy(() => import("./Stream")),
   name: "Notifications",
   color: "#1a73e8",
+  widgets: {
+    "notifications.decisions": { View: lazy(() => import("./DecisionsWidget")), icon: FactCheck },
+    "notifications.statistics": { View: lazy(() => import("./StatisticsWidget")), icon: ChartColumn, color: "#c26401" },
+  },
   icon: Bell,
   account: () => true,
   header: HeaderBell,

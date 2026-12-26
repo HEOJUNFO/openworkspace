@@ -1,0 +1,40 @@
+{{- if and .Values.turn.enabled .Values.turn.service.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "open-workspace.turn.fullname" . }}
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: turn
+  {{- with .Values.turn.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.turn.service.type }}
+  ports:
+    - name: stun-udp
+      port: {{ .Values.turn.ports.listening }}
+      targetPort: {{ .Values.turn.ports.listening }}
+      protocol: UDP
+    - name: turn-tcp
+      port: {{ .Values.turn.ports.listening }}
+      targetPort: {{ .Values.turn.ports.listening }}
+      protocol: TCP
+    - name: turns
+      port: {{ .Values.turn.ports.tls }}
+      targetPort: {{ .Values.turn.ports.tls }}
+      protocol: TCP
+    {{- if .Values.turn.service.relayPorts }}
+    {{- $relayMin := int .Values.turn.ports.relayMin }}
+    {{- $relayMax := int .Values.turn.ports.relayMax }}
+    {{- range untilStep $relayMin (int (add1 $relayMax)) 1 }}
+    - name: relay-udp-{{ . }}
+      port: {{ . }}
+      targetPort: {{ . }}
+      protocol: UDP
+    {{- end }}
+    {{- end }}
+  selector:
+    {{- include "open-workspace.componentSelector" (dict "root" . "component" "turn") | nindent 4 }}
+{{- end }}

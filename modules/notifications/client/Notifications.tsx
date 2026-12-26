@@ -31,12 +31,13 @@ import {
   sendTest,
   setDesktop,
   setFileSubscription,
+  sourceName,
   updateAttentionPreferences,
   useUnread,
   useVersion,
   type DesktopState,
 } from "./data";
-import { ago, NotificationFilters, NotificationList, sourceName } from "./List";
+import { ago, NotificationFilters, NotificationList } from "./List";
 import "./notifications.css";
 
 /*
@@ -70,14 +71,19 @@ function ListView({ route }: { route: string }) {
   const filter = params.get("status");
   const status = filter === "unread" || filter === "todo" || filter === "done" || filter === "dismissed" ? filter : "all";
   const kind = ATTENTION_FILTER_KINDS.find(entry => entry.id === params.get("kind"))?.id ?? "";
+  const app = params.get("app") ?? "";
+  const locale = useLocale();
   const [digestNote, setDigestNote] = useState("");
   return <section className="nt-card nt-inbox" aria-label={t("notifications.title")}>
-    <NotificationFilters status={status} onChange={value => { location.hash = notificationRoute(value, kind); }}/>
+    <NotificationFilters status={status} onChange={value => { location.hash = notificationRoute(value, kind, app); }}/>
     <div className="nt-head">
-      <SelectControl className="nt-kind-select" aria-label={t("notifications.attention.filterKind")} value={kind} onChange={(event) => { location.hash = notificationRoute(status, event.target.value); }}>
+      <SelectControl className="nt-kind-select" aria-label={t("notifications.attention.filterKind")} value={kind} onChange={(event) => { location.hash = notificationRoute(status, event.target.value, app); }}>
         <option value="">{t("notifications.attention.allKinds")}</option>
         {ATTENTION_FILTER_KINDS.map((entry) => <option key={entry.id} value={entry.id}>{t(`notifications.attention.kind.${entry.key}`)}</option>)}
       </SelectControl>
+      {app && <a className="nt-app-filter" href={notificationRoute(status, kind)} aria-label={t("notifications.showAllApps", { app: sourceName(app, locale) })}>
+        <span>{sourceName(app, locale)}</span><X size={16} aria-hidden/>
+      </a>}
       {status !== "dismissed" && <>
         <button type="button" className="nt-text-button" disabled={!unread} onClick={() => void mark({ all: true }).then(refresh, refresh)}>{unread ? t("notifications.markAllReadCount", { count: unread }) : t("notifications.markAllRead")}</button>
         <Popover label={t("notifications.moreActions")} icon={<EllipsisVertical size={20}/>}>
@@ -89,7 +95,7 @@ function ListView({ route }: { route: string }) {
       </>}
     </div>
     {digestNote && <p className="nt-note" role="status">{digestNote}</p>}
-    <NotificationList status={status} kind={kind || undefined} limit={20} variant="page"/>
+    <NotificationList status={status} kind={kind || undefined} app={app || undefined} limit={20} variant="page"/>
   </section>;
 }
 

@@ -16,11 +16,13 @@ Compared with Google Slides, whose menu structure was read from the live product
 | Edit | Undo, Redo | Available | Facade `undo`, `redo` | See "Slide" |
 | Edit | Cut, Copy, Paste | Available | `SlideCutSelectionOperation`, `SlideCopySelectionOperation`, `PasteCommand`; Cut and Copy activate when an object or text is selected | ⚠ A headless browser has no clipboard permission |
 | Edit | Select all, Delete, Duplicate | Available | The selection bridge (top-level elements on the active slide, or `DocSelectAllCommand` while editing text); Delete and Duplicate activate when an object is selected | Verified |
-| Edit | Paste without formatting, Find and replace | Disabled | Not in the SDK | |
+| Edit | Paste without formatting, Paste as image | Available | The SDK paste command reads the requested clipboard type. | Reopened a slide with an editable text box and an image pasted from the same clipboard. |
+| Edit | Find and replace | Disabled | No search and replace command. | |
 | View | Slideshow | Available | Submenu offering all four SDK playback modes (`slide.operation.presentation.start` and `start-dual-screen`, from beginning or current slide); mirrored by the header Slideshow split button | End-to-end test |
 | View | Presenter view | Available | `slide.operation.presentation.start-dual-screen`; the audience window hides editor chrome when opened with `?playMode=1` | Verified |
 | View | Motion | Available | `slide.operation.contextmenu.open-transition-panel` | The transition panel opens |
 | View | Comments | Available | `slide.operation.open-comment-panel` | The comment panel opens |
+| View | Slide size | Available to editors | The presentation Facade applies the native Standard (4:3) or Widescreen (16:9) preset. | Both ratios survive a reload |
 | View | Show ruler | Available | `slide.operation.contextmenu.toggle-ruler` | The command succeeds |
 | View | Show speaker notes | Available | `slide.operation.contextmenu.open-speaker-notes-dialog` | The speaker notes dialog opens |
 | View | Objects on this slide | Added | `slide.operation.contextmenu.open-object-list-panel`, the SDK's layer panel | The layer panel opens |
@@ -35,22 +37,26 @@ Compared with Google Slides, whose menu structure was read from the live product
 | Insert | Link | Available | `shape-text.operation.show-hyper-link-edit-popup`; activates when a text range is selected while editing inside a shape | Verified |
 | Insert | Comment | Available | `slide.operation.start-comment-placement`; the place is then picked on the canvas | The command succeeds |
 | Insert | New slide | Available | `appendSlide` | End-to-end test |
-| Insert | Diagram | Disabled | Planned; the SDK has `insertSmartArt` | |
+| Insert | SmartArt | Adapted | The SDK layout gallery replaces Diagram. `slide.operation.insert.smart-art` inserts an editable shape on the active slide and retains the chosen category. | [Editor test](../../../tests/editors.spec.ts) |
+| Insert | Symbol, Emoji | Available | Choose a character in the SDK picker, then click the slide to place the text. | Both text boxes survive a reload |
 | Insert | Word art, Video, Audio, Slide numbers | Disabled | Not in the SDK | |
 | Format | Text › bold, italic, underline, strikethrough, font size | Available | `setBold` and the like on selected text shapes, or `SetInlineFormat*` while editing text; activates when text is selected or edited | Verified |
 | Format | Align & indent | Available | `setHorizontalAlign`, `setVerticalAlign` (and `Align*Command` while editing text); activates when text is selected or edited | Verified |
 | Format | Line & paragraph spacing | Available | Presets (Single, 1.15, 1.5, Double, space before/after) apply to selected text shapes via `setRichText` or active shape text editor via `doc-paragraph-setting.command`; Custom spacing opens `sidebar.operation.doc-paragraph-setting-panel` while editing text. Activates when a text shape is selected or edited | End-to-end test |
 | Format | Bullets & numbering | Available | The document list commands; activates while editing text inside a shape | Verified |
 | Format | Format options | Available | `slide.operation.contextmenu.open-shape-panel`; activates when an object is selected | The shape panel has fill and position |
-| Format | Table, Borders & lines, Clear formatting | Disabled | Not in the SDK | |
-| Format | Image | Disabled | Planned; the SDK can crop pictures | |
+| Format | Table | Selected table or cells | Use Table styles, Cell style and Text on the selected table. Select cells to enable row, column, merge, distribution and deletion commands. | Checked row insertion and table theme. |
+| Format | Shape, Chart, Image › Size & position | Selected drawing | The SDK supplies the shape galleries, chart editor, image transform, position and arrangement actions. | Checked a shape replacement, a chart and an uploaded image. |
+| Format | Borders & lines, Clear formatting | Disabled | Not in the SDK | |
+| Format | Image › Crop | Available for one selected image | Drag the crop handles and click the blank page margin to finish. | The snapshot retains the left crop |
+| Format | SmartArt | Available for one selected diagram | The SDK supplies the node actions, selection restrictions and galleries. The workspace opens each gallery from a vertical submenu. | A changed layout, color, style and added node survive a reload |
 | Slide | New slide, Create a slide | Available | `appendSlide`, 8 built-in layouts | Verified |
 | Slide | Duplicate slide | Available | `AddSlidePageCommand`, copying the current slide's data | Slides 1 → 2, and the copy has the original's 2 objects |
 | Slide | Delete slide | Available | `RemoveSlidePageCommand`; the last slide stays | The slide is back after delete and undo |
 | Slide | Move slide | Available | `moveSlide` | Verified |
 | Slide | Change background | Available | `slide.operation.contextmenu.open-background-panel` (solid color, gradient, picture, presentation backdrop) | Verified |
 | Slide | Transition | Available | The same as "Motion" | |
-| Slide | Change theme | Disabled | `slide.operation.change-theme` only updates theme metadata and has no visible effect on slides or shapes with explicit fills | End-to-end test |
+| Slide | Change theme | Available | The native gallery selects a presentation theme. Explicit fills and strokes take precedence over theme defaults. | The gallery measured 464 × 388 px in Chrome at 1440 × 900. The saved presentation and gallery both showed Gallery after reopening. |
 | Slide | Skip slide, Apply layout | Disabled | Not in the SDK | |
 | Arrange | Order › bring to front, bring forward, send backward, send to back | Available | `slide.operation.arrange-drawing`; requires at least 1 selected object | The command succeeds |
 | Arrange | Align | Available | Aligns selected object(s) to the page edge (`align_horizontal_left` icon); requires at least 1 selected object | Verified |
@@ -65,11 +71,17 @@ Compared with Google Slides, whose menu structure was read from the live product
 | Tools | Accessibility | Disabled | Not in the SDK | |
 | Top level | Extensions | Absent | Google's own | |
 
+The SmartArt design submenu measured 260 × 479 px at both 1440 × 900 and 1000 × 620 in Chrome, with 32 px rows. It scrolls vertically when space is tight. The last command, Convert to shapes, is visible at 1000 × 620.
+
+The [menu search](../editor.md#toolbar) opens the same galleries. Slides and Docs use Univer drawing updates for changes to a diagram’s color and style. Two editors opened the same diagram, chose a new color and a new style respectively, then reopened the file. Both copies kept both choices. The Docs test also starts from Brick Scene, whose extrusion and other effects must be cleared without replacing the concurrent color change.
+
+The SmartArt picker uses the SDK's own previews and category names in all three editors. At 1440 × 900 in Chrome, the submenu measured 704 × 448 px in the light theme and 706 × 450 px with the dark theme's border.
+
 ## Toolbar
 
 New slide | undo, redo, print, paint format | zoom | text box, image (menu: upload / Drive), shape (split button: rounded rectangle / categorized shape gallery) | font | font size (minus, number, plus) | bold, italic, underline, text color, line & paragraph spacing | link, comment | Background | Transition. The tools show an icon only, as in Google Slides, and Background and Transition are text buttons opening the SDK's Format Background and Transition panels. Table and chart are only in the Insert menu. The Slideshow split button on the right of the title bar starts playback from the current slide on click and opens all four SDK playback modes (beginning / current, single-screen / dual-screen) from its caret.
 
-Short of Google: there are no select tool, line, layout or theme buttons (the SDK has no commands for select/line/layout, and theme presets do not visually restyle slides). Text formatting controls stay in place and disable with a selection tooltip until a text box or text-bearing shape is selected or edited; Google hides them completely when no text box is selected.
+Short of Google: there are no select tool, line, layout or theme buttons. Change theme is in the Slide menu. The SDK has no commands for select, line or applying a layout to an existing slide. Text formatting controls stay in place and disable with a selection tooltip until a text box or text-bearing shape is selected or edited; Google hides them completely when no text box is selected.
 
 ## Known limit
 

@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name} (IA)",
+  "office.starter.pending": "Un editor ha d’acabar de crear el fitxer a partir de la plantilla. Torna-ho a provar d’aquí a una estona.",
   "office.author.app": "{name} (aplicació)",
   "office.author.delegated": "{person} mitjançant {app} (IA)",
   "office.covers.browser": "El servei de portades requereix un navegador Chromium (`pnpm covers`).",

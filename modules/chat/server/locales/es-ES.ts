@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\nDe la memoria de este espacio.",
   "chat.answer.offTopic": "Quizá encaje mejor esta pregunta en «{spaceName}»: {link}",
   "chat.answer.unknown": "No encuentro la respuesta en las fuentes de este espacio.",
+  "chat.approvalCard.message": "Aprobación solicitada: {title}\n{summary}\nAbrir en Aprobaciones: {link}",
+  "chat.approvalCard.sender": "Aprobaciones",
   "chat.cardKind.base": "Tablas inteligentes",
   "chat.cardKind.board": "Pizarras",
   "chat.cardKind.doc": "Documentos",

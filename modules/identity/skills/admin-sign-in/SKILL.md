@@ -12,6 +12,14 @@ Open Workspace {{version}}. Use this when an administrator wants people to sign 
 
 How people sign in is the **deployment's**: variables of the server, read when it starts, set by whoever runs the server's machine. What follows from it for one organization (domains, who joins, binding accounts, session length) is its administrators', in Admin. Everything here changes how people sign in: rule 2 applies to every step.
 
+## Page review in a private conversation
+
+For multiple account and sign-in policies, open `#/admin/identity`. Route SCIM ownership to `#/admin/p/identity.scim` and explain the risk to manual editing. For mandatory HTTPS open `#/admin/p/identity.transport`. Require verified administrator access over HTTPS before enabling. Changing certificates is a deployment task. Never enable enforcement, transfer the directory or change a batch of policies in chat.
+
+For access by a particular program, follow App access control (`#/admin/p/security.apps`) from the organization’s app policy when offered. Check the client’s audience, toolsets and restrictions alongside the organization default. Opening inbound administration does not enable outbound connectors.
+
+Offer only accessible pages. If the role or scope is unclear, ask for clarification or suggest contacting an authorized administrator. Opening the page proves no change. Do not forward the request or its contents to another tool.
+
 ## Rules
 
 1. **Never ask for a secret, and never repeat one.** Do not ask the administrator to type a password, a token, a key or a client secret into this conversation, and never pass one to a capability yourself. Send them to the Admin field that takes it, named below, and go on once the state says it is set. A capability whose answer shows a secret once is the administrator's to run, in Admin or in their own terminal; if one reaches you anyway, do not repeat it.
@@ -94,7 +102,7 @@ The page is Admin › Security › Password management. Each holds for passwords
 
 The page is Admin › Security › Encrypted connections. Read `capability:identity.transport.get` first: it reports whether the organization currently requires encrypted connections, whether the current request arrived over TLS or through a trusted reverse proxy, and which reverse proxy ranges the deployment trusts (`setting:workspace.trustedProxies`).
 
-- `setting:identity.requireEncryptedConnections`: when on, every sign-in, OAuth token request, session check, API call and MCP call that did not arrive over TLS (or HTTPS forwarded by a trusted proxy) is refused with the reason, and encrypted responses carry Strict-Transport-Security. Off unless changed. Before turning it on, verify that the current connection is already encrypted or that the deployment's reverse proxy is listed in `setting:workspace.trustedProxies`, or the administrator will lock out plain HTTP connections. Ask first.
+- `setting:identity.requireEncryptedConnections`: when on, every sign-in, OAuth token request, session check, API call and MCP call that did not arrive over TLS (or HTTPS forwarded by a trusted proxy) is refused with the reason, and encrypted responses carry Strict-Transport-Security. Off unless changed. Before turning it on, verify that the current connection is already encrypted or that the deployment's reverse proxy is listed in `setting:workspace.trustedProxies`, and verify the authenticated request on the page. Do not submit from chat.
 
 ### Organization single sign-on (OIDC and SAML 2.0)
 

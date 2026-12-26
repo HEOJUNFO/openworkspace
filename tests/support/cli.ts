@@ -28,8 +28,9 @@ export function cli(home: string, ...args: string[]) {
       fromPackage ? installed : "apps/cli/src/main.ts", ...args], { env });
   let out = "";
   let err = "";
-  child.stdout.on("data", (chunk) => { out += String(chunk); });
-  child.stderr.on("data", (chunk) => { err += String(chunk); });
+  // A multibyte character in a large translated catalog can straddle two pipe chunks.
+  child.stdout.setEncoding("utf8").on("data", (chunk) => { out += chunk; });
+  child.stderr.setEncoding("utf8").on("data", (chunk) => { err += chunk; });
   const ended = new Promise<number>((resolve) => child.on("close", (code) => resolve(code ?? 1)));
   return { output: () => out, errors: () => err, ended };
 }

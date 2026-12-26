@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\n來自此聊天室的記憶。",
   "chat.answer.offTopic": "這個問題或許更適合在「{spaceName}」提出：{link}",
   "chat.answer.unknown": "我在此聊天室的資料中找不到答案。",
+  "chat.approvalCard.message": "審批請求：{title}\n{summary}\n在「審批」中開啟：{link}",
+  "chat.approvalCard.sender": "審批",
   "chat.cardKind.base": "智能表格",
   "chat.cardKind.board": "白板",
   "chat.cardKind.doc": "文件",

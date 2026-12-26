@@ -107,7 +107,7 @@ const id = new RegExp(`["\`]((?:${[...namespaces].join("|")})\\.[A-Za-z0-9_.]+)[
 const prefix = new RegExp(`\`((?:${[...namespaces].join("|")})\\.[A-Za-z0-9_.]*)\\$\\{`, "g");
 // Messages whose English is kept beside them in code, as `translateText` takes it: names of apps, kinds of file and
 // templates, template content, menus, samples. Their catalogs hold translations only.
-const inline = (name) => /^\w+\.(app|template|menu|sample|watermark)\./.test(name) || (/^\w+\.kind\./.test(name) && !name.startsWith("workspace."));
+const inline = (name) => /^\w+\.(app|template|menu|widget|sample|watermark)\./.test(name) || (/^\w+\.kind\./.test(name) && !name.startsWith("workspace."));
 // Texts that are the same in every language: the product's name.
 const brand = new Set(["Open"]);
 
@@ -141,9 +141,10 @@ for (const path of client.filter((path) => !isCatalog(path))) {
   const text = readFileSync(path, "utf8");
   // A capability's id, such as admin.setting.list, looks like a message id and is not one. Pages name it to
   // `capability(...)`, `callCapability(...)` or to the hooks that call one, `useAnswer(...)`, possibly under a condition.
-  // Catalog namespaces such as office.menu and Admin page ids are declarations, too.
+  // Catalog namespaces such as office.menu, Admin page ids, widgets and the types of resources are declarations, too.
   const messages = text.replace(/\b(registerMessages|capability|capabilityAvailability|callCapability|useAnswer|modelFeature|useModelFeature)(<[^>]*(?:<[^>]*>[^>]*)?>)?\(\s*(?:[\w.!]+\s*\?\s*)?"[^"]*"/g, "$1(")
-    .replace(/\bcapability\s*===\s*"[^"]*"/g, "capability ===")
+    .replace(/\b(capability|type|kind)\s*(?:[!=]==\s*"[^"]*"|:\s*"\w+\.\w+")/g, "$1 ===")
+    .replace(/"[^"]*"(?=:\s*\{\s*View:)/g, "id")
     .replace(/\bid: "[^"]*"(?=, section: )/g, "id: ");
   for (const match of messages.matchAll(id)) {
     named.add(match[1]);

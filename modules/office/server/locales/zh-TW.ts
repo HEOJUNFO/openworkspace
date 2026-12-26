@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name}（AI）",
+  "office.starter.pending": "請等候編輯者使用範本建立檔案，稍後再試。",
   "office.author.app": "{name}（應用程式）",
   "office.author.delegated": "{person}（透過 {app}，AI）",
   "office.covers.browser": "封面服務需要 Chromium 瀏覽器（`pnpm covers`）。",

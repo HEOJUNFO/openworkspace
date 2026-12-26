@@ -49,6 +49,11 @@ Proves: PAT-11 (`apps/api/src/group-card.test.ts` over HTTP and MCP on SQLite an
 
 Check names, pictures and active roles in one snapshot for Chat. Compare suspended, departed and erased records with the full display result. Only the full result needs to resolve current department paths.
 
+## BP70. Share a sample team (discuss)
+
+- [x] Show administrators a dismissible prompt on non-loopback hosts and manual actions in Workbench and Admin. Open sharing from an employee’s extension and verify reciprocal calls from two independent sessions.
+- [x] Share temporary access to the installed team through Identity. Verify independent accounts in one organization, edits, revocation and cleanup through the actual sign-in page. Verify that only completed activation protects the member from template removal.
+
 ## Every step
 
 - Ends with `pnpm verify` passing and the handover the [repository guide](../../AGENTS.md#several-agents-at-once) asks for.
@@ -65,7 +70,7 @@ Check names, pictures and active roles in one snapshot for Chat. Compare suspend
 
 - [x] Include the organization’s welcome line and selected, available published skills in the short member welcome (SET-025).
 
-## BP38 — 1–300 seat capacity & employee directory administration (ORG-BP-001, ORG-BP-002)
+## BP38 — Optional seat limits and employee directory administration (ORG-BP-001, ORG-BP-002)
 
 - [x] Seat capacity settings (`organization.seatLimit`, `organization.seatEnforcement`, `organization.seatWarningPercent`), capabilities (`organization.seats.get`, `organization.seats.update`), events (`organization.seats.changed`, `organization.seats.threshold`), and hard/soft seat enforcement across invitations, admission, CSV import, SCIM, and member reactivation (`ORG-BP-AT-01`).
 - [x] Employee directory administration settings, custom directory attributes (`workspace_directory_attributes`, migration 575), per-member hide-from-directory & profile fields (`organization.directory.settings.{get,update}`, `organization.directory.attribute.{list,save,delete}`, `organization.directory.profile.update`), enforcement in `people.ts`, and Admin › Directory › Directory settings UI (`ORG-BP-AT-02`).

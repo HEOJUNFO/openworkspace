@@ -994,7 +994,9 @@ export function createChat(deps: ChatDeps) {
               ...(last.voice && !last.removedAt ? { voice: true } : {}),
             };
           } else {
-            const text = last.removedAt ? "" : await textOf(context, conversation, last, events).catch(() => "");
+            const words = last.removedAt ? "" : await textOf(context, conversation, last, events).catch(() => "");
+            // An app's message ends with the address of what it is about. In a preview it is only a long address.
+            const text = last.app ? words.replace(/\n[^\n]*\/#\/\S*$/, "") : words;
             lastView = { id: last.id, sender: authorOf(people, last, organizations, ownerDisplays), sentAt: last.sentAt, snippet: last.removedAt ? "" : snippet(text), ...(last.voice && !last.removedAt ? { voice: true } : {}) };
           }
         }

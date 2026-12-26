@@ -7,6 +7,7 @@ import {
   accountEvents,
   ACTIVATION_CODE_LENGTH,
   activationStatuses,
+  sampleUserId,
   type ActivationEmailDelivery,
   type ActivationStatus,
   type ActivationSummary,
@@ -153,7 +154,7 @@ export function activationService(options: ActivationServiceOptions) {
         if (!userId) throw new WorkspaceError("invalid_input", "Each activation item requires a userId.");
         if (seenUsers.has(userId)) throw new WorkspaceError("invalid_input", `Duplicate userId "${userId}" in activation batch.`);
         seenUsers.add(userId);
-        if (!email || email.length > 320 || !EMAIL_PATTERN.test(email)) {
+        if (!email || email.length > 320 || !EMAIL_PATTERN.test(email) || sampleUserId(email)) {
           throw new WorkspaceError("invalid_input", `"${String(item.email)}" is not a valid email address.`);
         }
         if (!(await repository.hasUser(userId))) {
@@ -174,7 +175,12 @@ export function activationService(options: ActivationServiceOptions) {
           throw new WorkspaceError("forbidden", "Only an organization owner may issue an activation code for an owner.");
         }
         if ((await memberships.membership?.(context.workspace, userId))?.sample) {
-          throw new WorkspaceError("forbidden", "Sample teammates cannot be activated.");
+          if (here.role !== "member" || context.delegation || !administers(context.role)) {
+            throw new WorkspaceError("forbidden", "Only the organization's administrators can activate a team member.");
+          }
+          if (await repository.ownAccount(email) || (await repository.verifiedAccounts([email])).get(email)?.length) {
+            throw new WorkspaceError("conflict", "An account already uses this email address.");
+          }
         }
         const profile = await repository.userProfile(userId);
         if (profile?.email && profile.email.trim().toLowerCase() !== email) {

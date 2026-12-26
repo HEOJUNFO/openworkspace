@@ -169,3 +169,26 @@ export function watchSecretaryRequests(listener: () => void): () => void {
   secretaryListeners.add(listener);
   return () => secretaryListeners.delete(listener);
 }
+
+/** One verified navigation, consumed only by a control the destination page registered. Never sets its value. */
+let reviewFocus: { page: string; target?: string; until: number } | undefined;
+
+export function openAdminReview(page: string, target?: "files" | "office" | "ai") {
+  if (!page.startsWith("#/admin/")) return;
+  reviewFocus = { page, target, until: performance.now() + 10_000 };
+  location.hash = page;
+}
+
+/** Ref callbacks run when a lazy page or its asynchronous list is ready. Let the shell reset scrolling first. */
+export function focusAdminReview(element: HTMLElement | null) {
+  const pending = reviewFocus;
+  if (!element || !pending || pending.target !== element.dataset.reviewControl) return;
+  requestAnimationFrame(() => {
+    if (!element.isConnected || reviewFocus !== pending || pending.page !== location.hash || performance.now() > pending.until) return;
+    reviewFocus = undefined;
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ block: "center", inline: "nearest" });
+    element.dataset.reviewFocused = "";
+    element.addEventListener("blur", () => { delete element.dataset.reviewFocused; }, { once: true });
+  });
+}

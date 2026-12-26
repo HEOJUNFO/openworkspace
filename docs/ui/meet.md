@@ -394,6 +394,10 @@ A new verified meeting mix is the only playback and download. Summary citations 
 
 ### Optional business phone in Calls
 
+In the 720 px Calls column, the checkbox, 40 px avatar and name stay together. A handset and extension occupy the trailing edge. Selecting people highlights the entire row and puts removable person chips below search. At desktop width the selection starts 14 px below search, with **Clear selection** beneath the call button. Up to 650 px wide, both actions share a row below the chips, with a 12 px gap between rows. These are workspace measurements. [The Calls test](../../tests/phone.spec.ts) checks the spacing, name alignment and contrast in both packs.
+
+A member without current sign-in access keeps a visible extension with a crossed-out handset. Their card labels the extension inactive and disables dialing. The Calls list puts the shared 320 px person card beside the column with a 4 px gap when space permits. On smaller screens the card leaves the checkbox column clear. These placements are specific to the workspace directory.
+
 The [phone dialer](../design/phone.md) opens in the existing Calls search card. The keypad trigger is a 44 × 44 px button at the end of the search row. Opening it temporarily replaces search, member selection and history with a single column. Close or Escape restores the list, the typed number and focus on the trigger. Choosing a contact or an extension only fills the number. The user must confirm with the call button after the server checks the destination. External calls show the outgoing line and charge warning.
 
 The reference is the supplied iPhone keypad screenshot and interaction recording. The measurements below describe the workspace implementation. Meet retains its own app frame, avatars, type, theme colors, focus indicators and navigation.

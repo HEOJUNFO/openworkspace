@@ -36,8 +36,8 @@ export function sqliteCopilot(database: SqliteDatabase): CopilotRepository {
   const changeNotice = sql("UPDATE copilot_thread_notices SET body = ? WHERE workspace_id = ? AND session_id = ? AND id = ? AND body = ?");
   const notices = sql("SELECT body FROM copilot_thread_notices WHERE workspace_id = ? AND session_id = ? ORDER BY at DESC, id DESC LIMIT ?");
   const notice = sql("SELECT body FROM copilot_thread_notices WHERE workspace_id = ? AND session_id = ? AND id = ?");
-  const putNote = sql(`INSERT INTO copilot_agent_notes (workspace_id, id, person_id, text, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT (workspace_id, id) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at WHERE copilot_agent_notes.person_id = excluded.person_id`);
+  const putNote = sql(`INSERT INTO copilot_agent_notes (workspace_id, id, person_id, text, followed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (workspace_id, id) DO UPDATE SET text = excluded.text, followed = excluded.followed, updated_at = excluded.updated_at WHERE copilot_agent_notes.person_id = excluded.person_id`);
   const removeNote = sql("DELETE FROM copilot_agent_notes WHERE workspace_id = ? AND person_id = ? AND id = ?");
   const removeNotes = sql("DELETE FROM copilot_agent_notes WHERE workspace_id = ? AND person_id = ?");
   const listPlaceMemories = sql(`SELECT * FROM copilot_place_memories
@@ -124,7 +124,7 @@ export function sqliteCopilot(database: SqliteDatabase): CopilotRepository {
       ? addAgent.run(...agentValues(entry)).changes > 0
       : changeAgent.run(entry.name, entry.persona, JSON.stringify(entry.face), entry.version, entry.updatedAt, entry.workspace, entry.person, entry.id, expectedVersion).changes > 0,
     notes: (workspace, person) => (notes.all(workspace, person) as NoteRow[]).map(noteRow),
-    putNote: (entry) => putNote.run(entry.workspace, entry.id, entry.person, entry.text, entry.createdAt, entry.updatedAt).changes > 0,
+    putNote: (entry) => putNote.run(entry.workspace, entry.id, entry.person, entry.text, entry.followed ? 1 : 0, entry.createdAt, entry.updatedAt).changes > 0,
     removeNotes: (workspace, person, id) => Number((id === undefined ? removeNotes.run(workspace, person) : removeNote.run(workspace, person, id)).changes),
     placeMemories: (workspace, placeKind, placeId, options = {}) => (listPlaceMemories.all(
       workspace, placeKind, placeId,

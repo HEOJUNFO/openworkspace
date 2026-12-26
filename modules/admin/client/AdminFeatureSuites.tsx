@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { focusAdminReview } from "@open-workspace/client-core/surface";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FEATURE_SUITE_CAPABILITIES,
   FEATURE_SUITE_GROUPS,
+  planFeatureSuiteToggle,
   type FeatureSuiteGroup,
   type FeatureSuiteId,
   type ResolvedFeatureSuite,
   type ResolvedFeatureSuitesState,
 } from "@open-workspace/core/feature-suites";
 import { AgentEntryMark } from "@open-workspace/client-core/AgentEntryMark";
-import { refreshSession } from "@open-workspace/client-core/account";
+import { ImpactDialog } from "./ImpactDialog";
+import { refreshSession, useSession } from "@open-workspace/client-core/account";
 import type { AdminPageProps } from "@open-workspace/client-core/admin";
-import { callCapability } from "@open-workspace/client-core/capabilities";
+import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
 import { useT } from "@open-workspace/client-core/i18n";
 import { displayFormats } from "@open-workspace/client-core/localization";
 import { errorText } from "@open-workspace/client-core/shell";
@@ -21,31 +24,40 @@ import "./feature-suites.css";
 /*
  * Admin › Account › Feature suites (`#/admin/p/workspace.featureSuites`, BP93):
  * Progressive workspace capability control across the registered feature suites.
- * Toggling a suite immediately persists to `workspace_feature_suites`, refreshes the
- * cached browser session (so Admin nav, Launcher, and Decisions UI update live), and
- * surfaces dependency cascades and model-free P.3 auto-hide badges.
+ * Review the same dependency closure the server applies before updating the launcher.
  */
 
 export default function AdminFeatureSuites(_props: AdminPageProps) {
   const t = useT();
+  const workspace = useSession()?.principal?.workspace;
+  const [review, setReview] = useState<ResolvedFeatureSuite>();
+  const [enabledOnly, setEnabledOnly] = useState(false);
   const [state, setState] = useState<ResolvedFeatureSuitesState>();
   const [loading, setLoading] = useState(true);
+  const submitting = useRef(false);
   const [busyId, setBusyId] = useState<FeatureSuiteId | undefined>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const feedback = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!review && (notice || error)) feedback.current?.scrollIntoView({ block: "nearest" });
+  }, [review, notice, error]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       const res = await callCapability<ResolvedFeatureSuitesState>(FEATURE_SUITE_CAPABILITIES.list, {});
+      if (!res.revision) throw new Error(t("admin.conflict"));
       setState(res);
+      return res;
     } catch (failure) {
+      setState(undefined);
       setError(errorText(failure));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load();
@@ -79,7 +91,8 @@ export default function AdminFeatureSuites(_props: AdminPageProps) {
   );
 
   async function handleToggle(suite: ResolvedFeatureSuite, nextEnabled: boolean) {
-    if (suite.locked || busyId) return;
+    if (suite.locked || submitting.current || loading || !state?.revision) return;
+    submitting.current = true;
     setBusyId(suite.id);
     setError("");
     setNotice("");
@@ -87,9 +100,17 @@ export default function AdminFeatureSuites(_props: AdminPageProps) {
       const updated = await callCapability<ResolvedFeatureSuitesState>(FEATURE_SUITE_CAPABILITIES.set, {
         suiteId: suite.id,
         enabled: nextEnabled,
+        expectedRevision: state.revision,
       });
-      setState(updated);
       await refreshSession();
+      const current = await load();
+      if (!current) return;
+      const mismatch = changes.some(change =>
+        current.suites.find(item => item.id === change.suiteId)?.enabled !== change.enabled);
+      if (current.revision !== updated.revision || mismatch) {
+        setError(t("admin.conflict"));
+        return;
+      }
       const cascaded = (updated.changedSuites ?? []).filter((id) => id !== suite.id);
       if (cascaded.length > 0) {
         const labels = cascaded.map((id) => suiteLabel(id, updated.suites.find((s) => s.id === id)?.name));
@@ -107,14 +128,18 @@ export default function AdminFeatureSuites(_props: AdminPageProps) {
         );
       }
     } catch (failure) {
-      setError(errorText(failure));
+      const current = await load();
+      if (current) setError(failure instanceof CapabilityRefusal && failure.code === "conflict" ? t("admin.conflict") : errorText(failure));
     } finally {
+      setReview(undefined);
       setBusyId(undefined);
+      submitting.current = false;
     }
   }
 
+  const changes = review && state ? planFeatureSuiteToggle(state.suites, review.id, !review.enabled) : [];
   const byGroup = (group: FeatureSuiteGroup) =>
-    (state?.suites ?? []).filter((suite) => suite.group === group);
+    (state?.suites ?? []).filter((suite) => suite.group === group && (!enabledOnly || suite.enabled));
 
   return (
     <div className="fs-page" data-testid="admin-feature-suites-page">
@@ -136,25 +161,41 @@ export default function AdminFeatureSuites(_props: AdminPageProps) {
       )}
 
       {notice && (
-        <p className="ad-message" role="status" data-testid="feature-suites-notice">
+        <p ref={feedback} className="ad-message" role="status" data-testid="feature-suites-notice">
           {notice}
         </p>
       )}
       {error && (
-        <p className="ad-error" role="alert" data-testid="feature-suites-error">
-          {error}
+        <p ref={feedback} className="ad-error" role="alert" data-testid="feature-suites-error">
+          {error} <button type="button" className="ad-button" disabled={loading} onClick={() => void load()}>{t("admin.review.reload")}</button>
         </p>
       )}
       {loading && !state && (
         <LoadingBar label={t("admin.loading")}/>
       )}
 
+      <label className="ad-switch"><input ref={focusAdminReview} type="checkbox" checked={enabledOnly} onChange={event => setEnabledOnly(event.target.checked)}/>{t("admin.review.onlyEnabled")}</label>
+      {state && review && <ImpactDialog title={t("admin.review.title", { name: workspace?.name ?? state.workspace })}
+        busy={Boolean(busyId)} action={t(review.enabled ? "admin.review.disable" : "admin.review.enable", { name: suiteLabel(review.id) })}
+        onCancel={() => setReview(undefined)} onConfirm={() => void handleToggle(review, !review.enabled)}>
+        {changes.map(({ suiteId, enabled }) => {
+          const suite = state.suites.find(item => item.id === suiteId)!;
+          return <section key={suiteId}>
+            <strong>{t(suiteId === review.id ? "admin.review.direct" : "admin.review.related")} · {suiteLabel(suiteId)} → {t(enabled ? "admin.on" : "admin.off")}</strong>
+            <p>{suiteSummary(suite)}</p>
+            {suite.requires.map(id => <p key={id}>{t("admin.featureSuites.badgeRequires", { suite: suiteLabel(id) })}</p>)}
+            {suite.requiresModel && !state.modelsConfigured && <p>{t("admin.featureSuites.badgeRequiresModel")}</p>}
+          </section>;
+        })}
+        <p>{t("admin.review.unchanged")} · {state.suites.filter(s => !changes.some(c => c.suiteId === s.id)).map(s => suiteLabel(s.id)).join(", ")}</p>
+        <p>{t("admin.review.visibility")}</p>
+      </ImpactDialog>}
       {state && FEATURE_SUITE_GROUPS.map((group) => {
         const items = byGroup(group);
         if (items.length === 0) return null;
         return (
           <section key={group} className="fs-group" data-testid={`feature-suites-group-${group}`}>
-            <h2 className="fs-group-title">{t(`admin.featureSuites.group.${group}`)}</h2>
+            <h2 ref={focusAdminReview} tabIndex={-1} data-review-control={group} className="fs-group-title">{t(`admin.featureSuites.group.${group}`)}</h2>
             <div className="fs-grid">
               {items.map((suite) => {
                 const hiddenByNoModel = suite.requiresModel && !state.modelsConfigured;
@@ -178,8 +219,12 @@ export default function AdminFeatureSuites(_props: AdminPageProps) {
                           data-testid={`feature-suite-toggle-${suite.id}`}
                           aria-label={t("admin.featureSuites.toggleLabel", { suite: suiteLabel(suite.id, suite.name) })}
                           checked={suite.enabled}
-                          disabled={suite.locked || busyId !== undefined}
-                          onChange={(event) => void handleToggle(suite, event.target.checked)}
+                          disabled={suite.locked || loading || busyId !== undefined}
+                          onChange={() => {
+                            setNotice("");
+                            setError("");
+                            setReview(suite);
+                          }}
                         />
                         <span>{suite.enabled ? t("admin.on") : t("admin.off")}</span>
                       </label>

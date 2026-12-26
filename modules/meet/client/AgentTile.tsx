@@ -482,6 +482,7 @@ export function HostingAgentControls({ call, meeting, agent, listening, me, refr
   const updateAdmitRule = (patch: Partial<CallAgentAdmitRule>) =>
     void act("admit", () => callCapability("meet.agent.update", { call, revision: agent!.delegation!.revision, admitRule: { ...admitRule, ...patch } }));
   const availableSkills = agent?.availableSkills ?? [];
+  const skillName = (skill: ActivitySkillRef) => skill.source === "workspace" ? t("meet.hosting.skillName") : skill.name;
   const skillChanged = chosenSkill !== (agent?.settings?.skill ?? "") || extraInstructions !== (agent?.settings?.instructions ?? "");
   return <section className="mh-controls" aria-labelledby="mh-title">
     <h3 id="mh-title">{t("meet.hosting.title")}</h3>
@@ -519,7 +520,7 @@ export function HostingAgentControls({ call, meeting, agent, listening, me, refr
       {agent.skill && <details className="mh-skill">
         <summary className="mh-skill-active">
           <span>{t("meet.hosting.skillLabel")}</span>
-          <strong>{agent.skill.name}</strong>
+          <strong>{skillName(agent.skill)}</strong>
           <small>{agent.skill.source === "organization" ? t("meet.hosting.skillOrg") : t("meet.hosting.skillShipped")}</small>
           <ChevronDown size={18}/>
         </summary>
@@ -529,7 +530,7 @@ export function HostingAgentControls({ call, meeting, agent, listening, me, refr
             <SelectControl aria-label={t("meet.hosting.skillChoose")} value={chosenSkill} disabled={busy}
               onChange={(event) => { setChosenSkill(event.target.value); setSkillSaved(false); }}>
               <option value="">{t("meet.hosting.skillDefault")}</option>
-              {availableSkills.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.isDefault ? ` (${t("meet.hosting.skillDefaultTag")})` : ""}</option>)}
+              {availableSkills.map((entry) => <option key={entry.id} value={entry.id}>{skillName(entry)}{entry.isDefault ? ` (${t("meet.hosting.skillDefaultTag")})` : ""}</option>)}
             </SelectControl>
           </label>}
           <label className="mh-field">
@@ -597,7 +598,7 @@ export function HostingAgentControls({ call, meeting, agent, listening, me, refr
         <SelectControl aria-label={t("meet.hosting.skillChoose")} value={chosenSkill} disabled={busy}
           onChange={(event) => setChosenSkill(event.target.value)}>
           <option value="">{t("meet.hosting.skillDefault")}</option>
-          {availableSkills.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.isDefault ? ` (${t("meet.hosting.skillDefaultTag")})` : ""}</option>)}
+          {availableSkills.map((entry) => <option key={entry.id} value={entry.id}>{skillName(entry)}{entry.isDefault ? ` (${t("meet.hosting.skillDefaultTag")})` : ""}</option>)}
         </SelectControl>
       </label>}
       <button type="button" className="mh-appoint" {...actions.button("appoint", !!why)} title={why}

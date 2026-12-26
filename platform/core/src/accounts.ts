@@ -10,11 +10,29 @@ import type { WorkspaceRole } from "./organization.ts";
  * provider. The page and the server meet here.
  *
  * Nothing here carries a password, a code, a recovery code, a link's token or a private key back out of the server,
- * but the three answers that make one and show it once: the second step's key, the recovery codes and a link.
+ * except for the responses that generate a new secret and show it once.
  */
 
 /** The way of signing in, in a session's `methods`, that stands for the workspace's own accounts. It has no `start`. */
 export const OWN_ACCOUNTS = "account";
+
+export interface SampleSignIn {
+  username: string;
+  password: string;
+  expiresAt: number;
+}
+
+export interface SampleAccess {
+  memberIds: string[];
+  active: { memberId: string; expiresAt: number }[];
+  issued?: SampleSignIn;
+}
+
+/** A sign-in alias only, never a mailbox, recovery address or verified identity. */
+export const sampleUsername = (id: string) => id + "@demo.invalid";
+export function sampleUserId(username: string) {
+  return /^(sample-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})@demo\.invalid$/.exec(username)?.[1];
+}
 
 const ACCOUNT = `${API}/account`;
 
@@ -25,6 +43,8 @@ export const accountRoutes = {
   passkey: `${ACCOUNT}/sign-in/passkey`,
   /** POST `{ email, password }`: signs in, or asks for the code. Answers an `AccountStep`. */
   password: `${ACCOUNT}/sign-in/password`,
+  /** A signed-in administrator can issue or revoke temporary sign-in for installed sample members. */
+  sampleAccess: `${ACCOUNT}/sample-access`,
   /** POST `{ ticket, code }`: the second step, with a code from the authenticator or a recovery code. Answers an `AccountStep`. */
   code: `${ACCOUNT}/sign-in/code`,
   /** POST `{ email }`: sends a recovery link where the workspace can send mail. Answers 202 alike for every address. */

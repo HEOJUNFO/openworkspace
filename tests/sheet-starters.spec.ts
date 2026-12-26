@@ -1,8 +1,76 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { IWorksheetData } from "@univerjs/core";
+import { resetPreferences, setLanguage } from "./support/localization";
 import { downloadSnapshot, openProduct, resource, saved, startEmpty } from "./support/workspace";
 
 test.beforeEach(startEmpty);
+
+test("a missing Chinese starter can be retried on the same file and is not needed on reopen", async ({ page, request }) => {
+  test.slow();
+  await setLanguage(request, "zh-CN");
+  try {
+    let downloads = 0;
+    const pending = Promise.withResolvers<void>();
+    await page.route("**/assets/zh-CN-*.js*", async route => {
+      const response = await route.fetch();
+      if (!(await response.text()).includes("请在下方填写目标和各区域销售额。")) return route.fulfill({ response });
+      downloads++;
+      if (downloads === 1) {
+        await pending.promise;
+        return route.abort();
+      }
+      await route.fulfill({ response });
+    });
+    await page.goto("/#/sheet");
+    await page.getByRole("button", { name: "模板库" }).click();
+    expect(downloads).toBe(0);
+    await page.locator(".ph-template").filter({ has: page.getByText("销售目标", { exact: true }) }).click();
+    await expect.poll(() => downloads).toBe(1);
+    const url = page.url();
+    const started = await page.evaluate(() => performance.timeOrigin);
+    await expect(page.locator(".editor-shell").getByRole("progressbar")).toBeVisible();
+    pending.resolve();
+    await expect(page.getByRole("alert")).toContainText("无法加载模板，请重试。");
+    await page.getByRole("button", { name: "重试", exact: true }).click();
+    await expect(page.locator(".save-status")).toContainText("已保存到云端硬盘", { timeout: 30_000 });
+    expect(page.url()).toBe(url);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(started);
+    expect(downloads).toBe(2);
+    await page.reload();
+    await expect(page.locator(".save-status")).toContainText("已保存到云端硬盘");
+    expect(downloads).toBe(2);
+  } finally {
+    await resetPreferences({ request });
+  }
+});
+
+test("a Japanese sales workbook retains its labels and recalculates in an English session", async ({ page, request }) => {
+  test.slow();
+  await setLanguage(request, "ja-JP");
+  try {
+    await page.goto("/#/sheet");
+    await page.getByRole("button", { name: "テンプレート ギャラリー" }).click();
+    await page.locator(".ph-template").filter({ has: page.getByText("売上目標", { exact: true }) }).click();
+    await expect(page.locator(".save-status")).toContainText("ドライブに保存しました", { timeout: 45_000 });
+    await setLanguage(request, "en-US");
+    await page.reload();
+    await saved(page);
+    const original = await downloadSnapshot(page);
+    const sheet = original.data.sheets[original.data.sheetOrder[0]];
+    expect(sheet.cellData[1][1].v).toBe("売上実績");
+    expect(sheet.cellData[1][6].v).toContain("USD");
+    expect([2, 3, 7, 8].map(col => sheet.cellData[15][col].v)).toEqual(["目標", "実績", "差異", "達成率"]);
+    await edit(page, sheet, 17, 5, "41000");
+    await page.reload();
+    await saved(page);
+    const reopened = await downloadSnapshot(page);
+    const cells = reopened.data.sheets[sheet.id].cellData;
+    expect(cells[1][1].v).toBe("売上実績");
+    expect(cells[16][3]).toMatchObject({ f: "=SUM(E17:G17)", v: 74700 });
+  } finally {
+    await resetPreferences({ request });
+  }
+});
 
 async function openStarter(page: Page, name: string) {
   await openProduct(page, "Sheets");

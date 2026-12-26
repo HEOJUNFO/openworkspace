@@ -271,11 +271,11 @@ test("tells who is asking and serves its modules' tools to MCP clients", async (
     // A person's own held mentions, listed and undone before the organization's delay ends (MN1).
     "notifications_mention_pending", "notifications_mention_undo",
     // Administrators' notices are refused to anyone else; how the organization's own mail leaves is administration (K3).
-    "notifications_notice_send", "notifications_notice_list",
+    "notifications_notice_send", "notifications_notice_list", "notifications_notice_preview",
     // BP62 Part K: Unified Attention inbox, pacing card, detail panel, snooze/dismiss/mute, and digest (admin sweep/metrics/capalerts follow workspace.mcpAdministration).
     "notifications_attention_kinds", "notifications_attention_list", "notifications_attention_get", "notifications_attention_nextcard",
     "notifications_attention_present", "notifications_attention_open", "notifications_attention_collapse",
-    "notifications_attention_act", "notifications_attention_snooze", "notifications_attention_dismiss", "notifications_attention_restore",
+    "notifications_attention_act", "notifications_attention_snooze", "notifications_attention_summary", "notifications_attention_dismiss", "notifications_attention_restore",
     "notifications_attention_mutekind", "notifications_attention_preferences_get", "notifications_attention_preferences_update",
     "notifications_attention_create", "notifications_attention_digest",
     "notificationsfixture_call_ring", "notificationsfixture_mail_catch", "notificationsfixture_mail_list", "notificationsfixture_meeting_invite", "notificationsfixture_mention_create", "notificationsfixture_mention_remove", "notificationsfixture_push_point",
@@ -377,7 +377,7 @@ test("tells who is asking and serves its modules' tools to MCP clients", async (
     "authorization_project_policy_get", "authorization_project_policy_set",
     "projects_identity_me",
     "projects_material_read", "projects_project_remove", "projects_project_transfer",
-    "workbench_activity_list",
+    "workbench_activity_list", "workbench_activity_summary", "workbench_desk_get", "workbench_desk_restore", "workbench_desk_update", "workbench_upload_prepare",
     "projects_project_create", "projects_project_get", "projects_project_digest", "projects_project_list", "projects_project_update",
     "projects_project_participants_set", "projects_project_share_list", "projects_project_share_grant", "projects_project_share_revoke",
     "projects_project_bind", "projects_project_unbind", "projects_project_approval_start",

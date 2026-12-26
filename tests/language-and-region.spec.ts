@@ -316,6 +316,29 @@ test("the organization language picker stores the original language tags (GAT-06
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 });
 
+test("formats follow the interface language until an administrator keeps one region for everyone (GLB-001)", async ({ page, request }) => {
+  await setLanguage(request, "de-DE");
+  await page.goto("/#/settings");
+  await expect(page.locator("#settings-formatLocale")).toContainText("Folgt der Oberflächensprache");
+  await expect(page.locator("#formatLocale")).toHaveValue("de-DE");
+  await setLanguage(request, "en-US");
+  await page.goto("/#/admin/localization");
+  await page.reload();
+  const setting = page.locator('[data-setting-key="localization.formatLocale"]');
+  await expect(setting.locator(".ad-value")).toHaveText("Follows each person’s interface language");
+  // The field opens on the region the setting falls back to, so saving it unchanged has to keep it.
+  await setting.getByRole("button", { name: "Change", exact: true }).click();
+  await expect(setting.getByRole("combobox")).toHaveValue("en-US");
+  await setting.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(setting.locator(".ad-value")).toHaveText("United States");
+  await setLanguage(request, "de-DE");
+  const { context, preferences: chosen } = await preferences(request);
+  expect([context.formatLocale, chosen.formatLocale.source]).toEqual(["en-US", "organization"]);
+  await setLanguage(request, "en-US");
+  await setting.getByRole("button", { name: "Use the inherited value", exact: true }).click();
+  await expect(setting.locator(".ad-value")).toHaveText("Follows each person’s interface language");
+});
+
 test("shows deployment defaults read-only and rejects a stale organization save (GAT-06, GAT-08)", async ({ context, page }) => {
   let second: typeof page | undefined;
   try {

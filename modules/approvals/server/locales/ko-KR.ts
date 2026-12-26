@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "거부",
   "approvals.attention.overdue": "승인 단계의 기한이 지났습니다.",
   "approvals.attention.today": "승인 단계의 기한은 오늘입니다.",
+  "approvals.attention.question": "“{title}”을(를) 승인할까요?",
   "approvals.error.selfLink": "요청을 자기 자신에 연결할 수 없습니다.",
   "approvals.error.attachment": "첨부할 파일을 선택하세요.",
   "approvals.error.requestMissing": "승인 요청을 찾을 수 없거나 볼 권한이 없습니다.",

@@ -1,6 +1,11 @@
 // The texts of the notifications this module writes itself, in English, their source (ICU MessageFormat): for the
 // events it listens to, which carry no text of their own, and for its test notification.
 export default {
+  "notifications.notice.delivery.upgrade": "Delivery stopped during an upgrade because the original recipient list cannot be verified. Check who already received the notice before sending again.",
+  "notifications.notice.delivery.audience": "The audience changed. Review the notice again.",
+  "notifications.notice.delivery.author": "The author can no longer send notices.",
+  "notifications.notice.delivery.cancelled": "Delivery was cancelled.",
+  "notifications.notice.delivery.stopped": "Delivery stopped. Check access and review the notice before trying again.",
   "notifications.outbound.problem.off": "No way to send is chosen: choose the organization's own mail server or an SMTP relay.",
   "notifications.outbound.problem.unavailable": "No app offers the organization's own mail server for the workspace's mail yet. Choose an SMTP relay instead.",
   "notifications.outbound.problem.notReady": "The organization's mail server is not ready.",

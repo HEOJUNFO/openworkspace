@@ -89,6 +89,7 @@ function apply(turn: Turn, event: RunEvent): Turn {
       if (event.searchSources) next.run.searchSources = true;
       if (event.error) next.run.error = event.error;
       if (event.flowDraft) next.run.flowDraft = event.flowDraft;
+      if (event.adminReview) next.run.adminReview = event.adminReview;
       if (event.slideParagraphs && next.run.context) next.run.context = { ...next.run.context, slideParagraphs: event.slideParagraphs };
       if (event.identityProposal && next.run.context) next.run.context = { ...next.run.context, identityProposal: event.identityProposal };
       delete next.ask;
@@ -177,7 +178,7 @@ export function createConversationStore(mode: "regular" | "setup" | "identity" |
         if (!ended(run)) return void setTimeout(() => follow(runId), 1000);
         update(runId, (current) => {
           const { ask: _ask, ...rest } = current;
-          return { ...rest, run: { ...current.run, state: run.state, ...(run.context ? { context: run.context } : {}), ...(run.attachments ? { attachments: run.attachments } : {}), ...(run.error ? { error: run.error } : {}), answer: run.answer || current.run.answer }, parts: current.parts.length ? current.parts : keptTurn(run).parts };
+          return { ...rest, run: { ...current.run, state: run.state, ...(run.adminReview ? { adminReview: run.adminReview } : {}), ...(run.context ? { context: run.context } : {}), ...(run.attachments ? { attachments: run.attachments } : {}), ...(run.error ? { error: run.error } : {}), answer: run.answer || current.run.answer }, parts: current.parts.length ? current.parts : keptTurn(run).parts };
         });
       }, () => undefined);
     };

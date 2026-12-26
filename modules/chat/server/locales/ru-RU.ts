@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\nИз памяти этого пространства.",
   "chat.answer.offTopic": "Возможно, этот вопрос лучше задать в разделе «{spaceName}»: {link}",
   "chat.answer.unknown": "В материалах этого пространства я не нашёл ответа.",
+  "chat.approvalCard.message": "Запрошено согласование: {title}\n{summary}\nОткрыть в «Согласованиях»: {link}",
+  "chat.approvalCard.sender": "Согласования",
   "chat.cardKind.base": "Смарт-таблицы",
   "chat.cardKind.board": "Доски",
   "chat.cardKind.doc": "Документы",

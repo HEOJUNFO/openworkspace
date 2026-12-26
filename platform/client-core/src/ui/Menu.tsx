@@ -1,5 +1,6 @@
 import { Menu as BaseMenu } from "@base-ui/react/menu";
 import type { ReactNode } from "react";
+import { Check } from "./icons";
 import type { IconComponent } from "./symbol";
 
 export type MenuEntry =
@@ -9,6 +10,8 @@ export type MenuEntry =
     icon?: IconComponent;
     disabled?: boolean;
     danger?: boolean;
+    /** Given for a choice among others: the entry says whether it is the present one. */
+    checked?: boolean;
     onSelect: () => void;
   }
   | { id: string; separator: true };
@@ -53,6 +56,13 @@ export function Menu({
             {entries.map((entry) => {
               if ("separator" in entry) return <BaseMenu.Separator key={entry.id} className="ow-ui-menu-sep"/>;
               const Icon = entry.icon;
+              if (entry.checked !== undefined) return (
+                <BaseMenu.CheckboxItem key={entry.id} className="ow-ui-menu-item" disabled={entry.disabled}
+                  checked={entry.checked} closeOnClick onCheckedChange={entry.onSelect}>
+                  <Check size={18} aria-hidden style={{ visibility: entry.checked ? undefined : "hidden" }}/>
+                  <span>{entry.label}</span>
+                </BaseMenu.CheckboxItem>
+              );
               return (
                 <BaseMenu.Item
                   key={entry.id}

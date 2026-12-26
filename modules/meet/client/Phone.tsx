@@ -7,7 +7,7 @@ import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import { Avatar } from "./common";
 import { ActiveCall, duration, IncomingCall, type Member } from "./PhoneCall";
 import { Backspace, Keypad } from "./PhoneKeypad";
-import { connectPhone, previewPhone, refreshPhone, usePhone, type PhoneRecord, type Preview } from "./call/phone";
+import { connectPhone, previewPhone, usePhone, type PhoneRecord, type Preview } from "./call/phone";
 
 export function usePhoneHistory() {
   const { enabled, updated } = usePhone();
@@ -23,7 +23,7 @@ export function usePhoneHistory() {
 export function PhoneHistory({ row, when, dial }: { row: PhoneRecord; when: string; dial(): void }) {
   const t = useT();
   const { extensions, lines, call } = usePhone();
-  const changed = row.line ? !lines?.some(l => l.id === row.line) : !row.peer || !extensions?.some(e => e.user === row.peer && e.number === row.number);
+  const changed = row.line ? !lines?.some(l => l.id === row.line) : !row.peer || !extensions?.some(e => !e.inactive && e.user === row.peer && e.number === row.number);
   return <li>
     <span className="mh-history-icon"><Phone size={18}/></span>
     <span><strong>{row.number || t("meet.phone.unknown")} · {row.lineName || t("meet.phone.internal")}</strong>
@@ -139,7 +139,7 @@ function Dialer({ failure, query, setQuery, members, selected, pad, closePad, li
     let active = true;
     setPreview(undefined);
     setRefused(false);
-    if (!numeric || selected || !ready || call || digits.length < (digits.startsWith("+") ? 8 : 3)) return;
+    if (!numeric || local?.inactive || selected || !ready || call || digits.length < (digits.startsWith("+") ? 8 : 3)) return;
     const request = () => {
       void previewPhone(digits, outgoing || undefined).then(v => {
         if (active) { setPreview(v); setRefused(false); }
@@ -150,12 +150,11 @@ function Dialer({ failure, query, setQuery, members, selected, pad, closePad, li
     const wait = setTimeout(request, 240);
     const renewal = setInterval(request, 50000);
     return () => { active = false; clearTimeout(wait); clearInterval(renewal); };
-  }, [digits, outgoing, numeric, selected, ready, call, revision, updated]);
-  useEffect(() => { void refreshPhone(); }, []);
+  }, [digits, outgoing, numeric, local?.inactive, local?.user, selected, ready, call, revision, updated]);
   useEffect(() => { if (pad) input.current?.focus({ preventScroll: true }); }, [pad]);
 
   const chosenLine = lines?.find(l => l.id === outgoing);
-  const target = preview?.number === (chosenLine && !chosenLine.office ? publicNumber(digits, chosenLine.region) : digits) && (preview?.line ?? "") === outgoing ? preview : undefined;
+  const target = !local?.inactive && preview?.recipient === local?.user && preview?.number === (chosenLine && !chosenLine.office ? publicNumber(digits, chosenLine.region) : digits) && (preview?.line ?? "") === outgoing ? preview : undefined;
   const chosen = lines?.find(l => l.id === target?.line);
   const me = <span className="mp-self"><Phone size={16}/>{t("meet.phone.me", { number: number ?? "" })}</span>;
   const emergency = t("meet.phone.emergency");
@@ -184,7 +183,7 @@ function Dialer({ failure, query, setQuery, members, selected, pad, closePad, li
   }
 
   const route = <div className="mp-route" aria-live="polite">
-    {!ready ? t("meet.phone.down") : busy ? t("meet.phone.calling") : target && local ? <>
+    {!ready ? t("meet.phone.down") : busy ? t("meet.phone.calling") : local?.inactive ? t("meet.phone.inactiveReason") : target && local ? <>
       {member && <Avatar id={member.userId} name={member.name} picture={member.picture} size={32}/>}
       <b>{member?.name ?? t("meet.phone.internal")}</b>
       <span>{t("meet.phone.extension", { number: digits })}</span>
@@ -210,7 +209,9 @@ function Dialer({ failure, query, setQuery, members, selected, pad, closePad, li
       {t(failed.mediaError || failed.status === 488 ? "meet.phone.codec" : failed.status === 486 ? "meet.phone.busy" : "meet.phone.refused")}
     </p>;
   if (!pad) return <>
-    <div className="mp-info">{me}<span>{t(!ready ? "meet.phone.down" : selected ? "meet.phone.selected" : "meet.phone.emergency")}</span></div>
+    {selected
+      ? numeric && <p className="mp-help">{t("meet.phone.selected")}</p>
+      : <div className="mp-info">{me}<span>{t(ready ? "meet.phone.emergency" : "meet.phone.down")}</span></div>}
     {numeric && !selected && <div className="mp-preview">{route}{picker}{dial}</div>}
     {error}
   </>;

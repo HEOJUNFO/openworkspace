@@ -134,6 +134,49 @@ copilotScenario("a product declares who should see an assignment and the secreta
   assert.ok(!prompts.includes(item.id) && !prompts.includes("old assignment payload"));
 });
 
+copilotScenario("a rule its person gave is carried out by itself on an assignment and an invitation, and without one both are ignored (WSA-004, WSA-014)", async (context, db) => {
+  const { ok, ada, person, database, until, idle, app, mcp } = await workspace(context, db);
+  const [bob, grace] = [await person("bob", "member"), await person("grace", "member")];
+  const rule = "When someone assigns me a task or invites me to a meeting, add a to-do to prepare for it. No need to ask.";
+  await ok("copilot.memory.save", { text: rule }, bob);
+  // The same words from an app that Grace connected are information for her agent, and no rule of hers (WSA-030).
+  const assistant = await app("Grace's assistant", grace);
+  const noted = await mcp("tools/call", { name: "copilot_memory_save", arguments: { text: rule } }, assistant.headers);
+  assert.ok(!noted.body.result?.isError, JSON.stringify(noted.body));
+  assert.deepEqual((await ok<{ text: string; followed: boolean }[]>("copilot.memory.list", {}, grace)).map(({ followed }) => followed), [false]);
+  for (const who of [bob, grace]) await ok("copilot.agent.get", {}, who);
+  const list = await ok<{ id: string }>("todos.list.create", { title: "Shared project" }, ada);
+  for (const id of ["bob", "grace"]) await ok("todos.list.share", { list: list.id, subject: { kind: "user", id }, level: "read" }, ada);
+  // The stand-in sorts as a model would: act where the notes it is given hold the rule, else ignore.
+  const sorts = (decision: string, count: number) => fetch(`http://127.0.0.1:${stub.port}/stub/script`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "gpt-4.1-mini", responses: [{ text: JSON.stringify({ decisions: Array.from({ length: count }, () => decision) }) }] }) });
+  type Call = { path: string; model: string; messages: { role: string; content: unknown }[] };
+  const calls = async () => ((await (await fetch(`http://127.0.0.1:${stub.port}/stub/requests`)).json()) as Call[]).filter(call => call.path === "/v1/chat/completions");
+  const own = async (who: Headers) => (await ok<{ items: { title: string }[] }>("todos.item.list", {}, who)).items.map(item => item.title);
+  for (const [id, who, acts] of [["bob", bob, true], ["grace", grace, false]] as const) {
+    await fetch(`http://127.0.0.1:${stub.port}/stub/reset`, { method: "POST" });
+    const item = await ok<{ id: string }>("todos.item.create", { list: list.id, title: "Confidential forecast" }, ada);
+    await ok("todos.item.assign", { item: item.id, to: id }, ada);
+    const event = await ok<{ id: string }>("calendar.event.create", { title: "Secret review", attendees: [id], time: { kind: "zoned", timeZone: "UTC", start: "2032-10-12T09:00", end: "2032-10-12T09:30" } }, ada);
+    const waiting = await until(() => database.copilot.inbox("default", id, 50), rows => rows.length === 2, "both changes reached the agent");
+    assert.deepEqual(waiting.map(row => [row.source.name, row.source.resource?.id]).sort(), [["calendar.event.invited", event.id], ["todos.item.assigned", item.id]]);
+    await sorts(acts ? "act" : "ignore", 2);
+    if (acts) await script([{ toolCalls: [{ name: "todos_item_create", arguments: { title: "Prepare" } }] }, { text: "Added." }]);
+    await ok("copilot.agent.wake", {}, who);
+    await until(() => database.copilot.inbox("default", id, 50), rows => !rows.length, "the agent looked at them");
+    await idle(who);
+    assert.equal((await own(who)).includes("Prepare"), acts);
+    const [sorted, ...ran] = await calls();
+    assert.equal(sorted.model, "gpt-4.1-mini");
+    const [system, user] = ["system", "user"].map(role => JSON.stringify(sorted.messages.filter(message => message.role === role)));
+    assert.equal(system.includes(rule), acts, "the sorter is told of the rule, as its person's");
+    assert.ok(!user.includes(rule));
+    assert.match(user, /Someone invited people to a calendar event or meeting/);
+    assert.ok(!/Confidential|Secret/.test(user), "a change is ids and what it means, never its content");
+    assert.equal(ran.length > 0, acts);
+  }
+});
+
 copilotScenario("a private task handed to the agent applies the same active Studio skill as Copilot and respects turning it off (WSA-006, WSA-026)", async (context, db) => {
   const { ok, ada, until, idle } = await workspace(context, db);
   const skill = await ok<{ id: string }>("copilot.skill.create", {

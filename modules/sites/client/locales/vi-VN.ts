@@ -78,6 +78,7 @@ export default {
   "sites.admin.release": "Phiên bản {number}, xuất bản {when}",
   "sites.admin.remove": "Xóa",
   "sites.admin.removeItem": "Xóa mục {number}",
+  "sites.admin.cannotReadLogo": "Không đọc được tệp biểu trưng.",
   "sites.admin.removeLogo": "Xóa logo",
   "sites.admin.removeNamed": "Xóa {name}",
   "sites.admin.save": "Lưu",

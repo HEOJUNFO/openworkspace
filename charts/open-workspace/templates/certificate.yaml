@@ -1,0 +1,17 @@
+{{- if .Values.certificate.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ required "certificate.secretName is required" .Values.certificate.secretName }}
+  namespace: {{ required "certificate.namespace is required" .Values.certificate.namespace }}
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+spec:
+  secretName: {{ required "certificate.secretName is required" .Values.certificate.secretName }}
+  renewBefore: {{ .Values.certificate.renewBefore }}
+  issuerRef:
+    name: {{ required "certificate.issuerRef.name is required" .Values.certificate.issuerRef.name }}
+    kind: {{ .Values.certificate.issuerRef.kind }}
+  dnsNames:
+    - {{ required "publicHost is required" .Values.publicHost | quote }}
+{{- end }}

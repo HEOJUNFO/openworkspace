@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "Rifiuta",
   "approvals.attention.overdue": "Il passaggio di approvazione è scaduto.",
   "approvals.attention.today": "Il passaggio di approvazione scade oggi.",
+  "approvals.attention.question": "Approvare “{title}”?",
   "approvals.error.selfLink": "Una richiesta non può essere collegata a sé stessa.",
   "approvals.error.attachment": "Scegli un file da allegare.",
   "approvals.error.requestMissing": "Richiesta di approvazione non trovata o non accessibile.",

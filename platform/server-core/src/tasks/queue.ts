@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { collectPage } from "./pages.ts";
 export { collectPage } from "./pages.ts";
 import type { ClusterRole } from "@open-workspace/core/cluster";
+import type { ResourceRef } from "@open-workspace/core/resource";
 import type { Scope } from "@open-workspace/core/api";
 import { SYSTEM_ACTOR, type ExecutionContext } from "@open-workspace/core/context";
 import { isWorkspaceError, WorkspaceError, type ErrorCode } from "@open-workspace/core/errors";
@@ -173,11 +174,17 @@ export interface Tasks {
   get(id: string): Promise<TaskView | undefined>;
   /** A completion receipt for the owning module's exact input. Waiting work needs no queue-position lookup. */
   completed(id: string, workspace: string, kind: string, input: unknown): Promise<TaskView | undefined>;
+  /** Let the owning module settle its pending record when a task stops before its handler can run. */
+  stoppedTask(id: string, workspace: string, kind: string): Promise<{
+    state: "cancelled" | "failed"; actorId: string; input: unknown; checkpoint?: unknown;
+  } | undefined>;
   /** The original input of a person's refused task, for its owning module to settle the exact private resource. */
   refusedInput(id: string, workspace: string, kind: string): Promise<unknown>;
   /** An owning module can authorize access to a private result, for its original principal only. */
   ownedTask(id: string, caller: ExecutionContext, required?: Scope): Promise<{ kind: string; state: TaskView["state"]; checkpoint: unknown } | undefined>;
   list(filter: TaskFilter): Promise<TaskView[]>;
+  /** A module can match recent system work to resources it authorizes, without receiving private task payloads. */
+  recentResourceWork?(workspace: string, queue: string, kind: string): Promise<{ resource: ResourceRef; state: TaskState; endedAt?: number }[]>;
   /** Cancels a waiting task at once; a running one is asked to stop and ends cancelled when it does. */
   cancel(id: string): Promise<TaskView | undefined>;
   /** Puts a failed or cancelled task back in its queue. */
@@ -865,6 +872,12 @@ export function createTasks(options: TaskOptions): Tasks {
         throw error;
       }
     },
+    async stoppedTask(id, workspace, kind) {
+      const task = await repository.get(id);
+      if (!task || task.workspace !== workspace || task.kind !== kind ||
+        (task.state !== "failed" && task.state !== "cancelled")) return;
+      return { state: task.state, actorId: task.actor.id, input: task.input, checkpoint: task.checkpoint };
+    },
     async refusedInput(id, workspace, kind) {
       const task = await repository.get(id);
       if (task?.workspace === workspace && task.kind === kind && task.actor.kind === "person" && task.state === "failed" && task.error?.code === "forbidden") return task.input;
@@ -876,6 +889,15 @@ export function createTasks(options: TaskOptions): Tasks {
     async get(id) {
       const task = await repository.get(id);
       return task && view(task);
+    },
+    async recentResourceWork(workspace, queue, kind) {
+      const recent = await repository.list({ workspace, queue, limit: 32 });
+      return recent.flatMap(task => {
+        if (task.workspace !== workspace || task.kind !== kind || task.actor.kind !== "system") return [];
+        const ref = task.input as Partial<ResourceRef> | undefined;
+        if (ref?.workspace !== workspace || typeof ref.type !== "string" || typeof ref.id !== "string") return [];
+        return [{ resource: { workspace, type: ref.type, id: ref.id }, state: task.state, endedAt: task.endedAt }];
+      });
     },
     async list(filter) {
       return Promise.all((await repository.list(filter)).map(view));

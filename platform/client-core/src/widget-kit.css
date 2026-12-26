@@ -1,0 +1,130 @@
+/* The desk hands `--wk-app`, the app's color, to each tile. Everything here that carries color comes from it or from the six hues. */
+.wd-tile {
+  --wk-app: var(--ow-color-primary);
+  --wk-tile: var(--ow-color-surface);
+  /* All the type there is: a small line, the text, the one sentence of a widget, and its one figure. Weight does the rest. */
+  --wk-small: var(--ow-font-size-13)/var(--ow-font-line-18) var(--ow-font-family-display);
+  --wk-body: var(--ow-font-size-14)/var(--ow-font-line-20) var(--ow-font-family-display);
+  --wk-title: var(--ow-font-size-20)/var(--ow-font-line-28) var(--ow-font-family-display);
+  --wk-high: 48px;
+  --wk-on: var(--ow-color-on-surface);
+  --wk-soft: var(--ow-color-on-surface-variant);
+  --wk-fill: color-mix(in srgb, var(--ow-color-on-surface) 6%, transparent);
+  --wk-press: color-mix(in srgb, var(--ow-color-on-surface) 11%, transparent);
+  --wk-line: color-mix(in srgb, var(--ow-color-on-surface) 10%, transparent);
+  --wk-ink: oklch(from var(--wk-app) min(l, .47) c h);
+  --wk-mark: oklch(from var(--wk-app) clamp(.5, l, .64) c h);
+  --wk-hue-0: oklch(from var(--ow-palette-avatar-0) .585 .175 h);
+  --wk-hue-1: oklch(from var(--ow-palette-avatar-4) .63 .18 h);
+  --wk-hue-2: oklch(from var(--ow-palette-avatar-1) .69 .17 h);
+  --wk-hue-3: oklch(from var(--ow-palette-avatar-2) .66 .15 h);
+  --wk-hue-4: oklch(from var(--ow-palette-avatar-3) .765 .155 h);
+  --wk-hue-5: oklch(from var(--ow-palette-avatar-5) .655 .105 h);
+}
+:root[data-theme="dark"] .wd-tile {
+  --wk-tile: color-mix(in srgb, var(--ow-color-on-surface) 8%, var(--ow-color-surface));
+  --wk-ink: oklch(from var(--wk-app) max(l, .8) min(c, .12) h);
+  --wk-fill: color-mix(in srgb, var(--ow-color-on-surface) 9%, transparent);
+  --wk-press: color-mix(in srgb, var(--ow-color-on-surface) 15%, transparent);
+  --wk-line: color-mix(in srgb, var(--ow-color-on-surface) 14%, transparent);
+}
+
+.wk { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; color: var(--wk-on); font-family: var(--ow-font-family-display); }
+.wk :is(p, h3, ul, ol, dl, dd) { margin: 0; padding: 0; list-style: none; }
+.wk a:not(.ow-ui-btn) { color: inherit; text-decoration: none; }
+.wk :is(a, button):focus-visible { outline: 2px solid var(--ow-color-focus-ring); outline-offset: 2px; }
+
+/* Surfaces. The card belongs to the desk; a widget only says which one it wants. */
+.wd-body:has(> .wk[data-flush]) { padding: 0; }
+.wd-body:has(> .wk[data-surface="solid"]) {
+  --wk-solid: oklch(from var(--wk-app) min(l, .46) c h);
+  --wk-on: var(--ow-palette-neutral-0);
+  --wk-soft: color-mix(in srgb, var(--ow-palette-neutral-0) 90%, transparent);
+  --wk-ink: var(--ow-palette-neutral-0);
+  --wk-fill: color-mix(in srgb, var(--ow-palette-neutral-0) 16%, transparent);
+  --wk-press: color-mix(in srgb, var(--ow-palette-neutral-0) 26%, transparent);
+  --wk-line: color-mix(in srgb, var(--ow-palette-neutral-0) 24%, transparent);
+  background: var(--wk-solid);
+}
+
+/* A colored line is a state that passes, such as an event under way. What a widget is needs no line of its own. */
+.wk-kicker { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--wk-ink); font: var(--ow-font-weight-medium) var(--wk-small); }
+.wk-kicker > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-title { font: var(--ow-font-weight-regular) var(--wk-title); text-wrap: pretty; }
+.wk-head { font: var(--ow-font-weight-medium) var(--wk-body); }
+.wk-text { color: var(--wk-soft); font: var(--ow-font-weight-regular) var(--wk-body); text-wrap: pretty; }
+.wk-note { color: var(--wk-soft); font: var(--ow-font-weight-regular) var(--wk-small); }
+.wk-kicker + .wk-title { margin-block-start: 3px; }
+.wk-title + .wk-text { margin-block-start: 5px; }
+.wk [data-lines] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--wk-lines, 2); overflow: hidden; overflow-wrap: anywhere; }
+.wk [data-lines="1"] { --wk-lines: 1; }
+.wk [data-lines="3"] { --wk-lines: 3; }
+.wk [data-lines="4"] { --wk-lines: 4; }
+.wk a.wk-title:hover, .wk a:hover > .wk-title, .wk a.wk-head:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.wk-figure { display: block; min-width: 0; container-type: inline-size; line-height: 1; }
+.wk-figure > b { display: block; font: var(--ow-font-weight-regular) min(var(--wk-high), calc(100cqi / var(--wk-em)))/.8 var(--ow-font-family-display); letter-spacing: -.035em; white-space: nowrap; font-variant-numeric: lining-nums; padding-block-end: .04em; }
+.wk[data-compact] { --wk-title: var(--ow-font-size-16)/var(--ow-font-line-22) var(--ow-font-family-display); --wk-high: 34px; }
+
+/* Acting. The first button carries the color, the rest are quiet, and both sit on the lower edge. */
+.wk-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-start: auto; padding-block-start: 10px; }
+.wk .ow-ui-btn { font-family: var(--ow-font-family-display); font-weight: var(--ow-font-weight-medium); white-space: nowrap; }
+.wk .ow-ui-btn[data-size="sm"] { min-height: var(--ow-control-height-36); padding-inline: 15px; font-size: var(--ow-font-size-14); }
+.wk .ow-ui-btn[data-variant="tonal"] { background: var(--wk-fill); color: var(--wk-on); }
+.wk .ow-ui-btn[data-variant="tonal"]:hover:not(:disabled) { background: var(--wk-press); filter: none; }
+.wk .ow-ui-btn[data-variant="text"] { padding-inline: 10px; color: var(--wk-soft); }
+.wk .ow-ui-btn[data-variant="text"]:hover:not(:disabled) { background: var(--wk-fill); color: var(--wk-on); }
+.wd-body:has(> .wk[data-surface="solid"]) .ow-ui-btn[data-variant="filled"] { background: var(--ow-palette-neutral-0); color: var(--wk-solid); }
+.wk[data-compact] .wk-do { padding-block-start: 6px; }
+.wk[data-compact] .ow-ui-btn[data-size="sm"] { min-height: var(--ow-control-height-32); padding-inline: 13px; font-size: var(--ow-font-size-13); }
+
+.wk-check { flex: none; display: grid; place-items: center; width: max(var(--wk-size), 32px); height: max(var(--wk-size), 32px); padding: 0; border: 0; background: none; cursor: pointer; color: var(--wk-mark); }
+.wk-check > i { display: grid; place-items: center; width: var(--wk-size); height: var(--wk-size); box-sizing: border-box; border-radius: var(--ow-radius-circle); border: 1.6px solid currentColor; }
+.wk-check svg { opacity: 0; }
+.wk-check:is(:hover, :focus-visible) > i { background: color-mix(in srgb, currentColor 12%, transparent); }
+.wk-check:is(:hover, :focus-visible) svg { opacity: .8; }
+.wk-check[aria-checked="true"] > i { background: currentColor; }
+.wk-check[aria-checked="true"] svg { opacity: 1; color: var(--wk-tile); }
+
+.wk-field { position: relative; display: flex; align-items: center; min-width: 0; flex: 1 1 auto; }
+.wk-field input {
+  flex: 1; min-width: 0; width: 100%; box-sizing: border-box; height: var(--ow-control-height-40); padding-block: 0; padding-inline: 16px 44px; border: 1px solid transparent; border-radius: var(--ow-radius-pill);
+  background: var(--wk-fill); color: var(--wk-on); font: var(--ow-font-weight-regular) var(--wk-body);
+}
+.wk-field input::placeholder { color: var(--wk-soft); opacity: 1; }
+.wk-field input:hover { background: var(--wk-press); }
+.wk-field input:focus-visible { outline: 2px solid var(--ow-color-focus-ring); outline-offset: -1px; background: var(--wk-tile); }
+.wk-field button { position: absolute; inset-inline-end: 0; width: var(--ow-control-height-40); height: var(--ow-control-height-40); display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; }
+.wk-field button > i { display: grid; place-items: center; width: var(--ow-control-height-30); height: var(--ow-control-height-30); border-radius: var(--ow-radius-circle); background: var(--ow-color-primary); color: var(--ow-color-on-primary); }
+.wk-field button:disabled { cursor: default; }
+.wk-field button:disabled > i { background: none; color: var(--wk-soft); }
+
+.wk-rings { position: relative; flex: none; display: grid; place-items: center; width: var(--wk-size); height: var(--wk-size); color: var(--wk-mark); }
+.wk-rings > * { grid-area: 1 / 1; }
+.wk-rings svg { width: 100%; height: 100%; rotate: -90deg; }
+.wk-rings circle { fill: none; stroke: currentColor; stroke-linecap: round; }
+.wk-rings .wk-track { stroke: var(--wk-line); }
+.wk-rings > span { display: grid; justify-items: center; text-align: center; color: var(--wk-on); }
+
+/* A row: mark, words, and what can be done with it at its end. */
+.wk-row { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: var(--ow-control-height-44); padding-inline: 8px; margin-inline: -8px; border-radius: var(--ow-radius-12); }
+.wk-row:hover { background: var(--wk-fill); }
+.wk-row > .wk-words { flex: 1; min-width: 0; }
+.wk-words > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-empty { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.wk-empty .wk-do { margin-block-start: 6px; }
+
+@media (pointer: coarse) {
+  .wk .ow-ui-btn[data-size="sm"] { position: relative; }
+  .wk .ow-ui-btn[data-size="sm"]::after { content: ""; position: absolute; inset: -6px 0; }
+  .wk-check { min-width: var(--ow-control-height-44); min-height: var(--ow-control-height-44); margin: -6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wk-spin { animation: wk-spin .9s linear infinite; }
+  .wk-part { transition: stroke-dasharray .6s var(--ow-motion-easing); }
+  .wk-check > i, .wk-check svg { transition: background .15s, opacity .15s; }
+}
+@keyframes wk-spin { to { rotate: 360deg; } }
+@media (forced-colors: active) {
+  .wk-field input { border-color: CanvasText; }
+  .wk .ow-ui-btn { border: 1px solid ButtonText; }
+}

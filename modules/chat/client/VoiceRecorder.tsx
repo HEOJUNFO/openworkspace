@@ -1,5 +1,5 @@
 import { VOICE_AUDIO } from "@open-workspace/core/voice";
-import { useT } from "@open-workspace/client-core/i18n";
+import { translate, useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
 import { CirclePause, Mic, Play, RefreshCw, Send, Stop, Trash2 } from "@open-workspace/client-core/ui/icons";
 import { useVoiceMeter } from "@open-workspace/client-core/voice";
@@ -28,7 +28,7 @@ const HOLD_MS = 320;
 const base64 = (bytes: Uint8Array) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-  reader.onerror = () => reject(reader.error ?? new Error("The recording could not be read."));
+  reader.onerror = () => reject(new Error(translate("chat.voice.cannotRead"), { cause: reader.error }));
   reader.readAsDataURL(new Blob([bytes as BlobPart]));
 });
 

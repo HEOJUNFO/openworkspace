@@ -391,7 +391,7 @@ export default function AdminDataSync({ delegatedScopes }: AdminPageProps) {
               <td><span className={`fl-badge ${conn.enabled ? "done" : "failed"}`}>{t(conn.enabled ? "flows.datasync.enabled" : "flows.datasync.disabled")}</span></td>
               <td>
                 <div className="fl-conn-actions">
-                  {conn.enabled && <button type="button" className="ad-button" onClick={() => void act(() => api.disablePersonalDataConnection(conn.id, false, "Disabled by organization administrator."), t("flows.datasync.disabledNotice"))}>
+                  {conn.enabled && <button type="button" className="ad-button" onClick={() => void act(() => api.disablePersonalDataConnection(conn.id), t("flows.datasync.disabledNotice"))}>
                     {t("flows.datasync.killSwitch")}
                   </button>}
                 </div>

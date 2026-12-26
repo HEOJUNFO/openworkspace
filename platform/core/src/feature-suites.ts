@@ -166,6 +166,8 @@ export interface ResolvedFeatureSuite extends FeatureSuiteDefinition {
 }
 
 export interface ResolvedFeatureSuitesState {
+  /** The organization, linked suites and model availability as reviewed. */
+  revision?: string;
   workspace: string;
   modelsConfigured: boolean;
   /** Suites effectively visible to members (`enabled && (!requiresModel || modelsConfigured)`). */
@@ -218,13 +220,13 @@ export function getFeatureSuiteDefinition(id: FeatureSuiteId): FeatureSuiteDefin
 }
 
 /** Direct and transitive dependents of `suiteId` (suites that require `suiteId`). */
-export function dependentsOfSuite(suiteId: FeatureSuiteId): FeatureSuiteId[] {
+export function dependentsOfSuite(suiteId: FeatureSuiteId, catalog = FEATURE_SUITES_CATALOG): FeatureSuiteId[] {
   const result = new Set<FeatureSuiteId>();
   const queue: FeatureSuiteId[] = [suiteId];
   while (queue.length > 0) {
     const current = queue.shift()!;
-    for (const def of FEATURE_SUITES_CATALOG) {
-      if (def.requires.includes(current) && !result.has(def.id)) {
+    for (const def of catalog) {
+      if (def.id !== suiteId && def.requires.includes(current) && !result.has(def.id)) {
         result.add(def.id);
         queue.push(def.id);
       }
@@ -234,15 +236,15 @@ export function dependentsOfSuite(suiteId: FeatureSuiteId): FeatureSuiteId[] {
 }
 
 /** Direct and transitive prerequisites of `suiteId`. */
-export function prerequisitesOfSuite(suiteId: FeatureSuiteId): FeatureSuiteId[] {
+export function prerequisitesOfSuite(suiteId: FeatureSuiteId, byId: ReadonlyMap<FeatureSuiteId, FeatureSuiteDefinition> = SUITE_BY_ID): FeatureSuiteId[] {
   const result = new Set<FeatureSuiteId>();
   const queue: FeatureSuiteId[] = [suiteId];
   while (queue.length > 0) {
     const current = queue.shift()!;
-    const def = SUITE_BY_ID.get(current);
+    const def = byId.get(current);
     if (!def) continue;
     for (const req of def.requires) {
-      if (!result.has(req)) {
+      if (req !== suiteId && !result.has(req)) {
         result.add(req);
         queue.push(req);
       }
@@ -320,10 +322,11 @@ export function planFeatureSuiteToggle(
   suiteId: FeatureSuiteId,
   enabled: boolean,
 ): Array<{ suiteId: FeatureSuiteId; enabled: boolean }> {
+  // A running client may have an older catalog. Use the reviewed snapshot for both directions.
   const byId = new Map<FeatureSuiteId, ResolvedFeatureSuite>(current.map((s) => [s.id, s]));
   const updates: Array<{ suiteId: FeatureSuiteId; enabled: boolean }> = [];
   if (enabled) {
-    for (const req of prerequisitesOfSuite(suiteId)) {
+    for (const req of prerequisitesOfSuite(suiteId, byId)) {
       if (!byId.get(req)?.enabled) {
         updates.push({ suiteId: req, enabled: true });
       }
@@ -331,7 +334,7 @@ export function planFeatureSuiteToggle(
     updates.push({ suiteId, enabled: true });
   } else {
     updates.push({ suiteId, enabled: false });
-    for (const dep of dependentsOfSuite(suiteId)) {
+    for (const dep of dependentsOfSuite(suiteId, current)) {
       if (byId.get(dep)?.enabled) {
         updates.push({ suiteId: dep, enabled: false });
       }

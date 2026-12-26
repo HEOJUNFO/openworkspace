@@ -468,3 +468,46 @@ test("real Flows engine waits for dynamically inserted step from insertApprovalS
     "Inserted after_current step MUST be completed in Flow run history",
   );
 });
+
+for (const decided of [false, true]) {
+  test(`a step added while the run is at work is kept${decided ? " when the step before it is decided too" : ""}`, async t => {
+    const { repository, engine, work } = createHarness();
+    const started = await engine.port.startApprovalRun!(person(ada), {
+      templateId: "tpl-late", templateSlug: "late-insert", templateName: "Late Insert", templateVersion: 1,
+      requestId: "req-late", title: "Late Review Request", requesterId: ada.id, requesterName: ada.name, formValues: {}, contextData: {},
+      steps: [{ stepId: "step-mgr", stepSpecId: "mgr", stepOrder: 0, label: "Manager", mode: "any_one", status: "active", assignedUserIds: [linus.id] }],
+      chainSpec: { nodes: [{ id: "mgr", kind: "step", label: "Manager", mode: "any_one", target: { kind: "users", userIds: [linus.id] } }] },
+    });
+    const approve = (stepId: string, by: typeof linus) => engine.port.advanceApprovalRun!(person(by), {
+      flowRunId: started.flowRunId, requestId: "req-late", stepId, outcome: "approved", decidedBy: by,
+    });
+
+    // The run has read its input and is about to look at the manager's step.
+    const waitOf = repository.waitOf.bind(repository);
+    let inserted: boolean | undefined;
+    t.mock.method(repository, "waitOf", async (...args: Parameters<typeof waitOf>) => {
+      if (inserted === undefined) {
+        inserted = false;
+        ({ inserted } = await engine.port.insertApprovalStep!(person(linus), {
+          flowRunId: started.flowRunId, afterStepId: "step-mgr",
+          step: { stepId: "step-late", label: "Security Sign-Off", assignedUserIds: [carol.id] },
+        }));
+        if (decided) await approve("step-mgr", linus);
+      }
+      return waitOf(...args);
+    });
+    await work();
+    assert.equal(inserted, true);
+    if (!decided) {
+      await approve("step-mgr", linus);
+      await work();
+    }
+    const now = async () => (await engine.port.getApprovalRun!(person(ada), started.flowRunId))!;
+    assert.equal((await now()).state, "waiting", "the run ended without the step that was added");
+    await approve("step-late", carol);
+    await work();
+    const done = await now();
+    assert.equal(done.state, "done");
+    assert.ok(done.steps.some(s => s.state === "done" && (s.output as { stepId?: string } | undefined)?.stepId === "step-late"));
+  });
+}

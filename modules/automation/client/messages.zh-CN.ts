@@ -1405,6 +1405,8 @@ export default {
   "flows.datasync.owner": "所属成员",
   "flows.datasync.usage": "使用情况",
   "flows.datasync.killSwitch": "停用",
+  "flows.datasync.disabledByOwner": "所有者已停用此连接。",
+  "flows.datasync.disabledByAdmin": "组织管理员已停用此连接。",
   "flows.datasync.disabledNotice": "已停用该个人连接。",
   "flows.datasync.retentionTitle": "流程运行历史保留策略",
   "flows.datasync.retentionLead": "数据步骤仅保留最多 20 行示例数据（不保存全量结果）。超过保留天数（默认 {days, number} 天，对齐 Power Automate 与 Zapier 行业默认）的步骤详情可随时清理。",

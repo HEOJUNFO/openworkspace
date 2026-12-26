@@ -20,6 +20,7 @@ Technical design: [DESIGN.md](DESIGN.md). Implementation plan: [PLAN.md](PLAN.md
 - The mentions held before their people are told, and the delay they are held for
 - The push providers and their credentials, which are settings of type secret
 - Administrators' notices, and what became of the workspace's own mail per organization
+- Before upgrading, let queued notices finish where possible. A task from before recipient review has no approved audience snapshot. The worker stops that notice, preserves the last recorded delivery count and shows the reason in the reader's language. Check prior recipients before sending a newly reviewed notice. Cancellation also settles tasks whose id differs from the notice id.
 - How the workspace's own mail leaves (the `outbound.*` settings), the relay's password being a secret
 
 ## Offers to others

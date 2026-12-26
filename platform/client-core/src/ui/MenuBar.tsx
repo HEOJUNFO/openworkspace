@@ -20,7 +20,7 @@ export function PresetPreview({ markers }: { markers: readonly [string, string, 
 }
 
 /** The entries of one menu or submenu. Base UI supplies the roles, the keyboard and the submenu timing. */
-function Entries<C>({ entries, context, run, close, locale, messages }: {
+export function Entries<C>({ entries, context, run, close, locale, messages }: {
   entries: MenuEntry<C>[]; context: C; run: Run; close: () => void; locale: Locale; messages: string;
 }) {
   return entries.map((entry, index) => {
@@ -61,7 +61,9 @@ function Entries<C>({ entries, context, run, close, locale, messages }: {
       <Menu.Portal>
         <Menu.Positioner className="ow-layer" sideOffset={0} alignOffset={-6}>
           {entry.panel
-            ? <Menu.Popup className="ow-menu nested ow-menu-panel">{entry.panel(context, close)}</Menu.Popup>
+            ? <Menu.Popup className="ow-menu nested ow-menu-panel">
+              {entry.panel(context, close, items => <Entries entries={items} context={context} run={run} close={close} locale={locale} messages={messages}/>)}
+            </Menu.Popup>
             : <Menu.Popup className={entry.layout === "grid" ? "ow-menu nested ow-preset-grid" : "ow-menu nested"}>
               <Entries entries={entry.children!} context={context} run={run} close={close} locale={locale} messages={messages}/>
             </Menu.Popup>}
@@ -85,7 +87,7 @@ function MenuBarGroup<C>({ group, context, run, locale, messages, done, onGroupO
   const actions = useRef<MenuRootActions | null>(null);
   const close = () => actions.current?.close();
   return <Menu.Root actionsRef={actions} onOpenChange={(open, details) => onGroupOpenChange(open, details.reason)}>
-    <Menu.Trigger className="ow-menubar-button" data-group={group.id}>{groupLabel(messages, group, locale)}</Menu.Trigger>
+    <Menu.Trigger {...group.triggerData} className="ow-menubar-button" data-group={group.id}>{groupLabel(messages, group, locale)}</Menu.Trigger>
     <Menu.Portal>
       <Menu.Positioner className="ow-layer" side="bottom" align="start" sideOffset={0}>
         <Menu.Popup className="ow-menu" finalFocus={done}>
@@ -94,6 +96,22 @@ function MenuBarGroup<C>({ group, context, run, locale, messages, done, onGroupO
       </Menu.Positioner>
     </Menu.Portal>
   </Menu.Root>;
+}
+
+// A closing popup can unmount after focus has already moved, for example from Escape straight to menu search.
+function focusAfterMenu(reason: string, back: () => HTMLElement | false, menubar: boolean) {
+  const target = consumeEditorFocusClaim();
+  if (reason === "item-press" || reason === "imperative-action") {
+    if (target) return target;
+  } else if (reason !== "escape-key" && reason !== "outside-press") {
+    // Base UI moves focus itself when the next menu takes over.
+    return !menubar || (reason !== "sibling-open" && reason !== "list-navigation" && reason !== "trigger-hover");
+  }
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active !== document.body && !active.closest(menubar ? ".ow-menubar, .ow-layer" : ".ow-layer")) {
+    return false;
+  }
+  return back();
 }
 
 /** A menu bar in the Google editors' arrangement: click or arrow keys open, hover switches, Escape closes. */
@@ -106,25 +124,9 @@ export function MenuBar<C>({ groups, context, run, label, messages, onActive }: 
 }) {
   const locale = useLocale();
   const { remember, back } = useEditorFocus();
-  // Why the last menu closed. Moving along the bar closes one menu to open the next, and focus must stay in the bar
-  // for that; an entry that ran, Escape or a click elsewhere ends the visit, and focus goes back to the editor unless
-  // the action already moved focus to a target of its own (such as File › Rename focusing the file name input).
   const closed = useRef("");
   const opened = useRef(0);
-  function done() {
-    const reason = closed.current;
-    if (reason === "item-press" || reason === "imperative-action") {
-      const target = consumeEditorFocusClaim();
-      if (target) return target;
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && active !== document.body && !active.closest(".ow-menubar, .ow-layer")) return false;
-      return back();
-    }
-    consumeEditorFocusClaim();
-    if (reason === "escape-key" || reason === "outside-press") return back();
-    // Base UI moves focus itself when the next menu takes over.
-    return reason === "sibling-open" || reason === "list-navigation" || reason === "trigger-hover" ? false : true;
-  }
+  const done = () => focusAfterMenu(closed.current, back, true);
   function onGroupOpenChange(open: boolean, reason: string) {
     if (!open) closed.current = reason;
     // Moving along the bar opens the next menu before the last one reports closed, so the count never dips to zero.
@@ -179,19 +181,7 @@ export function MenuButton<C>({
   const actions = useRef<MenuRootActions | null>(null);
   const closed = useRef("");
   const entries = flattenMenuGroups(groups, leading);
-  function done() {
-    const reason = closed.current;
-    if (reason === "item-press" || reason === "imperative-action") {
-      const target = consumeEditorFocusClaim();
-      if (target) return target;
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && active !== document.body && !active.closest(".ow-layer")) return false;
-      return back();
-    }
-    consumeEditorFocusClaim();
-    if (reason === "escape-key" || reason === "outside-press") return back();
-    return true;
-  }
+  const done = () => focusAfterMenu(closed.current, back, false);
   return <Menu.Root modal={false} actionsRef={actions} onOpenChange={(open, details) => {
     if (!open) closed.current = details.reason;
     onActive?.(open);

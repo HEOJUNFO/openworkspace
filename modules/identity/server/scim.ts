@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { sampleAccessTimes } from "./sample-access.ts";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { ConfigDefinition } from "@open-workspace/core/configuration";
 import type { ExecutionContext } from "@open-workspace/core/context";
@@ -378,6 +379,7 @@ export function createAccountProvisioning(options: {
         }
       }
     },
+    sampleAccessTimes: (ids, now) => sampleAccessTimes(accounts, ids, now),
     async createSamplePeople(profiles, now) {
       const people = profiles.map(({ name, portraitKey }) => ({
         id: "sample-" + randomUUID(), name, picture: memberPicture(portraitKey, undefined),

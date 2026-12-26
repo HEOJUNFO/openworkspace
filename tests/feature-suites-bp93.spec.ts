@@ -117,6 +117,7 @@ test("BP93: Project creation policy stays available without the retired register
     const coreToggle = page.getByTestId("feature-suite-toggle-projects.core");
     await expect(coreToggle).toBeChecked();
     await coreToggle.click();
+    await page.getByRole("dialog").getByRole("button", { name: /Confirm disabling/ }).click();
     await expect(coreToggle).not.toBeChecked({ timeout: 15_000 });
     await expect(adminNav.locator('a[href="#/admin/p/authorization.decisionRights"]')).toHaveCount(0);
 

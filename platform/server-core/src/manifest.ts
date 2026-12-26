@@ -1,4 +1,5 @@
 import { PRIVILEGE_ID_PATTERN } from "@open-workspace/core/admin-roles";
+import { WIDGET_ID, widgetSizes } from "@open-workspace/core/desk";
 import { EVENT_TYPE } from "@open-workspace/core/event";
 import { declarationProblems } from "@open-workspace/core/ontology";
 import { dataKinds } from "./data-policy.ts";
@@ -108,6 +109,19 @@ export function manifestProblems(modules: Pick<ServerModule, "manifest">[]): str
         if (!(modelKinds as readonly string[]).includes(kind)) problems.push(`${manifest.id}: the set-up step ${step.id} is shown for uses of the kind ${kind}, which is not one of ${modelKinds.join(", ")}.`);
       }
       if (step.required && step.after?.length) problems.push(`${manifest.id}: the set-up step ${step.id} is required, so it waits for no other step.`);
+    }
+    // What it can show on the Workbench desk: its own ids, each size once and in one of the sizes there are.
+    const widgets = new Set<string>();
+    for (const widget of manifest.widgets ?? []) {
+      if (!WIDGET_ID.test(widget.id)) problems.push(`${manifest.id} declares the widget ${widget.id}, which is not <module>.<name>.`);
+      else if (!own(widget.id)) problems.push(`${manifest.id} declares the widget ${widget.id}, which does not start with its id.`);
+      else if (widgets.has(widget.id)) problems.push(`${manifest.id} declares the widget ${widget.id} twice.`);
+      widgets.add(widget.id);
+      if (!widget.label?.trim() || !widget.description?.trim()) problems.push(`${manifest.id}: the widget ${widget.id} says what it shows in its label and its description.`);
+      const sizes = widget.sizes ?? [];
+      if (!sizes.length || new Set(sizes).size !== sizes.length || sizes.some((size) => !widgetSizes.includes(size))) {
+        problems.push(`${manifest.id}: the widget ${widget.id} names its sizes, each once, from ${widgetSizes.join(", ")}.`);
+      } else if (!sizes.includes(widget.first)) problems.push(`${manifest.id}: the widget ${widget.id} is added as ${widget.first}, which is not one of its sizes.`);
     }
     // Administrative privileges declared by this module (BP57; ROL-BP-001).
     for (const privilege of manifest.privileges ?? []) {

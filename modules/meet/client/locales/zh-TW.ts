@@ -1,5 +1,10 @@
 export default {
   "meet.phone.target": "目標分機",
+  "meet.phone.inactiveExtension": "{number} · 未開通",
+  "meet.phone.inactiveReason": "管理員為這位成員啟用登入後即可撥打分機。",
+  "meet.phone.cardExtension": "分機號碼：{number}",
+  "meet.phone.callExtension": "從 {from} 撥打分機 {number}",
+  "meet.phone.extensionUnavailable": "此分機已無法使用，請確認個人資料卡上的分機號碼後再試一次。",
   "meet.phone.refused": "通話未接通。請確認號碼，並將撥號時間和畫面上顯示的錯誤代碼提供給管理員。",
   "meet.phone.hold": "保留通話",
   "meet.phone.resume": "繼續通話",
@@ -683,6 +688,7 @@ export default {
   "meet.hosting.skillChoose": "技能版本",
   "meet.hosting.skillDefault": "機構預設值",
   "meet.hosting.skillDefaultTag": "預設",
+  "meet.hosting.skillName": "主持會議",
   "meet.hosting.skillShipped": "內建",
   "meet.hosting.skillOrg": "機構版本",
   "meet.hosting.instructionsLabel": "這場會議的額外指示",

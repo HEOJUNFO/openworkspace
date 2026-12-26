@@ -1,5 +1,5 @@
 import { CHAT_CONVERSATION_AVATAR_MAX_BYTES, type ConversationView } from "@open-workspace/chat-contracts";
-import { useT } from "@open-workspace/client-core/i18n";
+import { translate, useT } from "@open-workspace/client-core/i18n";
 import { errorText } from "@open-workspace/client-core/shell";
 import { RotateCcw, Upload } from "@open-workspace/client-core/ui/icons";
 import { useRef, useState, type ChangeEvent } from "react";
@@ -16,7 +16,7 @@ export function readFileAsBase64(file: File): Promise<string> {
       const comma = result.indexOf(",");
       resolve(comma >= 0 ? result.slice(comma + 1) : result);
     };
-    reader.onerror = () => reject(new Error("Could not read the selected image."));
+    reader.onerror = () => reject(new Error(translate("chat.cover.cannotRead"), { cause: reader.error }));
     reader.readAsDataURL(file);
   });
 }

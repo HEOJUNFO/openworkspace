@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: Penghentian darurat organisasi diaktifkan",
   "admin.notify.emergencyStop.activatedBody": "Diaktifkan oleh {actor}. Alasan: {reason}. Aktivasi proaktif agen ruang kerja dan perbaikan otomatis AIOps dijeda.",
   "admin.notify.emergencyStop.lifted": "Penghentian darurat organisasi dicabut",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "Dicabut oleh {actor}{note}. Aktivasi proaktif agen ruang kerja dan pemeriksaan AIOps dapat dilanjutkan.",
   "admin.notify.incident.opened": "Insiden operasional ({severity}): {title}",
   "admin.notify.incident.openedBody": "Insiden komponen {component} diteruskan ke pemegang hak {privilege}. Buka Pusat Notifikasi di konsol Admin untuk mendiagnosisnya.",

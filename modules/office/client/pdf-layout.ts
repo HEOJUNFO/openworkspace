@@ -1,4 +1,5 @@
 import { generateRandomId, ImageSourceType } from "@univerjs/core";
+import { baseDirection, intlTextProvider } from "@open-workspace/intl/text";
 import {
   createPdfPage, PdfAssetType, PdfObjectType, PdfPathCommandType, PdfEditability, PdfObjectOrigin, ptToEmu,
   type IPdfUnitData, type PdfObject, type PdfRect,
@@ -10,7 +11,7 @@ export const white = "#ffffff";
 export const serif = "Times New Roman";
 export type Publication = ReturnType<typeof publication>;
 
-export function publication(data: IPdfUnitData) {
+export function publication(data: IPdfUnitData, locale: string) {
   const { document: doc, editState } = data;
   const context = document.createElement("canvas").getContext("2d")!;
   doc.pages = [];
@@ -73,21 +74,32 @@ export function publication(data: IPdfUnitData) {
       put({
         ...bounds(x, y, w, Math.ceil(fontSize * 1.3)), type: PdfObjectType.TEXT_BOX,
         runs: [{ text: content, fill, bold, fontFamily, fontSize }],
+        paragraphs: baseDirection(content) === "rtl" ? [{ runIndexes: [0], align: "right" }] : undefined,
       });
     }
 
-    function paragraph(content: string, x: number, y: number, w: number, size = 13, fill = dark) {
+    // Keep spaces in Latin and Arabic words and allow line breaks in unspaced CJK text.
+    function wrap(content: string, w: number, size: number) {
       context.font = `${size}px Arial`;
       const lines: string[] = [];
       let line = "";
-      for (const word of content.split(" ")) {
-        const candidate = line ? line + " " + word : word;
-        if (line && context.measureText(candidate).width > w - 5) {
-          lines.push(line);
-          line = word;
-        } else line = candidate;
+      for (const { segment, isWordLike } of intlTextProvider.segment(content, locale, "word")) {
+        if (line && isWordLike && context.measureText(line + segment).width > w - 5) {
+          lines.push(line.trimEnd());
+          line = "";
+        }
+        line += segment;
       }
       lines.push(line);
+      return lines;
+    }
+
+    function paragraph(content: string, x: number, y: number, w: number, size = 13, fill = dark, available = height - y) {
+      let lines = wrap(content, w, size);
+      while (size > 9 && lines.length * size * 1.45 > available) {
+        size -= 0.5;
+        lines = wrap(content, w, size);
+      }
       lines.forEach((value, i) => text(value, x, y + i * size * 1.45, w, size, fill));
     }
 

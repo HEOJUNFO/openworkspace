@@ -6,7 +6,7 @@ Detail of [architecture section 25](../architecture.md#25-calls-meetings-and-the
 
 ## One example from the dial pad to the public network
 
-Alex has a workspace account, extension `1002` and a public number. Choosing Alex's avatar starts today's member call. Dialing `1002` makes the workspace look up the assigned recipient and ring Alex's open browser. Dialing the public number uses the company's authorized external line, even if that number appears on Alex's contact card. Never infer which call the person meant from a contact match.
+Alex has a workspace account, extension `1002` and a public number. Opening Alex's directory card shows the extension if it appears in the viewer's Calls directory. The handset calls that extension. Dialing the public number in Calls uses the company's authorized external line. Never infer which call the person meant from a contact match.
 
 The company operates its own telephone switch, often called a PBX. OWS Phone supplies that switch, including extension routing and the ability to connect to another phone system. The browser is the employee's handset. A carrier supplies access to mobile and landline networks, a public number for incoming calls, and billing. An existing office PBX can supply that access instead if its owner has enabled it.
 
@@ -27,6 +27,7 @@ The company operates its own telephone switch, often called a PBX. OWS Phone sup
 | Existing entry point | Change for PHONE-001 to PHONE-009 |
 | --- | --- |
 | [Meet home and Calls](../../modules/meet/client/Meet.tsx) at `#/meet` and `#/meet/calls` | Preserve `organization.member.list`, multi-member selection and `meet.call.start`. Lazy-load number lookup, keypad and phone preview on the Calls page when entitled. Preserve the meeting code field |
+| [Directory cards](../../modules/meet/client/PhoneCard.tsx) | Read the existing session's extension list. On activation, prepare the number and verify the recipient, destination, caller extension and absence of a carrier line before requesting the microphone. A mismatch stops the call and refreshes the directory |
 | [Kept call](../../modules/meet/client/call/kept.ts), [browser presence](../../platform/client-core/src/capture/call-presence.ts) and [decision 0097](../decisions/0097-the-call-stays-in-the-tab.md) | Reuse the `meet/call` slot, incoming surface, accessible controls, device menu and dock. Give a phone session its own typed key and controller. A meeting code or an answer URL cannot dispatch a paid call |
 | [Chat calls](../../modules/chat/client/ChatCalls.tsx) and [Contacts](../../modules/contacts/client/Contacts.tsx) | Preserve Chat calls and `tel:`. Offer a registered Contacts action to open a number preview using private navigation state. Keep phone numbers out of URLs |
 | [Admin page registration](../../modules/admin/client/pages.ts) and [Calls](../../modules/admin/client/calls.tsx) at `#/admin/p/rtc.settings` | Host an optional Business phone section beside existing call settings. Register it through the existing module and page composition pattern. Check Phone privileges separately from RTC diagnostics |
@@ -102,13 +103,15 @@ The [versioned definitions](../../modules/rtc/server/phone-capabilities.ts) foll
 | `rtc.phone.control` | Start, answer, decline, hold, resume, transfer, renegotiate browser audio or end a call. Accept an audio offer only through the interactive HTTP path. A browser sends digits using its negotiated DTMF sender |
 | `rtc.phone.history` | Return the participant's own recent entries, optionally before a timestamp |
 
-The transactional event payloads for `rtc.phone.configured` and `rtc.phone.ended` contain a revision or call ID. Media and secrets stay out of those events. Status polling carries ringing, ownership and termination updates. The effective limits of background tabs and closed browsers still apply.
+The transactional event payloads for `rtc.phone.configured` and `rtc.phone.ended` contain a revision or call ID. A call between two temporary logins still produces one end event. Neither account retains a personal call record. Media and secrets stay out of those events. Status polling carries ringing, ownership and termination updates. The effective limits of background tabs and closed browsers still apply.
 
 The phone process runs on the workspace host. For deployments with a media residency policy, the declared RTC media region must also describe that host. The RTC policy is checked on incoming and outgoing calls and during active calls. Operators must separately qualify the carrier's media path. Switching off Calls withdraws the organization's published lines at the next service sweep. History expires on schedule even after the phone executable is removed.
 
 ### Choosing the route
 
 [Number resolution](../../modules/rtc/server/phone-routing.ts) recognizes a local extension first. For public calls, normalize international numbers with +, 00 or a bare country code before evaluating the prefix policy. A US region accepts ten-digit national numbers and a China region accepts eleven-digit mobile numbers. Otherwise it requires an eligible outbound line with an allowed destination prefix and compatible numbering scheme. The page offers the first matching line in administrator preference order. An API request with several eligible lines must specify one explicitly. Unsupported service codes and known restricted prefixes are denied. Do not rely on the built-in list as a complete country-specific numbering plan.
+
+The [installed team](../decisions/0138-industry-members.md) initializes available numbers once, preserving earlier assignments and office routing prefixes. The phone revision records which members have already received a suggestion, so removing an extension is durable. The administrator edits one list of employees. Activation preserves the current assignment. Cleanup releases numbers for deleted members only. `rtc.phone.status` marks temporary accounts with `internalOnly` and indicates unavailable sign-in with `inactive`. Only the server sees grant times. Preparing, starting, answering, transferring and renewing check the current temporary grants for the participants. A changed or missing grant invalidates that route. Temporary participants cannot use or receive a carrier leg. A permanent participant keeps their own history. Temporary participants have no saved phone history.
 
 ### Session lifecycle
 

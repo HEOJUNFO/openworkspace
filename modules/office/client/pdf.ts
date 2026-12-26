@@ -1,20 +1,24 @@
 import { translate } from "@open-workspace/client-core/i18n";
+import { templateById } from "./templates";
+import { prepareStarter, starterLocale } from "./starter-locale";
+import { loadPdfTexts } from "./pdf-texts";
 import { createElement } from "react";
 import { UniverPdfsExchangeClientPlugin } from "@univerjs-pro/pdfs-exchange-client";
 import "@univerjs-pro/pdfs-exchange-client/facade";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, FilePlus2, Highlighter, ImagePlus, MousePointer2, Pencil, Printer,
-  Strikethrough, Type, Underline,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Eye, FilePlus2, Highlighter, ImagePlus, LayoutGrid, MousePointer2, Pencil, Printer,
+  Strikethrough, TextCursorInput, Type, Underline,
 } from "@open-workspace/client-core/ui/icons";
 import {
   HorizontalAlign, ICommandService, ImageSourceType, IUndoRedoService, IUniverInstanceService, UniverInstanceType,
-  type DocumentDataModel,
+  type DocumentDataModel, type Injector,
 } from "@univerjs/core";
 import {
   ApplyPdfHistoryCommand, ApplyPdfMutationBatchMutation, composePdfEditorSessionState, emuToPt, getPdfsEmptySnapshot,
   isSemanticEditableObject, PdfEditorMutationReason, PdfEditorMutationSource, PdfEditorToolMode, pdfEditTextAction,
-  PdfListPresetId, PdfObjectType, PdfTextAnchor, pdfUpdateParagraphStyleAction, pdfUpdateTextStyleAction, ptToEmu,
-  UniverPdfsPlugin, type IPdfEditorMutationBatch, type IPdfEditorSession, type IPdfParagraph, type IPdfTextObject,
+  PDF_EDITOR_DEFAULT_INK_COLOR, PdfListPresetId, PdfObjectType, PdfTableCellVerticalAlign, resolvePdfTableCellStyle,
+  PdfTextAnchor, pdfUpdateParagraphStyleAction, pdfUpdateTextStyleAction, ptToEmu,
+  UniverPdfsPlugin, type IPdfEditorMutationBatch, type IPdfEditorSession, type IPdfParagraph, type IPdfTableCellStyle, type IPdfTextObject,
   type PdfDocumentModel, type PdfEditorMutation,
 } from "@univerjs-pro/pdfs";
 import { UniverPdfEditorPlugin } from "@univerjs-pro/pdfs-editor";
@@ -26,7 +30,8 @@ import {
 } from "@univerjs-pro/pdfs-ui";
 import { DocSelectionManagerService, UniverDocsPlugin } from "@univerjs/docs";
 import { AlignOperationCommand, UniverDocsUIPlugin } from "@univerjs/docs-ui";
-import { CopyCommand, CutCommand, PasteCommand, UniverUIPlugin } from "@univerjs/ui";
+import { ColorPicker } from "@univerjs/design";
+import { connectInjector, CopyCommand, CutCommand, PasteCommand, UniverUIPlugin } from "@univerjs/ui";
 import "@univerjs/docs-ui/lib/index.css";
 import "@univerjs-pro/pdfs-ui/lib/index.css";
 import "@univerjs-pro/pdfs-print/lib/index.css";
@@ -42,6 +47,8 @@ import { watchPermissionAlerts } from "./permission-alerts";
 import { createProUniver } from "./pro";
 import { rebindSnapshotUnitId } from "./snapshot-unit";
 import { syncEditorTheme } from "./theme";
+import { nativePanel } from "./NativeMenu";
+import { selectionMenu, selectionTools, type SelectionTools } from "./SelectionMenu";
 import { TableGridPicker } from "./TableGridPicker";
 import type { EditorContext, EditorSession, MountEditor } from "./session";
 import {
@@ -135,7 +142,7 @@ type PdfAlignTarget =
 
 type PdfViewFlag = "showOrganizer" | "showAnnotations" | "continuousScroll";
 
-export interface PdfSession extends EditorSession {
+export interface PdfSession extends EditorSession, SelectionTools {
   /** Inserts an image from a URL, data URL, or Drive part into the currently active page. */
   addImage: (source: string, fromDrivePart?: boolean) => Promise<unknown>;
   /** Returns the currently selected text box, paragraph, list, or table cell target for horizontal alignment. */
@@ -150,7 +157,9 @@ export interface PdfSession extends EditorSession {
   hasFlippableSelection: () => boolean;
   /** Whether anything is currently selected for deletion. */
   hasDeletableSelection: () => boolean;
-  /** Active PDF tool mode (Select, Highlight, Underline, Strikethrough, Draw). */
+  injector: Injector;
+  inkColor: () => string;
+  selectedTable: () => { cell?: IPdfTableCellStyle } | undefined;
   toolMode: () => PdfEditorToolMode;
   /** Current boolean state of one PDF view toggle. */
   viewFlag: (key: PdfViewFlag) => boolean;
@@ -390,8 +399,13 @@ export const mount: MountEditor<PdfSession> = async (container, file, data, opti
     const loaded = together && await together.loadUnit(univer, "pdf", file.id, !options.view) ? api.getPdf(file.id) : null;
     if (together && !loaded) throw new Error(translate("office.loadFailure.pdf", locale));
     const initial = getPdfsEmptySnapshot(file.id, file.name);
-    if (!together && !data && file.templateId) {
-      await (await import("./pdf-starters")).preparePdf(initial, file.templateId);
+    const template = !together && !data ? templateById(file.templateId) : undefined;
+    if (template?.kind === "pdf") {
+      await prepareStarter(locale, async () => {
+        const { uiLocale } = await starterLocale(file.id, locale);
+        const [starters, text] = await Promise.all([import("./pdf-starters"), loadPdfTexts(uiLocale)]);
+        await starters.preparePdf(initial, template.id, text, uiLocale);
+      });
     }
     const pdf = loaded || api.createPdf({ ...(data ? rebindSnapshotUnitId(data as Data, file.id) : initial), id: file.id, name: file.name });
     const injector = univer.__getInjector();
@@ -490,8 +504,10 @@ export const mount: MountEditor<PdfSession> = async (container, file, data, opti
       return Boolean(state && resolveSelectedOverlay(state));
     };
 
+    const tools = selectionTools(injector);
     return {
-      api, commands: commandBridge(univer),
+      selectionTab: tools.selectionTab,
+      api, injector, commands: commandBridge(univer),
       ...(collaboration ? { collaboration } : {}),
       prepareSave() { void runtime?.commitCanvasEdit(file.id); },
       selectionFormat() {
@@ -500,10 +516,11 @@ export const mount: MountEditor<PdfSession> = async (container, file, data, opti
       },
       watchSelection(acted) {
         if (!runtime) return () => {};
+        const stopTools = tools.watchSelection(acted);
         const subscription = runtime.changed$.subscribe((event) => {
           if (event.unitId === file.id) acted();
         });
-        return () => subscription.unsubscribe();
+        return () => { stopTools(); subscription.unsubscribe(); };
       },
       focusPassage({ anchor }) {
         if (anchor.kind !== "page" || !runtime) return false;
@@ -540,11 +557,13 @@ export const mount: MountEditor<PdfSession> = async (container, file, data, opti
         exports: {
           pdf: async () => {
             await runtime?.commitCanvasEdit(file.id);
-            if (together) {
-              await collaboration?.flush();
-              return api.exportPdfByUnitIdAsync(file.id);
-            }
-            return api.exportPdfBySnapshotAsync(pdf.save());
+            if (together) await collaboration?.flush();
+            const result = together
+              ? await api.exportPdfByUnitIdAsync(file.id)
+              : await api.exportPdfBySnapshotAsync(pdf.save());
+            // The print dialog uses the browser's fonts when Exchange cannot render the text.
+            if (!result && can(file, "canPrint")) throw new Error(translate("office.pdf.exportFailedPrint", locale));
+            return result;
           },
         },
       },
@@ -675,6 +694,17 @@ export const mount: MountEditor<PdfSession> = async (container, file, data, opti
         const state = getSessionState();
         return Boolean(state && state.selection.anchors.length > 0);
       },
+      inkColor: () => runtime?.getStateParts(file.id)?.local.inkColor ?? PDF_EDITOR_DEFAULT_INK_COLOR,
+      selectedTable: () => {
+        const state = getSessionState();
+        if (!editable || !state) return;
+        const table = resolveSelectedOverlay(state)?.object;
+        if (table?.type !== PdfObjectType.TABLE) return;
+        const anchor = state.selection.anchors.find(item => item.id === state.selection.primaryAnchorId) ?? state.selection.anchors[0];
+        const cellId = anchor && "cellId" in anchor ? anchor.cellId : undefined;
+        const cell = table.cells.find(item => item.id === cellId);
+        return { cell: cell && resolvePdfTableCellStyle(table, cell) };
+      },
       toolMode: () => runtime?.getStateParts(file.id)?.local.mode ?? PdfEditorToolMode.SELECT,
       viewFlag: (key) => Boolean(runtime?.getStateParts(file.id)?.ephemeral.view?.[key]),
     };
@@ -690,7 +720,8 @@ type Context = EditorContext<PdfSession>;
 // Commands of the PDF plugins, by ID.
 const commands = {
   print: "pdf.operation.print",
-  toolMode: "pdf.operation.set-tool-mode",
+  toolMode: "pdf.command.set-tool-mode",
+  pageView: "pdf.command.set-page-view",
   toggleView: "pdf.operation.toggle-view",
   inspector: "pdf.operation.toggle-inspector",
   insertImage: "pdf.command.insert.image",
@@ -699,11 +730,16 @@ const commands = {
   flip: "pdf.command.flip-selection",
   rotate: "pdf.command.rotate-image-selection",
   clearInk: "pdf.command.clear-active-page-ink",
+  inkColor: "pdf.command.set-ink-color",
+  cellStyle: "pdf.command.set-table-cell-style",
+  cellFill: "pdf.command.set-table-cell-fill",
 } as const;
 
 // The SDK's editing modes that work on existing content, in the order of Adobe Acrobat's comment tools.
 const modes = [
   { mode: PdfEditorToolMode.SELECT, label: "Select", icon: MousePointer2 },
+  { mode: PdfEditorToolMode.TEXT, label: "Text mode", icon: TextCursorInput },
+  { mode: PdfEditorToolMode.VIEW, label: "View mode", icon: Eye },
   { mode: PdfEditorToolMode.HIGHLIGHT, label: "Highlight", icon: Highlighter },
   { mode: PdfEditorToolMode.UNDERLINE, label: "Underline", icon: Underline },
   { mode: PdfEditorToolMode.STRIKEOUT, label: "Strikethrough", icon: Strikethrough },
@@ -737,19 +773,41 @@ const alignIcons = {
 
 const execute = (command: { id: string }, params?: object) => ({ session }: Context) => session.commands.execute(command.id, params);
 
+// The organizer still accepts page changes, but there is no active canvas to edit.
+const organizing = ({ session }: Context) => session.viewFlag("showOrganizer");
+const needsCanvas = (context: Context) => organizing(context) && "selection" as const;
+
+const needsEdit = ({ session, file }: Context) => !can(file, "canEdit") ? "access" as const
+  : session.toolMode() === PdfEditorToolMode.VIEW && "selection" as const;
+const needsEditableCanvas = (context: Context) => needsCanvas(context) || needsEdit(context);
+const needsCell = (context: Context) => needsEditableCanvas(context) || (!context.session.selectedTable()?.cell && "selection" as const);
+
+const needsAlign = (context: Context) => needsEditableCanvas(context) || (!context.session.alignTarget() && "selection" as const);
+const needsJustify = (context: Context) => {
+  const target = context.session.alignTarget();
+  if (needsEditableCanvas(context) || !target) return "selection" as const;
+  return target.kind === "textbox" ? ("unsupported" as const) : false;
+};
+
+function colorPanel(session: PdfSession, command: string, value: (session: PdfSession) => string | undefined) {
+  if (!session.commands.has(command)) return;
+  const Picker = connectInjector(ColorPicker, session.injector);
+  return ({ session: current }: Context, close: () => void) => createElement(Picker, {
+    value: value(current),
+    onChange: (value: string) => {
+      close();
+      void current.commands.execute(command, { value });
+    },
+  });
+}
+
 // Google has no PDF editor, so the menus keep the arrangement of Docs and Slides and add the SDK's PDF tools.
 export function menus(session: PdfSession): MenuGroup<Context>[] {
   const command = (id: string, label: string, target: CommandRef, extra?: Parameters<typeof commandEntry<PdfSession>>[4]) =>
     commandEntry(session, id, label, target, extra);
-  const needsAlign = ({ session: current }: Context) => !current.alignTarget() && ("selection" as const);
-  const needsJustify = ({ session: current }: Context) => {
-    const target = current.alignTarget();
-    if (!target) return "selection" as const;
-    return target.kind === "textbox" ? ("unsupported" as const) : false;
-  };
-  const needsImage = ({ session: current }: Context) => !current.hasSelectedImage() && ("selection" as const);
-  const needsOverlay = ({ session: current }: Context) => !current.hasSelectedOverlay() && ("selection" as const);
-  const needsFlippable = ({ session: current }: Context) => !current.hasFlippableSelection() && ("selection" as const);
+  const needsImage = (context: Context) => needsEditableCanvas(context) || (!context.session.hasSelectedImage() && "selection" as const);
+  const needsOverlay = (context: Context) => needsEditableCanvas(context) || (!context.session.hasSelectedOverlay() && "selection" as const);
+  const needsFlippable = (context: Context) => needsEditableCanvas(context) || (!context.session.hasFlippableSelection() && "selection" as const);
 
   return [
     fileMenu<PdfSession>({
@@ -758,22 +816,23 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
       print: commandRun(session, commands.print),
     }),
     { id: "edit", label: "Edit", entries: [
-      ...undoRedo<PdfSession>(),
+      ...undoRedo<PdfSession>().map(entry => entry === "separator" ? entry : { ...entry, blocked: needsEdit }),
       "separator",
-      command("edit.cut", "Cut", CutCommand, { shortcut: "Mod+X" }),
+      command("edit.cut", "Cut", CutCommand, { shortcut: "Mod+X", blocked: needsEdit }),
       command("edit.copy", "Copy", CopyCommand, { shortcut: "Mod+C" }),
-      command("edit.paste", "Paste", PasteCommand, { shortcut: "Mod+V" }),
+      command("edit.paste", "Paste", PasteCommand, { shortcut: "Mod+V", blocked: needsEdit }),
       "separator",
       command("edit.delete", "Delete", commands.deleteSelection, {
-        blocked: ({ session: current }) => !current.hasDeletableSelection() && "selection",
+        blocked: context => needsEdit(context) || (!context.session.hasDeletableSelection() && "selection"),
       }),
       "separator",
+      command("edit.search", "Find", "pdf.operation.open-search", { shortcut: "Mod+F", blocked: needsCanvas }),
       unavailable("edit.find", "Find and replace", "unsupported", "Mod+Shift+H"),
     ] },
     { id: "view", label: "View", entries: [
-      command("view.organizer", "Page thumbnails", commands.toggleView, { params: { key: "showOrganizer" }, checked: ({ session: current }) => current.viewFlag("showOrganizer") }),
-      command("view.annotations", "Annotations", commands.toggleView, { params: { key: "showAnnotations" }, checked: ({ session: current }) => current.viewFlag("showAnnotations") }),
-      command("view.continuous", "Continuous scrolling", commands.toggleView, { params: { key: "continuousScroll" }, checked: ({ session: current }) => current.viewFlag("continuousScroll") }),
+      command("view.organizer", "Organize pages", commands.pageView, { checked: organizing }),
+      command("view.annotations", "Annotations", commands.toggleView, { params: { key: "showAnnotations" }, blocked: needsCanvas, checked: ({ session: current }) => current.viewFlag("showAnnotations") }),
+      command("view.continuous", "Continuous scrolling", commands.toggleView, { params: { key: "continuousScroll" }, blocked: needsCanvas, checked: ({ session: current }) => current.viewFlag("continuousScroll") }),
       command("view.inspector", "Properties panel", commands.inspector),
       unavailable("view.comments", "Comments", "unsupported"),
       "separator",
@@ -781,13 +840,13 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
       fullScreen<PdfSession>(),
     ] },
     { id: "insert", label: "Insert", entries: [
-      { id: "insert.image", label: "Image", children: [
+      { id: "insert.image", label: "Image", blocked: needsEditableCanvas, children: [
         command("insert.image.upload", "Upload from computer", commands.insertImage),
         driveImageEntry<PdfSession>((current, part) => current.addImage(part, true)),
       ] },
-      command("insert.text", "Text box", PdfInsertTextBoxCommand),
-      command("insert.paragraph", "Paragraph", PdfInsertParagraphCommand),
-      { id: "insert.list", label: "List", children: [
+      command("insert.text", "Text box", PdfInsertTextBoxCommand, { blocked: needsEditableCanvas }),
+      command("insert.paragraph", "Paragraph", PdfInsertParagraphCommand, { blocked: needsEditableCanvas }),
+      { id: "insert.list", label: "List", blocked: needsEditableCanvas, children: [
         {
           id: "insert.list.bullet", label: "Bulleted list", layout: "grid",
           run: session.commands.has(PdfInsertListCommand.id) ? execute(PdfInsertListCommand, { value: PdfListPresetId.UNORDERED_DISC }) : undefined,
@@ -807,7 +866,7 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
         },
       ] },
       {
-        id: "insert.table", label: "Table", reason: "plugin",
+        id: "insert.table", label: "Table", reason: "plugin", blocked: needsEditableCanvas,
         panel: session.commands.has(PdfInsertTableCommand.id)
           ? ({ session: current }, close) => createElement(TableGridPicker, {
             onClose: close,
@@ -815,11 +874,13 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
           })
           : undefined,
       },
-      command("insert.divider", "Horizontal line", PdfInsertDividerCommand),
+      command("insert.divider", "Horizontal line", PdfInsertDividerCommand, { blocked: needsEditableCanvas }),
       "separator",
-      command("insert.page", "Page", PdfInsertPageCommand),
+      command("insert.page", "Page", PdfInsertPageCommand, { blocked: needsEdit }),
     ] },
-    { id: "format", label: "Format", entries: [
+    // The inline PDF editor follows aria-controls back to this trigger before deciding whether to commit on blur.
+    { id: "format", label: "Format", triggerData: { "data-u-comp": "ribbon-header-menu" }, entries: [
+      selectionMenu("format.text", "Text", "pdf.ribbon.text", ["doc.command.align-action", "pdf.operation.toggle-inspector"]),
       { id: "format.alignment", label: "Align", blocked: needsAlign, children: [
         { id: "format.align.left", label: "Left", blocked: needsAlign, checked: ({ format }) => format.align === "left", run: ({ session: current }) => current.alignText("left") },
         { id: "format.align.center", label: "Center", blocked: needsAlign, checked: ({ format }) => format.align === "center", run: ({ session: current }) => current.alignText("center") },
@@ -827,7 +888,29 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
         { id: "format.align.justify", label: "Justified", blocked: needsJustify, checked: ({ format }) => format.align === "justify", run: ({ session: current }) => current.alignText("justify") },
       ] },
       "separator",
+      { id: "format.table", label: "Table",
+        blocked: context => needsEditableCanvas(context) || (!context.session.selectedTable() && "selection"),
+        children: [
+          { id: "format.table.theme", label: "Table theme", reason: "plugin", panel: nativePanel(session, "pdf.table.theme-gallery") },
+          { id: "format.table.vertical", label: "Vertical alignment", blocked: needsCell, children: [
+            { value: PdfTableCellVerticalAlign.TOP, label: "Top" },
+            { value: PdfTableCellVerticalAlign.MIDDLE, label: "Middle" },
+            { value: PdfTableCellVerticalAlign.BOTTOM, label: "Bottom" },
+          ].map(({ value, label }) => command(`format.table.vertical.${value}`, label, commands.cellStyle, {
+            params: { verticalAlign: value }, blocked: needsCell,
+            checked: ({ session }) => session.selectedTable()?.cell?.verticalAlign === value,
+          })) },
+          {
+            id: "format.table.fill", label: "Cell background", reason: "plugin", blocked: needsCell,
+            panel: colorPanel(session, commands.cellFill, current => {
+              const color = current.selectedTable()?.cell?.fill?.color;
+              return typeof color === "string" ? color : undefined;
+            }),
+          },
+        ],
+      },
       { id: "format.image", label: "Image", blocked: needsImage, children: [
+        command("format.image.replace", "Replace image", "pdf.command.replace-image-selection", { blocked: needsImage }),
         command("format.image.rotate-clockwise", "Rotate clockwise 90°", commands.rotate, { params: { direction: "right" }, blocked: needsImage }),
         command("format.image.rotate-counter", "Rotate counter-clockwise 90°", commands.rotate, { params: { direction: "left" }, blocked: needsImage }),
         "separator",
@@ -847,10 +930,14 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
     ] },
     { id: "tools", label: "Tools", entries: [
       ...modes.map(({ mode, label }) => command(`tools.mode.${mode}`, label, commands.toolMode, {
-        params: { mode },
-        checked: ({ session: current }) => current.toolMode() === mode,
+        params: { mode }, blocked: needsCanvas,
+        checked: (context) => !organizing(context) && context.session.toolMode() === mode,
       })),
-      command("tools.clear-ink", "Clear drawings on this page", commands.clearInk),
+      {
+        id: "tools.ink-color", label: "Ink color", reason: "plugin", blocked: needsCanvas,
+        panel: colorPanel(session, commands.inkColor, current => current.inkColor()),
+      },
+      command("tools.clear-ink", "Clear drawings on this page", commands.clearInk, { blocked: needsEditableCanvas }),
       "separator",
       notificationSettingsEntry<PdfSession>(),
       accessibilityEntry<PdfSession>(),
@@ -861,27 +948,25 @@ export function menus(session: PdfSession): MenuGroup<Context>[] {
 
 export function toolbar(session: PdfSession): ToolEntry<Context>[] {
   const run = (target: CommandRef, params?: object) => commandRun(session, target, params);
-  const needsAlign = ({ session: current }: Context) => !current.alignTarget() && ("selection" as const);
-  const needsJustify = ({ session: current }: Context) => {
-    const target = current.alignTarget();
-    if (!target) return "selection" as const;
-    return target.kind === "textbox" ? ("unsupported" as const) : false;
-  };
   return [
-    ...historyTools<PdfSession>(),
+    ...historyTools<PdfSession>().map(entry => entry === "separator" ? entry : { ...entry, blocked: needsEdit }),
     { type: "button", id: "tool.print", label: "Print", icon: Printer, run: run(commands.print) },
     "separator",
     zoomTool<PdfSession>(),
+    {
+      type: "button", id: "tool.organizer", label: "Organize pages", icon: LayoutGrid, showLabel: true,
+      active: organizing, run: run(commands.pageView), reason: "plugin",
+    },
     "separator",
     ...modes.map(({ mode, label, icon }): ToolEntry<Context> => ({
       type: "button", id: `tool.mode.${mode}`, label, icon,
-      active: ({ session: current }) => current.toolMode() === mode,
+      active: (context) => !organizing(context) && context.session.toolMode() === mode, blocked: needsCanvas,
       run: run(commands.toolMode, { mode }),
     })),
     "separator",
-    { type: "button", id: "tool.text", label: "Text box", icon: Type, showLabel: true, run: execute(PdfInsertTextBoxCommand) },
-    { type: "button", id: "tool.image", label: "Image", icon: ImagePlus, showLabel: true, run: run(commands.insertImage) },
-    { type: "button", id: "tool.page", label: "Page", icon: FilePlus2, showLabel: true, run: execute(PdfInsertPageCommand) },
+    { type: "button", id: "tool.text", label: "Text box", icon: Type, showLabel: true, run: execute(PdfInsertTextBoxCommand), blocked: needsEditableCanvas },
+    { type: "button", id: "tool.image", label: "Image", icon: ImagePlus, showLabel: true, run: run(commands.insertImage), blocked: needsEditableCanvas },
+    { type: "button", id: "tool.page", label: "Page", icon: FilePlus2, showLabel: true, run: execute(PdfInsertPageCommand), blocked: needsEdit },
     "separator",
     {
       type: "menu", id: "tool.align", label: "Align", icon: AlignLeft,

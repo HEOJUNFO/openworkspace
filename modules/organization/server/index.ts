@@ -74,6 +74,7 @@ import { createPrivacySettings, privacySettings } from "./privacy.ts";
 import { createScimDirectory } from "./scim-directory.ts";
 import { consumesSeat, createSeatManagement, seatSettings, type SeatManagement } from "./seats.ts";
 import { starterTeams } from "./starter-team.ts";
+import { activeStarterMembers, demoSharing } from "./demo-sharing.ts";
 import { createStarterPacks, starterPackStep } from "./starter-packs.ts";
 import { createTrustedDomains, trustedDomainSettings } from "./trusted-domains.ts";
 import { ORGANIZATION_REPOSITORY, type AcceptedDestination, type InvitationFor, type OrganizationRepository } from "./repository.ts";
@@ -849,13 +850,15 @@ export function organizationCapabilities(repository: OrganizationRepository, opt
       options.adminPrivileges?.invalidate(context.workspace);
       return updated;
     }),
-    capability<{ userId: string }>({
+    capability<{ userId: string; onlyIfUnclaimed?: boolean }>({
       ...command, ...admin, id: "organization.member.remove", idempotent: true, effect: "destructive",
       acts: [{ act: "remove_member", resource: "organization.member" }],
       description: "Removes someone from the organization. Their account stays, as do the files they own here; they lose every access the membership gave them (AUTH-10). Department administrators with people.manage may remove non-admin members in their scope.",
-      input: { type: "object", required: ["userId"], additionalProperties: false, properties: { userId } },
+      input: { type: "object", required: ["userId"], additionalProperties: false, properties: {
+        userId, onlyIfUnclaimed: { type: "boolean", description: "Only remove an unclaimed starter account. Other members are treated as absent." },
+      } },
       output: { type: "object", required: ["removed"], properties: { removed: { type: "string" } } },
-    }, async ({ userId: target }, context) => {
+    }, async ({ userId: target, onlyIfUnclaimed }, context) => {
       let touchedDepts: string[] = [];
       await repository.atomically(async (store) => {
         if (!isOrgAdmin(context)) {
@@ -863,6 +866,11 @@ export function organizationCapabilities(repository: OrganizationRepository, opt
             store, context, target, "people.manage",
             "Only organization administrators or department administrators with people.manage over this member's primary department can remove them.",
           );
+        }
+        // A member may have activated their account after cleanup read the original roster.
+        if (onlyIfUnclaimed) {
+          const member = await store.member(context.workspace, target);
+          if (!member || !isStarterTeamMember(member)) throw new WorkspaceError("not_found", "No unclaimed team member found.");
         }
         await check.change(store, context, target, { remove: true });
         const depts = await store.memberDepartments(context.workspace, target);
@@ -1526,6 +1534,19 @@ export const organization: ServerModule = {
     services.provide(MEMBERSHIPS, {
       registerDuties(provider) { duties.push(provider); },
       ...memberships,
+      async starterMemberIds(workspace, packId, spaceId) {
+        const pack = await repository.starterPack(workspace, packId);
+        const team = pack?.resources.team;
+        if (pack?.status !== "applied" || !team?.spaceId || team.spaceId !== spaceId) return;
+        return (await activeStarterMembers(repository, workspace, [pack])).map(m => m.userId);
+      },
+      async starterRoster(workspace, now) {
+        const installed = await repository.starterPacks(workspace);
+        const members = await activeStarterMembers(repository, workspace, installed);
+        if (!members.length) return [];
+        const grants = await services.find(ACCOUNT_PROVISIONING)?.sampleAccessTimes?.(members.map(m => m.userId), now);
+        return members.map(m => ({ ...m, since: grants?.get(m.userId) }));
+      },
       memberDisplay: departed.memberDisplay,
       memberLabels: departed.memberLabels,
       memberIds: async (workspace) => (await repository.members(workspace)).map((entry) => entry.userId),
@@ -1871,10 +1892,11 @@ export const organization: ServerModule = {
     const privacy = createPrivacySettings({ configuration, events, adminPrivileges });
     services.provide(MINIMUM_GROUP_SIZE, privacy.port);
     const starterPacks = createStarterPacks({
+      demos: context.config.auth === "accounts" ? demoSharing(repository) : undefined,
       repository, leases: services.find(SHARED_LEASES),
       organizationLanguage: localization && (async workspace => String((await localization.defaultLanguage(workspace)).value)),
       teams: starterTeams({
-        repository, registry: () => services.find(CAPABILITIES),
+        repository, seats: seatManagement, registry: () => services.find(CAPABILITIES),
         authorization: () => services.find(AUTHORIZATION),
         provisioning: () => services.find(ACCOUNT_PROVISIONING),
         localChat: async workspace => await chatSpaces()?.supportsSampleTeam?.(workspace) ?? false,

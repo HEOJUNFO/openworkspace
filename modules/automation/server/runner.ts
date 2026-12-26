@@ -352,7 +352,8 @@ export function startRunner(options: RunnerOptions) {
     await store.putDocumentFlow(next);
   }
 
-  async function end(run: DocumentRun, state: DocumentRun["state"], error?: FlowRunError, wait?: FlowStepWait, awaiting?: FlowStepAwait) {
+  /** `startedWith` is the input this pass read, as JSON. A run that would end with another goes on with that instead. */
+  async function end(run: DocumentRun, state: DocumentRun["state"], error?: FlowRunError, wait?: FlowStepWait, awaiting?: FlowStepAwait, startedWith?: string): Promise<DocumentRun> {
     const { reason: _reason, ...kept } = run;
     const why = wait?.reason ?? awaiting?.reason ?? (error?.message?.startsWith("paused_schema_drift:") ? "paused_schema_drift" : undefined);
     // A run that waits says what for; schema-drift stops also record paused_schema_drift as their reason.
@@ -361,8 +362,16 @@ export function startRunner(options: RunnerOptions) {
     // An employee's proposal affects only that delivery. Only failures need the latest pause settings.
     const trackFailures = run.mode === "live" && !run.reportProposer;
     const limits = trackFailures && state === "failed" ? await options.limits(run.workspace) : undefined;
-    await repository.atomically(run.workspace, async (store) => {
+    const { endedAt: _endedAt, ...going } = ended;
+    const goesOn = await repository.atomically(run.workspace, async (store) => {
       await store.putDocumentRun(ended);
+      if (state === "done" && startedWith !== undefined) {
+        const latest = await store.documentRun(run.workspace, run.id);
+        if (latest && JSON.stringify(latest.input) !== startedWith) {
+          await store.putDocumentRun({ ...going, state: "waiting" });
+          return true;
+        }
+      }
       const type = state === "done" ? flowEvents.completed.type : state === "failed" ? flowEvents.failed.type : state === "cancelled" ? flowEvents.cancelled.type : undefined;
       if (type) await events.publish(runContext(run, run.id), type, eventOf(ended), { subject: run.id });
       if (state === "waiting" && wait) await events.publish(runContext(run, run.id), flowEvents.waiting.type, { ...eventOf(ended), for: wait.for, connection: wait.connection }, { subject: run.id });
@@ -385,7 +394,12 @@ export function startRunner(options: RunnerOptions) {
           await store.putDocumentFlow(rest);
         }
       }
+      return false;
     });
+    if (goesOn) {
+      await wake(run.workspace, run.id);
+      return { ...going, state: "waiting" };
+    }
     if (["done", "failed", "cancelled"].includes(state)) {
       await options.audit?.add({
         id: randomUUID(),
@@ -480,6 +494,7 @@ export function startRunner(options: RunnerOptions) {
         return { state: (await end(kept, "failed", { code: "unauthenticated", message: refused, hint: `An administrator can turn ${kept.actor.name} on again in Admin › Security, or turn the flow on as another account; then resume the run.` })).state };
       }
       let run: DocumentRun = { ...kept, state: "running", task: task.id };
+      const startedWith = JSON.stringify(kept.input);
       await repository.atomically(run.workspace, async (store) => {
         await store.putDocumentRun(run);
         if (kept.state === "queued") await events.publish(runContext(run, run.id), flowEvents.started.type, eventOf(run), { subject: run.id });
@@ -1049,7 +1064,7 @@ export function startRunner(options: RunnerOptions) {
         }
         throw problem;
       }
-      run = await end(run, "done");
+      run = await end(run, "done", undefined, undefined, undefined, startedWith);
       return { state: run.state, context: state.context };
     },
   });

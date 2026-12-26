@@ -1,6 +1,8 @@
 import { browserRoutes, PROOF_HEADER, PROOF_NONCE_HEADER, PROOF_TYPE, type BrowserView, type JsonWebKeyLike } from "@open-workspace/core/protection";
 import type { PasskeyCreation, PasskeyRequest } from "@open-workspace/core/accounts";
 import { createPasskey, getPasskey } from "@open-workspace/client-core/own-account";
+import { translate } from "@open-workspace/client-core/i18n";
+import { BrowserActionError } from "./browser-error";
 
 /*
  * This browser's key for protected files (EN2, decision 0044). The page makes an ECDSA P-256 key WebCrypto cannot
@@ -110,7 +112,10 @@ async function call<T>(route: string, method: "GET" | "POST", body?: object, pro
   if (signed) headers[PROOF_HEADER] = signed;
   const response = await originalFetch(url, { method, headers, credentials: "same-origin", ...(body ? { body: JSON.stringify(body) } : {}) });
   const answer = await response.json().catch(() => ({})) as T & { message?: string };
-  if (!response.ok) throw new Error(answer.message ?? `The workspace server answered ${response.status}.`);
+  if (!response.ok) {
+    const message = translate("identity.browsers.serverError", undefined, { status: response.status });
+    throw new BrowserActionError(message, { cause: answer.message });
+  }
   return answer;
 }
 
@@ -123,8 +128,8 @@ export async function currentBrowser(): Promise<BrowserView | null> {
 /** What the browser calls itself, as a person reads it: its name and its system. */
 export function describe(): { name: string; system: string } {
   const agent = navigator.userAgent;
-  const name = /Edg\//.test(agent) ? "Edge" : /Firefox\//.test(agent) ? "Firefox" : /Chrome\//.test(agent) ? "Chrome" : /Safari\//.test(agent) ? "Safari" : "Browser";
-  const system = /Windows/.test(agent) ? "Windows" : /Mac OS X/.test(agent) ? "macOS" : /Android/.test(agent) ? "Android" : /iPhone|iPad/.test(agent) ? "iOS" : /Linux/.test(agent) ? "Linux" : "Unknown system";
+  const name = /Edg\//.test(agent) ? "Edge" : /Firefox\//.test(agent) ? "Firefox" : /Chrome\//.test(agent) ? "Chrome" : /Safari\//.test(agent) ? "Safari" : translate("identity.browsers.generic");
+  const system = /Windows/.test(agent) ? "Windows" : /Mac OS X/.test(agent) ? "macOS" : /Android/.test(agent) ? "Android" : /iPhone|iPad/.test(agent) ? "iOS" : /Linux/.test(agent) ? "Linux" : translate("identity.browsers.unknownSystem");
   return { name, system };
 }
 
@@ -143,14 +148,14 @@ export async function requestApproval(places: { type: string; id: string }[]): P
 /** Verifies the person again in this browser (ENT-023). */
 export async function verifyAgain(): Promise<BrowserView> {
   const kept = await stored();
-  if (!kept) throw new Error("This browser has no key yet.");
+  if (!kept) throw new BrowserActionError(translate("identity.browsers.noKey"));
   return call<BrowserView>(browserRoutes.verify, "POST", await answerFor({ key: kept.key }), true);
 }
 
 /** Revokes another of the person's browsers, from this one (ENT-026). */
 export async function revokeBrowser(key: string): Promise<BrowserView> {
   const answer = await answerFor({ key });
-  if (!("assertion" in answer)) throw new Error("Revoking a browser needs an authenticator you registered before.");
+  if (!("assertion" in answer)) throw new BrowserActionError(translate("identity.browsers.revokeNeedsAuthenticator"));
   const revoked = await call<BrowserView>(browserRoutes.revoke, "POST", { key, ...answer });
   if ((await stored())?.key === key) await forgetKey();
   return revoked;

@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name} (KI)",
+  "office.starter.pending": "Eine Person mit Bearbeitungsrechten muss die Datei erst aus der Vorlage erstellen. Versuchen Sie es gleich noch einmal.",
   "office.author.app": "{name} (App)",
   "office.author.delegated": "{person} über {app} (KI)",
   "office.covers.browser": "Der Deckblattdienst benötigt einen Chromium-Browser (`pnpm covers`).",

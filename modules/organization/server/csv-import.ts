@@ -566,7 +566,7 @@ export function memberCsvImportCapabilities(options: {
       // Enforce organization seat limit (BP38; ORG-BP-001) across projected active non-guest members in hard mode.
       if (seats) {
         const seatPolicy = await seats.policyOf(context.workspace);
-        if (seatPolicy.enforcement === "hard") {
+        if (seatPolicy.limit && seatPolicy.enforcement === "hard") {
           let projectedSeats = existingMembers.filter((m) => consumesSeat(m.role, m.state, m)).length;
           // Count seats freed by rows suspending or demoting existing members first.
           for (const row of validRows) {

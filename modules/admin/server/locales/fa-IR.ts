@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: توقف اضطراری سازمان فعال شد",
   "admin.notify.emergencyStop.activatedBody": "{actor} توقف را به این دلیل فعال کرد: {reason}. اجرای پیش‌دستانهٔ عامل فضای کاری و اصلاحات خودکار AIOps موقتاً متوقف شده‌اند.",
   "admin.notify.emergencyStop.lifted": "توقف اضطراری سازمان لغو شد",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "{actor} توقف را لغو کرد{note}. اجرای پیش‌دستانهٔ عامل فضای کاری و پایش‌های AIOps می‌توانند از سر گرفته شوند.",
   "admin.notify.incident.opened": "رخداد عملیاتی ({severity}): {title}",
   "admin.notify.incident.openedBody": "رخداد مؤلفهٔ {component} به دارندگان مجوز {privilege} ارجاع شد. برای عیب‌یابی، مرکز هشدارها را در کنسول مدیریت باز کنید.",

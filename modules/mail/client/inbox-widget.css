@@ -1,0 +1,105 @@
+.iw { --wk-mark: oklch(from var(--wk-app) clamp(.56, l, .64) min(c, .17) h); }
+.iw :is(b, strong) { font-weight: var(--ow-font-weight-medium); }
+.iw-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iw time { flex: none; color: var(--wk-soft); }
+
+.iw-act { flex: none; display: grid; place-items: center; width: var(--ow-control-height-40); height: var(--ow-control-height-40); padding: 0; border: 0; border-radius: var(--ow-radius-circle); background: none; color: inherit; cursor: pointer; }
+.iw-act:hover:not(:disabled) { background: var(--wk-press); }
+.iw-acts { display: flex; align-items: center; }
+.iw-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.iw-do > .iw-acts { margin-inline-start: auto; color: var(--wk-soft); }
+
+/* How many wait, and who wrote last. */
+.iw-icon { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 14px; margin: -10px; border-radius: var(--ow-radius-12); }
+.iw-icon > .wk-figure { flex: none; width: calc(var(--wk-em) * var(--wk-high)); max-width: 50%; }
+.iw-icon > span:last-child { min-width: 0; max-width: 84px; display: grid; }
+.iw-icon > span:last-child > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk[data-compact] > .iw-icon { flex-direction: column; gap: 4px; }
+
+/* The newest one, and what can be done with it. */
+.iw-from { flex: none; min-width: 0; min-height: 24px; display: flex; align-items: center; gap: 8px; color: var(--wk-soft); font: var(--ow-font-weight-regular) var(--wk-small); }
+.iw-from > time { margin-inline-start: auto; }
+.iw > .wk-title { margin-block-start: 8px; }
+.iw > .wk-text { margin-block-start: 2px; }
+.iw-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-block: auto -8px; }
+.iw-foot > .iw-acts { margin-inline: auto -10px; color: var(--wk-soft); }
+.iw-foot > .wk-note { white-space: nowrap; }
+.wk[data-compact] .iw-foot > .wk-note { display: none; }
+.iw-foot > .wk-note:hover { text-decoration: underline; }
+
+/* Writing takes the card. */
+.iw-reply { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; font: var(--ow-font-weight-regular) var(--wk-small); }
+.iw-reply > p { color: var(--wk-soft); }
+.iw-answer { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.iw-answer textarea { flex: 1; min-height: 0; box-sizing: border-box; width: 100%; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--ow-radius-12); resize: none; background: var(--wk-fill); color: var(--wk-on); font: var(--ow-font-weight-regular) var(--wk-body); }
+.iw-answer textarea::placeholder { color: var(--wk-soft); opacity: 1; }
+.iw-answer textarea:hover { background: var(--wk-press); }
+.iw-answer textarea:focus-visible { outline: 2px solid var(--ow-color-focus-ring); outline-offset: -1px; background: var(--wk-tile); }
+.iw-reply .iw-answer { gap: 8px; }
+
+/* Side by side, divided by a line. */
+.iw-cards { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+.iw-cards > li { position: relative; min-width: 0; display: flex; flex-direction: column; }
+.iw-cards > li + li::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: -20px; border-inline-start: 1px solid var(--wk-line); }
+.iw-open { position: absolute; inset: -6px -8px; border-radius: var(--ow-radius-12); }
+.iw-cards strong { margin-block: 8px 2px; }
+.iw-cards > li:not([data-unread]) strong { font-weight: var(--ow-font-weight-regular); }
+.iw-cards > li:hover strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.iw-cards .iw-acts { position: relative; z-index: 1; width: max-content; margin: auto 0 -8px -10px; color: var(--wk-soft); }
+[data-compact] > .iw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+[data-compact] > .iw-cards > li + li::before { inset-inline-start: -14px; }
+
+/* The letters on one side, the open one on the other. */
+.iw-desk { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 300px) minmax(0, 1fr); gap: 24px; }
+.iw-list { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.iw-list > li { flex: 0 1 61px; min-height: 0; display: grid; }
+.iw-list button { min-width: 0; display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 12px; border: 0; border-radius: var(--ow-radius-12); background: none; color: inherit; text-align: start; cursor: pointer; }
+.iw-list button:hover { background: var(--wk-fill); }
+.iw-list button[aria-pressed="true"] { background: var(--wk-fill); }
+.iw-list i { width: 8px; height: 8px; border-radius: var(--ow-radius-circle); }
+.iw-list [data-unread] i { background: var(--wk-mark); }
+.iw-list span { min-width: 0; display: grid; }
+.iw-list :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iw-list b { font: var(--ow-font-weight-regular) var(--wk-body); }
+.iw-list [data-unread] b { font-weight: var(--ow-font-weight-medium); }
+.iw-list :is(small, time) { color: var(--wk-soft); font: var(--ow-font-weight-regular) var(--wk-small); }
+.iw-sheet-paper { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding-inline-start: 28px; border-inline-start: 1px solid var(--wk-line); }
+.iw-sheet-paper > header { flex: none; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.iw-sheet-paper > header > span:last-child { min-width: 0; display: grid; }
+.iw-sheet-paper header :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iw-sheet-paper header b { font: var(--ow-font-weight-medium) var(--wk-body); }
+.iw-sheet-paper header small { color: var(--wk-soft); font: var(--ow-font-weight-regular) var(--wk-small); }
+.iw-title { flex: none; font: var(--ow-font-weight-regular) var(--wk-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iw-title:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.iw-body { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-block-end: 18px; font: var(--ow-font-weight-regular) var(--wk-body); mask-image: linear-gradient(var(--ow-palette-neutral-1000) calc(100% - 26px), transparent); }
+.iw-body:focus-visible { outline: 2px solid var(--ow-color-focus-ring); border-radius: var(--ow-radius-8); }
+.iw-body > p { white-space: pre-line; overflow-wrap: anywhere; }
+.iw-body > p + p { margin-block-start: 7px; }
+.iw-sheet-paper > .iw-do { flex: none; }
+/* Whoever gets it is named in full. */
+.iw-to { flex: none; max-height: 60px; overflow-y: auto; color: var(--wk-soft); font: var(--ow-font-weight-regular) var(--wk-small); overflow-wrap: anywhere; }
+.iw-sheet-paper > .iw-answer { flex: 0 0 auto; }
+.iw-sheet-paper .iw-answer textarea { flex: none; height: 82px; }
+.iw .iw-drafted { flex: none; margin-block-end: -4px; color: var(--wk-soft); font: var(--ow-font-weight-medium) var(--wk-small); }
+[data-compact] > .iw-desk { display: flex; flex-direction: column; gap: 8px; }
+[data-compact] > .iw-desk[data-writing] > .iw-list { display: none; }
+[data-compact] .iw-list > li { flex: none; min-height: var(--ow-control-height-48); }
+[data-compact] .iw-sheet-paper { flex: 1; gap: 5px; padding: 10px 0 0; border: 0; border-block-start: 1px solid var(--wk-line); }
+[data-compact] .iw-sheet-paper > header > span { flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+[data-compact] .iw-sheet-paper header b { color: var(--wk-soft); font: var(--ow-font-weight-regular) var(--wk-small); }
+[data-compact] .iw-sheet-paper header small { flex: none; }
+[data-compact] .iw-sheet-paper .iw-answer textarea { height: 62px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .iw-cards > li .iw-acts { opacity: 0; }
+  .iw-cards > li:is(:hover, :focus-within) .iw-acts { opacity: 1; }
+}
+@media (hover: none), (pointer: coarse) {
+  .iw-act { min-width: var(--ow-control-height-44); min-height: var(--ow-control-height-44); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .iw-cards .iw-acts { transition: opacity .15s; }
+}
+@media (forced-colors: active) {
+  .iw-answer textarea { border: 1px solid CanvasText; }
+}

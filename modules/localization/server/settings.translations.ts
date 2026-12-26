@@ -21,13 +21,17 @@ export default {
       description: "設定金額原始幣別的顯示方式，不會換算金額。",
       options: { "symbol": "貨幣符號", "code": "貨幣代碼", "name": "貨幣名稱", "narrowSymbol": "簡短貨幣符號" },
     },
+    "localization.defaultCurrency": {
+      label: "預設幣別",
+      description: "新申請、表單和簽核範本一開始使用的幣別。未選擇時，依格式地區決定。現有金額的幣別不變。",
+    },
     "localization.followDevice": {
       label: "跟隨這部裝置的時區",
       description: "在組織允許時，以裝置的時區顯示個人內容。",
     },
     "localization.formatLocale": {
       label: "格式地區",
-      description: "數字、日期和其他值的格式慣例。",
+      description: "數字、日期和其他值的格式慣例。未選擇時，依每個人的介面語言。",
     },
     "localization.timeZone": {
       label: "時區",
@@ -57,13 +61,17 @@ export default {
       description: "設定金額原有貨幣的顯示方式，不會換算金額。",
       options: { "symbol": "貨幣符號", "code": "貨幣代碼", "name": "貨幣名稱", "narrowSymbol": "簡短貨幣符號" },
     },
+    "localization.defaultCurrency": {
+      label: "預設貨幣",
+      description: "新申請、表格和審批範本開始時使用的貨幣。未選擇時，按格式地區決定。現有金額的貨幣不變。",
+    },
     "localization.followDevice": {
       label: "跟隨此裝置的時區",
       description: "如機構允許，以裝置的時區顯示個人內容。",
     },
     "localization.formatLocale": {
       label: "格式地區",
-      description: "數字、日期及其他數值的格式慣例。",
+      description: "數字、日期和其他值的格式慣例。未選擇時，跟隨每個人的介面語言。",
     },
     "localization.timeZone": {
       label: "時區",
@@ -93,13 +101,17 @@ export default {
       description: "元の通貨の表示方法です。金額の換算は行いません。",
       options: { "symbol": "通貨記号", "code": "通貨コード", "name": "通貨名", "narrowSymbol": "短い通貨記号" },
     },
+    "localization.defaultCurrency": {
+      label: "既定の通貨",
+      description: "新しい申請、フォーム、承認テンプレートで最初に使う通貨です。選択するまでは書式の地域に従います。既存の金額の通貨は変わりません。",
+    },
     "localization.followDevice": {
       label: "このデバイスのタイムゾーンに合わせる",
       description: "組織が許可している場合、自分の画面ではデバイスのタイムゾーンで時刻を表示します。",
     },
     "localization.formatLocale": {
       label: "書式の地域",
-      description: "数値、日付などの表記規則です。",
+      description: "数値、日付などの表示規則。選択するまでは、各自の表示言語に合わせます。",
     },
     "localization.timeZone": {
       label: "タイムゾーン",
@@ -129,13 +141,17 @@ export default {
       description: "원래 통화를 표시하는 방식입니다. 금액은 환산하지 않습니다.",
       options: { "symbol": "통화 기호", "code": "통화 코드", "name": "통화 이름", "narrowSymbol": "짧은 통화 기호" },
     },
+    "localization.defaultCurrency": {
+      label: "기본 통화",
+      description: "새 요청, 양식, 승인 템플릿에서 처음 사용하는 통화입니다. 선택하기 전에는 지역 형식을 따릅니다. 기존 금액의 통화는 바뀌지 않습니다.",
+    },
     "localization.followDevice": {
       label: "이 기기의 시간대 사용",
       description: "조직에서 허용하면 내 화면에 기기 시간대로 시간을 표시합니다.",
     },
     "localization.formatLocale": {
       label: "지역 형식",
-      description: "숫자, 날짜 및 기타 값의 표시 형식입니다.",
+      description: "숫자, 날짜 등 값의 표시 규칙입니다. 선택하기 전에는 각자의 인터페이스 언어를 따릅니다.",
     },
     "localization.timeZone": {
       label: "시간대",
@@ -165,13 +181,17 @@ export default {
       description: "Mode d’affichage de la devise d’origine, sans conversion des montants.",
       options: { "symbol": "Symbole", "code": "Code de la devise", "name": "Nom de la devise", "narrowSymbol": "Symbole court" },
     },
+    "localization.defaultCurrency": {
+      label: "Devise par défaut",
+      description: "Devise de départ des nouvelles demandes, des nouveaux formulaires et des nouveaux modèles d’approbation. Tant que vous n’en choisissez pas, elle suit la région des formats. Les montants existants gardent leur devise.",
+    },
     "localization.followDevice": {
       label: "Suivre le fuseau horaire de cet appareil",
       description: "Utiliser le fuseau horaire de l’appareil pour votre affichage si votre organisation le permet.",
     },
     "localization.formatLocale": {
       label: "Région des formats",
-      description: "Conventions de présentation des nombres, des dates et des autres valeurs.",
+      description: "Conventions pour les nombres, les dates et les autres valeurs mises en forme. Tant qu’aucune région n’est choisie, elles suivent la langue d’interface de chaque personne.",
     },
     "localization.timeZone": {
       label: "Fuseau horaire",
@@ -201,13 +221,17 @@ export default {
       description: "Legt fest, wie die ursprüngliche Währung angezeigt wird. Beträge werden nicht umgerechnet.",
       options: { "symbol": "Währungssymbol", "code": "Währungscode", "name": "Währungsname", "narrowSymbol": "Kurzes Währungssymbol" },
     },
+    "localization.defaultCurrency": {
+      label: "Standardwährung",
+      description: "Die Währung, mit der neue Anträge, Formulare und Genehmigungsvorlagen beginnen. Solange Sie keine auswählen, richtet sie sich nach der Region für Formate. Vorhandene Beträge behalten ihre Währung.",
+    },
     "localization.followDevice": {
       label: "Zeitzone dieses Geräts übernehmen",
       description: "Wenn die Organisation es erlaubt, wird die Zeitzone des Geräts für die persönliche Anzeige verwendet.",
     },
     "localization.formatLocale": {
       label: "Region für Formate",
-      description: "Formate für Zahlen, Datumsangaben und andere Werte.",
+      description: "Konventionen für Zahlen, Datumsangaben und andere formatierte Werte. Solange nichts gewählt ist, richten sie sich nach der Oberflächensprache der jeweiligen Person.",
     },
     "localization.timeZone": {
       label: "Zeitzone",
@@ -237,13 +261,17 @@ export default {
       description: "Cómo se muestra la moneda original de un importe. No se convierten los importes.",
       options: { "symbol": "Símbolo", "code": "Código de moneda", "name": "Nombre de la moneda", "narrowSymbol": "Símbolo corto" },
     },
+    "localization.defaultCurrency": {
+      label: "Moneda predeterminada",
+      description: "La moneda inicial de las nuevas solicitudes, formularios y plantillas de aprobación. Mientras no elijas una, sigue la región de formato. Los importes existentes conservan su moneda.",
+    },
     "localization.followDevice": {
       label: "Usar la zona horaria de este dispositivo",
       description: "Usa la zona horaria del dispositivo en tu vista personal si la organización lo permite.",
     },
     "localization.formatLocale": {
       label: "Región de formato",
-      description: "Convenciones para mostrar números, fechas y otros valores.",
+      description: "Convenciones para números, fechas y otros valores con formato. Mientras no se elija ninguna, siguen el idioma de la interfaz de cada persona.",
     },
     "localization.timeZone": {
       label: "Zona horaria",
@@ -273,13 +301,17 @@ export default {
       description: "Com es mostra la moneda original d’un import. No es converteixen els imports.",
       options: { "symbol": "Símbol", "code": "Codi de moneda", "name": "Nom de la moneda", "narrowSymbol": "Símbol curt" },
     },
+    "localization.defaultCurrency": {
+      label: "Moneda predeterminada",
+      description: "La moneda inicial de les noves sol·licituds, formularis i plantilles d’aprovació. Mentre no en triïs cap, segueix la regió de format. Els imports existents conserven la seva moneda.",
+    },
     "localization.followDevice": {
       label: "Segueix el fus horari d’aquest dispositiu",
       description: "Fes servir el fus horari del dispositiu a la vista personal quan l’organització ho permeti.",
     },
     "localization.formatLocale": {
       label: "Regió de format",
-      description: "Convencions de format per als nombres, les dates i altres valors.",
+      description: "Convencions per a nombres, dates i altres valors amb format. Mentre no se’n triï cap, segueixen la llengua de la interfície de cada persona.",
     },
     "localization.timeZone": {
       label: "Fus horari",
@@ -309,13 +341,17 @@ export default {
       description: "Come mostrare la valuta originale di un importo. Gli importi non vengono convertiti.",
       options: { "symbol": "Simbolo", "code": "Codice valuta", "name": "Nome valuta", "narrowSymbol": "Simbolo breve" },
     },
+    "localization.defaultCurrency": {
+      label: "Valuta predefinita",
+      description: "La valuta iniziale di nuove richieste, nuovi moduli e nuovi modelli di approvazione. Finché non ne scegli una, segue l’area geografica per i formati. Gli importi esistenti mantengono la propria valuta.",
+    },
     "localization.followDevice": {
       label: "Usa il fuso orario del dispositivo",
       description: "Usa il fuso orario del dispositivo nella tua vista personale se l’organizzazione lo consente.",
     },
     "localization.formatLocale": {
       label: "Area geografica per i formati",
-      description: "Convenzioni per la formattazione di numeri, date e altri valori.",
+      description: "Convenzioni per numeri, date e altri valori formattati. Finché non se ne sceglie una, seguono la lingua dell’interfaccia di ogni persona.",
     },
     "localization.timeZone": {
       label: "Fuso orario",
@@ -345,13 +381,17 @@ export default {
       description: "Como mostrar a moeda original de um valor. Os valores não são convertidos.",
       options: { "symbol": "Símbolo", "code": "Código da moeda", "name": "Nome da moeda", "narrowSymbol": "Símbolo curto" },
     },
+    "localization.defaultCurrency": {
+      label: "Moeda padrão",
+      description: "A moeda inicial de novas solicitações, formulários e modelos de aprovação. Enquanto você não escolher uma, ela segue a região dos formatos. Os valores existentes mantêm a moeda deles.",
+    },
     "localization.followDevice": {
       label: "Usar o fuso horário deste dispositivo",
       description: "Use o fuso horário do dispositivo na sua visualização quando a organização permitir.",
     },
     "localization.formatLocale": {
       label: "Região dos formatos",
-      description: "Padrões de formatação de números, datas e outros valores.",
+      description: "Convenções para números, datas e outros valores formatados. Até que uma seja escolhida, elas seguem o idioma da interface de cada pessoa.",
     },
     "localization.timeZone": {
       label: "Fuso horário",
@@ -381,13 +421,17 @@ export default {
       description: "Как показывать исходную валюту суммы. Суммы не пересчитываются.",
       options: { "symbol": "Символ валюты", "code": "Код валюты", "name": "Название валюты", "narrowSymbol": "Краткий символ валюты" },
     },
+    "localization.defaultCurrency": {
+      label: "Валюта по умолчанию",
+      description: "Валюта, с которой начинаются новые заявки, формы и шаблоны согласования. Пока вы её не выбрали, она определяется регионом форматов. Валюта существующих сумм не меняется.",
+    },
     "localization.followDevice": {
       label: "Использовать часовой пояс устройства",
       description: "Если организация разрешает, показывать время в вашем интерфейсе по часовому поясу устройства.",
     },
     "localization.formatLocale": {
       label: "Регион форматов",
-      description: "Правила отображения чисел, дат и других значений.",
+      description: "Правила записи чисел, дат и других значений. Пока регион не выбран, они следуют языку интерфейса каждого человека.",
     },
     "localization.timeZone": {
       label: "Часовой пояс",
@@ -417,13 +461,17 @@ export default {
       description: "Sposób wyświetlania pierwotnej waluty kwoty. Kwoty nie są przeliczane.",
       options: { "symbol": "Symbol waluty", "code": "Kod waluty", "name": "Nazwa waluty", "narrowSymbol": "Krótki symbol waluty" },
     },
+    "localization.defaultCurrency": {
+      label: "Waluta domyślna",
+      description: "Waluta początkowa nowych wniosków, formularzy i szablonów zatwierdzania. Dopóki jej nie wybierzesz, wynika z regionu formatowania. Istniejące kwoty zachowują swoją walutę.",
+    },
     "localization.followDevice": {
       label: "Używaj strefy czasowej tego urządzenia",
       description: "Jeśli organizacja na to pozwala, wyświetlaj czas w widoku osobistym według strefy czasowej urządzenia.",
     },
     "localization.formatLocale": {
       label: "Region formatowania",
-      description: "Zasady formatowania liczb, dat i innych wartości.",
+      description: "Zasady zapisu liczb, dat i innych wartości. Dopóki nic nie wybrano, zależą od języka interfejsu danej osoby.",
     },
     "localization.timeZone": {
       label: "Strefa czasowa",
@@ -453,13 +501,17 @@ export default {
       description: "Spôsob zobrazenia pôvodnej meny sumy. Sumy sa neprepočítavajú.",
       options: { "symbol": "Symbol meny", "code": "Kód meny", "name": "Názov meny", "narrowSymbol": "Krátky symbol meny" },
     },
+    "localization.defaultCurrency": {
+      label: "Predvolená mena",
+      description: "Mena, s ktorou začínajú nové žiadosti, formuláre a šablóny schvaľovania. Kým si nejakú nevyberiete, riadi sa oblasťou formátovania. Existujúce sumy si ponechajú svoju menu.",
+    },
     "localization.followDevice": {
       label: "Použiť časové pásmo tohto zariadenia",
       description: "Ak to organizácia povoľuje, v osobnom zobrazení sa použije časové pásmo zariadenia.",
     },
     "localization.formatLocale": {
       label: "Oblasť formátovania",
-      description: "Pravidlá formátovania čísel, dátumov a ďalších hodnôt.",
+      description: "Pravidlá zápisu čísel, dátumov a iných hodnôt. Kým sa nevyberú, riadia sa jazykom rozhrania každého človeka.",
     },
     "localization.timeZone": {
       label: "Časové pásmo",
@@ -489,13 +541,17 @@ export default {
       description: "Cara menampilkan mata uang asli suatu nilai. Nilai tidak dikonversi.",
       options: { "symbol": "Simbol", "code": "Kode mata uang", "name": "Nama mata uang", "narrowSymbol": "Simbol singkat" },
     },
+    "localization.defaultCurrency": {
+      label: "Mata uang default",
+      description: "Mata uang awal untuk permintaan, formulir, dan templat persetujuan baru. Sebelum Anda memilihnya, mata uang mengikuti wilayah format. Nilai yang sudah ada tetap memakai mata uangnya.",
+    },
     "localization.followDevice": {
       label: "Ikuti zona waktu perangkat ini",
       description: "Gunakan zona waktu perangkat untuk tampilan pribadi jika diizinkan organisasi.",
     },
     "localization.formatLocale": {
       label: "Wilayah format",
-      description: "Aturan format angka, tanggal, dan nilai lainnya.",
+      description: "Aturan penulisan angka, tanggal, dan nilai lain. Sebelum dipilih, aturan ini mengikuti bahasa antarmuka setiap orang.",
     },
     "localization.timeZone": {
       label: "Zona waktu",
@@ -525,13 +581,17 @@ export default {
       description: "Cách hiển thị đơn vị tiền tệ gốc của số tiền. Số tiền không được quy đổi.",
       options: { "symbol": "Ký hiệu", "code": "Mã tiền tệ", "name": "Tên đơn vị tiền tệ", "narrowSymbol": "Ký hiệu ngắn" },
     },
+    "localization.defaultCurrency": {
+      label: "Đơn vị tiền tệ mặc định",
+      description: "Đơn vị tiền tệ ban đầu của yêu cầu, biểu mẫu và mẫu phê duyệt mới. Khi bạn chưa chọn, đơn vị này theo khu vực định dạng. Các số tiền hiện có giữ nguyên đơn vị tiền tệ.",
+    },
     "localization.followDevice": {
       label: "Theo múi giờ của thiết bị này",
       description: "Dùng múi giờ của thiết bị cho chế độ xem cá nhân khi tổ chức cho phép.",
     },
     "localization.formatLocale": {
       label: "Khu vực định dạng",
-      description: "Quy ước định dạng số, ngày và các giá trị khác.",
+      description: "Quy ước cho số, ngày tháng và các giá trị khác. Khi chưa chọn, quy ước theo ngôn ngữ giao diện của từng người.",
     },
     "localization.timeZone": {
       label: "Múi giờ",
@@ -561,13 +621,17 @@ export default {
       description: "طريقة عرض العملة الأصلية للمبلغ دون تحويل قيمته.",
       options: { "symbol": "رمز العملة", "code": "كود العملة", "name": "اسم العملة", "narrowSymbol": "رمز العملة المختصر" },
     },
+    "localization.defaultCurrency": {
+      label: "العملة الافتراضية",
+      description: "العملة التي تبدأ بها الطلبات والنماذج وقوالب الموافقة الجديدة. تتبع منطقة التنسيق إلى أن تختار عملة. تحتفظ المبالغ الحالية بعملتها.",
+    },
     "localization.followDevice": {
       label: "اتباع المنطقة الزمنية لهذا الجهاز",
       description: "استخدم المنطقة الزمنية للجهاز في العرض الشخصي متى سمحت المؤسسة بذلك.",
     },
     "localization.formatLocale": {
       label: "منطقة التنسيق",
-      description: "قواعد تنسيق الأرقام والتواريخ والقيم الأخرى.",
+      description: "قواعد عرض الأرقام والتواريخ والقيم الأخرى. وإلى أن تُختار منطقة، تتبع لغة الواجهة لدى كل شخص.",
     },
     "localization.timeZone": {
       label: "المنطقة الزمنية",
@@ -597,13 +661,17 @@ export default {
       description: "شیوهٔ نمایش ارز اصلی مبلغ. مبلغ تبدیل نمی‌شود.",
       options: { "symbol": "نماد ارز", "code": "کد ارز", "name": "نام ارز", "narrowSymbol": "نماد کوتاه ارز" },
     },
+    "localization.defaultCurrency": {
+      label: "ارز پیش‌فرض",
+      description: "ارزی که درخواست‌ها، فرم‌ها و الگوهای تأیید جدید با آن شروع می‌شوند. تا زمانی که ارزی انتخاب نکنید، از منطقهٔ قالب‌بندی پیروی می‌کند. ارز مبلغ‌های موجود تغییر نمی‌کند.",
+    },
     "localization.followDevice": {
       label: "استفاده از منطقهٔ زمانی این دستگاه",
       description: "اگر سازمان اجازه می‌دهد، زمان را در نمای شخصی بر اساس منطقهٔ زمانی دستگاه نمایش دهید.",
     },
     "localization.formatLocale": {
       label: "منطقهٔ قالب‌بندی",
-      description: "قواعد قالب‌بندی اعداد، تاریخ‌ها و دیگر مقادیر.",
+      description: "قواعد نمایش اعداد، تاریخ‌ها و مقدارهای دیگر. تا وقتی منطقه‌ای انتخاب نشده، از زبان رابط هر شخص پیروی می‌کند.",
     },
     "localization.timeZone": {
       label: "منطقهٔ زمانی",

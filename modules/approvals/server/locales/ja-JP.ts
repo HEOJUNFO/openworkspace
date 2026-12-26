@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "却下",
   "approvals.attention.overdue": "承認ステップの期限を過ぎています。",
   "approvals.attention.today": "承認ステップの期限は本日です。",
+  "approvals.attention.question": "「{title}」を承認しますか？",
   "approvals.error.selfLink": "申請をその申請自体にリンクすることはできません。",
   "approvals.error.attachment": "添付するファイルを選択してください。",
   "approvals.error.requestMissing": "承認申請が見つからないか、表示する権限がありません。",

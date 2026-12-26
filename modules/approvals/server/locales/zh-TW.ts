@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "拒絕",
   "approvals.attention.overdue": "簽核步驟已逾期。",
   "approvals.attention.today": "簽核步驟今天到期。",
+  "approvals.attention.question": "要核准「{title}」嗎？",
   "approvals.error.selfLink": "申請無法連結到自己。",
   "approvals.error.attachment": "請選擇要附加的檔案。",
   "approvals.error.requestMissing": "找不到簽核申請，或您沒有檢視權限。",

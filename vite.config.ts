@@ -65,6 +65,41 @@ function interfacePackManifestPlugin(): Plugin {
   };
 }
 
+/**
+ * A failed import can stay in the browser's module map for the life of the page. Keep Rollup's
+ * original chunk URL on first load. Only a subsequent request for a failed catalog needs a new
+ * URL. The caller still controls when to retry, so a settings form can keep its unsaved fields.
+ */
+function retryCatalogImports(): Plugin {
+  return {
+    name: "workspace-retry-catalogs",
+    apply: "build",
+    renderDynamicImport({ targetModuleId }) {
+      if (!targetModuleId) return null;
+      const id = targetModuleId.replaceAll("\\", "/");
+      const catalog = !id.includes("/node_modules/") && /\/(?:messages(?:\.zh-CN)?|[a-z]{2}-[A-Z]{2})\.ts$/.test(id);
+      const editor = /\/@univerjs(?:-pro)?\/[^/]+\/lib\/(?:es\/)?locales?\/[a-z]{2}-[A-Z]{2}\.js$/.test(id);
+      if (!catalog && !editor) return null;
+      return { left: "__owImportCatalog(", right: ")" };
+    },
+    renderChunk(code) {
+      if (!code.includes("__owImportCatalog(")) return null;
+      return {
+        code: `const catalogRetries = new Map();
+function __owImportCatalog(url) {
+  const attempt = catalogRetries.get(url) ?? 0;
+  return import(attempt ? url + "?retry=" + attempt : url).catch(error => {
+    catalogRetries.set(url, attempt + 1);
+    throw error;
+  });
+}
+` + code,
+        map: null,
+      };
+    },
+  };
+}
+
 export default defineConfig({
   base: "./",
   build: { rollupOptions: { input: ["index.html", "embed/picker/index.html", "embed/editor/index.html"] } },
@@ -73,6 +108,7 @@ export default defineConfig({
     tailwindcss(),
     { name: "workspace-embedded-pages", configureServer: serveEmbeddedEntries, configurePreviewServer: serveEmbeddedEntries },
     interfacePackManifestPlugin(),
+    retryCatalogImports(),
   ],
   server: { proxy },
   preview: { proxy },

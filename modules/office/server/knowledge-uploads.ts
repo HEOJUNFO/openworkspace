@@ -1,9 +1,11 @@
-import { DataStreamTreeTokenType, DrawingTypeEnum, ImageSourceType, PositionedObjectLayoutType, UniverInstanceType, type IDocumentData } from "@univerjs/core";
-import { ExchangeFormat, FormulaCalculationMode, importBuffer } from "@univerjs-pro/exchange-node";
-import { readArchiveSafely } from "@open-workspace/server-core/export-import/zip";
+import { CellValueType, DataStreamTreeTokenType, DrawingTypeEnum, ImageSourceType, PositionedObjectLayoutType, UniverInstanceType, type ICellData, type IDocumentData, type IWorkbookData } from "@univerjs/core";
+import { ExchangeFormat, importBuffer } from "@univerjs-pro/exchange-node";
+import { savedXlsxCells } from "@open-workspace/server-core/export-import/xlsx";
+import { readArchiveSafely, type ExtractedZipEntry } from "@open-workspace/server-core/export-import/zip";
 import type { SourcePassage } from "@open-workspace/core/knowledge";
 import type { OfficeUploadPassages, RecognizeOfficeImage } from "@open-workspace/server-core/knowledge";
 import { officePassages } from "./knowledge.ts";
+import { discardResults } from "./knowledge-sheet-replay.ts";
 import { officeFormatFor } from "./office-format.ts";
 
 /** Only scan an image-only body. A floating shape can obscure text in the underlying pixels. */
@@ -30,6 +32,20 @@ async function scannedDocument(doc: IDocumentData, recognize: RecognizeOfficeIma
   return passages;
 }
 
+/** Exchange recalculates on import. Only results saved in the original, including spill followers, can be cited. */
+function restoreSavedResults(book: IWorkbookData, entries: ExtractedZipEntry[]) {
+  const discarded = new Set<ICellData>();
+  discardResults(book, discarded);
+  if (!discarded.size) return;
+  const sheets = new Map(Object.values(book.sheets).map(sheet => [sheet?.name, sheet]));
+  for (const { sheet, row, column, value } of savedXlsxCells(entries)) {
+    const cell = sheets.get(sheet)?.cellData?.[row]?.[column];
+    if (!cell || !discarded.has(cell)) continue;
+    cell.t = typeof value === "boolean" ? CellValueType.BOOLEAN : CellValueType.STRING;
+    cell.v = value;
+  }
+}
+
 /** Local, read-only conversion. Uploaded originals have no collaboration unit or live comment threads. */
 export const officeUploadPassages: OfficeUploadPassages = {
   format(name, mediaType) {
@@ -45,15 +61,19 @@ export const officeUploadPassages: OfficeUploadPassages = {
         if (format === "xls") format = "xlsx";
         if (format === "ppt") format = "pptx";
       }
+      let entries: ExtractedZipEntry[] = [];
       if (format === "xlsx" || format === "docx" || format === "pptx") {
         const part = { xlsx: "xl/workbook.xml", docx: "word/document.xml", pptx: "ppt/presentation.xml" }[format];
-        if (!readArchiveSafely(data).some(entry => entry.path === part)) return [];
+        entries = readArchiveSafely(data);
+        if (!entries.some(entry => entry.path === part)) return [];
       } else if (data.subarray(0, 8).toString("hex") !== "d0cf11e0a1b11ae1") return [];
       const source = { fileName: "original." + format, unitId: file };
       switch (format) {
-        case "xlsx":
-          return officePassages("sheet", await importBuffer(data, { ...source, type: UniverInstanceType.UNIVER_SHEET,
-            format: ExchangeFormat.XLSX, formulaCalculation: FormulaCalculationMode.NO }), false);
+        case "xlsx": {
+          const book = await importBuffer(data, { ...source, type: UniverInstanceType.UNIVER_SHEET, format: ExchangeFormat.XLSX });
+          restoreSavedResults(book, entries);
+          return officePassages("sheet", book, false);
+        }
         case "xls":
           return officePassages("sheet", await importBuffer(data, { ...source, type: UniverInstanceType.UNIVER_SHEET, format: ExchangeFormat.XLS }), false);
         case "doc": case "docx": {

@@ -1,4 +1,4 @@
-import { readDraft, rememberChoices, savedChoices, useApprovalScope, writeDraft } from "./drafts";
+import { readDraft, rememberChoices, savedChoices, startOf, useApprovalScope, writeDraft } from "./drafts";
 import { DefinitionChoice, DefinitionRequest, useDefinitions } from "./DefinitionRequest";
 import { formKey, TemplateChooser } from "./TemplateChooser";
 import { LeaveCover } from "./CoverFields";
@@ -15,7 +15,9 @@ import { CircleAlert, ShieldCheck, X } from "@open-workspace/client-core/ui/icon
 import { IconButton } from "@open-workspace/client-core/ui/IconButton";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import {
+  answersInCurrency,
   approvalFormFieldsOf,
+  currencyChoice,
   normalizeFieldOptions,
   type ApprovalAttachment,
   type ApprovalRequestDetail,
@@ -50,7 +52,11 @@ function initialValuesFor(template?: ApprovalTemplateView): Record<string, unkno
       init[field.id] = field.lineItemColumns && !field.columns ? { rows: [row], total: 0 } : [row];
     } else if (field.type === "checkbox") init[field.id] = false;
   }
-  return init;
+  // The currency requests start in comes before the first one the form happens to list.
+  const start = startOf(template);
+  const own = currencyChoice(template.formSchema, start);
+  if (own && Object.hasOwn(init, own.fieldId)) init[own.fieldId] = own.label;
+  return answersInCurrency(template.formSchema, init, start);
 }
 
 function OnBehalfOf({ userId, name, template }: { userId?: string; name: string; template: string }) {
@@ -112,7 +118,9 @@ function RequestForm({ props, template, scope, draftKey, select, reset, definiti
   const schema = useMemo(() => template && starterSchema(template.slug, template.formSchema, locale), [template, locale]);
   const [submitted, setSubmitted] = useState(false);
   const [title, setTitle] = useState(saved?.title ?? initialTitle);
-  const [formValues, setFormValues] = useState<Record<string, unknown>>(() => saved?.formValues ?? (host ? {} : initialValuesFor(template)));
+  // Kept from when the form opened: a setting changed meanwhile is for the next request, not for the one being written.
+  const [initial] = useState(() => !host ? initialValuesFor(template) : template ? answersInCurrency(template.formSchema, {}, startOf(template)) : {});
+  const [formValues, setFormValues] = useState<Record<string, unknown>>(saved?.formValues ?? initial);
   const [cover, setCover] = useState<ApprovalCover | undefined>(saved?.cover);
   const [files, setFiles] = useState<ApprovalAttachment[]>(saved?.files ?? []);
   const [relatedRequestIds, setRelatedRequestIds] = useState<string[]>(saved?.relatedRequestIds ?? []);
@@ -124,7 +132,7 @@ function RequestForm({ props, template, scope, draftKey, select, reset, definiti
   const [error, setError] = useState("");
 
   const dirty = !host && !!templateId && !!(title || cover || files.length || relatedRequestIds.length || copyTo.length ||
-    JSON.stringify(formValues) !== JSON.stringify(initialValuesFor(template)));
+    JSON.stringify(formValues) !== JSON.stringify(initial));
   useEffect(() => {
     if (host || !templateId) return;
     const draft = dirty ? { title, formValues, cover, files, relatedRequestIds, copyTo } : undefined;

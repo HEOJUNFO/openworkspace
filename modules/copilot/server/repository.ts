@@ -23,6 +23,11 @@ import type { SelectedRunSources } from "./selected-sources.ts";
 
 export interface StoredSession { id: string; workspace: string; user: string; title: string; createdAt: number; updatedAt: number }
 
+type StoredReview = {
+  destination: string; action: string; expiresAt: number;
+  forward?: { preview: string; ref: string; request?: string; recipient: string; summary: string };
+};
+
 export interface StoredRun {
   id: string;
   session: string;
@@ -37,7 +42,8 @@ export interface StoredRun {
   target?: RunTarget;
   /** Task-only source receipts and turn attachments share the stored context JSON with ordinary runs' editor context. Absence means unknown. */
   context?: ((NonNullable<RunView["context"]> & { attachments?: RunAttachment[] }) | { attachments: RunAttachment[] }
-    | { historyFiles: string[] } | { mentionRead: ResourceRef[] } | SelectedRunSources | { searchPassages: SelectedRunSources["passages"] }) & {
+    | { adminReview: StoredReview } | { historyFiles: string[] } | { mentionRead: ResourceRef[] } | SelectedRunSources | { searchPassages: SelectedRunSources["passages"] }) & {
+      adminReview?: StoredReview;
       historyFiles?: string[];
       searchPassages?: SelectedRunSources["passages"];
     };
@@ -111,7 +117,7 @@ export interface StoredAgent {
 }
 
 /** A note of the agent's memory (WSA-004), its person's data. */
-export interface StoredNote { workspace: string; person: string; id: string; text: string; createdAt: number; updatedAt: number }
+export interface StoredNote { workspace: string; person: string; id: string; text: string; followed: boolean; createdAt: number; updatedAt: number }
 
 /**
  * A note kept for a shared place (AX3; AGH-015, AGH-016): a meeting series (`meet.meeting`) or a Chat space

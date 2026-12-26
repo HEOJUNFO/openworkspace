@@ -72,6 +72,7 @@ export default {
   "approvals.attention.reject": "Tolak",
   "approvals.attention.overdue": "Langkah persetujuan telah lewat tenggat.",
   "approvals.attention.today": "Langkah persetujuan jatuh tempo hari ini.",
+  "approvals.attention.question": "Setujui “{title}”?",
   "approvals.error.selfLink": "Permintaan tidak dapat ditautkan ke dirinya sendiri.",
   "approvals.error.attachment": "Pilih file untuk dilampirkan.",
   "approvals.error.requestMissing": "Permintaan persetujuan tidak ditemukan atau Anda tidak berhak melihatnya.",

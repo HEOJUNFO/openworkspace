@@ -132,10 +132,13 @@ export function SectionCard({ section, pages, name, count }: Pages & { section: 
   const preview = 3;
   return <section className="ad-card">
     <h2><Icon size={20}/>{sectionName(section)}</h2>
-    <ul>{(expanded ? pages : pages.slice(0, preview)).map((entry) => <li key={entry.id}>
-      <a href={entry.href} className={entry.planned !== undefined ? "planned" : undefined}>{name(entry)}</a>
-      {!entry.href.startsWith("#/admin/p/") && <span>{t("admin.settingCount", { count: count(entry.href.split("/")[2]) })}</span>}
-    </li>)}</ul>
+    <ul>{(expanded ? pages : pages.slice(0, preview)).map((entry) => {
+      const settings = entry.href.startsWith("#/admin/p/") ? 0 : count(entry.href.split("/")[2]);
+      return <li key={entry.id}>
+        <a href={entry.href} className={entry.planned !== undefined ? "planned" : undefined}>{name(entry)}</a>
+        {settings > 0 && <span>{t("admin.settingCount", { count: settings })}</span>}
+      </li>;
+    })}</ul>
     {pages.length > preview && <button type="button" className="ad-text-button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
       {expanded ? t("admin.nav.less") : t("admin.nav.all", { count: pages.length })}<ChevronDown size={18}/>
     </button>}

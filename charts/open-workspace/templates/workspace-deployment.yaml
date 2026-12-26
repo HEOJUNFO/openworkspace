@@ -1,0 +1,335 @@
+{{- $recordingAllowed := toString .Values.workspace.recording.allowed }}
+{{- if not (has .Values.workspace.auth (list "local" "accounts" "oidc")) }}
+{{- fail "workspace.auth must be local, accounts or oidc" }}
+{{- end }}
+{{- if not (has $recordingAllowed (list "" "true" "false")) }}
+{{- fail "workspace.recording.allowed must be empty, true or false" }}
+{{- end }}
+{{- if not (has .Values.workspace.recording.outputFormat (list "" "mp4" "webm")) }}
+{{- fail "workspace.recording.outputFormat must be empty, mp4 or webm" }}
+{{- end }}
+{{- if and .Values.callVoice.enabled (not .Values.media.enabled) }}
+{{- fail "callVoice.enabled requires media.enabled: the media service sends the microphones the call voice service hears" }}
+{{- end }}
+{{- if and .Values.callVoice.enabled (not .Values.media.rtc.exitAddresses) }}
+{{- fail "callVoice.enabled requires media.rtc.exitAddresses to allow the workspace pod network, because the media service sends tracks to the call voice service in the workspace pod (include 127.0.0.1,::1 as well when recorder.enabled)" }}
+{{- end }}
+{{- if eq .Values.workspace.auth "oidc" }}
+{{- required "workspace.oidc.issuer is required when workspace.auth is oidc" .Values.workspace.oidc.issuer }}
+{{- required "workspace.oidc.clientId is required when workspace.auth is oidc" .Values.workspace.oidc.clientId }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "open-workspace.fullname" . }}
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: workspace
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    {{- toYaml .Values.strategy | nindent 4 }}
+  selector:
+    matchLabels:
+      {{- include "open-workspace.componentSelector" (dict "root" . "component" "workspace") | nindent 6 }}
+      version: default
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "open-workspace.componentSelector" (dict "root" . "component" "workspace") | nindent 8 }}
+        version: default
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: workspace
+          image: {{ include "open-workspace.image" .Values.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.port }}
+              protocol: TCP
+          env:
+            - name: HOST
+              value: 0.0.0.0
+            - name: PORT
+              value: {{ .Values.service.port | quote }}
+            {{- if .Values.callVoice.enabled }}
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            {{- end }}
+            - name: WORKSPACE_DATA
+              value: /data
+            - name: WORKSPACE_DATABASE
+              value: postgres
+            - name: WORKSPACE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  {{- if and (not .Values.postgresql.enabled) .Values.database.external.existingSecret }}
+                  name: {{ .Values.database.external.existingSecret }}
+                  key: {{ .Values.database.external.urlKey }}
+                  {{- else }}
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_DATABASE_URL
+                  {{- end }}
+            - name: WORKSPACE_URL
+              value: {{ include "open-workspace.url" . | quote }}
+            - name: WORKSPACE_AUTH
+              value: {{ required "workspace.auth is required" .Values.workspace.auth | quote }}
+            - name: WORKSPACE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_SECRET_KEY
+            - name: WORKSPACE_LOG
+              value: {{ .Values.workspace.log | quote }}
+            - name: WORKSPACE_LOG_LEVEL
+              value: {{ .Values.workspace.logLevel | quote }}
+            {{- if .Values.workspace.modules }}
+            - name: WORKSPACE_MODULES
+              value: {{ .Values.workspace.modules | quote }}
+            {{- end }}
+            {{- if .Values.workspace.databasePool }}
+            - name: WORKSPACE_DATABASE_POOL
+              value: {{ .Values.workspace.databasePool | quote }}
+            {{- end }}
+            {{- if .Values.workspace.bus }}
+            - name: WORKSPACE_BUS
+              value: {{ .Values.workspace.bus | quote }}
+            {{- end }}
+            {{- if .Values.workspace.oidc.issuer }}
+            - name: WORKSPACE_OIDC_ISSUER
+              value: {{ .Values.workspace.oidc.issuer | quote }}
+            - name: WORKSPACE_OIDC_CLIENT_ID
+              value: {{ .Values.workspace.oidc.clientId | quote }}
+            {{- if .Values.workspace.oidc.clientSecret }}
+            - name: WORKSPACE_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_OIDC_CLIENT_SECRET
+            {{- end }}
+            {{- if .Values.workspace.oidc.name }}
+            - name: WORKSPACE_OIDC_NAME
+              value: {{ .Values.workspace.oidc.name | quote }}
+            {{- end }}
+            {{- if .Values.workspace.oidc.domains }}
+            - name: WORKSPACE_OIDC_DOMAINS
+              value: {{ .Values.workspace.oidc.domains | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if .Values.license.license }}
+            - name: UNIVER_LICENSE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: UNIVER_LICENSE
+            - name: UNIVER_LICENSE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: UNIVER_LICENSE_KEY
+            {{- end }}
+            {{- if .Values.covers.enabled }}
+            - name: WORKSPACE_COVERS_URL
+              value: {{ printf "http://%s:%d" (include "open-workspace.covers.fullname" .) (int .Values.covers.service.port) | quote }}
+            {{- end }}
+            {{- if .Values.media.enabled }}
+            - name: WORKSPACE_RTC_MEDIA_URL
+              value: {{ printf "http://%s:%d" (include "open-workspace.media.fullname" .) (int .Values.media.service.port) | quote }}
+            - name: WORKSPACE_RTC_MEDIA_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_RTC_MEDIA_SECRET
+            - name: WORKSPACE_RTC_GRANT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_RTC_GRANT_KEY
+            {{- end }}
+            {{- if ne $recordingAllowed "" }}
+            - name: WORKSPACE_RECORDING_ALLOWED
+              value: {{ $recordingAllowed | quote }}
+            {{- end }}
+            {{- if .Values.workspace.recording.outputFormat }}
+            - name: WORKSPACE_RECORDING_OUTPUT_FORMAT
+              value: {{ .Values.workspace.recording.outputFormat | quote }}
+            {{- end }}
+            {{- if .Values.recorder.enabled }}
+            - name: WORKSPACE_RECORDING_URL
+              value: {{ printf "http://%s:%d" (include "open-workspace.media.fullname" .) 3040 | quote }}
+            - name: WORKSPACE_RECORDING_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_RECORDING_SECRET
+            {{- end }}
+            {{- if .Values.turn.enabled }}
+            - name: WORKSPACE_RTC_TURN_URLS
+              value: {{ include "open-workspace.turnUrls" . | quote }}
+            - name: WORKSPACE_RTC_TURN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_RTC_TURN_SECRET
+            - name: WORKSPACE_RTC_TURN_CREDENTIAL_SECONDS
+              value: "43200"
+            {{- end }}
+            {{- if .Values.chat.enabled }}
+            - name: WORKSPACE_CHAT_MATRIX_URL
+              value: {{ printf "http://%s:%d" (include "open-workspace.chat.fullname" .) (int .Values.chat.service.port) | quote }}
+            - name: WORKSPACE_CHAT_MATRIX_JWT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_CHAT_MATRIX_JWT_KEY
+            {{- end }}
+            {{- if .Values.callVoice.enabled }}
+            - name: WORKSPACE_RTC_CALL_VOICE_URL
+              value: {{ printf "http://127.0.0.1:%d" (int .Values.callVoice.port) | quote }}
+            - name: WORKSPACE_RTC_CALL_VOICE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_RTC_CALL_VOICE_SECRET
+            - name: WORKSPACE_RTC_CALL_VOICE_ADDRESSES
+              value: "$(POD_IP)"
+            {{- end }}
+            {{- with .Values.workspace.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.workspace.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          startupProbe:
+            {{- toYaml .Values.startupProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+        {{- if .Values.callVoice.enabled }}
+        - name: call-voice
+          image: {{ include "open-workspace.image" .Values.callVoice.image | quote }}
+          imagePullPolicy: {{ .Values.callVoice.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: call-voice
+              containerPort: {{ .Values.callVoice.port }}
+              protocol: TCP
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: HOST
+              value: 0.0.0.0
+            - name: PORT
+              value: {{ .Values.callVoice.port | quote }}
+            - name: WORKSPACE_RTC_CALL_VOICE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_RTC_CALL_VOICE_SECRET
+            - name: WORKSPACE_CALL_VOICE_RECEIVE_IP
+              value: "$(POD_IP)"
+            - name: WORKSPACE_CALL_VOICE_LISTEN_IP
+              value: 0.0.0.0
+            - name: WORKSPACE_CALL_VOICE_PORTS
+              value: {{ .Values.callVoice.ports | quote }}
+            {{- if .Values.callVoice.sessions }}
+            - name: WORKSPACE_CALL_VOICE_SESSIONS
+              value: {{ .Values.callVoice.sessions | quote }}
+            {{- end }}
+            {{- if .Values.callVoice.tracks }}
+            - name: WORKSPACE_CALL_VOICE_TRACKS
+              value: {{ .Values.callVoice.tracks | quote }}
+            {{- end }}
+            {{- if .Values.callVoice.level }}
+            - name: WORKSPACE_CALL_VOICE_LEVEL
+              value: {{ .Values.callVoice.level | quote }}
+            {{- end }}
+            {{- if .Values.callVoice.hangoverMs }}
+            - name: WORKSPACE_CALL_VOICE_HANGOVER_MS
+              value: {{ .Values.callVoice.hangoverMs | quote }}
+            {{- end }}
+            {{- if .Values.callVoice.sessionIdleSeconds }}
+            - name: WORKSPACE_CALL_VOICE_SESSION_IDLE_SECONDS
+              value: {{ .Values.callVoice.sessionIdleSeconds | quote }}
+            {{- end }}
+            {{- if .Values.callVoice.codec }}
+            - name: WORKSPACE_CALL_VOICE_CODEC
+              value: {{ .Values.callVoice.codec | quote }}
+            {{- end }}
+            {{- if .Values.callVoice.node }}
+            - name: WORKSPACE_CALL_VOICE_NODE
+              value: {{ .Values.callVoice.node | quote }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /health/ready
+              port: call-voice
+            failureThreshold: 60
+            periodSeconds: 5
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: call-voice
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/ready
+              port: call-voice
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.callVoice.resources | nindent 12 }}
+        {{- end }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default (printf "%s-data" (include "open-workspace.fullname" .)) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

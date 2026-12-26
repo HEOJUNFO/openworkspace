@@ -283,6 +283,9 @@ test("Developer tools shows the live capability schemas and why a service is una
     await openAdminPage(page, "Apps", "Overview");
     const row = page.getByRole("row").filter({ has: page.getByRole("cell", { name: service.label, exact: true }) });
     await row.getByRole("switch").click();
+    const review = page.getByRole("dialog");
+    await expect(row).toContainText("On for everyone");
+    await review.getByRole("button", { name: `Confirm disabling ${service.label}` }).click();
     await expect(row).toContainText("Off for everyone");
     await openAdminPage(page, "Security", "Developer tools");
     await search.fill(service.id);

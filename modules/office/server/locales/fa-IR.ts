@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name} (هوش مصنوعی)",
+  "office.starter.pending": "ابتدا باید ویرایشگری ساخت این فایل از الگو را تکمیل کند. کمی بعد دوباره تلاش کنید.",
   "office.author.app": "{name} (برنامه)",
   "office.author.delegated": "{person} از طریق {app} (هوش مصنوعی)",
   "office.covers.browser": "سرویس جلد به مرورگر Chromium نیاز دارد (`pnpm covers`).",

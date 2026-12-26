@@ -154,6 +154,17 @@ export interface FormQuestion {
   quiz?: FormQuestionQuiz;
 }
 
+/**
+ * A new question about money with the currency its amounts start in. One that names a currency stays as it is, and so
+ * does a table of lines with no price in it. A saved question without one is in USD: never run this over what is saved.
+ */
+export function questionInCurrency<Question extends FormQuestion>(question: Question, currency: string): Question {
+  if (question.type === "currency") return question.currencyCode ? question : { ...question, currencyCode: currency };
+  if (question.type !== "line_items" || question.lineItemCurrency) return question;
+  const columns = question.lineItemColumns;
+  return !columns?.length || columns.some((column) => column.type === "currency") ? { ...question, lineItemCurrency: currency } : question;
+}
+
 export interface FormTheme {
   accentColor: string;
   backgroundColor: string;

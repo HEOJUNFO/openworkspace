@@ -175,6 +175,9 @@ function MemoryNotes({ memoryOff }: { memoryOff: boolean }) {
     if (!note.trim()) return;
     try { await callCapability("copilot.memory.save", { text: note }); setNote(""); await loadNotes(); } catch (failure) { fail(failure); }
   };
+  const followNote = async ({ id, text }: AgentNote) => {
+    try { await callCapability("copilot.memory.save", { id, text }); await loadNotes(); } catch (failure) { fail(failure); }
+  };
   const removeNote = async (id?: string) => {
     try { await callCapability("copilot.memory.remove", id ? { id } : {}); await loadNotes(); } catch (failure) { fail(failure); }
   };
@@ -183,7 +186,8 @@ function MemoryNotes({ memoryOff }: { memoryOff: boolean }) {
       <h2>{t("copilot.memory.title")}</h2>
       <p className="cp-intro">{memoryOff ? t("copilot.memory.off") : t("copilot.memory.intro")}</p>
       {notes && !notes.length && <p className="cp-in-effect">{t("copilot.memory.empty")}</p>}
-      <ul>{notes?.map((entry) => <li key={entry.id}>{entry.text}
+      <ul>{notes?.map((entry) => <li key={entry.id}><span>{entry.text}{!entry.followed && <small>{t("copilot.memory.background")}</small>}</span>
+        {!entry.followed && !memoryOff && <button type="button" className="secondary" {...memory.click("follow:" + entry.id, () => followNote(entry))}>{t("copilot.memory.follow")}</button>}
         <button type="button" className="secondary" {...memory.click("remove:" + entry.id, () => removeNote(entry.id))}>{t("copilot.memory.remove")}</button></li>)}</ul>
       {!memoryOff && <form onSubmit={(event) => { event.preventDefault(); void memory.run("add", addNote); }}>
         <label htmlFor="cp-memory-note">{t("copilot.memory.add")}</label>

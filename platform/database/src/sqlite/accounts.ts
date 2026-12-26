@@ -83,6 +83,11 @@ export function sqliteAccounts(database: SqliteDatabase): AccountsRepository {
   const identitiesOf = database.prepare("SELECT issuer, subject FROM user_identities WHERE user_id = ? ORDER BY issuer, subject");
   const removeUser = database.prepare("DELETE FROM users WHERE id = ?");
   const removeSessionsOf = database.prepare("DELETE FROM sessions WHERE user_id = ? AND id <> ?");
+  const temporaryTimes = database.prepare(`
+    SELECT p.user_id, p.changed_at FROM account_passwords p
+    WHERE p.user_id IN (SELECT value FROM json_each(?)) AND p.changed_at > ?
+    AND NOT EXISTS (SELECT 1 FROM account_logins a WHERE a.user_id = p.user_id)
+  `);
   const passwordOf = database.prepare("SELECT hash, changed_at, length FROM account_passwords WHERE user_id = ?");
   const putPassword = database.prepare(`
     INSERT INTO account_passwords (user_id, hash, changed_at, length) VALUES (?, ?, ?, ?)
@@ -166,6 +171,10 @@ export function sqliteAccounts(database: SqliteDatabase): AccountsRepository {
     identitiesOf: (userId) => (identitiesOf.all(userId) as { issuer: string; subject: string }[]).map((row) => ({ issuer: row.issuer, subject: row.subject })),
     removeUser: (id) => void removeUser.run(id),
     removeSessionsOf: (userId, except = "") => void removeSessionsOf.run(userId, except),
+    temporaryPasswordTimes(userIds, after) {
+      const rows = temporaryTimes.all(JSON.stringify(userIds), after) as { user_id: string; changed_at: number }[];
+      return new Map(rows.map(row => [row.user_id, Number(row.changed_at)]));
+    },
     password(userId) {
       const row = passwordOf.get(userId) as { hash: string; changed_at: number; length: number | null } | undefined;
       return row && { hash: row.hash, changedAt: Number(row.changed_at), ...(row.length === null ? {} : { length: Number(row.length) }) };
@@ -338,5 +347,5 @@ export function sqliteAccounts(database: SqliteDatabase): AccountsRepository {
       staleAttempts.run(attemptsBefore);
       endedLinks.run(now);
     },
-  }, { joinMethods: ["putAgentAccount"], readJoins: ["hasAdministratorSignIn", "isAdministrator", "verifiedAccounts", "signedOutAt", "userProfile", "userAvatar", "personalOnboarding", "activationCodeById", "activationCodes"] });
+  }, { joinMethods: ["putAgentAccount", "removePassword", "removeSessionsOf"], readJoins: ["ownAccountOf", "identitiesOf", "hasAdministratorSignIn", "isAdministrator", "verifiedAccounts", "signedOutAt", "userProfile", "userAvatar", "personalOnboarding", "activationCodeById", "activationCodes"] });
 }

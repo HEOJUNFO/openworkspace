@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { callCapability } from "@open-workspace/client-core/capabilities";
 import { useLiveEvents } from "@open-workspace/client-core/live";
-import type { AgentStatus } from "@open-workspace/copilot-contracts";
+import { CALENDAR_EVENT_RESOURCE, type AgentStatus } from "@open-workspace/copilot-contracts";
 import { requestOperations, type WorkspaceRequest } from "@open-workspace/core/request";
+import type { ResourceRef } from "@open-workspace/core/resource";
+import { FILE_RESOURCE } from "@open-workspace/core/surface";
 import { loadAgent } from "./agent-store";
 
 /*
@@ -55,4 +57,15 @@ export function useAsked(agent: string | undefined) {
   useEffect(() => { void load(); }, [load]);
   useLiveEvents(workEvents, () => void load(), () => void load());
   return { asked, load };
+}
+
+/** Where something the agent made lives, to open it there. */
+export function hrefOf(resource: ResourceRef | undefined): string | undefined {
+  if (!resource) return undefined;
+  if (resource.type === FILE_RESOURCE) return `/d/${encodeURIComponent(resource.id)}`;
+  if (resource.type === CALENDAR_EVENT_RESOURCE) return "#/calendar";
+  if (resource.type === "todos.todo") return `#/todos/${encodeURIComponent(resource.id)}`;
+  // A flow the agent decided about opens in Flows (WA4).
+  if (resource.type === "automation.flow") return `#/flows/f/${encodeURIComponent(resource.id)}`;
+  return undefined;
 }

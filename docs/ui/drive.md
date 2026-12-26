@@ -226,6 +226,8 @@ At 1440 × 900 in Chrome on 2026-12-16 the workspace's designated leader field w
 
 ## The shared picker (OD3)
 
+Chat opts into the preview grid. Its 48px search field, 32px type chips, 16∶9 covers and 12px card corners use the [Meet picker](meet.md) controls. In Chrome at 1440 × 900 the 1051 × 650 dialog shows five columns with 12px gaps and 24px side padding. At 390 × 844 it shows two columns with 16px side padding. The type strip scrolls independently of the view switch. Only visible cards start loading covers. Drive's file type rules apply to native files and uploads before the Recent limit. Folders remain available for navigation when browsing by type.
+
 At 320 × 540 CSS pixels the four Chinese place tabs fit in one row with 6 px horizontal padding on each side of a label. Longer labels and the optional Upload tab can scroll, with a fade at each edge that has more content. The selected tab scrolls into view on selection and resize.
 
 Every app chooses Drive files in one dialog, `platform/client-core/src/files/FilePicker.tsx` ([decision 0093](../decisions/0093-one-drive-file-parts-and-one-picker.md), point 5), after Google's file picker: a title, a search field over all of Drive, the tabs Recent, My files, Shared with me, Shared drives and Upload, a list of rows (the mark of being chosen, the file's icon, its name with the reason it cannot be chosen where it cannot, its place or owner, its date, and for a folder a button to open it), a path above the list inside a folder, and at the bottom how many are chosen, Cancel and the app's action (Insert, Add, Select).

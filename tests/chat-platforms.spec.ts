@@ -124,7 +124,8 @@ for (const viewport of chatViewports) {
       await main.getByRole("button", { name: "Remove" }).click();
       await dialog.getByRole("button", { name: "Remove" }).click();
       await expect(main.getByText("Your organization has no chat platform installations.")).toBeVisible();
-      await page.unrouteAll({ behavior: "wait" });
+      // The removal is read again when its event arrives. A read under way here has been checked before it is passed on.
+      await page.unrouteAll({ behavior: "ignoreErrors" });
       expect(disclosed, "a credential appeared in a response or browser output").toBe(false);
     } finally { await closeAccounts(pages); }
   });

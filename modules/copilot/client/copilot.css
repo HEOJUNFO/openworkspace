@@ -700,7 +700,9 @@
 .cp-rule .cp-in-effect { grid-column: 1 / -1; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .cp-overridden { color: var(--ow-color-error); }
 .cp-memory ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-.cp-memory li { display: flex; justify-content: space-between; gap: 8px; }
+.cp-memory li { display: flex; align-items: flex-start; gap: 8px; }
+.cp-memory li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cp-memory li small { display: block; color: var(--ow-color-on-surface-variant); font-size: var(--ow-font-size-12); }
 .cp-place-memory { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px solid var(--ow-color-outline-variant); }
 .cp-place-memory h3 { margin: 0; font: var(--ow-font-weight-medium) var(--ow-font-size-16)/var(--ow-font-line-24) var(--ow-font-family-display); }
 .cp-place-tabs { display: flex; flex-wrap: wrap; gap: 8px; }

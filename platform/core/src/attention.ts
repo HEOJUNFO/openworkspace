@@ -163,7 +163,15 @@ export interface AttentionEffect {
   deadlineAt?: number;
   canUndo: boolean;
   undoNote?: string;
+  /** What is decided, as a question short enough to stand beside its buttons. Left out, the item's title stands there. */
+  question?: string;
+  /** The one figure the decision turns on, an amount or a time, already in the reader's format, and what it counts. */
+  figure?: AttentionFigure;
+  /** Why it is asked, in the words of whoever asks. */
+  because?: string;
 }
+
+export interface AttentionFigure { value: string; label: string }
 
 /** Second-level deep link into the owning app's full page (K.5 Section 7). */
 export interface AttentionSecondLevelLink {
@@ -304,6 +312,29 @@ export interface AttentionNextCardResponse extends NotificationPause {
   p0CapBreached: boolean;
   cardCollapseSeconds: number;
 }
+
+/**
+ * One person's own day of notifications. An arrival interrupted when it was shown as a card or a push service took it
+ * for one of their phones; every other one only went to the list.
+ */
+export interface AttentionDaySummary {
+  /** The day in the person's time zone, as `YYYY-MM-DD`. */
+  date: string;
+  timeZone: string;
+  total: number;
+  interrupted: number;
+  quiet: number;
+  /** All 24 hours of the wall clock, by when the notification arrived. */
+  hours: AttentionHourCount[];
+  /** The apps something came from, the most interrupting first. */
+  apps: AttentionAppCount[];
+  suggestion?: AttentionQuietSuggestion;
+}
+
+export interface AttentionHourCount { hour: number; interrupted: number; quiet: number }
+export interface AttentionAppCount { app: string; interrupted: number; quiet: number }
+/** The kind that interrupted most and was mostly left alone: `notifications.attention.mutekind` sends it to the list only. */
+export interface AttentionQuietSuggestion { kind: string; app: string; interrupted: number; ignored: number }
 
 export interface AttentionMetricsValues {
   count: number;
@@ -478,6 +509,12 @@ export const attentionEffectSchema: JsonSchema = {
     deadlineAt: { type: "number" },
     canUndo: { type: "boolean" },
     undoNote: { type: "string", maxLength: 300 },
+    question: { type: "string", maxLength: 300 },
+    figure: {
+      type: "object", additionalProperties: false, required: ["value", "label"],
+      properties: { value: { type: "string", maxLength: 40 }, label: { type: "string", maxLength: 120 } },
+    },
+    because: { type: "string", maxLength: 400 },
   },
 };
 
@@ -505,6 +542,34 @@ export const attentionHistoryEntrySchema: JsonSchema = {
     actorName: { type: "string" },
     via: { type: "string", enum: [...attentionDecidedVias] },
     detail: { type: "object", additionalProperties: true },
+  },
+};
+
+const interruptedCount: JsonSchema = { type: "integer", description: "Shown as a card or pushed to a phone." };
+const quietCount: JsonSchema = { type: "integer", description: "Only went to the list." };
+
+export const attentionDaySummarySchema: JsonSchema = {
+  type: "object",
+  required: ["date", "timeZone", "total", "interrupted", "quiet", "hours", "apps"],
+  properties: {
+    date: { type: "string", description: "The day in the caller's time zone, as YYYY-MM-DD." },
+    timeZone: { type: "string", description: "The IANA time zone the day and its hours are counted in." },
+    total: { type: "integer", description: "How many arrived." },
+    interrupted: interruptedCount,
+    quiet: quietCount,
+    hours: {
+      type: "array", description: "All 24 hours, by when each notification arrived.",
+      items: { type: "object", required: ["hour", "interrupted", "quiet"], properties: { hour: { type: "integer", minimum: 0, maximum: 23 }, interrupted: interruptedCount, quiet: quietCount } },
+    },
+    apps: {
+      type: "array", description: "The apps something came from, the most interrupting first.",
+      items: { type: "object", required: ["app", "interrupted", "quiet"], properties: { app: { type: "string" }, interrupted: interruptedCount, quiet: quietCount } },
+    },
+    suggestion: {
+      type: "object", required: ["kind", "app", "interrupted", "ignored"],
+      description: "The kind that interrupted most and was mostly left alone. notifications.attention.mutekind sends it to the list only. Absent when nothing stands out.",
+      properties: { kind: { type: "string" }, app: { type: "string" }, interrupted: interruptedCount, ignored: { type: "integer", description: "Of these, how many were neither opened, read nor acted on." } },
+    },
   },
 };
 

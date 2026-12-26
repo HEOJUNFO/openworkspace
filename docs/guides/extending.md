@@ -192,6 +192,34 @@ surface: () => ({
 
 A reader reads the description with `describeSurface()` and is told when it changes with `watchSurface()`. Content is pointed at, never copied: the reader asks for it through the capability, with its own permission.
 
+### A widget on the Workbench desk
+
+A module can put widgets on the desk people arrange for themselves in Workbench ([decision 0141](../decisions/0141-workbench-desk.md)). The server side declares each widget, so that programs find it and an arrangement can be checked:
+
+```ts
+// modules/calendar/server/index.ts, in the manifest
+widgets: [{
+  id: "calendar.agenda", label: "Calendar", sizes: ["icon", "small", "medium"], first: "small",
+  description: "Today's date and how much is left of the day, the next event with the time until it starts, or the days ahead.",
+}],
+```
+
+The client side draws it, in a chunk of its own:
+
+```tsx
+// modules/calendar/client/manifest.tsx
+widgets: { "calendar.agenda": { View: lazy(() => import("./AgendaWidget")) } },   // View receives { size, columns, compact, preview }
+```
+
+- Offer only sizes in which the main drawing or the actions differ ([what each size shows](../../modules/workbench/DESIGN.md#what-each-size-shows)). The desk owns the card, its menu and its handles; the widget fills the inside.
+- Read with `useWidgetData(load, { events, sample })` from the client core's `desk`: it reads again on the live events named, keeps the last answer meanwhile, and answers with `sample` in the dialog for adding, where nothing may be requested. Return `<WidgetWaiting/>` until there is data. `useMinute()` keeps what is said about the time true.
+- Let people finish the work in the widget: open the item itself, settle it, or change its date or title where it stands. Run each change through `useWidgetAction()`, which shows it at once, says what happened, offers undo and explains a refusal ([rules](../../modules/workbench/DESIGN.md#acting-in-a-widget)). Titles, actions, fields, menus and people have shared parts in `widget-kit`.
+- Set type with `--wk-small`, `--wk-body`, `--wk-title` and `Figure`, and use flat colors that stand for a state or data. Leave out lines that only decorate.
+- Say what an empty widget means, and draw no chart of zeros.
+- The name and the description are English in the declaration. Their translations are `<namespace>.widget.<name>.label` and `.description` in the app's catalogs, in every language ([test](../../apps/api/src/desk-widgets.test.ts)).
+
+Turning the app off takes its widgets off the desk, and turning it on puts them back in their places.
+
 ## A server module
 
 A module is an object with a manifest and a `start` function ([platform/server-core/src/module.ts](../../platform/server-core/src/module.ts)). The manifest says what the module is and what it needs: its id, its version, the version of the module contract it was built for (`PLATFORM_API`), and the services it requires, uses when they are there, and provides, each named by a token. `start` is handed a context (the settings, the Fastify application, the HTTP server for WebSocket upgrades, who is calling, a guard for routes, and a data folder of its own) and the services its manifest names. It has two kinds of caller, the page through routes and programs through capabilities, and serves both from the same code. Both are told who is calling, as a `Principal`.
@@ -265,7 +293,7 @@ Then register it in its package.json ([Registering a module](#registering-a-modu
 
 **Data.** A module that stores something declares a repository interface in its own folder, and its contract as tests beside it, as [Drive's](../../modules/drive/server/testing.ts) does. The SQL that answers it goes into `platform/database/src`: the numbered steps of its tables in `schema/<module>.ts`, with the SQLite and the PostgreSQL statement side by side, and the answers in `sqlite/<module>.ts` and `postgres/<module>.ts`, each of which runs the contract. [open.ts](../../platform/database/src/open.ts) hands the server entry the chosen database's answer, and [apps/api/src/server.ts](../../apps/api/src/server.ts) binds it to the repository's token, which the manifest requires. The module holds no SQL. Every method of a repository answers with a promise. What has to be stored together goes inside `repository.atomically(async (store) => { … })` and uses `store`, the repository inside the transaction; the one outside refuses to work there. `repositoryOf` in each database's `database.ts` builds a repository from its statements, and [testing/transactions.ts](../../platform/database/src/testing/transactions.ts) shows what both keep. `pnpm test:unit` starts a PostgreSQL of its own for the PostgreSQL side.
 
-**Settings.** A module declares its settings in its manifest, `configuration: [{ key: "meet.maxParticipants", type: "integer", default: 100, scopes: ["organization"], narrows: true, effect: "live", … }]`, each key starting with the module's id ([platform/core/src/configuration.ts](../../platform/core/src/configuration.ts) says what a definition holds). The deployment sets it with `WORKSPACE_MEET_MAX_PARTICIPANTS` or the deployment file, an organization in Admin where `scopes` lets it, and a limit (`narrows`) can only be made stricter below the deployment. Admin lists it with nothing to add there. The module requires `CONFIGURATION` and reads the value in effect for the caller's places, `configuration.value("meet.maxParticipants", placesOf(context.workspace, context.actor.id))`, when it needs it, so that a change in Admin holds at once; a secret is read with `configuration.secret`. It never reads `process.env`. [Drive's largest upload](../../modules/drive/server/index.ts) is an example.
+**Settings.** A module declares its settings in its manifest, `configuration: [{ key: "meet.maxParticipants", type: "integer", default: 100, scopes: ["organization"], narrows: true, effect: "live", … }]`, each key starting with the module's id ([platform/core/src/configuration.ts](../../platform/core/src/configuration.ts) says what a definition holds). The deployment sets it with `WORKSPACE_MEET_MAX_PARTICIPANTS` or the deployment file, an organization in Admin where `scopes` lets it, and a limit (`narrows`) can only be made stricter below the deployment. Admin lists it with nothing to add there. The module requires `CONFIGURATION` and reads the value in effect for the caller's places, `configuration.value("meet.maxParticipants", placesOf(context.workspace, context.actor.id))`, when it needs it, so that a change in Admin holds at once; a secret is read with `configuration.secret`. It never reads `process.env`. A setting whose sensible default depends on another one names it: `defaultFrom: { key, value }` works the default out of that setting's value until this one has its own, as the [organization's currency](../decisions/0143-organization-currency.md) does from the format region. [Drive's largest upload](../../modules/drive/server/index.ts) is an example.
 
 **Events.** A module declares the kinds of event it publishes in its manifest, beside its settings: `events: [{ type: "meet.meeting.ended", version: 1, description: "A meeting ended.", resource: "meet.meeting", data: { type: "object", properties: { meeting: { type: "string" } } } }]` ([platform/core/src/event.ts](../../platform/core/src/event.ts)). An event refers to what changed and does not carry it. The server checks the declarations at start and `workspace.module.list` lists them, so flows can be made from them. To publish, the module names `EVENTS` under `optional` (or `requires`) and calls `events.publish(context, "meet.meeting.ended", { meeting }, { subject: meeting })` inside the `atomically` of the change: the outbox joins that transaction, so the event is kept exactly when the change is ([decision 0021](../decisions/0021-tasks-events-and-audit.md)). The envelope is built from the context: the organization, the actor, the request and the chain of work it belongs to. To listen, a module calls `events.subscribe({ name: "meet.recorder", types: ["meet.*"], handle })` while it starts; each event reaches it as a delivery task, at least once, so it deduplicates by the event's `id`. [The files](../../modules/drive/server/index.ts) publish; [automation](../../modules/automation/server/engine.ts) listens.
 
@@ -290,6 +318,8 @@ An Admin page that supplies its own editor for registered settings can declare t
 ### Waking someone's personal secretary
 
 A product can declare `attention` on an event with a resource. For example, `todos.item.assigned` names `people: ["to"]` and `read: { capability: "todos.item.get", argument: "item", people: ["assignedTo"] }`. The event subject identifies the source. The named fields hold member IDs, person objects or lists of either. Admission and delivery each reopen the subject through the product's query as the recipient's own secretary. Optional `read.people` fields identify the current recipients in that result. A shared list can remain readable after reassignment while the original employee's reminder is dropped. The queue stores the event and resource references.
+
+Write the event's `description` for a reader who sees nothing else: the agent's sorting step compares it with the person's standing rules ("when someone assigns me a task, ..."). Say what happened and to whom. When the people named should not be shown to everyone who reads the resource, declare the event with `audience: "actor"` and `flowSubjectRead: true`, as `calendar.event.invited` does.
 
 ### What a module knows for the knowledge graph
 

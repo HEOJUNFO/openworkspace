@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: تم تفعيل الإيقاف الطارئ للمؤسسة",
   "admin.notify.emergencyStop.activatedBody": "فعّل {actor} الإيقاف للسبب التالي: {reason}. تم تعليق التنشيط الاستباقي لوكيل مساحة العمل والإصلاحات التلقائية في AIOps.",
   "admin.notify.emergencyStop.lifted": "تم رفع الإيقاف الطارئ للمؤسسة",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "رفع {actor} الإيقاف{note}. يمكن استئناف التنشيط الاستباقي لوكيل مساحة العمل وعمليات فحص AIOps.",
   "admin.notify.incident.opened": "حادث تشغيلي ({severity}): {title}",
   "admin.notify.incident.openedBody": "أُحيل حادث المكوّن {component} إلى أصحاب الامتياز {privilege}. افتح مركز التنبيهات في وحدة تحكّم المشرف لتشخيصه.",

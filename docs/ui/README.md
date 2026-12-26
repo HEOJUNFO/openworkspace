@@ -126,17 +126,28 @@ The seven editors share a title bar (product icon, file name, star, move, save s
 
 | Product | Works | Missing |
 | --- | --- | --- |
-| Sheets | Excel, CSV and TSV import and export, cell editing and formulas, sort, filter, data validation, conditional formatting, find and replace, links, images, comments, notes, tables, charts, pivot tables, sparklines, row and column groups, shapes, slicers, protected ranges, named ranges, alternating colors, print | Collaboration and version history. Border line styles |
-| Docs | Paged documents. Word import and export, paragraph styles, lists, tables, images, links, shapes, charts, LaTeX formulas, calculated formulas, callouts, code blocks, quotes, content controls, table of contents, footnotes and endnotes, breaks, headers and footers, page setup, comments, find and replace, word count, print | Collaboration and version history |
+| Sheets | Excel, CSV and TSV import and export, cell editing and formulas, sort, filter, data validation, conditional formatting, find and replace, links, images, comments, notes, tables, charts, pivot tables, sparklines, row and column groups, shapes, slicers, border styles and colors, protected ranges, named ranges, alternating colors, print | Collaboration and version history |
+| Docs | Paged documents. Word import and export, paragraph styles, lists, tables, images, links, shapes, SmartArt, charts, content controls, LaTeX equations, callouts, code blocks, quotes, table of contents, footnotes and endnotes, breaks, headers and footers, page setup, comments, find and replace, word count, print | Calculated data formulas require local storage. The collaboration runtime rejects the resource mutation |
 | Smart Docs | Pageless documents with the same editor and menus as Docs, showing only what does not need pages, plus columns. A Word file can be imported as a smart doc | Table of contents, footnotes, breaks, headers and footers and page setup need pages and are not offered |
-| Slides | Layouts, text boxes, shapes, images, tables, charts, themes, backgrounds, transitions, speaker notes, comments, aligning, distributing, rotating, flipping and ordering objects, duplicating and deleting slides, slideshow, print, PowerPoint import and export | Collaboration and version history. Presenter view, SmartArt, line spacing |
+| Slides | Layouts for new slides, text boxes, shapes, SmartArt, images, tables, charts, backgrounds, transitions, speaker notes, comments, line spacing, aligning, distributing, rotating, flipping and ordering objects, duplicating and deleting slides, slideshow, presenter view, print, PowerPoint import and export | Changing the theme or applying a layout to an existing slide |
 | Smart Tables | The SDK's Base interface: tables, views, fields, filter, group, sort, dashboards, comments and version history. The application adds a compact single-row title bar (inline title, linked Form action, Share, and a More actions menu with watermark and Excel/CSV import and export) | The SDK has no print |
 | Whiteboard | The SDK's full-bleed Board interface: shapes and text, mind maps, tables, charts, ink, comments, version history, print and PNG/JPEG export. The application adds a floating top-start capsule (logo menu to exit and run workspace actions including PowerPoint export, inline title rename, save status and Share) | The SDK imports no Office files |
-| PDF | A new blank PDF; text boxes, paragraphs, lists, tables, rules, images and pages; annotation tools (highlight, underline, strikethrough, freehand); properties; zoom; print. An existing PDF can be edited after the server imports it | The SDK has no comments or version history for PDF |
+| PDF | A new blank PDF, text boxes, paragraphs, lists, tables, rules, images, page organization, text search, image replacement, annotation tools (highlight, underline, strikethrough, freehand), properties, zoom and print. An existing PDF can be edited after the server imports it | The SDK has no comments or version history for PDF |
 
 Import and export of Office and PDF files need the workspace server.
 
 Docs and Smart Docs are two products because the SDK's switch between the paged and the pageless format drops headers, footers and other paged content. Footnotes, breaks and headers exist only in Docs; columns only in Smart Docs.
+
+### Desktop controls backed by Univer
+
+The workspace replaces the native ribbon. These entries use Univer `1.7.0` commands, galleries and editors. The comparison covers the desktop menus and toolbar. Context menus, floating controls and phone layouts have separate entry points.
+
+| Editor | Workspace entries | Verification in the [editor](../../tests/editors.spec.ts) and [selection](../../tests/office-context.spec.ts) tests |
+| --- | --- | --- |
+| [Sheets](menus/sheets.md) | Insert › Pivot chart, Borders, Format › Shape and Slicer | Check the saved pivot reference, the four cell edges and the selected shape. Slicer actions require a slicer or timeline. |
+| [Docs and Smart Docs](menus/docs.md) | Insert › SmartArt, Symbol, Emoji, Content controls and Data formula, Format › SmartArt, Content control, Shape and Table options | Reopen the file and check the diagram, characters, control type or formula and calculated value. Data formula requires local storage. The collaboration runtime rejects the formula resource mutation. |
+| [Slides](menus/slides.md) | Insert › SmartArt, Symbol and Emoji, Format › SmartArt, Shape, Chart, Table and Image, Edit › Paste without formatting and Paste as image, View › Slide size | Check the layout, style, color, node count, characters, crop and page size after reopening. |
+| [PDF](menus/pdf-base-board.md) | Organize pages, Find, Text and View modes, text formatting, Replace image, Ink color, table theme, vertical alignment and cell background | Check the page count, pending text, selected mode, ink and table cell styles. |
 
 ## The menu rule
 
@@ -287,6 +298,8 @@ Keep the card trigger separate from selection, removal, editing and navigation. 
 In a people or recipient picker, hover or tap the picture to inspect a result. With the text field focused, use Alt+Enter to inspect the active match. Escape returns to the same search. Activate the name or press Enter in the field to select the person. A name inside a history sentence uses the same chip. Keep an aggregate control such as the editor's presence button available to open the roster, where each person has their own card.
 
 The project invitation editor was checked in Chrome at 1440 × 1060 and 390 × 844. Its card measured 320 × 288 px in both layouts. Every corner remained inside the viewport and above the dialog. Compact bylines use 20 px avatars, selected people use 24 px and directory rows use 32–36 px. Both skins use their existing card, spacing, elevation and theme tokens.
+
+An assigned extension uses a 20 px high badge aligned with the directory values. Its handset uses the same 20 px icon size and focus treatment as the other actions. In Chrome at 1440 and 390 px, the 320 px cards used 36 px buttons in Google and 32 px buttons in Slack. Google uses 40 px targets on touch devices. The [phone scenarios](../../tests/phone.spec.ts) check hover contrast and verify that inspecting a card never starts a call. See [OWS Phone](../design/phone.md) for the permission and routing checks.
 
 The shared people picker, the @ menu, the mention pill, the person card (PE1) and the group card (PE2) of `platform/client-core/src/people/` ( [requirements-people-and-mentions.md](../requirements-people-and-mentions.md)). They were built on 2026-11-24 from measures already recorded; nothing new was measured, and the comparison side by side with Google's is still to be made.
 

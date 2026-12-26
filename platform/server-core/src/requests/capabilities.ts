@@ -34,7 +34,7 @@ export function requestCapabilities(requests: Requests): Capability[] {
     { definition: operations.cancel, resources: ({ id }, context) => target(id, context, "edit"), run: (input: { id: string }, context) => requests.cancel(context, input.id) },
     {
       definition: operations.decide, resources: ({ id }, context) => target(id, context, "edit"),
-      run: (input: { id: string; decision: "approve" | "decline"; reason?: string }, context) => requests.decide(context, input.id, input.decision, input.reason),
+      run: (input: { id: string; decision: "approve" | "decline"; reason?: string; resultRef?: string }, context) => requests.decide(context, input.id, input.decision, input.reason, input.resultRef),
     },
   ] as Capability[];
 }

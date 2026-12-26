@@ -82,6 +82,7 @@ export default {
   "admin.notify.emergencyStop.activated": "P0: Đã kích hoạt dừng khẩn cấp toàn tổ chức",
   "admin.notify.emergencyStop.activatedBody": "{actor} đã kích hoạt với lý do: {reason}. Tạm dừng việc chủ động kích hoạt tác nhân không gian làm việc và các biện pháp tự động khắc phục của AIOps.",
   "admin.notify.emergencyStop.lifted": "Đã gỡ lệnh dừng khẩn cấp toàn tổ chức",
+  "admin.notify.emergencyStop.liftNote": " ({note})",
   "admin.notify.emergencyStop.liftedBody": "{actor} đã gỡ lệnh dừng{note}. Có thể tiếp tục chủ động kích hoạt tác nhân không gian làm việc và chạy các đợt kiểm tra AIOps.",
   "admin.notify.incident.opened": "Sự cố vận hành ({severity}): {title}",
   "admin.notify.incident.openedBody": "Sự cố của thành phần {component} đã được chuyển đến người có đặc quyền {privilege}. Mở Trung tâm cảnh báo trong bảng điều khiển quản trị để chẩn đoán.",

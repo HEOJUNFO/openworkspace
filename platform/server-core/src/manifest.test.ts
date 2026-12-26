@@ -151,3 +151,22 @@ test("a module's set-up steps carry its name, say what they decide, name their c
     "models: the set-up step models.features waits for copilot.agent, which no module declares.",
   ]);
 });
+
+test("a module's widgets carry its name and are added in a size they have", () => {
+  const widget = { id: "drive.recent", label: "Recent files", description: "Files opened lately.", sizes: ["small", "medium"], first: "medium" } as const;
+  assert.deepEqual(manifestProblems([module({ id: "drive", widgets: [widget, { ...widget, id: "drive.shared", general: true }] })]), []);
+  assert.deepEqual(manifestProblems([module({ id: "drive", widgets: [
+    widget, widget, { ...widget, id: "chat.recent" }, { ...widget, id: "Recent" }, { ...widget, id: "drive.blank", label: " " },
+    { ...widget, id: "drive.none", sizes: [] }, { ...widget, id: "drive.repeated", sizes: ["small", "small"] },
+    { ...widget, id: "drive.odd", sizes: ["huge" as never] }, { ...widget, id: "drive.first", first: "large" },
+  ] })]), [
+    "drive declares the widget drive.recent twice.",
+    "drive declares the widget chat.recent, which does not start with its id.",
+    "drive declares the widget Recent, which is not <module>.<name>.",
+    "drive: the widget drive.blank says what it shows in its label and its description.",
+    "drive: the widget drive.none names its sizes, each once, from icon, small, medium, large, xlarge.",
+    "drive: the widget drive.repeated names its sizes, each once, from icon, small, medium, large, xlarge.",
+    "drive: the widget drive.odd names its sizes, each once, from icon, small, medium, large, xlarge.",
+    "drive: the widget drive.first is added as large, which is not one of its sizes.",
+  ]);
+});

@@ -39,6 +39,10 @@ interface TeamCalendar {
 interface Flow { id: string; name: string; owner: { id: string }; canEdit?: boolean }
 const encode = encodeURIComponent;
 
+/** Whether a group this person looks after has people or posts waiting for them. */
+export const groupsWaiting = (groups: readonly GroupDetail[]) => groups.some(group => (group.myRole === "manager" || group.myRole === "owner")
+  && Boolean(group.pendingJoinRequestsCount || group.pendingModerationCount));
+
 export async function pendingAccess(signal: AbortSignal) {
   const requests = await callCapability<WorkspaceRequest[]>("workspace.request.list",
     { role: "decider", states: ["waiting"], limit: 200 }, { signal });

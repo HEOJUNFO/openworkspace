@@ -1,4 +1,5 @@
 export default {
+  "office.starter.pending": "请等待编辑者用模板完成文件创建，稍后再试。",
   "office.author.app": "{name}（应用）",
   "office.author.agent": "{name}（AI）",
   "office.author.delegated": "{person}（经由 {app}）",

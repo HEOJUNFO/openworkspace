@@ -5,7 +5,8 @@ import { readPicture } from "@open-workspace/client-core/pictures";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { Dialog } from "@open-workspace/client-core/ui/Dialog";
 import { SelectControl } from "@open-workspace/client-core/ui/Select";
-import { isSafeHttpUrl, validImageData, type FormLayoutBlock, type FormQuestion, type FormQuestionType } from "@open-workspace/forms-contracts";
+import { FALLBACK_CURRENCY } from "@open-workspace/core/localization";
+import { isSafeHttpUrl, questionInCurrency, validImageData, type FormLayoutBlock, type FormQuestion, type FormQuestionType } from "@open-workspace/forms-contracts";
 import { formsApi, type FormListItem } from "./api";
 import { FormMedia } from "./FormMedia";
 
@@ -110,7 +111,8 @@ export function ImportDialog({ formId, onInsert, onClose, onFields }: {
       className="fm-builder-dialog"
       actions={items.length > 0 && (
         <button type="button" className="fm-btn fm-btn-primary fm-btn-pill" disabled={!selected.length}
-          onClick={() => onInsert(items.filter((item) => selected.includes(item.id)))}>
+          // Saved without a currency, its amounts are in USD, and here it would count as a new question.
+          onClick={() => onInsert(items.filter((item) => selected.includes(item.id)).map((item) => questionInCurrency(item, FALLBACK_CURRENCY)))}>
           {t("forms.builder.insertQuestions", { count: String(selected.length) })}
         </button>
       )}>

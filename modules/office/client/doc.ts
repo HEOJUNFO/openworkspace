@@ -17,15 +17,18 @@ import { ExchangeDocType } from "@univerjs-pro/exchange-client";
 import { createUniver } from "@univerjs/presets";
 import { dressComments } from "./comment-look";
 import { localTemplate } from "./templates";
+import { loadDocTexts, loadSmartDocTexts } from "./doc-texts";
+import { prepareStarter, starterLocale } from "./starter-locale";
 import { commandBridge, packLanguage, univerLocale } from "./commands";
 import { watchPermissionAlerts } from "./permission-alerts";
-import { editorLocale, markContentLanguage } from "./locale";
+import { directionOf, editorLocale, markContentLanguage } from "./locale";
 import { docLocales, docPlugins, docPresets } from "./doc.plugins";
 import { resolveLicense } from "./license";
 import { editorTheme, syncEditorTheme } from "./theme";
 import { registerDocListCommands } from "./doc-list";
 import { pickFormatParagraph } from "./doc-list-plan";
 import { documentSurface } from "./doc-surface";
+import { selectionTools, type SelectionTools } from "./SelectionMenu";
 import type { EditorSession, MountEditor } from "./session";
 import { findHeadingOffset } from "./link-target";
 import { IDrawingManagerService } from "@univerjs/drawing";
@@ -43,7 +46,7 @@ export const modes = true;
 
 type Document = ReturnType<ReturnType<typeof createUniver>["univerAPI"]["createDocument"]>;
 
-export interface DocSession extends EditorSession {
+export interface DocSession extends EditorSession, SelectionTools {
   document: Document;
   injector: Injector;
   /** Whether the document flows without page boundaries. Page features such as footnotes and breaks need pages. */
@@ -73,6 +76,23 @@ export interface DocSession extends EditorSession {
 /** On a phone the SDK's mobile interface draws the controls (phone.ts). */
 export const phone = true;
 export const prepareLocale = (locale: string) => docLocales[packLanguage(locale)]();
+
+async function applyStarter(doc: IDocumentData, template: string, kind: "doc" | "smartdoc", locale: string) {
+  await prepareStarter(locale, async () => {
+    const { uiLocale } = await starterLocale(doc.id, locale);
+    const rtl = directionOf(uiLocale) === "rtl";
+    if (kind === "smartdoc") {
+      const [{ docLayout }, { startSmartDocument }, texts] = await Promise.all([
+        import("./doc-layout"), import("./doc-starters"), loadSmartDocTexts(uiLocale),
+      ]);
+      return startSmartDocument(docLayout(doc, true, rtl), template, texts);
+    }
+    const [{ docLayout }, { startDocument }, texts] = await Promise.all([
+      import("./doc-layout"), import("./doc-starters"), loadDocTexts(uiLocale),
+    ]);
+    return startDocument(docLayout(doc, false, rtl), template, texts);
+  });
+}
 
 export const createMount = (flavor: DocumentFlavor.TRADITIONAL | DocumentFlavor.MODERN): MountEditor<DocSession> => async (container, file, data, options) => {
   const { locale, formFactor } = options;
@@ -110,7 +130,7 @@ export const createMount = (flavor: DocumentFlavor.TRADITIONAL | DocumentFlavor.
     const initial = data ? rebindSnapshotUnitId(data as IDocumentData, file.id) : getDocsEmptySnapshot(file.id, type, file.name, flavor);
     const template = !together && !data ? localTemplate(file.templateId, locale) : undefined;
     if (template?.kind === kind && !template.lines) {
-      await (await import("./doc-starters")).startDocument(initial, template.id, kind === "smartdoc");
+      await applyStarter(initial, template.id, kind, locale);
     }
     const document = loaded || univerAPI.createDocument({
       ...initial,
@@ -269,6 +289,7 @@ export const createMount = (flavor: DocumentFlavor.TRADITIONAL | DocumentFlavor.
     };
 
     return {
+      ...selectionTools(injector),
       api: univerAPI, document, injector, commands: bridge,
       readOnly: (locked) => setDocumentPermissionValue(permissionService, file.id, file.id, UnitAction.Edit, !locked),
       ...(together ? { collaboration: together.collaborationState(univer, univerAPI, file.id, joined!.openHistory) } : {}),

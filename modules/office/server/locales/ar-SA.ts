@@ -1,5 +1,6 @@
 export default {
   "office.author.agent": "{name} (ذكاء اصطناعي)",
+  "office.starter.pending": "على محرّر إكمال إنشاء هذا الملف من النموذج أولاً. حاوِل مرة أخرى بعد قليل.",
   "office.author.app": "{name} (تطبيق)",
   "office.author.delegated": "{person} عبر {app} (ذكاء اصطناعي)",
   "office.covers.browser": "تحتاج خدمة الأغلفة إلى متصفح Chromium‏ (`pnpm covers`).",

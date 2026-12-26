@@ -1,0 +1,182 @@
+{{- if and .Values.recorder.enabled (not .Values.media.enabled) }}
+{{- fail "recorder.enabled requires media.enabled: the recorder runs as a container in the media pod so recording RTP stays on loopback" }}
+{{- end }}
+{{- if .Values.media.enabled }}
+{{- $announced := required "media.rtc.announcedAddress is required when media.enabled: the address participants reach the media ports at" .Values.media.rtc.announcedAddress }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "open-workspace.media.fullname" . }}
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: media
+spec:
+  replicas: {{ .Values.media.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "open-workspace.componentSelector" (dict "root" . "component" "media") | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.media.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "open-workspace.componentSelector" (dict "root" . "component" "media") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: media
+          image: {{ include "open-workspace.image" .Values.media.image | quote }}
+          imagePullPolicy: {{ .Values.media.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: control
+              containerPort: {{ .Values.media.service.port }}
+              protocol: TCP
+            {{- range .Values.media.ports }}
+            - name: {{ .name }}
+              containerPort: {{ .port }}
+              protocol: {{ .protocol | default "UDP" }}
+            {{- end }}
+          env:
+            - name: PORT
+              value: {{ .Values.media.service.port | quote }}
+            - name: WORKSPACE_RTC_ANNOUNCED_ADDRESS
+              value: {{ $announced | quote }}
+            - name: WORKSPACE_RTC_MEDIA_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_RTC_MEDIA_SECRET
+            - name: WORKSPACE_RTC_WORKERS
+              value: {{ .Values.media.rtc.workers | quote }}
+            - name: WORKSPACE_RTC_PORTS
+              value: {{ .Values.media.rtc.ports | quote }}
+            {{- if .Values.media.rtc.listenIp }}
+            - name: WORKSPACE_RTC_LISTEN_IP
+              value: {{ .Values.media.rtc.listenIp | quote }}
+            {{- end }}
+            {{- if .Values.media.rtc.consumersPerWorker }}
+            - name: WORKSPACE_RTC_CONSUMERS_PER_WORKER
+              value: {{ .Values.media.rtc.consumersPerWorker | quote }}
+            {{- end }}
+            {{- if .Values.media.rtc.sharedUdpReceiveBytes }}
+            - name: WORKSPACE_RTC_SHARED_UDP_RECEIVE_BYTES
+              value: {{ .Values.media.rtc.sharedUdpReceiveBytes | quote }}
+            {{- end }}
+            {{- if .Values.media.rtc.singleRouterReceivers }}
+            - name: WORKSPACE_RTC_SINGLE_ROUTER_RECEIVERS
+              value: {{ .Values.media.rtc.singleRouterReceivers | quote }}
+            {{- end }}
+            {{- if .Values.media.rtc.node }}
+            - name: WORKSPACE_RTC_NODE
+              value: {{ .Values.media.rtc.node | quote }}
+            {{- end }}
+            {{- if .Values.media.rtc.exitAddresses }}
+            - name: WORKSPACE_RTC_EXIT_ADDRESSES
+              value: {{ .Values.media.rtc.exitAddresses | quote }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /health/ready
+              port: control
+            failureThreshold: 60
+            periodSeconds: 5
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: control
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/ready
+              port: control
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.media.resources | nindent 12 }}
+        {{- if .Values.recorder.enabled }}
+        - name: recorder
+          image: {{ include "open-workspace.image" .Values.recorder.image | quote }}
+          imagePullPolicy: {{ .Values.recorder.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: recorder
+              containerPort: 3040
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "3040"
+            - name: WORKSPACE_RECORDING_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_RECORDING_SECRET
+            - name: WORKSPACE_RECORDING_DIRECTORY
+              value: {{ .Values.recorder.directory | quote }}
+            - name: WORKSPACE_RECORDING_PORTS
+              value: {{ .Values.recorder.ports | quote }}
+          startupProbe:
+            httpGet:
+              path: /health/ready
+              port: recorder
+            failureThreshold: 60
+            periodSeconds: 5
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: recorder
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/ready
+              port: recorder
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.recorder.resources | nindent 12 }}
+          volumeMounts:
+            - name: recorder-data
+              mountPath: {{ .Values.recorder.directory }}
+        {{- end }}
+      volumes:
+        {{- if .Values.recorder.enabled }}
+        - name: recorder-data
+          {{- if .Values.recorder.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.recorder.persistence.existingClaim | default (printf "%s-recorder" (include "open-workspace.media.fullname" .)) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
+      {{- with .Values.media.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.media.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.media.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

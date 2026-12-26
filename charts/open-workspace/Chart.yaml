@@ -1,0 +1,8 @@
+apiVersion: v2
+name: open-workspace
+description: Open Workspace server with PostgreSQL and the optional covers, media, recorder, chat and TURN services
+type: application
+# Increment on every change to the chart or its templates.
+version: 0.1.7
+# The application release the chart defaults to. The image tag overrides it.
+appVersion: "0.1.0"

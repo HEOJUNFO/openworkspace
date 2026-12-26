@@ -832,3 +832,7 @@ button.og-link:focus-visible { outline: 2px solid var(--ow-color-primary); outli
   .og-dynamic-dialog .og-dynamic-combinator .og-field { width: 100%; }
 }
 .og-group-face { display: inline-flex; flex: none; }
+
+.og-domain-trial { overflow-wrap: anywhere; }
+.og-domain-trial table { table-layout: fixed; width: 100%; }
+.og-domain-trial .ad-table :is(th, td) { white-space: normal; padding: 12px 6px; }

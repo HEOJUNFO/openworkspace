@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {Dikunci oleh departemen Anda.} group {Dikunci oleh kebijakan grup.} other {Dikunci oleh organisasi Anda.}} {reason}",
   "localization.inherit": "Gunakan setelan default organisasi",
   "localization.source.default": "Diwarisi dari produk",
+  "localization.source.language": "Mengikuti bahasa antarmuka",
   "localization.source.deployment": "Diwarisi dari penerapan",
   "localization.source.department": "Diwarisi dari departemen Anda",
   "localization.source.group": "Diwarisi dari grup Anda",

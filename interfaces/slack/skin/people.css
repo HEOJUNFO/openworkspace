@@ -84,8 +84,10 @@ p.pc-line { margin: 10px 0 0; }
 .pc-time, .pc-unavailable { display: flex; gap: 8px; align-items: center; }
 .pc-unavailable { font-size: var(--ow-font-size-12); }
 .pc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.pc-card > .pc-actions:empty { display: none; }
 .pc-action { display: inline-flex; align-items: center; gap: 6px; height: var(--ow-control-height-32); padding: 0 12px; border: 1px solid var(--ow-color-outline); border-radius: var(--ow-radius-sm); background: var(--ow-color-surface); color: var(--ow-color-on-surface); font: var(--ow-font-weight-medium) var(--ow-font-size-13)/var(--ow-font-line-18) var(--ow-font-family-display); cursor: pointer; }
-.pc-action:hover { background: var(--ow-color-state-hover); }
+.pc-action:not(:disabled):hover { background: var(--ow-color-state-hover); }
+.pc-action:disabled:not([aria-busy]) { opacity: .5; cursor: not-allowed; }
 .pc-action[aria-label] { justify-content: center; width: var(--ow-control-height-32); height: var(--ow-control-height-32); padding: 0; }
 .pc-action:focus-visible, .rp-chip button:focus-visible { outline: 2px solid var(--ow-color-focus-ring); outline-offset: 2px; }
 

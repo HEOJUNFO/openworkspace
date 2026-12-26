@@ -15,16 +15,17 @@ import { useT } from "@open-workspace/client-core/i18n";
 import { useSidebarHeaderAction } from "@open-workspace/client-core/interface";
 import { useLiveEvents } from "@open-workspace/client-core/live";
 import { useFormatLocale, deviceTimeZone, useLocalizationPreferences } from "@open-workspace/client-core/localization";
+import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { errorText } from "@open-workspace/client-core/shell";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
-import { takeContactNumber, usePhone } from "./call/phone";
+import { refreshPhone, takeContactNumber, usePhone } from "./call/phone";
 import { PhoneHistory, PhonePanel, usePhoneHistory } from "./Phone";
-import { Dialpad, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Keyboard, Link, Phone, Plus, Search, Users, Video, VideoCall, X } from "@open-workspace/client-core/ui/icons";
+import { Dialpad, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Keyboard, Link, Phone, PhoneOff, Plus, Search, Users, Video, VideoCall, X } from "@open-workspace/client-core/ui/icons";
 import { meetingCodeOf } from "@open-workspace/core/meeting-code";
 import type { CallView } from "@open-workspace/core/call";
 import type { AttendeeNotesView } from "@open-workspace/core/call-agent";
 import { addDays } from "@open-workspace/intl/time";
-import { Avatar, CALL_ORIGIN, CALLS_SERVICE, MEET_EVENTS, type MeetingView } from "./common";
+import { CALL_ORIGIN, CALLS_SERVICE, MEET_EVENTS, type MeetingView } from "./common";
 import { parseTranscriptSegmentRoute } from "./knowledge-navigation";
 import { dateText, dayIn, dayNumber, meetingDay, meetingTime, todayIn, weekOf } from "./when";
 import { GuestLinkControls } from "./GuestLinkControls";
@@ -344,16 +345,44 @@ function CallsIllustration() {
   </div>;
 }
 
+// Leave the checkboxes free while the caller inspects a colleague.
+function positionCallerCard(trigger: HTMLElement, card: { width: number; top: number; height: number }) {
+  const list = trigger.closest(".mh-calls")?.getBoundingClientRect();
+  const checkbox = trigger.closest("label")?.querySelector("input")?.getBoundingClientRect();
+  if (!list || !checkbox) return;
+  const rtl = getComputedStyle(trigger).direction === "rtl";
+  const edge = 8, gap = 4;
+  const left = list.left - gap - card.width;
+  const right = list.right + gap;
+  const fitsRight = right + card.width <= window.innerWidth - edge;
+  const fitsLeft = left >= edge;
+  const avatar = trigger.getBoundingClientRect();
+  const top = Math.max(edge, Math.min(avatar.top, window.innerHeight - edge - card.height));
+  if (fitsLeft || fitsRight) {
+    return { top, left: fitsLeft && (!rtl || !fitsRight) ? left : right, width: card.width };
+  }
+  const space = rtl ? avatar.left : window.innerWidth - avatar.right;
+  if (space >= card.width + gap + edge) {
+    return { top, left: rtl ? avatar.left - gap - card.width : avatar.right + gap, width: card.width };
+  }
+  const available = rtl ? checkbox.left : window.innerWidth - checkbox.right;
+  const width = Math.min(card.width, available - edge - gap);
+  return { top: card.top, left: rtl ? edge : window.innerWidth - edge - width, width };
+}
+
 /** Calls: ring people of the organization directly, as Google Meet's Calls does, and the calls one had. */
 function Calls({ off }: { off: boolean }) {
   const t = useT();
   const locale = useFormatLocale();
-  const me = useSession()?.principal?.user.id;
+  const session = useSession();
+  const me = session?.principal?.user.id;
   const [query, setQuery] = useState("");
-  const scope = sessionScope(useSession());
+  const scope = sessionScope(session);
   const [members, setMembers] = useState<Member[]>([]);
   const phone = usePhone();
   const phoneHistory = usePhoneHistory();
+  // A newly assigned extension may still be waiting for the idle phone poll.
+  useEffect(() => { void refreshPhone(); }, [scope]);
   const [pad, setPad] = useState(false);
   const keypadToggle = useRef<HTMLButtonElement>(null);
   const focusedPhone = phone.enabled && (pad || !!phone.call);
@@ -366,19 +395,36 @@ function Calls({ off }: { off: boolean }) {
     const contact = scope && takeContactNumber(scope);
     if (contact) { setQuery(contact.number); setLine(contact.line ?? ""); }
   }, [scope]);
-  const search = t(phone.enabled ? "meet.phone.search" : "meet.calls.search");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const recipients = useRef<HTMLUListElement>(null);
   const [chosen, setChosen] = useState<string[]>([]);
+  useLayoutEffect(() => {
+    if (recipients.current) recipients.current.scrollTop = recipients.current.scrollHeight;
+  }, [chosen]);
+  const search = t(phone.enabled && !chosen.length ? "meet.phone.search" : "meet.calls.search");
   const dialing = phone.enabled && !chosen.length && /^[+0-9 .()-]+$/.test(query.trim());
   const [history, setHistory] = useState<CallView[]>([]);
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
-    void callCapability<Member[]>("organization.member.list", {}).then((list) => setMembers(list.filter((member) => member.state === "active" && member.userId !== me)), () => setMembers([]));
+    // A directory response requested before sign-in could otherwise put the caller back in the list.
+    if (!me) return;
+    let current = true;
+    void callCapability<Member[]>("organization.member.list", {}).then(list => {
+      if (current) setMembers(list.filter(member => member.state === "active" && member.userId !== me));
+    }, () => { if (current) setMembers([]); });
+    return () => { current = false; };
   }, [me]);
   const read = useCallback(() => { void callCapability<{ calls: CallView[] }>("rtc.call.list", { limit: 20 }).then((answer) => setHistory(answer.calls.filter((call) => call.origin.type === CALL_ORIGIN)), () => undefined); }, []);
   useEffect(read, [read]);
   useLiveEvents(["rtc.call.*"], read, read);
   const shown = members.filter((member) => !query.trim() || `${member.name} ${member.email ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
-  const name = (id: string) => members.find((member) => member.userId === id)?.name ?? id;
+  const byId = useMemo(() => new Map(members.map(member => [member.userId, member])), [members]);
+  const name = (id: string) => byId.get(id)?.name ?? id;
+  const extensions = useMemo(() => new Map(phone.extensions?.map(entry => [entry.user, entry])), [phone.extensions]);
+  function remove(id?: string) {
+    setChosen(current => id ? current.filter(user => user !== id) : []);
+    searchInput.current?.focus({ preventScroll: true });
+  }
   const ring = async () => {
     try { go(`call/${(await callCapability<{ call: CallView }>("meet.call.start", { users: chosen })).call.id}`); } catch (error) { setProblem(errorText(error)); }
   };
@@ -388,11 +434,23 @@ function Calls({ off }: { off: boolean }) {
   return <section className="mh-calls" aria-label={t("meet.home.calls")}>
     {!phone.minimized && <div className={focusedPhone ? "mp-surface" : "mh-calls-card"}>
       {!focusedPhone && <div className="mh-calls-search">
-        <label className="mh-calls-input"><Search size={24}/><input value={query} onChange={(event) => { setLine(""); setQuery(event.target.value); }} placeholder={search} aria-label={search}/></label>
+        <label className="mh-calls-input"><Search size={24}/><input ref={searchInput} value={query} onChange={(event) => { setLine(""); setQuery(event.target.value); }} placeholder={search} aria-label={search}/></label>
         {phone.enabled && !chosen.length && <button type="button" ref={keypadToggle} className="mp-toggle mp-phone-icon" aria-label={t("meet.phone.keypad")} title={t("meet.phone.keypad")} onClick={() => { if (!dialing) setQuery(""); setPad(true); }}><Dialpad size={24}/></button>}
+        {!!chosen.length && <>
+          <ul className="mh-recipients" ref={recipients}>
+            {chosen.map(id => {
+              const person = byId.get(id);
+              const label = t("workspace.recipients.remove", { name: name(id) });
+              return <li key={id}>
+                <PersonChip id={id} name={name(id)} picture={person?.picture} email={person?.email} size={20} defer/>
+                <button type="button" aria-label={label} title={label} onClick={() => remove(id)}><X size={16}/></button>
+              </li>;
+            })}
+          </ul>
+          <button type="button" className="mh-clear" onClick={() => remove()}>{t("meet.phone.clear")}</button>
+        </>}
         {(!phone.enabled || chosen.length > 0) && <button type="button" className="mh-pill mh-pill-new" disabled={off || !chosen.length} title={off ? t("meet.home.callsOff") : undefined} onClick={ring}><Phone size={20}/><span>{chosen.length > 1 ? t("meet.calls.callGroup", { count: chosen.length }) : t("meet.calls.call")}</span></button>}
       </div>}
-      {phone.enabled && !focusedPhone && !!chosen.length && <button type="button" className="mh-pill mh-pill-join" onClick={() => setChosen([])}>{t("meet.phone.clear")}</button>}
       {phone.enabled && <PhonePanel failure={phoneHistory.find(row => row.id === phone.lastCall && row.result === "failed")}
         query={query} setQuery={setQuery} members={members} selected={!!chosen.length} pad={pad} closePad={closePad} line={line} setLine={setLine}/>}
     </div>}
@@ -405,14 +463,26 @@ function Calls({ off }: { off: boolean }) {
       {!focusedPhone && !dialing && shown.length > 0 && <div className="mh-calls-section">
         <h2 className="mh-calls-heading"><Users size={18}/>{t("meet.calls.people")}</h2>
         <ul className="mh-people">
-          {shown.map((member) => <li key={member.userId}>
-            <label>
-              <input type="checkbox" checked={chosen.includes(member.userId)} onChange={(event) => setChosen(event.target.checked ? [...chosen, member.userId] : chosen.filter((id) => id !== member.userId))} aria-label={t("meet.calls.choose", { name: member.name })}/>
-              <Avatar id={member.userId} name={member.name} picture={member.picture} size={40}/>
-              <span><strong>{member.name}</strong>{member.email && <small>{member.email}</small>}</span>
-            </label>
-            {phone.extensions?.filter(x => x.user === member.userId).map(x => <button type="button" key={x.number} disabled={!!chosen.length} className="mh-pill mh-pill-join" onClick={() => { setLine(""); setQuery(x.number); setPad(true); }}>{t("meet.phone.extension", { number: x.number })}</button>)}
-          </li>)}
+          {shown.map(member => {
+            const id = member.userId;
+            const extension = extensions.get(id);
+            const number = extension?.number;
+            const reason = extension?.inactive ? t("meet.phone.inactiveReason") : undefined;
+            const selected = chosen.includes(id);
+            return <li key={id} data-selected={selected}>
+              <label>
+                <input type="checkbox" checked={selected} onChange={() => setChosen(selected ? chosen.filter(user => user !== id) : [...chosen, id])}
+                  aria-label={t("meet.calls.choose", { name: member.name })}/>
+                <PersonChip id={id} name={member.name} picture={member.picture} size={40} avatarOnly defer positionCard={positionCallerCard}/>
+                <span className="mh-identity"><strong dir="auto">{member.name}</strong>{member.email && <small dir="auto">{member.email}</small>}</span>
+              </label>
+              {number && <button type="button" disabled={!!chosen.length || extension?.inactive} className="mh-extension" data-inactive={extension?.inactive}
+                aria-label={t("meet.phone.extension", { number })} aria-description={reason} title={reason ?? t("meet.phone.extension", { number })}
+                onClick={() => { setLine(""); setQuery(number); setPad(true); }}>
+                {extension?.inactive ? <PhoneOff size={16}/> : <Phone size={16}/>}<bdi dir="ltr">{number}</bdi>
+              </button>}
+            </li>;
+          })}
         </ul>
       </div>}
       {(!focusedPhone || phone.minimized) && <div className="mh-calls-section">

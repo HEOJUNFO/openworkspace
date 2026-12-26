@@ -1,0 +1,24 @@
+{{- if and .Values.recorder.enabled .Values.recorder.persistence.enabled (not .Values.recorder.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "open-workspace.media.fullname" . }}-recorder
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: media
+  annotations:
+    # Keep in-progress recordings when the release is uninstalled.
+    helm.sh/resource-policy: keep
+    {{- with .Values.recorder.persistence.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with .Values.recorder.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.recorder.persistence.size }}
+{{- end }}

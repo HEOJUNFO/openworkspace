@@ -36,6 +36,7 @@ test("an administrator verifies the search connection, watches synchronization a
     await makeAdministrator(page);
     await expect(page.getByRole("heading", { name: "The administrator and the organization" })).toHaveCount(0);
     await page.goto(site.origin + "/#/admin/knowledge");
+    await page.getByRole("button", { name: /Advanced settings · OCR/ }).click();
     const ocr = region("Scan and image recognition");
     await expect(region("OCR mode").locator(".ad-value")).toHaveText("Off");
     await expect(region("Document Intelligence endpoint")).toHaveCount(0);

@@ -12,6 +12,7 @@ import type { AgentOwnerBadge } from "@open-workspace/core/agent-face";
 import { hasWorkspaceAccounts, sessionScope, useSession } from "@open-workspace/client-core/account";
 import { AgentAvatar } from "@open-workspace/client-core/AgentAvatar";
 import { appById, turnedOff, type AppPageProps } from "@open-workspace/client-core/apps";
+import { attentionFacts } from "@open-workspace/client-core/attention";
 import { callCapability, capabilityLabel } from "@open-workspace/client-core/capabilities";
 import { useAssistantAvailable } from "@open-workspace/client-core/panels";
 import { ProductBar } from "@open-workspace/client-core/home/bar";
@@ -393,7 +394,7 @@ function PendingChangesTab({ scope }: { scope?: string }) {
           <div>
             <strong><UserText>{item.summary}</UserText></strong>
             {item.targetLabel && <span><UserText>{item.targetLabel}</UserText></span>}
-            {item.computedFacts.summaryLines.length > 0 && <span>{item.computedFacts.summaryLines.join(" · ")}</span>}
+            {item.computedFacts.summaryLines.length > 0 && <span>{attentionFacts(t, item.computedFacts).join(" · ")}</span>}
             {typeof item.computedFacts.cellsRemoved === "number" && item.computedFacts.cellsRemoved > 0 && (
               <span>{t("identity.agents.pending.cellsRemoved", { count: item.computedFacts.cellsRemoved })}</span>
             )}

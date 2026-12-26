@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { starterChain, starterSchema, starterSummary } from "@open-workspace/core/approval-starters";
+import { starterChain, starterInCurrency, starterSchema, starterSummary } from "@open-workspace/core/approval-starters";
 import { approvalStarterTemplates, defaultSpecialCases } from "@open-workspace/core/approvals";
 import { HEARTBEAT_MS, UNREACHABLE_MS } from "@open-workspace/core/cluster";
 import type { ExecutionContext } from "@open-workspace/core/context";
 import { departmentCapabilities } from "@open-workspace/core/departments";
 import { isWorkspaceError, WorkspaceError } from "@open-workspace/core/errors";
+import { defaultCurrencyOf } from "@open-workspace/core/localization";
 import { orgRoleCapabilities } from "@open-workspace/core/org-roles";
 import { administers, memberWelcomeSettings } from "@open-workspace/core/organization";
 import { platformSteps, type SetupStepDeclaration } from "@open-workspace/core/setup";
@@ -22,6 +23,8 @@ import {
   starterPackEvents,
   starterPackTag,
   type AppliedStarterPack,
+  type DemoShareInput,
+  type DemoShareStatus,
   type StarterPackAppliedResources,
   type StarterPackComponent,
   type StarterPackDefinition,
@@ -30,6 +33,7 @@ import {
   type StarterPackPreview,
 } from "@open-workspace/core/starter-packs";
 import { teamDriveGovernanceOperations, teamDriveOperations } from "@open-workspace/core/team-drives";
+import { isTimeZone } from "@open-workspace/intl/context";
 import { noteAudit } from "@open-workspace/server-core/audit";
 import type { Capability, CapabilityRegistry } from "@open-workspace/server-core/capabilities";
 import type { SharedLeases } from "@open-workspace/server-core/cluster/repository";
@@ -37,6 +41,7 @@ import type { ConfigurationService } from "@open-workspace/server-core/config/se
 import type { Events } from "@open-workspace/server-core/events";
 import type { Setup } from "@open-workspace/server-core/setup";
 import type { OrganizationSkillSnapshot, Skills } from "@open-workspace/server-core/skills";
+import { activeStarterMembers, preserveSharing, shareStatus, type demoSharing } from "./demo-sharing.ts";
 import type { starterTeams } from "./starter-team.ts";
 import type { OrganizationRepository } from "./repository.ts";
 
@@ -176,6 +181,7 @@ export interface StarterPackSummary {
   simulatedCompanyId?: string;
   counts: StarterPackPreview["counts"];
   applied?: AppliedStarterPack;
+  sharing?: DemoShareStatus;
 }
 
 export function createStarterPacks(options: {
@@ -183,6 +189,7 @@ export function createStarterPacks(options: {
   leases?: SharedLeases;
   organizationLanguage?: (workspace: string) => Promise<string>;
   teams?: ReturnType<typeof starterTeams>;
+  demos?: ReturnType<typeof demoSharing>;
   registry?: () => CapabilityRegistry | undefined;
   configuration?: ConfigurationService;
   events?: Events;
@@ -233,10 +240,11 @@ export function createStarterPacks(options: {
     return async (entry: AppliedStarterPack, transaction?: OrganizationRepository) => {
       const write = async (store: OrganizationRepository) => {
         const current = await store.starterPack(entry.workspace, entry.packId);
-        if (!isDeepStrictEqual(current, expected)) {
+        // A prompt dismissal between cleanup steps must neither block removal nor be overwritten by an additive install.
+        if (!isDeepStrictEqual(current && cleanApplied(current), expected && cleanApplied(expected))) {
           throw new WorkspaceError("conflict", "This starter pack changed during setup. Reload its current status.");
         }
-        await store.putStarterPack(entry);
+        await store.putStarterPack(preserveSharing(entry, current));
       };
       if (transaction) await write(transaction);
       else await repository.atomically(write);
@@ -412,7 +420,8 @@ export function createStarterPacks(options: {
             {
               name,
               description,
-              ...(role.approvalLimit ? { approvalLimit: role.approvalLimit } : {}),
+              // In the currency the pack's approvals start in: a limit in another one could not be compared with a request.
+              ...(role.approvalLimit ? { approvalLimit: { ...role.approvalLimit, currency: defaultCurrencyOf(context.localization) } } : {}),
             },
             context,
           );
@@ -726,7 +735,7 @@ export function createStarterPacks(options: {
             name: localizeStarterPackText(custom.name, locale),
             description: localizeStarterPackText(custom.description, locale),
             category: custom.category,
-            formSchema: starterSchema(custom.slug, custom.formSchema, locale.tag),
+            formSchema: starterSchema(custom.slug, starterInCurrency(custom.formSchema, defaultCurrencyOf(context.localization)), locale.tag),
             chainSpec: starterChain(custom.slug, custom.chainSpec, locale.tag),
             specialCases: custom.specialCases ?? defaultSpecialCases(),
             publish: true,
@@ -808,10 +817,14 @@ export function createStarterPacks(options: {
             ? field
             : { ...field, [locale.tag]: locale.text(field) };
         const stored = await repository.starterPacks(context.workspace);
-        const byPackId = new Map(stored.map((entry) => [entry.packId, cleanApplied(entry)]));
+        const eligible = options.demos ? await activeStarterMembers(repository, context.workspace, stored) : [];
+        const shareable = new Set(eligible.map(m => m.userId));
+        const byPackId = new Map(stored.map((entry) => [entry.packId, entry]));
         const packs: StarterPackSummary[] = STARTER_PACKS.map((pack) => {
           const preview = previewStarterPack(pack, pack.defaultComponents, locale);
-          const applied = byPackId.get(pack.id);
+          const record = byPackId.get(pack.id);
+          const applied = record && cleanApplied(record);
+          const sharing = record?.resources.team?.memberIds.some(id => shareable.has(id)) ? shareStatus(record, context.actor.id) : undefined;
           return {
             id: pack.id,
             name: summary(pack.name),
@@ -822,9 +835,25 @@ export function createStarterPacks(options: {
             ...(pack.simulatedCompanyId ? { simulatedCompanyId: pack.simulatedCompanyId } : {}),
             counts: preview.counts,
             ...(applied ? { applied } : {}),
+            ...(sharing ? { sharing } : {}),
           };
         });
         return { packs, defaultLocale: organizationLocale, canStartTeam: hasCapability("office.document.create") && Boolean(await options.teams?.available(context)) };
+      },
+    },
+    {
+      definition: starterPackCapabilities.share,
+      run: async (rawInput, context) => {
+        requireAdmin(context, "share a demo");
+        if (!options.demos) throw new WorkspaceError("not_enabled", "Demo sharing is unavailable.");
+        const { packId, spaceId, action } = rawInput as DemoShareInput;
+        const result = await options.demos.manage(context.workspace, context.actor.id, packId, spaceId, action);
+        noteAudit(context, {
+          service: "organization",
+          resource: { workspace: context.workspace, type: "organization.organization", id: context.workspace },
+        });
+        await events?.publish(context, starterPackEvents.sharing.type, { packId, action }, { subject: context.workspace });
+        return result;
       },
     },
     {
@@ -842,9 +871,10 @@ export function createStarterPacks(options: {
       definition: starterPackCapabilities.apply,
       run: serialized(async (rawInput, context, check): Promise<AppliedStarterPack> => {
         requireAdmin(context, "apply workspace starter packs");
-        const input = rawInput as { packId: StarterPackId; components?: StarterPackComponent[]; locale?: string; withTeam?: boolean };
+        const input = rawInput as { packId: StarterPackId; components?: StarterPackComponent[]; locale?: string; withTeam?: boolean; timeZone?: string };
         const pack = starterPackById(input.packId);
         if (!pack) throw new WorkspaceError("not_found", `Unknown starter pack "${String(input.packId)}".`);
+        if (input.timeZone && !isTimeZone(input.timeZone)) throw new WorkspaceError("invalid_input", `"${input.timeZone}" is not a time zone this server knows.`);
         const locale = await loadStarterPackLanguage(input.locale ?? await defaultLocale(context.workspace));
         const requested = pack.id === "blank"
           ? []
@@ -862,6 +892,8 @@ export function createStarterPacks(options: {
         )) {
           throw new WorkspaceError("forbidden", "Start the sample team in a private organization with sample files and built-in Chat.");
         }
+        // Reject an explicit cap before writing any files or marking the template installed.
+        if (input.withTeam && !resources.team) await options.teams?.checkCapacity(context.workspace, pack, locale);
         const appliedComponents = new Set<StarterPackComponent>(alreadyApplied ? existing.components : []);
         const missingComponents = requested.filter((component) => !appliedComponents.has(component));
 
@@ -899,7 +931,7 @@ export function createStarterPacks(options: {
           await options.teams.start(context, pack, locale, entry.resources, clock(), async store => {
             if (!store) await check();
             await save(entry, store);
-          }, check);
+          }, check, input.timeZone);
         }
         await safeBestEffort(async () => {
           await setup?.()?.done(context, platformSteps.starterPack);

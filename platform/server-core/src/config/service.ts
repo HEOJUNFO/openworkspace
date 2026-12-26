@@ -490,6 +490,13 @@ export function createConfiguration(options: {
     async resolve(key, at = {}, below) {
       const definition = known(key);
       const { effective, changedAt: scheduleChangedAt } = combine(definition, await layers(definition, at, below, store, lookup, deptLookup, orderLookup, transactional));
+      if (definition.defaultFrom && effective.value === undefined) {
+        const end = below ?? (definition.scopes.includes("user") ? undefined : "user");
+        const other = known(definition.defaultFrom.key);
+        const { effective: from } = combine(other, await layers(other, at, end, store, lookup, deptLookup, orderLookup, transactional));
+        // Its source stays "default", because nobody chose it: a value saved at any place stops it from following.
+        return from.value === undefined ? effective : { ...effective, value: definition.defaultFrom.value(from.value) };
+      }
       if (!definition.repeatInterval) return effective;
       const fallback = known(definition.repeatInterval.fallbackMinutes);
       const { effective: minutes, changedAt: minutesChangedAt } = combine(fallback, await layers(fallback, at, below, store, lookup, deptLookup, orderLookup, transactional));
@@ -596,7 +603,7 @@ export function createConfiguration(options: {
     },
   });
 
-  const publicDefinition = ({ normalize: _normalize, minimumItems: _minimumItems, retainResetVersion: _retainResetVersion, organizationMayLoosenDefault: _organizationMayLoosenDefault, ...definition }: ServerConfigDefinition): ConfigDefinition => definition;
+  const publicDefinition = ({ normalize: _normalize, minimumItems: _minimumItems, retainResetVersion: _retainResetVersion, organizationMayLoosenDefault: _organizationMayLoosenDefault, defaultFrom: _defaultFrom, ...definition }: ServerConfigDefinition): ConfigDefinition => definition;
   const service: ConfigurationService = {
     ...readerOf(repository),
     definitions: () => [...byKey.values()].map(publicDefinition),
@@ -606,7 +613,8 @@ export function createConfiguration(options: {
       const allowed = keys && new Set(keys);
       const definitions = keys ? keys.flatMap(key => {
         const definition = known(key);
-        return definition.repeatInterval ? [definition, known(definition.repeatInterval.fallbackMinutes)] : [definition];
+        const other = definition.defaultFrom?.key ?? definition.repeatInterval?.fallbackMinutes;
+        return other ? [definition, known(other)] : [definition];
       }) : [...byKey.values()];
       const hasGroup = definitions.some(d => d.scopes.includes("group"));
       const hasDept = definitions.some(d => d.scopes.includes("department"));

@@ -83,6 +83,10 @@ export const mail = {
   manifest: {
     knowledge: { bindings: [{ type: "Mail", resource: "mail.message", events: ["mail.message.arrived", "mail.message.sent"] }] },
     id: "mail", version: "0.3.0", platform: PLATFORM_API, provides: [ORGANIZATION_SENDERS, INBOX_FORWARD, LOCAL_MAILBOXES],
+    widgets: [{
+      id: "mail.inbox", label: "Mail", sizes: ["icon", "small", "medium", "large"], first: "small",
+      description: "The latest mail, or the latest three, to answer, archive and mark as read in place.",
+    }],
     requires: [CONFIGURATION, MAIL_REPOSITORY], optional: [ADDRESS_BOOK, ADDRESS_BOOK_DIRECTORY, PASSAGE_SOURCES, ACCOUNT_ADDRESSES, REQUESTS, FLOW_TASK_REVIEWERS, SERVICE_ACCOUNTS, TASKS, NOTIFICATIONS, EVENTS, AUDIT_LOG, MEMBERSHIPS, ADMIN_PRIVILEGES, TRUSTED_DOMAINS, SECRETS, CAPABILITIES, DOCUMENTS, AUTHORIZATION, REGION_POLICY, OUTBOUND_MAIL, SERVER_SKILLS, LOCALIZATION, MODELS, STORAGE_QUOTA_PORT, TIME, DATA_EXPORTERS, { ...IDENTITY, lookup: "on-use" }, { ...OUTSIDE_CONNECTIONS_PORT, lookup: "on-use" }, { ...AI_DISCLOSURE_PORT, lookup: "on-use" }],
     privileges: [
       {

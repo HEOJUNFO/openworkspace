@@ -78,6 +78,7 @@ export default {
   "sites.admin.release": "الإصدار {number}، نُشر في {when}",
   "sites.admin.remove": "إزالة",
   "sites.admin.removeItem": "إزالة العنصر {number}",
+  "sites.admin.cannotReadLogo": "تعذرت قراءة ملف الشعار.",
   "sites.admin.removeLogo": "إزالة الشعار",
   "sites.admin.removeNamed": "إزالة {name}",
   "sites.admin.save": "حفظ",

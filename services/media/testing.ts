@@ -1,4 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { createSocket } from "node:dgram";
+import { createServer } from "node:net";
 import type { MediaRtpCapabilities, MediaRtpCodec, MediaRtpParameters } from "@open-workspace/core/media-service";
 import { EngineRefusal, type EngineProducer, type MediaEngine } from "./engine.ts";
 
@@ -100,4 +102,28 @@ export function fakeEngine(workers = 1) {
     /** A peer ends its DTLS. */
     hangUp(transport: string) { transports.get(transport)?.("dtls_closed"); },
   };
+}
+
+/** Where Linux begins to choose ports for outgoing connections and for listeners on port 0. macOS begins at 49152. */
+const SYSTEM_PORTS = 32_768;
+// Each process of tests begins at a place of its own, and gives no port twice: a worker may still be letting go of one.
+let nextPort = 20_000 + process.pid % 600 * 20;
+
+const opens = (server: { once(event: "error", listener: () => void): unknown; close(done: () => void): unknown }, open: (opened: () => void) => unknown) =>
+  new Promise<boolean>((resolve) => {
+    server.once("error", () => resolve(false));
+    open(() => server.close(() => resolve(true)));
+  });
+
+/** The first of `count` ports in a row, free for UDP and TCP, that the system gives to nobody else by itself. */
+export async function mediaPorts(count: number): Promise<number> {
+  for (;;) {
+    const ports = Array.from({ length: count }, () => nextPort++);
+    if (nextPort > SYSTEM_PORTS) throw new Error("No port below those the system chooses is free for this test.");
+    const free = await Promise.all(ports.flatMap((port) => {
+      const tcp = createServer(), udp = createSocket("udp4");
+      return [opens(tcp, (opened) => tcp.listen(port, "127.0.0.1", opened)), opens(udp, (opened) => udp.bind(port, "127.0.0.1", opened))];
+    }));
+    if (free.every(Boolean)) return ports[0];
+  }
 }

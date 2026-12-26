@@ -1,4 +1,9 @@
 export default {
+  "notifications.notice.delivery.upgrade": "Envoi interrompu après la mise à niveau. La liste d’origine ne peut pas être vérifiée. Avant tout renvoi, vérifiez qui a déjà reçu l’annonce.",
+  "notifications.notice.delivery.audience": "Les destinataires ont changé. Vérifiez à nouveau l’annonce.",
+  "notifications.notice.delivery.author": "L’auteur ne peut plus envoyer d’annonces.",
+  "notifications.notice.delivery.cancelled": "Envoi annulé.",
+  "notifications.notice.delivery.stopped": "Envoi interrompu. Vérifiez les autorisations et l’annonce avant de réessayer.",
   "notifications.request.review": "{who} a demandé l’examen des modifications de « {name} »",
   "notifications.attention.custom": "{text}",
   "notifications.attention.handover.title": "Transmis : {title}",

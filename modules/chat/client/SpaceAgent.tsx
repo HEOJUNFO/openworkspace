@@ -11,7 +11,7 @@ import { BookOpen, Building, ChevronDown, Contact, FileText, Lock, MessageSquare
 import { firstFace, type AgentFace } from "@open-workspace/core/agent-face";
 import { PLACE_MEMORY_TEXT_MAX, type PlaceMemoryCategory, type PlaceMemoryEntry } from "@open-workspace/core/place-memory";
 import { SPACE_AGENT_SOURCES_MAX, spaceAgentDuties, spaceSourceTypes, type SpaceAgentActRule, type SpaceAgentActView, type SpaceAgentContact, type SpaceAgentDuty, type SpaceAgentView } from "@open-workspace/core/space-agent";
-import { ROLE_INSTRUCTIONS_LIMIT } from "@open-workspace/core/skills";
+import { ROLE_INSTRUCTIONS_LIMIT, type ActivitySkillRef } from "@open-workspace/core/skills";
 import { Suspense, useEffect, useId, useState, type ReactNode } from "react";
 import { chatApi, type SpaceAgentRead } from "./api";
 import { FilePicker } from "@open-workspace/client-core/files/FilePicker";
@@ -309,15 +309,16 @@ export function SpaceAgentDialog({ navigation, conversation, catalog, onClose, o
   const toneField = <label className="ch-label">{t("chat.spaceAgent.tone")}
     <input value={tone} maxLength={500} disabled={!manages || busy} placeholder={t("chat.spaceAgent.tonePlaceholder")} onChange={(event) => setTone(event.target.value)}/></label>;
   const availableSkills = read?.availableSkills ?? [];
+  const skillName = (skill: ActivitySkillRef) => skill.source === "workspace" ? t("chat.spaceAgent.skillName") : skill.name;
   const skillSection = <section className="ch-agent-skill" aria-label={t("chat.spaceAgent.skill")}>
     <h3>{t("chat.spaceAgent.skill")}</h3>
     {agent?.skill && <p className="ch-note">
-      <strong>{agent.skill.name}</strong> · {agent.skill.source === "organization" ? t("chat.spaceAgent.skillOrg") : t("chat.spaceAgent.skillShipped")}
+      <strong>{skillName(agent.skill)}</strong> · {agent.skill.source === "organization" ? t("chat.spaceAgent.skillOrg") : t("chat.spaceAgent.skillShipped")}
     </p>}
     {manages && availableSkills.length > 0 && <label className="ch-label">{t("chat.spaceAgent.skillChoose")}
       <SelectControl aria-label={t("chat.spaceAgent.skillChoose")} value={skillId} disabled={busy} onChange={(event) => setSkillId(event.target.value)}>
         <option value="">{t("chat.spaceAgent.skillDefault")}</option>
-        {availableSkills.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.isDefault ? ` (${t("chat.spaceAgent.skillDefaultTag")})` : ""}</option>)}
+        {availableSkills.map((entry) => <option key={entry.id} value={entry.id}>{skillName(entry)}{entry.isDefault ? ` (${t("chat.spaceAgent.skillDefaultTag")})` : ""}</option>)}
       </SelectControl>
     </label>}
     {(manages || instructions) && <label className="ch-label">{t("chat.spaceAgent.instructions")}

@@ -50,7 +50,7 @@ test("Projects's Chinese catalog has every message, with its English source's ar
   assert.deepEqual(await compareCatalogs(english, own), []);
   // The others translate texts whose English is kept in code: the app's name and what it does.
   for (const [id, text] of Object.entries(chinese).filter(([id]) => !(id in english))) {
-    assert.match(id, /^projects\.(app|kind|template|menu)\./);
+    assert.match(id, /^projects\.(app|kind|template|menu|widget)\./);
     assert.equal((await argumentsOf(text)).size, 0, id);
   }
 });

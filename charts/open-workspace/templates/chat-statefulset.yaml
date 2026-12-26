@@ -1,0 +1,127 @@
+{{- if .Values.chat.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "open-workspace.chat.fullname" . }}
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: chat
+spec:
+  replicas: 1
+  serviceName: {{ include "open-workspace.chat.fullname" . }}
+  selector:
+    matchLabels:
+      {{- include "open-workspace.componentSelector" (dict "root" . "component" "chat") | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.chat.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "open-workspace.componentSelector" (dict "root" . "component" "chat") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      # The homeserver finishes its work before it stops.
+      terminationGracePeriodSeconds: 120
+      {{- with .Values.chat.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: chat
+          image: {{ include "open-workspace.image" .Values.chat.image | quote }}
+          imagePullPolicy: {{ .Values.chat.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.chat.service.port }}
+              protocol: TCP
+          env:
+            - name: TUWUNEL_SERVER_NAME
+              value: {{ .Values.chat.serverName | quote }}
+            - name: TUWUNEL_DATABASE_PATH
+              value: /var/lib/tuwunel
+            - name: TUWUNEL_HTTP__LISTEN__ADDRESS
+              value: '["0.0.0.0"]'
+            - name: TUWUNEL_HTTP__LISTEN__PORT
+              value: {{ .Values.chat.service.port | quote }}
+            - name: TUWUNEL_REGISTRATION__ENABLE
+              value: "false"
+            - name: TUWUNEL_FEDERATION__ENABLE
+              value: "false"
+            - name: TUWUNEL_JWT__ENABLE
+              value: "true"
+            - name: TUWUNEL_JWT__KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "open-workspace.secretName" . }}
+                  key: WORKSPACE_CHAT_MATRIX_JWT_KEY
+            - name: TUWUNEL_JWT__ISSUER
+              value: '["open-workspace"]'
+            - name: TUWUNEL_JWT__AUDIENCE
+              value: '["open-workspace-chat"]'
+            - name: TUWUNEL_JWT__REQUIRE_EXP
+              value: "true"
+          startupProbe:
+            tcpSocket:
+              port: http
+            failureThreshold: 60
+            periodSeconds: 5
+            timeoutSeconds: 3
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.chat.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/tuwunel
+      {{- if not .Values.chat.persistence.enabled }}
+      volumes:
+        - name: data
+          emptyDir: {}
+      {{- end }}
+      {{- with .Values.chat.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.chat.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.chat.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if .Values.chat.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        {{- with .Values.chat.persistence.annotations }}
+        annotations:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        {{- with .Values.chat.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.chat.persistence.size }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,120 @@
+{{- if .Values.covers.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "open-workspace.covers.fullname" . }}
+  labels:
+    {{- include "open-workspace.labels" . | nindent 4 }}
+    app.kubernetes.io/component: covers
+spec:
+  replicas: {{ .Values.covers.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "open-workspace.componentSelector" (dict "root" . "component" "covers") | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.covers.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "open-workspace.componentSelector" (dict "root" . "component" "covers") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: covers
+          image: {{ include "open-workspace.image" .Values.covers.image | quote }}
+          imagePullPolicy: {{ .Values.covers.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.covers.service.port }}
+              protocol: TCP
+          env:
+            - name: PORT
+              value: {{ .Values.covers.service.port | quote }}
+            {{- if .Values.license.browserLicense }}
+            - name: VITE_UNIVER_LICENSE
+              value: {{ .Values.license.browserLicense | quote }}
+            {{- end }}
+            {{- if .Values.covers.pictures.maxSide }}
+            - name: WORKSPACE_PICTURES_MAX_SIDE
+              value: {{ .Values.covers.pictures.maxSide | quote }}
+            {{- end }}
+            {{- if .Values.covers.pictures.maxMegapixels }}
+            - name: WORKSPACE_PICTURES_MAX_MEGAPIXELS
+              value: {{ .Values.covers.pictures.maxMegapixels | quote }}
+            {{- end }}
+            {{- if .Values.covers.pictures.maxMegabytes }}
+            - name: WORKSPACE_PICTURES_MAX_MEGABYTES
+              value: {{ .Values.covers.pictures.maxMegabytes | quote }}
+            {{- end }}
+            {{- if .Values.covers.pictures.timeoutSeconds }}
+            - name: WORKSPACE_PICTURES_TIMEOUT_SECONDS
+              value: {{ .Values.covers.pictures.timeoutSeconds | quote }}
+            {{- end }}
+            {{- if .Values.covers.pictures.maxMemoryMegabytes }}
+            - name: WORKSPACE_PICTURES_MAX_MEMORY_MEGABYTES
+              value: {{ .Values.covers.pictures.maxMemoryMegabytes | quote }}
+            {{- end }}
+            {{- if .Values.covers.pictures.concurrency }}
+            - name: WORKSPACE_PICTURES_CONCURRENCY
+              value: {{ .Values.covers.pictures.concurrency | quote }}
+            {{- end }}
+            {{- if .Values.covers.pictures.heicDecoder }}
+            - name: WORKSPACE_PICTURES_HEIC_DECODER
+              value: {{ .Values.covers.pictures.heicDecoder | quote }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            failureThreshold: 60
+            periodSeconds: 5
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.covers.resources | nindent 12 }}
+          volumeMounts:
+            # Headless Chromium needs more shared memory than the container's
+            # default 64 MiB, as compose's shm_size does.
+            - name: dshm
+              mountPath: /dev/shm
+      volumes:
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
+      {{- with .Values.covers.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.covers.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.covers.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

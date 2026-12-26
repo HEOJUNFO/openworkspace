@@ -5,11 +5,15 @@ import { appById, apps, type AppPageProps, type RequestIdentityProps } from "@op
 import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
 import { PageSurface } from "@open-workspace/client-core/frames/PageSurface";
 import { useLocale, useT } from "@open-workspace/client-core/i18n";
+import { openAdminReview } from "@open-workspace/client-core/surface";
 import { useLiveEvents } from "@open-workspace/client-core/live";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
 import { UserText } from "@open-workspace/client-core/text";
-import { requestEvents, requestOperations as ops, requestPage, type RequestDecider, type WorkspaceRequest } from "@open-workspace/core/request";
+import { currentSession, sessionScope } from "@open-workspace/client-core/account";
+import type { NoticeView } from "@open-workspace/core/notification";
+import { ADMIN_REVIEW_DUTY, adminReviewPages, adminReviewTarget, requestEvents, requestOperations as ops, requestPage, type RequestDecider, type WorkspaceRequest } from "@open-workspace/core/request";
 import { SERVICE_ACCOUNT_RESOURCE } from "@open-workspace/core/service-account";
+import { SelectControl } from "@open-workspace/client-core/ui/Select";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { ArrowLeft, Check, ChevronDown, ChevronRight, CircleCheck, Clock3, Layers, MessageSquareText, ShieldCheck, X } from "@open-workspace/client-core/ui/icons";
 import { meetingHighlightsPreview, personalReplyPreview } from "./RequestReply.tsx";
@@ -30,6 +34,7 @@ const accessOf = (action: string | undefined) => action === "edit" || action ===
 function deciderText(decider: RequestDecider, t: Translate) {
   if (decider.kind === "administrators") return t("identity.request.decider.administrators");
   if (decider.kind === "person") return t("identity.request.decider.person");
+  if (decider.type === ADMIN_REVIEW_DUTY) return t("identity.request.decider.administrators");
   if (decider.type === "drive.drive") return t("identity.request.decider.driveManagers");
   if (decider.type === SERVICE_ACCOUNT_RESOURCE) return t("identity.request.decider.serviceAccount");
   if (decider.type === "automation.taskowner") return t("identity.request.decider.taskOwner");
@@ -37,6 +42,7 @@ function deciderText(decider: RequestDecider, t: Translate) {
 }
 
 function titleOf(request: WorkspaceRequest, t: Translate) {
+  if (adminReviewTarget(request) && request.resource?.name) return request.resource.name;
   if (definitionRequest(request) && request.resource?.name) return t("identity.request.definition.title", { name: request.resource.name });
   const who = request.app?.name ?? request.asker.name;
   const action = calendarAction(request);
@@ -49,6 +55,7 @@ function titleOf(request: WorkspaceRequest, t: Translate) {
 
 /** What the approving button does, in its own text (AGP-030): the access given and to whom, or the one act allowed. */
 function approveText(request: WorkspaceRequest, t: Translate) {
+  if (adminReviewTarget(request)) return t("identity.request.admin.verify");
   if (definitionRequest(request)) return t("identity.request.definition.approve");
   if (request.kind === "access") return t("identity.request.approve.access", { who: request.asker.name, access: accessOf(request.action) });
   if (request.capability === "drive.approval.decide") return t("identity.request.file.approve");
@@ -131,7 +138,7 @@ function RequestState({ request, live }: { request: WorkspaceRequest; live?: boo
   const Icon = request.state === "approved" ? CircleCheck : request.state === "waiting" || request.state === "lapsed" ? Clock3 : X;
   const required = request.requiredApprovals ?? 1;
   return <div className="rq-state" role={live ? "status" : undefined}><span className="rq-badge" data-state={request.state}>
-    <Icon size={16}/>{t(definitionRequest(request) && (request.state === "approved" || request.state === "waiting")
+    <Icon size={16}/>{t(adminReviewTarget(request) && request.state === "approved" ? "identity.request.admin.verified" : definitionRequest(request) && (request.state === "approved" || request.state === "waiting")
       ? `identity.request.definition.${request.state}` : `identity.request.state.${request.state}`)}</span>
     {required > 1 && <span className="rq-badge rq-quorum-badge">{t("identity.request.quorumProgress", { approved: request.approvals?.length ?? 0, required })}</span>}
     {live && request.state === "declined" && request.reason && <span className="rq-decline-note"> <UserText>{request.reason}</UserText></span>}</div>;
@@ -193,6 +200,50 @@ function Decision({ id, request, identity, error, setRequest, setError }: {
   const NextApproval = appById("approvals")?.approvalNext;
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const locale = useLocale();
+  const [resultRef, setResultRef] = useState("");
+  const [earlier, setEarlier] = useState<string>();
+  const [before, setBefore] = useState<string>();
+  const [notices, setNotices] = useState<NoticeView[]>([]);
+  const target = adminReviewTarget(request);
+  const chooseNotice = target === "notice" && request?.mayDecide;
+  useEffect(() => {
+    setResultRef("");
+    setNotices([]);
+    setEarlier(undefined);
+    setBefore(undefined);
+  }, [id, chooseNotice]);
+
+  useEffect(() => {
+    if (!chooseNotice || !request || request.id !== id) return;
+    let live = true;
+    const user = currentSession()?.principal?.user.id;
+    void callCapability<{ notices: NoticeView[]; next?: string }>("notifications.notice.list", { limit: 100, before }).then(page => {
+      if (!live) return;
+      const matches = page.notices.filter(item => item.author.id === user && item.createdAt >= request.createdAt &&
+        item.audience.kind === "organization" && item.urgency === "high" && item.state === "sent" && !!item.recipients);
+      setNotices(old => before ? [...old, ...matches.filter(item => !old.some(kept => kept.id === item.id))] : matches);
+      setEarlier((page.notices.at(-1)?.createdAt ?? 0) >= request.createdAt ? page.next : undefined);
+    }, () => { if (live) setError("loadFailed"); });
+    return () => { live = false; };
+  }, [chooseNotice, id, request, before, setError]);
+  const selected = notices.find(item => item.id === resultRef);
+
+  async function openAdmin() {
+    if (!target || busy) return;
+    const scope = sessionScope(currentSession());
+    setBusy(true);
+    try {
+      const current = await callCapability<WorkspaceRequest>(ops.get.id, { id });
+      if (current.mayDecide && current.expiresAt > Date.now() && adminReviewTarget(current) === target &&
+        current.workspace === request?.workspace && sessionScope(currentSession()) === scope) {
+        const service = current.input?.service;
+        const focus = target === "suite" ? "ai" : service === "files" || service === "office" ? service : undefined;
+        openAdminReview(adminReviewPages[target], focus);
+      } else setError("missing");
+    } catch { setError("missing"); }
+    finally { setBusy(false); }
+  }
 
   async function act(action: "approve" | "decline" | "cancel") {
     if (busy) return;
@@ -200,7 +251,7 @@ function Decision({ id, request, identity, error, setRequest, setError }: {
     setError(undefined);
     try {
       setRequest(action === "cancel" ? await callCapability<WorkspaceRequest>(ops.cancel.id, { id })
-        : await callCapability<WorkspaceRequest>(ops.decide.id, { id, decision: action, ...(action === "decline" && reason.trim() ? { reason: reason.trim() } : {}) }));
+        : await callCapability<WorkspaceRequest>(ops.decide.id, { id, decision: action, ...(chooseNotice && action === "approve" && { resultRef }), ...(action === "decline" && reason.trim() ? { reason: reason.trim() } : {}) }));
       if (action !== "cancel") setDecided(true);
     } catch (cause) {
       // A refusal says why in words a person can act on: a shared drive that takes nobody from outside it, say.
@@ -231,7 +282,12 @@ function Decision({ id, request, identity, error, setRequest, setError }: {
       <div className="rq-byline"><div className="rq-source"><span className="rq-caption">{t("identity.request.from")}</span>
         <header className="rq-actor"><RequestActor request={request} identity={identity}/></header></div><RequestState request={request} live/></div>
       <div className="rq-paper">
-        {definition ? <DefinitionPreview request={request}/> : <RequestPreview request={request} mail={mail} reviewingMail={!!reviewingMail}/>}
+        {target ? <div className="rq-preview rq-preview-heading">
+          <div>{t("identity.request.admin.effect")}</div>
+          {request.mayDecide && <div className="rq-actions">
+            <button type="button" className="rq-secondary" disabled={busy} onClick={() => void openAdmin()}>{t("identity.request.admin.open")}</button>
+          </div>}
+        </div> : definition ? <DefinitionPreview request={request}/> : <RequestPreview request={request} mail={mail} reviewingMail={!!reviewingMail}/>}
         <RequestQuorum request={request}/>
         <RequestDetails request={request}/>
       </div>
@@ -246,16 +302,30 @@ function Decision({ id, request, identity, error, setRequest, setError }: {
       </ConfirmAction>}
       {request.mayDecide && <section className="rq-decision" aria-label={t("identity.request.decision")}>
         <h2>{t("identity.request.decision")}</h2>
-        <p>{definition ? t("identity.request.definition.effect") : fileReview ? t("identity.request.file.effect")
+        {chooseNotice && <label className="rq-notice-picker">{t("identity.request.admin.notice")}
+          <SelectControl disabled={busy} value={resultRef} onChange={event => setResultRef(event.target.value)}>
+            <option value="">{t("identity.request.admin.notice")}</option>
+            {notices.map(item => <option key={item.id} value={item.id}>{item.title} · {displayDate(item.createdAt, locale, { dateStyle: "medium", timeStyle: "short" })}</option>)}
+          </SelectControl>
+        </label>}
+        {chooseNotice && earlier && <div className="rq-actions"><button type="button" className="rq-secondary" disabled={busy} onClick={() => {
+          setBefore(earlier);
+          setEarlier(undefined);
+        }}>{t("identity.agents.activity.more")}</button></div>}
+        {chooseNotice && selected && <div className="rq-notice-content" aria-live="polite">
+          <strong><UserText>{selected.title}</UserText></strong>
+          <p><UserText>{selected.text}</UserText></p>
+        </div>}
+        {!target && <p>{definition ? t("identity.request.definition.effect") : fileReview ? t("identity.request.file.effect")
           : calendar ? t("identity.request.calendar.effect", { action: calendar })
-          : t(mail ? "identity.request.effect.mail" : `identity.request.effect.${request.kind}`)}</p>
+          : t(mail ? "identity.request.effect.mail" : `identity.request.effect.${request.kind}`)}</p>}
         <div className="rq-controls">{!missingReply && <details className="rq-reason">
           <summary><MessageSquareText size={18}/>{t("identity.request.addReason")}</summary>
           <input aria-label={t("identity.request.reason")} value={reason} disabled={busy} maxLength={1000} autoComplete="off" onChange={event => setReason(event.target.value)}/>
         </details>}
           <div className="rq-actions">
             <button type="button" className="rq-secondary" disabled={busy} onClick={() => choose("decline")}>{t("identity.request.decline")}</button>
-            <button type="button" className="rq-primary" disabled={busy || missingReply || !!reviewingMail && !mail} onClick={() => choose("approve")}><Check size={18}/><UserText>{approveText(request, t)}</UserText></button>
+            <button type="button" className="rq-primary" disabled={busy || missingReply || !!chooseNotice && !selected || !!reviewingMail && !mail || target === "service" && request.input?.service === "files"} onClick={() => choose("approve")}><Check size={18}/><UserText>{approveText(request, t)}</UserText></button>
           </div>
         </div>
       </section>}

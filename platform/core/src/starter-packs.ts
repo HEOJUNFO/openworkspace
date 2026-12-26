@@ -15,7 +15,7 @@ import { packLanguage, starterLanguage, starterPackTag, type StarterPackLanguage
 import { northstarSamples } from "./northstar-samples.ts";
 import { SIMULATED_COMPANY } from "./simulated-company.ts";
 
-export { starterCompany, starterTeamScenario, starterTeamSize } from "./starter-team.ts";
+export { starterCompany, starterTeamScenario, starterTeamSize, type StarterTeamRequest, type StarterTeamScenario } from "./starter-team.ts";
 export { starterLanguage, starterPackTag, type StarterPackLanguage };
 
 /*
@@ -156,8 +156,16 @@ export interface StarterPackTeam {
   eventIds: string[];
   groupId?: string;
   spaceId?: string;
+  /** The space of the project that others lead. */
+  roomId?: string;
+  /** The administrator's Workbench desk as the sample left it, to take back only what nobody has arranged since. */
+  deskVersion?: number;
   projectId?: string;
   flowId?: string;
+  /** The other projects under way beside the case. */
+  projectIds?: string[];
+  /** What colleagues ask the administrator to decide. */
+  requestIds?: string[];
 }
 
 export interface StarterPackAppliedResources {
@@ -182,6 +190,18 @@ export interface AppliedStarterPack {
   appliedAt: number;
   removedAt?: number;
 }
+
+/** Only the requesting administrator's prompt choice is visible outside storage. */
+export interface DemoShareStatus {
+  prompt: "first" | "minimized" | "hidden";
+}
+
+export type DemoShareAction = "minimize" | "hide";
+export type DemoShareInput = {
+  packId: StarterPackId;
+  spaceId: string;
+  action: DemoShareAction;
+};
 
 export interface StarterPackPreview {
   packId: StarterPackId;
@@ -1214,7 +1234,6 @@ export const STARTER_PACKS: readonly StarterPackDefinition[] = [
         formSchema: {
           amountFieldId: "contractValue",
           currencyFieldId: "currency",
-          defaultCurrency: "USD",
           fields: [
             { id: "clientName", label: "Client name", type: "short_text", required: true },
             { id: "engagementTitle", label: "Engagement title", type: "short_text", required: true },
@@ -1368,7 +1387,6 @@ export const STARTER_PACKS: readonly StarterPackDefinition[] = [
         formSchema: {
           amountFieldId: "budgetAmount",
           currencyFieldId: "currency",
-          defaultCurrency: "USD",
           fields: [
             { id: "campaignName", label: "Campaign or release title", type: "short_text", required: true },
             { id: "channel", label: "Primary channel", type: "single_select", required: true, options: ["Paid Search / Social", "Press Release / PR", "Event / Webinar", "Product Launch", "Partner Co-Marketing"] },
@@ -1521,7 +1539,6 @@ export const STARTER_PACKS: readonly StarterPackDefinition[] = [
         formSchema: {
           amountFieldId: "estimatedCost",
           currencyFieldId: "currency",
-          defaultCurrency: "USD",
           fields: [
             { id: "requestType", label: "Request type", type: "single_select", required: true, options: ["Carrier Onboarding", "Emergency Air Freight", "Dedicated Truck Expedite", "Customs Brokerage Waiver"] },
             { id: "carrierName", label: "Carrier / logistics partner", type: "short_text", required: true },
@@ -1679,7 +1696,6 @@ export const STARTER_PACKS: readonly StarterPackDefinition[] = [
         formSchema: {
           amountFieldId: "claimAmount",
           currencyFieldId: "currency",
-          defaultCurrency: "USD",
           fields: [
             { id: "projectCode", label: "Project / WBS code", type: "short_text", required: true },
             { id: "certificateType", label: "Certificate type", type: "single_select", required: true, options: ["Variation Order (VO)", "Interim Payment Certificate (IPC)", "Retention Release"] },
@@ -1837,7 +1853,6 @@ export const STARTER_PACKS: readonly StarterPackDefinition[] = [
         formSchema: {
           amountFieldId: "totalCost",
           currencyFieldId: "currency",
-          defaultCurrency: "USD",
           fields: [
             { id: "clinicUnit", label: "Clinic unit", type: "single_select", required: true, options: ["Primary Care", "Nursing & Procedure", "Pharmacy", "Lab & Diagnostics"] },
             { id: "urgency", label: "Urgency", type: "single_select", required: true, options: ["Routine Restock", "Priority (48h)", "Emergency"] },
@@ -2039,7 +2054,6 @@ export const STARTER_PACKS: readonly StarterPackDefinition[] = [
         formSchema: {
           amountFieldId: "amount",
           currencyFieldId: "currency",
-          defaultCurrency: "USD",
           fields: [
             { id: "requestKind", label: "Request kind", type: "single_select", required: true, options: ["Merit Scholarship", "Need-Based Aid", "Full Tuition Refund", "Partial Tuition Refund"] },
             { id: "cohortCode", label: "Cohort / course code", type: "short_text", required: true },
@@ -2323,8 +2337,9 @@ const appliedResourcesSchema: JsonSchema = {
         memberIds: { type: "array", items: { type: "string" } },
         directIds: { type: "array", items: { type: "string" } },
         eventIds: { type: "array", items: { type: "string" } },
-        groupId: { type: "string" }, spaceId: { type: "string" },
+        groupId: { type: "string" }, spaceId: { type: "string" }, roomId: { type: "string" }, deskVersion: { type: "integer" },
         projectId: { type: "string" }, flowId: { type: "string" },
+        projectIds: { type: "array", items: { type: "string" } }, requestIds: { type: "array", items: { type: "string" } },
       },
     },
   },
@@ -2398,6 +2413,12 @@ const starterPackSummarySchema: JsonSchema = {
     simulatedCompanyId: { type: "string" },
     counts: starterPackPreviewSchema.properties && (starterPackPreviewSchema.properties as Record<string, JsonSchema>).counts,
     applied: appliedStarterPackSchema,
+    sharing: {
+      type: "object", required: ["prompt"], additionalProperties: false,
+      properties: {
+        prompt: { enum: ["first", "minimized", "hidden"] },
+      },
+    },
   },
 };
 
@@ -2482,7 +2503,7 @@ export const starterPackCapabilities = {
       additionalProperties: false,
       properties: {
         packId: { enum: [...starterPackIds], description: "Starter pack identifier to apply." },
-        withTeam: { type: "boolean", description: "Add the selected industry’s non-login sample team and conversations via HTTP to a single-member organization without consuming licensed seats. Requires a new pack, sample files and built-in Chat." },
+        withTeam: { type: "boolean", description: "Add the selected industry’s sample team and conversations via HTTP to a single-member organization. Each employee counts as an active member. Requires a new pack, sample files and built-in Chat." },
         components: {
           type: "array",
           uniqueItems: true,
@@ -2490,9 +2511,30 @@ export const starterPackCapabilities = {
           description: "Optional subset of components to apply; defaults to the pack's defaultComponents.",
         },
         locale: { type: "string", maxLength: 35, description: "Pack language for new content and sample teammates. Defaults to the organization language, with English as fallback." },
+        timeZone: { type: "string", maxLength: 64, description: "IANA time zone whose working hours and days the sample meetings and to-dos keep to. Defaults to the caller's own." },
       },
     },
     output: appliedStarterPackSchema,
+  },
+  share: {
+    ...starterPackAdminBase,
+    id: "organization.starterpack.share",
+    kind: "command",
+    effect: "write",
+    audited: true,
+    idempotent: false,
+    requires: { scopes: ["write"] },
+    acts: [{ act: "edit", resource: "organization.organization" }],
+    description: "Minimize or hide the requesting administrator's sample account prompt. Passwords are issued only on the signed-in account page.",
+    input: {
+      type: "object", required: ["packId", "spaceId", "action"], additionalProperties: false,
+      properties: {
+        packId: { enum: [...starterPackIds] },
+        spaceId: { type: "string", minLength: 1, maxLength: 256, description: "Installed sample team space." },
+        action: { enum: ["minimize", "hide"] },
+      },
+    },
+    output: { type: "object", additionalProperties: false, properties: {} },
   },
   remove: {
     ...starterPackAdminBase,
@@ -2518,6 +2560,20 @@ export const starterPackCapabilities = {
 
 /** Events published when a starter pack is applied to or removed from an organization. */
 export const starterPackEvents = {
+  sharing: {
+    type: "organization.starterpack.sharing",
+    version: 1,
+    resource: "organization.organization",
+    description: "An administrator issued or revoked temporary sample member access or dismissed the prompt.",
+    data: {
+      type: "object", required: ["packId", "action"], additionalProperties: false,
+      properties: {
+        packId: { enum: [...starterPackIds] },
+        memberId: { type: "string" },
+        action: { enum: ["create", "revoke", "minimize", "hide"] },
+      },
+    },
+  },
   applied: {
     type: "organization.starterpack.applied",
     version: 1,

@@ -1,0 +1,252 @@
+:root { --wd-ground: color-mix(in srgb, var(--ow-color-surface-container) 60%, var(--ow-color-surface)); }
+/* In the dark theme the cards are the lighter part, so the page keeps to its own surface. */
+:root[data-theme="dark"] { --wd-ground: var(--ow-color-surface); }
+.wd {
+  --wd-ink: var(--ow-color-on-surface);
+  --wd-soft: var(--ow-color-on-surface-variant);
+  --wd-line: color-mix(in srgb, var(--ow-color-on-surface) 7%, transparent);
+  --wd-wash: color-mix(in srgb, var(--ow-color-on-surface) 6%, transparent);
+  box-sizing: border-box; width: 100%; min-height: 100%; padding: 0 clamp(12px, 2.2vw, 48px) 72px; color: var(--wd-ink);
+  /* A widget on its way to its place after the page became narrower is not a reason to scroll sideways. */
+  overflow-x: clip;
+  /* One flat tone. What is on it brings the color. */
+  background: var(--wd-ground);
+}
+/* A picture instead, chosen by the person. The veil over it is what the words of the header stand on. */
+.wd[data-picture], .wd-scene[data-picture] { --wd-veil: var(--ow-color-surface); isolation: isolate; background: var(--ow-color-surface); }
+:root[data-theme="dark"] :is(.wd, .wd-scene)[data-picture] { --wd-veil: color-mix(in srgb, var(--ow-palette-neutral-1000) 62%, var(--ow-color-surface)); }
+.wd-picture { position: absolute; inset: 0; z-index: -1; overflow: clip; }
+.wd[data-picture] { position: relative; }
+.wd-picture > i { position: sticky; inset-block-start: 0; display: block; height: min(100%, 100dvh); background: center / cover no-repeat; }
+.wd-picture > i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(color-mix(in srgb, var(--wd-veil) 72%, transparent) 0 72px, color-mix(in srgb, var(--wd-veil) 22%, transparent) 240px); }
+:root[data-theme="dark"] .wd-picture > i::after { background: linear-gradient(color-mix(in srgb, var(--wd-veil) 86%, transparent) 0 72px, color-mix(in srgb, var(--wd-veil) var(--wd-veil-dark, 72%), transparent) 240px); }
+@media (forced-colors: active), (prefers-contrast: more) { .wd-picture { display: none; } }
+/* The light covers the whole page, however few widgets there are. */
+.wb-page:has(> .wb-body > .wd) { display: flex; flex-direction: column; }
+.wb-body:has(> .wd) { flex: 1; display: flex; flex-direction: column; }
+.wb-body > .wd { flex: 1; }
+.wd :is(h1, p) { margin: 0; }
+/* One height with and without the line about now, so that arranging the desk moves nothing. */
+.wd-head { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; min-height: 88px; }
+.wd-head h1 { font: 600 26px/38px var(--ow-font-family-display); }
+.wd-head time { color: var(--wd-soft); font-size: var(--ow-font-size-14); }
+.wd-now { font: var(--ow-font-weight-medium) var(--ow-font-size-14)/var(--ow-font-line-20) var(--ow-font-family-display); }
+.wd-actions > .ow-ui-btn[data-variant="tonal"] { background: color-mix(in srgb, var(--ow-color-on-surface) 8%, transparent); color: var(--wd-ink); }
+.wd-actions > .ow-ui-btn[data-variant="tonal"]:hover:not(:disabled) { background: color-mix(in srgb, var(--ow-color-on-surface) 13%, transparent); filter: none; }
+.wd-actions > .ow-ui-btn[data-variant="text"] { color: var(--wd-soft); }
+.wd-actions { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.wd-actions > .ow-ui-btn:not(.wb-entry) + .ow-ui-btn, .wd-actions > .wb-entry + .ow-ui-btn:not(.wb-entry) { margin-inline-start: 4px; }
+
+/* Cells follow the width of the page, so nothing here has to be measured before it can be drawn. */
+.wd-board { container-type: inline-size; position: relative; }
+.wd-tile {
+  --cell: calc((100cqw - (var(--columns) - 1) * var(--gap)) / var(--columns));
+  --row: 92px;
+  --turn: 1;
+  --tx: var(--px, calc(var(--x) * (var(--cell) + var(--gap)))); --ty: var(--py, calc(var(--y) * (var(--row) + var(--gap))));
+  position: absolute; inset-block-start: 0; inset-inline-start: 0; box-sizing: border-box;
+  width: calc(var(--w) * (var(--cell) + var(--gap)) - var(--gap)); height: calc(var(--h) * (var(--row) + var(--gap)) - var(--gap));
+  translate: calc(var(--turn) * var(--tx)) var(--ty);
+  border-radius: var(--ow-radius-16);
+}
+/* Named with the desk's own blocks: the shell marks itself compact too, at other widths. */
+:is(.wd-board, .wd-stage)[data-compact] .wd-tile { --row: var(--cell); border-radius: var(--ow-radius-14); }
+.wd-tile[hidden] { display: none; }
+.wd-tile:dir(rtl) { --turn: -1; }
+.wd-board::after { content: ""; display: block; height: calc(var(--rows) * (92px + var(--gap)) - var(--gap)); min-height: 200px; }
+.wd-board[data-compact]::after { height: calc(var(--rows) * ((100cqw - (var(--columns) - 1) * var(--gap)) / var(--columns) + var(--gap)) - var(--gap)); }
+.wd-body {
+  position: relative; box-sizing: border-box; height: 100%; padding: 18px 20px; overflow: clip; border-radius: inherit;
+  display: flex; flex-direction: column; color: var(--wd-ink); background: var(--ow-color-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ow-color-on-surface) 9%, transparent);
+}
+:is(.wd-board, .wd-stage)[data-compact] .wd-body { padding: 13px 14px; }
+:root[data-theme="dark"] .wd-body { background: color-mix(in srgb, var(--ow-color-on-surface) 8%, var(--ow-color-surface)); }
+
+/* A card as frosted glass: the blurred picture stands still where the backdrop has it, under most of the card's own surface. A solid card stays solid.
+ * The picture is brought near the card's own brightness and its colors up, so that a card lets light and color through rather than gray (own.ts reckons with it). */
+.wd-body:has(> .wd-glass) { isolation: isolate; }
+.wd-glass { position: absolute; inset: 0; z-index: -1; overflow: clip; border-radius: inherit; background: inherit; }
+.wd-glass > img {
+  position: absolute; inset-block-start: 0; inset-inline-start: 0; width: var(--gw); height: var(--gh); max-width: none; object-fit: cover;
+  filter: saturate(1.6) contrast(.4) brightness(1.4); translate: calc(var(--turn) * -1 * var(--gx)) calc(-1 * var(--gy)); transform: translate(calc(var(--turn) * -1 * var(--tx)), calc(-1 * var(--ty)));
+}
+.wd-glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; opacity: var(--wd-card, .62); }
+.wd-glass::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ow-color-on-surface) 10%, transparent); }
+:root[data-theme="dark"] .wd-glass > img { filter: saturate(1.4) brightness(.55); }
+:root[data-theme="dark"] .wd-glass::after { opacity: .7; }
+.wd-body:has(> .wk[data-surface="solid"]) > .wd-glass { display: none; }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active), (prefers-contrast: more) { .wd-glass { display: none; } }
+
+.wd-tile > .wd-more {
+  /* On the corner, where no widget draws anything it would cover. */
+  position: absolute; inset-block-start: -15px; inset-inline-end: -15px; z-index: 2; width: 40px; height: 40px; padding: 0; border: 0; background: none;
+  display: grid; place-items: center; cursor: pointer; opacity: 0; border-radius: var(--ow-radius-circle);
+}
+.wd-more > i, .wd-remove > i {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--ow-radius-circle);
+  background: var(--ow-color-inverse-surface); color: var(--ow-color-on-inverse-surface);
+}
+.wd-tile:is(:hover, :focus-within) > .wd-more, .wd-more[data-popup-open], [data-editing] .wd-more { opacity: 1; }
+.wd-board:not([data-editing]) .wd-more > i { width: 28px; height: 28px; background: var(--ow-color-surface); color: var(--ow-color-on-surface-variant); box-shadow: 0 0 0 1px var(--wd-line), 0 2px 8px color-mix(in srgb, var(--ow-color-on-paper) 18%, transparent); }
+.wd-board:not([data-editing]) .wd-more:hover > i { background: color-mix(in srgb, var(--ow-color-on-surface) 8%, var(--ow-color-surface)); color: var(--wd-ink); }
+:is(.wd-more, .wd-remove):hover > i { background: color-mix(in srgb, var(--ow-color-on-inverse-surface) 14%, var(--ow-color-inverse-surface)); }
+:is(.wd-tile, .wd-more, .wd-remove):focus-visible { outline: 2px solid var(--ow-color-focus-ring); outline-offset: 2px; }
+
+.wd-lanes { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: var(--gap); }
+.wd-lanes i { background: var(--wd-wash); border-radius: var(--ow-radius-16); opacity: .6; }
+[data-editing] > .wd-tile:not(.wd-plus) { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
+[data-editing][data-holding="move"] > .wd-tile { cursor: grabbing; }
+.wd-tile[data-held] { z-index: 3; }
+.wd-tile[data-held="move"] > .wd-body { scale: 1.02; box-shadow: inset 0 0 0 1px var(--wd-line), var(--ow-elevation-dialog); }
+.wd-remove {
+  position: absolute; inset-block-start: -14px; inset-inline-start: -14px; width: 40px; height: 40px; padding: 0; border: 0; background: none;
+  display: grid; place-items: center; cursor: pointer; border-radius: var(--ow-radius-circle);
+}
+.wd-remove > i { width: 24px; height: 24px; }
+.wd-corner { position: absolute; inset-block-end: -8px; inset-inline-end: -8px; width: 44px; height: 44px; touch-action: none; cursor: nwse-resize; }
+.wd-corner:dir(rtl) { cursor: nesw-resize; }
+.wd-corner::after {
+  content: ""; position: absolute; inset-block: 16px 0; inset-inline: 16px 0; border: 0 solid transparent;
+  border-block-end: 3px solid var(--wd-ink); border-inline-end: 3px solid var(--wd-ink); border-end-end-radius: var(--ow-radius-28);
+}
+.wd-badge {
+  position: absolute; inset-block-start: -13px; inset-inline: 0; margin-inline: auto; width: max-content; padding: 2px 12px; z-index: 2; pointer-events: none;
+  border-radius: var(--ow-radius-pill); background: var(--ow-color-inverse-surface); color: var(--ow-color-on-inverse-surface); font-size: var(--ow-font-size-13); line-height: var(--ow-font-line-20);
+}
+.wd-plus {
+  display: grid; place-content: center; justify-items: center; gap: 4px; padding: 12px; cursor: pointer;
+  border: 2px dashed color-mix(in srgb, var(--wd-ink) 26%, transparent); background: none; color: var(--wd-soft); font: inherit; font-size: var(--ow-font-size-14);
+}
+.wd-plus:hover { background: var(--wd-wash); color: var(--wd-ink); }
+/* On a picture their words need a ground of their own, whatever the picture is. */
+.wd[data-picture] :is(.wd-plus, .wd-empty) { background: color-mix(in srgb, var(--ow-color-surface) 84%, transparent); }
+.wd[data-picture] .wd-plus:hover { background: var(--ow-color-surface); }
+.wd-empty { display: grid; place-items: center; align-content: center; gap: 12px; min-height: 200px; text-align: center; color: var(--wd-soft); font-size: var(--ow-font-size-15); }
+.wd-board > .wd-empty { position: absolute; inset: 0; border-radius: var(--ow-radius-16); border: 1px dashed color-mix(in srgb, var(--wd-ink) 20%, transparent); }
+.wd-note { position: fixed; z-index: 40; inset-block-end: 24px; inset-inline: 16px; margin-inline: auto; width: max-content; max-width: min(560px, calc(100vw - 32px)); box-sizing: border-box; }
+
+.wd-size { display: inline-flex; align-items: center; gap: 12px; }
+.wd-shape { display: grid; place-items: center; width: 28px; height: 22px; flex: none; }
+.wd-shape i { border-radius: 3px; box-shadow: inset 0 0 0 1.5px currentColor; }
+
+.ow-ui-dialog.wd-gallery { box-sizing: border-box; width: min(760px, calc(100vw - 24px)); max-width: none; }
+.wd-gallery .ow-ui-dialog-body { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.wd-gallery fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.wd-gallery legend { padding: 0; margin-bottom: 6px; color: var(--ow-color-on-surface-variant); font-size: var(--ow-font-size-12); line-height: var(--ow-font-line-18); }
+.wd-choices { display: flex; flex-wrap: wrap; gap: 14px 28px; }
+.wd-choice {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; cursor: pointer;
+  border-radius: var(--ow-radius-pill); background: var(--ow-color-surface-tonal); color: var(--ow-color-on-surface); font-size: var(--ow-font-size-14);
+}
+.wd-choice:hover { background: var(--ow-color-surface-container); }
+.wd-choice:has(:checked) { background: var(--ow-color-primary-container); color: var(--ow-color-on-primary-container); }
+.wd-choice:has(:focus-visible) { outline: 2px solid var(--ow-color-focus-ring); outline-offset: 2px; }
+.wd-choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.wd-stage {
+  --wd-line: color-mix(in srgb, var(--ow-color-on-surface) 7%, transparent); --wd-ink: var(--ow-color-on-surface); --wd-soft: var(--ow-color-on-surface-variant);
+  display: grid; place-items: center; height: min(320px, 40dvh); overflow: hidden; border-radius: var(--ow-radius-20); background: color-mix(in oklab, var(--ow-color-primary) 7%, var(--ow-color-surface-tonal));
+}
+.wd-model { position: relative; }
+.wd-model > .wd-tile { translate: none; transform-origin: 0 0; }
+.wd-model:dir(rtl) > .wd-tile { transform-origin: 100% 0; }
+/* Templates and backdrops: what there is on one side, and on the other a whole desk as it will look. */
+.ow-ui-dialog.wd-looks { box-sizing: border-box; width: min(1180px, calc(100vw - 32px)); max-width: none; }
+.wd-looks .ow-ui-dialog-body { display: grid; grid-template-columns: 316px minmax(0, 1fr); gap: 20px; height: min(640px, calc(100dvh - 220px)); overflow: hidden; }
+.wd-looks fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.wd-looks legend { padding: 0; margin-block-end: 8px; color: var(--ow-color-on-surface-variant); font-size: var(--ow-font-size-12); line-height: var(--ow-font-line-18); }
+.wd-looks .wd-templates { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding: 2px 6px 2px 2px; }
+.wd-template { position: relative; flex: none; display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 14px; padding: 10px; border-radius: var(--ow-radius-16); cursor: pointer; }
+.wd-template:hover { background: color-mix(in srgb, var(--ow-color-on-surface) 6%, transparent); }
+.wd-template:has(:checked) { background: var(--ow-color-primary-container); color: var(--ow-color-on-primary-container); }
+.wd-template:has(:focus-visible) { outline: 2px solid var(--ow-color-focus-ring); outline-offset: -2px; }
+.wd-looks input[type="radio"] { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.wd-template b, .wd-template small { display: block; }
+.wd-template b { font: var(--ow-font-weight-medium) var(--ow-font-size-15)/var(--ow-font-line-20) var(--ow-font-family-display); }
+.wd-template small { margin-block-start: 2px; color: var(--ow-color-on-surface-variant); font-size: var(--ow-font-size-12); line-height: var(--ow-font-line-16); text-wrap: pretty; }
+.wd-template:has(:checked) small { color: inherit; }
+.wd-plan { display: grid; gap: 3px; width: 104px; box-sizing: border-box; padding: 5px; border-radius: var(--ow-radius-8); background: var(--wd-ground); }
+.wd-plan > i { display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--ow-radius-4); background: var(--ow-color-surface); color: oklch(from var(--wk-app) min(l, .47) c h); }
+:root[data-theme="dark"] .wd-plan > i { background: color-mix(in srgb, var(--ow-color-on-surface) 12%, var(--ow-color-surface)); color: oklch(from var(--wk-app) max(l, .82) min(c, .1) h); }
+.wd-look { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 0 4px 5px 0; }
+.wd-scene {
+  --wd-line: color-mix(in srgb, var(--ow-color-on-surface) 7%, transparent); --wd-ink: var(--ow-color-on-surface); --wd-soft: var(--ow-color-on-surface-variant);
+  position: relative; flex: 1; min-height: 0; padding: 24px; box-sizing: border-box; overflow: hidden; border-radius: var(--ow-radius-24);
+  background: var(--wd-ground);
+}
+.wd-scene .wd-picture > i::after { background: color-mix(in srgb, var(--wd-veil) 22%, transparent); }
+:root[data-theme="dark"] .wd-scene .wd-picture > i::after { background: color-mix(in srgb, var(--wd-veil) var(--wd-veil-dark, 72%), transparent); }
+.wd-scene .wd-board { transform-origin: 0 0; }
+.wd-scene .wd-board:dir(rtl) { transform-origin: 100% 0; }
+.wd-looks .wd-backdrops { flex: none; display: flex; flex-wrap: wrap; gap: 10px; }
+.wd-looks .wd-backdrops legend { float: inline-start; width: 100%; margin-block-end: 0; }
+.wd-pick {
+  flex: 1 1 64px; max-width: 104px; height: 58px; box-sizing: border-box; padding: 0 4px; display: grid; place-content: center; justify-items: center; gap: 2px; cursor: pointer;
+  border: 1px dashed var(--ow-color-outline); border-radius: var(--ow-radius-12); background: none; color: var(--ow-color-on-surface-variant); font: inherit; font-size: var(--ow-font-size-12); line-height: var(--ow-font-line-16);
+}
+.wd-pick:hover { background: var(--wd-wash); color: var(--ow-color-on-surface); }
+.wd-problem { flex: none; margin: 0; color: var(--ow-color-error); font-size: var(--ow-font-size-13); line-height: var(--ow-font-line-18); }
+.wd-frost { flex: none; }
+.wd-frost small { display: block; color: var(--ow-color-on-surface-variant); font-size: var(--ow-font-size-12); line-height: var(--ow-font-line-16); }
+.wd-backdrops > label { position: relative; flex: 1 1 64px; max-width: 104px; height: 58px; border-radius: var(--ow-radius-12); cursor: pointer; }
+.wd-backdrops i { position: absolute; inset: 0; border-radius: inherit; background: var(--wd-ground) center / cover; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ow-color-on-surface) 10%, transparent); }
+.wd-backdrops label:has(:checked) { outline: 2px solid var(--ow-color-primary); outline-offset: 2px; }
+.wd-backdrops label:has(:focus-visible) { outline: 3px solid var(--ow-color-focus-ring); outline-offset: 2px; }
+.wd-backdrops input[type="radio"] { z-index: 1; }
+
+.wd-gallery .wd-about { margin: 0; color: var(--ow-color-on-surface-variant); font-size: var(--ow-font-size-14); line-height: var(--ow-font-line-20); }
+
+@media (pointer: coarse) {
+  .wd-board:not([data-editing]) > .wd-tile > .wd-more:not(:focus-visible) { opacity: 0; pointer-events: none; }
+  .wd-choice { min-height: 44px; }
+}
+@media (max-width: 860px) {
+  .wd-looks .ow-ui-dialog-body { display: flex; flex-direction: column; height: auto; overflow: visible; }
+  .wd-looks .wd-templates { flex: none; flex-direction: row; overflow-x: auto; padding: 2px; scroll-snap-type: x proximity; }
+  .wd-looks .wd-templates legend { float: inline-start; display: none; }
+  .wd-template { width: 124px; grid-template-columns: minmax(0, 1fr); gap: 8px; scroll-snap-align: start; }
+  .wd-template small { display: none; }
+  .wd-scene { flex: none; height: min(420px, 46dvh); padding: 12px; }
+  .wd-looks .wd-backdrops { flex-wrap: nowrap; overflow-x: auto; margin: -4px; padding: 4px; }
+  .wd-looks .wd-backdrops legend { display: none; }
+  .wd-backdrops > label, .wd-pick { flex: none; width: 84px; }
+}
+@media (max-width: 640px) {
+  /* Within the page's own margin, which is 12 px here. */
+  .wd-tile > .wd-more { inset-block-start: -11px; inset-inline-end: -11px; }
+  .wd-head { min-height: 64px; }
+  .wd-head h1 { font-size: var(--ow-font-size-20); }
+  /* The empty place on the desk adds there, below the thumb. */
+  .wd-actions .wd-add { display: none; }
+  .wd-actions:has(.wd-add) { flex: 1 0 100%; justify-content: space-between; }
+  [data-size="icon"] > .wd-remove { inset-block-start: -16px; inset-inline-start: -16px; }
+  /* On the lower edge, away from the next widgets' own buttons, which would be under the same finger. */
+  [data-size="icon"] > .wd-more { inset-block: auto -20px; inset-inline: 0; margin-inline: auto; z-index: 1; }
+  [data-size="icon"] > .wd-more > i { width: 24px; height: 24px; }
+}
+@media (max-width: 820px) {
+  /* What waits is said by the first widget too; a narrow header keeps its room for what can be done here. */
+  .wd-now { display: none; }
+}
+@media (max-width: 520px) {
+  /* The title and what can be done here take the line, or two where the words are long. */
+  .wd-head { row-gap: 2px; padding-block: 8px 12px; min-height: 44px; }
+  .wd-head time { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wd-tile { transition: translate .34s var(--ow-motion-easing), width .34s var(--ow-motion-easing), height .34s var(--ow-motion-easing); }
+  .wd-tile[data-held="move"] { transition: width .2s var(--ow-motion-easing), height .2s var(--ow-motion-easing); }
+  .wd-body { transition: scale .2s var(--ow-motion-easing); }
+  .wd-tile:not([data-held="move"]) > .wd-body > .wd-glass > img { transition: transform .34s var(--ow-motion-easing); }
+  .wd-more { transition: opacity .12s; }
+  .wd-model .wd-tile { transition: none; }
+  /* It comes after the page, once it is read and made smaller. */
+  .wd[data-own] > .wd-picture { animation: wd-show .4s; }
+  .wd-scene > .wd-model { animation: wd-arrive .32s var(--ow-motion-easing); }
+}
+@keyframes wd-show { from { opacity: 0; } }
+@keyframes wd-arrive { from { opacity: 0; translate: 0 10px; } }
+@media (forced-colors: active) {
+  .wd-body, .wd-choice { border: 1px solid CanvasText; }
+  .wd-choice:has(:checked) { outline: 2px solid Highlight; }
+}

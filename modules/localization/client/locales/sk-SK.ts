@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {Zablokované vaším oddelením.} group {Zablokované pravidlami skupiny.} other {Zablokované vašou organizáciou.}} {reason}",
   "localization.inherit": "Použiť predvolené nastavenie organizácie",
   "localization.source.default": "Prevzaté z produktu",
+  "localization.source.language": "Podľa jazyka rozhrania",
   "localization.source.deployment": "Prevzaté z nasadenia",
   "localization.source.department": "Prevzaté z vášho oddelenia",
   "localization.source.group": "Prevzaté z vašich skupín",

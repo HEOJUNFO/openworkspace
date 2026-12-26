@@ -87,6 +87,7 @@ import { createContexts } from "./context.ts";
 import { POLICY, createProfiles, profileSettings } from "./profile.ts";
 import { piProvider } from "./providers/pi.ts";
 import { createMentionRuns } from "./mention-runs.ts";
+import { adminHandoffs } from "./admin-handoffs.ts";
 import { CHAT_USE, createRuns } from "./runs.ts";
 import { COPILOT_REPOSITORY } from "./repository.ts";
 import { AGENT_RESOURCE, workCapabilities, workEvents } from "./work-capabilities.ts";
@@ -190,6 +191,10 @@ const settings: ServerConfigDefinition[] = [
 export const copilot: ServerModule = {
   manifest: {
     id: "copilot", version: "0.1.0", platform: PLATFORM_API,
+    widgets: [{
+      id: "copilot.secretary", label: "Secretary", sizes: ["small", "medium", "large"], first: "small",
+      description: "What your secretary finished for you to accept or send back, what it is doing, and what it did today.",
+    }],
     requires: [COPILOT_REPOSITORY, CAPABILITIES, MODELS, CONFIGURATION], optional: [SECRETS, BUSY_TIME, ADMIN_PRIVILEGES, EMERGENCY_STOP_PORT, LEARNING_CAPTURE, { ...LEARNING_GOVERNANCE, lookup: "on-use" }, PENDING_CHANGES_REPOSITORY, { ...PENDING_CHANGE_WORKTREE_PORT, lookup: "on-use" }, AI_FEEDBACK_REPOSITORY, { ...CALENDAR_OOO_PORT, lookup: "on-use" }, { ...BITEMPORAL_KNOWLEDGE_PORT, lookup: "on-use" }, { ...MINIMUM_GROUP_SIZE, lookup: "on-use" }, { ...TRUSTED_DOMAINS, lookup: "on-use" }, PERSONAL_TASK_RULES, PERSONAL_REPORT_CHAT, { ...MEETING_MINUTES_SOURCE, lookup: "on-use" }, { ...CALL_MEETING_INFO, lookup: "on-use" }, CALLS, CALL_EXITS, CALL_VOICE_SESSIONS, { ...CALL_PRESENTATIONS, lookup: "on-use" }, { ...CALL_ATTENDEE_NOTES, lookup: "on-use" }, { ...HOST_ACTS, lookup: "on-use" }, BLOB_STORAGE, AUDIT_LOG, EVENTS, DOCUMENTS, FILE_LABELS, AUTHORIZATION, MEMBERSHIPS, DIRECTORY, LOCALIZATION, IDENTITY, AGENT_ACCOUNTS, TASKS, NOTIFICATIONS, TIME, SERVER_SKILLS, REQUESTS, SETUP, AUDIENCES, { ...AUDIENCE_ANSWERS, lookup: "on-use" }, MEETING_SERIES_MEMORY_POLICY, SPACE_MEMORY_POLICY, REGION_POLICY, { ...DATA_NODES_PORT, lookup: "on-use" }, { ...OUTSIDE_CONNECTIONS_PORT, lookup: "on-use" }, { ...PROCESS_CONTEXT_PORT, lookup: "on-use" }], provides: [COPILOT_RUNS, AGENT_RUNS, PERSONAL_TODO_AGENT, FLOW_AGENTS, SKILLS, INSIDE_AGENT_FEED, SPACE_AGENT_RUNS, SPACE_MEETING_PLANNER, DELEGATION_POLICY, CALL_AGENT_ANSWERS, ATTENDEE_NOTES_DELIVERY, PLACE_MEMORY, PENDING_CHANGES_PORT, AI_FEEDBACK_PORT],
     setup: [agentStep], configuration: translateSettings(settings, settingsTranslations), events: [...copilotEvents, ...agentEvents, ...workEvents, ...skillEventDefinitions, ...placeMemoryEvents, ...gemEvents, ...researchEvents, ...briefingEvents, ...copilotImageEvents, ...scheduledActionEvents, ...pendingChangeEvents, ...aiFeedbackEvents],
     privileges: [
@@ -323,7 +328,7 @@ export const copilot: ServerModule = {
       id: AUTONOMOUS_USE, kind: "chat", needs: ["tools"], priority: "batch", label: "Workspace Agent on its own", sends: ["typed", "documents", "messages"],
       description: "Acts for a person as their Workspace Agent on its own, on a schedule within their working hours and when something concerns them, through the workspace's capabilities and within the agent's rules.",
     }, {
-      id: TRIAGE_USE, kind: "fast", needs: ["structured-output"], priority: "batch", label: "Workspace Agent sorting what changed", sends: ["documents", "messages"],
+      id: TRIAGE_USE, kind: "fast", needs: ["structured-output"], priority: "batch", label: "Workspace Agent sorting what changed", sends: ["typed", "documents", "messages"],
       description: "Sorts what changed for a person since their agent last looked, and says whether any of it needs the agent to act, so that the main model is asked only when it does.",
     }, {
       id: CALL_TURN_USE, kind: "fast", needs: ["structured-output"], priority: "interactive", label: "Call hosting turn decision", sends: ["typed", "messages"],
@@ -503,6 +508,7 @@ export const copilot: ServerModule = {
       audit: services.find(AUDIT_LOG),
       events,
       notifications,
+      localize: services.find(LOCALIZATION)?.resolve,
       learningCapture: services.find(LEARNING_CAPTURE),
       learningGovernance: () => services.find(LEARNING_GOVERNANCE),
       worktrees: () => services.find(PENDING_CHANGE_WORKTREE_PORT),
@@ -524,6 +530,8 @@ export const copilot: ServerModule = {
     services.provide(INSIDE_AGENT_FEED, agentFeed({ repository, policy, work, configuration, ...(requests ? { requests } : {}) }));
     const recordings = storage && voiceFiles(repository, storage.area("agent-voice"));
     const runs = createRuns({
+      handoffs: requests?.registerApplication && requests.registerBeforeDecide && memberships && notifications
+        ? adminHandoffs({ requests, memberships, registry, now: Date.now }) : undefined,
       voiceFiles: recordings,
       repository, registry, provider: piProvider(models), memberChat: models.memberChat, learningCapture: services.find(LEARNING_CAPTURE), learningGovernance: () => services.find(LEARNING_GOVERNANCE), contexts, profiles, events, memberships, delegation: services.find(IDENTITY)?.delegation, isOn, agents,
       tasks, audit: services.find(AUDIT_LOG), ...(requests ? { requests } : {}), pendingChanges: pendingChanges.port, reviewReferences: pendingChanges.reviewReferences, aiFeedback: aiFeedback.port, taskModel: (context) => models.available(CHAT_USE, context),

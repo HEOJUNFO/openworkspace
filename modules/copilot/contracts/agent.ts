@@ -49,8 +49,11 @@ export interface AgentView {
 /** A change to an agent, by its person. A face is given whole; a reset gives `firstFace`. */
 export interface AgentChange { name?: string; persona?: AgentPersona; face?: AgentFace; expectedVersion: number }
 
-/** One note the agent keeps on its person's work and preferences (WSA-004), theirs to read, correct and clear. */
-export interface AgentNote { id: string; text: string; createdAt: number; updatedAt: number }
+/**
+ * One note the agent keeps for its person (WSA-004), theirs to read, correct and clear. A rule in it is `followed` when
+ * the person wrote or confirmed it; what a connected app added is information for the agent and nothing it acts on.
+ */
+export interface AgentNote { id: string; text: string; followed: boolean; createdAt: number; updatedAt: number }
 /** The longest note, in characters, and how many an agent keeps. */
 export const AGENT_NOTE_MAX = 1_000;
 export const AGENT_NOTES_MAX = 200;

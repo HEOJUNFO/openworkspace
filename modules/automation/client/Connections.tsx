@@ -444,7 +444,9 @@ function PersonalDataConnectionsSection() {
             {!conn.enabled && <span className="fl-badge failed">{t("flows.datasync.disabled")}</span>}
             <div className="fl-conn-sub">{conn.address}</div>
             {conn.lastUsedAt && <div className="fl-conn-sub">{t("flows.datasync.lastUsed", { when: formatWhen(conn.lastUsedAt, locale), count: conn.runCount })}</div>}
-            {conn.disabledReason && <div className="fl-conn-sub">{conn.disabledReason}</div>}
+            {!conn.enabled && <div className="fl-conn-sub">{conn.disabledReason || (conn.disabledBy === conn.ownerUserId
+              ? t("flows.datasync.disabledByOwner")
+              : t("flows.datasync.disabledByAdmin"))}</div>}
             {statusById[conn.id] && <div className="fl-conn-sub" role="status">{statusById[conn.id]}</div>}
           </div>
           <div className="cn-actions">

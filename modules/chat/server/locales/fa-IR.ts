@@ -19,6 +19,8 @@ export default {
   "chat.answer.memory": "{notes}\n\nاز حافظهٔ این فضا.",
   "chat.answer.offTopic": "شاید «{spaceName}» جای مناسب‌تری برای این پرسش باشد: {link}",
   "chat.answer.unknown": "پاسخ را در منابع این فضا پیدا نکردم.",
+  "chat.approvalCard.message": "درخواست تأیید: {title}\n{summary}\nباز کردن در «تأییدها»: {link}",
+  "chat.approvalCard.sender": "تأییدها",
   "chat.cardKind.base": "جدول‌های هوشمند",
   "chat.cardKind.board": "تخته‌ها",
   "chat.cardKind.doc": "سندها",

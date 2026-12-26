@@ -87,7 +87,7 @@ test("UTF-16 offsets include supplementary characters and opaque imported runs n
 test("XLSX translation preserves array caches and the SDK can recalculate them from translated text", async () => {
   const { readFile } = await import("node:fs/promises");
   const { UniverInstanceType } = await import("@univerjs/core");
-  const { importBuffer, exportToBuffer, ExchangeFormat, FormulaCalculationMode } = await import("@univerjs-pro/exchange-node");
+  const { importBuffer, exportToBuffer, ExchangeFormat } = await import("@univerjs-pro/exchange-node");
   const type = UniverInstanceType.UNIVER_SHEET;
   const options = { type: UniverInstanceType.UNIVER_SHEET, fileName: "array-cache.xlsx" } as const;
   const source = await importBuffer(await readFile(new URL("./fixtures/array-cache.xlsx", import.meta.url)), options);
@@ -95,14 +95,16 @@ test("XLSX translation preserves array caches and the SDK can recalculate them f
     assert.deepEqual(parts, ["boat"]);
     return ["bateau"];
   });
-  // The array formula compares A1 with "boat". Only recalculation should select the other branch.
-  for (const formulaCalculation of [FormulaCalculationMode.NO, undefined]) {
-    const bytes = await exportToBuffer(out, { type, format: ExchangeFormat.XLSX, formulaCalculation });
-    const reopened = await importBuffer(bytes, { ...options, formulaCalculation });
-    const row = Object.values((reopened as import("@univerjs/core").IWorkbookData).sheets)[0]!.cellData![0]!;
+  function checkRow(book: import("@univerjs/core").IWorkbookData, expected: string[]) {
+    const row = Object.values(book.sheets)[0]!.cellData![0]!;
     assert.equal(row[0].v, "bateau");
     assert.match(row[1].f!, /^=IF\(/u);
     assert.equal(row[2].ref, "C1:D1");
-    assert.deepEqual([row[2].v, row[3].v], formulaCalculation === FormulaCalculationMode.NO ? ["Ocean", "Lake"] : ["Left", "Right"]);
+    assert.deepEqual([row[2].v, row[3].v], expected);
   }
+  // Translation leaves caches intact. During the XLSX round trip Univer recalculates
+  // the array formula comparing A1 to "boat", which now selects the other branch.
+  checkRow(out, ["Ocean", "Lake"]);
+  const bytes = await exportToBuffer(out, { type, format: ExchangeFormat.XLSX });
+  checkRow(await importBuffer(bytes, options), ["Left", "Right"]);
 });

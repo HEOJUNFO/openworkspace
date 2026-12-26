@@ -40,7 +40,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "組織授權席次上限",
-      description: "授權成員人數上限（1 至 300）。訪客、已停權成員及示範成員不占用席次。",
+      description: "0 表示不設限，設為 1 到 300 可限制人數。",
     },
     "organization.seatEnforcement": {
       label: "席次上限執行方式",
@@ -115,7 +115,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "機構授權席位上限",
-      description: "授權成員人數上限（1 至 300）。訪客、已暫停使用的成員及示範成員不佔用席位。",
+      description: "0 表示不設限，設為 1 到 300 可限制人數。",
     },
     "organization.seatEnforcement": {
       label: "席位上限執行方式",
@@ -190,7 +190,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "組織のライセンス数の上限",
-      description: "ライセンスを割り当てるメンバー数の上限（1～300）です。ゲスト、停止中のメンバー、デモ用メンバーは数に含みません。",
+      description: "0 は無制限、1～300 で上限を設定します。",
     },
     "organization.seatEnforcement": {
       label: "ライセンス数の上限の適用方法",
@@ -265,7 +265,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "조직 라이선스 좌석 한도",
-      description: "라이선스가 할당된 구성원 수의 상한입니다(1~300명). 게스트, 정지된 구성원, 예시 팀원은 좌석을 사용하지 않습니다.",
+      description: "0은 무제한이며 1~300으로 상한을 설정합니다.",
     },
     "organization.seatEnforcement": {
       label: "좌석 한도 적용 방식",
@@ -340,7 +340,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "Limite de licences de l’organisation",
-      description: "Nombre maximal de membres sous licence (1 à 300). Les invités, les membres suspendus et les collègues fictifs ne consomment aucune licence.",
+      description: "0 pour aucune limite, ou de 1 à 300 pour fixer un plafond.",
     },
     "organization.seatEnforcement": {
       label: "Application de la limite de licences",
@@ -415,7 +415,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "Lizenzlimit der Organisation",
-      description: "Maximale Anzahl lizenzierter Mitglieder (1 bis 300). Gäste, gesperrte Mitglieder und Beispielpersonen belegen keine Lizenz.",
+      description: "0 für unbegrenzt oder 1 bis 300 als Obergrenze.",
     },
     "organization.seatEnforcement": {
       label: "Durchsetzung des Lizenzlimits",
@@ -490,7 +490,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "Límite de licencias de la organización",
-      description: "Máximo de miembros con licencia (1 a 300). Los invitados, los miembros suspendidos y los de ejemplo no consumen licencias.",
+      description: "0 sin límite o de 1 a 300 para fijar un máximo.",
     },
     "organization.seatEnforcement": {
       label: "Aplicación del límite de licencias",
@@ -565,7 +565,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "Límit de llicències de l’organització",
-      description: "Màxim de membres amb llicència (1 a 300). Els convidats, els membres suspesos i els d’exemple no consumeixen llicències.",
+      description: "0 sense límit o d’1 a 300 per fixar un màxim.",
     },
     "organization.seatEnforcement": {
       label: "Aplicació del límit de llicències",
@@ -640,7 +640,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "Limite di licenze dell’organizzazione",
-      description: "Numero massimo di membri con licenza (da 1 a 300). Ospiti, membri sospesi e colleghi di esempio non occupano licenze.",
+      description: "0 per nessun limite o da 1 a 300 per impostare un massimo.",
     },
     "organization.seatEnforcement": {
       label: "Applicazione del limite di licenze",
@@ -715,7 +715,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "Limite de licenças da organização",
-      description: "Máximo de membros com licença (1 a 300). Convidados, membros suspensos e colegas de exemplo não consomem licenças.",
+      description: "0 para ilimitado ou 1 a 300 para definir o limite.",
     },
     "organization.seatEnforcement": {
       label: "Aplicação do limite de licenças",
@@ -790,7 +790,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "Лимит лицензий организации",
-      description: "Максимум участников с лицензией (от 1 до 300). Гости, заблокированные участники и демонстрационные сотрудники не занимают места.",
+      description: "0 — без ограничений, от 1 до 300 — с ограничением.",
     },
     "organization.seatEnforcement": {
       label: "Режим ограничения лицензий",
@@ -865,7 +865,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "Limit licencji organizacji",
-      description: "Maksymalna liczba członków z licencją (1–300). Goście, zawieszeni członkowie i przykładowi współpracownicy nie zajmują miejsc.",
+      description: "0 oznacza brak limitu, od 1 do 300 ustawia limit.",
     },
     "organization.seatEnforcement": {
       label: "Egzekwowanie limitu licencji",
@@ -940,7 +940,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "Limit licencií organizácie",
-      description: "Najviac 1 až 300 členov s licenciou. Hostia, pozastavení členovia a ukážkoví kolegovia nezaberajú miesta.",
+      description: "0 znamená bez obmedzenia, 1 až 300 určuje limit.",
     },
     "organization.seatEnforcement": {
       label: "Uplatňovanie limitu licencií",
@@ -1015,7 +1015,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "Batas lisensi organisasi",
-      description: "Jumlah maksimum anggota berlisensi (1–300). Tamu, anggota yang ditangguhkan, dan rekan contoh tidak memakai lisensi.",
+      description: "0 tanpa batas atau 1 hingga 300 untuk menentukan batas.",
     },
     "organization.seatEnforcement": {
       label: "Penerapan batas lisensi",
@@ -1090,7 +1090,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "Giới hạn giấy phép của tổ chức",
-      description: "Số thành viên có giấy phép tối đa (1–300). Khách, thành viên bị tạm ngưng và đồng đội mẫu không chiếm suất.",
+      description: "0 là không giới hạn, từ 1 đến 300 để đặt giới hạn.",
     },
     "organization.seatEnforcement": {
       label: "Cách áp dụng giới hạn giấy phép",
@@ -1165,7 +1165,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "الحد الأقصى لمقاعد المؤسسة المرخّصة",
-      description: "أقصى عدد للأعضاء المرخّص لهم (من 1 إلى 300). لا يشغل الضيوف والأعضاء الموقوفون والزملاء التجريبيون أي مقاعد.",
+      description: "اختر 0 لعدد غير محدود أو من 1 إلى 300 لتعيين حد.",
     },
     "organization.seatEnforcement": {
       label: "آلية تطبيق الحد الأقصى للمقاعد",
@@ -1240,7 +1240,7 @@ export default {
     },
     "organization.seatLimit": {
       label: "سقف مجوزهای سازمان",
-      description: "حداکثر تعداد اعضای دارای مجوز (۱ تا ۳۰۰). مهمانان، اعضای تعلیق‌شده و هم‌تیمی‌های نمونه مجوز مصرف نمی‌کنند.",
+      description: "۰ یعنی نامحدود، ۱ تا ۳۰۰ برای تعیین سقف.",
     },
     "organization.seatEnforcement": {
       label: "نحوهٔ اعمال سقف مجوزها",

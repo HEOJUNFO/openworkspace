@@ -8,6 +8,16 @@ The picker and the first-run feature menu offer all 19 languages in Univer's loc
 
 Office requests each installed editor package in the selected language. Seven languages lack the SDK's structured-field export. The workspace supplies local catalogs for these controls, checked against the English SDK keys and placeholders. Run `node tests/verification/office-locales/qualify.mts` for the native Sheets and Docs browser checks.
 
+## Office starter content
+
+The [catalog test](../../modules/office/client/starter-texts.test.ts) checks 140 templates across 19 languages. It compares the fields, parameters and choice counts in every entry, rejects empty text and flags a whole untranslated entry. Review individual matches in context. Product names, contact details, formula names and currency codes can legitimately be the same. The [workbook tests](../../modules/office/client/sheet-starters.test.ts) exercise the formulas and source ranges. The [presentation and PDF tests](../../modules/office/client/slide-pdf-starters.test.ts) check exclusions, notes, amounts, units and regional vocabulary.
+
+With the full feature set, a production build produced 133 content chunks. Each language and kind adds one download of 3,958 to 14,860 bytes gzip on first creation. A Japanese workbook uses 5,176 bytes gzip or 4,232 bytes Brotli. The entry script remained at 10.7 KB gzip. Compared with `9a5b714b1` under Node 24.22.3 and pnpm 12.29.0, the built client grew by 2,392,325 bytes and the `openworkspace.io` npm archive by 1,029,446 bytes (2,373,695 bytes unpacked). The gallery reuses its 140 covers.
+
+Check the [saved headline in Drive and Sheets](../../tests/covers.spec.ts) with the optional renderer and fonts for the selected language. The [Japanese workbook](../../tests/sheet-starters.spec.ts) keeps its values and formulas when reopened in English. Arabic and Persian examples store the text in reading order. The native canvas can still place words in left-to-right order in Docs, Smart Docs, Slides, Board and PDF. Check the editable text, page and print view separately when upgrading the editor.
+
+The installed Exchange converter can fail to download a PDF with non-ASCII text when it lacks a Unicode font. If the person may print, the editor [suggests saving as PDF from the print dialog](../../tests/pdf-starters.spec.ts). This uses the browser's fonts. Test both paths in the deployed environment.
+
 ## Historical baseline
 
 GAT-03 covers the first ten interface languages in GLB-004, module by module. Decision 0009 sets the full release target at nineteen languages. Its release decision also requires human review, font and layout checks, and real operating states. This report measures which message entries and editor packs are shipped. The numbers are from the private qualification of main `b373abf4`. No package, language pack or container was published.

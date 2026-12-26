@@ -20,13 +20,17 @@ export default {
     description: "设置金额原币种的显示方式，不进行汇率换算。",
     options: { symbol: "货币符号", code: "币种代码", name: "货币名称", narrowSymbol: "简短货币符号" },
   },
+  "localization.defaultCurrency": {
+    label: "默认币种",
+    description: "新建申请、表单和审批模板时默认使用的币种。未设置时，按格式地区确定。已有金额的币种不变。",
+  },
   "localization.followDevice": {
     label: "跟随此设备",
     description: "组织允许时，使用设备时区显示个人内容。",
   },
   "localization.formatLocale": {
     label: "格式地区",
-    description: "数字、日期和其他值的格式约定。",
+    description: "数字、日期和其他值的格式约定。没有选择时，跟随每个人的界面语言。",
   },
   "localization.timeZone": {
     label: "时区",

@@ -1795,6 +1795,10 @@ export const files: ServerModule = {
 export const teamDrives: ServerModule = {
   manifest: {
     id: "drive", version: "0.1.0", platform: 1, essential: true,
+    widgets: [{
+      id: "drive.recent", label: "Recent files", sizes: ["small", "medium", "large"], first: "medium",
+      description: "The file to continue, or the files you worked on last as pages you can open, star and rename.",
+    }],
     requires: [FILES_REPOSITORY, CREATE_TEAM_DRIVE, AUTHORIZATION], optional: [EVENTS, MEMBERSHIPS, TRUSTED_DOMAINS, SERVICE_ACCOUNTS, SERVER_SKILLS, CONFIGURATION, REQUESTS],
     configuration: translateSettings(driveApprovalSettings, driveSettingsTranslations),
     events: [...Object.values(teamDriveEvents), ...Object.values(teamDriveGovernanceEvents), ...Object.values(driveLabelEvents), ...Object.values(driveAiEvents), ...Object.values(driveApprovalEvents)],

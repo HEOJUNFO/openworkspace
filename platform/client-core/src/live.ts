@@ -48,7 +48,7 @@ export function liveChannel() {
  * `onReset` when what the component shows should be read again. The latest functions given are called; a change of
  * the types listens again.
  */
-export function useLiveEvents(types: string[], handler: (event: EventEnvelope, view?: unknown) => void, onReset?: (reason: string) => void) {
+export function useLiveEvents(types: readonly string[], handler: (event: EventEnvelope, view?: unknown) => void, onReset?: (reason: string) => void) {
   const current = useRef({ handler, onReset });
   current.current = { handler, onReset };
   const key = types.join(" ");

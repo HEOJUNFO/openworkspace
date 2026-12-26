@@ -6,13 +6,18 @@ import {
   Baseline, Bold, Image, ImagePlus, Italic, Link, MessageSquarePlus, PaintRoller, Play, Plus, Presentation, Printer,
   SlidersHorizontal, Slideshow, Square, TransitionSlide, Type, Underline, UnfoldVertical, Upload,
 } from "@open-workspace/client-core/ui/icons";
-import { SlideCopySelectionOperation, SlideCutSelectionOperation } from "@univerjs-pro/slides-ui";
+import { SlidePageSizePresetEnum } from "@univerjs-pro/slides";
+import { OpenSlideImageCropOperation, SlideCopySelectionOperation, SlideCutSelectionOperation } from "@univerjs-pro/slides-ui";
 import { BulletListCommand, CheckListCommand, OrderListCommand } from "@univerjs/docs-ui";
 import { PasteCommand } from "@univerjs/ui";
 import type { MenuGroup } from "@open-workspace/client-core/ui/menu";
 import type { ToolEntry } from "@open-workspace/client-core/ui/Toolbar";
+import { ribbonActions, selectionMenu } from "./SelectionMenu";
 import type { EditorContext } from "./session";
+import { characterEntries } from "./NativeMenu";
 import { ShapeGallery } from "./ShapeGallery";
+import { smartArtDesignEntry } from "./SlideSmartArtMenu";
+import { smartArtEntry } from "./SmartArtGallery";
 import { TableGridPicker } from "./TableGridPicker";
 import {
   accessibilityEntry, commandEntry, driveImageEntry, driveImageTool, exportEntry, noExport, notificationSettingsEntry,
@@ -62,6 +67,7 @@ const commands = {
   commentPanel: "slide.operation.open-comment-panel",
   comment: "slide.operation.start-comment-placement",
   chart: "slide.operation.insert.open-chart-dialog",
+  smartArt: "slide.operation.insert.smart-art",
   link: "shape-text.operation.show-hyper-link-edit-popup",
   paragraph: "sidebar.operation.doc-paragraph-setting-panel",
   paintFormat: "ui.operation.activate-format-painter",
@@ -91,6 +97,7 @@ const insertImage = async ({ session }: Context) => {
 };
 
 export function menus(session: SlideSession): MenuGroup<Context>[] {
+  const ribbon = ribbonActions(session);
   const command = (id: string, label: string, target: CommandRef, extra?: Parameters<typeof commandEntry<SlideSession>>[4]) =>
     commandEntry(session, id, label, target, extra);
 
@@ -117,7 +124,8 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
       command("edit.cut", "Cut", SlideCutSelectionOperation, { shortcut: "Mod+X", ...needsEditOrSelection }),
       command("edit.copy", "Copy", SlideCopySelectionOperation, { shortcut: "Mod+C", ...needsEditOrSelection }),
       command("edit.paste", "Paste", PasteCommand, { shortcut: "Mod+V" }),
-      unavailable("edit.paste-plain", "Paste without formatting", "unsupported", "Mod+Shift+V"),
+      command("edit.paste-plain", "Paste without formatting", "slide.command.paste-special", { params: { value: "text" } }),
+      command("edit.paste.image", "Paste as image", "slide.command.paste-special", { params: { value: "image" } }),
       "separator",
       { id: "edit.select-all", label: "Select all", shortcut: "Mod+A", run: ({ session }) => session.selectAll() },
       { id: "edit.delete", label: "Delete", ...needsEditOrSelection, run: ({ session }) => session.deleteSelected() },
@@ -140,6 +148,14 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
       command("view.comments", "Comments", commands.commentPanel),
       "separator",
       unavailable("view.grid", "Grid view", "unsupported", "Mod+Alt+1"),
+      { id: "view.slide-size", label: "Slide size", blocked: ({ file }) => !can(file, "canEdit") && "access", children: [
+        { id: "view.slide-size.wide", label: "Widescreen (16:9)",
+          checked: ({ session }) => session.pageSizePreset() === SlidePageSizePresetEnum.WideScreen16By9,
+          run: ({ session }) => session.setPageSize(SlidePageSizePresetEnum.WideScreen16By9) },
+        { id: "view.slide-size.standard", label: "Standard (4:3)",
+          checked: ({ session }) => session.pageSizePreset() === SlidePageSizePresetEnum.Standard4By3,
+          run: ({ session }) => session.setPageSize(SlidePageSizePresetEnum.Standard4By3) },
+      ] },
       command("view.ruler", "Show ruler", commands.ruler),
       unavailable("view.guides", "Guides", "unsupported"),
       "separator",
@@ -167,7 +183,8 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
           onSelect: (shape) => void current.addShape(shape),
         }),
       },
-      unavailable("insert.diagram", "Diagram", "planned"),
+      smartArtEntry(session, commands.smartArt, (layout) => ({ value: layout.galleryId })),
+      ...characterEntries(session, "slide.operation.insert.text-box", text => ({ text, fontSize: 18, fitToContent: true })),
       {
         id: "insert.table", label: "Table",
         panel: ({ session: current }, close) => createElement(TableGridPicker, {
@@ -238,8 +255,19 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
         command("format.lists.check", "Checklist", CheckListCommand, { shortcut: "Mod+Shift+9" }),
       ] },
       "separator",
-      unavailable("format.table", "Table", "unsupported"),
-      unavailable("format.image", "Image", "planned"),
+      selectionMenu("format.table", "Table", "slides-table-ui.ribbon.tableDesign"),
+      selectionMenu("format.shape", "Shape", "slides-ui.ribbon.shapeFormat"),
+      selectionMenu("format.chart", "Chart", "slides-ui.ribbon.chartFormat"),
+      {
+        id: "format.image", label: "Image", blocked: ({ session }) => !session.selectedImage() && "selection",
+        children: [{
+          id: "format.image.crop", label: "Crop", reason: "plugin",
+          run: session.commands.has(OpenSlideImageCropOperation.id)
+            ? ({ session }) => session.commands.execute(OpenSlideImageCropOperation.id, session.selectedImage())
+            : undefined,
+        }, selectionMenu("format.image.size", "Size & position", "slides-ui.ribbon.imageFormat", ["slide.ribbon.image-format.crop-control"])],
+      },
+      smartArtDesignEntry(session),
       unavailable("format.borders", "Borders & lines", "unsupported"),
       "separator",
       command("format.options", "Format options", commands.formatOptions, needsSelection),
@@ -265,7 +293,7 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
       unavailable("slide.layout", "Apply layout", "unsupported"),
       command("slide.transition", "Transition", commands.transition),
       "separator",
-      unavailable("slide.theme", "Change theme", "unsupported"),
+      ...ribbon("slide.theme", "slide.operation.change-theme", "Change theme"),
     ] },
     { id: "arrange", label: "Arrange", entries: [
       { id: "arrange.order", label: "Order", ...needsSelection, children: [
@@ -311,8 +339,8 @@ export function menus(session: SlideSession): MenuGroup<Context>[] {
 }
 
 // The order and the entries follow the Google Slides toolbar: tools as icons, then Background and Transition as words.
-// Text controls activate once a text box or text-bearing shape is selected or edited. Layout and Theme are left out:
-// the SDK cannot apply layouts or visually restyle slides with themes.
+// Text controls activate once a text box or text-bearing shape is selected or edited.
+// Theme defaults apply to inherited styles. Existing explicit fills stay intact.
 export function toolbar(session: SlideSession): ToolEntry<Context>[] {
   const run = (target: CommandRef, params?: object) => commandRun(session, target, params);
   return [

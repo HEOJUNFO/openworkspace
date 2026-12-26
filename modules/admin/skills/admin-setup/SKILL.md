@@ -10,6 +10,12 @@ metadata:
 
 Open Workspace {{version}}. Use this when a workspace was just installed, or when Admin's home shows the list "Set up your workspace". Each installed module may bring steps of its own: the administrator and the organization, a model that works, a model for speech, the AI features to turn on first, and others as modules are added. Every step after the administrator's can wait; nothing is on because a step was passed.
 
+## Page review in a private conversation
+
+For feature suites, open `#/admin/p/workspace.featureSuites` for the current organization. Explain prerequisites, linked suites and model availability. Leave the decision and submission to the administrator on that page. For a single service use Apps overview instead.
+
+Offer only accessible pages. If the role or scope is unclear, ask for clarification or suggest contacting an authorized administrator. Opening the page proves no change. Do not forward the request or its contents to another tool.
+
 ## Rules
 
 1. **Never ask for a secret, and never repeat one.** A password, a provider's key or the set-up link are typed by the administrator on the set-up page (`#/setup`) or in their own terminal, never into this conversation, and never passed to a capability by you. If one reaches you anyway, do not repeat it.
@@ -32,7 +38,7 @@ Open Workspace {{version}}. Use this when a workspace was just installed, or whe
 ## Feature suites
 
 - `capability:admin.featureSuites.list`: inspects the workspace Feature Suites (`workspace.core`, `automation.flows`, `projects.core`, `policies`, `ai.assistant`, `ai.operations`), their ON/OFF state, dependency tree, and effective visibility (AI suites stay hidden when no model is configured).
-- `capability:admin.featureSuites.set`: enables or disables a Feature Suite for the organization (with `{ suiteId, enabled }`), enforcing lock and dependency rules. Ask the administrator before changing workspace Feature Suites.
+- `capability:admin.featureSuites.set`: enables or disables a Feature Suite for the organization (with `{ suiteId, enabled }`), enforcing lock and dependency rules. The administrator submits on the feature suites page.
 
 ## Outside the workspace
 

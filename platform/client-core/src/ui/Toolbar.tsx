@@ -2,13 +2,14 @@ import { Menu, type MenuRootActions } from "@base-ui/react/menu";
 import { NumberField } from "@base-ui/react/number-field";
 import { Popover } from "@base-ui/react/popover";
 import { Select } from "@base-ui/react/select";
+import { text } from "@open-workspace/intl/text";
 import type { IconComponent } from "./symbol";
 import { Check, ChevronDown, ChevronUp, Eye, MessageSquareDiff, Minus, Pencil, Plus, Search } from "./icons";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { translate, translateText, useLocale, type Locale } from "../i18n";
 import { consumeEditorFocusClaim, useEditorFocus } from "./focus";
 import { entryLabel, groupLabel, isAvailable, reasonFor, reasonText, shortcutText, type MenuAction, type MenuGroup, type UnavailableReason } from "./menu";
-import { PresetPreview } from "./MenuBar";
+import { Entries, PresetPreview } from "./MenuBar";
 import { menuIcon } from "./menuIcons";
 import { palette } from "./palette";
 import { composing } from "../text";
@@ -180,37 +181,86 @@ export function Toolbar<C>({ entries, menus, context, run, label, messages, mode
   </div>;
 }
 
-interface Found<C> { action: MenuAction<C>; label: string; path: string }
+interface Found<C> { action: MenuAction<C>; label: string; path: string; target?: string }
 
 /** Every entry of the menus that runs something, with the menus it sits under. */
 function flatten<C>(menus: MenuGroup<C>[], context: C, messages: string, locale: Locale) {
   const found: Found<C>[] = [];
-  const walk = (entries: MenuGroup<C>["entries"], path: string) => {
+  const walk = (entries: MenuGroup<C>["entries"], path: string, parentBlock?: UnavailableReason) => {
     for (const entry of entries) {
       if (entry === "separator") continue;
       const label = entryLabel(messages, entry, locale, context);
-      if (entry.children) {
-        if (entry.run) found.push({ action: entry, label, path });
-        walk(entry.children, `${path} › ${label}`);
-      } else if (entry.panel && !entry.run) {
-        continue;
+      // Search can go straight to a child. Retain every restriction along its path.
+      const action = parentBlock ? { ...entry, blocked: () => parentBlock } : entry;
+      const children = entry.children;
+      if (children && !entry.run && !entry.panel) {
+        found.push({ action: { ...action, panel: (_, __, render) => render(children) }, label, path });
       } else {
-        found.push({ action: entry, label, path });
+        found.push({ action, label, path });
+        if (entry.panel && entry.panelItems && isAvailable(action, context)) {
+          for (const item of entry.panelItems(context)) {
+            const target = item.blocked ? { ...action, blocked: item.blocked } : action;
+            found.push({ action: target, label: entryLabel(messages, item, locale, context), path: `${path} › ${label}`, target: item.id });
+          }
+        }
       }
+      if (entry.children) walk(entry.children, `${path} › ${label}`, parentBlock || entry.blocked?.(context) || undefined);
     }
   };
   for (const group of menus) walk(group.entries, groupLabel(messages, group, locale));
   return found;
 }
 
+// A panel can advertise nested actions. Check the live menu again when it mounts.
+function panelTarget<C>(entries: MenuGroup<C>["entries"], id: string, context: C): MenuAction<C> | undefined {
+  for (const entry of entries) {
+    if (entry === "separator") continue;
+    if (entry.id === id) return entry;
+    if (entry.children && isAvailable(entry, context)) {
+      const child = panelTarget(entry.children, id, context);
+      if (child) return child;
+    }
+  }
+}
+
 /** The "Menus" box at the left end of Google's toolbars: type a few letters and run the entry (Alt+/). */
 function MenuSearch<C>({ menus, locale, messages, context, run, t, back }: Shared<C> & { menus: MenuGroup<C>[] }) {
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
+  const popup = useRef<HTMLDivElement>(null);
+  const [selection, setOpened] = useState<{ id: string; target?: string; keyboard: boolean }>();
+  const close = () => setOpened(undefined);
+  const [highlight, setActive] = useState(0);
   const [focused, setFocused] = useState(false);
-  const words = query.trim().toLowerCase();
-  const results = words ? flatten(menus, context, messages, locale).filter((entry) => entry.label.toLowerCase().includes(words)).slice(0, 8) : [];
+  const triggerData = menus.find(group => group.triggerData)?.triggerData;
+  const words = query.trim().toLocaleLowerCase(locale);
+  const entries = words || selection ? flatten(menus, context, messages, locale) : [];
+  const terms = words ? text.words(words, locale) : [];
+  const matches = words ? entries.filter(entry => {
+    const label = entry.label.toLocaleLowerCase(locale);
+    if (label.includes(words)) return true;
+    if (!terms.some(term => label.includes(term))) return false;
+    const path = entry.path.toLocaleLowerCase(locale);
+    return terms.every(term => label.includes(term) || path.includes(term));
+  }) : [];
+  // A file's permissions or selection can change without remounting the toolbar.
+  const opened = selection && entries.find(({ action, target }) => action.id === selection.id
+    && target === selection.target && action.panel && isAvailable(action, context));
+  const visible = Boolean(opened);
+  useEffect(() => {
+    if (selection && !visible) setOpened(undefined);
+  }, [selection, visible]);
+  // Let the popup finish its own focus management before handing off to a picker.
+  function focusPicker(open: boolean) {
+    if (!open || !selection?.keyboard) return;
+    popup.current?.querySelector<HTMLElement>('button:enabled, [role^="menuitem"]:not([aria-disabled="true"])')?.focus();
+  }
+  // A selected object's design tools and the insertion gallery can share a name.
+  const rank = (entry: Found<C>) => (isAvailable(entry.action, context) ? 0 : 4)
+    + (entry.label.toLocaleLowerCase(locale) === words ? 0 : 2) + (entry.action.panelItems ? 0 : 1);
+  const results = matches.map(entry => ({ entry, score: rank(entry) }))
+    .sort((a, b) => a.score - b.score).slice(0, 8).map(match => match.entry);
+  const active = Math.min(highlight, Math.max(0, results.length - 1));
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (event.altKey && event.code === "Slash" && !composing(event)) { event.preventDefault(); input.current?.focus(); }
@@ -224,9 +274,13 @@ function MenuSearch<C>({ menus, locale, messages, context, run, t, back }: Share
     if (target) target.focus();
     else input.current?.blur();
   }
-  function choose(entry: Found<C> | undefined) {
+  function choose(entry: Found<C> | undefined, keyboard = false) {
     if (!entry || !isAvailable(entry.action, context)) return;
     setQuery("");
+    if (entry.action.panel) {
+      setOpened({ id: entry.action.id, target: entry.target, keyboard });
+      return;
+    }
     run(() => entry.action.run!(context));
     const claimed = consumeEditorFocusClaim();
     if (claimed) { claimed.focus(); return; }
@@ -237,26 +291,46 @@ function MenuSearch<C>({ menus, locale, messages, context, run, t, back }: Share
       else input.current?.blur();
     }
   }
-  return <div className={`ow-search ${focused ? "open" : ""}`}>
+  return <div {...triggerData} className={`ow-search ${focused ? "open" : ""}`}>
+    {opened?.action.panel && <Menu.Root defaultOpen modal={false} onOpenChangeComplete={focusPicker} onOpenChange={open => { if (!open) close(); }}>
+      <Menu.Portal>
+        <Menu.Positioner anchor={input} className="ow-layer" side="bottom" align="start" sideOffset={4}>
+          <Menu.Popup {...triggerData} ref={popup} aria-label={opened.label} className="ow-menu ow-menu-panel" finalFocus={back}>
+            {opened.action.panel(context, close, items => {
+              // Resolve a match against the live menu. Its owner still decides which actions can run.
+              const render = (entries: typeof items) => <Entries entries={entries} context={context} run={run}
+                close={close} locale={locale} messages={messages}/>;
+              if (!opened.target) return render(items);
+              const target = panelTarget(items, opened.target, context);
+              if (!target) return null;
+              if (!isAvailable(target, context)) return render([target]);
+              if (target.panel) return target.panel(context, close, render);
+              return render(target.children ?? [target]);
+            })}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>}
     <Search size={18} aria-hidden/>
     <input ref={input} type="text" role="combobox" aria-label={t("workspace.searchTheMenus")} aria-expanded={results.length > 0} aria-controls="ow-search-results"
+      aria-activedescendant={results[active] ? `ow-search-option-${active}` : undefined}
       aria-autocomplete="list" placeholder={focused ? t("workspace.searchTheMenus") : t("workspace.menus")} data-tooltip={`${t("workspace.searchTheMenus")} (Alt+/)`} value={query}
       onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); setQuery(""); }}
       onChange={(event) => { setQuery(event.target.value); setActive(0); }}
       onKeyDown={(event) => {
         // While an input method composes, the arrows, Enter and Escape choose and confirm its candidates.
         if (composing(event)) return;
-        if (event.key === "ArrowDown") { event.preventDefault(); setActive((index) => Math.min(index + 1, results.length - 1)); }
-        else if (event.key === "ArrowUp") { event.preventDefault(); setActive((index) => Math.max(index - 1, 0)); }
-        else if (event.key === "Enter") choose(results[active]);
+        if (event.key === "ArrowDown") { event.preventDefault(); setActive(Math.min(active + 1, Math.max(0, results.length - 1))); }
+        else if (event.key === "ArrowUp") { event.preventDefault(); setActive(Math.max(active - 1, 0)); }
+        else if (event.key === "Enter") choose(results[active], true);
         else if (event.key === "Escape") leave();
       }}/>
     {/* The list must not take focus from the field: a blur would close it before the click lands. */}
     {results.length > 0 && <div id="ow-search-results" role="listbox" className="ow-popup ow-list ow-search-results" onMouseDown={(event) => event.preventDefault()}>
       {results.map((entry, index) => {
         const available = isAvailable(entry.action, context);
-        const Icon = entry.action.icon ?? menuIcon(entry.action.id);
-        return <div key={entry.action.id} role="option" aria-selected={index === active} aria-disabled={!available}
+        const Icon = entry.target ? menuIcon(entry.target) : entry.action.icon ?? menuIcon(entry.action.id);
+        return <div key={entry.action.id + "/" + (entry.target ?? "")} id={`ow-search-option-${index}`} role="option" aria-selected={index === active} aria-disabled={!available}
           className="ow-list-item" data-highlighted={index === active ? "" : undefined}
           title={available ? undefined : reasonText(entry.action, locale, context)}
           onMouseEnter={() => setActive(index)} onClick={() => choose(entry)}>

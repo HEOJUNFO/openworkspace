@@ -1,3 +1,4 @@
+import { focusAdminReview } from "@open-workspace/client-core/surface";
 import { useState } from "react";
 import { useT } from "@open-workspace/client-core/i18n";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
@@ -32,7 +33,7 @@ export default function Domains() {
   if (!reader.administers) return <><Heading title={t("organization.domains.title")}/><p className="ad-message">{t("organization.notAllowed")}</p></>;
   return <>
     <Heading title={t("organization.domains.title")} lead={t("organization.domains.lead")}>
-      <button type="button" className="ad-button primary" onClick={() => setAdding(true)}>{t("organization.domains.add")}</button>
+      <button type="button" className="ad-button primary" ref={focusAdminReview} onClick={() => setAdding(true)}>{t("organization.domains.add")}</button>
     </Heading>
     <Failure text={domains.failure || failure}/>
     {!domains.answer && !domains.failure && <LoadingBar/>}

@@ -139,7 +139,7 @@ test.describe("Chat inline media and multi-file upload queue (CL2: CHAT-AT-151, 
       await ada.getByRole("button", { name: "Add from Drive" }).click();
       const picker = ada.getByRole("dialog", { name: "Add from Drive" });
       await picker.getByRole("option", { name: new RegExp(name) }).click();
-      await picker.getByRole("button", { name: "Insert" }).click();
+      await picker.getByRole("button", { name: "Add to message" }).click();
       for (const file of ["prices.xlsx", name]) {
         const button = queue.getByRole("button", { name: `Preview ${file}` });
         const preview = ada.getByRole("dialog", { name: file, exact: true });

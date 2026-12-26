@@ -1,5 +1,10 @@
 // The texts of the notifications this module writes itself, in Simplified Chinese.
 export default {
+  "notifications.notice.delivery.upgrade": "升级后无法核对原始受众，投递已停止。再次发送前，请先确认哪些人已收到公告。",
+  "notifications.notice.delivery.audience": "受众已变化，请重新核对公告。",
+  "notifications.notice.delivery.author": "发件人已无权发送公告。",
+  "notifications.notice.delivery.cancelled": "公告投递已取消。",
+  "notifications.notice.delivery.stopped": "投递已停止，请检查权限并重新核对公告。",
   "notifications.outbound.problem.off": "尚未选择发送方式，请选择组织自己的邮件服务器或 SMTP 中继。",
   "notifications.outbound.problem.unavailable": "尚无应用为工作区提供组织自己的邮件服务器。请选择 SMTP 中继。",
   "notifications.outbound.problem.notReady": "组织的邮件服务器尚未就绪。",
