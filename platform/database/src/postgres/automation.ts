@@ -32,6 +32,7 @@ function runWorkspace(method: string, [first]: readonly unknown[]): string | und
   switch (method) {
     case "documentFlow":
     case "documentRun":
+    case "setDocumentRunInput":
     case "cancelRequestWaits":
       return first as string;
     case "putDocumentFlow":
@@ -308,8 +309,11 @@ export function postgresAutomation(database: PostgresDatabase): AutomationReposi
     async putDocumentRun(on, run) {
       await on.query(`INSERT INTO automation_document_runs (${runColumns}) VALUES (${runPlaces})
         ON CONFLICT (id) DO UPDATE SET state = excluded.state, ended_at = excluded.ended_at, task_id = excluded.task_id, reason = excluded.reason, error = excluded.error,
-          input = excluded.input, confirmed = excluded.confirmed, revision = excluded.revision`, documentRunValues(run));
+          confirmed = excluded.confirmed, revision = excluded.revision`, documentRunValues(run));
     },
+    setDocumentRunInput: async (on, workspace, id, input) => ((await on.query(
+      "UPDATE automation_document_runs SET input = $3 WHERE workspace_id = $1 AND id = $2 AND state NOT IN ('done', 'failed', 'cancelled')",
+      [workspace, id, JSON.stringify(input)])).rowCount ?? 0) > 0,
     documentRun: async (on, workspace, id) => {
       const row = (await on.query<DocumentRunRow>("SELECT * FROM automation_document_runs WHERE workspace_id = $1 AND id = $2", [workspace, id])).rows[0];
       return row && documentRunRow(row);

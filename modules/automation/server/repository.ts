@@ -513,7 +513,10 @@ export interface AutomationRepository {
   revisions(workspace: string, flow: string): Promise<FlowRevisionRecord[]>;
   /** Adds a run, unless the flow has one for its event already: answers whether it was added. */
   addDocumentRun(run: DocumentRun): Promise<boolean>;
+  /** Keeps how a run stands. The input it was added with stays: a step may be added to it while the run is under way. */
   putDocumentRun(run: DocumentRun): Promise<void>;
+  /** Changes the input of a run that has not ended, and nothing else of it: answers whether it did. */
+  setDocumentRunInput(workspace: string, id: string, input: unknown): Promise<boolean>;
   documentRun(workspace: string, id: string): Promise<DocumentRun | undefined>;
   /** Runs newest first, of the flows given or all. */
   documentRuns(workspace: string, filter: RunFilter & { flows?: string[] }): Promise<DocumentRun[]>;

@@ -14,8 +14,11 @@ import {
   type ApprovalTemplateView,
 } from "@open-workspace/core/approvals";
 import type { ExecutionContext } from "@open-workspace/core/context";
+import { APPROVALS_REPOSITORY, type ApprovalsRepository } from "@open-workspace/approvals-server/repository";
 import { COLLABORATION, type Collaboration } from "@open-workspace/office-server/collaboration";
-import { APPROVAL_CARD_ACTIONS, type ApprovalCardActionsPort } from "@open-workspace/server-core/approvals";
+import {
+  APPROVAL_CARD_ACTIONS, APPROVAL_FLOW_PORT, BASE_REPORTING_PORT, type ApprovalCardActionsPort, type ApprovalFlowPort, type BaseReportingPort,
+} from "@open-workspace/server-core/approvals";
 import { AGENT_ACCOUNTS, type AgentAccounts } from "@open-workspace/server-core/agents";
 import { CAPABILITIES, inOwnConversation, type CapabilityRegistry } from "@open-workspace/server-core/capabilities";
 import type { ServerModule } from "@open-workspace/server-core/module";
@@ -42,6 +45,7 @@ async function setup(context: TestContext, engine: Engine) {
   let cardActions!: ApprovalCardActionsPort;
   let agentAccounts!: AgentAccounts;
   let collaboration!: Collaboration;
+  let repository!: ApprovalsRepository;
 
   const observer: ServerModule = {
     manifest: {
@@ -50,8 +54,11 @@ async function setup(context: TestContext, engine: Engine) {
       platform: 1,
       optional: [
         CAPABILITIES,
+        APPROVALS_REPOSITORY,
         { ...COLLABORATION, lookup: "on-use" },
         { ...APPROVAL_CARD_ACTIONS, lookup: "on-use" },
+        { ...APPROVAL_FLOW_PORT, lookup: "on-use" },
+        { ...BASE_REPORTING_PORT, lookup: "on-use" },
         { ...AGENT_ACCOUNTS, lookup: "on-use" },
       ],
     },
@@ -68,6 +75,7 @@ async function setup(context: TestContext, engine: Engine) {
     manifest: observer.manifest,
     async start(_host, services) {
       registry = services.find(CAPABILITIES)!;
+      repository = services.find(APPROVALS_REPOSITORY)!;
       servicesRef = services as unknown as { find: <T>(t: unknown) => T | undefined };
       return {};
     },
@@ -83,6 +91,8 @@ async function setup(context: TestContext, engine: Engine) {
   cardActions = servicesRef!.find<ApprovalCardActionsPort>(APPROVAL_CARD_ACTIONS)!;
   agentAccounts = servicesRef!.find<AgentAccounts>(AGENT_ACCOUNTS)!;
   collaboration = servicesRef!.find<Collaboration>(COLLABORATION)!;
+  const flowPort = servicesRef!.find<ApprovalFlowPort>(APPROVAL_FLOW_PORT)!;
+  const reportingPort = servicesRef!.find<BaseReportingPort>(BASE_REPORTING_PORT)!;
 
   const { call, capability, database, mcp } = server;
 
@@ -175,7 +185,7 @@ async function setup(context: TestContext, engine: Engine) {
   };
 
   return {
-    server, ok, capability, mcp, database, registry, cardActions, agentAccounts, collaboration, outboxTypes,
+    server, ok, capability, mcp, database, repository, registry, cardActions, flowPort, reportingPort, agentAccounts, collaboration, outboxTypes,
     orgId, ada, adaId, grace, linus, carol, bob, eve, frank, gus,
     engDeptId: engDept.id,
     finDeptId: finDept.id,
@@ -2195,5 +2205,245 @@ for (const engine of ["sqlite", "postgres"] as const) {
       assert.equal(addition.status, 409);
       assert.equal(queued.status, "approved");
     }
+  });
+}
+
+for (const engine of ["sqlite", "postgres"] as const) {
+  // The request and its steps are two reads. A decision that commits between them leaves a request that still says
+  // pending with no active step, which must be told as somebody having decided and not as a right that is missing.
+  test(`${engine}: a decision between reading a request and its steps is a conflict, not a missing right`, async t => {
+    const { ok, capability, repository, cardActions, orgId, ada, grace, linus, bob, carol, eve, frank } = await setup(t, engine);
+    const formSchema = { fields: [{ id: "reason", type: "paragraph", label: "Proposal" }] };
+    const step = (id: string, userId: string) => ({ kind: "step", id, label: id, mode: "any_one", target: { kind: "users", userIds: [userId] } });
+    const template = (name: string, nodes: object[]) => ok<ApprovalTemplateView>("approvals.template.create", {
+      name, formSchema, publish: true, chainSpec: { nodes },
+    }, ada);
+    const single = await template("One signature", [step("Sign", bob.id)]);
+    const double = await template("Two signatures", [step("Lead", linus.id), step("Director", bob.id)]);
+    const submit = (templateId: string) => ok<ApprovalRequestDetail>("approvals.request.create", {
+      templateId, formValues: { reason: "Office move" }, copyToUserIds: [eve.id],
+    }, grace.headers);
+
+    const listSteps = repository.listSteps.bind(repository);
+    const listStepsByRequests = repository.listStepsByRequests.bind(repository);
+    let landing: { id: string; approver: Headers; afterCover?: boolean } | undefined;
+    const land = async () => {
+      const { id, approver } = landing!;
+      landing = undefined;
+      await ok("approvals.request.decide", { id, decision: "approved" }, approver);
+    };
+    t.mock.method(repository, "listSteps", async (...args: Parameters<typeof listSteps>) => {
+      if (landing?.id === args[1]) {
+        const covered = landing.afterCover && (await listSteps(...args)).some(s => s.assignedMeta.some(m => m.onBehalfOfUserId));
+        if (!covered) await land();
+      }
+      return listSteps(...args);
+    });
+    t.mock.method(repository, "listStepsByRequests", async (...args: Parameters<typeof listStepsByRequests>) => {
+      if (landing && args[1].includes(landing.id)) await land();
+      return listStepsByRequests(...args);
+    });
+    const decidedMeanwhile = async (capabilityId: string, input: object, who: Headers, templateId: string, approver: Headers) => {
+      const { id } = await submit(templateId);
+      landing = { id, approver };
+      const answer = await capability(capabilityId, { id, ...input }, who);
+      assert.equal(landing, undefined, `${capabilityId} never read the steps`);
+      return answer;
+    };
+
+    for (const [id, input, who] of [
+      ["approvals.approver.add", { userId: carol.id }, bob.headers],
+      ["approvals.approver.add", { userId: carol.id, position: "after_current" }, bob.headers],
+      ["approvals.request.return", { comment: "Add the floor plan." }, bob.headers],
+      ["approvals.request.decide", { decision: "declined" }, bob.headers],
+      ["approvals.request.withdraw", {}, grace.headers],
+      ["approvals.request.remind", {}, grace.headers],
+    ] as const) {
+      const late = await decidedMeanwhile(id, input, who, single.id, bob.headers);
+      assert.deepEqual([late.status, late.body.code], [409, "conflict"], `${id}: ${JSON.stringify(late.body)}`);
+    }
+    const read = await decidedMeanwhile("approvals.request.get", {}, grace.headers, single.id, bob.headers);
+    assert.deepEqual([read.status, read.body.status], [200, "approved"]);
+
+    // Lists, counts and the card in Chat show what was decided, and a list of pending requests leaves it out.
+    for (const state of [undefined, "pending"] as const) {
+      const { id } = await submit(single.id);
+      landing = { id, approver: bob.headers };
+      const { items } = await ok<{ items: ApprovalHubItem[] }>("approvals.hub.list", { view: "sent", ...(state ? { state } : {}) }, grace.headers);
+      assert.equal(landing, undefined, "the list never read the steps");
+      assert.equal(items.find(item => item.id === id)?.status, state ? undefined : "approved");
+    }
+    const counted = await template("Counted signature", [step("Sign", bob.id)]);
+    landing = { id: (await submit(counted.id)).id, approver: bob.headers };
+    const { total } = await ok<ApprovalReport>("approvals.report.get", { templateId: counted.id }, ada);
+    assert.equal(landing, undefined, "the report never read the steps");
+    assert.deepEqual([total.total, total.pending, total.completed], [1, 0, 1]);
+    const shown = await submit(single.id);
+    const messageId = `approval-card:${shown.id}:${shown.steps[0].id}:${bob.id}`;
+    const { conversationId } = (await repository.getChatCard(orgId, messageId))!;
+    landing = { id: shown.id, approver: bob.headers };
+    const card = await cardActions.cardState({
+      workspace: orgId, role: "member", scopes: ["read", "write"], channel: "http", requestId: randomUUID(),
+      actor: { id: bob.id, name: "Bob Colleague", kind: "person" },
+    }, { requestId: shown.id, messageId, conversationId });
+    assert.equal(landing, undefined, "the card never read the steps");
+    assert.deepEqual([card?.status, card?.canDecide], ["approved", false]);
+
+    // A cover that ended hands the step back while the request is read, which is then read a second time.
+    const covered = await template("Covered signature", [step("Sign", linus.id)]);
+    await ok("approvals.delegate.set", { delegateUserId: frank.id, transferPending: true }, linus.headers);
+    const back = await submit(covered.id);
+    assert.equal(back.steps[0].assignedUsers[0].userId, frank.id);
+    await repository.deleteAwayDelegate(orgId, linus.id);
+    landing = { id: back.id, approver: linus.headers, afterCover: true };
+    const handedBack = await capability("approvals.approver.add", { id: back.id, userId: carol.id }, linus.headers);
+    assert.equal(landing, undefined, "the steps were not read after the cover ended");
+    assert.deepEqual([handedBack.status, handedBack.body.code], [409, "conflict"], JSON.stringify(handedBack.body));
+
+    // The first of two signatures leaves the request pending with the next person, so its approver has no right left.
+    const handedOn = await decidedMeanwhile("approvals.approver.add", { userId: carol.id }, linus.headers, double.id, linus.headers);
+    assert.deepEqual([handedOn.status, handedOn.body.code], [403, "forbidden"]);
+
+    const { id } = await submit(single.id);
+    for (const [who, status] of [[grace, 403], [eve, 403], [frank, 404]] as const) {
+      assert.equal((await capability("approvals.approver.add", { id, userId: carol.id }, who.headers)).status, status);
+      assert.equal((await capability("approvals.request.return", { id, comment: "Add the floor plan." }, who.headers)).status, status);
+    }
+    assert.equal((await ok<ApprovalRequestDetail>("approvals.request.get", { id }, grace.headers)).status, "pending");
+  });
+}
+
+for (const engine of ["sqlite", "postgres"] as const) {
+  // A flow run and a reporting sync store their ids on a request that was read earlier, while people go on deciding.
+  // Neither may put the request back, and what was done before the run was known has to reach the run.
+  test(`${engine}: storing a flow run or a report keeps what was decided meanwhile`, async t => {
+    const { ok, database, repository, flowPort, reportingPort, orgId, ada, grace, bob, carol } = await setup(t, engine);
+    const formSchema = { fields: [{ id: "reason", type: "paragraph", label: "Proposal" }] };
+    const template = (name: string) => ok<ApprovalTemplateView>("approvals.template.create", {
+      name, formSchema, publish: true,
+      chainSpec: { nodes: [{ kind: "step", id: "sign", label: "Sign", mode: "any_one", target: { kind: "users", userIds: [bob.id] } }] },
+    }, ada);
+    const { id: templateId } = await template("One signature");
+    const formValues = { reason: "Office move" };
+    const submit = (from = templateId) => ok<ApprovalRequestDetail>("approvals.request.create", { templateId: from, formValues }, grace.headers);
+    const decide = (id: string, who = bob) => ok<ApprovalRequestDetail>("approvals.request.decide", { id, decision: "approved" }, who.headers);
+    const stored = async (id: string) => (await repository.getRequest(orgId, id))!;
+    const runReaches = async (id: string, state: string) => {
+      const { flowRunId } = (await stored(id)).resolvedChain;
+      assert.ok(flowRunId, "the request lost its flow run");
+      let run = await database.automation.documentRun(orgId, flowRunId as string);
+      for (const end = Date.now() + 15_000; run?.state !== state && Date.now() < end;) {
+        await new Promise(done => setTimeout(done, 40));
+        run = await database.automation.documentRun(orgId, flowRunId as string);
+      }
+      assert.equal(run?.state, state);
+      return flowRunId as string;
+    };
+
+    const startRun = flowPort.startApprovalRun!.bind(flowPort);
+    let beforeStored: ((id: string) => Promise<unknown>) | undefined;
+    // A run that does not start is not an error to the requester, so keep what went wrong for the test.
+    let failure: unknown;
+    t.mock.method(flowPort as Required<ApprovalFlowPort>, "startApprovalRun", async (...args: Parameters<typeof startRun>) => {
+      try {
+        const started = await startRun(...args);
+        const act = beforeStored;
+        beforeStored = undefined;
+        await act?.(args[1].requestId);
+        return started;
+      } catch (error) {
+        failure = error;
+        throw error;
+      }
+    });
+
+    // Decided before the run is stored: the answer, the request and the run all say so.
+    beforeStored = id => decide(id);
+    const quick = await submit();
+    assert.ifError(failure);
+    assert.equal(quick.status, "approved");
+    assert.equal((await stored(quick.id)).status, "approved");
+    await runReaches(quick.id, "done");
+
+    // An approver added before that is part of the run as well.
+    beforeStored = async id => {
+      await ok("approvals.approver.add", { id, userId: carol.id, position: "after_current" }, bob.headers);
+      await decide(id);
+    };
+    const longer = await submit();
+    assert.ifError(failure);
+    assert.deepEqual([longer.status, longer.steps.map(s => s.status)], ["pending", ["approved", "active"]]);
+    await runReaches(longer.id, "waiting");
+    await decide(longer.id, carol);
+    const longerRun = await runReaches(longer.id, "done");
+    const told = (await database.automation.steps(longerRun)).map(s => (s.output as { stepId?: string } | undefined)?.stepId);
+    for (const { id } of longer.steps) assert.ok(told.includes(id), "the run never heard of a step");
+
+    // The same on returning a request and sending it again.
+    beforeStored = id => ok("approvals.request.return", { id, comment: "Add the floor plan." }, bob.headers);
+    const again = await submit();
+    assert.ifError(failure);
+    assert.equal(again.status, "returned");
+    const firstRun = (await stored(again.id)).resolvedChain.flowRunId;
+    beforeStored = id => decide(id);
+    const sentAgain = await ok<ApprovalRequestDetail>("approvals.request.resubmit", { id: again.id, formValues }, grace.headers);
+    assert.ifError(failure);
+    assert.equal(sentAgain.status, "approved");
+    assert.equal((await stored(again.id)).status, "approved");
+    assert.notEqual(await runReaches(again.id, "done"), firstRun);
+
+    // A decision that read the request before the run was stored, and commits right after, keeps the run.
+    const atomically = repository.atomically.bind(repository);
+    const signal = () => {
+      let raise!: () => void;
+      return { raised: new Promise<void>(done => { raise = done; }), raise: () => raise() };
+    };
+    const read = signal(), attached = signal();
+    let turn: "decision" | "run" | undefined;
+    let late: Promise<ApprovalRequestDetail> | undefined;
+    t.mock.method(repository, "atomically", async (work: Parameters<typeof atomically>[0]) => {
+      if (turn === "decision") {
+        turn = "run";
+        read.raise();
+        await attached.raised;
+      } else if (turn === "run") {
+        turn = undefined;
+        const result = await atomically(work);
+        attached.raise();
+        await late;
+        return result;
+      }
+      return atomically(work);
+    });
+    beforeStored = async id => {
+      turn = "decision";
+      late = decide(id);
+      await Promise.race([read.raised, late]);
+    };
+    const slow = await submit();
+    assert.ifError(failure);
+    assert.equal(turn, undefined, "the decision and the run were not stored in turn");
+    assert.equal((await late!).status, "approved");
+    await runReaches(slow.id, "done");
+
+    // A report reads the requests, writes a whole table and only then stores where each one went.
+    const reported = await template("Reported signature");
+    const row = await submit(reported.id);
+    t.mock.method(reportingPort, "syncApprovalRecords", async (...[, input]: Parameters<BaseReportingPort["syncApprovalRecords"]>) => {
+      await decide(row.id);
+      await ok("approvals.template.update", { id: reported.id, name: "Renamed signature" }, ada);
+      return {
+        fileId: input.fileId, tableId: "log", tableName: "Log", syncedCount: 1, readOnlyLocked: true,
+        lockedRecordIds: ["row"], recordIdByExternalKey: { [row.id]: "row" },
+      };
+    });
+    await ok("approvals.reporting.sync", { templateId: reported.id, baseFileId: "report" }, ada);
+    const synced = await stored(row.id);
+    assert.equal(synced.status, "approved");
+    assert.ok(synced.completedAt);
+    assert.deepEqual(synced.resolvedChain.reportingSync, { report: { tableId: "log", recordId: "row" } });
+    await runReaches(row.id, "done");
+    const renamed = (await repository.getTemplate(orgId, reported.id))!;
+    assert.deepEqual([renamed.name, renamed.reportingBaseFileId, renamed.reportingBaseTableId], ["Renamed signature", "report", "log"]);
   });
 }

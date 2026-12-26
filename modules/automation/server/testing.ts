@@ -158,6 +158,14 @@ export function automationRepositoryContract(name: string, make: () => Automatio
     await store.putDocumentRun(failed);
     assert.deepEqual(await store.documentRun("default", "r1"), failed);
     assert.deepEqual(await store.documentRun("default", "r2"), documentRun("r2", { at: 200, mode: "test", actor: { id: "bob", name: "Bob" }, input: { amount: 3 }, confirmed: ["/do/0/send"] }));
+    // How a run stands and what it works from are kept apart, since both can change while it is under way.
+    const second = documentRun("r2", { at: 200, mode: "test", actor: { id: "bob", name: "Bob" }, input: { amount: 3 }, confirmed: ["/do/0/send"] });
+    assert.equal(await store.setDocumentRunInput("default", "r2", { amount: 4 }), true);
+    await store.putDocumentRun({ ...second, state: "waiting" });
+    assert.deepEqual(await store.documentRun("default", "r2"), { ...second, state: "waiting", input: { amount: 4 } });
+    assert.equal(await store.setDocumentRunInput("other", "r2", { amount: 5 }), false);
+    assert.equal(await store.setDocumentRunInput("default", "r1", { amount: 5 }), false, "a run that ended keeps its input");
+    assert.deepEqual(await store.documentRun("default", "r1"), failed);
     assert.deepEqual((await store.documentRuns("default", { limit: 10 })).map((run) => run.id), ["r4", "r3", "r2", "r1"]);
     assert.deepEqual((await store.documentRuns("default", { flow: "d1", limit: 10 })).map((run) => run.id), ["r2", "r1"]);
     assert.deepEqual((await store.documentRuns("default", { flows: ["d2"], limit: 1 })).map((run) => run.id), ["r4"]);

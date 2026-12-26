@@ -57,7 +57,8 @@ export function sqliteAutomation(database: SqliteDatabase): AutomationRepository
   const addDocumentRun = sql(`INSERT INTO automation_document_runs (${runColumns}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`);
   const putDocumentRun = sql(`INSERT INTO automation_document_runs (${runColumns}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO UPDATE SET state = excluded.state, ended_at = excluded.ended_at, task_id = excluded.task_id, reason = excluded.reason, error = excluded.error,
-      input = excluded.input, confirmed = excluded.confirmed, revision = excluded.revision`);
+      confirmed = excluded.confirmed, revision = excluded.revision`);
+  const setDocumentRunInput = sql("UPDATE automation_document_runs SET input = ? WHERE workspace_id = ? AND id = ? AND state NOT IN ('done', 'failed', 'cancelled')");
   const documentRun = sql("SELECT * FROM automation_document_runs WHERE workspace_id = ? AND id = ?");
   const documentRanInChain = sql("SELECT 1 FROM automation_document_runs WHERE flow_id = ? AND correlation_id = ? AND event_id IS NOT NULL AND event_id <> ? AND state <> 'suppressed' LIMIT 1");
   const documentRunsSince = sql("SELECT COUNT(*) AS n FROM automation_document_runs WHERE flow_id = ? AND mode = 'live' AND at >= ? AND state <> 'suppressed'");
@@ -244,6 +245,7 @@ export function sqliteAutomation(database: SqliteDatabase): AutomationRepository
     revisions: (workspace, flowId) => (revisions.all(workspace, flowId) as RevisionRow[]).map(revisionRow),
     addDocumentRun: (run) => addDocumentRun.run(...documentRunValues(run)).changes > 0,
     putDocumentRun: (run) => void putDocumentRun.run(...documentRunValues(run)),
+    setDocumentRunInput: (workspace, id, input) => setDocumentRunInput.run(JSON.stringify(input), workspace, id).changes > 0,
     documentRun: (workspace, id) => { const row = documentRun.get(workspace, id) as DocumentRunRow | undefined; return row && documentRunRow(row); },
     documentRuns: (workspace, { flow: flowId, flows: flowIds, state, after, before, actor, limit }) => {
       const where = ["workspace_id = ?"];
