@@ -255,6 +255,7 @@ export default {
   "admin.preferencesLead": "Estos son los valores predeterminados de la organización. Los miembros pueden cambiar su idioma, región de formato y zona horaria, salvo que bloquees esos ajustes.",
   "admin.managedPreference": "Gestionado por los administradores",
   "admin.memberPreference": "Los miembros pueden personalizarlo",
+  "admin.followsLanguage": "Según el idioma de la interfaz de cada persona",
   "admin.noDepartmentOverrides": "Este departamento hereda sus políticas. Para cambiar una, elige un servicio o busca la política.",
   "admin.noGroupOverrides": "No hay excepciones para este grupo. Para añadir una, filtra por servicio o busca una política.",
   "admin.groupPoliciesLead": "Cuando guardes una excepción, solo los administradores podrán cambiar los miembros de este grupo.",

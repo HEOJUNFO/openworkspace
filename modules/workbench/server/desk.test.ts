@@ -196,7 +196,6 @@ test("every template names each widget once, and fills its rows, with a mailbox 
     assert.equal(new Set(widgets.map(({ widget }) => widget)).size, widgets.length, id);
     assert.ok(widgets.every(({ size }) => widgetSizes.includes(size)), id);
     const filled = (rows: typeof widgets) => rows.reduce((sum, { size }) => sum + cells[size], 0) % 12;
-    if (id === "quiet") continue;
     assert.equal(filled(widgets), 0, id + " leaves a hole");
     assert.equal(filled(widgets.filter(({ widget }) => !["mail.inbox", "copilot.secretary"].includes(widget))), 0, id + " leaves a hole without a mailbox and a model");
   }

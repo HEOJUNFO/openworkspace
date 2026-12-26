@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {部門已鎖定。} group {群組政策已鎖定。} other {機構已鎖定。}} {reason}",
   "localization.inherit": "使用機構預設設定",
   "localization.source.default": "沿用產品設定",
+  "localization.source.language": "跟隨介面語言",
   "localization.source.deployment": "沿用部署設定",
   "localization.source.department": "沿用部門設定",
   "localization.source.group": "沿用群組設定",

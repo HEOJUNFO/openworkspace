@@ -234,6 +234,7 @@ export default {
   "admin.preferencesLead": "These are the organization’s defaults. Members can change their own language, format region and time zone unless you lock them.",
   "admin.managedPreference": "Managed by administrators",
   "admin.memberPreference": "Members can personalize",
+  "admin.followsLanguage": "Follows each person’s interface language",
   "admin.noDepartmentOverrides": "This department inherits its policies. Choose a service or search to change one.",
   "admin.noGroupOverrides": "No exceptions for this group. Filter by service or search to add one.",
   "admin.groupPoliciesLead": "After you save an exception, only administrators can change this group’s membership.",

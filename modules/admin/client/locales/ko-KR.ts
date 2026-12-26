@@ -255,6 +255,7 @@ export default {
   "admin.preferencesLead": "조직의 기본값입니다. 구성원은 잠기지 않은 언어, 형식 지역, 시간대 설정을 직접 변경할 수 있습니다.",
   "admin.managedPreference": "관리자가 관리",
   "admin.memberPreference": "구성원이 직접 설정 가능",
+  "admin.followsLanguage": "각자의 인터페이스 언어를 따름",
   "admin.noDepartmentOverrides": "이 부서는 상위 부서의 정책을 상속합니다. 정책을 변경하려면 서비스를 선택하거나 정책을 검색하세요.",
   "admin.noGroupOverrides": "이 그룹에는 예외가 없습니다. 예외를 추가하려면 서비스별로 필터링하거나 정책을 검색하세요.",
   "admin.groupPoliciesLead": "예외를 저장하면 관리자만 이 그룹의 구성원을 변경할 수 있습니다.",

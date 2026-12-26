@@ -120,7 +120,7 @@ export default {
   "workbench.template.people.label": "会話",
   "workbench.template.project.description": "製品やプロジェクトの仕事向け: 各プロジェクトの状況、次にやること、ファイル。",
   "workbench.template.project.label": "プロジェクト",
-  "workbench.template.quiet.description": "自分のリストと次の会議だけ。それ以外は数字で表示します。",
+  "workbench.template.quiet.description": "自分のリスト、次の会議、開いていたファイル。あとは数字がいくつかだけです。",
   "workbench.template.quiet.label": "静か",
   "workbench.template.week.description": "会議の多い日向け: 1 週間を時間割で表示し、各日の空き時間も分かります。",
   "workbench.template.week.label": "予定びっしり",

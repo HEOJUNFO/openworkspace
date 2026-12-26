@@ -120,7 +120,7 @@ export default {
   "workbench.template.people.label": "Percakapan",
   "workbench.template.project.description": "Untuk pekerjaan produk dan proyek: perkembangan proyek, langkah berikutnya, dan file.",
   "workbench.template.project.label": "Proyek",
-  "workbench.template.quiet.description": "Daftar Anda dan rapat berikutnya. Selebihnya hanya angka.",
+  "workbench.template.quiet.description": "Daftar Anda, rapat berikutnya, dan file yang terakhir Anda buka. Selebihnya hanya beberapa angka.",
   "workbench.template.quiet.label": "Tenang",
   "workbench.template.week.description": "Untuk hari yang penuh rapat: satu minggu sebagai jadwal, beserta sisa waktu di setiap harinya.",
   "workbench.template.week.label": "Kalender penuh",

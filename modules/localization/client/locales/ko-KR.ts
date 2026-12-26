@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {부서에서 잠갔습니다.} group {그룹 정책에 따라 잠겼습니다.} other {조직에서 잠갔습니다.}} {reason}",
   "localization.inherit": "조직 기본값 사용",
   "localization.source.default": "제품 설정에서 상속",
+  "localization.source.language": "인터페이스 언어를 따름",
   "localization.source.deployment": "배포 설정에서 상속",
   "localization.source.department": "부서에서 상속",
   "localization.source.group": "그룹에서 상속",

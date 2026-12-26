@@ -255,6 +255,7 @@ export default {
   "admin.preferencesLead": "這些是機構的預設值。成員可自行變更未鎖定的語言、格式地區和時區設定。",
   "admin.managedPreference": "由管理員統一設定",
   "admin.memberPreference": "成員可自行調整",
+  "admin.followsLanguage": "依每個人的介面語言",
   "admin.noDepartmentOverrides": "這個部門沿用上層部門的政策。如要變更政策，請選擇服務或搜尋政策。",
   "admin.noGroupOverrides": "這個群組尚無例外。如要新增例外，請依服務篩選或搜尋政策。",
   "admin.groupPoliciesLead": "儲存政策例外後，只有管理員可以變更這個群組的成員。",

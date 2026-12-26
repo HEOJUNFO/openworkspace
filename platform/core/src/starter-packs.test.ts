@@ -362,6 +362,19 @@ test("each non-empty starter pack previews the same people and opening messages 
   }
 });
 
+// The two languages the texts are written in; the others are translated from them.
+for (const tag of ["en-US", "zh-CN"]) test(`${tag}: nothing a sample puts on a desk names a day of the week, for it is installed on any day`, () => {
+  const days = (["long", "short"] as const).flatMap(weekday => Array.from({ length: 7 }, (_, day) =>
+    new Intl.DateTimeFormat(tag, { weekday, timeZone: "UTC" }).format(Date.UTC(2026, 0, 4 + day)))).filter(name => tag === "zh-CN" || name.endsWith("day"));
+  assert.equal(days.length, tag === "zh-CN" ? 14 : 7);
+  for (const pack of STARTER_PACKS) {
+    if (pack.id === "blank") continue;
+    const { meetings, events, visit, requests, projects, steps, milestones, standUp } = starterTeamScenario(pack, tag);
+    const titles = [...meetings, ...events, visit, ...requests, ...projects, ...projects.flatMap(project => [...project.milestones, ...project.steps]), ...steps, ...milestones].map(({ title }) => title);
+    for (const title of [standUp, ...titles]) assert.ok(!days.some(name => title.includes(name)), `${pack.id}: ${title}`);
+  }
+});
+
 test("template members count like other employees, independent of how they sign in", () => {
   const sample = { userId: "sample-example", source: "starter-team" };
   assert.equal(consumesSeat("member", "active", sample), true);

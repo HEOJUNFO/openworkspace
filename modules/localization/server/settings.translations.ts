@@ -31,7 +31,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "格式地區",
-      description: "數字、日期和其他值的格式慣例。",
+      description: "數字、日期和其他值的格式慣例。未選擇時，依每個人的介面語言。",
     },
     "localization.timeZone": {
       label: "時區",
@@ -71,7 +71,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "格式地區",
-      description: "數字、日期及其他數值的格式慣例。",
+      description: "數字、日期和其他值的格式慣例。未選擇時，跟隨每個人的介面語言。",
     },
     "localization.timeZone": {
       label: "時區",
@@ -111,7 +111,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "書式の地域",
-      description: "数値、日付などの表記規則です。",
+      description: "数値、日付などの表示規則。選択するまでは、各自の表示言語に合わせます。",
     },
     "localization.timeZone": {
       label: "タイムゾーン",
@@ -151,7 +151,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "지역 형식",
-      description: "숫자, 날짜 및 기타 값의 표시 형식입니다.",
+      description: "숫자, 날짜 등 값의 표시 규칙입니다. 선택하기 전에는 각자의 인터페이스 언어를 따릅니다.",
     },
     "localization.timeZone": {
       label: "시간대",
@@ -191,7 +191,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "Région des formats",
-      description: "Conventions de présentation des nombres, des dates et des autres valeurs.",
+      description: "Conventions pour les nombres, les dates et les autres valeurs mises en forme. Tant qu’aucune région n’est choisie, elles suivent la langue d’interface de chaque personne.",
     },
     "localization.timeZone": {
       label: "Fuseau horaire",
@@ -231,7 +231,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "Region für Formate",
-      description: "Formate für Zahlen, Datumsangaben und andere Werte.",
+      description: "Konventionen für Zahlen, Datumsangaben und andere formatierte Werte. Solange nichts gewählt ist, richten sie sich nach der Oberflächensprache der jeweiligen Person.",
     },
     "localization.timeZone": {
       label: "Zeitzone",
@@ -271,7 +271,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "Región de formato",
-      description: "Convenciones para mostrar números, fechas y otros valores.",
+      description: "Convenciones para números, fechas y otros valores con formato. Mientras no se elija ninguna, siguen el idioma de la interfaz de cada persona.",
     },
     "localization.timeZone": {
       label: "Zona horaria",
@@ -311,7 +311,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "Regió de format",
-      description: "Convencions de format per als nombres, les dates i altres valors.",
+      description: "Convencions per a nombres, dates i altres valors amb format. Mentre no se’n triï cap, segueixen la llengua de la interfície de cada persona.",
     },
     "localization.timeZone": {
       label: "Fus horari",
@@ -351,7 +351,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "Area geografica per i formati",
-      description: "Convenzioni per la formattazione di numeri, date e altri valori.",
+      description: "Convenzioni per numeri, date e altri valori formattati. Finché non se ne sceglie una, seguono la lingua dell’interfaccia di ogni persona.",
     },
     "localization.timeZone": {
       label: "Fuso orario",
@@ -391,7 +391,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "Região dos formatos",
-      description: "Padrões de formatação de números, datas e outros valores.",
+      description: "Convenções para números, datas e outros valores formatados. Até que uma seja escolhida, elas seguem o idioma da interface de cada pessoa.",
     },
     "localization.timeZone": {
       label: "Fuso horário",
@@ -431,7 +431,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "Регион форматов",
-      description: "Правила отображения чисел, дат и других значений.",
+      description: "Правила записи чисел, дат и других значений. Пока регион не выбран, они следуют языку интерфейса каждого человека.",
     },
     "localization.timeZone": {
       label: "Часовой пояс",
@@ -471,7 +471,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "Region formatowania",
-      description: "Zasady formatowania liczb, dat i innych wartości.",
+      description: "Zasady zapisu liczb, dat i innych wartości. Dopóki nic nie wybrano, zależą od języka interfejsu danej osoby.",
     },
     "localization.timeZone": {
       label: "Strefa czasowa",
@@ -511,7 +511,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "Oblasť formátovania",
-      description: "Pravidlá formátovania čísel, dátumov a ďalších hodnôt.",
+      description: "Pravidlá zápisu čísel, dátumov a iných hodnôt. Kým sa nevyberú, riadia sa jazykom rozhrania každého človeka.",
     },
     "localization.timeZone": {
       label: "Časové pásmo",
@@ -551,7 +551,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "Wilayah format",
-      description: "Aturan format angka, tanggal, dan nilai lainnya.",
+      description: "Aturan penulisan angka, tanggal, dan nilai lain. Sebelum dipilih, aturan ini mengikuti bahasa antarmuka setiap orang.",
     },
     "localization.timeZone": {
       label: "Zona waktu",
@@ -591,7 +591,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "Khu vực định dạng",
-      description: "Quy ước định dạng số, ngày và các giá trị khác.",
+      description: "Quy ước cho số, ngày tháng và các giá trị khác. Khi chưa chọn, quy ước theo ngôn ngữ giao diện của từng người.",
     },
     "localization.timeZone": {
       label: "Múi giờ",
@@ -631,7 +631,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "منطقة التنسيق",
-      description: "قواعد تنسيق الأرقام والتواريخ والقيم الأخرى.",
+      description: "قواعد عرض الأرقام والتواريخ والقيم الأخرى. وإلى أن تُختار منطقة، تتبع لغة الواجهة لدى كل شخص.",
     },
     "localization.timeZone": {
       label: "المنطقة الزمنية",
@@ -671,7 +671,7 @@ export default {
     },
     "localization.formatLocale": {
       label: "منطقهٔ قالب‌بندی",
-      description: "قواعد قالب‌بندی اعداد، تاریخ‌ها و دیگر مقادیر.",
+      description: "قواعد نمایش اعداد، تاریخ‌ها و مقدارهای دیگر. تا وقتی منطقه‌ای انتخاب نشده، از زبان رابط هر شخص پیروی می‌کند.",
     },
     "localization.timeZone": {
       label: "منطقهٔ زمانی",

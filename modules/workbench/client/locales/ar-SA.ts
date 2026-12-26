@@ -120,7 +120,7 @@ export default {
   "workbench.template.people.label": "المحادثات",
   "workbench.template.project.description": "لأعمال المنتجات والمشاريع: أين وصلت المشاريع، وما التالي، والملفات.",
   "workbench.template.project.label": "المشاريع",
-  "workbench.template.quiet.description": "قائمتك والاجتماع القادم. وكل ما عدا ذلك مجرد رقم.",
+  "workbench.template.quiet.description": "قائمتك والاجتماع القادم والملف الذي كنت فيه. والباقي بضعة أرقام.",
   "workbench.template.quiet.label": "الهدوء",
   "workbench.template.week.description": "للأيام المليئة بالاجتماعات: الأسبوع في جدول زمني، مع ما تبقّى من وقت في كل يوم.",
   "workbench.template.week.label": "تقويم مزدحم",

@@ -40,7 +40,7 @@ export const settings: ServerConfigDefinition[] = [{
   },
 }, {
   ...preferences, key: keys.formatLocale, type: "string", env: "WORKSPACE_I18N_DEFAULT_FORMAT_LOCALE", default: productDefaults.formatLocale,
-  label: "Format region", description: "Conventions for numbers, dates and other formatted values.",
+  label: "Format region", description: "Conventions for numbers, dates and other formatted values. Until you choose one, each person's follows their interface language.",
   normalize(value) {
     const tag = languageTag(value);
     if (!Intl.DateTimeFormat.supportedLocalesOf(tag).length || !Intl.NumberFormat.supportedLocalesOf(tag).length) {

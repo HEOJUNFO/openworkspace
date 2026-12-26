@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {Durch Ihre Abteilung gesperrt.} group {Durch eine Gruppenrichtlinie gesperrt.} other {Durch Ihre Organisation gesperrt.}} {reason}",
   "localization.inherit": "Organisationsstandard verwenden",
   "localization.source.default": "Vom Produkt übernommen",
+  "localization.source.language": "Folgt der Oberflächensprache",
   "localization.source.deployment": "Von der Bereitstellung übernommen",
   "localization.source.department": "Von Ihrer Abteilung übernommen",
   "localization.source.group": "Von Ihren Gruppen übernommen",

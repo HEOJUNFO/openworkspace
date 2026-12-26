@@ -255,6 +255,7 @@ export default {
   "admin.preferencesLead": "Ces valeurs s’appliquent par défaut à l’organisation. Les membres peuvent modifier leur langue, leur région de format et leur fuseau horaire, sauf si vous verrouillez ces paramètres.",
   "admin.managedPreference": "Géré par les administrateurs",
   "admin.memberPreference": "Personnalisable par les membres",
+  "admin.followsLanguage": "Suit la langue d’interface de chaque personne",
   "admin.noDepartmentOverrides": "Ce service hérite des règles de son service parent. Pour modifier une règle, sélectionnez le service concerné ou recherchez la règle.",
   "admin.noGroupOverrides": "Aucune exception pour ce groupe. Pour en ajouter une, filtrez par service ou recherchez une règle.",
   "admin.groupPoliciesLead": "Une fois l’exception enregistrée, seuls les administrateurs peuvent modifier la liste des membres de ce groupe.",

@@ -135,10 +135,10 @@ Every person begins with the first template on the clean background. Adding an a
 | Everyday | Anyone; the default | Decisions, the next event, the secretary and mail, tasks, projects, messages, a file |
 | Lead | People many others wait for | The large decision with its evidence, then the projects |
 | Project | Product and project work | Every project on a timeline |
-| People | Sales, support and people teams | A conversation in full beside the next meeting |
+| People | Sales, support and people teams | A conversation in full, then the next meeting |
 | Full calendar | Days of meetings | The week's timetable and the time left around it |
 | Maker | Design and engineering | Uninterrupted time and one's own list |
-| Quiet | Those who want little | A list, the next event and numbers |
+| Quiet | Those who want little | A list, the next event, uninterrupted time and the last file, with a few numbers between them |
 
 A template is a list of widgets like any arrangement, in [desk-templates.ts](server/desk-templates.ts). Its sizes fill whole rows, so that no desk starts with a hole. The secretary, which needs a model, and mail, which needs a mailbox, share a row, so that a desk without both is as whole. The server leaves out widgets of apps that are off. Taking a template is one `update`, and undo brings back what was there. The template is a start and leaves no mark: later changes to it reach nobody's desk.
 

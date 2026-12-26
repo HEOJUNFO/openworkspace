@@ -15,7 +15,7 @@ import { packLanguage, starterLanguage, starterPackTag, type StarterPackLanguage
 import { northstarSamples } from "./northstar-samples.ts";
 import { SIMULATED_COMPANY } from "./simulated-company.ts";
 
-export { starterCompany, starterTeamScenario, starterTeamSize } from "./starter-team.ts";
+export { starterCompany, starterTeamScenario, starterTeamSize, type StarterTeamRequest, type StarterTeamScenario } from "./starter-team.ts";
 export { starterLanguage, starterPackTag, type StarterPackLanguage };
 
 /*
@@ -156,8 +156,16 @@ export interface StarterPackTeam {
   eventIds: string[];
   groupId?: string;
   spaceId?: string;
+  /** The space of the project that others lead. */
+  roomId?: string;
+  /** The administrator's Workbench desk as the sample left it, to take back only what nobody has arranged since. */
+  deskVersion?: number;
   projectId?: string;
   flowId?: string;
+  /** The other projects under way beside the case. */
+  projectIds?: string[];
+  /** What colleagues ask the administrator to decide. */
+  requestIds?: string[];
 }
 
 export interface StarterPackAppliedResources {
@@ -2329,8 +2337,9 @@ const appliedResourcesSchema: JsonSchema = {
         memberIds: { type: "array", items: { type: "string" } },
         directIds: { type: "array", items: { type: "string" } },
         eventIds: { type: "array", items: { type: "string" } },
-        groupId: { type: "string" }, spaceId: { type: "string" },
+        groupId: { type: "string" }, spaceId: { type: "string" }, roomId: { type: "string" }, deskVersion: { type: "integer" },
         projectId: { type: "string" }, flowId: { type: "string" },
+        projectIds: { type: "array", items: { type: "string" } }, requestIds: { type: "array", items: { type: "string" } },
       },
     },
   },
@@ -2502,6 +2511,7 @@ export const starterPackCapabilities = {
           description: "Optional subset of components to apply; defaults to the pack's defaultComponents.",
         },
         locale: { type: "string", maxLength: 35, description: "Pack language for new content and sample teammates. Defaults to the organization language, with English as fallback." },
+        timeZone: { type: "string", maxLength: 64, description: "IANA time zone whose working hours and days the sample meetings and to-dos keep to. Defaults to the caller's own." },
       },
     },
     output: appliedStarterPackSchema,

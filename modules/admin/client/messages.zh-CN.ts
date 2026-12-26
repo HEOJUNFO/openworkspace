@@ -234,6 +234,7 @@ export default {
   "admin.preferencesLead": "这里设置组织默认值。成员可在个人设置中调整未锁定的语言、格式地区和时区。",
   "admin.managedPreference": "由管理员统一设置",
   "admin.memberPreference": "成员可自行调整",
+  "admin.followsLanguage": "跟随每个人的界面语言",
   "admin.noDepartmentOverrides": "本部门沿用上级策略。选择服务或搜索策略即可修改。",
   "admin.noGroupOverrides": "本群组暂无例外。按服务筛选或搜索即可添加。",
   "admin.groupPoliciesLead": "保存策略例外后，只有管理员能更改群组成员。",

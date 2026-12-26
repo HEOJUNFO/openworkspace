@@ -255,6 +255,7 @@ export default {
   "admin.preferencesLead": "Đây là các giá trị mặc định của tổ chức. Thành viên có thể tự thay đổi ngôn ngữ, vùng định dạng và múi giờ nếu bạn không khóa các mục này.",
   "admin.managedPreference": "Do quản trị viên quản lý",
   "admin.memberPreference": "Thành viên có thể tùy chỉnh",
+  "admin.followsLanguage": "Theo ngôn ngữ giao diện của từng người",
   "admin.noDepartmentOverrides": "Phòng ban này kế thừa chính sách của phòng ban cấp trên. Để thay đổi chính sách, hãy chọn dịch vụ hoặc tìm chính sách đó.",
   "admin.noGroupOverrides": "Nhóm này chưa có ngoại lệ. Để thêm ngoại lệ, hãy lọc theo dịch vụ hoặc tìm chính sách.",
   "admin.groupPoliciesLead": "Sau khi bạn lưu ngoại lệ, chỉ quản trị viên mới có thể thay đổi danh sách thành viên của nhóm này.",

@@ -731,7 +731,8 @@ test("Track B personal onboarding (#/onboarding), raster PNG avatar upload, BP70
     await expect(memberPage.getByRole("heading", { name: "语言和地区" })).toBeVisible();
     const second = await memberCall<LocalizationPreferencesView>("localization.preferences.get");
     expect(second.preferences.uiLocale.own).toBe("zh-CN");
-    expect(second.preferences.formatLocale).toEqual(first.preferences.formatLocale);
+    // Nobody chose a region here, so dates and numbers follow the language, and nothing is saved for it.
+    expect(second.preferences.formatLocale).toEqual({ ...first.preferences.formatLocale, value: "zh-CN" });
     expect(second.preferences.timeZone).toEqual(first.preferences.timeZone);
     const admin = await adminCall<LocalizationPreferencesView>("localization.preferences.get");
     expect(admin.context.uiLocale).toBe("en-US");
@@ -1419,12 +1420,13 @@ test("BP70: open a sample team in Chat, clean up and start a different industry 
     await checkSeats(20);
     expect(people.every((person, i) => person.picture && people.findIndex(p => p.picture === person.picture) === i)).toBe(true);
     expect(people.every(person => !person.email && person.name.endsWith(" · 模拟") && team.memberIds.includes(person.userId))).toBe(true);
-    expect((await rooms()).map(room => room.kind).sort()).toEqual(["direct", "direct", "group", "space"]);
+    // Colleagues who ask for something also write to the administrator, each in a conversation of their own.
+    await expect.poll(async () => (await rooms()).map(room => room.kind).sort()).toEqual([...Array(5).fill("direct"), "group", "space", "space"]);
     const posts = await messages(team.spaceId!);
     for (const person of people) expect(posts.some(post => post.sender.id === person.userId)).toBe(true);
-    for (const room of [team.groupId!, ...team.directIds]) expect((await messages(room)).length).toBeGreaterThan(0);
-    expect(team.eventIds).toHaveLength(2);
-    for (const event of team.eventIds) {
+    for (const room of [team.groupId!, team.roomId!, ...team.directIds]) expect((await messages(room)).length).toBeGreaterThan(0);
+    expect(team.eventIds).toHaveLength(18);
+    for (const event of team.eventIds.slice(0, 2)) {
       const meeting = await call<{ attendees: unknown[]; attachments: { id: string }[] }>("calendar.event.get", { event });
       expect(meeting.attendees).toHaveLength(team.memberIds.length);
       expect(meeting.attachments.map(item => item.id).sort()).toEqual([...applied.resources.sampleFileIds].sort());
@@ -1432,6 +1434,8 @@ test("BP70: open a sample team in Chat, clean up and start a different industry 
     const project = await call<{ scheduleId: string; state: string }>("projects.project.get", { projectId: team.projectId });
     expect(project.state).toBe("active");
     expect((await call<{ items: unknown[] }>("todos.item.list", { list: project.scheduleId })).items).toHaveLength(3);
+    expect(team.projectIds).toHaveLength(3);
+    expect(team.requestIds).toHaveLength(4);
     const flow = await call<{ enabled: boolean; definition: { do: unknown[] } }>("automation.flow.get", { id: team.flowId });
     expect(flow.enabled).toBe(false);
     expect(flow.definition.do).toHaveLength(3);

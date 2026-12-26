@@ -8,6 +8,7 @@ import { Checkbox } from "@open-workspace/client-core/ui/Checkbox";
 import { Building, Folder, ListChecks, Sparkles } from "@open-workspace/client-core/ui/icons";
 import { Select, SelectControl } from "@open-workspace/client-core/ui/Select";
 import { loadLocale, localeNames, useT } from "@open-workspace/client-core/i18n";
+import { displayTimeZone } from "@open-workspace/client-core/localization";
 import type { SetupStepProps } from "@open-workspace/client-core/setup";
 import { interfaceLanguages } from "@open-workspace/core/localization";
 import { localizationSettingKeys } from "@open-workspace/core/localization-settings";
@@ -167,8 +168,8 @@ function componentItemsFor(
 function totalTrackedCount(applied: AppliedStarterPack): number {
   const r = applied.resources;
   const team = r.team;
-  const teamItems = team ? team.memberIds.length + team.eventIds.length + team.directIds.length
-    + [team.spaceId, team.groupId, team.projectId, team.flowId].filter(Boolean).length : 0;
+  const teamItems = team ? team.memberIds.length + team.eventIds.length + team.directIds.length + (team.projectIds?.length ?? 0) + (team.requestIds?.length ?? 0)
+    + [team.spaceId, team.roomId, team.groupId, team.projectId, team.flowId].filter(Boolean).length : 0;
   return (
     teamItems
     + r.departmentIds.length
@@ -363,7 +364,8 @@ export function StarterPackManager({ onApplied, later, inSetup = false, fromCall
       const applied = await capability<AppliedStarterPack>(starterPackCapabilities.apply.id, {
         packId: effectivePackId,
         components: effectiveComponents,
-        ...(withTeam ? { withTeam } : {}),
+        // A new account has no time zone of its own yet; the sample's days are this device's.
+        ...(withTeam ? { withTeam, timeZone: displayTimeZone() } : {}),
         locale,
       });
       if (controller.signal.aborted) return;

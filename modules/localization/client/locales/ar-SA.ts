@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {قفل قسمك هذا الإعداد.} group {تم القفل بموجب سياسة مجموعة.} other {قفلت مؤسستك هذا الإعداد.}} {reason}",
   "localization.inherit": "استخدام الإعداد التلقائي للمؤسسة",
   "localization.source.default": "مكتسب من المنتج",
+  "localization.source.language": "حسب لغة الواجهة",
   "localization.source.deployment": "مكتسب من إعدادات النشر",
   "localization.source.department": "مكتسب من قسمك",
   "localization.source.group": "مكتسب من مجموعاتك",

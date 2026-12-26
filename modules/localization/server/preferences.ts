@@ -97,13 +97,16 @@ export function createPreferences(configuration: ConfigurationService, currentPa
     const allowedUiLocales = offeredLanguages(policy);
     const fallback = await reader.resolve(fallbackKey);
     const selected = await uiLanguage(reader, at, language, allowedUiLocales, policy, fallback);
+    // Until somebody chooses a region, dates and numbers are written the way of the language around them (decision 0144).
+    const followsLanguage = region.source === "default" && !region.locked;
+    const formats = followsLanguage ? { ...region, value: selected.value } : region;
     // A saved time zone predates the device default. Only an explicit follow preference can override it.
     const followsDevice = Boolean(follow.value) && (follow.source !== "default" || zone.source === "default");
     const deviceZone = deviceTimeZone && followsDevice && !zone.locked ? timeZone(deviceTimeZone) : undefined;
     const source = deviceZone ? "device" : zone.source;
     const revision = createHash("sha256").update(JSON.stringify([policy, language, region, zone, follow, display, currency, fallback, selected.value,
       organizationVersions, ownLanguage.version, ownRegion.version, ownZone.version, ownFollow.version])).digest("hex");
-    const derived = derive(String(selected.value), String(region.value), deviceZone ?? String(zone.value));
+    const derived = derive(String(selected.value), String(formats.value), deviceZone ?? String(zone.value));
     // The texts are those of the organization's current pack of the language when it has one: the page loads that
     // version, and caches by it, so an older load never replaces a newer one (GLB-022, GAT-08).
     const pack = await currentPack(subject.workspace, String(selected.value));
@@ -113,11 +116,12 @@ export function createPreferences(configuration: ConfigurationService, currentPa
     return {
       workspace: subject.workspace, context, allowedUiLocales,
       preferences: {
-        uiLocale: preference(selected, ownLanguage, context.uiLocale), formatLocale: preference(region, ownRegion, context.formatLocale),
+        uiLocale: preference(selected, ownLanguage, context.uiLocale), formatLocale: preference(formats, ownRegion, context.formatLocale),
         timeZone: { ...preference(zone, ownZone, context.timeZone, source), ...(deviceZone ? { configured: String(zone.value) } : {}) },
         followDevice: preference(follow, ownFollow, followsDevice),
       },
-      trace: [traceOf("uiLocale", selected, ownLanguage, selected.source, selected.skipped), traceOf("formatLocale", region, ownRegion),
+      trace: [traceOf("uiLocale", selected, ownLanguage, selected.source, selected.skipped),
+        { ...traceOf("formatLocale", formats, ownRegion), ...(followsLanguage ? { source: "derived" } : {}) },
         traceOf("timeZone", { ...zone, value: context.timeZone }, ownZone, source), traceOf("currencyDisplay", display),
         // Until somebody chooses one it is worked out from the organization's format region, like the calendar.
         { ...traceOf("defaultCurrency", currency), ...(currency.source === "default" ? { source: "derived" } : {}) },

@@ -3,9 +3,10 @@
 .ns-said { min-width: 0; }
 .ns-said > .wk-text { margin-block-start: 2px; }
 
-.ns-icon { flex: 1; display: flex; align-items: center; justify-content: center; gap: 14px; margin: -12px; border-radius: var(--ow-radius-12); }
+.ns-icon { flex: 1; display: flex; align-items: center; justify-content: center; gap: 14px; margin: -12px; padding-inline: 8px; border-radius: var(--ow-radius-12); }
 .ns-icon > .wk-figure { width: calc(var(--wk-em) * var(--wk-high)); max-width: 50%; }
-.ns-icon > span:last-child { display: grid; min-width: 0; white-space: nowrap; }
+.ns-icon > span:last-child { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.ns-icon b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk[data-compact] > .ns-icon { flex-direction: column; gap: 6px; }
 
 .ns-small { gap: 14px; }

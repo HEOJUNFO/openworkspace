@@ -451,7 +451,8 @@ test("WSA-030, CHAT-011, AGP-031: address only my secretary and review a reply b
       await send.click({ trial: true, timeout: 4000 });
     };
     const chat = async (text: string) => api(member)("chat.message.send", { conversation: group.id, text });
-    const updates = ["我先把议程发给大家。", "开场预留五分钟。", "接下来是产品演示。", "我来介绍协作功能。", "演示环境已经准备好了。", "现场会有投影吗？", "有，转接线也带好了。", "我负责录屏。", "问答环节留十分钟吧。", "没问题。", "会后我来整理纪要。", "大家周四见！"];
+    // Enough lines to carry the draft off the screen, also where the time is short and a row is low.
+    const updates = ["我先把议程发给大家。", "开场预留五分钟。", "接下来是产品演示。", "我来介绍协作功能。", "演示环境已经准备好了。", "现场会有投影吗？", "有，转接线也带好了。", "我负责录屏。", "问答环节留十分钟吧。", "没问题。", "会后我来整理纪要。", "海报下午送到。", "座位按部门排好了。", "茶歇放在后半场。", "大家周四见！"];
     for (const update of updates) await chat(update);
     await expect(page.locator(".ch-timeline").getByText(updates.at(-1)!, { exact: true })).toBeInViewport();
     await expect(review).not.toBeInViewport();

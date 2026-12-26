@@ -120,7 +120,7 @@ export default {
   "workbench.template.people.label": "Gespräche",
   "workbench.template.project.description": "Für Produkt- und Projektarbeit: Stand der Projekte, nächste Schritte und Dateien.",
   "workbench.template.project.label": "Projekte",
-  "workbench.template.quiet.description": "Ihre Liste und die nächste Besprechung. Alles andere ist eine Zahl.",
+  "workbench.template.quiet.description": "Ihre Liste, die nächste Besprechung und die Datei, an der Sie waren. Der Rest sind ein paar Zahlen.",
   "workbench.template.quiet.label": "Ruhig",
   "workbench.template.week.description": "Für Tage voller Besprechungen: die Woche als Stundenplan mit der Zeit, die jeder Tag noch hat.",
   "workbench.template.week.label": "Voller Kalender",

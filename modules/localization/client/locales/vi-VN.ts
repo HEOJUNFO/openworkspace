@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {Phòng ban của bạn đã khóa.} group {Đã khóa theo chính sách nhóm.} other {Tổ chức của bạn đã khóa.}} {reason}",
   "localization.inherit": "Dùng mặc định của tổ chức",
   "localization.source.default": "Kế thừa từ sản phẩm",
+  "localization.source.language": "Theo ngôn ngữ giao diện",
   "localization.source.deployment": "Kế thừa từ bản triển khai",
   "localization.source.department": "Kế thừa từ phòng ban của bạn",
   "localization.source.group": "Kế thừa từ các nhóm của bạn",

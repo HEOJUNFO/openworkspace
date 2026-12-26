@@ -68,6 +68,8 @@ test("each approver's direct message is in their own language, with the amount i
   assert.deepEqual(await card("cleo"), {
     text: `Approval requested: Q4 summit\nExpense claim · $12,500.00\nOpen in Approvals: ${link(request.id)}`, sender: "Approvals", summary: "Expense claim · $12,500.00",
   });
+  const conversations = await ok<{ last?: { snippet: string } }[]>("chat.conversation.list", {}, people.bob);
+  assert.deepEqual(conversations.map(({ last }) => last?.snippet.replace(/\u00a0/g, " ")), ["审批请求：Q4 summit 费用报销 · US$12,500.00"], "a preview ends before the long address");
   const german = await card("dora");
   assert.equal(german.text, `Approval requested: Q4 summit\nExpense claim · 12.500,00 $\nOpen in Approvals: ${link(request.id)}`);
 

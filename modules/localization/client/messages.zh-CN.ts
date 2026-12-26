@@ -16,6 +16,7 @@ export default {
   "localization.locked": "{by, select, department {你的部门已锁定此设置。} group {群组政策已锁定此设置。} other {你的组织已锁定此设置。}}{reason}",
   "localization.inherit": "跟随组织",
   "localization.source.default": "继承自产品默认设置",
+  "localization.source.language": "跟随界面语言",
   "localization.source.deployment": "继承自部署设置",
   "localization.source.department": "继承自你的部门",
   "localization.source.group": "继承自你的群组",

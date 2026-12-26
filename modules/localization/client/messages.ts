@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {Locked by your department.} group {Locked by a group policy.} other {Locked by your organization.}} {reason}",
   "localization.inherit": "Use organization default",
   "localization.source.default": "Inherited from the product",
+  "localization.source.language": "Follows the interface language",
   "localization.source.deployment": "Inherited from the deployment",
   "localization.source.department": "Inherited from your department",
   "localization.source.group": "Inherited from your groups",

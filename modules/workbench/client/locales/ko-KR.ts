@@ -120,7 +120,7 @@ export default {
   "workbench.template.people.label": "대화",
   "workbench.template.project.description": "제품 및 프로젝트 업무용: 프로젝트 현황, 다음 단계, 파일.",
   "workbench.template.project.label": "프로젝트",
-  "workbench.template.quiet.description": "내 목록과 다음 회의만 표시하고, 나머지는 숫자로 보여 줍니다.",
+  "workbench.template.quiet.description": "내 목록, 다음 회의, 보던 파일. 나머지는 숫자 몇 개입니다.",
   "workbench.template.quiet.label": "조용함",
   "workbench.template.week.description": "회의가 많은 날용: 한 주를 시간표로 보여 주고 날마다 남은 여유 시간을 표시합니다.",
   "workbench.template.week.label": "꽉 찬 일정",

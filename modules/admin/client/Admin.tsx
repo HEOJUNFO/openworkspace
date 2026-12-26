@@ -650,6 +650,9 @@ function SettingEditor({ context, relatedPage, setting, installation, onSaved, o
     if (choices && Array.isArray(value) && value.length) return value.map(id => choices.get(id) ?? id).join(", ");
     return shown(setting, value, locale, t);
   };
+  // Nobody chose a format region, so there is no one region to show: each person's formats follow their language (decision 0144).
+  const followsLanguage = ({ source, locked }: Pick<EffectiveSetting, "source" | "locked">) => setting.key === localizationSettingKeys.formatLocale && source === "default" && !locked;
+  const inEffect = (at: EffectiveSetting) => followsLanguage(at) ? t("admin.followsLanguage") : display(at.value);
   const missingLanguage = languages && !listItems(text).some(tag => locales.includes(tag));
   const invalid = pending || missingLanguage || (lock !== undefined && !lock.trim()) || (setting.key === workspaceSettingKey("startPage") && !text);
   const modified = text !== asText(setting) || lock !== (own?.lock ?? undefined);
@@ -716,7 +719,7 @@ function SettingEditor({ context, relatedPage, setting, installation, onSaved, o
   }
   function draft() {
     const value = fromText(setting, text);
-    return canLock ? { value: localization && text === asText(setting) && own?.value === undefined ? undefined : value, lock: lock?.trim() || null } : { value };
+    return canLock ? { value: localization && text === asText(setting) && own?.value === undefined && !followsLanguage(effective) ? undefined : value, lock: lock?.trim() || null } : { value };
   }
   async function inspect(action: "preview" | "history") {
     setBusy(true); setError(undefined);
@@ -793,7 +796,7 @@ function SettingEditor({ context, relatedPage, setting, installation, onSaved, o
     </div>
     <div className="ad-setting-body">
       {!editing && <>
-        <div className="ad-value" data-state={setting.type === "boolean" && typeof effective.value === "boolean" ? String(effective.value) : undefined}>{display(effective.value)}</div>
+        <div className="ad-value" data-state={setting.type === "boolean" && typeof effective.value === "boolean" ? String(effective.value) : undefined}>{inEffect(effective)}</div>
         <div className="ad-source">
           <span>{provenanceLabel()}</span>
           {effective.locked && <span className="ad-locked"><Lock size={16}/>{t("admin.lockedBy", { layer: lockLayerLabel(), reason: effective.locked.reason })}</span>}
@@ -852,7 +855,7 @@ function SettingEditor({ context, relatedPage, setting, installation, onSaved, o
                 <strong>{t(layers[layer.layer])}</strong>{layer.scopeId ? ` (${layer.scopeId})` : ""}:{" "}
                 {setting.type === "secret"
                   ? (layer.set ? t("admin.secretSet") : t("admin.secretNotSet"))
-                  : shown(setting, layer.value, locale, t)}
+                  : layer.layer === "default" && followsLanguage({ source: "default", locked: effective.locked }) ? t("admin.followsLanguage") : shown(setting, layer.value, locale, t)}
                 {layer.lock ? ` · ${t("admin.access.locked")} (${layer.lock})` : ""}
               </li>
             ))}
@@ -900,11 +903,11 @@ function SettingEditor({ context, relatedPage, setting, installation, onSaved, o
             changed: preview.impact.changed, count: preview.impact.evaluated, shown: preview.impact.sample.length,
           })}</strong>
           {preview.impact.sample.map(({ name, before, after }, i) => <div key={i}>
-            {name} · {display(before.value)} {before.locked?.reason} → {display(after.value)} {after.locked?.reason}
+            {name} · {inEffect(before)} {before.locked?.reason} → {inEffect(after)} {after.locked?.reason}
           </div>)}
         </div>}
-        {latest && <p role="status">{t("admin.identity.latest", { value: display(latest.value) })}</p>}
-        {!conflict && preview && <p role="status">{t("admin.previewValue", { value: display(preview.value) })}</p>}
+        {latest && <p role="status">{t("admin.identity.latest", { value: inEffect(latest) })}</p>}
+        {!conflict && preview && <p role="status">{t("admin.previewValue", { value: inEffect(preview) })}</p>}
         <div className="ad-actions">
           {(departmentId || groupId || (workspace && canLock && setting.type !== "secret")) && <button type="button" className="ad-button" disabled={busy || invalid || conflict} onClick={() => void inspect("preview")}>{t("admin.previewGroupPolicy")}</button>}
           <button type="button" className="ad-button" disabled={busy} onClick={cancel}>{t("admin.cancel")}</button>

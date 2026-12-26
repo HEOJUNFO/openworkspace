@@ -255,6 +255,7 @@ export default {
   "admin.preferencesLead": "Dies sind die Standardwerte der Organisation. Mitglieder können ihre Sprache, Formatregion und Zeitzone ändern, sofern Sie die jeweiligen Einstellungen nicht sperren.",
   "admin.managedPreference": "Von Administratoren verwaltet",
   "admin.memberPreference": "Von Mitgliedern anpassbar",
+  "admin.followsLanguage": "Folgt der Oberflächensprache jeder Person",
   "admin.noDepartmentOverrides": "Diese Abteilung erbt ihre Richtlinien. Um eine Richtlinie zu ändern, wählen Sie einen Dienst aus oder suchen Sie nach der Richtlinie.",
   "admin.noGroupOverrides": "Für diese Gruppe gibt es keine Ausnahmen. Um eine hinzuzufügen, filtern Sie nach Dienst oder suchen Sie nach einer Richtlinie.",
   "admin.groupPoliciesLead": "Sobald Sie eine Ausnahme speichern, können nur noch Administratoren die Mitgliederliste dieser Gruppe ändern.",

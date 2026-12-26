@@ -120,7 +120,7 @@ export default {
   "workbench.template.people.label": "對話",
   "workbench.template.project.description": "適合產品和項目工作：各項目現況、下一步和檔案。",
   "workbench.template.project.label": "項目",
-  "workbench.template.quiet.description": "只有你的清單和下一個會議，其他都以數字顯示。",
+  "workbench.template.quiet.description": "你的清單、下一個會議，還有剛才開着的檔案。其餘只是幾個數字。",
   "workbench.template.quiet.label": "寧靜",
   "workbench.template.week.description": "適合會議繁多的日子：以時間表顯示整個星期，並列出每天尚餘的空檔。",
   "workbench.template.week.label": "日程爆滿",

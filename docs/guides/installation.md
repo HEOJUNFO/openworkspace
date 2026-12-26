@@ -271,7 +271,7 @@ Set these variables on the deployment before it starts. Admin › Account › La
 | Variable | Value |
 | --- | --- |
 | `WORKSPACE_I18N_DEFAULT_UI_LOCALE` | The default language of menus and messages. It defaults to `en-US`. |
-| `WORKSPACE_I18N_DEFAULT_FORMAT_LOCALE` | A BCP 47 format locale supported by the runtime, such as `de-DE`. It defaults to `en-US`. |
+| `WORKSPACE_I18N_DEFAULT_FORMAT_LOCALE` | A BCP 47 format locale supported by the runtime, such as `de-DE`. Without it, dates and numbers follow each person's interface language until an administrator or the person chooses a region. |
 | `WORKSPACE_I18N_CURRENCY_DISPLAY` | How amounts show their currency: `symbol`, `narrowSymbol`, `code` or `name`. It defaults to `symbol`. |
 | `WORKSPACE_I18N_DEFAULT_CURRENCY` | The ISO 4217 code new requests, forms and approval templates start with, such as `CNY`. Without it, it follows the format region: `de-DE` gives `EUR`. Existing amounts keep their currency. |
 | `WORKSPACE_TIME_DEFAULT_ZONE` | An IANA time zone, such as `Asia/Tokyo`. It defaults to `UTC`. |

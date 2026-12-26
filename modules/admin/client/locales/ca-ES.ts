@@ -255,6 +255,7 @@ export default {
   "admin.preferencesLead": "Aquests són els valors predeterminats de l’organització. Els membres poden canviar l’idioma, la regió de format i el fus horari si no bloqueges els paràmetres corresponents.",
   "admin.managedPreference": "Gestionat pels administradors",
   "admin.memberPreference": "Els membres ho poden personalitzar",
+  "admin.followsLanguage": "Segons l’idioma de la interfície de cada persona",
   "admin.noDepartmentOverrides": "Aquest departament hereta les polítiques. Per canviar-ne una, tria un servei o cerca la política.",
   "admin.noGroupOverrides": "Aquest grup no té cap excepció. Per afegir-ne una, filtra per servei o cerca una política.",
   "admin.groupPoliciesLead": "Quan desis una excepció, només els administradors podran canviar els membres d’aquest grup.",

@@ -120,7 +120,7 @@ export default {
   "workbench.template.people.label": "Trao đổi",
   "workbench.template.project.description": "Dành cho công việc sản phẩm và dự án: tình hình các dự án, bước tiếp theo và tệp.",
   "workbench.template.project.label": "Dự án",
-  "workbench.template.quiet.description": "Danh sách của bạn và cuộc họp tiếp theo. Mọi thứ khác chỉ là con số.",
+  "workbench.template.quiet.description": "Danh sách của bạn, cuộc họp tiếp theo và tệp bạn vừa mở. Còn lại chỉ là vài con số.",
   "workbench.template.quiet.label": "Yên tĩnh",
   "workbench.template.week.description": "Dành cho những ngày nhiều cuộc họp: cả tuần dưới dạng thời khóa biểu, kèm thời gian còn trống của mỗi ngày.",
   "workbench.template.week.label": "Lịch kín",

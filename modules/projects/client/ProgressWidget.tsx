@@ -163,8 +163,8 @@ export default function ProgressWidget({ size, columns, compact, preview }: Widg
     const share = shareOf(project);
     const marks = milestones(project).sort((a, b) => Number(b.done) - Number(a.done));
     const next = nextOf(project);
-    const count = marks.length ? t("projects.desk.milestones", { done: marks.filter(({ done }) => done).length, total: marks.length })
-      : project.tasks?.total ? t("projects.desk.tasks", { done: project.tasks.done, total: project.tasks.total }) : project.owner;
+    const count = marks.length ? t("projects.desk.milestones", { done: displayNumber(marks.filter(({ done }) => done).length), total: marks.length })
+      : project.tasks?.total ? t("projects.desk.tasks", { done: displayNumber(project.tasks.done), total: project.tasks.total }) : project.owner;
     return <section key={project.id} className="pgw-lane" style={tone(index)}>
       <a className="pgw-name" href={link(project.id)}><span className="wk-head"><UserText>{project.title}</UserText></span><span className="wk-note">{count}</span></a>
       <div className="pgw-track" data-none={share === undefined || undefined} style={{ "--pgw-share": share ?? 0 } as CSSProperties} role="img"

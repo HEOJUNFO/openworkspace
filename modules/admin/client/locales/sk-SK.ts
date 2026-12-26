@@ -255,6 +255,7 @@ export default {
   "admin.preferencesLead": "Toto sú predvolené nastavenia organizácie. Členovia si môžu meniť jazyk, región formátu a časové pásmo, ak príslušné nastavenia neuzamknete.",
   "admin.managedPreference": "Spravujú správcovia",
   "admin.memberPreference": "Členovia si môžu nastavenie prispôsobiť",
+  "admin.followsLanguage": "Podľa jazyka rozhrania každej osoby",
   "admin.noDepartmentOverrides": "Toto oddelenie dedí pravidlá nadradeného oddelenia. Ak chcete niektoré pravidlo zmeniť, vyberte službu alebo vyhľadajte pravidlo.",
   "admin.noGroupOverrides": "Táto skupina nemá žiadne výnimky. Ak chcete pridať výnimku, filtrujte podľa služby alebo vyhľadajte pravidlo.",
   "admin.groupPoliciesLead": "Po uložení výnimky budú môcť členstvo v tejto skupine meniť iba správcovia.",

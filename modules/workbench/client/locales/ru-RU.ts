@@ -120,7 +120,7 @@ export default {
   "workbench.template.people.label": "Общение",
   "workbench.template.project.description": "Для продуктовой и проектной работы: состояние проектов, следующие шаги и файлы.",
   "workbench.template.project.label": "Проекты",
-  "workbench.template.quiet.description": "Ваш список и следующая встреча. Всё остальное — просто число.",
+  "workbench.template.quiet.description": "Ваш список, следующая встреча и файл, с которым вы работали. Остальное — несколько цифр.",
   "workbench.template.quiet.label": "Тишина",
   "workbench.template.week.description": "Для дней, полных встреч: неделя в виде расписания и свободное место в каждом дне.",
   "workbench.template.week.label": "Плотный календарь",

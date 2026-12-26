@@ -30,7 +30,7 @@ export default {
   },
   "localization.formatLocale": {
     label: "格式地区",
-    description: "数字、日期和其他值的格式约定。",
+    description: "数字、日期和其他值的格式约定。没有选择时，跟随每个人的界面语言。",
   },
   "localization.timeZone": {
     label: "时区",

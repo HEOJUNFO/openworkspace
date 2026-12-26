@@ -255,6 +255,7 @@ export default {
   "admin.preferencesLead": "Ini adalah setelan default organisasi. Anggota dapat mengubah bahasa, wilayah format, dan zona waktu masing-masing kecuali jika Anda mengunci setelan tersebut.",
   "admin.managedPreference": "Dikelola oleh administrator",
   "admin.memberPreference": "Dapat disesuaikan oleh anggota",
+  "admin.followsLanguage": "Mengikuti bahasa antarmuka setiap orang",
   "admin.noDepartmentOverrides": "Departemen ini mewarisi kebijakan dari departemen induknya. Untuk mengubah kebijakan, pilih layanan atau cari kebijakan tersebut.",
   "admin.noGroupOverrides": "Tidak ada pengecualian untuk grup ini. Untuk menambahkan pengecualian, filter menurut layanan atau cari kebijakan.",
   "admin.groupPoliciesLead": "Setelah Anda menyimpan pengecualian, hanya administrator yang dapat mengubah keanggotaan grup ini.",

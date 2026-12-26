@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DocumentFlavor, NamedStyleType, type IDocumentData, type IWorkbookData } from "@univerjs/core";
 import { readConfig } from "@open-workspace/server-core/config";
+import { interfaceLanguages } from "@open-workspace/core/localization";
+import { loadStarterPackLanguage, STARTER_PACKS } from "@open-workspace/core/starter-packs";
 import { withUniver } from "./headless.ts";
 import { kinds } from "./define.ts";
-import { documentFromMarkdown, documentStructure, replaceContent, textOf } from "./docs.ts";
+import { compileMarkdown, documentFromMarkdown, documentStructure, replaceContent, textOf } from "./docs.ts";
 import { initialContent } from "./initial-content.ts";
 
 const license = readConfig({ WORKSPACE_DATA: "/tmp/workspace-unused" }).browserLicense;
@@ -40,10 +42,10 @@ test("both document layouts preserve times, revisions and source labels without 
   for (const modern of [true, false]) {
     const id = modern ? "modern" : "paged";
     await withUniver(license, { id, type: kinds.doc }, async api => {
-      const text = "Source (crm:Acme) at 14:30, v2:3. [Details](https://example.org/id:3) and `key:Value`. Args {\"limit\":5}.";
+      const text = "Source (crm:Acme) at 14:30, v2:3, in Persian \u06f1\u06f6:\u06f0\u06f0. [Details](https://example.org/id:3) and `key:Value`. Args {\"limit\":5}.";
       const doc = await documentFromMarkdown(api, id, "Report", text, modern);
       const snapshot = doc.save();
-      assert.match(textOf(snapshot), /Source \(crm:Acme\) at 14:30, v2:3/);
+      assert.match(textOf(snapshot), /Source \(crm:Acme\) at 14:30, v2:3, in Persian \u06f1\u06f6:\u06f0\u06f0/);
       assert.ok(snapshot.body?.customRanges?.some(r => r.properties?.url === "https://example.org/id:3"));
       assert.match(textOf(snapshot), /key:Value/);
     });
@@ -128,4 +130,16 @@ test("a document brief keeps its heading levels and a smart brief keeps the nati
   assert.equal(smart.body?.tables?.length, 1);
   assert.ok(smart.body?.paragraphs?.some(p => p.bullet?.listType === "CHECK_LIST"));
   assert.ok(smart.body?.dataStream.includes("Review the estimate"));
+});
+
+test("every document of every sample can be made in each interface language", async () => {
+  for (const { tag } of interfaceLanguages) {
+    const language = await loadStarterPackLanguage(tag);
+    for (const pack of STARTER_PACKS) {
+      const documents = [...pack.policiesDrive?.documents ?? [], ...pack.samples.filter(({ kind }) => kind === "doc")];
+      for (const { key, body } of documents) {
+        await assert.doesNotReject(compileMarkdown(key, key, language.text(body)), `${key} in ${tag}`);
+      }
+    }
+  }
 });

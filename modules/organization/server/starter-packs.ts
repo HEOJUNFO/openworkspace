@@ -33,6 +33,7 @@ import {
   type StarterPackPreview,
 } from "@open-workspace/core/starter-packs";
 import { teamDriveGovernanceOperations, teamDriveOperations } from "@open-workspace/core/team-drives";
+import { isTimeZone } from "@open-workspace/intl/context";
 import { noteAudit } from "@open-workspace/server-core/audit";
 import type { Capability, CapabilityRegistry } from "@open-workspace/server-core/capabilities";
 import type { SharedLeases } from "@open-workspace/server-core/cluster/repository";
@@ -870,9 +871,10 @@ export function createStarterPacks(options: {
       definition: starterPackCapabilities.apply,
       run: serialized(async (rawInput, context, check): Promise<AppliedStarterPack> => {
         requireAdmin(context, "apply workspace starter packs");
-        const input = rawInput as { packId: StarterPackId; components?: StarterPackComponent[]; locale?: string; withTeam?: boolean };
+        const input = rawInput as { packId: StarterPackId; components?: StarterPackComponent[]; locale?: string; withTeam?: boolean; timeZone?: string };
         const pack = starterPackById(input.packId);
         if (!pack) throw new WorkspaceError("not_found", `Unknown starter pack "${String(input.packId)}".`);
+        if (input.timeZone && !isTimeZone(input.timeZone)) throw new WorkspaceError("invalid_input", `"${input.timeZone}" is not a time zone this server knows.`);
         const locale = await loadStarterPackLanguage(input.locale ?? await defaultLocale(context.workspace));
         const requested = pack.id === "blank"
           ? []
@@ -929,7 +931,7 @@ export function createStarterPacks(options: {
           await options.teams.start(context, pack, locale, entry.resources, clock(), async store => {
             if (!store) await check();
             await save(entry, store);
-          }, check);
+          }, check, input.timeZone);
         }
         await safeBestEffort(async () => {
           await setup?.()?.done(context, platformSteps.starterPack);

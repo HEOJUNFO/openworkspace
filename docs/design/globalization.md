@@ -10,12 +10,12 @@ GLB-001 is the rule everything else follows: four settings that are often confus
 
 | Setting | Is | Decides | Never decides |
 | --- | --- | --- | --- |
-| Interface language (`uiLocale`) | A BCP 47 tag from the supported list | The language of menus, messages, mail and notifications; plural and select forms | Number or date formats, data, permissions |
+| Interface language (`uiLocale`) | A BCP 47 tag from the supported list | The language of menus, messages, mail and notifications; plural and select forms | The number and date formats somebody chose, data, permissions |
 | Format region (`formatLocale`) | A BCP 47 tag the format runtime supports. Univer calls it `region` | How numbers, dates, currencies, lists and names are shown; the week and the hour cycle unless set apart | The language, stored values, a document's own settings |
 | Time zone (`timeZone`) | An IANA zone | How instants are shown to this person; the default zone of what they create | Times already stored, a meeting's own zone, a schedule |
 | Deployment region (`deploymentRegion`) | A region id the operator registered | Where data is stored and processed, where it may go | Any of the three above |
 
-A document, an event, a site or a scheduled task keeps its own settings, fixed when it is made (GLB-015). Changing what a person sees never changes what is stored (GLB-006).
+A document, an event, a site or a scheduled task keeps its own settings, fixed when it is made (GLB-015). They begin with what its owner sees at that moment, so with the region of the owner's language while nobody chose one ([decision 0144](../decisions/0144-formats-follow-language.md)). Changing what a person sees never changes what is stored (GLB-006).
 
 ## 2. Languages
 
@@ -33,7 +33,7 @@ The four settings and the details under them (calendar, numbering system, hour c
 
 | Layer | Set by | Can |
 | --- | --- | --- |
-| Product default | The code | en-US, en-US, UTC |
+| Product default | The code | en-US; for a person's formats the region of their interface language ([decision 0144](../decisions/0144-formats-follow-language.md)), for an organization's currency that of en-US; UTC |
 | Deployment | `WORKSPACE_` variables, read once at start | Defaults, the supported list, the fallback language; hard limits nobody below can widen |
 | Organization | Its administrator, in Admin | Defaults for its members; which languages members may choose; a lock on any field, with a reason |
 | Installation | An administrator, for one module where the module declares it | A module's own default, such as a site's languages |
@@ -56,7 +56,7 @@ Admin shows, for every field, the value, whether it is inherited and from where,
 | Variable | Example | Is |
 | --- | --- | --- |
 | `WORKSPACE_I18N_DEFAULT_UI_LOCALE` | `en-US` | The deployment's default interface language |
-| `WORKSPACE_I18N_DEFAULT_FORMAT_LOCALE` | `en-US` | The deployment's default format region |
+| `WORKSPACE_I18N_DEFAULT_FORMAT_LOCALE` | `en-US` | The deployment's default format region. Without it, and until somebody below chooses one, each person's formats follow their interface language |
 | `WORKSPACE_I18N_CURRENCY_DISPLAY` | `symbol` | Currency display only. Accepts `symbol`, `narrowSymbol`, `code` or `name`. The amount keeps its own currency. |
 | `WORKSPACE_I18N_DEFAULT_CURRENCY` | `CNY` | The currency new amounts start in, as an ISO 4217 code. Without it the currency of the format region |
 | `WORKSPACE_I18N_FALLBACK_UI_LOCALE` | `en-US` | The last language of every fallback chain; its packs must be complete |

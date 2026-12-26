@@ -86,22 +86,16 @@ export function newDocument(api: FUniver, id: string, name: string, text: string
   return document;
 }
 
-/**
- * A smart doc made from Markdown. The compiler writes a Facade program that creates the document, so the
- * Facade it runs against must not hold one with this id yet.
- */
-export async function newSmartDocument(api: FUniver, id: string, name: string, markdown: string): Promise<Document> {
-  const [{ compileDocMarkdown, DocMarkdownCompileError }, { registerDocMarkdownRuntime }] = await Promise.all([
-    import("@univer-cli/doc-markdown-facade"), import("@univer-cli/doc-markdown-facade/runtime"),
-  ]);
-  registerDocMarkdownRuntime(api);
+/** The program that makes a document of this Markdown, or an error that says where the Markdown is something a document cannot hold. */
+export async function compileMarkdown(id: string, name: string, markdown: string) {
+  const { compileDocMarkdown, DocMarkdownCompileError } = await import("@univer-cli/doc-markdown-facade");
   const compile = (source: string) => compileDocMarkdown(source, { targetUnitId: id, title: name });
-  // The compiler treats times, revisions and connector labels (14:30, v2:3,
+  // The compiler treats times in any digits, revisions and connector labels (14:30, v2:3,
   // crm:Acme) as directives. Retry once for embedded prose, preserving links,
   // code and explicit directives with a label or attributes.
-  const compiled = await compile(markdown).catch((error: unknown) => {
+  return compile(markdown).catch((error: unknown) => {
     if (!(error instanceof DocMarkdownCompileError) || !error.diagnostics.some(d => d.code === "MARKDOWN_DIRECTIVE" && d.message.startsWith("Unknown inline directive: "))) throw error;
-    const escaped = markdown.replace(/^```[\s\S]*?^```.*$|^~~~[\s\S]*?^~~~.*$|`[^`]*`|https?:\/\/\S+|(?<=[\p{L}\p{N}"]):(?=[a-zA-Z0-9][\w-]*(?![\w\-[{]))/gmu,
+    const escaped = markdown.replace(/^```[\s\S]*?^```.*$|^~~~[\s\S]*?^~~~.*$|`[^`]*`|https?:\/\/\S+|(?<=[\p{L}\p{N}"]):(?=[\p{L}\p{N}][\p{L}\p{N}_-]*(?![\p{L}\p{N}_\-[{]))/gmu,
       match => match === ":" ? "\\:" : match);
     if (escaped === markdown) throw error;
     return compile(escaped);
@@ -111,6 +105,16 @@ export async function newSmartDocument(api: FUniver, id: string, name: string, m
     throw new DocError(`The Markdown cannot be made into a document. ${error.diagnostics.slice(0, 5)
       .map((found) => `${found.source ? `Line ${found.source.line}: ` : ""}${found.message}`).join(" ")}`);
   });
+}
+
+/**
+ * A smart doc made from Markdown. The compiler writes a Facade program that creates the document, so the
+ * Facade it runs against must not hold one with this id yet.
+ */
+export async function newSmartDocument(api: FUniver, id: string, name: string, markdown: string): Promise<Document> {
+  const { registerDocMarkdownRuntime } = await import("@univer-cli/doc-markdown-facade/runtime");
+  registerDocMarkdownRuntime(api);
+  const compiled = await compileMarkdown(id, name, markdown);
   // The program is the compiler's own output and is given nothing but the Facade.
   await (new Function("univerAPI", `return (async () => {\n${compiled.javascript}\n})();`) as (api: FUniver) => Promise<unknown>)(api);
   const document = api.getDocument(id);

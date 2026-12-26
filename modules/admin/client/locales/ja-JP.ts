@@ -255,6 +255,7 @@ export default {
   "admin.preferencesLead": "組織の既定値です。メンバーは、ロックされていない言語、書式の地域、タイムゾーンの設定を自分で変更できます。",
   "admin.managedPreference": "管理者が管理",
   "admin.memberPreference": "メンバーが個別に設定可能",
+  "admin.followsLanguage": "各自の表示言語に合わせる",
   "admin.noDepartmentOverrides": "この部門は上位部門のポリシーを継承しています。変更するには、サービスを選択するか、ポリシーを検索してください。",
   "admin.noGroupOverrides": "このグループに例外はありません。例外を追加するには、サービスで絞り込むか、ポリシーを検索してください。",
   "admin.groupPoliciesLead": "例外を保存すると、このグループのメンバーを変更できるのは管理者だけになります。",

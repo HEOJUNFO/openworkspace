@@ -23,6 +23,7 @@ const defaults = { WORKSPACE_MODULES: "organization,admin,localization", WORKSPA
 test("the interface language can follow every bundled editor locale without changing format or time zone (GAT-03)", async context => {
   const { capability, person } = await accountsServer(context, defaults);
   const owner = await person("owner", "owner");
+  await capability(update, { changes: { formatLocale: { value: "en-GB", expectedVersion: 0 } } }, owner);
   const before = (await capability(get, {}, owner)).body;
   assert.deepEqual(before.allowedUiLocales, interfaceLanguages.map(language => language.tag));
   let expectedVersion = before.preferences.uiLocale.version;
@@ -36,6 +37,35 @@ test("the interface language can follow every bundled editor locale without chan
     assert.equal(settings.timeZone, before.context.timeZone);
     expectedVersion = preferences.uiLocale.version;
   }
+});
+
+test("dates and numbers follow the interface language until somebody chooses a region", async context => {
+  const { capability, person } = await accountsServer(context, defaults);
+  const owner = await person("owner", "owner");
+  const grace = await person("grace", "member");
+  const read = async () => (await capability(get, {}, grace)).body;
+  const explained = async () => (await capability("localization.resolution.explain", {}, grace)).body.trace.find(({ field }: { field: string }) => field === "formatLocale");
+  const change = async (field: string, value: string) => {
+    const { preferences } = await read();
+    assert.equal((await capability(update, { changes: { [field]: { value, expectedVersion: preferences[field].version } } }, grace)).status, 200);
+  };
+  assert.equal((await read()).context.formatLocale, "en-US");
+  await change("uiLocale", "de-DE");
+  const german = await read();
+  assert.deepEqual([german.context.formatLocale, german.context.firstDayOfWeek, german.preferences.formatLocale.own], ["de-DE", 1, undefined]);
+  assert.equal(german.context.defaultCurrency, "USD", "a person's language says nothing about the organization's money");
+  assert.deepEqual([(await explained()).source, (await explained()).effectiveValue], ["derived", "de-DE"]);
+
+  // A region the organization chose applies whatever the language, and a person's own comes before it.
+  assert.equal((await capability(admin, { key: keys.formatLocale, value: "en-GB", expectedVersion: 0 }, owner)).status, 200);
+  assert.deepEqual([(await read()).context.uiLocale, (await read()).context.formatLocale, (await explained()).source], ["de-DE", "en-GB", "organization"]);
+  await change("formatLocale", "ja-JP");
+  await change("uiLocale", "fr-FR");
+  assert.equal((await read()).context.formatLocale, "ja-JP");
+
+  // Locking the setting where nobody chose a region keeps the product's own for everyone.
+  assert.equal((await capability(admin, { key: keys.formatLocale, lock: "One form for all reports", expectedVersion: 1 }, owner)).status, 200);
+  assert.deepEqual([(await read()).context.formatLocale, (await read()).preferences.formatLocale.locked?.reason], ["en-US", "One form for all reports"]);
 });
 
 test("personal preferences resolve field by field, with locks, narrowing and versioned resets (GAT-01, GAT-06)", async (context) => {

@@ -134,11 +134,13 @@
 .ag-board > hr[data-main] { opacity: 1; }
 .ag-board > div { position: relative; min-width: 0; margin-inline-end: 8px; cursor: copy; }
 .ag-board > [data-today]::before { content: ""; position: absolute; inset-block: 0; inset-inline: -2px; border-radius: var(--ow-radius-12); background: color-mix(in oklab, var(--wk-mark) 7%, transparent); pointer-events: none; }
-.ag-event { position: absolute; display: block; box-sizing: border-box; padding: 3px 6px 0 13px; border-radius: var(--ow-radius-8); background: var(--ground); box-shadow: 0 0 0 1px var(--wk-tile); overflow: hidden; user-select: none; }
+.ag-event { position: absolute; display: block; box-sizing: border-box; padding: 2px 6px 0 13px; border-radius: var(--ow-radius-8); background: var(--ground); box-shadow: 0 0 0 1px var(--wk-tile); overflow: hidden; user-select: none; }
 .ag-event::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 4px; background: var(--mark); }
 .ag-event > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-event > b { font: var(--ow-font-weight-medium) var(--wk-small); }
 .ag-event > small { font: var(--ow-font-weight-regular) var(--wk-small); color: var(--wk-soft); }
+/* Two lines fit into one hour. */
+.ag-event > :is(b, small) { line-height: var(--ow-font-line-16); }
 .ag-event[data-short] { padding-block-start: 1px; }
 .ag-event[data-short] > small { display: none; }
 .ag-event[data-past] { background: color-mix(in oklab, var(--ground) 50%, var(--wk-tile)); color: var(--wk-soft); }

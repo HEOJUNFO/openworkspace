@@ -235,7 +235,8 @@ export default function LanguageAndRegion({ app }: AppPageProps) {
         {control}
       </div>
       <div className="lr-detail">
-        <small>{current.locked ? t("localization.locked", { reason: current.locked.reason, by: current.locked.by }) : t(sources[current.source])}</small>
+        <small>{current.locked ? t("localization.locked", { reason: current.locked.reason, by: current.locked.by })
+          : t(name === "formatLocale" && current.source === "default" ? "localization.source.language" : sources[current.source])}</small>
         {current.own !== undefined && !current.locked && <button type="button" className="text-button" disabled={busy} onClick={() => {
           cancelLanguageChange();
           void command({ reset: name });

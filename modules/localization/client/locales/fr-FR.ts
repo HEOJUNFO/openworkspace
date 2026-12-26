@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {Verrouillé par votre service.} group {Verrouillé par une règle de groupe.} other {Verrouillé par votre organisation.}} {reason}",
   "localization.inherit": "Utiliser les valeurs par défaut de l’organisation",
   "localization.source.default": "Hérité du produit",
+  "localization.source.language": "Suit la langue de l’interface",
   "localization.source.deployment": "Hérité du déploiement",
   "localization.source.department": "Hérité de votre service",
   "localization.source.group": "Hérité de vos groupes",

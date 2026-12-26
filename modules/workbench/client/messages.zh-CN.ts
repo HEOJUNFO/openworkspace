@@ -121,7 +121,7 @@ export default {
   "workbench.template.maker.label": "埋头干活",
   "workbench.template.maker.description": "设计和研发：先看整块时间，自己的事放大，其他收小。",
   "workbench.template.quiet.label": "安静",
-  "workbench.template.quiet.description": "只留清单和下一场会，其余都是一个数字。",
+  "workbench.template.quiet.description": "你的清单、下一场会和刚才开着的文件，其余只是几个数字。",
   "workbench.desk.glass": "毛玻璃",
   "workbench.desk.glassText": "卡片透出一点背景。",
   "workbench.desk.glassNone": "先选一张图片。清爽背景下看不出效果。",

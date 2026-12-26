@@ -120,7 +120,7 @@ export default {
   "workbench.template.people.label": "گفتگوها",
   "workbench.template.project.description": "برای کار محصول و پروژه: وضعیت پروژه‌ها، گام بعدی و فایل‌ها.",
   "workbench.template.project.label": "پروژه‌ها",
-  "workbench.template.quiet.description": "فهرست شما و جلسهٔ بعدی. بقیه فقط یک عدد است.",
+  "workbench.template.quiet.description": "فهرست شما، جلسهٔ بعدی و فایلی که در آن بودید. بقیه فقط چند عدد است.",
   "workbench.template.quiet.label": "آرام",
   "workbench.template.week.description": "برای روزهای پرجلسه: هفته به شکل جدول زمانی، همراه با وقت خالی باقی‌ماندهٔ هر روز.",
   "workbench.template.week.label": "تقویم پُر",

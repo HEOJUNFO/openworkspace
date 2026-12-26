@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {بخش شما این تنظیم را قفل کرده است.} group {طبق خط‌مشی گروه قفل شده است.} other {سازمان شما این تنظیم را قفل کرده است.}} {reason}",
   "localization.inherit": "استفاده از پیش‌فرض سازمان",
   "localization.source.default": "به‌ارث‌رسیده از محصول",
+  "localization.source.language": "مطابق زبان رابط کاربری",
   "localization.source.deployment": "به‌ارث‌رسیده از استقرار",
   "localization.source.department": "به‌ارث‌رسیده از بخش شما",
   "localization.source.group": "به‌ارث‌رسیده از گروه‌های شما",

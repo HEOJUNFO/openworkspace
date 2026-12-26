@@ -120,7 +120,7 @@ export default {
   "workbench.template.people.label": "Converses",
   "workbench.template.project.description": "Per a producte i projectes: com van, què ve després i els fitxers.",
   "workbench.template.project.label": "Projectes",
-  "workbench.template.quiet.description": "La teva llista i la propera reunió. Tota la resta és un número.",
+  "workbench.template.quiet.description": "La teva llista, la propera reunió i el fitxer on eres. La resta són uns quants números.",
   "workbench.template.quiet.label": "Tranquil",
   "workbench.template.week.description": "Per a dies plens de reunions: la setmana com un horari, amb el forat que queda cada dia.",
   "workbench.template.week.label": "Calendari ple",

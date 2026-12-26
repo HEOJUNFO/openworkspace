@@ -15,6 +15,7 @@ export default {
   "localization.locked": "{by, select, department {部門がロックしています。} group {グループポリシーでロックされています。} other {組織がロックしています。}} {reason}",
   "localization.inherit": "組織の既定値を使う",
   "localization.source.default": "製品の設定を継承",
+  "localization.source.language": "表示言語に合わせています",
   "localization.source.deployment": "デプロイの設定を継承",
   "localization.source.department": "部門の設定を継承",
   "localization.source.group": "グループの設定を継承",

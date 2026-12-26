@@ -33,6 +33,7 @@ The repository contract is `LANGUAGE_PACK_REPOSITORY` in `platform/server-core/s
 ## How it works
 
 - Each field is resolved on its own: person, installation, organization, deployment, product. A lock stops the layers below it. A field the person never set is inherited, not copied.
+- While every layer leaves the format region at the product's default, a person's formats take the region of the language they are shown, and the explanation gives the source `derived`. A lock on that default keeps it. The setting itself, and the organization's currency that follows it, stay at `en-US`.
 - Details that the person did not set (calendar, numbering system, week rule) come from the format region that results, so changing the region does not leave stale details behind.
 - Each localization resolution reads the stored settings and their versions from one database snapshot. The resolver reuses the runtime-derived details for the same language, format region and time zone in a bounded cache.
 - Personal settings are scoped to the verified organization and person together. Each preference change set checks its versions and writes its history and one outbox event in the same transaction. Clearing an override keeps only its version so a stale write still conflicts.

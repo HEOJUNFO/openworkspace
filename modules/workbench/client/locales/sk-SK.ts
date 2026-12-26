@@ -120,7 +120,7 @@ export default {
   "workbench.template.people.label": "Konverzácie",
   "workbench.template.project.description": "Na prácu s produktmi a projektmi: stav projektov, čo nasleduje a súbory.",
   "workbench.template.project.label": "Projekty",
-  "workbench.template.quiet.description": "Váš zoznam a ďalšia schôdzka. Všetko ostatné je len číslo.",
+  "workbench.template.quiet.description": "Váš zoznam, ďalšia schôdzka a súbor, v ktorom ste boli. Zvyšok je pár čísel.",
   "workbench.template.quiet.label": "Pokojná",
   "workbench.template.week.description": "Pre dni plné schôdzok: týždeň ako rozvrh a priestor, ktorý v každom dni ešte zostáva.",
   "workbench.template.week.label": "Plný kalendár",

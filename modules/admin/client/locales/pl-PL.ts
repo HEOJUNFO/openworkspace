@@ -255,6 +255,7 @@ export default {
   "admin.preferencesLead": "To ustawienia domyślne organizacji. Członkowie mogą zmienić swój język, region formatowania i strefę czasową, o ile nie zablokujesz tych ustawień.",
   "admin.managedPreference": "Zarządzane przez administratorów",
   "admin.memberPreference": "Członkowie mogą dostosować",
+  "admin.followsLanguage": "Zgodnie z językiem interfejsu każdej osoby",
   "admin.noDepartmentOverrides": "Ten dział dziedziczy zasady. Aby zmienić zasadę, wybierz usługę lub wyszukaj zasadę.",
   "admin.noGroupOverrides": "Brak wyjątków dla tej grupy. Aby dodać wyjątek, filtruj według usługi lub wyszukaj zasadę.",
   "admin.groupPoliciesLead": "Po zapisaniu wyjątku tylko administratorzy będą mogli zmieniać skład tej grupy.",

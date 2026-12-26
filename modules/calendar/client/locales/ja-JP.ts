@@ -867,7 +867,7 @@ export default {
   "calendar.todoDesk.today": "{count, plural, other {今日が期限のタスクは # 件です}}",
   "calendar.todoDesk.tomorrow": "明日やる",
   "calendar.todoDesk.undated": "「{title}」の日付を解除しました",
-  "calendar.todoDesk.unit": "{count, plural, other {件のタスクが残っています}}",
+  "calendar.todoDesk.unit": "{count, plural, other {件残り}}",
   "calendar.todoDesk.was": "期限は{when}でした",
   "calendar.todoDesk.word": "ToDo",
   "calendar.undo": "元に戻す",
